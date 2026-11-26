@@ -158,6 +158,18 @@ public struct RecordingFile: Sendable {
         return try builder.finish()
     }
 
+    /// Stages bytes already in memory in a new snapshot.
+    ///
+    /// - Parameters:
+    ///   - data: The bytes.
+    ///   - maximumByteCount: The most bytes `data` may hold, between 1 and `Int32.max`.
+    /// - Throws: ``FileError/emptySource`` for no bytes and ``FileError/byteLimitExceeded`` for more than the limit.
+    public static func stage(data: Data, maximumByteCount: Int) throws -> Self {
+        var builder = try Builder(maximumByteCount: maximumByteCount)
+        try builder.append(data)
+        return try builder.finish()
+    }
+
     /// Reads the bytes in chunks of at most 64 KiB, independently of any other reader.
     ///
     /// Only the current chunk is retained; `consume` controls whether it retains delivered chunks. An error or
