@@ -52,9 +52,22 @@ struct HealthKitDisclosureOptionsTests {
         case fileRecording
         case electrocardiogram
         case workout
+        #if !os(watchOS)
+        case clinicalRecordFile
+        case cdaDocumentFile
+        #endif
 
         /// The identifying facts of the goldens' watch, which records the ECG.
         static let watchValues = ["Apple Watch", "6C4B1D1E-0000-4000-8000-000000000001", "(01)00844588003288"]
+
+        /// Whether the record is a clinical record or CDA document, whose source document time names its time zone.
+        var statesSourceDocumentTime: Bool {
+            #if os(watchOS)
+            false
+            #else
+            self == .clinicalRecordFile || self == .cdaDocumentFile
+            #endif
+        }
 
         func record() async throws -> HealthKitFHIRExporter.Record {
             let metadata = deviceMetadata.merging(GoldenFixtures.timeZoneMetadata) { $1 }
@@ -115,6 +128,37 @@ struct HealthKitDisclosureOptionsTests {
                     metadata: metadata
                 )
                 return .sample(try StoredSampleFixtures.stored(workout, uuid: GoldenFixtures.uuid(0xB6), writer: writer))
+            #if !os(watchOS)
+            case .clinicalRecordFile:
+                var facts = GoldenCase.seriesFacts(uuid: 0xB9, duration: 2)
+                facts.device = device
+                facts.metadata = metadata
+                let record = try StoredSampleFixtures.clinicalRecord(
+                    HKClinicalType(.labResultRecord),
+                    fhirVersion: .primaryR4(),
+                    resource: Data(#"{"resourceType":"Observation","id":"a1c","status":"final"}"#.utf8),
+                    facts: facts
+                )
+                return .fileRecording(try await HealthKitRecordingFile.clinicalRecord(
+                    record,
+                    relativePath: "documents/a1c.json",
+                    maximumByteCount: 1 << 20
+                ))
+            case .cdaDocumentFile:
+                var facts = GoldenCase.seriesFacts(uuid: 0xBA, duration: 2)
+                facts.device = device
+                facts.metadata = metadata
+                let document = try StoredSampleFixtures.cdaDocument(
+                    title: "Grove Golden Summary",
+                    document: Data(GoldenCase.clinicalDocumentXML.utf8),
+                    facts: facts
+                )
+                return .fileRecording(try await HealthKitRecordingFile.cdaDocument(
+                    document,
+                    relativePath: "documents/summary.xml",
+                    maximumByteCount: 1 << 20
+                ))
+            #endif
             }
         }
     }
@@ -473,6 +517,12 @@ struct HealthKitDisclosureOptionsTests {
             }
             #expect((Self.recordingDevice(of: conversion) == nil) == (narrowing == .omitted))
             Self.expectNoOmissionReported(conversion)
+            if output.statesSourceDocumentTime {
+                // The source document time names the zone under every preset; source metadata never repeats it.
+                #expect(json.contains("healthkit-source-document-time"))
+                #expect(json.contains(GoldenFixtures.timeZone))
+                #expect(!json.contains(HKMetadataKeyTimeZone))
+            }
         }
     }
 

@@ -318,6 +318,19 @@ class GenerateGroveFHIRSwiftContractTests(unittest.TestCase):
                         "cardinality": "1..1",
                     },
                 },
+                "sourceDocumentTimeExtension": {
+                    "url": "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-document-time",
+                    "r4Context": "Provenance.entity",
+                    "cardinality": "0..1",
+                    "basisSystem": (
+                        "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-source-document-time-basis"
+                    ),
+                    "bases": [
+                        {"code": "clinical-record-download", "sourceClass": "HKClinicalRecord", "meaning": "Downloaded."},
+                        {"code": "cda-document-app-supplied", "sourceClass": "HKCDADocumentSample", "meaning": "Supplied."},
+                    ],
+                    "members": ["basis", "period"],
+                },
                 "clinicalRecordAdmission": {
                     "profile": (
                         "https://grovealliance.org/fhir/healthkit/StructureDefinition/"
@@ -833,6 +846,46 @@ class GenerateGroveFHIRSwiftContractTests(unittest.TestCase):
 
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, "readable sync identifier"):
                 self.generate(catalogs)
+
+    def test_generates_the_source_document_time_bases_with_their_classes(self):
+        generated = self.generate(self.catalogs())
+
+        self.assertIn(
+            "    public static let extensionURL: FHIRPrimitive<FHIRURI> = "
+            '"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-document-time"',
+            generated,
+        )
+        self.assertIn(
+            "        /// Downloaded.\n"
+            '        case clinicalRecordDownload = "clinical-record-download"\n'
+            "        /// Supplied.\n"
+            '        case cdaDocumentAppSupplied = "cda-document-app-supplied"\n',
+            generated,
+        )
+        self.assertIn('            case .cdaDocumentAppSupplied: "HKCDADocumentSample"', generated)
+
+    def test_rejects_a_source_document_time_it_does_not_emit(self):
+        def drop(time):
+            time.pop("bases")
+
+        changes = {
+            "context": lambda time: time.update(r4Context="DocumentReference"),
+            "cardinality": lambda time: time.update(cardinality="1..1"),
+            "members": lambda time: time.update(members=["basis"]),
+            "class": lambda time: time["bases"][1].update(sourceClass="HKDocumentSample"),
+            "duplicate": lambda time: time["bases"].append(dict(time["bases"][0])),
+            "meaning": lambda time: time["bases"][0].pop("meaning"),
+            "bases": drop,
+        }
+        for name, change in changes.items():
+            catalogs = self.catalogs()
+            change(catalogs["healthkit-adapter.json"]["sourceDocumentTimeExtension"])
+            with self.subTest(change=name), self.assertRaisesRegex(ValueError, "source document time"):
+                self.generate(catalogs)
+        catalogs = self.catalogs()
+        del catalogs["healthkit-adapter.json"]["sourceDocumentTimeExtension"]
+        with self.assertRaisesRegex(ValueError, "sourceDocumentTimeExtension"):
+            self.generate(catalogs)
 
     def test_rejects_mismatched_clinical_release_representation(self):
         catalogs = self.catalogs()

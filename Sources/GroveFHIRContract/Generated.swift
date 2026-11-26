@@ -6660,6 +6660,30 @@ package enum HealthKitContract {
 }
 
 
+/// The time a HealthKit clinical record or CDA document sample states for itself, carried on the source entity of
+/// its conversion Provenance, generated from healthkit-adapter.json sourceDocumentTimeExtension. It is never the
+/// time of the care the document describes.
+public enum HealthKitSourceDocumentTime {
+    public static let extensionURL: FHIRPrimitive<FHIRURI> = "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-document-time"
+
+    /// What a document sample's start and end dates mean.
+    public enum Basis: String, CaseIterable, Sendable {
+        /// HKSample.startDate and HKSample.endDate of a clinical record state when the system downloaded the FHIR data to the device and added the sample to Health; they are not taken from the FHIR data.
+        case clinicalRecordDownload = "clinical-record-download"
+        /// HKSample.startDate and HKSample.endDate of a CDA document sample are the start and end dates that the app creating the sample supplied for the document; no clinical service or download-time meaning is inferred.
+        case cdaDocumentAppSupplied = "cda-document-app-supplied"
+
+        /// The HealthKit class whose sample dates the basis describes.
+        public var sourceClass: String {
+            switch self {
+            case .clinicalRecordDownload: "HKClinicalRecord"
+            case .cdaDocumentAppSupplied: "HKCDADocumentSample"
+            }
+        }
+    }
+}
+
+
 /// One closed direct `meta.profile` mode and the Grove identifier roles it requires.
 package struct DirectProfileClaim: Sendable {
     package let profiles: [FHIRPrimitive<Canonical>]

@@ -44,6 +44,8 @@ import SwiftUI
 /// ### Fetching Health Data
 /// - ``query(_:timeRange:source:limit:sortedBy:predicate:)``
 /// - ``query(_:timeRange:anchor:source:limit:predicate:)``
+/// - ``queryCDADocuments(timeRange:anchor:source:limit:predicate:)``
+/// - ``readCDADocument(_:)``
 /// - ``oldestSampleDate(for:)``
 /// - ``continuousQuery(_:timeRange:anchor:limit:predicate:)->AsyncMapSequence<HKAnchoredObjectQueryDescriptor<Sample>.Results,HealthKit.ContinuousQueryElement<Sample>>``
 /// - ``ContinuousQueryElement``

@@ -87,6 +87,22 @@ extension HealthKitContentPlan {
         }
         return document
     }
+
+    /// The clinical record or CDA document this plan carries a record of its type in.
+    func clinicalDocument() throws(HealthKitConversionError) -> DocumentPlan {
+        guard case .clinical(let document) = route else {
+            throw refusal
+        }
+        return document
+    }
+
+    /// The document a file recording of this plan's type is carried in: a recording or a clinical document.
+    func fileDocument() throws(HealthKitConversionError) -> DocumentPlan {
+        switch route {
+        case .recording(let document), .clinical(let document): document
+        default: throw refusal
+        }
+    }
 }
 
 

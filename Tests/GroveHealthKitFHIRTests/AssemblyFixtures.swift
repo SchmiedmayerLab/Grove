@@ -49,7 +49,7 @@ enum AssemblyFixtures {
             return try exporter.assembly.documentGraph(
                 for: recording.sample,
                 plan: plan,
-                document: plan.recordingDocument().document(recording: recording),
+                document: plan.fileDocument().document(recording: recording),
                 request: request
             )
         case let .heartbeatSeries(series, _):
