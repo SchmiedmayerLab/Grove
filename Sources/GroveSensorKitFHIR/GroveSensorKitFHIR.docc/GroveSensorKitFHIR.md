@@ -175,6 +175,9 @@ try await disclosing.export(
 }
 ```
 
+``SensorKitFHIRExporter/Options/sleepSessionIdentifier`` discloses the exact `SRSleepSession.identifier` on a sleep session's Observation the same way, under a system of its own that names the sleep sessions of this installation's SensorKit store.
+Neither disclosure changes a Grove identity.
+
 A record that cannot be converted is reported as ``SensorKitFHIRExporter/Export/Outcome/refused(_:)`` and the export continues; its ``SensorKitConversionError/diagnostic`` is one registered producer rule.
 
 A retry is exact when its record's `version` repeats.
@@ -186,10 +189,10 @@ The conformance lane in `Scripts/validate-fhir-conformance.sh` proves this adapt
 `SensorKit.fetchAnchored(_:acquisitionNamespace:batchSize:initialStartDate:ecgProcessingLimits:)` in `GroveSensorKit` delivers each batch with its `info`, whose acquisition coordinate survives a restart, and advances its query anchor only when you call `acknowledge()`.
 One batch becomes records in one of two ways:
 
-- **One record per batch.** A tabular stream (accelerometer, ambient light, ambient pressure, heart rate, pedometer) becomes one ``SensorKitTabularRecording`` from all its samples, and a photoplethysmogram batch one ``SensorKitPreparedPPGRecording`` from `SensorKitPPGRecording(samples:).prepared()`. A rotation-rate batch becomes one ``SensorKitRotationRateRecord`` from its samples, which exposes no `retryEvidence`, so digest the samples you pass. The record's ordinal is 0.
-- **One record per sample.** A visit, an on-wrist event, a messages-usage or phone-usage report, a device-usage report and an ECG session each become one ``SensorKitPreparedStructuredRecord``, and a wrist-temperature session one ``SensorKitTabularRecording``; each takes the zero-based position of its sample in the batch as its ordinal. ``SensorKitPreparedStructuredFile`` writes the native evidence of a device-usage report or an ECG session directly into a recording file.
+- **One record per batch.** A tabular stream (accelerometer, ambient light, ambient pressure, heart rate, pedometer, headphone motion, headphone settings) becomes one ``SensorKitTabularRecording`` from all its samples, and a photoplethysmogram batch one ``SensorKitPreparedPPGRecording`` from `SensorKitPPGRecording(samples:).prepared()`. A rotation-rate batch becomes one ``SensorKitRotationRateRecord`` from its samples, which exposes no `retryEvidence`, so digest the samples you pass. The record's ordinal is 0.
+- **One record per sample.** A visit, an on-wrist event, a sleep session, a messages-usage or phone-usage report, a device-usage report and an ECG session each become one ``SensorKitPreparedStructuredRecord``, and a wrist-temperature session one ``SensorKitTabularRecording``; each takes the zero-based position of its sample in the batch as its ordinal. ``SensorKitPreparedStructuredFile`` writes the native evidence of a device-usage report or an ECG session directly into a recording file.
 
-The other record cases, such as keyboard metrics, sleep sessions and a raw recording, take values you assemble; digest exactly what you pass.
+The other record cases, such as keyboard metrics and a raw recording, take values you assemble; digest exactly what you pass.
 
 ``SensorKitSourceRecordID/derived(acquisitionBatch:sourceToken:deviceProductType:recordOrdinal:)`` names each record from the batch's coordinate, the stream's catalog token (`SensorKitCatalog.sourceToken(for:)`), the batch's device product type and that ordinal, never from its content.
 A fresh query anchor starts a random stream partition of its own, which the coordinate states, so a reinstall names no record of an earlier installation although its cursor restarts at the same place.
@@ -198,6 +201,7 @@ Your digest keeps one name meaning one content.
 Each preparation exposes `retryEvidence`, the bytes Grove derives the record from.
 Digest them, persist the digest beside the record's id, and on a redelivery of the batch fail the batch when a digest differs: SensorKit may change records inside an unacknowledged boundary, and only this digest stops an id from naming other content.
 An ECG session's evidence covers its identifier, states and waveform, followed by its start, sampling frequency, lead and guidance, which its record states too.
+A sleep session's evidence covers its stored time, start, duration and native identifier.
 
 Persist a ``SensorKitBatchSnapshot`` of the application, host and source devices, the time zone and the conversion instant before the first conversion of a batch, and convert a redelivery with the decoded snapshot, so the retry states the same facts.
 
@@ -348,7 +352,7 @@ On iOS, typed initializers map Grove's already-fetched safe representations into
 | Study enrollment | `StudyEnrollment` |
 | Application, host and recording device | `ApplicationDevice`, `HostDevice`, `RecordingDevice` |
 | Writer | the converting application, which SensorKit records as the assembler |
-| Governed source identifier | `GovernedSourceIdentifierDisclosurePolicy` on ``SensorKitFHIRExporter/Options/nativeIdentifier`` |
+| Governed source identifier | `GovernedSourceIdentifierDisclosurePolicy` on ``SensorKitFHIRExporter/Options/nativeIdentifier`` and ``SensorKitFHIRExporter/Options/sleepSessionIdentifier`` |
 | Producer diagnostic | `ProducerDiagnostic` from ``SensorKitConversionError/diagnostic`` |
 
 ## Topics
