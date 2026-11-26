@@ -188,7 +188,9 @@ struct ContentInvariantTests {
             }
             return source.record.sourceTypeIdentifier
         })
-        let missing = Set(HealthKitContract.rows.map(\.sourceTypeIdentifier)).subtracting(Self.notSampleTypes).subtracting(converted)
+        // The grid builds no sample of a platform 27 type on a system that lacks it.
+        let missing = Set(HealthKitContract.rows.map(\.sourceTypeIdentifier).filter { !Platform27Fixtures.isUnavailable($0) })
+            .subtracting(Self.notSampleTypes).subtracting(converted)
         #expect(missing.isEmpty, "rows without a conversion vector: \(missing.sorted())")
     }
 }

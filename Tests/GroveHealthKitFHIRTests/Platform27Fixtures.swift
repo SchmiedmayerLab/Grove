@@ -29,15 +29,20 @@ enum Platform27Fixtures {
     /// The platform 27 types that convert only where the platform has them: their rules name a platform 27 symbol.
     static let convertibleOnlyWhereAvailable: Set<HealthKitSourceType> = [.menopausalState]
 
+    /// The measurement ids of the platform 27 types, which a reverse projection lands on.
+    static let measurementIDs = Set(types.compactMap { HealthKitContentPlan[$0].entry.measurements.first?.id })
+
     /// Whether `identifier` names a platform 27 type this system or build does not have.
     static func isUnavailable(_ identifier: String) -> Bool {
         !isAvailable && types.contains { $0.rawValue == identifier }
     }
 
-    /// Whether a corpus vector id, such as `quantity/<identifier>/row`, names a platform 27 type this system or build
-    /// does not have.
+    /// Whether a corpus vector id, such as `quantity/<identifier>/row` or `reverse/<measurement id>`, names a platform 27
+    /// type this system or build does not have.
     static func namesUnavailableType(_ id: String) -> Bool {
-        id.split(separator: "/").contains { isUnavailable(String($0)) }
+        !isAvailable && id.split(separator: "/").contains { segment in
+            isUnavailable(String(segment)) || measurementIDs.contains(String(segment))
+        }
     }
 }
 

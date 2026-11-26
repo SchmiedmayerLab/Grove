@@ -31,6 +31,9 @@ struct ContentCorpusTests {
     /// The tokens a checked-in line's vector converts to now, checking that every emitted output is cataloged, or
     /// nil when this platform cannot rebuild the vector's record.
     private static func reproduction(of line: ContentCorpusStore.Line, uncataloged: inout [String]) async throws -> LosslessJSONValue? {
+        guard !Platform27Fixtures.namesUnavailableType(line.id) else {
+            return nil
+        }
         do {
             guard case .convert(let source) = line.input else {
                 return try await ContentCorpusRecorder.output(for: line.input)
