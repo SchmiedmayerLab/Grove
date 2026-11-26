@@ -51,6 +51,8 @@ enum HealthKitContentRules {
         case protection
         /// The blood-pressure correlation's members, one component each.
         case bloodPressure
+        /// The audiogram's sensitivity tests, one component each.
+        case audiogram
         /// The workout's activity, totals and heart-rate statistics.
         case workout
         /// The reflection's valence and its coded axes.
@@ -94,7 +96,7 @@ enum HealthKitContentRules {
 
     /// Supported rows the adapter declares it does not convert yet; any other supported row without a rule is a defect.
     static let notYetConvertible: Set<HealthKitSourceType> = Set([
-        .biologicalSex, .bloodType, .dateOfBirth, .fitzpatrickSkinType, .wheelchairUse, .audiogram
+        .biologicalSex, .bloodType, .dateOfBirth, .fitzpatrickSkinType, .wheelchairUse
     ]).union(platform27Groups.isEmpty ? platform27Types : [])
 
     /// The types of the rules that name a platform 27 SDK symbol.
@@ -282,6 +284,7 @@ extension HealthKitContentRules {
         RuleGroup(.food, [.food]),
         RuleGroup(.observation(.quantity(.platformRate)), [.appleSleepingBreathingDisturbances]),
         RuleGroup(.observation(.bloodPressure), [.bloodPressure]),
+        RuleGroup(.observation(.audiogram), [.audiogram]),
         RuleGroup(.observation(.workout), [.workout]),
         RuleGroup(.observation(.stateOfMind), [.stateOfMind]),
         RuleGroup(.electrocardiogram, [.electrocardiogram]),

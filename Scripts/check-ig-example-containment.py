@@ -63,6 +63,12 @@ PAIRS = {
                 "example": "HealthKitMetadataObservationExample",
                 "golden": "guide-example-source-metadata",
             },
+            {
+                "guide": "healthkit",
+                "resourceType": "Observation",
+                "example": "HealthkitAudiogramPanelExample",
+                "golden": "guide-example-audiogram",
+            },
         ],
     },
 }
@@ -70,7 +76,7 @@ PAIRS = {
 NOT_YET_PAIRED = {
     "healthkit": {
         "unprojected": {
-            "Observation/HealthkitAudiogramPanelExample": "Grove does not convert audiograms yet",
+            "Observation/HealthkitAudiogramPanelExample": "the projection does not invert an audiogram; its golden pairs it",
             "Observation/HealthkitBiologicalSexExample": "Grove does not convert characteristics yet",
             "Observation/HealthkitBloodTypeExample": "Grove does not convert characteristics yet",
             "Observation/HealthkitDateOfBirthExample": "Grove does not convert characteristics yet",

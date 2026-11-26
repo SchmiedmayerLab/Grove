@@ -321,6 +321,29 @@ extension GoldenCase {
         },
         GoldenCase("guide-example-source-metadata") {
             try await guideExampleHeartRate(metadata: ["com.example.note": "after exercise"])
+        },
+        // HealthkitAudiogramPanelExample: 20 dB left and 25 dB right at 250 Hz, unmasked, at 10:30 Los Angeles time.
+        GoldenCase("guide-example-audiogram") {
+            guard #available(iOS 18.1, macOS 15.1, watchOS 11.1, *) else {
+                throw AudiogramTestsUnavailable()
+            }
+            return try await audiogram(duration: 0, [
+                AudiogramPoint(hertz: 250, tests: [AudiogramTest(side: .left, decibels: 20), AudiogramTest(side: .right, decibels: 25)])
+            ])
+        },
+        // A six-minute test with a masked, clamped catalog frequency and two frequencies the catalog does not code.
+        GoldenCase("audiogram-test-details") {
+            guard #available(iOS 18.1, macOS 15.1, watchOS 11.1, *) else {
+                throw AudiogramTestsUnavailable()
+            }
+            return try await audiogram(duration: 360, [
+                AudiogramPoint(hertz: 125, tests: [AudiogramTest(side: .left, decibels: 15)]),
+                AudiogramPoint(hertz: 250, tests: [
+                    AudiogramTest(side: .left, decibels: 20, masked: true, lowerBound: -10, upperBound: 80),
+                    AudiogramTest(side: .right, decibels: 25, upperBound: 100)
+                ]),
+                AudiogramPoint(hertz: 1_250.5, tests: [AudiogramTest(side: .right, decibels: 30)])
+            ])
         }
     ]
 
@@ -388,6 +411,61 @@ extension GoldenCase {
             metadata: metadata
         )
         return try StoredSampleFixtures.stored(correlation, uuid: GoldenFixtures.uuid(ordinal))
+    }
+}
+
+
+extension GoldenCase {
+    /// HealthKit states an audiogram's sensitivity tests from iOS 18.1, macOS 15.1 and watchOS 11.1.
+    struct AudiogramTestsUnavailable: Error {}
+}
+
+
+@available(iOS 18.1, macOS 15.1, watchOS 11.1, *)
+extension GoldenCase {
+    /// One audiogram sensitivity test of a golden case: the ear, the hearing level in dB, masking, and the source's
+    /// clamping bounds.
+    struct AudiogramTest {
+        let side: HKAudiogramSensitivityTestSide
+        let decibels: Double
+        var masked = false
+        var lowerBound: Double?
+        var upperBound: Double?
+    }
+
+    /// One audiogram frequency of a golden case and its tests.
+    struct AudiogramPoint {
+        let hertz: Double
+        let tests: [AudiogramTest]
+    }
+
+    /// An audiogram at the guide example's start, 2026-08-19T10:30:00-07:00, over `duration` seconds.
+    fileprivate static func audiogram(duration: TimeInterval, _ points: [AudiogramPoint]) async throws -> GoldenOutput {
+        let sensitivityPoints = try points.map { point in
+            let tests = try point.tests.map { test in
+                let clamping = try (test.lowerBound == nil && test.upperBound == nil ? nil : HKAudiogramSensitivityPointClampingRange(
+                    lowerBound: test.lowerBound.map { NSNumber(value: $0) },
+                    upperBound: test.upperBound.map { NSNumber(value: $0) }
+                ))
+                return try HKAudiogramSensitivityTest(
+                    sensitivity: HKQuantity(unit: .decibelHearingLevel(), doubleValue: test.decibels),
+                    type: .air,
+                    masked: test.masked,
+                    side: test.side,
+                    clampingRange: clamping
+                )
+            }
+            return try HKAudiogramSensitivityPoint(frequency: HKQuantity(unit: .hertz(), doubleValue: point.hertz), tests: tests)
+        }
+        let start = Date(timeIntervalSince1970: 1_787_160_600)
+        let sample = HKAudiogramSample(
+            sensitivityPoints: sensitivityPoints,
+            start: start,
+            end: start.addingTimeInterval(duration),
+            device: nil,
+            metadata: [HKMetadataKeyTimeZone: GoldenFixtures.timeZone]
+        )
+        return try await GoldenFixtures.export(try StoredSampleFixtures.stored(sample, uuid: GoldenFixtures.uuid(0x79)))
     }
 }
 
