@@ -33,6 +33,12 @@ enum Platform27Fixtures {
     static func isUnavailable(_ identifier: String) -> Bool {
         !isAvailable && types.contains { $0.rawValue == identifier }
     }
+
+    /// Whether a corpus vector id, such as `quantity/<identifier>/row`, names a platform 27 type this system or build
+    /// does not have.
+    static func namesUnavailableType(_ id: String) -> Bool {
+        id.split(separator: "/").contains { isUnavailable(String($0)) }
+    }
 }
 
 #endif

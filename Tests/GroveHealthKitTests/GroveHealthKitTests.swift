@@ -55,14 +55,17 @@ struct GroveHealthKitTests {
         #expect(HKQuantityType.allKnownQuantities.count == HKQuantityTypeIdentifier.allKnownIdentifiers.count)
         #expect(HKCorrelationType.allKnownCorrelations.count == HKCorrelationTypeIdentifier.allKnownIdentifiers.count)
         #expect(HKCategoryType.allKnownCategories.count == HKCategoryTypeIdentifier.allKnownIdentifiers.count)
-        // Platform 27 adds three types, on a platform 27 system built with its SDK.
-        var platform27Types = 0
+        // Platform 26.2 adds hypertension notifications, and platform 27 three types on a system built with its SDK.
+        var laterTypes = 0
+        if #available(iOS 26.2, macOS 26.2, watchOS 26.2, visionOS 26.2, *) {
+            laterTypes += 1
+        }
         #if compiler(>=6.4)
         if #available(iOS 27, macOS 27, watchOS 27, visionOS 27, *) {
-            platform27Types = 3
+            laterTypes += 3
         }
         #endif
-        #expect(HKObjectType.allKnownObjectTypes.count == 215 + platform27Types)
+        #expect(HKObjectType.allKnownObjectTypes.count == 214 + laterTypes)
     }
 
     @Test("Background delivery ownership preserves failed teardown for an exact retry")

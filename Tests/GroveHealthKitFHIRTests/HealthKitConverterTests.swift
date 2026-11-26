@@ -871,7 +871,8 @@ struct HealthKitFHIRConverterTests {
         // (the characteristics are no HKSample at all). Every other row converts its own sample; a row of another
         // status never does.
         let servedByRecordEntryPoint: Set<HealthKitSourceType> = [.electrocardiogram, .food]
-        let notYetEmitted: Set<HealthKitSourceType> = [.audiogram, .biologicalSex, .bloodType, .dateOfBirth, .fitzpatrickSkinType, .wheelchairUse]
+        let notYetEmitted = Set<HealthKitSourceType>([.audiogram, .biologicalSex, .bloodType, .dateOfBirth, .fitzpatrickSkinType, .wheelchairUse])
+            .union(Platform27Fixtures.isAvailable ? [] : Platform27Fixtures.convertibleOnlyWhereAvailable)
         for row in rows {
             let type = HealthKitSourceType(rawValue: row.sourceTypeIdentifier)
             let plan = type.map { HealthKitContentPlan[$0] }
