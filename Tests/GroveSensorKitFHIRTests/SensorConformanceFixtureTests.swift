@@ -174,8 +174,20 @@ struct SensorConformanceFixtureTests {
             ("accelerometer-summary-hybrid", .accelerometer(accelerometer)),
             ("ppg-summary-hybrid", .ppg(ppg))
         ]
+        // The sleep session again, with its native identifier disclosed under a deployment-governed system.
+        let disclosedSleepSession = SensorKitSleepSessionRecord(
+            sourceRecordID: try Self.sourceID("0b6f6f43-7d0c-4a8e-9f61-5d2a8c4e7b19"),
+            session: DateInterval(start: timestamp.addingTimeInterval(-28_800), end: timestamp),
+            nativeSessionIdentifier: "5F0C2B9A-1D4E-4C7B-8A3F-6E2D9B1C0A47"
+        )
+        let sleepSessionIdentifier = GovernedSourceIdentifierDisclosurePolicy.authorized(
+            system: IdentifierSystem("https://study.example.org/fhir/NamingSystem/sensorkit-sleep-session")
+        )
+        let exported: [(name: String, record: SensorKitRecord, sleepSessionIdentifier: GovernedSourceIdentifierDisclosurePolicy)] =
+            records.map { ($0.name, $0.record, .omit) }
+            + [("sleep-session-native-identifier", .sleepSession(disclosedSleepSession), sleepSessionIdentifier)]
         var fixtures: [String: ModelsR4.Bundle] = [:]
-        for entry in records {
+        for entry in exported {
             let producer = try SensorKitExporterFixtures.producer(
                 application: ApplicationDevice.test(
                     name: "Sensor Conformance Fixture",
@@ -184,7 +196,7 @@ struct SensorConformanceFixtureTests {
                 )
             )
             let exports = try await SensorKitExporterFixtures.collect(
-                SensorKitExporterFixtures.exporter(producer),
+                SensorKitExporterFixtures.exporter(producer, sleepSessionIdentifier: entry.sleepSessionIdentifier),
                 [entry.record],
                 timeZone: SensorKitExporterFixtures.timeZone,
                 recordingDevice: RecordingDevice.test(name: "Sensor Fixture Device"),
@@ -199,7 +211,7 @@ struct SensorConformanceFixtureTests {
         for (name, bundle) in fixtures {
             try encoder.encode(bundle).write(to: Self.fixtureDirectory.appendingPathComponent("\(name).json"))
         }
-        #expect(fixtures.count == 12)
+        #expect(fixtures.count == 13)
 
         try await writePackedBundle(of: records.map(\.record), at: timestamp.addingTimeInterval(20))
     }
