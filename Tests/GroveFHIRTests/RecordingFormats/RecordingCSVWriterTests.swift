@@ -13,6 +13,58 @@ import Testing
 
 @Suite
 struct RecordingCSVWriterTests {
+    @Test("The fields of one nullable group are all absent or all present, written and read")
+    func nullableGroupIsAbsentOrPresentTogether() throws {
+        let format = RegisteredRecordingFormat.headphoneSettingsSamples
+        let header = try #require(format.csvColumns).joined(separator: ",")
+        var writer = try RecordingCSVWriter(format: format)
+        // Seven required settings, then the ten hearing-assistance fields, then the device.
+        for (first, rest) in [("", ""), ("1", "1"), ("", "1"), ("1", "")] {
+            let values = Array(repeating: "0", count: 7) + [first] + Array(repeating: rest, count: 9) + ["headphones"]
+            let payload = Data((header + "\n" + values.joined(separator: ",") + "\n").utf8)
+            if first == rest {
+                try writer.append(values.map(RecordingCSVWriter.Field.text))
+                #expect(try RecordingCSVReader(payload, format: format).rows.first?.fields == values)
+            } else {
+                #expect(throws: RecordingCSVWriter.WriterError.incompleteNullableGroup("hearingAssistance")) {
+                    try writer.append(values.map(RecordingCSVWriter.Field.text))
+                }
+                #expect(throws: RecordingCSVReader.ReaderError.incompleteNullableGroup(row: 1, group: "hearingAssistance")) {
+                    try RecordingCSVReader(payload, format: format)
+                }
+            }
+        }
+        #expect(try RecordingCSVReader(writer.data(), format: format).rows.count == 2)
+    }
+
+    @Test("A field that violates its column is reported before the incomplete group it belongs to")
+    func columnValueIsCheckedBeforeItsGroup() throws {
+        var writer = try RecordingCSVWriter(format: .headphoneSettingsSamples)
+        let fields = Array(repeating: RecordingCSVWriter.Field.integer(0), count: 7) + [.text("x")]
+            + Array(repeating: RecordingCSVWriter.Field.absent, count: 9) + [.text("headphones")]
+        #expect(throws: RecordingCSVWriter.WriterError.invalidValue(column: "hearingAidEnabled")) {
+            try writer.append(fields)
+        }
+    }
+
+    @Test("An unsigned batch identifier above Int.max is written in the integer form")
+    func unsignedIntegerAboveIntMax() throws {
+        let format = RegisteredRecordingFormat.deviceMotionSamples
+        let columns = try #require(format.csvColumns)
+        var writer = try RecordingCSVWriter(format: format)
+        let fields = columns.map { column -> RecordingCSVWriter.Field in
+            switch column {
+            case "identifier": .unsignedInteger(.max)
+            case "device": .text("AirPods")
+            case "magneticFieldAccuracy", "sensorLocation": .integer(1)
+            default: .number(0.5)
+            }
+        }
+        try writer.append(fields)
+        let row = try #require(try RecordingCSVReader(writer.data(), format: format).rows.first)
+        #expect(row["identifier"] == "18446744073709551615")
+    }
+
     @Test
     func headerAndEveryRowEndInLineFeed() throws {
         var writer = try RecordingCSVWriter(format: .beatIntervalSeries)

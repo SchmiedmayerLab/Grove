@@ -17,7 +17,7 @@ struct SensorKitOutputDefinitionTests {
     @Test
     func deferredInventoryDoesNotBecomeProducerAvailability() throws {
         let rows = SensorKitCatalog.current.entries
-        #expect(rows.compactMap(\.implementedOutput).count == 21)
+        #expect(rows.compactMap(\.implementedOutput).count == 23)
         #expect(rows.filter { $0.status == .deferred }.allSatisfy { $0.implementedOutput == nil })
         for row in rows {
             guard let output = row.implementedOutput else { continue }

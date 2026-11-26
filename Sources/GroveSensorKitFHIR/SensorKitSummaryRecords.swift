@@ -129,14 +129,20 @@ public struct SensorKitKeyboardMetricsRecord: Sendable {
 }
 
 
-/// A SensorKit sleep session interval assertion; the source publishes only the session bounds.
+/// A SensorKit sleep session interval assertion and the session's native identifier.
 public struct SensorKitSleepSessionRecord: Sendable {
     public let sourceRecordID: SensorKitSourceRecordID
     public let session: DateInterval
+    /// The exact `SRSleepSession.identifier`, or `nil` when the source states none. The sleep-session Observation
+    /// carries it only under ``SensorKitFHIRExporter/Options/sleepSessionIdentifier``; it never enters a Grove identity.
+    public let nativeSessionIdentifier: String?
 
-    public init(sourceRecordID: SensorKitSourceRecordID, session: DateInterval) {
+    /// Creates a sleep session record; an empty `nativeSessionIdentifier` is a session the source states no identifier
+    /// for.
+    public init(sourceRecordID: SensorKitSourceRecordID, session: DateInterval, nativeSessionIdentifier: String? = nil) {
         self.sourceRecordID = sourceRecordID
         self.session = session
+        self.nativeSessionIdentifier = nativeSessionIdentifier?.isEmpty == false ? nativeSessionIdentifier : nil
     }
 }
 

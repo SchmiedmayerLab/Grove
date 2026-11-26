@@ -30,19 +30,22 @@ In order to use SensorKit in your app, you need to list each sensor you want to 
 
 Create an entry for the `com.apple.developer.sensorkit.reader.allow` key, of type array, and add each sensor's key to that array.
 
-| Sensor                      | Entitlement            |
-| :-------------------------- | :--------------------- |
-| ``Sensor/accelerometer``    | `motion-accelerometer` |
-| ``Sensor/ambientLight``     | `ambient-light-sensor` |
-| ``Sensor/ambientPressure``  | `ambient-pressure`     |
-| ``Sensor/deviceUsage``      | `device-usage`         |
-| ``Sensor/ecg``              | `ECG`                  |
-| ``Sensor/heartRate``        | `heart-rate`           |
-| ``Sensor/onWrist``          | `on-wrist`             |
-| ``Sensor/pedometer``        | `pedometer`            |
-| ``Sensor/ppg``              | `PPG`                  |
-| ``Sensor/visits``           | `visits`               |
-| ``Sensor/wristTemperature`` | `wrist-temperature`    |
+| Sensor                       | Entitlement            |
+| :--------------------------- | :--------------------- |
+| ``Sensor/accelerometer``     | `motion-accelerometer` |
+| ``Sensor/ambientLight``      | `ambient-light-sensor` |
+| ``Sensor/ambientPressure``   | `ambient-pressure`     |
+| ``Sensor/deviceUsage``       | `device-usage`         |
+| ``Sensor/ecg``               | `ECG`                  |
+| ``Sensor/headphoneMotion``   | `motion-headphone`     |
+| ``Sensor/headphoneSettings`` | `headphone-settings`   |
+| ``Sensor/heartRate``         | `heart-rate`           |
+| ``Sensor/onWrist``           | `on-wrist`             |
+| ``Sensor/pedometer``         | `pedometer`            |
+| ``Sensor/ppg``               | `PPG`                  |
+| ``Sensor/sleepSessions``     | `sleep-sessions`       |
+| ``Sensor/visits``            | `visits`               |
+| ``Sensor/wristTemperature``  | `wrist-temperature`    |
 
 
 ### Example
