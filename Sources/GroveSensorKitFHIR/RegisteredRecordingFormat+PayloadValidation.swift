@@ -129,7 +129,7 @@ extension RegisteredRecordingFormat {
             } catch {
                 throw .invalidPhotoplethysmogramPayload
             }
-        case .ambientLightSamples, .ambientPressureSamples, .beatIntervalSeries, .heartRateSamples,
+        case .ambientLightSamples, .ambientPressureSamples, .beatIntervalSeries, .deviceMotionSamples, .headphoneSettingsSamples, .heartRateSamples,
              .locationTrackSamples, .odometerSamples, .pedometerSamples, .triaxialAccelerationSamples,
              .triaxialRotationSamples, .wristTemperatureSamples:
             do {

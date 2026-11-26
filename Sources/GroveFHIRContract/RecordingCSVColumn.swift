@@ -19,6 +19,16 @@ struct RecordingCSVColumn: Sendable {
     let name: String
     let type: ValueType
     let nullable: Bool
+    /// The optional source object this column belongs to: in every row, the fields of one group are all empty or all
+    /// non-empty.
+    let nullableGroup: String?
+
+    init(name: String, type: ValueType, nullable: Bool, nullableGroup: String? = nil) {
+        self.name = name
+        self.type = type
+        self.nullable = nullable
+        self.nullableGroup = nullableGroup
+    }
 
     /// Whether `value` is a canonical base-ten integer: no sign for zero, no leading zeros and no plus sign.
     static func isInteger(_ value: String) -> Bool {
@@ -62,5 +72,22 @@ struct RecordingCSVColumn: Sendable {
         case .integer: Self.isInteger(value)
         case .number, .timestamp: Self.isNumber(value)
         }
+    }
+}
+
+
+extension [RecordingCSVColumn] {
+    /// The first nullable group, in column order, whose fields in `values` are neither all empty nor all non-empty.
+    func incompleteNullableGroup(_ values: some Sequence<String>) -> String? {
+        var present: [String: Bool] = [:]
+        for (column, value) in zip(self, values) {
+            guard let group = column.nullableGroup else {
+                continue
+            }
+            if let prior = present.updateValue(!value.isEmpty, forKey: group), prior != !value.isEmpty {
+                return group
+            }
+        }
+        return nil
     }
 }

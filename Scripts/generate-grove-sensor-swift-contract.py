@@ -334,14 +334,21 @@ def generate_registry(sensor_path: Path, registry_path: Path) -> str:
     ])
     for code in sorted(csv_formats):
         columns = csv_formats[code]["columns"]
+        definitions = []
         for column in columns:
             if column.get("type") not in {"string", "integer", "number", "timestamp"} or not isinstance(column.get("nullable"), bool):
                 raise ValueError(f"{code}: invalid column type or nullability")
-        definitions = ", ".join(
-            f".init(name: {swift_string(column['name'])}, type: .{column['type']}, nullable: {str(column['nullable']).lower()})"
-            for column in columns
-        )
-        lines.append(f"        case .{swift_format_case(code)}: [{definitions}]")
+            group_argument = ""
+            if "nullableGroup" in column:
+                group = column["nullableGroup"]
+                if not isinstance(group, str) or not group.strip() or not column["nullable"]:
+                    raise ValueError(f"{code}: invalid nullable group")
+                group_argument = f", nullableGroup: {swift_string(group)}"
+            definitions.append(
+                f".init(name: {swift_string(column['name'])}, type: .{column['type']}, "
+                f"nullable: {str(column['nullable']).lower()}{group_argument})"
+            )
+        lines.append(f"        case .{swift_format_case(code)}: [{', '.join(definitions)}]")
     lines.extend([
         "        default: nil",
         "        }",
