@@ -104,6 +104,7 @@ struct ConformanceFixtureTests {
         "exporter-deployment-own-heart-rate",
         "exporter-deployment-electrocardiogram",
         "exporter-deployment-electrocardiogram-symptom",
+        "electrocardiogram-unreadable-symptoms",
         "exporter-deployment-blood-pressure",
         "exporter-deployment-retraction",
         "exporter-clinical-record-r4",

@@ -335,6 +335,11 @@ enum HealthKitElectrocardiogramClaim {
         1: "version1",
         2: "version2",
     ]
+    /// The data-absent reason of the waveform's one member when the symptoms of a present ECG could not be read.
+    static let unreadableSymptomsReason = DataAbsentReasonContract(
+        extensionURL: "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+        code: "unknown"
+    )
     /// The symptom source types an ECG may reference through Observation.hasMember.
     static let correlatedSymptomSourceTypes: Set<HealthKitSourceType> = [
         .rapidPoundingOrFlutteringHeartbeat,
