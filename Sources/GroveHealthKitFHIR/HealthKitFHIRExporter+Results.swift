@@ -37,7 +37,7 @@ extension HealthKitFHIRExporter {
         /// attributes a saved correlation's members to the correlation's source.
         case unsavedSample(UnsavedSample, source: HKSource = .default())
         /// An electrocardiogram with its voltages and correlated symptom samples; each symptom becomes a
-        /// record of its own.
+        /// record of its own. A present symptoms status without symptom samples states the symptoms as unknown.
         case electrocardiogram(HKElectrocardiogram, voltages: [HKElectrocardiogram.VoltageMeasurement], symptoms: [HKCategorySample])
         /// A heartbeat series with its beats, exported as a recording document.
         case heartbeatSeries(HKHeartbeatSeriesSample, beats: [Heartbeat])

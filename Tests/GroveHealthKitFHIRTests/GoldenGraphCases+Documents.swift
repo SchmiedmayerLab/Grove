@@ -38,6 +38,11 @@ extension GoldenCase {
         GoldenCase("electrocardiogram-symptom-companion") {
             try await electrocardiogram(uuid: 61, symptom: GoldenFixtures.uuid(0x61), index: 1)
         },
+        // Symptoms present, none of whose samples the caller could read.
+        GoldenCase("electrocardiogram-unreadable-symptoms") {
+            let record = try electrocardiogramRecord(uuid: 62, symptoms: [], symptomsStatus: .present)
+            return try await GoldenFixtures.export(ExporterFixtures.electrocardiogram(record, symptoms: []))
+        },
         GoldenCase("heartbeat-series") {
             let series = try StoredSampleFixtures.seriesSample(
                 HKHeartbeatSeriesSample.self,
@@ -162,10 +167,11 @@ extension GoldenCase {
     /// An ECG of the corpus's reading under Apple's second algorithm version, with its voltages, recorded by the watch
     /// and written by the foreign application: sinus rhythm unless `classification` says otherwise, in the goldens' zone
     /// unless `timeZoned` is false, stating `averageHeartRate` (by default the reading's), and stating its symptoms
-    /// present exactly when `symptoms` has any.
+    /// present exactly when `symptoms` has any, unless `symptomsStatus` states another status.
     static func electrocardiogramRecord(
         uuid ordinal: UInt8,
         symptoms: [HKCategorySample],
+        symptomsStatus: HKElectrocardiogram.SymptomsStatus? = nil,
         classification: HKElectrocardiogram.Classification = .sinusRhythm,
         averageHeartRate: Double? = ContentCorpusGrid.electrocardiogramReading.averageHeartRate,
         timeZoned: Bool = true
@@ -177,7 +183,7 @@ extension GoldenCase {
         ]) { _, new in new }
         let ecg = try StoredSampleFixtures.electrocardiogram(facts: facts, reading: StoredElectrocardiogram.Reading(
             classification: classification,
-            symptomsStatus: symptoms.isEmpty ? .none : .present,
+            symptomsStatus: symptomsStatus ?? (symptoms.isEmpty ? .none : .present),
             numberOfVoltageMeasurements: reading.reportedCount,
             averageHeartRate: averageHeartRate.map { HKQuantity(unit: GoldenFixtures.beatsPerMinute, doubleValue: $0) },
             samplingFrequency: reading.samplingFrequency.map { HKQuantity(unit: .hertz(), doubleValue: $0) }

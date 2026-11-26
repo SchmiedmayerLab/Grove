@@ -5606,7 +5606,7 @@ package enum HealthKitContract {
             measurementIDs: ["electrocardiogram"],
             profiles: [Profile.groveSensorEcgObservation, Profile.healthkitEcgObservation],
             implementationStatus: .supported,
-            requirement: "The caller supplies the HKElectrocardiogram, every voltage measurement with its exact timeSinceSampleStart, and each associated HKCategorySample when symptomsStatus is present. Classification is Observation.interpretation; Apple ECG algorithm version is Observation.method; optional average heart rate is a separate LOINC 8867-4 Observation derived from the waveform. Each supplied symptom is converted through its existing HealthKit symptom Observation profile as a separate record, and the ECG hasMember carries that Observation's opaque source-output Identifier. Sampling frequency and reported count are validated against SampledData but are not duplicated on the wire. The adapter preserves source and waveform intervals, lead, offsets, and voltages without fetching or resampling."
+            requirement: "The caller supplies the HKElectrocardiogram, every voltage measurement with its exact timeSinceSampleStart, and each associated HKCategorySample when symptomsStatus is present, or the fact that they could not be read, which the ECG states as a single data-absent-reason unknown hasMember entry. Classification is Observation.interpretation; Apple ECG algorithm version is Observation.method; optional average heart rate is a separate LOINC 8867-4 Observation derived from the waveform. Each supplied symptom is converted through its existing HealthKit symptom Observation profile as a separate record, and the ECG hasMember carries that Observation's opaque source-output Identifier. Sampling frequency and reported count are validated against SampledData but are not duplicated on the wire. The adapter preserves source and waveform intervals, lead, offsets, and voltages without fetching or resampling."
         ),
         HealthKitContractRow(
             sourceTypeIdentifier: "HKDataTypeIdentifierHeartbeatSeries",
@@ -8027,6 +8027,29 @@ extension OpaqueIdentityKind {
 }
 
 
+/// A data-absent reason: the standard extension and the code it states.
+package struct DataAbsentReasonContract: Hashable, Sendable {
+    package let extensionURL: FHIRPrimitive<FHIRURI>
+    package let code: String
+
+    package init(extensionURL: FHIRPrimitive<FHIRURI>, code: String) {
+        self.extensionURL = extensionURL
+        self.code = code
+    }
+}
+
+
+/// A governed Reference path at which a Reference of a resource claiming one of `profiles` may carry nothing but
+/// one data-absent reason of `codes`.
+package struct DataAbsentReferencePolicy: Sendable {
+    package let resourceType: String
+    package let path: String
+    package let profiles: [FHIRPrimitive<Canonical>]
+    package let extensionURL: FHIRPrimitive<FHIRURI>
+    package let codes: Set<String>
+}
+
+
 /// Frozen exchange-graph values generated from exchange-protocol.json.
 package enum ExchangeContract {
     package static let fullURLNamespace = "43df4575-bff7-5a57-9a80-2472cd2b0623"
@@ -8052,4 +8075,13 @@ package enum ExchangeContract {
         "QuestionnaireResponse",
     ]
     package static let activeLifecycleResourceType = "Provenance"
+    package static let dataAbsentReferences: [DataAbsentReferencePolicy] = [
+        DataAbsentReferencePolicy(
+            resourceType: "Observation",
+            path: "hasMember",
+            profiles: [Profile.healthkitEcgObservation],
+            extensionURL: "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+            codes: ["unknown"]
+        ),
+    ]
 }

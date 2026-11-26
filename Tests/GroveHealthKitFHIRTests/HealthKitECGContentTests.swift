@@ -371,9 +371,7 @@ struct HealthKitECGContentTests {
         let first = symptom(.dizziness)
         let unsupported = symptom(.sleepAnalysis)
 
-        #expect(throws: HealthKitConversionError.ecgEvidence(.symptomsRequired)) {
-            try HealthKitECGContent.validatedSymptoms([], status: .present)
-        }
+        #expect(try HealthKitECGContent.validatedSymptoms([], status: .present).isEmpty)
         #expect(throws: HealthKitConversionError.ecgEvidence(.unexpectedSymptoms)) {
             try HealthKitECGContent.validatedSymptoms([first], status: .none)
         }
@@ -457,6 +455,89 @@ struct HealthKitECGContentTests {
         #expect(set.companions.count == 2)
         let records = set.all.map(\.record.sourceRecord)
         #expect(Set(records).count == records.count)
+    }
+
+    /// A present ECG without symptom samples states its symptoms as unknown: one member with only the data-absent
+    /// reason, no symptom record, and the exchange graph admits that member on the HealthKit ECG alone.
+    @Test("A present ECG whose symptoms could not be read states them as unknown")
+    func unreadableSymptoms() async throws {
+        let record = try GoldenCase.electrocardiogramRecord(uuid: 0xD3, symptoms: [], symptomsStatus: .present)
+        let set = try await ExporterFixtures.export(ExporterFixtures.electrocardiogram(record, symptoms: []))
+        #expect(set.companions.isEmpty)
+        let members = try #require(set.observation.hasMember)
+        try #require(members.count == 1)
+        let reason = Extension(url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", value: .code("unknown"))
+        #expect(members[0] == Reference(extension: [reason]))
+        #expect(set.observation.extension?.contains {
+            $0.url == Canonicals.healthKitECGSymptomsStatusExtension && $0.value == .code("present")
+        } == true)
+
+        let none = try GoldenCase.electrocardiogramRecord(uuid: 0xD4, symptoms: [])
+        #expect(try await ExporterFixtures.export(ExporterFixtures.electrocardiogram(none, symptoms: [])).observation.hasMember == nil)
+    }
+
+    /// The exchange graph admits a member without a target only as the unknown symptoms of a HealthKit ECG waveform.
+    @Test("A data-absent member is refused on another Observation, with a reason other than unknown, and beside other members")
+    func dataAbsentMemberOutsideTheECGCaseIsRefused() async throws {
+        let record = try GoldenCase.electrocardiogramRecord(uuid: 0xD6, symptoms: [], symptomsStatus: .present)
+        let graph = try await ExporterFixtures.export(ExporterFixtures.electrocardiogram(record, symptoms: [])).primary.graph
+
+        /// Validates the graph after `change` replaced the `hasMember` of the waveform or of the average heart rate.
+        func validate(waveform: Bool, _ change: (_ members: [[String: Any]]) -> [[String: Any]]) throws {
+            var root = try #require(try JSONSerialization.jsonObject(with: graph.json) as? [String: Any])
+            var entries = try #require(root["entry"] as? [[String: Any]])
+            let resources = entries.map { $0["resource"] as? [String: Any] ?? [:] }
+            let waveformMembers = try #require(resources.lazy.compactMap { $0["hasMember"] as? [[String: Any]] }.first)
+            let index = try #require(resources.firstIndex {
+                $0["resourceType"] as? String == "Observation" && ($0["component"] != nil) == waveform
+            })
+            var resource = resources[index]
+            resource["hasMember"] = change(waveformMembers)
+            entries[index]["resource"] = resource
+            root["entry"] = entries
+            _ = try ExchangeGraph(validating: JSONSerialization.data(withJSONObject: root), kind: graph.kind)
+        }
+
+        try validate(waveform: true) { $0 }
+        let otherReason = #expect(throws: ExchangeGraphError.self) {
+            try validate(waveform: true) { members in
+                members.map { member in
+                    var member = member
+                    member["extension"] = (member["extension"] as? [[String: Any]])?.map { $0.merging(["valueCode": "masked"]) { $1 } }
+                    return member
+                }
+            }
+        }
+        let otherObservation = #expect(throws: ExchangeGraphError.self) {
+            try validate(waveform: false) { $0 }
+        }
+        let twoUnknown = #expect(throws: ExchangeGraphError.self) {
+            try validate(waveform: true) { $0 + $0 }
+        }
+        let besideAMember = #expect(throws: ExchangeGraphError.self) {
+            try validate(waveform: true) { $0 + [["identifier": ["system": "urn:ietf:rfc:3986", "value": "urn:uuid:\(UUID())"]]] }
+        }
+        for error in [otherReason, otherObservation, twoUnknown, besideAMember] {
+            #expect(error?.diagnostic.code == ExchangeGraphRule.mobileExchangeReferenceShape.rawValue)
+        }
+    }
+
+    @Test("The exchange graph admits a data-absent member only where the reference policy names the path and profile")
+    func dataAbsentMembersOnlyOnTheECG() throws {
+        let unknown = Reference(dataAbsent: HealthKitElectrocardiogramClaim.unreadableSymptomsReason)
+        let policy = try #require(ExchangeContract.dataAbsentReferences.first)
+        #expect(policy.admits(unknown, profiles: HealthKitContract.electrocardiogramProfiles))
+        #expect(!policy.admits(unknown, profiles: [Profile.healthkitObservation]))
+        let declined = Reference(dataAbsent: DataAbsentReasonContract(extensionURL: policy.extensionURL, code: "asked-declined"))
+        #expect(!policy.admits(declined, profiles: HealthKitContract.electrocardiogramProfiles))
+        let reasons = unknown.extension ?? []
+        for variant in [
+            Reference(extension: reasons, type: "Observation"),
+            Reference(display: "Unknown", extension: reasons),
+            Reference(extension: reasons + reasons)
+        ] {
+            #expect(!policy.admits(variant, profiles: HealthKitContract.electrocardiogramProfiles))
+        }
     }
 
     private func symptom(_ type: HKCategoryTypeIdentifier) -> HKCategorySample {

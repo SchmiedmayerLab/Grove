@@ -812,6 +812,7 @@ def electrocardiogram_claim_lines(
     ]
     for name in ELECTROCARDIOGRAM_VALUE_MAPPINGS:
         lines.extend(closed_value_mapping_lines(name, mappings[name]))
+    lines.extend(unreadable_symptoms_lines(ecg_claim))
     lines.extend([
         "    /// The symptom source types an ECG may reference through Observation.hasMember.",
         "    static let correlatedSymptomSourceTypes: Set<HealthKitSourceType> = [",
@@ -821,6 +822,67 @@ def electrocardiogram_claim_lines(
         "",
     ])
     return lines
+
+
+# The governed Reference paths at which the Swift exchange-graph validator admits a data-absent-only Reference.
+DATA_ABSENT_REFERENCE_PATHS = {("Observation", "hasMember")}
+
+
+def data_absent_reference_lines(exchange_protocol: dict, profile_reference: Callable[[str], str]) -> list[str]:
+    """The References that carry only a data-absent reason, each admitted at one governed path for its profiles."""
+    policy = exchange_protocol["referencePolicy"]
+    governed = {(path["resourceType"], path["path"]) for path in policy["paths"]}
+    lines = ["    package static let dataAbsentReferences: [DataAbsentReferencePolicy] = ["]
+    for reference in policy.get("dataAbsentReferences", []):
+        location = (reference.get("resourceType"), reference.get("path"))
+        codes = reference.get("codes")
+        if (
+            location not in governed
+            or location not in DATA_ABSENT_REFERENCE_PATHS
+            or not reference.get("profiles")
+            or not isinstance(reference.get("extension"), str)
+            or not isinstance(codes, list)
+            or not codes
+            or not all(isinstance(code, str) for code in codes)
+        ):
+            raise ValueError(
+                f"data-absent reference {reference!r} is not one the exchange graph validates: a governed "
+                f"{sorted(DATA_ABSENT_REFERENCE_PATHS)} path with profiles, an extension and codes"
+            )
+        lines.extend([
+            "        DataAbsentReferencePolicy(",
+            f"            resourceType: {swift_string(reference['resourceType'])},",
+            f"            path: {swift_string(reference['path'])},",
+            f"            profiles: [{', '.join(profile_reference(profile) for profile in reference['profiles'])}],",
+            f"            extensionURL: {swift_string(reference['extension'])},",
+            f"            codes: [{', '.join(swift_string(code) for code in codes)}]",
+            "        ),",
+        ])
+    lines.append("    ]")
+    return lines
+
+
+def unreadable_symptoms_lines(ecg_claim: dict) -> list[str]:
+    """The data-absent reason the waveform's one member states when a present ECG's symptoms could not be read."""
+    unreadable = ecg_claim["correlatedSymptomEvidence"].get("unreadableSymptoms")
+    if (
+        not isinstance(unreadable, dict)
+        or unreadable.get("symptomsStatus") != "present"
+        or unreadable.get("r4Element") != "Observation.hasMember"
+        or unreadable.get("cardinality") != "1..1"
+        or not isinstance(unreadable.get("extension"), str)
+        or not isinstance(unreadable.get("code"), str)
+    ):
+        raise ValueError(
+            "HealthKit ECG unreadable symptoms must be one Observation.hasMember data-absent reason of a present status"
+        )
+    return [
+        "    /// The data-absent reason of the waveform's one member when the symptoms of a present ECG could not be read.",
+        "    static let unreadableSymptomsReason = DataAbsentReasonContract(",
+        f"        extensionURL: {swift_string(unreadable['extension'])},",
+        f"        code: {swift_string(unreadable['code'])}",
+        "    )",
+    ]
 
 
 def load_catalog(path: Path) -> dict:
@@ -1727,6 +1789,29 @@ def generate(catalog_directory: Path) -> str:
     lines.extend(opaque_identity_lines(exchange_protocol))
     vectors = equality_vectors(exchange_protocol)
     lines.extend([
+        "/// A data-absent reason: the standard extension and the code it states.",
+        "package struct DataAbsentReasonContract: Hashable, Sendable {",
+        "    package let extensionURL: FHIRPrimitive<FHIRURI>",
+        "    package let code: String",
+        "",
+        "    package init(extensionURL: FHIRPrimitive<FHIRURI>, code: String) {",
+        "        self.extensionURL = extensionURL",
+        "        self.code = code",
+        "    }",
+        "}",
+        "",
+        "",
+        "/// A governed Reference path at which a Reference of a resource claiming one of `profiles` may carry nothing but",
+        "/// one data-absent reason of `codes`.",
+        "package struct DataAbsentReferencePolicy: Sendable {",
+        "    package let resourceType: String",
+        "    package let path: String",
+        "    package let profiles: [FHIRPrimitive<Canonical>]",
+        "    package let extensionURL: FHIRPrimitive<FHIRURI>",
+        "    package let codes: Set<String>",
+        "}",
+        "",
+        "",
         "/// Frozen exchange-graph values generated from exchange-protocol.json.",
         "package enum ExchangeContract {",
         f"    package static let fullURLNamespace = {swift_string(exchange_protocol['entryIdentity']['fullUrl']['namespace'])}",
@@ -1749,6 +1834,7 @@ def generate(catalog_directory: Path) -> str:
         "    ]",
         "    package static let activeLifecycleResourceType = "
         f"{swift_string(active_entry_policy['lifecycleResourceType'])}",
+        *data_absent_reference_lines(exchange_protocol, profile_reference),
         "}",
         "",
     ])

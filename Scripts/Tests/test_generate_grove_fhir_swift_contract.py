@@ -443,6 +443,13 @@ class GenerateGroveFHIRSwiftContractTests(unittest.TestCase):
                             "url": "https://grovealliance.org/fhir/healthkit/StructureDefinition/"
                             "healthkit-ecg-correlated-symptom",
                             "sourceTypes": ["HKCategoryTypeIdentifierFatigue"],
+                            "unreadableSymptoms": {
+                                "symptomsStatus": "present",
+                                "r4Element": "Observation.hasMember",
+                                "cardinality": "1..1",
+                                "extension": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                                "code": "unknown",
+                            },
                         },
                     }
                 },
@@ -520,6 +527,23 @@ class GenerateGroveFHIRSwiftContractTests(unittest.TestCase):
             },
             "exchange-protocol.json": {
                 **base,
+                "referencePolicy": {
+                    "paths": [
+                        {"resourceType": "Observation", "path": "hasMember", "repeating": True, "targetTypes": ["Observation"]},
+                        {"resourceType": "Observation", "path": "subject", "repeating": False, "targetTypes": ["Patient"]},
+                    ],
+                    "dataAbsentReferences": [
+                        {
+                            "resourceType": "Observation",
+                            "path": "hasMember",
+                            "profiles": [
+                                "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-ecg-observation"
+                            ],
+                            "extension": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                            "codes": ["unknown"],
+                        }
+                    ],
+                },
                 "extensions": {
                     "entryKey": (
                         "https://grovealliance.org/fhir/mobile/StructureDefinition/"
@@ -886,6 +910,57 @@ class GenerateGroveFHIRSwiftContractTests(unittest.TestCase):
         del catalogs["healthkit-adapter.json"]["sourceDocumentTimeExtension"]
         with self.assertRaisesRegex(ValueError, "sourceDocumentTimeExtension"):
             self.generate(catalogs)
+
+    def test_generates_the_data_absent_references_and_the_unreadable_symptoms_reason(self):
+        generated = self.generate(self.catalogs())
+
+        self.assertIn(
+            "        DataAbsentReferencePolicy(\n"
+            '            resourceType: "Observation",\n'
+            '            path: "hasMember",\n'
+            "            profiles: [Profile.healthkitEcgObservation],\n"
+            '            extensionURL: "http://hl7.org/fhir/StructureDefinition/data-absent-reason",\n'
+            '            codes: ["unknown"]\n'
+            "        ),\n",
+            generated,
+        )
+        self.assertIn(
+            "    static let unreadableSymptomsReason = DataAbsentReasonContract(\n"
+            '        extensionURL: "http://hl7.org/fhir/StructureDefinition/data-absent-reason",\n'
+            '        code: "unknown"\n',
+            self.generate_healthkit(self.catalogs()),
+        )
+
+    def test_rejects_a_data_absent_reference_the_validator_does_not_check(self):
+        changes = {
+            "ungoverned": lambda reference: reference.update(path="focus"),
+            "unvalidated": lambda reference: reference.update(path="subject"),
+            "profiles": lambda reference: reference.update(profiles=[]),
+            "codes": lambda reference: reference.update(codes=[]),
+            "extension": lambda reference: reference.pop("extension"),
+        }
+        for name, change in changes.items():
+            catalogs = self.catalogs()
+            change(catalogs["exchange-protocol.json"]["referencePolicy"]["dataAbsentReferences"][0])
+            with self.subTest(change=name), self.assertRaisesRegex(ValueError, "data-absent reference"):
+                self.generate(catalogs)
+
+    def test_rejects_unreadable_symptoms_it_does_not_emit(self):
+        def claim(catalogs):
+            evidence = catalogs["healthkit-adapter.json"]["sensorAdapterClaims"]["electrocardiogram"]["correlatedSymptomEvidence"]
+            return evidence["unreadableSymptoms"]
+
+        changes = {
+            "status": lambda unreadable: unreadable.update(symptomsStatus="notSet"),
+            "element": lambda unreadable: unreadable.update(r4Element="Observation.derivedFrom"),
+            "cardinality": lambda unreadable: unreadable.update(cardinality="0..*"),
+            "code": lambda unreadable: unreadable.pop("code"),
+        }
+        for name, change in changes.items():
+            catalogs = self.catalogs()
+            change(claim(catalogs))
+            with self.subTest(change=name), self.assertRaisesRegex(ValueError, "unreadable symptoms"):
+                self.generate_healthkit(catalogs)
 
     def test_rejects_mismatched_clinical_release_representation(self):
         catalogs = self.catalogs()
