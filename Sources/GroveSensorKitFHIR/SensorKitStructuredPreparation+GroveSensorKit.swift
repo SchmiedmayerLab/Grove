@@ -159,8 +159,7 @@ public struct SensorKitPreparedStructuredRecord: Sendable {
         self.nativePayload = nil
     }
 
-    /// Prepares a sleep session with its native identifier, which enters the retry evidence but no Grove identity. An
-    /// empty identifier is a session the source states no identifier for.
+    /// Prepares a sleep session with its native identifier, which enters the retry evidence but no Grove identity.
     @available(iOS 26, *)
     public init(sleepSession session: SRSleepSession.SafeRepresentation) throws {
         var writer = RecordingBinaryWriter()
@@ -171,7 +170,6 @@ public struct SensorKitPreparedStructuredRecord: Sendable {
             throw SensorKitRecordError.invalidReportDuration(field: "duration")
         }
         writer.writeString(session.identifier)
-        let nativeSessionIdentifier = session.identifier.isEmpty ? nil : session.identifier
         self.makeRecord = { sourceRecordID, nativeRecording in
             guard nativeRecording == nil else {
                 throw SensorKitRecordError.invalidRecordingFormat
@@ -179,7 +177,7 @@ public struct SensorKitPreparedStructuredRecord: Sendable {
             return .sleepSession(SensorKitSleepSessionRecord(
                 sourceRecordID: sourceRecordID,
                 session: DateInterval(start: session.startDate, duration: session.duration),
-                nativeSessionIdentifier: nativeSessionIdentifier
+                nativeSessionIdentifier: session.identifier
             ))
         }
         self.retryEvidence = writer.data()

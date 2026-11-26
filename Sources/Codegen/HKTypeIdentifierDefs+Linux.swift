@@ -1728,6 +1728,7 @@ extension SampleTypeIdentifierDefinition {
         ),
     ]
     + {
+        #if compiler(>=6.4)
         if #available(iOS 27.0, macOS 27.0, watchOS 27.0, visionOS 27.0, *) {
             return [SampleTypeIdentifierDefinition.staticProperty(
                 parentStruct: "HKQuantityTypeIdentifier",
@@ -1738,6 +1739,7 @@ extension SampleTypeIdentifierDefinition {
                 )
             )]
         }
+        #endif
         return []
     }()
     + {
@@ -1754,6 +1756,7 @@ extension SampleTypeIdentifierDefinition {
         return []
     }()
     + {
+        #if compiler(>=6.4)
         if #available(iOS 27.0, macOS 27.0, watchOS 27.0, visionOS 27.0, *) {
             return [SampleTypeIdentifierDefinition.staticProperty(
                 parentStruct: "HKCategoryTypeIdentifier",
@@ -1764,9 +1767,11 @@ extension SampleTypeIdentifierDefinition {
                 )
             )]
         }
+        #endif
         return []
     }()
     + {
+        #if compiler(>=6.4)
         if #available(iOS 27.0, macOS 27.0, watchOS 27.0, visionOS 27.0, *) {
             return [SampleTypeIdentifierDefinition.staticProperty(
                 parentStruct: "HKCategoryTypeIdentifier",
@@ -1777,6 +1782,7 @@ extension SampleTypeIdentifierDefinition {
                 )
             )]
         }
+        #endif
         return []
     }()
 }

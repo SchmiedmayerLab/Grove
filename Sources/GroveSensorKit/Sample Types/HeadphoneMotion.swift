@@ -11,7 +11,7 @@
 public import CoreMotion
 public import Foundation
 public import GroveFoundation
-import SensorKit
+public import SensorKit
 
 
 // `CMRecordedDeviceMotion` and the headphone motion sensor exist only in the iOS 27 SDK.

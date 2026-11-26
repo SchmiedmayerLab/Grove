@@ -39,6 +39,38 @@ struct SensorConformanceFixtureTests {
         )
     }
 
+    /// One device motion row with a batch identifier above `Int64.max`.
+    private static func headphoneMotionPayload(at timestamp: Date) throws -> Data {
+        let format = RegisteredRecordingFormat.deviceMotionSamples
+        var writer = try RecordingCSVWriter(format: format)
+        try writer.append(try #require(format.csvColumns).map { column -> RecordingCSVWriter.Field in
+            switch column {
+            case "timestamp": .timestamp(timestamp)
+            case "storedTimestamp": .timestamp(timestamp.addingTimeInterval(5))
+            case "identifier": .unsignedInteger(UInt64(Int64.max) + 1)
+            case "magneticFieldAccuracy", "sensorLocation": .integer(1)
+            case "device": .text("AirPods")
+            default: .number(0.25)
+            }
+        })
+        return writer.data()
+    }
+
+    /// Two headphone settings rows: one with its hearing-assistance settings, one without them.
+    private static func headphoneSettingsPayload(at timestamp: Date) throws -> Data {
+        let format = RegisteredRecordingFormat.headphoneSettingsSamples
+        var writer = try RecordingCSVWriter(format: format)
+        let required: [RecordingCSVWriter.Field] = [.integer(2), .integer(3), .integer(1), .integer(1), .integer(2), .integer(0)]
+        let hearingAssistance: [RecordingCSVWriter.Field] = Array(repeating: .integer(1), count: 6)
+            + [.number(0.5), .number(0), .number(-0.25), .number(0.75)]
+        try writer.append([.timestamp(timestamp)] + required + hearingAssistance + [.text("AirPods")])
+        try writer.append(
+            [.timestamp(timestamp.addingTimeInterval(60))] + required
+                + Array(repeating: .absent, count: hearingAssistance.count) + [.text("AirPods")]
+        )
+        return writer.data()
+    }
+
     @Test
     func writeSharedSensorFixtures() async throws {
         let timestamp = Date(timeIntervalSince1970: 1_787_009_400)
@@ -160,6 +192,39 @@ struct SensorConformanceFixtureTests {
                 admission: .callerAuthorizedOpaquePayload
             )
         )
+        let headphoneMotion = try SensorKitRawRecord(
+            sourceRecordID: try Self.sourceID("6a1d2f7e-3b4c-4d5e-8f90-1a2b3c4d5e6f"),
+            sourceToken: "SRSensor.headphoneMotion",
+            effectivePeriod: DateInterval(start: timestamp, duration: 0),
+            nativeRecording: try SensorKitNativeRecording(
+                title: "Exact SensorKit headphone motion batch",
+                format: .deviceMotionSamples,
+                payload: .inline(try Self.headphoneMotionPayload(at: timestamp)),
+                admission: .verifiedSanitizedInput
+            )
+        )
+        let headphoneSettings = try SensorKitRawRecord(
+            sourceRecordID: try Self.sourceID("7b2e3a8f-4c5d-4e6f-9a01-2b3c4d5e6f70"),
+            sourceToken: "SRSensor.headphoneSettings",
+            effectivePeriod: DateInterval(start: timestamp, duration: 60),
+            nativeRecording: try SensorKitNativeRecording(
+                title: "Exact SensorKit headphone settings batch",
+                format: .headphoneSettingsSamples,
+                payload: .inline(try Self.headphoneSettingsPayload(at: timestamp)),
+                admission: .verifiedSanitizedInput
+            )
+        )
+        // The sleep session again, with its native identifier disclosed under a deployment-governed system.
+        let disclosedSleepSession = SensorKitSleepSessionRecord(
+            sourceRecordID: try Self.sourceID("0b6f6f43-7d0c-4a8e-9f61-5d2a8c4e7b19"),
+            session: DateInterval(start: timestamp.addingTimeInterval(-28_800), end: timestamp),
+            nativeSessionIdentifier: "5F0C2B9A-1D4E-4C7B-8A3F-6E2D9B1C0A47"
+        )
+        let sleepSessionIdentifiers: [String: GovernedSourceIdentifierDisclosurePolicy] = [
+            "sleep-session-native-identifier": .authorized(
+                system: IdentifierSystem("https://study.example.org/fhir/NamingSystem/sensorkit-sleep-session")
+            )
+        ]
         let records: [(name: String, record: SensorKitRecord)] = [
             ("rotation-rate", .rotationRate(rotation)),
             ("ecg-hybrid", .electrocardiogram(ecg)),
@@ -167,27 +232,18 @@ struct SensorConformanceFixtureTests {
             ("device-usage-hybrid", .deviceUsage(deviceUsage)),
             ("visit", .visit(visit)),
             ("raw-recording", .raw(raw)),
+            ("headphone-motion-recording", .raw(headphoneMotion)),
+            ("headphone-settings-recording", .raw(headphoneSettings)),
             ("messages-usage-hybrid", .messagesUsage(messagesUsage)),
             ("phone-usage", .phoneUsage(phoneUsage)),
             ("keyboard-metrics-hybrid", .keyboardMetrics(keyboardMetrics)),
             ("sleep-session", .sleepSession(sleepSession)),
+            ("sleep-session-native-identifier", .sleepSession(disclosedSleepSession)),
             ("accelerometer-summary-hybrid", .accelerometer(accelerometer)),
             ("ppg-summary-hybrid", .ppg(ppg))
         ]
-        // The sleep session again, with its native identifier disclosed under a deployment-governed system.
-        let disclosedSleepSession = SensorKitSleepSessionRecord(
-            sourceRecordID: try Self.sourceID("0b6f6f43-7d0c-4a8e-9f61-5d2a8c4e7b19"),
-            session: DateInterval(start: timestamp.addingTimeInterval(-28_800), end: timestamp),
-            nativeSessionIdentifier: "5F0C2B9A-1D4E-4C7B-8A3F-6E2D9B1C0A47"
-        )
-        let sleepSessionIdentifier = GovernedSourceIdentifierDisclosurePolicy.authorized(
-            system: IdentifierSystem("https://study.example.org/fhir/NamingSystem/sensorkit-sleep-session")
-        )
-        let exported: [(name: String, record: SensorKitRecord, sleepSessionIdentifier: GovernedSourceIdentifierDisclosurePolicy)] =
-            records.map { ($0.name, $0.record, .omit) }
-            + [("sleep-session-native-identifier", .sleepSession(disclosedSleepSession), sleepSessionIdentifier)]
         var fixtures: [String: ModelsR4.Bundle] = [:]
-        for entry in exported {
+        for entry in records {
             let producer = try SensorKitExporterFixtures.producer(
                 application: ApplicationDevice.test(
                     name: "Sensor Conformance Fixture",
@@ -196,7 +252,7 @@ struct SensorConformanceFixtureTests {
                 )
             )
             let exports = try await SensorKitExporterFixtures.collect(
-                SensorKitExporterFixtures.exporter(producer, sleepSessionIdentifier: entry.sleepSessionIdentifier),
+                SensorKitExporterFixtures.exporter(producer, sleepSessionIdentifier: sleepSessionIdentifiers[entry.name] ?? .omit),
                 [entry.record],
                 timeZone: SensorKitExporterFixtures.timeZone,
                 recordingDevice: RecordingDevice.test(name: "Sensor Fixture Device"),
@@ -211,7 +267,7 @@ struct SensorConformanceFixtureTests {
         for (name, bundle) in fixtures {
             try encoder.encode(bundle).write(to: Self.fixtureDirectory.appendingPathComponent("\(name).json"))
         }
-        #expect(fixtures.count == 13)
+        #expect(fixtures.count == 15)
 
         try await writePackedBundle(of: records.map(\.record), at: timestamp.addingTimeInterval(20))
     }

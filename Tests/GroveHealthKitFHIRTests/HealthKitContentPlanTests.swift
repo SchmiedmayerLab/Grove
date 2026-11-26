@@ -112,6 +112,9 @@ struct HealthKitContentPlanTests {
             guard case .observation(let observation) = plan.route else {
                 continue
             }
+            guard !Platform27Fixtures.isUnavailable(plan.sourceType.rawValue) else {
+                continue
+            }
             let type = HKQuantityTypeIdentifier(rawValue: plan.sourceType.rawValue)
             switch observation.value {
             case let .quantity(template, .unit(binding)):

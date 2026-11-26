@@ -89,7 +89,11 @@ extension SampleTypeIdentifierDefinition {
     ]
     % for (typename, types) in struct_based_defs:
     % for type in filter(lambda entry: is_availability_restricted(entry.availability, codegen_availability), types):
+    % guard = sdk_guard(type.availability)
     + {
+        % if guard:
+        #if ${guard}
+        % end
         if #available(${', '.join(type.availability.components(codegen_availability))}, *) {
             return [SampleTypeIdentifierDefinition.staticProperty(
                 parentStruct: "${typename}",
@@ -100,6 +104,9 @@ extension SampleTypeIdentifierDefinition {
                 )
             )]
         }
+        % if guard:
+        #endif
+        % end
         return []
     }()
     % end

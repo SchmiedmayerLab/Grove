@@ -6,12 +6,12 @@
 // SPDX-License-Identifier: MIT
 //
 
+#if canImport(HealthKit)
+
 import Foundation
 import GroveHealthKit
-import Testing
-#if canImport(HealthKit)
 import HealthKit
-#endif
+import Testing
 
 
 struct Platform27HealthKitTypeTests {
@@ -46,3 +46,5 @@ struct Platform27HealthKitTypeTests {
     }
     #endif
 }
+
+#endif

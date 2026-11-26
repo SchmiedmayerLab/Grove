@@ -137,10 +137,12 @@ public struct SensorKitSleepSessionRecord: Sendable {
     /// carries it only under ``SensorKitFHIRExporter/Options/sleepSessionIdentifier``; it never enters a Grove identity.
     public let nativeSessionIdentifier: String?
 
+    /// Creates a sleep session record; an empty `nativeSessionIdentifier` is a session the source states no identifier
+    /// for.
     public init(sourceRecordID: SensorKitSourceRecordID, session: DateInterval, nativeSessionIdentifier: String? = nil) {
         self.sourceRecordID = sourceRecordID
         self.session = session
-        self.nativeSessionIdentifier = nativeSessionIdentifier
+        self.nativeSessionIdentifier = nativeSessionIdentifier?.isEmpty == false ? nativeSessionIdentifier : nil
     }
 }
 

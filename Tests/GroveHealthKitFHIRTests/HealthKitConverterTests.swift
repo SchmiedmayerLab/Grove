@@ -838,10 +838,11 @@ struct HealthKitFHIRConverterTests {
         ])
         expectedIdentifierList.append(contentsOf: SampleType<HKQuantitySample>.otherSampleTypes.map { $0.id })
         // The frozen catalog also inventories platform identifiers that are not sample types:
-        // characteristics, documents, medication concepts, and the hypertension event. The
-        // sleep-duration aggregate moved out of the rows into the catalog's derivedAggregates.
+        // characteristics, documents and medication concepts. The sleep-duration aggregate moved
+        // out of the rows into the catalog's derivedAggregates. The platform 27 types are known
+        // sample types only on a platform 27 system.
+        expectedIdentifierList.append(contentsOf: Platform27Fixtures.types.map(\.rawValue))
         expectedIdentifierList.append(contentsOf: [
-            "HKCategoryTypeIdentifierHypertensionEvent",
             "HKCharacteristicTypeIdentifierActivityMoveMode",
             "HKCharacteristicTypeIdentifierBiologicalSex",
             "HKCharacteristicTypeIdentifierBloodType",

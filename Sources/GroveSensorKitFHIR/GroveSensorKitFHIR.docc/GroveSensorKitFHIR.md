@@ -175,7 +175,8 @@ try await disclosing.export(
 }
 ```
 
-``SensorKitFHIRExporter/Options/sleepSessionIdentifier`` discloses the exact `SRSleepSession.identifier` on a sleep session's Observation the same way, under a system of its own that names the sleep sessions of this installation's SensorKit store.
+``SensorKitFHIRExporter/Options/sleepSessionIdentifier`` discloses the exact `SRSleepSession.identifier` on a sleep session's Observation, under a system of its own that names the sleep sessions of this installation's SensorKit store.
+An Observation carries one governed source identifier, so on a session that states its identifier, this one takes the place of the record id.
 Neither disclosure changes a Grove identity.
 
 A record that cannot be converted is reported as ``SensorKitFHIRExporter/Export/Outcome/refused(_:)`` and the export continues; its ``SensorKitConversionError/diagnostic`` is one registered producer rule.

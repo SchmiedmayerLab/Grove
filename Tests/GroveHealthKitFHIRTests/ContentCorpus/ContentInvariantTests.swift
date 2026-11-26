@@ -79,11 +79,11 @@ enum ContentCorpusInvariants {
 @Suite
 struct ContentInvariantTests {
     /// Supported rows the adapter does not convert yet: the audiogram and five characteristics.
-    private static let notYetConvertible: Set<String> = [
+    private static let notYetConvertible = Set<String>([
         "HKDataTypeIdentifierAudiogram", "HKCharacteristicTypeIdentifierBiologicalSex",
         "HKCharacteristicTypeIdentifierBloodType", "HKCharacteristicTypeIdentifierDateOfBirth",
         "HKCharacteristicTypeIdentifierFitzpatrickSkinType", "HKCharacteristicTypeIdentifierWheelchairUse"
-    ]
+    ]).union(Platform27Fixtures.isAvailable ? [] : Platform27Fixtures.convertibleOnlyWhereAvailable.map(\.rawValue))
 
     /// Platform-exclusive rows the adapter carries as recording documents: the heartbeat series, the workout route,
     /// CDA documents and the nine clinical record types.
@@ -140,11 +140,11 @@ struct ContentInvariantTests {
     @Test("Every bound quantity unit measures its source type, and both lookups of every binding agree")
     func quantityUnitsAreCompatible() throws {
         let bound = Self.boundQuantityRows
-        for (row, unit) in bound {
+        for (row, unit) in bound where !Platform27Fixtures.isUnavailable(row.sourceTypeIdentifier) {
             let type = try #require(HKObjectType.quantityType(forIdentifier: HKQuantityTypeIdentifier(rawValue: row.sourceTypeIdentifier)))
             #expect(type.is(compatibleWith: unit), "\(row.sourceTypeIdentifier) cannot be read in \(unit.unitString)")
         }
-        // The 108 unit-read quantity rows, less body-mass index: its generated contract is `HealthKitContract.bodyMassIndex`,
+        // The 109 unit-read quantity rows, less body-mass index: its generated contract is `HealthKitContract.bodyMassIndex`,
         // which no catalog lists (the generator refuses one that does), so `contracts` holds none (see ContentCorpusGrid).
         #expect(bound.count == 108, "\(bound.count) quantity rows convert through a unit binding")
         for binding in HealthKitCatalog.unitBindings {

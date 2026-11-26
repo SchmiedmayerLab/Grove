@@ -19,12 +19,12 @@ struct SensorKitFHIRCatalogTests {
         let tokens = catalog.entries.map(\.sourceToken)
 
         #expect(catalog.schemaVersion == 0)
-        #expect(catalog.version == "0.8.2")
+        #expect(catalog.version == "0.8.3")
         #expect(catalog.fhirVersion == "4.0.1")
         #expect(tokens == tokens.sorted())
-        #expect(Set(tokens).count == 22)
+        #expect(Set(tokens).count == 24)
         #expect(catalog.entries.count { $0.scope == .catalogBaseline } == 20)
-        #expect(catalog.entries.count { $0.scope == .stableAddition } == 2)
+        #expect(catalog.entries.count { $0.scope == .stableAddition } == 4)
     }
 
     @Test
@@ -43,9 +43,11 @@ struct SensorKitFHIRCatalogTests {
             "SRSensor.electrocardiogram": .electrocardiogram,
             "SRSensor.rotationRate": .sampledData
         ])
-        #expect(catalog.entries.filter { $0.scope != .catalogBaseline }.allSatisfy {
-            $0.rawProfiles.isEmpty
-        })
+        // The SDK 27.2 headphone sensors are recorded exactly; the earlier stable additions have no raw contract.
+        #expect(catalog.entries.filter { $0.scope != .catalogBaseline && !$0.rawProfiles.isEmpty }.map(\.sourceToken) == [
+            "SRSensor.headphoneMotion",
+            "SRSensor.headphoneSettings"
+        ])
         #expect(catalog.entries.filter { $0.scope == .catalogBaseline }.allSatisfy {
             !$0.rawProfiles.isEmpty
         })

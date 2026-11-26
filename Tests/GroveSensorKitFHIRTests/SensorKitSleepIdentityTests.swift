@@ -8,14 +8,8 @@
 
 import Foundation
 import GroveFHIRContract
-#if os(iOS)
-import GroveSensorKit
-#endif
 import GroveSensorKitFHIR
 import ModelsR4
-#if os(iOS)
-import SensorKit
-#endif
 import Testing
 
 
@@ -69,23 +63,31 @@ struct SensorKitSleepIdentityTests {
         }
     }
 
-    @Test("The sleep-session identifier sits beside a disclosed source record identifier, each under its own system")
-    func bothDisclosedIdentifiersUseTheirOwnSystems() async throws {
-        let record = try await Self.export(
-            Self.sleepSession("native-session"),
-            nativeIdentifier: .authorized(system: Self.nativeSystem),
-            sleepSessionIdentifier: .authorized(system: Self.sleepSystem)
+    @Test("The sleep-session identifier takes the place of a disclosed record id, so the Observation carries one")
+    func sessionIdentifierIsTheOneGovernedIdentifier() async throws {
+        let both = (
+            native: GovernedSourceIdentifierDisclosurePolicy.authorized(system: Self.nativeSystem),
+            sleep: GovernedSourceIdentifierDisclosurePolicy.authorized(system: Self.sleepSystem)
         )
-        #expect(try Self.identifiers(record, system: Self.sleepSystem).map { $0.value?.value?.string } == ["native-session"])
-        #expect(try Self.identifiers(record, system: Self.nativeSystem).map { $0.value?.value?.string } == [
+        let named = try await Self.export(
+            Self.sleepSession("native-session"), nativeIdentifier: both.native, sleepSessionIdentifier: both.sleep
+        )
+        #expect(try Self.identifiers(named, system: Self.nativeSystem).isEmpty)
+        #expect(try Self.identifiers(named, system: Self.sleepSystem).map { $0.value?.value?.string } == ["native-session"])
+        // A session that states no identifier keeps the record id.
+        let unnamed = try await Self.export(Self.sleepSession(nil), nativeIdentifier: both.native, sleepSessionIdentifier: both.sleep)
+        #expect(try Self.identifiers(unnamed, system: Self.nativeSystem).map { $0.value?.value?.string } == [
             "cd44465f-cb2a-4e5c-a2e3-1d59ee36ba75"
         ])
+        #expect(try Self.identifiers(unnamed, system: Self.sleepSystem).isEmpty)
     }
 
-    @Test("A session without a native identifier discloses none")
+    @Test("A session without a native identifier, or with an empty one, discloses none")
     func absentIdentifierDisclosesNothing() async throws {
-        let record = try await Self.export(Self.sleepSession(nil), sleepSessionIdentifier: .authorized(system: Self.sleepSystem))
-        #expect(try Self.identifiers(record, system: Self.sleepSystem).isEmpty)
+        for identifier in [nil, ""] {
+            let record = try await Self.export(Self.sleepSession(identifier), sleepSessionIdentifier: .authorized(system: Self.sleepSystem))
+            #expect(try Self.identifiers(record, system: Self.sleepSystem).isEmpty)
+        }
     }
 
     @Test("An exporter refuses a sleep-session system that is reserved or shared with the native identifier")
@@ -104,52 +106,12 @@ struct SensorKitSleepIdentityTests {
                 sleepSessionIdentifier: .authorized(system: Self.sleepSystem)
             )
         }
-    }
-}
-
-
-#if os(iOS)
-@Suite
-struct SensorKitSleepPreparationTests {
-    private static let instant = Date(timeIntervalSince1970: 1_800_000_000)
-
-    @Test("A prepared sleep session keeps its bounds and native identifier, which enters the retry evidence")
-    @available(iOS 26, *)
-    func preparationKeepsTheSessionAndItsIdentifier() throws {
-        let sample = SRSleepSession.SafeRepresentation(
-            timestamp: Self.instant, startDate: Self.instant.addingTimeInterval(-3_600), duration: 3_000, identifier: "native"
-        )
-        let prepared = try SensorKitPreparedStructuredRecord(sleepSession: sample)
-        #expect(prepared.nativePayload == nil)
-        let identity = SensorKitSourceRecordID(UUID())
-        guard case .sleepSession(let record) = try prepared.sensorKitRecord(sourceRecordID: identity) else {
-            Issue.record("Expected a sleep session record")
-            return
-        }
-        #expect(record.sourceRecordID == identity)
-        #expect(record.session == DateInterval(start: sample.startDate, duration: 3_000))
-        #expect(record.nativeSessionIdentifier == "native")
-        let renamed = SRSleepSession.SafeRepresentation(
-            timestamp: Self.instant, startDate: sample.startDate, duration: 3_000, identifier: "other"
-        )
-        #expect(try SensorKitPreparedStructuredRecord(sleepSession: renamed).retryEvidence != prepared.retryEvidence)
-        #expect(try SensorKitPreparedStructuredRecord(sleepSession: sample).retryEvidence == prepared.retryEvidence)
-    }
-
-    @Test("A sleep session without an identifier or with a negative duration")
-    @available(iOS 26, *)
-    func emptyIdentifierAndNegativeDuration() throws {
-        let unnamed = SRSleepSession.SafeRepresentation(timestamp: Self.instant, startDate: Self.instant, duration: 0, identifier: "")
-        guard case .sleepSession(let record) = try SensorKitPreparedStructuredRecord(sleepSession: unnamed)
-            .sensorKitRecord(sourceRecordID: SensorKitSourceRecordID(UUID())) else {
-            Issue.record("Expected a sleep session record")
-            return
-        }
-        #expect(record.nativeSessionIdentifier == nil)
-        let negative = SRSleepSession.SafeRepresentation(timestamp: Self.instant, startDate: Self.instant, duration: -1, identifier: "native")
-        #expect(throws: SensorKitRecordError.invalidReportDuration(field: "duration")) {
-            try SensorKitPreparedStructuredRecord(sleepSession: negative)
+        let visitSystem = SensorFHIRIdentityTestSupport.visitLocationIdentifierSystem
+        #expect(throws: SensorKitFHIRExporter.ConfigurationError.sharedIdentifierSystem(visitSystem)) {
+            try SensorKitExporterFixtures.exporter(
+                SensorKitExporterFixtures.producer(),
+                sleepSessionIdentifier: .authorized(system: visitSystem)
+            )
         }
     }
 }
-#endif
