@@ -74,7 +74,7 @@ struct HealthKitSyncIdentifierTests {
             #require(try AssemblyFixtures.conversions(.workoutRoute(route, locations: GoldenCase.routeLocations), inputs).first)
         ]
         #if !os(watchOS)
-        let document = try HKCDADocumentSample(
+        let document = try HKCDADocumentSample.validated(
             data: Data(GoldenCase.clinicalDocumentXML.utf8),
             start: GoldenFixtures.sampleStart,
             end: GoldenFixtures.sampleStart.addingTimeInterval(1),
