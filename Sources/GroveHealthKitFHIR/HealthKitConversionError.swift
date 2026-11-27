@@ -106,6 +106,7 @@ extension HealthKitConversionError {
         case samplingFrequencyMismatch
         case unsupportedClassification(Int)
         case unsupportedSymptomsStatus(Int)
+        case symptomsRequired
         case unexpectedSymptoms
         case unsupportedSymptomType(String)
         case duplicateSymptomSource(UUID)

@@ -41,7 +41,7 @@ extension GoldenCase {
         // Symptoms present, none of whose samples the caller could read.
         GoldenCase("electrocardiogram-unreadable-symptoms") {
             let record = try electrocardiogramRecord(uuid: 62, symptoms: [], symptomsStatus: .present)
-            return try await GoldenFixtures.export(ExporterFixtures.electrocardiogram(record, symptoms: []))
+            return try await GoldenFixtures.export(ExporterFixtures.electrocardiogram(record, symptoms: .unreadable))
         },
         GoldenCase("heartbeat-series") {
             let series = try StoredSampleFixtures.seriesSample(
@@ -142,7 +142,7 @@ extension GoldenCase {
     /// correlated symptom: the ECG's own graph first, then the symptom's.
     static func electrocardiogram(uuid ordinal: UInt8, symptom: UUID?, index: Int) async throws -> GoldenOutput {
         let symptoms = try symptom.map { [try Self.symptom(uuid: $0)] } ?? []
-        let record = try ExporterFixtures.electrocardiogram(electrocardiogramRecord(uuid: ordinal, symptoms: symptoms), symptoms: symptoms)
+        let record = try ExporterFixtures.electrocardiogram(electrocardiogramRecord(uuid: ordinal, symptoms: symptoms), symptoms: .samples(symptoms))
         return try await GoldenFixtures.export(record, index: index, of: 1 + symptoms.count)
     }
 

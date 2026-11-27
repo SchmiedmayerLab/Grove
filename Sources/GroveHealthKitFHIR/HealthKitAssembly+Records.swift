@@ -42,7 +42,7 @@ extension HealthKitAssembly {
     /// average heart rate are built.
     func convertECG(
         _ evidence: HealthKitECGContent.Evidence,
-        symptoms: [HKCategorySample],
+        symptoms: HealthKitFHIRExporter.Record.ElectrocardiogramSymptoms,
         plan: HealthKitContentPlan = HealthKitContentPlan[.electrocardiogram],
         request: Request,
         symptomRequests: [UUID: Request]
@@ -52,14 +52,18 @@ extension HealthKitAssembly {
         }
         let ecg = evidence.electrocardiogram
         let companions = try symptomConversions(symptoms, status: ecg.symptomsStatus, symptomRequests: symptomRequests)
-        let outputs = try content.outputs(evidence, symptoms: companions.map(\.identifiers.primaryOutput))
+        let outputs = try content.outputs(
+            evidence,
+            symptoms: companions.map(\.identifiers.primaryOutput),
+            unreadableSymptoms: { if case .unreadable = symptoms { true } else { false } }()
+        )
         let primary = try graph(for: ecg, type: plan.sourceType, metadata: evidence.metadata, outputs: outputs, request: request)
         return [primary] + companions
     }
 
     /// Each correlated symptom as its own record, in the deterministic order the ECG references them.
     private func symptomConversions(
-        _ correlatedSymptoms: [HKCategorySample],
+        _ correlatedSymptoms: HealthKitFHIRExporter.Record.ElectrocardiogramSymptoms,
         status: HKElectrocardiogram.SymptomsStatus,
         symptomRequests: [UUID: Request]
     ) throws -> [Conversion] {

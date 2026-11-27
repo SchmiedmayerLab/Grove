@@ -36,9 +36,13 @@ extension HealthKitFHIRExporter {
         /// of sample this takes. A food correlation's members that name no source state the same revision, as HealthKit
         /// attributes a saved correlation's members to the correlation's source.
         case unsavedSample(UnsavedSample, source: HKSource = .default())
-        /// An electrocardiogram with its voltages and correlated symptom samples; each symptom becomes a
-        /// record of its own. A present symptoms status without symptom samples states the symptoms as unknown.
-        case electrocardiogram(HKElectrocardiogram, voltages: [HKElectrocardiogram.VoltageMeasurement], symptoms: [HKCategorySample])
+        /// An electrocardiogram with its voltages and its correlated symptoms; each symptom sample becomes a record of
+        /// its own, and symptoms the app could not read are stated as unknown.
+        case electrocardiogram(
+            HKElectrocardiogram,
+            voltages: [HKElectrocardiogram.VoltageMeasurement],
+            symptoms: ElectrocardiogramSymptoms
+        )
         /// A heartbeat series with its beats, exported as a recording document.
         case heartbeatSeries(HKHeartbeatSeriesSample, beats: [Heartbeat])
         /// A workout route with its locations, exported as a recording document only under
@@ -211,6 +215,35 @@ extension HealthKitFHIRExporter {
         /// The record, when one was produced.
         public var record: ExchangeRecord? {
             if case .record(let record) = outcome { record } else { nil }
+        }
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension HealthKitFHIRExporter.Record {
+    /// The symptoms correlated with an electrocardiogram, as the app could read them.
+    ///
+    /// HealthKit does not reveal that an app may not read a symptom type: a query of it returns no sample. An ECG
+    /// whose symptoms status is present has at least one symptom, so a fetch that returns none for it is the only
+    /// sign that its symptoms are unreadable, and the caller states that explicitly. GroveHealthKit's
+    /// `HKElectrocardiogram.correlatedSymptomSamples(from:)` returns this state. An array literal states samples.
+    public enum ElectrocardiogramSymptoms: Sendable, ExpressibleByArrayLiteral {
+        /// The symptom samples HealthKit returned: at least one for a present symptoms status, none for any other.
+        case samples([HKCategorySample])
+        /// The symptoms status is present, but HealthKit returned no symptom sample, so they could not be read.
+        case unreadable
+
+        /// The symptom samples, none when the symptoms are unreadable.
+        var samples: [HKCategorySample] {
+            guard case .samples(let samples) = self else {
+                return []
+            }
+            return samples
+        }
+
+        public init(arrayLiteral samples: HKCategorySample...) {
+            self = .samples(samples)
         }
     }
 }
