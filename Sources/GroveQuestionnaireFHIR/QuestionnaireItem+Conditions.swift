@@ -68,8 +68,8 @@ extension ModelsR4.QuestionnaireItem {
             return .decimal(FHIRPrimitive(FHIRDecimal(decimal)))
         case .string(let string):
             return .string(string.asFHIRStringPrimitive())
-        case let .quantity(quantity, unitCode):
-            return .quantity(context.quantity(quantity, unitCode: unitCode, forTaskWithId: taskId))
+        case let .quantity(quantity, system, code, text):
+            return .quantity(context.conditionQuantity(quantity, system: system, code: code, unit: text, forTaskWithId: taskId))
         case .date(let components):
             return try enableWhenAnswer(forDate: components, isDateTime: context.recordsDateTime(inTaskWithId: taskId))
         case .SCMCOption(let optionId):
@@ -83,22 +83,23 @@ extension ModelsR4.QuestionnaireItem {
         forDate components: DateComponents,
         isDateTime: Bool
     ) throws -> QuestionnaireItemEnableWhen.AnswerX {
-        if components.year == nil {
-            return .time(FHIRPrimitive(FHIRTime(
-                hour: UInt8(clamping: components.hour ?? 0),
-                minute: UInt8(clamping: components.minute ?? 0),
-                second: Decimal(components.second ?? 0)
-            )))
-        }
-        if components.hour != nil {
-            throw ExportError("dateTime enableWhen conditions are not exportable yet; compare on a date instead")
+        let time = FHIRTime(timeOf: components)
+        guard let year = components.year else {
+            return .time(FHIRPrimitive(time))
         }
         let date = FHIRDate(
-            year: components.year ?? 0,
+            year: year,
             month: components.month.map { UInt8(clamping: $0) },
             day: components.day.map { UInt8(clamping: $0) }
         )
-        return isDateTime ? .dateTime(FHIRPrimitive(DateTime(date: date))) : .date(FHIRPrimitive(date))
+        guard components.hour != nil else {
+            return isDateTime ? .dateTime(FHIRPrimitive(DateTime(date: date))) : .date(FHIRPrimitive(date))
+        }
+        // R4 gives a dateTime with a time an offset; without one, the instant the condition names is open.
+        guard let timeZone = components.timeZone else {
+            throw ExportError("A dateTime enableWhen condition with a time of day needs a time zone")
+        }
+        return .dateTime(FHIRPrimitive(DateTime(date: date, time: time, timezone: timeZone)))
     }
 
     /// Option tokens are `system|code` (or a bare code).
