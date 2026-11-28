@@ -222,7 +222,7 @@ struct SensorConformanceFixtureTests {
         )
         let sleepSessionIdentifiers: [String: GovernedSourceIdentifierDisclosurePolicy] = [
             "sleep-session-native-identifier": .authorized(
-                system: IdentifierSystem("https://study.example.org/fhir/NamingSystem/sensorkit-sleep-session")
+                system: IdentifierSystem("https://grovealliance.org/fhir/testing/identifiers/sensorkit-sleep-session")
             )
         ]
         let records: [(name: String, record: SensorKitRecord)] = [

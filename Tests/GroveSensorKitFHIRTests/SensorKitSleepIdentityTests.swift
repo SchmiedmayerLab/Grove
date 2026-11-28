@@ -15,7 +15,7 @@ import Testing
 
 @Suite
 struct SensorKitSleepIdentityTests {
-    private static let sleepSystem = IdentifierSystem("https://study.example.org/fhir/NamingSystem/sensorkit-sleep-session")
+    private static let sleepSystem = IdentifierSystem("https://grovealliance.org/fhir/testing/identifiers/sensorkit-sleep-session")
     private static let nativeSystem = IdentifierSystem("https://study.example.org/fhir/NamingSystem/sensorkit-source-record")
 
     private static func sleepSession(_ identifier: String?, duration: TimeInterval = 3_600) -> SensorKitRecord {
