@@ -18,7 +18,7 @@ on:
       grove_fhir_ref:
         description: grove-fhir tag or commit carrying the Grove FHIR Implementation Guides contract.
         type: string
-        default: db780dfc2067cfdb9e1d6e335ebb1251a5873729
+        default: 0.9.0
       fhir_only:
         description: Run only producer conformance against the selected grove-fhir contract.
         type: boolean
@@ -36,7 +36,7 @@ on:
       grove_fhir_ref:
         description: grove-fhir tag or commit carrying the Grove FHIR Implementation Guides contract.
         type: string
-        default: db780dfc2067cfdb9e1d6e335ebb1251a5873729
+        default: 0.9.0
 
 concurrency:
   group: tests-${{ github.ref }}
@@ -287,7 +287,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 90
     env:
-      GROVE_FHIR_REF: ${{ inputs.grove_fhir_ref || 'db780dfc2067cfdb9e1d6e335ebb1251a5873729' }}
+      GROVE_FHIR_REF: ${{ inputs.grove_fhir_ref || '0.9.0' }}
     steps:
       - uses: actions/checkout@v7
         with:
