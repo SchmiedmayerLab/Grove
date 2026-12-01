@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: MIT
 //
 
+// swiftlint:disable file_types_order
 public import Foundation
 public import GroveStudyDefinition
 

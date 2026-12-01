@@ -7,8 +7,6 @@
 //
 
 #if canImport(Darwin)
-
-// swiftlint:disable file_types_order
 import Foundation
 import Grove
 import GroveHealthKit
@@ -23,6 +21,7 @@ import GroveTesting
 import Testing
 
 
+// Supporting Spezi Standard for in-memory StudyManager wiring in the tests below.
 private actor RevisionTestStandard: Standard, HealthKitConstraint {
     func handleNewSamples<Sample>(
         _ addedSamples: some Collection<Sample>,
