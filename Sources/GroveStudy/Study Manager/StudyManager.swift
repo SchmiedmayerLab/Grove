@@ -529,7 +529,10 @@ extension StudyManager {
                 // Preserve completed outcomes from components removed in a newer revision.
                 if taskHasRecordedOutcomes(orphanedTask) {
                     logger.notice(
-                        "Keeping orphaned Task with completed outcomes for study '\(study.metadata.title[.enUS] ?? "")' (\(study.id)): \(orphanedTask)"
+                        """
+                        Keeping orphaned Task with completed outcomes for study \
+                        '\(study.metadata.title[.enUS] ?? "")' (\(study.id)): \(orphanedTask)
+                        """
                     )
                     continue
                 }
@@ -661,7 +664,10 @@ extension StudyManager {
                     // A newer revision is available, but enroll must not auto-adopt: discovery and
                     // adoption stay under app control so consent can run first when needed.
                     logger.notice(
-                        "Already enrolled in older version of the study; leaving enrollment unchanged. Discover and adopt the newer revision explicitly."
+                        """
+                        Already enrolled in older version of the study; leaving enrollment unchanged. \
+                        Discover and adopt the newer revision explicitly.
+                        """
                     )
                     return
                 } else {

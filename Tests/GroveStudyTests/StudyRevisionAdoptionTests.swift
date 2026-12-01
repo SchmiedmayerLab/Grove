@@ -7,6 +7,8 @@
 //
 
 #if canImport(Darwin)
+
+// swiftlint:disable file_types_order
 import Foundation
 import Grove
 import GroveHealthKit
