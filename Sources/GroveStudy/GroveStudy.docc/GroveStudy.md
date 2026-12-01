@@ -48,9 +48,35 @@ class ExampleAppDelegate: GroveAppDelegate {
 
 > Note: Make sure your `Standard` conforms to GroveHealthKit's `HealthKitConstraint`; this is required for the ``StudyManager`` to work, even if your studies don't perform any Health data collection.
 
+### Revision discovery and adoption
+
+Standalone local studies treat the app as the authority for when a participant moves to a newer study revision.
+
+1. **Discover** with ``StudyManager/informAboutStudies(_:)`` — returns ``StudyRevisionOffer`` values and does **not** mutate enrollments, tasks, or HealthKit collection.
+2. **Check eligibility** with ``StudyManager/adoptionEligibility(for:)`` — reports ``StudyRevisionAdoptionEligibility/consentRecommended`` when consent material changed.
+3. **Adopt** with ``StudyManager/adoptStudyRevision(_:)`` — commits the revision. Completed outcomes from the earlier revision are retained.
+
+Apps that need no consent step can call ``StudyManager/informAboutStudiesAndAdopt(_:)`` in one shot.
+
+```swift
+let offers = try studyManager.informAboutStudies([newerBundle])
+for offer in offers {
+    switch studyManager.adoptionEligibility(for: offer) {
+    case .consentRecommended:
+        // Present consent, then adopt.
+        try await studyManager.adoptStudyRevision(offer)
+    case .readyToAdopt:
+        try await studyManager.adoptStudyRevision(offer)
+    }
+}
+```
+
 See the ``StudyManager`` documentation for more information and examples.
 
 ## Topics
 
 ### The Study Manager
 - ``StudyManager``
+- ``StudyRevisionOffer``
+- ``StudyRevisionAdoptionEligibility``
+- ``StudyRevisionAdoptionError``
