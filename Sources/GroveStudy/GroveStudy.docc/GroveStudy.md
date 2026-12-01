@@ -50,7 +50,7 @@ class ExampleAppDelegate: GroveAppDelegate {
 
 ### Revision discovery and adoption
 
-Standalone local studies treat the app as the authority for when a participant moves to a newer ``StudyDefinition/studyRevision``.
+Standalone local studies treat the app as the authority for when a participant moves to a newer study revision.
 
 1. **Discover** with ``StudyManager/informAboutStudies(_:)`` — returns ``StudyRevisionOffer`` values and does **not** mutate enrollments, tasks, or HealthKit collection.
 2. **Check eligibility** with ``StudyManager/adoptionEligibility(for:)`` — reports ``StudyRevisionAdoptionEligibility/consentRecommended`` when consent material changed.

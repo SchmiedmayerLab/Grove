@@ -888,7 +888,7 @@ extension StudyManager {
 extension StudyManager {
     /// Discovers newer study revisions without adopting them.
     ///
-    /// Passing a newer ``StudyBundle`` does **not** change the enrollment, reschedule tasks, or
+    /// Passing a newer `StudyBundle` does **not** change the enrollment, reschedule tasks, or
     /// reconfigure HealthKit collection. The enrollment keeps running the currently adopted revision
     /// until the app calls ``adoptStudyRevision(_:)`` (or ``informAboutStudiesAndAdopt(_:)``).
     ///
