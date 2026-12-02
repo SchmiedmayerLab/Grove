@@ -204,6 +204,10 @@ public final class LLMOpenAILikeSession<
         guard !invocation.isCancelled else {
             return
         }
+        if apiMode == .chatCompletions, let error = chatCompletionsCompatibilityError(in: await context) {
+            await finishGenerationWithError(error, on: invocation)
+            return
+        }
         if apiMode == .responses, platform.configuration.responseStorage == .disabled {
             do {
                 try validateStatelessResponsesContext(await context)

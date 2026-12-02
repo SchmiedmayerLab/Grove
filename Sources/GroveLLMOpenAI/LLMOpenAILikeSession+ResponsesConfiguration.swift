@@ -79,7 +79,9 @@ extension LLMOpenAILikeSession {
     }
 
     func validateStatelessResponsesContext(_ context: LLMContext) throws {
-        guard platform.configuration.responseStorage == .disabled else { return }
+        guard platform.configuration.responseStorage == .disabled else {
+            return
+        }
         // Local replay cannot represent assistant images or the full reasoning state behind tool calls.
         guard !schema.searchesTheWeb, !schema.generatesImages, schema.functions.isEmpty,
               !context.contains(where: { entity in

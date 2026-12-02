@@ -29,7 +29,7 @@ public struct LLMOpenAILikePlatformConfiguration<PlatformDefinition: LLMOpenAILi
     /// The platform's model type.
     public typealias ModelType = PlatformDefinition.ModelType
 
-    /// The server endpoint that the inference tasks are dispatched to. HTTP redirects are declined.
+    /// The server endpoint that the inference tasks are dispatched to.
     public let serverUrl: URL
     /// The OpenAI API token on a global basis.
     public let authToken: RemoteLLMInferenceAuthToken
@@ -54,6 +54,8 @@ public struct LLMOpenAILikePlatformConfiguration<PlatformDefinition: LLMOpenAILi
     ///
     /// The `ClientMiddleware` instances specified here are placed after any other middleware configured by GroveLLM (e.g., the retry mechanism).
     public let middlewares: [any ClientMiddleware]
+    /// Overrides the network transport while retaining Grove's authentication and inference middleware.
+    public let transport: (any ClientTransport)?
 
     
     /// Creates the ``LLMOpenAIPlatformConfiguration`` which configures the Grove ``LLMOpenAIPlatform``.
@@ -76,6 +78,7 @@ public struct LLMOpenAILikePlatformConfiguration<PlatformDefinition: LLMOpenAILi
     ///   - retryPolicy: The retry policy that should be used, defaults to `3` retry attempts.
     ///   - taskPriority: The task priority of the initiated LLM inference tasks, defaults to `.userInitiated`.
     ///   - middlewares: Additional middlewares that should be used for requests.
+    ///   - transport: Optional transport. A custom transport owns timeouts, redirects, and body processing.
     public init(
         serverUrl: URL = PlatformDefinition.defaultServerUrl,
         authToken: RemoteLLMInferenceAuthToken,
@@ -87,7 +90,8 @@ public struct LLMOpenAILikePlatformConfiguration<PlatformDefinition: LLMOpenAILi
         resourceTimeout: TimeInterval? = nil,
         retryPolicy: RetryPolicy = .attempts(3),
         taskPriority: TaskPriority = .userInitiated,
-        middlewares: [any ClientMiddleware] = []
+        middlewares: [any ClientMiddleware] = [],
+        transport: (any ClientTransport)? = nil
     ) {
         self.serverUrl = serverUrl
         self.authToken = authToken
@@ -100,6 +104,7 @@ public struct LLMOpenAILikePlatformConfiguration<PlatformDefinition: LLMOpenAILi
         self.retryPolicy = retryPolicy
         self.taskPriority = taskPriority
         self.middlewares = middlewares
+        self.transport = transport
     }
 }
 

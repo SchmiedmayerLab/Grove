@@ -65,17 +65,30 @@ public final class LLMOpenAILikePlatform<PlatformDefinition: LLMOpenAILikePlatfo
             self._keychainStorage = Dependency(wrappedValue: KeychainStorage(), KeychainStorage.self)
         }
         #endif
-        let sessionConfiguration = URLSessionConfiguration.ephemeral
-        sessionConfiguration.timeoutIntervalForRequest = configuration.timeout
-        if let resourceTimeout = configuration.resourceTimeout {
-            sessionConfiguration.timeoutIntervalForResource = resourceTimeout
-        }
-        sessionConfiguration.urlCache = nil
-        self.urlSession = URLSession(configuration: sessionConfiguration, delegate: DenyRedirects(), delegateQueue: nil)
+        self.urlSession = Self.makeURLSession(configuration: configuration)
         self.queue = LLMInferenceQueue(
             maxConcurrentTasks: configuration.concurrentStreams,
             taskPriority: configuration.taskPriority
         )
+    }
+
+    private static func makeURLSession(configuration: LLMOpenAILikePlatformConfiguration<PlatformDefinition>) -> URLSession {
+        guard configuration.responseStorage == .disabled || configuration.resourceTimeout != nil else {
+            let shared = URLSession.shared
+            guard configuration.timeout != shared.configuration.timeoutIntervalForRequest else {
+                return shared
+            }
+            let settings = URLSessionConfiguration.default
+            settings.timeoutIntervalForRequest = configuration.timeout
+            return URLSession(configuration: settings)
+        }
+        let settings = URLSessionConfiguration.ephemeral
+        settings.timeoutIntervalForRequest = configuration.timeout
+        if let resourceTimeout = configuration.resourceTimeout {
+            settings.timeoutIntervalForResource = resourceTimeout
+        }
+        settings.urlCache = nil
+        return URLSession(configuration: settings, delegate: DenyRedirects(), delegateQueue: nil)
     }
 
 
@@ -113,7 +126,9 @@ public final class LLMOpenAILikePlatform<PlatformDefinition: LLMOpenAILikePlatfo
 
 
     deinit {
-        self.urlSession.invalidateAndCancel()
+        if self.urlSession !== URLSession.shared {
+            self.urlSession.invalidateAndCancel()
+        }
         self.queue.shutdown()   // Safeguard shutdown of queue (should happen upon `ServiceModule/run() cancellation)
     }
 }

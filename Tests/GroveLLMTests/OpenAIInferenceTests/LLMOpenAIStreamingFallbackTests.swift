@@ -29,12 +29,7 @@ private struct FallbackTestFunction: LLMTool {
 }
 
 
-/// Covers retrying a Responses API request without streaming.
-///
-/// A gateway can serve `/v1/responses` and still fail to stream it — Stanford's LiteLLM proxy answers `stream: true`
-/// with a 500 and the same request unstreamed with a 200. These pin that such a request still produces an answer,
-/// and — just as importantly — that a stream which breaks *after* output has arrived is never retried, since that
-/// would repeat what the user already read.
+/// Covers when a Responses request can be retried without streaming.
 @Suite("LLM OpenAI Streaming Fallback")
 final class LLMOpenAIStreamingFallbackTests {
     /// Answers each transport attempt from a handler, as the session's own client would see the network.
@@ -315,6 +310,13 @@ final class LLMOpenAIStreamingFallbackTests {
         #expect(output == "Hello world!")
     }
 
+    deinit {
+        platformTask?.cancel()
+    }
+}
+
+
+extension LLMOpenAIStreamingFallbackTests {
     @MainActor
     @Test("A stream that fails after producing output is not retried")
     func doesNotRetryOncePartialOutputArrived() async throws {
@@ -480,10 +482,6 @@ final class LLMOpenAIStreamingFallbackTests {
         return platform(
             with: LLMOpenAISchema(parameters: .init(modelType: .gpt5_mini), injectIntoContext: true, functions)
         )
-    }
-
-    deinit {
-        platformTask?.cancel()
     }
 }
 

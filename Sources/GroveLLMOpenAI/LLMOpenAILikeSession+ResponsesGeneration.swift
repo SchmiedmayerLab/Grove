@@ -32,9 +32,7 @@ extension LLMOpenAILikeSession {
         /// Groups every context entity produced by this single user → LLM interaction.
         let interactionId = LLMInteractionId()
 
-        await MainActor.run {
-            self.state = .generating
-        }
+        await MainActor.run { self.state = .generating }
 
         while true {
             guard !continuationObserver.isCancelled else {
@@ -82,9 +80,7 @@ extension LLMOpenAILikeSession {
             }
         }
 
-        await MainActor.run {
-            self.state = .ready
-        }
+        await MainActor.run { self.state = .ready }
     }
 
     /// Produces a single response, streamed where the server manages it.

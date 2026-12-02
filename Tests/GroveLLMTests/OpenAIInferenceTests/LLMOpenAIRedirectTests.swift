@@ -19,6 +19,35 @@ private struct RedirectFixtureError: Error {}
 
 
 struct LLMOpenAIRedirectTests {
+    private static func start(_ listener: NWListener, on queue: DispatchQueue) async throws -> NWEndpoint.Port {
+        let states = AsyncStream.makeStream(of: NWListener.State.self)
+        listener.stateUpdateHandler = { _ = states.continuation.yield($0) }
+        listener.start(queue: queue)
+        defer { states.continuation.finish() }
+        for await state in states.stream {
+            switch state {
+            case .ready: return try #require(listener.port)
+            case .failed(let error): throw error
+            case .cancelled: throw RedirectFixtureError()
+            default: continue
+            }
+        }
+        throw RedirectFixtureError()
+    }
+
+    @Test
+    func ordinaryPlatformUsesTheSharedURLSession() {
+        let platform = LLMOpenAIPlatform(configuration: .init(authToken: .constant("fixture")))
+        #expect(platform.urlSession === URLSession.shared)
+    }
+
+    @Test
+    func ordinaryPlatformHonorsAConfiguredRequestTimeout() {
+        let platform = LLMOpenAIPlatform(configuration: .init(authToken: .constant("fixture"), timeout: 15))
+        #expect(platform.urlSession !== URLSession.shared)
+        #expect(platform.urlSession.configuration.timeoutIntervalForRequest == 15)
+    }
+
     @MainActor
     @Test
     func responseTransportDoesNotFollowRedirects() async throws {
@@ -46,28 +75,16 @@ struct LLMOpenAIRedirectTests {
                 connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in connection.cancel() })
             }
         }
-        let states = AsyncStream.makeStream(of: NWListener.State.self)
-        listener.stateUpdateHandler = { state in
-            states.continuation.yield(state)
-            if case .failed = state { states.continuation.finish() }
-        }
-        listener.start(queue: queue)
-        defer { states.continuation.finish() }
-        var port: NWEndpoint.Port?
-        for await state in states.stream {
-            switch state {
-            case .ready: port = listener.port
-            case .failed(let error): throw error
-            case .cancelled: throw RedirectFixtureError()
-            default: continue
-            }
-            break
-        }
-        let endpoint = try #require(port)
+        let endpoint = try await Self.start(listener, on: queue)
         let url = try #require(URL(string: "http://127.0.0.1:\(endpoint.rawValue)"))
         let platform = LLMOpenAIPlatform(configuration: .init(
-            serverUrl: url, authToken: .constant("fixture"), apiMode: .fixed(.responses),
-            streamingFallback: false, responseStorage: .disabled, timeout: 5, resourceTimeout: 5,
+            serverUrl: url,
+            authToken: .constant("fixture"),
+            apiMode: .fixed(.responses),
+            streamingFallback: false,
+            responseStorage: .disabled,
+            timeout: 5,
+            resourceTimeout: 5,
             retryPolicy: .never
         ))
         let schema = LLMOpenAISchema(parameters: .init(modelType: .gpt5_mini, modelAccessTest: false))

@@ -51,7 +51,59 @@ private final class UnexpectedRequestCounter: ClientMiddleware, Sendable {
     }
 }
 
+private final class ConfiguredTransportProbe: ClientTransport {
+    let authorizations = Mutex<[String?]>([])
+
+    func send(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        authorizations.withLock { $0.append(request.headerFields[.authorization]) }
+        return (HTTPResponse(status: .badRequest), nil)
+    }
+}
+
 struct LLMOpenAIResponsesStorageTests {
+    @MainActor
+    @Test
+    func configuredTransportReceivesTheAuthenticatedRequest() async throws {
+        let transport = ConfiguredTransportProbe()
+        let platform = LLMOpenAIPlatform(configuration: .init(
+            authToken: .constant("synthetic-token"),
+            apiMode: .fixed(.responses),
+            streamingFallback: false,
+            responseStorage: .disabled,
+            retryPolicy: .never,
+            transport: transport
+        ))
+        let schema = LLMOpenAISchema(parameters: .init(modelType: .gpt5_mini, modelAccessTest: false))
+        let session = platform(with: schema)
+        session.context.append(userMessage: "Transport fixture")
+        let runner = Task { await platform.run() }
+        defer { runner.cancel() }
+        await #expect(throws: (any Error).self) {
+            for try await _ in try await session.generate() {}
+        }
+        #expect(transport.authorizations.withLock { $0 } == ["Bearer synthetic-token"])
+    }
+
+    @MainActor
+    @Test
+    func legacyGenerationRefusesInlineFilesBeforeModelLookup() async throws {
+        let transport = UnexpectedRequestCounter()
+        let platform = LLMOpenAIPlatform(configuration: .init(
+            authToken: .constant("fixture"), apiMode: .fixed(.chatCompletions), retryPolicy: .never, middlewares: [transport]
+        ))
+        let schema = LLMOpenAISchema(parameters: .init(modelType: .gpt5_mini, modelAccessTest: true))
+        let session = platform(with: schema)
+        session.context.append(userFile: Data([0, 1, 255]), filename: "fixture.pdf", contentType: "application/pdf")
+        let runner = Task { await platform.run() }
+        defer { runner.cancel() }
+        await #expect(throws: LLMOpenAIError.fileAttachmentsRequireResponsesAPI) {
+            for try await _ in try await session.generate() {}
+        }
+        #expect(transport.calls.withLock { $0 } == 0)
+    }
+
     @MainActor
     @Test(arguments: [LLMOpenAIResponseStorage.providerDefault, .enabled, .disabled])
     func explicitStorageReachesTheWireAndControlsContinuation(storage: LLMOpenAIResponseStorage) async throws {
