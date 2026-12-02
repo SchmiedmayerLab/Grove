@@ -98,7 +98,11 @@ package struct StrictJSONScanner {
         offset < bytes.count ? bytes[offset] : nil
     }
 
-    package init(_ data: Data, rejectCanonicalAliases: Bool = true) {
+    package init(_ data: Data) {
+        self.init(data, rejectCanonicalAliases: true)
+    }
+
+    package init(_ data: Data, rejectCanonicalAliases: Bool) {
         bytes = Array(data)
         self.rejectCanonicalAliases = rejectCanonicalAliases
     }
