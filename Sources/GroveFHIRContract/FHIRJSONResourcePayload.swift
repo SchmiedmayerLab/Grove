@@ -10,7 +10,7 @@
 // accidentally select a less strict parser.
 // swiftlint:disable file_types_order
 
-package import Foundation
+public import Foundation
 
 
 /// Package-local validation shared by adapters that carry release-neutral FHIR JSON bytes.
@@ -54,6 +54,16 @@ package enum FHIRJSONResourcePayload {
 
 private struct ResourceEnvelope: Decodable {
     let resourceType: String
+}
+
+
+/// Validates UTF-8 JSON objects and arrays before decoding.
+public enum StrictJSONDocument {
+    /// Rejects malformed JSON and duplicate object members, including escaped names.
+    public static func validate(_ data: Data) throws {
+        var scanner = StrictJSONScanner(data)
+        try scanner.validate()
+    }
 }
 
 
