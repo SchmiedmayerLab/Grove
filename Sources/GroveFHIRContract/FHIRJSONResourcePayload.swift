@@ -60,8 +60,9 @@ private struct ResourceEnvelope: Decodable {
 /// Validates UTF-8 JSON objects and arrays before decoding.
 public enum StrictJSONDocument {
     /// Rejects malformed JSON and duplicate object members, including escaped names.
-    public static func validate(_ data: Data) throws {
-        var scanner = StrictJSONScanner(data)
+    /// Set `rejectCanonicalAliases` when the consumer also treats canonically equivalent names as equal.
+    public static func validate(_ data: Data, rejectCanonicalAliases: Bool = false) throws {
+        var scanner = StrictJSONScanner(data, rejectCanonicalAliases: rejectCanonicalAliases)
         try scanner.validate()
     }
 }
@@ -82,17 +83,24 @@ package struct StrictJSONScanner {
         case nestingLimit
     }
 
+    private enum MemberName: Hashable {
+        case decodedBytes(Data)
+        case canonical(String)
+    }
+
     private static let nestingLimit = 512
 
     private let bytes: [UInt8]
+    private let rejectCanonicalAliases: Bool
     private var offset = 0
 
     private var current: UInt8? {
         offset < bytes.count ? bytes[offset] : nil
     }
 
-    package init(_ data: Data) {
+    package init(_ data: Data, rejectCanonicalAliases: Bool = true) {
         bytes = Array(data)
+        self.rejectCanonicalAliases = rejectCanonicalAliases
     }
 
     package mutating func validate() throws(ScanError) {
@@ -140,11 +148,12 @@ package struct StrictJSONScanner {
             offset += 1
             return
         }
-        var members: Set<String> = []
+        var members: Set<MemberName> = []
         while true {
             skipWhitespace()
             let member = try parseString()
-            guard members.insert(member).inserted else {
+            let name: MemberName = rejectCanonicalAliases ? .canonical(member) : .decodedBytes(Data(member.utf8))
+            guard members.insert(name).inserted else {
                 throw .duplicateMember(member)
             }
             skipWhitespace()
