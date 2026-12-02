@@ -11,13 +11,25 @@ public import GeneratedOpenAIClient
 public import OpenAPIRuntime
 
 
+/// Whether a Responses API result is stored for later retrieval by response ID.
+public enum LLMOpenAIResponseStorage: Sendable {
+    /// Omit the request field and use the provider default.
+    case providerDefault
+    /// Request storage and use the provider's response ID to continue the conversation.
+    case enabled
+    /// Disable response storage. Later requests replay locally available context.
+    /// Use this for conversations without tools or assistant-generated images.
+    case disabled
+}
+
+
 /// Represents the configuration of an OpenAI-like `LLMPlatform`.
 @available(iOS 18, macOS 15, watchOS 11, *)
 public struct LLMOpenAILikePlatformConfiguration<PlatformDefinition: LLMOpenAILikePlatformDefinition> {
     /// The platform's model type.
     public typealias ModelType = PlatformDefinition.ModelType
 
-    /// The server endpoint that the inference tasks are dispatched to.
+    /// The server endpoint that the inference tasks are dispatched to. HTTP redirects are declined.
     public let serverUrl: URL
     /// The OpenAI API token on a global basis.
     public let authToken: RemoteLLMInferenceAuthToken
@@ -26,10 +38,14 @@ public struct LLMOpenAILikePlatformConfiguration<PlatformDefinition: LLMOpenAILi
     /// Whether a Responses API request whose stream the provider rejects before sending any response event is retried
     /// without streaming.
     public let streamingFallback: Bool
+    /// The response storage policy for the Responses API.
+    public let responseStorage: LLMOpenAIResponseStorage
     /// Indicates the maximum number of concurrent streams to the OpenAI API.
     public let concurrentStreams: Int
-    /// Maximum network timeout of OpenAI requests in seconds.
+    /// Maximum interval without receiving more data, in seconds.
     public let timeout: TimeInterval
+    /// Maximum total time for an OpenAI request, including a streaming response.
+    public let resourceTimeout: TimeInterval?
     /// The retry policy that should be used.
     public let retryPolicy: RetryPolicy
     /// The task priority of the initiated LLM inference tasks.
@@ -53,8 +69,10 @@ public struct LLMOpenAILikePlatformConfiguration<PlatformDefinition: LLMOpenAILi
     ///     Defaults to `true`, which keeps a gateway that serves `/v1/responses` but cannot stream it usable: the
     ///     answer arrives in one piece instead of not at all. A stream that reports a failure, produces output or ends
     ///     without its terminal event is not retried.
+    ///   - responseStorage: The response storage policy. The default omits the wire field.
     ///   - concurrentStreams: Indicates the maximum number of concurrent streams to the OpenAI API, defaults to `10`.
-    ///   - timeout: Indicates the maximum network timeout of OpenAI requests in seconds. defaults to `60`.
+    ///   - timeout: The interval without receiving more data, in seconds. Defaults to 60.
+    ///   - resourceTimeout: The overall request limit in seconds. Nil uses the URL session default.
     ///   - retryPolicy: The retry policy that should be used, defaults to `3` retry attempts.
     ///   - taskPriority: The task priority of the initiated LLM inference tasks, defaults to `.userInitiated`.
     ///   - middlewares: Additional middlewares that should be used for requests.
@@ -63,8 +81,10 @@ public struct LLMOpenAILikePlatformConfiguration<PlatformDefinition: LLMOpenAILi
         authToken: RemoteLLMInferenceAuthToken,
         apiMode: LLMOpenAIAPIModePolicy = .perModel,
         streamingFallback: Bool = true,
+        responseStorage: LLMOpenAIResponseStorage = .providerDefault,
         concurrentStreams: Int = 10,
         timeout: TimeInterval = 60,
+        resourceTimeout: TimeInterval? = nil,
         retryPolicy: RetryPolicy = .attempts(3),
         taskPriority: TaskPriority = .userInitiated,
         middlewares: [any ClientMiddleware] = []
@@ -73,8 +93,10 @@ public struct LLMOpenAILikePlatformConfiguration<PlatformDefinition: LLMOpenAILi
         self.authToken = authToken
         self.apiMode = apiMode
         self.streamingFallback = streamingFallback
+        self.responseStorage = responseStorage
         self.concurrentStreams = concurrentStreams
         self.timeout = timeout
+        self.resourceTimeout = resourceTimeout
         self.retryPolicy = retryPolicy
         self.taskPriority = taskPriority
         self.middlewares = middlewares

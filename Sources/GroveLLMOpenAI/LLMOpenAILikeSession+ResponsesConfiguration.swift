@@ -78,6 +78,38 @@ extension LLMOpenAILikeSession {
             .flatMap { $0.toResponsesInputItems() }
     }
 
+    func validateStatelessResponsesContext(_ context: LLMContext) throws {
+        guard platform.configuration.responseStorage == .disabled else { return }
+        // Local replay cannot represent assistant images or the full reasoning state behind tool calls.
+        guard !schema.searchesTheWeb, !schema.generatesImages, schema.functions.isEmpty,
+              !context.contains(where: { entity in
+                  switch entity.role {
+                  case .assistant: entity._imageContent != nil
+                  case .toolCalls, .toolCallResponse: true
+                  default: false
+                  }
+              }) else {
+            throw LLMOpenAIError.invalidRequest
+        }
+    }
+
+    private func responsesRequestContext(_ context: LLMContext) -> ([Components.Schemas.InputItem], String?) {
+        if platform.configuration.responseStorage == .disabled {
+            return (context.flatMap { $0.toResponsesInputItems() }, nil)
+        }
+        // Commit the server-side conversation state only once the provider accepts the input.
+        return responsesConversation.withLock { state in
+            if !state.continuesSubmittedConversation(context) {
+                state = ResponsesConversationState()
+            }
+            let items = Self.responsesInput(for: context, continuing: state)
+            if let marker = context.last?.id {
+                state.pendingSubmittedContext = (count: context.count, marker: marker)
+            }
+            return (items, state.lastResponseId)
+        }
+    }
+
     /// The registered ``LLMTool``s, as Responses API function tools.
     private func responsesTools() throws -> [Components.Schemas.Tool] {
         var tools: [Components.Schemas.Tool] = []
@@ -93,7 +125,7 @@ extension LLMOpenAILikeSession {
             } else {
                 Self.logger.warning(
                     """
-                    GroveLLMOpenAI: `generatesImages` is set, but \(modelType.rawValue) does not offer the hosted \
+                    GroveLLMOpenAI: `generatesImages` is set, but the configured model does not offer the hosted \
                     image generation tool. The model will answer with text only.
                     """
                 )
@@ -119,7 +151,9 @@ extension LLMOpenAILikeSession {
     /// - Parameter stream: Whether the server should stream the response back as server-sent events.
     func openAIResponsesQuery(stream: Bool = true) async throws -> Operations.createResponse.Input {
         let context = await context
+        try validateStatelessResponsesContext(context)
         let tools = try responsesTools()
+        let storage = platform.configuration.responseStorage
         // System messages are hoisted into `instructions`, which is where the Responses API expects them.
         let instructions = context.lazy
             .compactMap { $0.role == .system ? $0.content : nil }
@@ -127,20 +161,7 @@ extension LLMOpenAILikeSession {
         let reasoning: Components.Schemas.Reasoning? = schema.parameters.modelType.supportsReasoningSummary
             ? .init(summary: .auto)
             : nil
-        // Everything handed over becomes server-side state once this response completes; record it as pending
-        // and commit it only when `response.completed` confirms the server accepted the input.
-        let (input, previousResponseId) = responsesConversation.withLock { state in
-            if !state.continuesSubmittedConversation(context) {
-                // The context was cleared or rewritten from the outside, so the server's conversation no longer
-                // corresponds to it. Start a fresh one from the context as it now stands.
-                state = ResponsesConversationState()
-            }
-            let items = Self.responsesInput(for: context, continuing: state)
-            if let marker = context.last?.id {
-                state.pendingSubmittedContext = (count: context.count, marker: marker)
-            }
-            return (items, state.lastResponseId)
-        }
+        let (input, previousResponseId) = responsesRequestContext(context)
         // The API needs something to answer: either new input, or a server-side conversation to continue. Without
         // both it rejects the request with a message that says nothing about the empty context that caused it.
         guard !input.isEmpty || previousResponseId != nil else {
@@ -166,6 +187,7 @@ extension LLMOpenAILikeSession {
                     ),
                     value3: .init(
                         input: .case2(input),
+                        store: storage == .providerDefault ? nil : storage == .enabled,
                         instructions: instructions.isEmpty ? nil : instructions,
                         stream: stream,
                         max_output_tokens: modelParameters.maxOutputLength

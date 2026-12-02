@@ -49,7 +49,7 @@ extension LLMOpenAILikeSession {
             let query = try await openAIResponsesQuery(stream: false)
             response = try await openAiClient.request(for: continuationObserver) { try await $0.createResponse(query) }
         } catch let error as ClientError {
-            Self.logger.error("GroveLLMOpenAI: Connectivity Issues with the OpenAI API: \(error)")
+            Self.logger.error("GroveLLMOpenAI: Connectivity error during non-streaming generation.")
             throw ResponsesGenerationError(llmError: LLMOpenAIError.connectivityIssues(error))
         } catch let error as LLMOpenAIError {
             throw ResponsesGenerationError(llmError: error)
@@ -77,15 +77,16 @@ extension LLMOpenAILikeSession {
             reason: payload.value3.incomplete_details?.reason.map { OpenAIGeneration.reason($0.rawValue) }
         )
         if payload.value3.status == .failed {
-            let message = payload.value3.error?.message ?? "Unknown error"
-            Self.logger.error("GroveLLMOpenAI: Response failed: \(message)")
+            Self.logger.error("GroveLLMOpenAI: Response failed.")
         }
         // A gateway may omit the status of a complete unstreamed body.
         let status = try OpenAIGeneration.responseStatus(payload.value3.status?.rawValue ?? "completed")
 
-        // The server now holds everything this request carried; only re-send what comes after it.
-        responsesConversation.withLock { state in
-            state.commitPendingContext(responseId: payload.value3.id)
+        if platform.configuration.responseStorage != .disabled {
+            // The server now holds this input. The next request sends only new context.
+            responsesConversation.withLock { state in
+                state.commitPendingContext(responseId: payload.value3.id)
+            }
         }
 
         let calls = await surface(payload.value3.output, with: continuationObserver, interactionId: interactionId)
@@ -118,9 +119,7 @@ extension LLMOpenAILikeSession {
             case .function_call(let call):
                 functionCalls.append(.init(name: call.name, id: call.call_id, arguments: call.arguments))
             default:
-                // A server-run tool whose result is already reflected in the message items above. Logged rather
-                // than dropped silently, so an item type worth supporting shows up instead of going missing.
-                Self.logger.debug("GroveLLMOpenAI: Unhandled response output item: \(String(describing: item))")
+                Self.logger.debug("GroveLLMOpenAI: Unhandled response output item.")
             }
         }
 

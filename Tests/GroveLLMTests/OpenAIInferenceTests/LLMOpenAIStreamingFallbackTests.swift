@@ -143,6 +143,29 @@ final class LLMOpenAIStreamingFallbackTests {
     }
 
     @MainActor
+    @Test("A declined redirect fails without retrying or falling back")
+    func declinedRedirectFails() async throws {
+        let session = try makeSession(retryPolicy: .attempts(2))
+        session.context.append(userMessage: "Synthetic prompt")
+        let transport = AttemptTransport { _ in
+            (
+                HTTPResponse(
+                    status: .temporaryRedirect,
+                    headerFields: [.location: "https://gateway.invalid/alternate"]
+                ),
+                HTTPBody("Synthetic provider error")
+            )
+        }
+        session.openAiClient = try Self.client(for: session, transport: transport)
+
+        let outcome = await Self.collect(try await session.generateEvents())
+        #expect(outcome.error as? LLMOpenAIError == .generationError)
+        #expect(transport.calls.withLock { $0 } == [true])
+        #expect(outcome.requests.map(\.status) == [.failed])
+        #expect(outcome.final == .init(status: .failed, attempts: 1, usage: .init()))
+    }
+
+    @MainActor
     @Test("A transport cancellation the caller did not request fails without a replacement request")
     func transportCancellationFails() async throws {
         let session = try makeSession(retryPolicy: .attempts(2))
