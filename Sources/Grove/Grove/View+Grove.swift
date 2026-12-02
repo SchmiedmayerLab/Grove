@@ -39,6 +39,14 @@ extension View {
     public func grove(_ delegate: GroveAppDelegate) -> some View {
         modifier(GroveViewModifier(delegate.grove))
     }
+
+#if os(iOS) || os(visionOS) || os(tvOS)
+    /// Configure Grove using a delegate that receives remote notifications synchronously from UIKit.
+    @MainActor
+    public func grove(_ delegate: GroveNotificationAppDelegate) -> some View {
+        modifier(GroveViewModifier(delegate.grove))
+    }
+#endif
 }
 
 
