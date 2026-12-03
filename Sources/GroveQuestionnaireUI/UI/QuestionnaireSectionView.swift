@@ -56,6 +56,9 @@ struct QuestionnaireSectionView<Header: View>: View {
 
     var body: some View {
         let runs = TaskRun.runs(of: renderedTasks)
+        let exit = QuestionnaireExitButton(stakes: exitStakes, isProcessing: viewState == .processing) { outcome in
+            handOff(outcome == .submit ? .completed(responses) : .cancelled)
+        }
         // Without a name to head the page, an empty section would still hold its room above the cards; a header
         // written for the page is taken to show something.
         let showsTitleSection = !progress.contains(.bar) || Header.self != EmptyView.self
@@ -68,33 +71,32 @@ struct QuestionnaireSectionView<Header: View>: View {
                     // disallow mutating responses while an action is being performed
                     .disabled(viewState == .processing)
             }
-            // Conditional and follow-up questions come and go as answers change; letting SwiftUI
-            // animate the rows themselves keeps the arrival visible without any state of our own.
+            // Animate inserted follow-up questions as the answers change.
             .animation(reduceMotion ? nil : .default, value: runs.flatMap { $0.tasks.map(\.id) })
             .onChange(of: taskToRevisit) { _, task in
                 revisit(task, using: scrollViewProxy)
             }
-            // Scoped to the content: applied to the whole screen it also claimed the toolbar,
-            // so two elements answered to one identifier.
+            // Scope the identifier to the form to avoid also identifying the toolbar.
             .accessibilityIdentifier("GroveQuestionnaireSection")
             #if os(iOS)
-            // Questions sit closer together: the card edges already separate them, so the
-            // form's default gap only pushes the page longer.
+            // The card edges already separate adjacent questions.
             .listSectionSpacing(Self.cardGap)
+            // Split the inset to preserve both card corners and align the rows with the footer.
+            .contentMargins(.horizontal, QuestionnaireColumn.horizontalInset / 2, for: .scrollContent)
+            .padding(.horizontal, QuestionnaireColumn.horizontalInset / 2)
             #endif
             .dismissesKeyboardLikeAForm()
-            // A content margin only pads the first card; a scroll aligns to the safe area. Inside the progress
-            // reporting, which keeps measuring the navigation bar's own edge for the line.
+            // Safe-area padding keeps scrolled cards inset while progress still tracks the navigation bar.
             .safeAreaPadding(.top, Self.cardGap / 2)
             .modifier(PageNaming(title: pageTitle, subtitle: pageSubtitle, inBar: progress.contains(.bar)))
             .modifier(PageProgressReporting(fraction: pageFraction))
-            .floatingActions { primaryAction }
+            .questionnairePageWidth()
+            .questionnaireActions { primaryAction }
+            #if os(iOS)
+            .questionnaireFormBackground()
+            #endif
             .toolbar {
-                ToolbarItem(placement: QuestionnaireExitButton.placement) {
-                    QuestionnaireExitButton(stakes: exitStakes, isProcessing: viewState == .processing) { outcome in
-                        handOff(outcome == .submit ? .completed(responses) : .cancelled)
-                    }
-                }
+                QuestionnairePageToolbar(showsProgress: progress.contains(.bar), exit: exit)
             }
         }
         .viewStateAlert(state: $viewState)

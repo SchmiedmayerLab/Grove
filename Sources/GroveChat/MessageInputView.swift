@@ -28,6 +28,8 @@ struct MessageInputView: View {
     nonisolated static let cornerRadius: CGFloat = 22
     /// The side length of the circular controls flanking the field, matching its collapsed height.
     nonisolated static let controlSize: CGFloat = 40
+    private static let controlSpacing: CGFloat = 8
+    private static let horizontalInset: CGFloat = 16
 
     @Binding var chat: Chat
     private let placeholder: LocalizedStringResource
@@ -85,11 +87,12 @@ struct MessageInputView: View {
                     dictationRow
                         .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 } else {
-                    HStack(alignment: .bottom, spacing: 8) {
+                    HStack(alignment: .bottom, spacing: Self.controlSpacing) {
                         leadingAction
                         inputField
                         trailingAction
                     }
+                    .centeredComposerRow()
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 }
             }
@@ -129,7 +132,7 @@ struct MessageInputView: View {
                 sendNextQueued()
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, Self.horizontalInset)
         .padding(.bottom, 8)
         #if os(iOS) || os(visionOS)
         .background {
@@ -184,7 +187,8 @@ struct MessageInputView: View {
             .onSubmit(send)
             .modifier(QuotationPickup(quotation: $quotation, isFocused: $textFieldIsFocused))
         }
-        .padding(.horizontal, 16)
+        .readableMessageWidth()
+        .padding(.horizontal, Self.horizontalInset)
         .padding(.vertical, 10)
         .frame(minHeight: Self.controlSize)
         .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Self.cornerRadius, style: .continuous))
@@ -306,6 +310,15 @@ struct MessageInputView: View {
     }
     #endif
 }
+
+@available(iOS 26, macOS 26, visionOS 26, *)
+extension MessageInputView {
+    /// Leaves room for typing while Attach, Stop and Send are visible together.
+    static func minimumColumnWidth(textWidth: CGFloat) -> CGFloat {
+        3 * (controlSize + controlSpacing) + 4 * horizontalInset + textWidth
+    }
+}
+
 
 #if DEBUG
 @available(iOS 26, macOS 26, visionOS 26, *)
