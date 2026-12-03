@@ -79,6 +79,10 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style {
             guard let date = Self.fhirDate(of: components) else {
                 return nil
             }
+            // A time needs a full date: a partial one such as 2026-12 stays partial.
+            guard date.month != nil, date.day != nil else {
+                return .dateTime(DateTime(date: date))
+            }
             // Without a zone, FHIRModels serializes a DateTime as date-only, silently dropping
             // the time of day; R4 also requires an offset whenever a time is present.
             return .dateTime(DateTime(date: date, time: Self.fhirTime(of: components), timezone: components.timeZone ?? .current))
