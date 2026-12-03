@@ -120,13 +120,18 @@ final class OpenAIGeneration: Sendable {
         }
     }
 
-    func observe(id: String?, model: String?, input: Int?, output: Int?, reason: LLMFinishReason? = nil) {
+    func observe(id: String?, model: String?, input: Int?, output: Int?, reason: LLMFinishReason? = nil, terminal: Bool = false) {
+        let input = input.flatMap { $0 >= 0 ? $0 : nil }
+        let output = output.flatMap { $0 >= 0 ? $0 : nil }
         state.withLock { state in
             if let id, !id.isEmpty { state.active?.providerID = id }
             if let model, !model.isEmpty { state.active?.model = model }
-            if let input, input >= 0 { state.active?.usage.inputTokens = input }
-            if let output, output >= 0 { state.active?.usage.outputTokens = output }
+            if let input { state.active?.usage.inputTokens = input }
+            if let output { state.active?.usage.outputTokens = output }
             if let reason { state.active?.reason = reason }
+            if terminal, input != nil || output != nil {
+                state.active?.terminalUsage = LLMTokenUsage(inputTokens: input, outputTokens: output)
+            }
         }
     }
 
@@ -203,12 +208,9 @@ extension OpenAIGeneration {
         }
     }
 
-    /// A Responses terminal event supplies its status in the event name, an unstreamed response in the body.
-    static func responseStatus(_ reported: String?, expected: String? = nil) throws -> LLMGenerationStatus {
-        if let reported, let expected, reported != expected {
-            throw LLMOpenAIError.generationError
-        }
-        switch reported ?? expected {
+    /// Interprets the status of a decoded JSON response.
+    static func responseStatus(_ reported: String) throws -> LLMGenerationStatus {
+        switch reported {
         case "completed": return .completed
         case "incomplete": return .incomplete
         case "cancelled": throw CancellationError()
@@ -223,9 +225,25 @@ extension OpenAIGeneration {
         endRequest(status)
     }
 
+    /// Reports a decoded JSON response even when a streamed request falls back after receiving it.
+    func observe(response: Components.Schemas.Response) {
+        let terminal = switch response.value3.status {
+        case .completed, .incomplete, .failed, .cancelled: true
+        default: false
+        }
+        observe(
+            id: response.value3.id,
+            model: response.value2.model?.value1?.value1,
+            input: response.value3.usage?.input_tokens,
+            output: response.value3.usage?.output_tokens,
+            reason: response.value3.incomplete_details?.reason.map { Self.reason($0.rawValue) },
+            terminal: terminal
+        )
+    }
+
     /// Reads the identity, usage and incomplete reason of the response a Responses stream event carries.
     /// Fields of an unexpected type stay unknown.
-    func observe(responseEvent json: Data) {
+    func observe(responseEvent json: Data, terminal: Bool = false) {
         guard let metadata = (try? JSONDecoder().decode(ResponseEvent.self, from: json))?.response else {
             return
         }
@@ -234,7 +252,8 @@ extension OpenAIGeneration {
             model: metadata.model,
             input: metadata.usage?.inputTokens,
             output: metadata.usage?.outputTokens,
-            reason: metadata.incompleteReason.map(Self.reason)
+            reason: metadata.incompleteReason.map(Self.reason),
+            terminal: terminal
         )
     }
 }

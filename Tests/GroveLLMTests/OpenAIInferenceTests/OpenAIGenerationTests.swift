@@ -234,7 +234,7 @@ struct OpenAIGenerationTests {
         let event = #"{"type":"response.incomplete","response":{"id":"response","model":"fixture","status":"incomplete","#
             + #""usage":{"input_tokens":false,"output_tokens":0},"incomplete_details":{"reason":"max_output_tokens"}}}"#
         invocation.observe(responseEvent: Data(event.utf8))
-        let status = try OpenAIGeneration.responseStatus("incomplete", expected: "incomplete")
+        let status = try OpenAIGeneration.responseStatus("incomplete")
         invocation.endResponse(status, hasTools: true)
         invocation.finish()
         let events = fixture.events.withLock { $0 }
@@ -246,7 +246,7 @@ struct OpenAIGenerationTests {
         #expect(request.reason == .outputLimit)
         #expect(events.last == .finished(.init(status: .incomplete, attempts: 1, usage: .init(outputTokens: 0))))
         #expect(throws: LLMOpenAIError.generationError) { try OpenAIGeneration.responseStatus("failed") }
-        #expect(throws: LLMOpenAIError.generationError) { try OpenAIGeneration.responseStatus("in_progress", expected: "completed") }
+        #expect(throws: LLMOpenAIError.generationError) { try OpenAIGeneration.responseStatus("in_progress") }
         #expect(throws: CancellationError.self) { try OpenAIGeneration.responseStatus("cancelled") }
     }
 }
