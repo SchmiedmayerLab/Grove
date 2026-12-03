@@ -168,4 +168,67 @@ struct FHIRDateExportTests {
             try ModelsR4.Questionnaire(source)
         }
     }
+
+    @Test
+    func pairValidationOrdersDateTimeBoundsByInstant() throws {
+        // At most 10:00 UTC.
+        let measuredAt = DateQuestion.dateTime("measured-at", "Measured at")
+            .range(to: DateComponents(timeZone: Self.utc, year: 2026, month: 12, day: 3, hour: 10, minute: 0, second: 0))
+        let source = try Self.questionnaire {
+            Section("s1") {
+                measuredAt
+            }
+        }
+        let berlinWinter = try #require(TimeZone(secondsFromGMT: 3600))
+        func pair(answeredAtHour hour: Int) throws -> ResourcePair {
+            let responses = QuestionnaireResponses(questionnaire: source)
+            responses[measuredAt] = DateComponents(timeZone: berlinWinter, year: 2026, month: 12, day: 3, hour: hour, minute: 30, second: 0)
+            return try ResourceBuilder().pair(
+                from: responses,
+                renderedIn: questionnaireResponseTestLocale,
+                authored: questionnaireResponseTestAuthoredAt,
+                authoredTimeZone: berlinWinter
+            )
+        }
+        // 10:30 in Berlin is 09:30 UTC: within the bound, though its text sorts after it.
+        _ = try pair(answeredAtHour: 10)
+        // 11:30 in Berlin is 10:30 UTC.
+        #expect(throws: ContractError.self) {
+            try pair(answeredAtHour: 11)
+        }
+    }
+
+    @Test
+    func pairValidationComparesDateAndTimeBoundsInFull() throws {
+        let birthDate = DateQuestion("birth-date", "Birth date")
+            .range(from: DateComponents(year: 2026, month: 1, day: 1), to: DateComponents(year: 2026, month: 12, day: 3))
+        let wokeAt = DateQuestion.time("woke-at", "Woke at")
+            .range(from: DateComponents(hour: 4, minute: 0, second: 0), to: DateComponents(hour: 11, minute: 30, second: 0))
+        let source = try Self.questionnaire {
+            Section("s1") {
+                birthDate
+                wokeAt
+            }
+        }
+        func pair(born: DateComponents, woke: DateComponents) throws -> ResourcePair {
+            let responses = QuestionnaireResponses(questionnaire: source)
+            responses[birthDate] = born
+            responses[wokeAt] = woke
+            return try ResourceBuilder().pair(
+                from: responses,
+                renderedIn: questionnaireResponseTestLocale,
+                authored: questionnaireResponseTestAuthoredAt,
+                authoredTimeZone: questionnaireResponseTestTimeZone
+            )
+        }
+        let inRange = (born: DateComponents(year: 2026, month: 6, day: 1), woke: DateComponents(hour: 11, minute: 0, second: 0))
+        _ = try pair(born: inRange.born, woke: inRange.woke)
+        // Past the bound within its year and its hour, which a comparison of the leading number alone accepted.
+        #expect(throws: ContractError.self) {
+            try pair(born: DateComponents(year: 2026, month: 12, day: 25), woke: inRange.woke)
+        }
+        #expect(throws: ContractError.self) {
+            try pair(born: inRange.born, woke: DateComponents(hour: 11, minute: 45, second: 0))
+        }
+    }
 }
