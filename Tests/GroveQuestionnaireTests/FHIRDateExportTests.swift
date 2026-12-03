@@ -129,6 +129,22 @@ struct FHIRDateExportTests {
     }
 
     @Test
+    func aPartialDateTimeExportsWithoutATime() throws {
+        let source = try Self.questionnaire {
+            Section("s1") {
+                DateQuestion.dateTime("measured-in", "Measured in")
+                    .initialValue(DateComponents(year: 2026, month: 12))
+                    .range(from: DateComponents(year: 2026))
+            }
+        }
+        // A time after a partial date, as in 2026-12T00:00:00Z, is not a FHIR dateTime: the JSON would not read back.
+        let (json, imported) = try Self.roundTrip(source, in: Self.tokyo)
+        #expect(Self.initial("measured-in", in: json) == ["valueDateTime": "2026-12"])
+        #expect(Self.bound("minValue", of: "measured-in", in: json) == ["valueDateTime": "2026"])
+        #expect(try Self.task("measured-in", in: imported).initialValue == Self.task("measured-in", in: source).initialValue)
+    }
+
+    @Test
     func boundsExportTypedLikeTheirAnswers() throws {
         let opening = Style.dateAndTime.answer(for: Self.morning, in: Self.tokyo)
         let closing = Style.dateAndTime.answer(for: Self.morning.addingTimeInterval(8 * 3600), in: Self.tokyo)
@@ -231,4 +247,5 @@ struct FHIRDateExportTests {
             try pair(born: inRange.born, woke: DateComponents(hour: 11, minute: 45, second: 0))
         }
     }
+
 }
