@@ -1389,6 +1389,7 @@ var targets: [Target] = [
     .target(
         name: "GroveQuestionnaireUI",
         dependencies: [
+            .target(name: "GroveLocalization", condition: applePlatformsOnly),
             .target(name: "GroveQuestionnaire"),
             .target(name: "GroveQuestionnaireMacrosImpl"),
             .target(name: "GroveViews", condition: applePlatformsOnly),

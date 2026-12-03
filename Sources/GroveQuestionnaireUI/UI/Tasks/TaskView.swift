@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: MIT
 //
 
+import GroveLocalization
 import SwiftUI
 
 
@@ -27,6 +28,7 @@ struct TaskView: View {
     @Environment(QuestionnaireResponses.self) private var allResponses
     @Environment(\.scrollToNextTask) private var scrollToNextTask
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
     @Environment(\.questionnaireHints) private var hints
     @Environment(\.questionnaireLanguage) private var language
 
@@ -269,13 +271,13 @@ struct TaskView: View {
     @ViewBuilder private var yesNoRows: some View {
         SimpleChoiceRow(
             id: "true",
-            title: String(localized: "Yes", bundle: .module),
+            title: LocalizedStringResource("Yes", bundle: .atURL(from: .module)).localizedString(for: locale),
             subtitle: "",
             isSelected: selection(of: true)
         )
         SimpleChoiceRow(
             id: "false",
-            title: String(localized: "No", bundle: .module),
+            title: LocalizedStringResource("No", bundle: .atURL(from: .module)).localizedString(for: locale),
             subtitle: "",
             isSelected: selection(of: false),
             isSeparated: true
