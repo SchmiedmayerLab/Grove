@@ -14,6 +14,28 @@ import XCTGroveQuestionnaire
 
 /// The answer controls the renderer draws, and the kinds an app can bring itself.
 final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
+    #if targetEnvironment(simulator)
+    @MainActor
+    func testFirstShortStrokeIsRecorded() {
+        launchAppAndStartExample("Annotate Image", in: .modelValues)
+        XCTAssert(questionnaire.question("t0").waitUntilAsked())
+        app.buttons["OpenImageAnnotationEditor"].tap()
+
+        let canvas = app.descendants(matching: .any)["ImageAnnotationCanvas"].firstMatch
+        XCTAssert(waitUntil(timeout: 5) { canvas.exists })
+        XCTAssertFalse(app.buttons["Done"].exists)
+        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.4))
+        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.6))
+        // XCTest holds for 0.1 seconds before dragging at its default velocity.
+        start.press(forDuration: 0.1, thenDragTo: end)
+
+        XCTAssert(waitUntil(timeout: 5) {
+            app.buttons["Done"].exists && app.buttons["Undo"].exists && app.buttons["Undo"].isEnabled
+        }, "The first short stroke was not recorded.")
+    }
+    #endif
+
+
     @MainActor
     func testImageAnnotationEditorSupportsDrawingAndNativeZooming() {
         launchAppAndStartExample("Annotate Image", in: .modelValues)
