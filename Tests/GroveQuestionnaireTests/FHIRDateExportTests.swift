@@ -127,4 +127,45 @@ struct FHIRDateExportTests {
         let initial = try #require(Self.task("measured-at", in: imported).initialValue?.dateValue)
         #expect([initial.year, initial.month, initial.day, initial.hour, initial.minute] == [2026, 12, 3, 9, 30])
     }
+
+    @Test
+    func boundsExportTypedLikeTheirAnswers() throws {
+        let opening = Style.dateAndTime.answer(for: Self.morning, in: Self.tokyo)
+        let closing = Style.dateAndTime.answer(for: Self.morning.addingTimeInterval(8 * 3600), in: Self.tokyo)
+        let source = try Self.questionnaire {
+            Section("s1") {
+                DateQuestion("birth-date", "Birth date")
+                    .range(from: DateComponents(year: 1900, month: 1, day: 1), to: DateComponents(year: 2026, month: 12, day: 3))
+                DateQuestion.dateTime("measured-at", "Measured at")
+                    .range(from: opening, to: closing)
+                DateQuestion.time("woke-at", "Woke at")
+                    .range(from: DateComponents(hour: 4, minute: 0, second: 0), to: DateComponents(hour: 11, minute: 30, second: 0))
+            }
+        }
+        let (json, imported) = try Self.roundTrip(source, in: Self.tokyo)
+        #expect(Self.bound("minValue", of: "birth-date", in: json) == ["valueDate": "1900-01-01"])
+        #expect(Self.bound("maxValue", of: "birth-date", in: json) == ["valueDate": "2026-12-03"])
+        #expect(Self.bound("minValue", of: "measured-at", in: json) == ["valueDateTime": "2026-12-03T09:30:00+09:00"])
+        #expect(Self.bound("maxValue", of: "measured-at", in: json) == ["valueDateTime": "2026-12-03T17:30:00+09:00"])
+        #expect(Self.bound("minValue", of: "woke-at", in: json) == ["valueTime": "04:00:00"])
+        #expect(Self.bound("maxValue", of: "woke-at", in: json) == ["valueTime": "11:30:00"])
+        for id in ["birth-date", "measured-at", "woke-at"] {
+            let exported = try Self.config(of: Self.task(id, in: source))
+            let read = try Self.config(of: Self.task(id, in: imported))
+            #expect(read.minValue == exported.minValue, "\(id)")
+            #expect(read.maxValue == exported.maxValue, "\(id)")
+        }
+    }
+
+    @Test
+    func aDateBoundWithoutAYearFailsTheExport() throws {
+        let source = try Self.questionnaire {
+            Section("s1") {
+                DateQuestion("birth-date", "Birth date").range(from: DateComponents(month: 1, day: 1))
+            }
+        }
+        #expect(throws: (any Error).self) {
+            try ModelsR4.Questionnaire(source)
+        }
+    }
 }
