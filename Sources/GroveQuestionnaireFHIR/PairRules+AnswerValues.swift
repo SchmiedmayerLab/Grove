@@ -122,7 +122,7 @@ extension PairRules {
         if let left = instant(ofDateTime: left), let right = instant(ofDateTime: right) {
             return left <= right
         }
-        if let left = secondsIntoDay(ofTime: left), let right = secondsIntoDay(ofTime: right) {
+        if let left = time(left), let right = time(right) {
             return left <= right
         }
         if let left = left as? String, let right = right as? String {
@@ -149,14 +149,14 @@ extension PairRules {
         return try? dateTime.asNSDate()
     }
 
-    /// The seconds since midnight a FHIR `time` names; `nil` for any other value.
+    /// The FHIR `time` a value spells; `nil` for any other value.
     ///
     /// Two times compare by value, however their seconds are spelled: `11:30:00` equals `11:30:00.0`.
-    static func secondsIntoDay(ofTime value: Any) -> Decimal? {
-        guard let string = value as? String, let time = try? ModelsR4.FHIRTime(string) else {
+    static func time(_ value: Any) -> FHIRTime? {
+        guard let string = value as? String else {
             return nil
         }
-        return Decimal(Int(time.hour) * 3600 + Int(time.minute) * 60) + time.second
+        return try? FHIRTime(string)
     }
 
     static func compare(_ left: Any, _ right: Any) -> ComparisonResult? {
