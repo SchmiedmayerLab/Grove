@@ -248,4 +248,11 @@ struct FHIRDateExportTests {
         }
     }
 
+    @Test
+    func pairValidationComparesTimesByValue() {
+        // A bound is inclusive, however its seconds are spelled.
+        #expect(PairRules.lessThanOrEqual("11:30:00.0", "11:30:00") == true)
+        #expect(PairRules.lessThanOrEqual("11:30:00", "11:30:00.0") == true)
+        #expect(PairRules.lessThanOrEqual("11:30:00.5", "11:30:00") == false)
+    }
 }
