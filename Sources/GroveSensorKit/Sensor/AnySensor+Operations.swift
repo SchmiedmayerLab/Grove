@@ -72,6 +72,22 @@ extension AnySensor {
         }
     }
     
+    /// Validates the caller's authority on the main actor immediately before issuing the stop command.
+    /// The method returns after SensorKit acknowledges the command.
+    @MainActor
+    public func stopRecording(checking check: @MainActor () throws -> Void) async throws {
+        let reader = SRSensorReader(self)
+        let delegate = StartStopRecordingDelegate(sensor: self)
+        reader.delegate = delegate
+        defer {
+            withExtendedLifetime((reader, delegate)) {}
+        }
+        try await issueRecordingStop(checking: check) { continuation in
+            delegate.continuation = continuation
+            reader.stopRecording()
+        }
+    }
+
     /// Fetches a list of all devices that collect data for this sensor.
     public func fetchDevices() async throws -> sending [SRDevice] {
         let reader = SRSensorReader(self)
@@ -133,6 +149,23 @@ extension AnySensor {
         let endDate = self.currentQuarantineBegin
         let startDate = endDate.addingTimeInterval(-fetchDuration.timeInterval)
         return try await fetch(from: device, timeRange: startDate..<endDate)
+    }
+}
+
+
+@MainActor
+func issueRecordingStop(
+    checking check: @MainActor () throws -> Void,
+    command: @MainActor (CheckedContinuation<Void, any Error>) -> Void
+) async throws {
+    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+        do {
+            try check()
+        } catch {
+            continuation.resume(throwing: error)
+            return
+        }
+        command(continuation)
     }
 }
 
