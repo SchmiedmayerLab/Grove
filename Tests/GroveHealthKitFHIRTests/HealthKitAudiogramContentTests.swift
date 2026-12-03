@@ -21,7 +21,7 @@ import Testing
 @Suite
 struct HealthKitAudiogramContentTests {
     /// One sensitivity test.
-    @available(iOS 18.1, macOS 15.1, watchOS 11.1, *)
+    @available(iOS 18.1, macOS 15.1, watchOS 11.1, visionOS 2.1, *)
     struct Test {
         var side: HKAudiogramSensitivityTestSide = .left
         var decibels: Double = 25
@@ -31,7 +31,7 @@ struct HealthKitAudiogramContentTests {
 
     private static let extensionURL = "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-sensitivity-test"
 
-    @available(iOS 18.1, macOS 15.1, watchOS 11.1, *)
+    @available(iOS 18.1, macOS 15.1, watchOS 11.1, visionOS 2.1, *)
     private static func point(hertz: Double, _ tests: [Test]) throws -> HKAudiogramSensitivityPoint {
         let tests = try tests.map { test in
             try HKAudiogramSensitivityTest(
@@ -50,7 +50,7 @@ struct HealthKitAudiogramContentTests {
         return try HKAudiogramSensitivityPoint(frequency: HKQuantity(unit: .hertz(), doubleValue: hertz), tests: tests)
     }
 
-    @available(iOS 18.1, macOS 15.1, watchOS 11.1, *)
+    @available(iOS 18.1, macOS 15.1, watchOS 11.1, visionOS 2.1, *)
     private static func sample(_ points: [HKAudiogramSensitivityPoint], duration: TimeInterval = 300) throws -> HKAudiogramSample {
         let start = GoldenFixtures.conversionInstant.addingTimeInterval(-600)
         let sample = HKAudiogramSample(
@@ -64,7 +64,7 @@ struct HealthKitAudiogramContentTests {
     }
 
     /// The components the audiogram content sets for `points`, as wire JSON objects.
-    @available(iOS 18.1, macOS 15.1, watchOS 11.1, *)
+    @available(iOS 18.1, macOS 15.1, watchOS 11.1, visionOS 2.1, *)
     private static func components(_ points: [HKAudiogramSensitivityPoint]) throws -> [[String: Any]] {
         let content = try HealthKitAudiogramContent(HealthKitMeasurementCatalog.audiogramPanel)
         var observation = Observation(code: CodeableConcept(), status: FHIRPrimitive(.final))
@@ -91,7 +91,7 @@ struct HealthKitAudiogramContentTests {
 
     @Test("A catalog ear and frequency uses its LOINC component and the catalog's integer frequency, keeping masking and clamping bounds")
     func codedTest() throws {
-        guard #available(iOS 18.1, macOS 15.1, watchOS 11.1, *) else {
+        guard #available(iOS 18.1, macOS 15.1, watchOS 11.1, visionOS 2.1, *) else {
             return
         }
         let components = try Self.components([Self.point(hertz: 250, [Test(masked: true, clamping: (-10, 80))])])
@@ -114,7 +114,7 @@ struct HealthKitAudiogramContentTests {
 
     @Test("A frequency the catalog does not code keeps its exact value under a text-only code, never a neighbouring frequency's")
     func uncodedFrequency() throws {
-        guard #available(iOS 18.1, macOS 15.1, watchOS 11.1, *) else {
+        guard #available(iOS 18.1, macOS 15.1, watchOS 11.1, visionOS 2.1, *) else {
             return
         }
         let components = try Self.components([Self.point(hertz: 1_250.5, [Test(side: .right, decibels: 30)])])
@@ -130,7 +130,7 @@ struct HealthKitAudiogramContentTests {
 
     @Test("A frequency within a millihertz of a catalog frequency is that catalog component, as the panel invariant compares them")
     func catalogFrequencyByMillihertz() throws {
-        guard #available(iOS 18.1, macOS 15.1, watchOS 11.1, *) else {
+        guard #available(iOS 18.1, macOS 15.1, watchOS 11.1, visionOS 2.1, *) else {
             return
         }
         let components = try Self.components([Self.point(hertz: 250.000_4, [Test()])])
@@ -148,7 +148,7 @@ struct HealthKitAudiogramContentTests {
 
     @Test("Each ear keeps its own masking state, and components follow frequency, then ear")
     func bothEarsInOrder() throws {
-        guard #available(iOS 18.1, macOS 15.1, watchOS 11.1, *) else {
+        guard #available(iOS 18.1, macOS 15.1, watchOS 11.1, visionOS 2.1, *) else {
             return
         }
         let components = try Self.components([
@@ -196,7 +196,7 @@ struct HealthKitAudiogramContentTests {
 
     @Test("An audiogram exports its whole test interval as a period, a point test as an instant, and a stable record")
     func exchangeRecord() async throws {
-        guard #available(iOS 18.1, macOS 15.1, watchOS 11.1, *) else {
+        guard #available(iOS 18.1, macOS 15.1, watchOS 11.1, visionOS 2.1, *) else {
             return
         }
         let exporter = try ExporterFixtures.exporter()

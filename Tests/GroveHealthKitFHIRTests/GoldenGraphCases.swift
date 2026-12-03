@@ -324,7 +324,7 @@ extension GoldenCase {
         },
         // HealthkitAudiogramPanelExample: 20 dB left and 25 dB right at 250 Hz, unmasked, at 10:30 Los Angeles time.
         GoldenCase("guide-example-audiogram") {
-            guard #available(iOS 18.1, macOS 15.1, watchOS 11.1, *) else {
+            guard #available(iOS 18.1, macOS 15.1, watchOS 11.1, visionOS 2.1, *) else {
                 throw AudiogramTestsUnavailable()
             }
             return try await audiogram(duration: 0, [
@@ -333,7 +333,7 @@ extension GoldenCase {
         },
         // A six-minute test with a masked, clamped catalog frequency and two frequencies the catalog does not code.
         GoldenCase("audiogram-test-details") {
-            guard #available(iOS 18.1, macOS 15.1, watchOS 11.1, *) else {
+            guard #available(iOS 18.1, macOS 15.1, watchOS 11.1, visionOS 2.1, *) else {
                 throw AudiogramTestsUnavailable()
             }
             return try await audiogram(duration: 360, [
@@ -421,7 +421,7 @@ extension GoldenCase {
 }
 
 
-@available(iOS 18.1, macOS 15.1, watchOS 11.1, *)
+@available(iOS 18.1, macOS 15.1, watchOS 11.1, visionOS 2.1, *)
 extension GoldenCase {
     /// One audiogram sensitivity test of a golden case: the ear, the hearing level in dB, masking, and the source's
     /// clamping bounds.
