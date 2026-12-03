@@ -254,5 +254,7 @@ struct FHIRDateExportTests {
         #expect(PairRules.lessThanOrEqual("11:30:00.0", "11:30:00") == true)
         #expect(PairRules.lessThanOrEqual("11:30:00", "11:30:00.0") == true)
         #expect(PairRules.lessThanOrEqual("11:30:00.5", "11:30:00") == false)
+        // A leap second is the last second of its minute, not the first of the next.
+        #expect(PairRules.lessThanOrEqual("13:00:00", "12:59:60") == false)
     }
 }
