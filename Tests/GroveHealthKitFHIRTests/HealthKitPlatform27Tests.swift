@@ -17,7 +17,7 @@ import Testing
 
 
 private let platform27Available: Bool = {
-    if #available(iOS 27, macOS 27, watchOS 27, *) {
+    if #available(iOS 27, macOS 27, watchOS 27, visionOS 27, *) {
         return true
     }
     return false
@@ -39,7 +39,7 @@ struct HealthKitPlatform27Tests {
 
     @Test("RMSSD retains its own statistic, milliseconds, source type and measurement interval")
     func rmssd() async throws {
-        guard #available(iOS 27, macOS 27, watchOS 27, *) else {
+        guard #available(iOS 27, macOS 27, watchOS 27, visionOS 27, *) else {
             return
         }
         let end = GoldenFixtures.conversionInstant
@@ -64,7 +64,7 @@ struct HealthKitPlatform27Tests {
 
     @Test("Postmenopausal bleeding reports intensity at the source start")
     func bleeding() async throws {
-        guard #available(iOS 27, macOS 27, watchOS 27, *) else {
+        guard #available(iOS 27, macOS 27, watchOS 27, visionOS 27, *) else {
             return
         }
         let end = GoldenFixtures.conversionInstant
@@ -89,7 +89,7 @@ struct HealthKitPlatform27Tests {
 
     @Test("Every menopausal state remains a point-in-time statement without an invented duration")
     func menopausalStates() async throws {
-        guard #available(iOS 27, macOS 27, watchOS 27, *) else {
+        guard #available(iOS 27, macOS 27, watchOS 27, visionOS 27, *) else {
             return
         }
         let cases: [(HKCategoryValueMenopausalState, String)] = [(.menopause, "menopause"), (.perimenopause, "perimenopause"), (.none, "none")]
