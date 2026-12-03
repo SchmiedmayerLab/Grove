@@ -153,7 +153,7 @@ struct HealthKitAudiogramContent: Sendable {
     /// The sensitivity tests of one point: each test from iOS 18.1, else the point's ear sensitivities. A conduction
     /// method or side the guide does not name is unsupported.
     private static func readings(_ point: HKAudiogramSensitivityPoint) throws(HealthKitConversionError.ValueFailure) -> [Reading] {
-        if #available(iOS 18.1, macOS 15.1, watchOS 11.1, *) {
+        if #available(iOS 18.1, macOS 15.1, watchOS 11.1, visionOS 2.1, *) {
             return try point.tests.map { test throws(HealthKitConversionError.ValueFailure) in
                 guard test.type == .air else {
                     throw .unsupportedValue(test.type.rawValue)
