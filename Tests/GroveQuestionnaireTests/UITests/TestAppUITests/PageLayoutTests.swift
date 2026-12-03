@@ -18,6 +18,51 @@ import XCTGroveQuestionnaire
 /// bar names the page; without it the name heads the content and rises into the bar as the page scrolls, so
 /// ``QuestionnaireSheetNavigator/isTitled(_:)`` reads it from either.
 final class PageLayoutTests: TestAppUITests, @unchecked Sendable {
+    #if os(iOS)
+    @MainActor
+    func testEditingAfterRotationKeepsTheAnswerAboveTheFooter() throws {
+        try XCTSkipUnless(XCUIScreen.screens.count == 1, "This test rotates a single display.")
+        let previousOrientation = XCUIDevice.shared.orientation
+        defer { XCUIDevice.shared.orientation = previousOrientation }
+        XCUIDevice.shared.orientation = .portrait
+        launchAppAndStartExample("Question Kinds", in: .swiftDSL)
+
+        let question = questionnaire.question("website")
+        XCTAssertTrue(question.scrollIntoView())
+        let editor = question.element.textFields.firstMatch
+        let action = questionnaire.primaryAction
+        if editor.frame.maxY > action.frame.minY {
+            app.swipeUp()
+        }
+        editor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let keyboard = app.keyboards.firstMatch
+        let window = app.windows.firstMatch
+        XCTAssertTrue(waitUntil(timeout: 5) { window.frame.height > window.frame.width })
+        let portrait = window.frame
+        XCTAssertTrue(waitUntil(timeout: 5) { keyboard.exists && portrait.intersects(keyboard.frame) })
+        app.typeText("https://example.org")
+        XCTAssertEqual(editor.value as? String, "https://example.org")
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let navigationBar = app.navigationBars.firstMatch
+        func editorIsVisible() -> Bool {
+            let landscape = window.frame
+            return landscape.width > landscape.height && landscape.width > portrait.width && landscape.height < portrait.height
+                && keyboard.exists && landscape.intersects(keyboard.frame) && editor.isHittable && editor.frame.minY >= navigationBar.frame.maxY
+                && editor.frame.maxY <= min(action.frame.minY, keyboard.frame.minY)
+                && window.frame.contains(editor.frame)
+        }
+        XCTAssertTrue(waitUntil(timeout: 10, editorIsVisible), "The focused answer should remain above the page action.")
+        app.typeText("/visit")
+        XCTAssertEqual(editor.value as? String, "https://example.org/visit")
+        XCTAssertTrue(
+            waitUntil(timeout: 5, editorIsVisible),
+            "Editor \(editor.frame) should remain between navigation \(navigationBar.frame) and action \(action.frame) while typing."
+        )
+    }
+    #endif
+
+
     /// A group's short name names the page, and the text it stands for still heads the questions.
     @MainActor
     func testAGroupsShortNameNamesTheBar() {

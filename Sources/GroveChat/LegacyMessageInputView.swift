@@ -121,6 +121,7 @@ struct LegacyMessageInputView: View {
             .composerField(field)
             .modifier(QuotationPickup(quotation: $quotation, isFocused: $textFieldIsFocused))
             .lineLimit(1...5)
+            .readableMessageWidth()
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
             .background(.thinMaterial, in: .rect(cornerRadius: 20, style: .continuous))
@@ -145,6 +146,7 @@ struct LegacyMessageInputView: View {
             }
             sendButton
         }
+        .centeredComposerRow()
     }
 
     private var sendButton: some View {
