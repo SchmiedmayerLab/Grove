@@ -177,8 +177,6 @@ extension QuestionnaireResponses.Response {
     }
 
     /// The FHIR answer value for a date answer, typed to match the item's date/time style.
-    ///
-    /// The answer's components are Gregorian, as FHIR's are, so they are written as they stand.
     private func dateAnswerValue(
         _ response: DateComponents,
         for task: GroveQuestionnaire.Questionnaire.Task
@@ -186,43 +184,9 @@ extension QuestionnaireResponses.Response {
         guard case .dateTime(let config) = task.kind.variant else {
             throw FHIRResponseConversionError("Invalid Input")
         }
-        switch config.style {
-        case .dateOnly:
-            guard let year = response.year else {
-                throw FHIRResponseConversionError("Date answer is missing a year")
-            }
-            return .date(FHIRPrimitive(FHIRDate(
-                year: year,
-                month: response.month.map(numericCast),
-                day: response.day.map(numericCast)
-            )))
-        case .timeOnly:
-            return .time(FHIRPrimitive(FHIRTime(
-                hour: response.hour.map(numericCast) ?? 0,
-                minute: response.minute.map(numericCast) ?? 0,
-                second: response.second.map { Decimal($0) } ?? 0
-            )))
-        case .dateAndTime:
-            guard let year = response.year else {
-                throw FHIRResponseConversionError("Date answer is missing a year")
-            }
-            // Without a zone, FHIRModels serializes a DateTime as date-only,
-            // silently dropping the collected time of day; R4 also requires an
-            // offset whenever a time is present. An answer states the offset it
-            // was given in; one without names the device's wall clock.
-            return .dateTime(FHIRPrimitive(DateTime(
-                date: FHIRDate(
-                    year: year,
-                    month: response.month.map(numericCast),
-                    day: response.day.map(numericCast)
-                ),
-                time: FHIRTime(
-                    hour: response.hour.map(numericCast) ?? 0,
-                    minute: response.minute.map(numericCast) ?? 0,
-                    second: response.second.map { Decimal($0) } ?? 0
-                ),
-                timezone: response.timeZone ?? .current
-            )))
+        guard let value = config.style.fhirValue(of: response) else {
+            throw FHIRResponseConversionError("Date answer is missing a year")
         }
+        return value.answerValue
     }
 }
