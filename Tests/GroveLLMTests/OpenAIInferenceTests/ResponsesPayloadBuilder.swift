@@ -17,6 +17,8 @@ import OpenAPIRuntime
 /// actually sends rather than one inferred from the schema.
 struct ResponsesPayloadBuilder {
     private var output: [[String: Any]] = []
+    var inputTokens = 11
+    var outputTokens = 5
 
     /// A web citation, as the API annotates a span of output text with one.
     static func urlCitation(
@@ -103,11 +105,11 @@ struct ResponsesPayloadBuilder {
             "text": ["format": ["type": "text"]],
             "truncation": "disabled",
             "usage": [
-                "input_tokens": 11,
+                "input_tokens": inputTokens,
                 "input_tokens_details": ["cached_tokens": 0],
-                "output_tokens": 5,
+                "output_tokens": outputTokens,
                 "output_tokens_details": ["reasoning_tokens": 0],
-                "total_tokens": 16
+                "total_tokens": inputTokens + outputTokens
             ]
         ]
         if let status {

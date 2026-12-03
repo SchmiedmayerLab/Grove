@@ -37,6 +37,10 @@ A tool call finishes one request and leads to another. The generation finishes a
 
 Each usage field is optional. A reported zero is a measurement. A missing value means the provider supplied no measurement for that field. The generation total for a field is available only when every attempt reported it. These counts exclude hosted tool fees.
 
+For OpenAI Responses, `LLMRequestResult.terminalUsage` reports the counts that the provider supplied in the terminal response for that attempt.
+Counts from earlier events remain available through `usage`.
+Each missing field in `terminalUsage` stays unknown even when `usage` contains an earlier measurement.
+
 A provider output limit produces an incomplete result. A stream that ends without the provider's terminal marker fails after any text already delivered. A failed generation delivers its final event before the stream throws. A session buffers a bounded number of undelivered events and throws ``LLMGenerationStreamError/bufferOverflow`` when the consumer falls behind further; the OpenAI session buffers 256 events. Cancellation or overflow can prevent delivery of the final event. When that event is absent, the outcome is unknown. Cancelling iteration stops the associated invocation. Explicit session cancellation applies to all its active generations.
 
 ## Topics

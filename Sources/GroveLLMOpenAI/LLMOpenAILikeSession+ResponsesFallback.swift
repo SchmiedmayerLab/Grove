@@ -69,13 +69,7 @@ extension LLMOpenAILikeSession {
         // A failed generation arrives as a 200 with `status: "failed"`, so the status decides whether this counts
         // as an answer at all. Committing first would mark the input as delivered and chain the next turn onto a
         // response the server never produced.
-        continuationObserver.observe(
-            id: payload.value3.id,
-            model: payload.value2.model?.value1?.value1,
-            input: payload.value3.usage?.input_tokens,
-            output: payload.value3.usage?.output_tokens,
-            reason: payload.value3.incomplete_details?.reason.map { OpenAIGeneration.reason($0.rawValue) }
-        )
+        continuationObserver.observe(response: payload)
         if payload.value3.status == .failed {
             let message = payload.value3.error?.message ?? "Unknown error"
             Self.logger.error("GroveLLMOpenAI: Response failed: \(message)")

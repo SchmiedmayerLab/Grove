@@ -23,6 +23,10 @@ struct ResponsesStreamBuilder {
         append(["type": "response.created", "response": ["id": "resp_mock", "status": "in_progress"]])
     }
 
+    mutating func inProgress(usage: [String: Int]) {
+        append(["type": "response.in_progress", "response": ["id": "resp_mock", "status": "in_progress", "usage": usage]])
+    }
+
     /// A chunk of assistant output text.
     mutating func outputTextDelta(_ delta: String) {
         append(["type": "response.output_text.delta", "delta": delta])
@@ -80,17 +84,19 @@ struct ResponsesStreamBuilder {
     }
 
     /// `response.failed`, carrying an error message.
-    mutating func failed(message: String) {
-        append(["type": "response.failed", "response": ["error": ["message": message]]])
+    mutating func failed(message: String, usage: [String: Int] = [:]) {
+        var response: [String: Any] = ["status": "failed", "error": ["message": message]]
+        if !usage.isEmpty { response["usage"] = usage }
+        append(["type": "response.failed", "response": response])
     }
 
     /// `response.incomplete`, the truncated-but-continuable end state.
-    mutating func incomplete(responseId: String = "resp_incomplete") {
+    mutating func incomplete(responseId: String = "resp_incomplete", usage: [String: Int] = ["input_tokens": 7, "output_tokens": 4]) {
         append([
             "type": "response.incomplete",
             "response": [
                 "id": responseId, "status": "incomplete", "incomplete_details": ["reason": "max_output_tokens"],
-                "usage": ["input_tokens": 7, "output_tokens": 4]
+                "usage": usage
             ]
         ])
     }
@@ -131,7 +137,7 @@ struct ResponsesStreamBuilder {
         return .ok(.init(body: .text_event_hyphen_stream(HTTPBody(stream, length: .unknown))))
     }
 
-    private mutating func append(_ payload: [String: Any]) {
+    mutating func append(_ payload: [String: Any]) {
         guard let data = try? JSONSerialization.data(withJSONObject: payload),
               let json = String(data: data, encoding: .utf8) else {
             preconditionFailure("Unable to encode the mocked event payload: \(payload)")
