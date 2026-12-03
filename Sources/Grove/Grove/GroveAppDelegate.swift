@@ -10,7 +10,7 @@
 public import SwiftUI
 
 
-/// Configure the Grove-based application using the ``GroveAppDelegate/configuration`` property.
+/// Configure the Grove-based application using the ``GroveApplicationDelegate/configuration`` property.
 ///
 /// Set up the Grove framework in your `App` instance of your SwiftUI application using the ``GroveAppDelegate`` and the `@ApplicationDelegateAdaptor` property wrapper.
 /// Use the `View.grove(_: GroveAppDelegate)` view modifier to apply your Grove configuration to the main view in your SwiftUI `Scene`:
@@ -33,7 +33,7 @@ public import SwiftUI
 /// }
 /// ```
 ///
-/// Register your different ``Module``s (or more sophisticated ``Module``s) using the ``GroveAppDelegate/configuration`` property.
+/// Register your different ``Module``s (or more sophisticated ``Module``s) using the ``GroveApplicationDelegate/configuration`` property.
 /// ```swift
 /// import Grove
 ///
@@ -93,7 +93,7 @@ open class GroveApplicationDelegate: NSObject, ApplicationDelegate, Sendable {
     }
 
 
-    /// Register your different ``Module``s (or more sophisticated ``Module``s) using the ``GroveAppDelegate/configuration`` property,.
+    /// Register your different ``Module``s (or more sophisticated ``Module``s) using the ``GroveApplicationDelegate/configuration`` property.
     ///
     /// The ``Standard`` acts as a central message broker in the application.
     /// ```swift
