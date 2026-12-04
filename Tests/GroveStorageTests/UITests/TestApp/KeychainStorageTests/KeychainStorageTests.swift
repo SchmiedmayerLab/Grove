@@ -101,12 +101,31 @@ final class KeychainStorageTests: TestAppTestCase { // swiftlint:disable:this ty
         #endif
         try testDeleteCredentials()
         try testGenericCredentials()
+        try testUpdatePassword()
         try testInternetCredentials()
         try testMultipleInternetCredentials()
         try testMultipleCredentials()
         try testKeys0()
         try testKeys()
         try testKeys2()
+    }
+
+    private func testUpdatePassword() throws {
+        let username = UUID().uuidString
+        let tag = CredentialsTag.genericPassword(forService: UUID().uuidString)
+        defer { try? keychainStorage.deleteCredentials(withUsername: username, for: tag) }
+
+        try XCTAssertTrue(`throws` { try keychainStorage.updatePassword("updated", withUsername: username, for: tag) })
+        try XCTAssertNil(keychainStorage.retrieveCredentials(withUsername: username, for: tag))
+
+        try keychainStorage.store(Credentials(username: username, password: "initial"), for: tag)
+        let initial = try XCTUnwrap(keychainStorage.retrieveCredentials(withUsername: username, for: tag))
+        try keychainStorage.updatePassword("updated", withUsername: username, for: tag)
+
+        let stored = try XCTUnwrap(keychainStorage.retrieveCredentials(withUsername: username, for: tag))
+        try XCTAssertEqual(stored.password, "updated")
+        try XCTAssertEqual(stored.creationDate, initial.creationDate)
+        try XCTAssertEqual(stored.accessible, initial.accessible)
     }
     
     
