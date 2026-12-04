@@ -38,8 +38,8 @@
               "title" : "Lab Result Record"
             },
             "format" : {
-              "code" : "fhir-resource",
-              "system" : "https://grovealliance.org/fhir/sensor/CodeSystem/grove-recording-format"
+              "code" : "provider-issued-fhir-json",
+              "system" : "https://grovealliance.org/fhir/mobile/CodeSystem/grove-payload-format"
             }
           }
         ],
@@ -85,11 +85,12 @@
                 }
               ]
             },
-            "value" : "v0:test:1:8rDEE7xtphneUrfgNiC_HhpPvozXPYQGtURrEi2Wv6w"
+            "value" : "v0:test:1:DOh_x9B3fSsIkbV3PKWa63vDust1nXyX5SRjrQ51EiY"
           }
         ],
         "meta" : {
           "profile" : [
+            "https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-document",
             "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-clinical-record-document"
           ]
         },
@@ -387,11 +388,11 @@
                 }
               ]
             },
-            "value" : "v0:test:1:FwZq_tWW8rFBSqlOI5rpQ8oRB5e0uyfc225Bth8QzMQ"
+            "value" : "v0:test:1:DNTat4y3q7HUw_PjE9ig57Id3db8I31ukr2xw1etIiI"
           }
         }
       ],
-      "fullUrl" : "urn:uuid:8d45f285-e3b1-575d-b7cf-3982c6ea5e99",
+      "fullUrl" : "urn:uuid:198bd204-09eb-5744-8e58-b9078b99b916",
       "resource" : {
         "activity" : {
           "coding" : [
@@ -509,7 +510,7 @@
                   }
                 ]
               },
-              "value" : "v0:test:1:FwZq_tWW8rFBSqlOI5rpQ8oRB5e0uyfc225Bth8QzMQ"
+              "value" : "v0:test:1:DNTat4y3q7HUw_PjE9ig57Id3db8I31ukr2xw1etIiI"
             }
           }
         ],

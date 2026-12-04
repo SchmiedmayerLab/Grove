@@ -19,7 +19,7 @@ struct SensorKitFHIRCatalogTests {
         let tokens = catalog.entries.map(\.sourceToken)
 
         #expect(catalog.schemaVersion == 0)
-        #expect(catalog.version == "0.8.3")
+        #expect(catalog.version == "0.9.0")
         #expect(catalog.fhirVersion == "4.0.1")
         #expect(tokens == tokens.sorted())
         #expect(Set(tokens).count == 24)
@@ -75,8 +75,8 @@ struct SensorKitFHIRCatalogTests {
         )
         #expect(formats["accelerometer"] == [.triaxialAccelerationSamples])
         #expect(formats["ppg"] == [.photoplethysmogramSamples])
-        #expect(formats["device-usage"] == [.fhirCollectionBundle, .nativeRecording])
-        #expect(formats["keyboard-metrics"] == [.nativeRecording])
+        #expect(formats["device-usage"] == [.sensorSampleCollectionBundle, .nativeRecordingJSON])
+        #expect(formats["keyboard-metrics"] == [.nativeRecordingJSON])
         #expect(formats["sleep-sessions"]?.isEmpty == true)
     }
 }

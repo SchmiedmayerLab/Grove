@@ -25,7 +25,7 @@ enum ProviderRecordingConversion {
         case .withingsSleep: (provider, token) = (.withings, "sleepIntraday")
         }
         let attachment = Attachment(
-            contentType: RegisteredRecordingFormat.providerRecording.registeredContentType?.asFHIRStringPrimitive(),
+            contentType: RegisteredRecordingFormat.providerResponseJSON.registeredContentType?.asFHIRStringPrimitive(),
             hash: FHIRPrimitive(Base64Binary(with: recording.file.attachmentSHA1)),
             size: FHIRPrimitive(FHIRUnsignedInteger(Int32(recording.file.byteCount))),
             title: recording.title.asFHIRStringPrimitive(),
@@ -37,7 +37,7 @@ enum ProviderRecordingConversion {
                 DocumentReferenceContent(
                     attachment: attachment,
                     format: Coding(
-                        code: RegisteredRecordingFormat.providerRecording.rawValue.asFHIRStringPrimitive(),
+                        code: RegisteredRecordingFormat.providerResponseJSON.rawValue.asFHIRStringPrimitive(),
                         system: RegisteredRecordingFormat.codeSystem.asFHIRURIPrimitive()
                     )
                 )
@@ -55,7 +55,7 @@ enum ProviderRecordingConversion {
                 .init(
                     role: "native-recording",
                     resource: .document(document),
-                    artifactFormatCode: RegisteredRecordingFormat.providerRecording.rawValue
+                    artifactFormatCode: RegisteredRecordingFormat.providerResponseJSON.rawValue
                 )
             ],
             context: context
