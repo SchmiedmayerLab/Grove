@@ -41,11 +41,11 @@ public enum RegisteredRecordingPayloadError: Error, Equatable, Sendable {
 
 extension RegisteredRecordingFormat {
     /// JSON and PPG validation decodes the complete payload, limited to 64 MiB before allocation.
-    /// CSV uses bounded incremental validation; clinical documents are carried byte-preserved.
+    /// CSV uses bounded incremental validation; CDA documents and source files are carried byte-preserved.
     public static let maximumDecodedPayloadByteCount = 64 * 1024 * 1024
 
     private var requiresWholePayloadDecoding: Bool {
-        csvColumns == nil && self != .clinicalDocument
+        csvColumns == nil && self != .cdaDocument && self != .sourceFile
     }
 
     func validatePayloadSize(_ byteCount: Int) throws(RegisteredRecordingPayloadError) {
@@ -70,7 +70,7 @@ extension RegisteredRecordingFormat {
     /// Resolves an explicit media type or derives the sole registered representation.
     func resolveContentType(_ contentType: String?) -> String? {
         if let contentType {
-            return registeredContentTypes.contains(contentType) ? contentType : nil
+            return admitsContentType(contentType) ? contentType : nil
         }
         return registeredContentType
     }
@@ -83,7 +83,7 @@ extension RegisteredRecordingFormat {
     func validatePayload(_ data: Data) throws(RegisteredRecordingPayloadError) {
         try validatePayloadSize(data.count)
         switch self {
-        case .nativeRecording, .providerRecording:
+        case .nativeRecordingJSON, .providerResponseJSON:
             do {
                 var scanner = StrictJSONScanner(data)
                 try scanner.validate()
@@ -112,11 +112,14 @@ extension RegisteredRecordingFormat {
             } catch {
                 throw .invalidTabularPayload(error)
             }
-        case .clinicalDocument:
-            // The clinical document is carried byte-preserved: its grammar belongs to the issuing
+        case .cdaDocument:
+            // The CDA document is carried byte-preserved: its grammar belongs to the issuing
             // standard, and Grove asserts its identity and media type rather than re-parsing it.
             break
-        case .fhirCollectionBundle:
+        case .sourceFile:
+            // A source file is any file in any format: Grove never opens it, and checks only its size and hash.
+            break
+        case .sensorSampleCollectionBundle:
             let bundle: ModelsR4.Bundle
             do {
                 bundle = try JSONDecoder().decode(ModelsR4.Bundle.self, from: data)
@@ -153,7 +156,7 @@ extension RegisteredRecordingFormat {
                     throw .forbiddenEntryResponse(index: index)
                 }
             }
-        case .fhirResource:
+        case .providerIssuedFHIRJSON:
             do {
                 try FHIRJSONResourcePayload.validate(data)
             } catch {
