@@ -77,8 +77,10 @@ public struct LLMRequestResult: Sendable, Hashable {
     ///
     /// A failure before a response arrived has unknown usage.
     public var usage: LLMTokenUsage
-    /// Counts present together in the provider's terminal response for this attempt.
-    /// Missing fields stay unknown even if an earlier response included them.
+    /// The counts the provider's terminal response for this attempt supplied.
+    ///
+    /// `nil` when the attempt had no terminal response with usage.
+    /// Fields missing there stay unknown even if an earlier event included them.
     public var terminalUsage: LLMTokenUsage?
 
     /// Creates a request result without a reason, provider identity or usage.
