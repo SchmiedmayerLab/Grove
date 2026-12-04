@@ -125,8 +125,8 @@ struct RecordingCSVWriterTests {
 
     @Test
     func aFormatWithoutColumnsHasNoWriter() {
-        #expect(throws: RecordingCSVWriter.WriterError.notTabular(.nativeRecording)) {
-            _ = try RecordingCSVWriter(format: .nativeRecording)
+        #expect(throws: RecordingCSVWriter.WriterError.notTabular(.nativeRecordingJSON)) {
+            _ = try RecordingCSVWriter(format: .nativeRecordingJSON)
         }
     }
 
@@ -239,13 +239,19 @@ struct RecordingCSVWriterTests {
     }
 
     @Test
-    func fhirResourcePublishesItsVersionedRepresentations() {
-        #expect(RegisteredRecordingFormat.fhirResource.registeredContentTypes == [
-            "application/fhir+json; fhirVersion=1.0",
-            "application/fhir+json; fhirVersion=4.0"
-        ])
-        #expect(RegisteredRecordingFormat.fhirResource.registeredContentType == nil)
-        #expect(RegisteredRecordingFormat.fhirCollectionBundle.registeredContentType == "application/fhir+json")
+    func providerIssuedFHIRJSONAdmitsAnyDeclaredRelease() {
+        let format = RegisteredRecordingFormat.providerIssuedFHIRJSON
+        #expect(format.registeredContentTypes.isEmpty)
+        #expect(format.registeredContentType == nil)
+        #expect(format.declaredReleaseContentTypePattern != nil)
+        #expect(format.admitsContentType("application/fhir+json; fhirVersion=1.0"))
+        #expect(format.admitsContentType("application/fhir+json; fhirVersion=4.0"))
+        #expect(format.admitsContentType("application/fhir+json; fhirVersion=5.0"))
+        #expect(!format.admitsContentType("application/fhir+json"))
+        // A trailing line feed is no part of a media type, though ICU's `$` matches before it.
+        #expect(!format.admitsContentType("application/fhir+json; fhirVersion=4.0\n"))
+        #expect(!RegisteredRecordingFormat.sourceFile.admitsContentType("application/pdf\n"))
+        #expect(RegisteredRecordingFormat.sensorSampleCollectionBundle.registeredContentType == "application/fhir+json")
     }
 }
 

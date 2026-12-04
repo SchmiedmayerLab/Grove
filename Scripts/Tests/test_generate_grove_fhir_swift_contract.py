@@ -177,11 +177,55 @@ class GenerateGroveFHIRSwiftContractTests(unittest.TestCase):
                     "otherProfilesAllowed": False,
                     "requiredIdentifierRoles": ["source-record", "source-output", "source-artifact"],
                 },
-                "healthKitClinicalRecordDocumentClaim": {
+                "clinicalRecordDocumentClaim": {
+                    "resourceType": "DocumentReference",
                     "cardinality": 1,
                     "profiles": [
+                        "https://grovealliance.org/fhir/clinical-records/StructureDefinition/"
+                        "grove-clinical-record-document",
+                    ],
+                    "otherProfilesAllowed": False,
+                    "requiredIdentifierRoles": ["source-record", "source-output", "source-artifact"],
+                },
+                "clinicalRecordAttachmentClaim": {
+                    "resourceType": "DocumentReference",
+                    "cardinality": 1,
+                    "profiles": [
+                        "https://grovealliance.org/fhir/clinical-records/StructureDefinition/"
+                        "grove-clinical-record-attachment",
+                    ],
+                    "otherProfilesAllowed": False,
+                    "requiredIdentifierRoles": ["source-record", "source-output", "source-artifact"],
+                },
+                "healthKitClinicalRecordDocumentClaim": {
+                    "cardinality": 2,
+                    "profiles": [
+                        "https://grovealliance.org/fhir/clinical-records/StructureDefinition/"
+                        "grove-clinical-record-document",
                         "https://grovealliance.org/fhir/healthkit/StructureDefinition/"
-                        "healthkit-clinical-record-document"
+                        "healthkit-clinical-record-document",
+                    ],
+                    "otherProfilesAllowed": False,
+                    "requiredIdentifierRoles": ["source-record", "source-output", "source-artifact"],
+                },
+                "healthKitCDADocumentClaim": {
+                    "cardinality": 2,
+                    "profiles": [
+                        "https://grovealliance.org/fhir/clinical-records/StructureDefinition/"
+                        "grove-clinical-record-document",
+                        "https://grovealliance.org/fhir/healthkit/StructureDefinition/"
+                        "healthkit-cda-document",
+                    ],
+                    "otherProfilesAllowed": False,
+                    "requiredIdentifierRoles": ["source-record", "source-output", "source-artifact"],
+                },
+                "healthKitClinicalRecordAttachmentClaim": {
+                    "cardinality": 2,
+                    "profiles": [
+                        "https://grovealliance.org/fhir/clinical-records/StructureDefinition/"
+                        "grove-clinical-record-attachment",
+                        "https://grovealliance.org/fhir/healthkit/StructureDefinition/"
+                        "healthkit-clinical-record-attachment",
                     ],
                     "otherProfilesAllowed": False,
                     "requiredIdentifierRoles": ["source-record", "source-output", "source-artifact"],
@@ -323,7 +367,7 @@ class GenerateGroveFHIRSwiftContractTests(unittest.TestCase):
                         "https://grovealliance.org/fhir/healthkit/StructureDefinition/"
                         "healthkit-clinical-record-document"
                     ),
-                    "payloadFormat": "fhir-resource",
+                    "payloadFormat": "provider-issued-fhir-json",
                     "sourceFHIRReleaseField": "HKFHIRVersion.fhirRelease",
                     "admittedFHIRReleases": ["dstu2", "r4"],
                     "fhirRepresentation": {
@@ -335,6 +379,20 @@ class GenerateGroveFHIRSwiftContractTests(unittest.TestCase):
                     },
                     "rejectedFHIRReleases": ["unknown"],
                     "rule": "DSTU2 or R4, byte-preserved.",
+                    "attachments": {
+                        "profile": (
+                            "https://grovealliance.org/fhir/healthkit/StructureDefinition/"
+                            "healthkit-clinical-record-attachment"
+                        ),
+                        "cardinality": "0..*",
+                        "payloadFormat": "source-file",
+                        "outputRole": "clinical-record-attachment",
+                        "relationship": {
+                            "r4Path": "DocumentReference.relatesTo",
+                            "code": "appends",
+                            "direction": "attachment-to-clinical-record-only",
+                        },
+                    },
                 },
                 "producerCanonicalization": {
                     "effectivePrecision": "millisecond",
@@ -507,6 +565,14 @@ class GenerateGroveFHIRSwiftContractTests(unittest.TestCase):
             },
             "exchange-protocol.json": {
                 **base,
+                "governedSourceIdentifier": {
+                    "validation": {
+                        "neverProfiles": [
+                            "https://grovealliance.org/fhir/healthkit/StructureDefinition/"
+                            "healthkit-clinical-record-attachment"
+                        ],
+                    },
+                },
                 "extensions": {
                     "entryKey": (
                         "https://grovealliance.org/fhir/mobile/StructureDefinition/"
@@ -778,7 +844,7 @@ class GenerateGroveFHIRSwiftContractTests(unittest.TestCase):
         self.assertIn('package static let appleBundleIdentifierTypeCode = "apple-bundle-id"', generated)
         self.assertIn("package static let clinicalRecordProfile", generated)
         self.assertNotIn("clinicalFHIRReleaseExtension", generated)
-        self.assertIn('package static let clinicalFHIRPayloadFormatCode = "fhir-resource"', generated)
+        self.assertIn('package static let clinicalFHIRPayloadFormatCode = "provider-issued-fhir-json"', generated)
         self.assertIn("package static let admittedClinicalFHIRReleaseCodes: Set<String>", generated)
         self.assertIn("package static let clinicalFHIRContentTypeByRelease: [String: String]", generated)
         self.assertIn('        "dstu2",', generated)
