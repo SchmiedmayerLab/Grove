@@ -84,9 +84,7 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         strokeStart.press(forDuration: 0.1, thenDragTo: strokeEnd)
         // the pass along the stroke takes it out entirely, and the erase is one step of the history
         XCTAssert(waitUntil(timeout: 2) { app.buttons["Close"].exists })
-        // The history files the erase 150 ms after the pen lifts, and nothing on screen changes when it does:
-        // Undo was already enabled. An Undo before then would take back the Redo instead.
-        sleep(for: .milliseconds(400))
+        // An Undo right after the pen lifts takes back the erase, even before the history files it.
         XCTAssert(app.buttons["Undo"].isEnabled)
         app.buttons["Undo"].tap()
         XCTAssert(waitUntil(timeout: 2) { app.buttons["Done"].exists })
