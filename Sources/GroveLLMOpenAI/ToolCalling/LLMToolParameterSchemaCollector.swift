@@ -72,7 +72,7 @@ extension LLMTool {
             } catch {
                 // Errors should be incredibly rare here
                 Logger(subsystem: "org.grovealliance", category: "GroveLLMOpenAI")
-                    .error("GroveLLMOpenAI: Error extracting the function call schema DSL into the `LLMToolParameterSchema`: \(error.localizedDescription).")
+                    .error("GroveLLMOpenAI: Error extracting the function call parameter schema.")
                 throw LLMOpenAIError.toolCallSchemaExtractionError(error)
             }
             return functionParameterSchema
