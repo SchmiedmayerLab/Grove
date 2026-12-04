@@ -57,7 +57,7 @@ struct HealthKitClinicalRecordingFileTests {
         let cda = try Self.cdaDocument()
         let cases = [
             Staged(
-                recording: try await HealthKitRecordingFile.clinicalRecord(record, relativePath: "documents/a1c.json", maximumByteCount: 4_096),
+                recording: try await HealthKitRecordingFile.clinicalRecord(record, relativePath: "documents/a1c.json", maximumByteCount: 4_096) { 0 },
                 bytes: Self.resource,
                 sample: record,
                 title: "Lab Result Record",
@@ -95,27 +95,42 @@ struct HealthKitClinicalRecordingFileTests {
     @Test("A clinical record or CDA document the inline export refuses is refused when staged")
     func refusals() async throws {
         await #expect(throws: HealthKitConversionError.clinicalRecord(.empty)) {
-            try await HealthKitRecordingFile.clinicalRecord(try Self.clinicalRecord(resource: nil), relativePath: "a.json", maximumByteCount: 10)
+            try await HealthKitRecordingFile.clinicalRecord(try Self.clinicalRecord(resource: nil), relativePath: "a.json", maximumByteCount: 10) { 0 }
         }
         await #expect(throws: HealthKitConversionError.clinicalRecord(.undecodable)) {
             let record = try Self.clinicalRecord(resource: Data("[]".utf8))
-            return try await HealthKitRecordingFile.clinicalRecord(record, relativePath: "a.json", maximumByteCount: 10)
+            return try await HealthKitRecordingFile.clinicalRecord(record, relativePath: "a.json", maximumByteCount: 10) { 0 }
         }
         await #expect(throws: HealthKitConversionError.clinicalRecord(.empty)) {
             try await HealthKitRecordingFile.cdaDocument(try Self.cdaDocument(nil), relativePath: "a.xml", maximumByteCount: 10)
         }
         await #expect(throws: RecordingFile.FileError.byteLimitExceeded) {
             let record = try Self.clinicalRecord()
-            return try await HealthKitRecordingFile.clinicalRecord(record, relativePath: "a.json", maximumByteCount: Self.resource.count - 1)
+            return try await HealthKitRecordingFile.clinicalRecord(record, relativePath: "a.json", maximumByteCount: Self.resource.count - 1) { 0 }
         }
         await #expect(throws: RecordingFile.FileError.invalidByteLimit) {
             try await HealthKitRecordingFile.cdaDocument(try Self.cdaDocument(), relativePath: "a.xml", maximumByteCount: 0)
         }
         for path in ["", "/documents/a.json", "documents/../a.json", "a.json?b", "a%20b.json"] {
             await #expect(throws: HealthKitRecordingFile.RecordingError.invalidRelativePath) {
-                try await HealthKitRecordingFile.clinicalRecord(try Self.clinicalRecord(), relativePath: path, maximumByteCount: 4_096)
+                try await HealthKitRecordingFile.clinicalRecord(try Self.clinicalRecord(), relativePath: path, maximumByteCount: 4_096) { 0 }
             }
         }
+    }
+
+    @Test("A clinical record HealthKit stores files with is refused as a file recording, and one without files is staged")
+    func attachmentsRefuseStaging() async throws {
+        let record = try Self.clinicalRecord()
+        await #expect(throws: HealthKitRecordingFile.RecordingError.clinicalRecordHasAttachments) {
+            try await HealthKitRecordingFile.clinicalRecord(record, relativePath: "a.json", maximumByteCount: 4_096) { 1 }
+        }
+        await #expect(throws: CancellationError.self) {
+            try await HealthKitRecordingFile.clinicalRecord(record, relativePath: "a.json", maximumByteCount: 4_096) {
+                throw CancellationError()
+            }
+        }
+        let staged = try await HealthKitRecordingFile.clinicalRecord(record, relativePath: "a.json", maximumByteCount: 4_096) { 0 }
+        #expect(try Self.bytes(staged.file) == Self.resource)
     }
 
     @Test("A CDA document without a title is staged under the plan's title")

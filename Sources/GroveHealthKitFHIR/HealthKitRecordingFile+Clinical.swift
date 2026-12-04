@@ -21,16 +21,40 @@ extension HealthKitRecordingFile {
     /// sample dates state when HealthKit downloaded the record, which the record's conversion Provenance states as its
     /// source document time; no element of the document states them.
     ///
-    /// The file recording carries only the resource, none of the files HealthKit stores with the record. Stage only a
-    /// record without files; export a record with files as ``HealthKitFHIRExporter/Record/clinicalRecord(_:attachments:)``.
+    /// The file recording carries only the resource, none of the files HealthKit stores with the record, so a record with
+    /// files is refused as ``RecordingError/clinicalRecordHasAttachments``: export it as
+    /// ``HealthKitFHIRExporter/Record/clinicalRecord(_:attachments:)`` instead. A failure to list the record's files throws.
     ///
     /// - Parameters:
     ///   - record: The clinical record.
+    ///   - healthStore: The store that holds the record, whose attachment store lists the record's files.
     ///   - relativePath: The relative path the attachment URL states.
     ///   - maximumByteCount: The most bytes the resource may take, between 1 and `Int32.max`.
     @concurrent
-    public static func clinicalRecord(_ record: HKClinicalRecord, relativePath: String, maximumByteCount: Int) async throws -> Self {
+    public static func clinicalRecord(
+        _ record: HKClinicalRecord,
+        from healthStore: HKHealthStore,
+        relativePath: String,
+        maximumByteCount: Int
+    ) async throws -> Self {
+        try await clinicalRecord(record, relativePath: relativePath, maximumByteCount: maximumByteCount) {
+            try await HKAttachmentStore(healthStore: healthStore).attachments(for: record).count
+        }
+    }
+
+    /// Stages a clinical record as ``clinicalRecord(_:from:relativePath:maximumByteCount:)`` does, counting the record's
+    /// files with `attachmentCount`.
+    @concurrent
+    static func clinicalRecord(
+        _ record: HKClinicalRecord,
+        relativePath: String,
+        maximumByteCount: Int,
+        attachmentCount: @Sendable () async throws -> Int
+    ) async throws -> Self {
         let document = try clinicalDocument(of: record, relativePath: relativePath)
+        guard try await attachmentCount() == 0 else {
+            throw RecordingError.clinicalRecordHasAttachments
+        }
         let payload = try document.payload(record)
         let file = try RecordingFile.stage(data: payload.data, maximumByteCount: maximumByteCount)
         return try Self(file: file, relativePath: relativePath, document: document, sample: record, contentType: payload.contentType)
