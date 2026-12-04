@@ -71,7 +71,7 @@ struct HealthKitClinicalRecordingFileTests {
                 contentType: "application/hl7-cda+xml"
             )
         ]
-        #expect(cases.map(\.recording.format) == [.fhirResource, .clinicalDocument])
+        #expect(cases.map(\.recording.format) == [.providerIssuedFHIRJSON, .cdaDocument])
         for staged in cases {
             let (recording, bytes, title, contentType) = (staged.recording, staged.bytes, staged.title, staged.contentType)
             #expect(try Self.bytes(recording.file) == bytes)
