@@ -25,7 +25,7 @@ GUIDES="${GROVE_FHIR_GUIDES:-$(pwd)/.fhir/grove-fhir}"
 # Grove. An unreleased contract is pinned by its commit alone, with an empty version.
 # .github/workflows/tests.yml defaults to the same ref.
 PINNED_GROVE_FHIR_VERSION=
-PINNED_GROVE_FHIR_COMMIT=6ea4528076c2e2457ba0d07376f1ee030bea0d78
+PINNED_GROVE_FHIR_COMMIT=9740cbb9ffbb7d4bc13e7d1628b715391f14b327
 GROVE_FHIR_REF="${GROVE_FHIR_REF:-${PINNED_GROVE_FHIR_VERSION:-$PINNED_GROVE_FHIR_COMMIT}}"
 GUIDE_SOURCE="${GROVE_FHIR_GUIDE_SOURCE:-}"
 
@@ -38,7 +38,7 @@ fi
 
 # One guide list per component; package names and ids derive from it below.
 case "$COMPONENT" in
-    healthkit)     TEST_PACKAGE="GroveHealthKitFHIR"; GUIDE_NAMES=(mobile sensor healthkit) ;;
+    healthkit)     TEST_PACKAGE="GroveHealthKitFHIR"; GUIDE_NAMES=(mobile sensor clinical-records healthkit) ;;
     questionnaire) TEST_PACKAGE="GroveQuestionnaire"; GUIDE_NAMES=(questionnaire) ;;
     sensor)        TEST_PACKAGE="GroveSensorKitFHIR"; GUIDE_NAMES=(mobile sensor sensorkit) ;;
     *)

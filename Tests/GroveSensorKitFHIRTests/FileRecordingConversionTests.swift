@@ -119,7 +119,7 @@ struct FileRecordingConversionTests {
         try writer.close()
         let file = try RecordingFile.stage(copying: fixture.source, maximumByteCount: size)
         let formats: [RegisteredRecordingFormat] = [
-            .nativeRecording, .providerRecording, .photoplethysmogramSamples, .fhirResource, .fhirCollectionBundle
+            .nativeRecordingJSON, .providerResponseJSON, .photoplethysmogramSamples, .providerIssuedFHIRJSON, .sensorSampleCollectionBundle
         ]
         for format in formats {
             #expect(throws: SensorKitRecordError.invalidRegisteredPayload(format: format, reason: .payloadLimitExceeded)) {
@@ -130,6 +130,14 @@ struct FileRecordingConversionTests {
                     admission: .callerAuthorizedOpaquePayload
                 )
             }
+        }
+    }
+
+    @Test
+    func bytePreservedFormatsHaveNoDecodedPayloadLimit() throws {
+        let size = RegisteredRecordingFormat.maximumDecodedPayloadByteCount + 1
+        for format in [RegisteredRecordingFormat.cdaDocument, .sourceFile] {
+            try format.validatePayloadSize(size)
         }
     }
 }

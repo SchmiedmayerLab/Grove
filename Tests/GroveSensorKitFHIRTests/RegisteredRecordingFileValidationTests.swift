@@ -17,10 +17,10 @@ struct RegisteredRecordingFileValidationTests {
     @Test
     func callerBudgetIsCheckedBeforeGrammarAndAllowsItsExactBoundary() throws {
         let file = try staged(Data("{\"value\":1}".utf8))
-        try RegisteredRecordingFormat.nativeRecording.validatePayload(file, maximumByteCount: file.byteCount)
+        try RegisteredRecordingFormat.nativeRecordingJSON.validatePayload(file, maximumByteCount: file.byteCount)
         for limit in [-1, 0, file.byteCount - 1, Int(Int32.max) + 1] {
             #expect(throws: RegisteredRecordingPayloadError.payloadLimitExceeded) {
-                try RegisteredRecordingFormat.nativeRecording.validatePayload(file, maximumByteCount: limit)
+                try RegisteredRecordingFormat.nativeRecordingJSON.validatePayload(file, maximumByteCount: limit)
             }
         }
     }
@@ -28,10 +28,10 @@ struct RegisteredRecordingFileValidationTests {
     @Test
     func memoryEntryPointAppliesTheSameCallerBudget() throws {
         let bytes = Data("{\"value\":1}".utf8)
-        try RegisteredRecordingFormat.nativeRecording.validatePayload(bytes, maximumByteCount: bytes.count)
+        try RegisteredRecordingFormat.nativeRecordingJSON.validatePayload(bytes, maximumByteCount: bytes.count)
         for limit in [-1, 0, bytes.count - 1, Int(Int32.max) + 1] {
             #expect(throws: RegisteredRecordingPayloadError.payloadLimitExceeded) {
-                try RegisteredRecordingFormat.nativeRecording.validatePayload(bytes, maximumByteCount: limit)
+                try RegisteredRecordingFormat.nativeRecordingJSON.validatePayload(bytes, maximumByteCount: limit)
             }
         }
     }
@@ -40,7 +40,7 @@ struct RegisteredRecordingFileValidationTests {
     func fileEntryPointUsesStrictJSONAndTypedCSVValidation() throws {
         let duplicate = try staged(Data("{\"value\":1,\"value\":2}".utf8))
         #expect(throws: RegisteredRecordingPayloadError.duplicateJSONMember("value")) {
-            try RegisteredRecordingFormat.nativeRecording.validatePayload(duplicate, maximumByteCount: 1_024)
+            try RegisteredRecordingFormat.nativeRecordingJSON.validatePayload(duplicate, maximumByteCount: 1_024)
         }
         let format = RegisteredRecordingFormat.heartRateSamples
         let header = try #require(format.csvColumns).joined(separator: ",")
@@ -64,7 +64,7 @@ struct RegisteredRecordingFileValidationTests {
         try writer.write(contentsOf: Data([0]))
         try writer.synchronize()
         let file = try RecordingFile.stage(copying: url, maximumByteCount: RegisteredRecordingFormat.maximumDecodedPayloadByteCount + 1)
-        for format in [RegisteredRecordingFormat.nativeRecording, .providerRecording, .photoplethysmogramSamples, .fhirCollectionBundle] {
+        for format in [RegisteredRecordingFormat.nativeRecordingJSON, .providerResponseJSON, .photoplethysmogramSamples, .sensorSampleCollectionBundle] {
             #expect(throws: RegisteredRecordingPayloadError.payloadLimitExceeded) {
                 try format.validatePayload(file, maximumByteCount: file.byteCount)
             }
@@ -74,15 +74,15 @@ struct RegisteredRecordingFileValidationTests {
     @Test
     func retainedBytesUseTheSameGrammarAndInclusiveCallerBudget() throws {
         let bytes = Data("{\"value\":1}".utf8)
-        try RegisteredRecordingFormat.nativeRecording.validatePayload(bytes, maximumByteCount: bytes.count)
+        try RegisteredRecordingFormat.nativeRecordingJSON.validatePayload(bytes, maximumByteCount: bytes.count)
         for limit in [-1, 0, bytes.count - 1] {
             #expect(throws: RegisteredRecordingPayloadError.payloadLimitExceeded) {
-                try RegisteredRecordingFormat.nativeRecording.validatePayload(bytes, maximumByteCount: limit)
+                try RegisteredRecordingFormat.nativeRecordingJSON.validatePayload(bytes, maximumByteCount: limit)
             }
         }
         let duplicate = Data("{\"value\":1,\"value\":2}".utf8)
         #expect(throws: RegisteredRecordingPayloadError.duplicateJSONMember("value")) {
-            try RegisteredRecordingFormat.nativeRecording.validatePayload(duplicate, maximumByteCount: duplicate.count)
+            try RegisteredRecordingFormat.nativeRecordingJSON.validatePayload(duplicate, maximumByteCount: duplicate.count)
         }
         let csv = Data("timestamp,value,confidence,device\n1,not-a-number,3,Watch\n".utf8)
         #expect(throws: RegisteredRecordingPayloadError.invalidTabularPayload(.invalidColumnValue(row: 1, column: "value"))) {
@@ -90,7 +90,7 @@ struct RegisteredRecordingFileValidationTests {
         }
         let oversized = Data(repeating: 32, count: RegisteredRecordingFormat.maximumDecodedPayloadByteCount + 1)
         #expect(throws: RegisteredRecordingPayloadError.payloadLimitExceeded) {
-            try RegisteredRecordingFormat.nativeRecording.validatePayload(oversized, maximumByteCount: oversized.count)
+            try RegisteredRecordingFormat.nativeRecordingJSON.validatePayload(oversized, maximumByteCount: oversized.count)
         }
     }
 
