@@ -45,6 +45,12 @@ extension HealthKitFHIRExporter {
         case workoutRoute(HKWorkoutRoute, locations: [CLLocation])
         /// A complete file-backed route or beat series, preserving its sample metadata and device lineage.
         case fileRecording(HealthKitRecordingFile)
+        #if !os(watchOS)
+        /// A clinical record with the files HealthKit stores with it, each exported as a HealthKit Clinical Record
+        /// Attachment beside the record's clinical-record document. ``sample(_:)`` passes a clinical record without
+        /// files; a record whose files cannot be read must not be exported without them.
+        case clinicalRecord(HKClinicalRecord, attachments: [ClinicalAttachment])
+        #endif
 
         /// A sample of ``unsavedSample(_:source:)``: one of the kinds of sample the exporter states an unsaved one's
         /// origin for.
@@ -89,6 +95,9 @@ extension HealthKitFHIRExporter {
             case .heartbeatSeries(let series, _): series
             case .workoutRoute(let route, _): route
             case .fileRecording(let recording): recording.sample
+            #if !os(watchOS)
+            case .clinicalRecord(let record, _): record
+            #endif
             }
         }
 

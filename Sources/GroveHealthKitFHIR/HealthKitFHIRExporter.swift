@@ -291,6 +291,10 @@ extension HealthKitFHIRExporter {
                 document: content.recordingDocument().document(recording: recording),
                 request: request
             )
+        #if !os(watchOS)
+        case let .clinicalRecord(record, attachments):
+            return try assembly.convertClinicalRecord(record, attachments: attachments, plan: content, request: request)
+        #endif
         }
     }
 
@@ -361,6 +365,10 @@ extension HealthKitFHIRExporter.Record {
             Result { try content.recordingDocument().locationTrack(locations) }
         case .sample, .unsavedSample, .electrocardiogram, .fileRecording:
             nil
+        #if !os(watchOS)
+        case .clinicalRecord:
+            nil
+        #endif
         }
     }
 }
