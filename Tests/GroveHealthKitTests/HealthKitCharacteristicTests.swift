@@ -14,17 +14,15 @@ import Testing
 
 @Suite
 struct HealthKitCharacteristicTests {
-    /// The value accessors are part of the public interface and need no SPI import.
+    /// The value accessors are part of the public interface: this file compiles without an SPI import.
+    /// Reading a value needs authorization, so the test does not call them.
     @Test
-    func readsValuesThroughThePublicInterface() {
+    func valueAccessorsArePublic() {
         let readBloodType: (HKHealthStore) throws -> HKBloodType = HealthKitCharacteristic.bloodType.value(in:)
         let characteristic: any HealthKitCharacteristicProtocol = HealthKitCharacteristic.dateOfBirthComponents
-        guard !HKHealthStore.isHealthDataAvailable() else {
-            return
-        }
-        let healthStore = HKHealthStore()
-        #expect(throws: (any Error).self) { try readBloodType(healthStore) }
-        #expect(throws: (any Error).self) { try characteristic.value(in: healthStore) }
+        let readDateOfBirth: (HKHealthStore) throws -> Any = { try characteristic.value(in: $0) }
+        #expect(characteristic.hkType == HKCharacteristicType(.dateOfBirth))
+        _ = (readBloodType, readDateOfBirth)
     }
 }
 #endif
