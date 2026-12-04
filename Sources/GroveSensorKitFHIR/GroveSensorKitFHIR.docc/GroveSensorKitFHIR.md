@@ -271,7 +271,7 @@ recording.contentType // "text/csv", derived from the format registry
 Some registry formats admit more than one exact media type.
 A producer can use such a format only when its generated adapter row admits that format, and it must then supply one of the registered media types explicitly.
 Construction rejects an unregistered media type and does not infer a FHIR release from payload bytes.
-If the source payload already is a complete R4 `collection` Bundle, declare the registry's `fhir-collection-bundle` format; its initializer validates that envelope before conversion.
+If the source payload already is a complete R4 `collection` Bundle, declare the registry's `sensor-sample-collection-bundle` format; its initializer validates that envelope before conversion.
 
 ### File-backed sidecars
 
@@ -299,7 +299,7 @@ A file payload states the same relative URL, size and SHA-1 attachment checksum 
 | --- | --- |
 | Registered CSV | Incremental parsing, with at most 4 MiB per encoded row and 1 MiB per decoded field. An accelerometer summary counts the distinct batches in memory: at most 1,000,000 per recording from at most 16 devices, retained in about 16.3 MiB for one device and at most about 20.7 MiB plus each device's name and up to a memory page per device; a set that grows briefly also holds its previous buckets, at most about 8.1 MiB more. A recording that states more cannot be summarized, and creating its record throws a ``SensorKitSummaryError``. |
 | JSON and PPG | Complete decoding, limited to 64 MiB before allocation. A larger payload is refused. |
-| Clinical documents | Byte-preserved; Grove does not decode the issuing document format. |
+| CDA documents and source files | Byte-preserved; Grove does not decode them. |
 
 The limits apply to Data and file payloads alike, and no path truncates bytes or splits a recording to satisfy one.
 
