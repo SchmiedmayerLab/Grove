@@ -80,6 +80,7 @@ final class AnnotationHistoryController {
             return
         }
         pendingChangeTask.cancel()
+        self.pendingChangeTask = nil
         finishPendingChange()
     }
 
