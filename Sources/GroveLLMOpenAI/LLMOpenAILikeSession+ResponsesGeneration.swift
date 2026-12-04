@@ -132,7 +132,11 @@ extension LLMOpenAILikeSession {
                 throw ResponsesGenerationError(llmError: llmError, preventsFallback: (300..<400).contains(statusCode))
             }
 
-            let eventStream = try response.ok.body.text_event_hyphen_stream.asDecodedServerSentEvents()
+            let body = try response.ok.body
+            if case .json(let payload) = body {
+                continuationObserver.observe(response: payload)
+            }
+            let eventStream = try body.text_event_hyphen_stream.asDecodedServerSentEvents()
 
             events: for try await event in eventStream {
                 if continuationObserver.isCancelled {
@@ -154,8 +158,15 @@ extension LLMOpenAILikeSession {
                     continue
                 }
 
-                if payload["response"] != nil {
-                    continuationObserver.observe(responseEvent: Data(data.utf8))
+                let response = payload["response"] as? [String: Any]
+                let terminalStatus = eventType.terminalResponseStatus
+                if let terminalStatus {
+                    guard let response, response["status"] == nil || (response["status"] as? String) == terminalStatus else {
+                        throw ResponsesGenerationError(llmError: LLMOpenAIError.generationError, preventsFallback: true)
+                    }
+                }
+                if response != nil {
+                    continuationObserver.observe(responseEvent: Data(data.utf8), terminal: terminalStatus != nil)
                 }
                 switch eventType {
                 case .responseCreated:
@@ -240,16 +251,7 @@ extension LLMOpenAILikeSession {
                     // An incomplete response — e.g. the output token limit was reached — still ends the stream with
                     // a continuable response the server retains; it differs from `completed` only in being truncated.
                     receivedTerminalEvent = true
-                    let response = payload["response"] as? [String: Any]
-                    let status: LLMGenerationStatus
-                    do {
-                        status = try OpenAIGeneration.responseStatus(
-                            response?["status"] as? String,
-                            expected: eventType == .responseIncomplete ? "incomplete" : "completed"
-                        )
-                    } catch {
-                        throw ResponsesGenerationError(llmError: LLMOpenAIError.generationError, preventsFallback: true)
-                    }
+                    let status: LLMGenerationStatus = eventType == .responseIncomplete ? .incomplete : .completed
                     continuationObserver.endResponse(status, hasTools: !functionCalls.isEmpty)
                     if status == .incomplete {
                         functionCalls.removeAll()
@@ -464,4 +466,13 @@ private enum ResponseStreamEventType: String, Sendable, Hashable {
     // MARK: Error
     /// An error occurred during streaming.
     case error = "error"
+
+    var terminalResponseStatus: String? {
+        switch self {
+        case .responseCompleted: "completed"
+        case .responseIncomplete: "incomplete"
+        case .responseFailed: "failed"
+        default: nil
+        }
+    }
 }

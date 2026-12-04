@@ -295,19 +295,28 @@ final class LLMOpenAIStreamingFallbackTests {
             requests.withLock { $0.append(streamed) }
             var builder = ResponsesPayloadBuilder()
             builder.message("Hello world!")
-            // Both requests answer with a JSON body; for the streamed one that is a protocol violation the
-            // client surfaces as a decoding failure rather than as an API error.
+            if streamed {
+                builder.inputTokens = 7
+                builder.outputTokens = 3
+            }
             return try builder.output()
         }
         session.openAiClient = client
 
         var output = ""
-        for try await piece in try await session.generate() {
-            output.append(piece)
+        var attempts: [LLMRequestResult] = []
+        for try await event in try await session.generateEvents() {
+            switch event {
+            case .textDelta(let piece): output.append(piece)
+            case .requestFinished(let attempt): attempts.append(attempt)
+            case .finished: break
+            }
         }
 
         #expect(requests.withLock { $0 } == [true, false], "the unstreamed retry has to happen here too")
         #expect(output == "Hello world!")
+        #expect(attempts.map(\.status) == [.failed, .completed])
+        #expect(attempts.map(\.terminalUsage) == [.init(inputTokens: 7, outputTokens: 3), .init(inputTokens: 11, outputTokens: 5)])
     }
 
     deinit {
