@@ -128,7 +128,7 @@ What to persist, and why:
 
 ## File-backed recordings
 
-``HealthKitRecordingFile`` converts a complete workout route or heartbeat series directly from an asynchronous sequence into an immutable temporary file. It uses the same registered CSV encoding as the array-based recording inputs, without retaining all samples or the complete encoded payload in memory. ``HealthKitRecordingFile/clinicalRecord(_:relativePath:maximumByteCount:)`` and ``HealthKitRecordingFile/cdaDocument(_:relativePath:maximumByteCount:)`` stage a clinical record's FHIR resource or a CDA document's bytes unchanged, so the record references them instead of embedding them.
+``HealthKitRecordingFile`` converts a complete workout route or heartbeat series directly from an asynchronous sequence into an immutable temporary file. It uses the same registered CSV encoding as the array-based recording inputs, without retaining all samples or the complete encoded payload in memory. ``HealthKitRecordingFile/clinicalRecord(_:from:relativePath:maximumByteCount:)`` and ``HealthKitRecordingFile/cdaDocument(_:relativePath:maximumByteCount:)`` stage a clinical record's FHIR resource or a CDA document's bytes unchanged, so the record references them instead of embedding them.
 
 ```swift
 let recording = try await HealthKitRecordingFile.workoutRoute(
@@ -185,7 +185,7 @@ A clinical record carries its provider-issued FHIR resource in the sample, but H
 Export a clinical record as ``HealthKitFHIRExporter/Record/clinicalRecord(_:attachments:)`` with one ``HealthKitFHIRExporter/Record/ClinicalAttachment`` per file: each becomes an attachment document that appends to the record's clinical-record document, which stays exactly as it is without files.
 GroveHealthKit's `HKObject.copyAttachments(from:into:)` streams every file into a directory and states its size and digests, so a file of any size costs no memory; pass each as an inline ``HealthKitFHIRExporter/Record/ClinicalAttachment/Payload/inline(_:)`` or, for a file you send beside the Bundle, a ``HealthKitFHIRExporter/Record/ClinicalAttachment/Payload/sidecar(path:byteCount:sha1:)`` naming where it goes.
 A record whose files cannot be read must not be exported without them: export it once they can be read.
-A clinical record that HealthKit stores no files with can also export as ``HealthKitFHIRExporter/Record/sample(_:)`` or as a file recording, which carries only the record's resource.
+A clinical record that HealthKit stores no files with can also export as ``HealthKitFHIRExporter/Record/sample(_:)`` or as a file recording, which carries only the record's resource; staging a record with files as a file recording is refused as ``HealthKitRecordingFile/RecordingError/clinicalRecordHasAttachments``.
 A clinical record's sample dates state when HealthKit downloaded it, and a CDA document's state what the creating app supplied; neither states the time of the care the document describes. The record states them only as the source document time on its conversion Provenance, with the sample's time zone.
 
 ```swift

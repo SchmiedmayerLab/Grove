@@ -28,6 +28,9 @@ public struct HealthKitRecordingFile: Sendable {
         case invalidRelativePath
         /// The sequence delivered another number of elements than the series sample states.
         case elementCountMismatch
+        /// HealthKit stores files with the clinical record, which a file recording cannot carry. Export the record as
+        /// ``HealthKitFHIRExporter/Record/clinicalRecord(_:attachments:)`` with its files instead.
+        case clinicalRecordHasAttachments
     }
 
     /// The recording's bytes in the sample's registered format.

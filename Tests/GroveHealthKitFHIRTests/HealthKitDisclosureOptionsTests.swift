@@ -143,7 +143,7 @@ struct HealthKitDisclosureOptionsTests {
                     record,
                     relativePath: "documents/a1c.json",
                     maximumByteCount: 1 << 20
-                ))
+                ) { 0 })
             case .cdaDocumentFile:
                 var facts = GoldenCase.seriesFacts(uuid: 0xBA, duration: 2)
                 facts.device = device
