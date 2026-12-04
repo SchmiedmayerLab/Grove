@@ -62,6 +62,8 @@ extension KeychainStorage {
     }
 
     /// Updates the password of an existing entry in place, preserving its attributes and access controls.
+    ///
+    /// Throws when no entry matches `username` and `tag`.
     public func updatePassword(_ password: String, withUsername username: String, for tag: CredentialsTag) throws {
         let query = queryFor(username: username, tag: tag)
         let attributes = [kSecValueData: Data(password.utf8)]
