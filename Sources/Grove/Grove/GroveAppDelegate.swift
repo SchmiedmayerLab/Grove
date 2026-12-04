@@ -10,7 +10,7 @@
 public import SwiftUI
 
 
-/// Configure the Grove-based application using the ``GroveAppDelegate/configuration`` property.
+/// Configure the Grove-based application using the ``GroveApplicationDelegate/configuration`` property.
 ///
 /// Set up the Grove framework in your `App` instance of your SwiftUI application using the ``GroveAppDelegate`` and the `@ApplicationDelegateAdaptor` property wrapper.
 /// Use the `View.grove(_: GroveAppDelegate)` view modifier to apply your Grove configuration to the main view in your SwiftUI `Scene`:
@@ -33,7 +33,7 @@ public import SwiftUI
 /// }
 /// ```
 ///
-/// Register your different ``Module``s (or more sophisticated ``Module``s) using the ``GroveAppDelegate/configuration`` property.
+/// Register your different ``Module``s (or more sophisticated ``Module``s) using the ``GroveApplicationDelegate/configuration`` property.
 /// ```swift
 /// import Grove
 ///
@@ -50,9 +50,24 @@ public import SwiftUI
 /// The ``Module`` documentation provides more information about the structure of modules.
 /// Refer to the ``Configuration`` documentation to learn more about the Grove configuration.
 @available(iOS 18, macOS 15, watchOS 11, *)
+// Keep the two delegate entry points beside their shared lifecycle.
+// swiftlint:disable:next file_types_order
+open class GroveAppDelegate: GroveApplicationDelegate {
+#if os(iOS) || os(visionOS) || os(tvOS)
+    open func application(
+        _ application: UIApplication,
+        didReceiveRemoteNotification userInfo: [AnyHashable: Any]
+    ) async -> UIBackgroundFetchResult {
+        await handleReceiveRemoteNotification(userInfo)
+    }
+#endif
+}
+
+/// The shared Grove lifecycle and application configuration used by its app delegates.
+@available(iOS 18, macOS 15, watchOS 11, *)
 @MainActor // need to be made explicit, macOS NSApplicationDelegate has @MainActor individually specified for each method
-open class GroveAppDelegate: NSObject, ApplicationDelegate, Sendable {
-    private(set) static weak var appDelegate: GroveAppDelegate?
+open class GroveApplicationDelegate: NSObject, ApplicationDelegate, Sendable {
+    private(set) static weak var appDelegate: GroveApplicationDelegate?
     // periphery:ignore - holds the only strong reference; UNUserNotificationCenter keeps its delegate weakly
     static var notificationDelegate: GroveNotificationCenterDelegate? // swiftlint:disable:this weak_delegate
 
@@ -62,7 +77,7 @@ open class GroveAppDelegate: NSObject, ApplicationDelegate, Sendable {
     /// To not make it directly available to the user.
     @_spi(APISupport)
     public static var grove: Grove? {
-        GroveAppDelegate.appDelegate?._grove
+        GroveApplicationDelegate.appDelegate?._grove
     }
 
     private(set) var _grove: Grove? // swiftlint:disable:this identifier_name
@@ -78,7 +93,7 @@ open class GroveAppDelegate: NSObject, ApplicationDelegate, Sendable {
     }
 
 
-    /// Register your different ``Module``s (or more sophisticated ``Module``s) using the ``GroveAppDelegate/configuration`` property,.
+    /// Register your different ``Module``s (or more sophisticated ``Module``s) using the ``GroveApplicationDelegate/configuration`` property.
     ///
     /// The ``Standard`` acts as a central message broker in the application.
     /// ```swift
@@ -172,7 +187,7 @@ open class GroveAppDelegate: NSObject, ApplicationDelegate, Sendable {
     }
 
 #if !os(macOS)
-    private func handleReceiveRemoteNotification(_ userInfo: [AnyHashable: Any]) async -> BackgroundFetchResult {
+    fileprivate func handleReceiveRemoteNotification(_ userInfo: [AnyHashable: Any]) async -> BackgroundFetchResult {
         let handlers = grove.notificationHandler
         guard !handlers.isEmpty else {
             return .noData
@@ -203,14 +218,7 @@ open class GroveAppDelegate: NSObject, ApplicationDelegate, Sendable {
     }
 #endif
 
-#if os(iOS) || os(visionOS) || os(tvOS)
-    open func application(
-        _ application: UIApplication,
-        didReceiveRemoteNotification userInfo: [AnyHashable: Any]
-    ) async -> UIBackgroundFetchResult {
-        await handleReceiveRemoteNotification(userInfo)
-    }
-#elseif os(macOS)
+#if os(macOS)
     open func application(_ application: NSApplication, didReceiveRemoteNotification userInfo: [String: Any]) {
         for handler in grove.notificationHandler {
             handler.receiveRemoteNotification(userInfo)
@@ -241,4 +249,26 @@ open class GroveAppDelegate: NSObject, ApplicationDelegate, Sendable {
     }
 #endif
 }
+
+#if os(iOS) || os(visionOS) || os(tvOS)
+/// Opt in when a remote notification needs synchronous work at UIKit receipt.
+@available(iOS 18, *)
+open class GroveNotificationAppDelegate: GroveApplicationDelegate {
+    /// Receives the UIKit callback before scheduling asynchronous notification handlers.
+    open func application(
+        _ application: UIApplication,
+        didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+        fetchCompletionHandler completionHandler: @escaping @Sendable (UIBackgroundFetchResult) -> Void
+    ) {
+        Task { @MainActor in
+            completionHandler(await dispatchRemoteNotification(userInfo))
+        }
+    }
+
+    /// Dispatches a remote notification to the configured handlers.
+    open func dispatchRemoteNotification(_ userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
+        await handleReceiveRemoteNotification(userInfo)
+    }
+}
+#endif
 #endif
