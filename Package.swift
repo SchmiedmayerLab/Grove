@@ -1440,6 +1440,7 @@ var targets: [Target] = [
     .target(
         name: "GroveQuestionnaireUI",
         dependencies: [
+            .target(name: "GroveLocalization", condition: applePlatformsOnly),
             .target(name: "GroveQuestionnaire"),
             .target(name: "GroveQuestionnaireMacrosImpl"),
             .target(name: "GroveQuestionnaireLegacy", condition: .when(platforms: [.iOS], traits: [researchKitTrait])),
