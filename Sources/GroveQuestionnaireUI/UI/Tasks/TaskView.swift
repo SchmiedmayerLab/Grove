@@ -271,13 +271,13 @@ struct TaskView: View {
     @ViewBuilder private var yesNoRows: some View {
         SimpleChoiceRow(
             id: "true",
-            title: LocalizedStringResource("Yes", bundle: .atURL(from: .module)).localizedString(for: locale),
+            title: Self.booleanChoiceTitle(true, locale: locale),
             subtitle: "",
             isSelected: selection(of: true)
         )
         SimpleChoiceRow(
             id: "false",
-            title: LocalizedStringResource("No", bundle: .atURL(from: .module)).localizedString(for: locale),
+            title: Self.booleanChoiceTitle(false, locale: locale),
             subtitle: "",
             isSelected: selection(of: false),
             isSeparated: true
@@ -321,6 +321,19 @@ struct TaskView: View {
     /// The room on its way from the last height to the current one.
     private func room(progress: Double) -> CGFloat {
         previousMessageHeight + (messageHeight - previousMessageHeight) * UnitCurve.easeInOut.value(at: progress)
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension TaskView {
+    /// The title of a Yes or No choice in the locale of the questionnaire sheet, which may differ from the process locale.
+    static func booleanChoiceTitle(_ answer: Bool, locale: Locale) -> String {
+        if answer {
+            LocalizedStringResource("Yes", bundle: .atURL(from: .module)).localizedString(for: locale)
+        } else {
+            LocalizedStringResource("No", bundle: .atURL(from: .module)).localizedString(for: locale)
+        }
     }
 }
 
