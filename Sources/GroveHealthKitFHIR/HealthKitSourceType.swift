@@ -27,6 +27,7 @@ public enum HealthKitSourceType: String, CaseIterable, Sendable {
     case appleWalkingSteadinessEvent = "HKCategoryTypeIdentifierAppleWalkingSteadinessEvent"
     case audioExposureEvent = "HKCategoryTypeIdentifierAudioExposureEvent"
     case bladderIncontinence = "HKCategoryTypeIdentifierBladderIncontinence"
+    case bleedingAfterMenopause = "HKCategoryTypeIdentifierBleedingAfterMenopause"
     case bleedingAfterPregnancy = "HKCategoryTypeIdentifierBleedingAfterPregnancy"
     case bleedingDuringPregnancy = "HKCategoryTypeIdentifierBleedingDuringPregnancy"
     case bloating = "HKCategoryTypeIdentifierBloating"
@@ -63,6 +64,7 @@ public enum HealthKitSourceType: String, CaseIterable, Sendable {
     case lowHeartRateEvent = "HKCategoryTypeIdentifierLowHeartRateEvent"
     case lowerBackPain = "HKCategoryTypeIdentifierLowerBackPain"
     case memoryLapse = "HKCategoryTypeIdentifierMemoryLapse"
+    case menopausalState = "HKCategoryTypeIdentifierMenopausalState"
     case menstrualFlow = "HKCategoryTypeIdentifierMenstrualFlow"
     case mindfulSession = "HKCategoryTypeIdentifierMindfulSession"
     case moodChanges = "HKCategoryTypeIdentifierMoodChanges"
@@ -194,6 +196,7 @@ public enum HealthKitSourceType: String, CaseIterable, Sendable {
     case headphoneAudioExposure = "HKQuantityTypeIdentifierHeadphoneAudioExposure"
     case heartRate = "HKQuantityTypeIdentifierHeartRate"
     case heartRateRecoveryOneMinute = "HKQuantityTypeIdentifierHeartRateRecoveryOneMinute"
+    case heartRateVariabilityRMSSD = "HKQuantityTypeIdentifierHeartRateVariabilityRMSSD"
     case heartRateVariabilitySDNN = "HKQuantityTypeIdentifierHeartRateVariabilitySDNN"
     case height = "HKQuantityTypeIdentifierHeight"
     case inhalerUsage = "HKQuantityTypeIdentifierInhalerUsage"
@@ -332,6 +335,11 @@ enum HealthKitElectrocardiogramClaim {
         1: "version1",
         2: "version2",
     ]
+    /// The data-absent reason of the waveform's one member when the symptoms of a present ECG could not be read.
+    static let unreadableSymptomsReason = DataAbsentReasonContract(
+        extensionURL: "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+        code: "unknown"
+    )
     /// The symptom source types an ECG may reference through Observation.hasMember.
     static let correlatedSymptomSourceTypes: Set<HealthKitSourceType> = [
         .rapidPoundingOrFlutteringHeartbeat,

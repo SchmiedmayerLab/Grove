@@ -362,6 +362,19 @@ class GenerateGroveFHIRSwiftContractTests(unittest.TestCase):
                         "cardinality": "1..1",
                     },
                 },
+                "sourceDocumentTimeExtension": {
+                    "url": "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-document-time",
+                    "r4Context": "Provenance.entity",
+                    "cardinality": "0..1",
+                    "basisSystem": (
+                        "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-source-document-time-basis"
+                    ),
+                    "bases": [
+                        {"code": "clinical-record-download", "sourceClass": "HKClinicalRecord", "meaning": "Downloaded."},
+                        {"code": "cda-document-app-supplied", "sourceClass": "HKCDADocumentSample", "meaning": "Supplied."},
+                    ],
+                    "members": ["basis", "period"],
+                },
                 "clinicalRecordAdmission": {
                     "profile": (
                         "https://grovealliance.org/fhir/healthkit/StructureDefinition/"
@@ -488,6 +501,13 @@ class GenerateGroveFHIRSwiftContractTests(unittest.TestCase):
                             "url": "https://grovealliance.org/fhir/healthkit/StructureDefinition/"
                             "healthkit-ecg-correlated-symptom",
                             "sourceTypes": ["HKCategoryTypeIdentifierFatigue"],
+                            "unreadableSymptoms": {
+                                "symptomsStatus": "present",
+                                "r4Element": "Observation.hasMember",
+                                "cardinality": "1..1",
+                                "extension": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                                "code": "unknown",
+                            },
                         },
                     }
                 },
@@ -565,6 +585,23 @@ class GenerateGroveFHIRSwiftContractTests(unittest.TestCase):
             },
             "exchange-protocol.json": {
                 **base,
+                "referencePolicy": {
+                    "paths": [
+                        {"resourceType": "Observation", "path": "hasMember", "repeating": True, "targetTypes": ["Observation"]},
+                        {"resourceType": "Observation", "path": "subject", "repeating": False, "targetTypes": ["Patient"]},
+                    ],
+                    "dataAbsentReferences": [
+                        {
+                            "resourceType": "Observation",
+                            "path": "hasMember",
+                            "profiles": [
+                                "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-ecg-observation"
+                            ],
+                            "extension": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+                            "codes": ["unknown"],
+                        }
+                    ],
+                },
                 "governedSourceIdentifier": {
                     "validation": {
                         "neverProfiles": [
@@ -900,6 +937,97 @@ class GenerateGroveFHIRSwiftContractTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, "readable sync identifier"):
                 self.generate(catalogs)
 
+    def test_generates_the_source_document_time_bases_with_their_classes(self):
+        generated = self.generate(self.catalogs())
+
+        self.assertIn(
+            "    public static let extensionURL: FHIRPrimitive<FHIRURI> = "
+            '"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-document-time"',
+            generated,
+        )
+        self.assertIn(
+            "        /// Downloaded.\n"
+            '        case clinicalRecordDownload = "clinical-record-download"\n'
+            "        /// Supplied.\n"
+            '        case cdaDocumentAppSupplied = "cda-document-app-supplied"\n',
+            generated,
+        )
+        self.assertIn('            case .cdaDocumentAppSupplied: "HKCDADocumentSample"', generated)
+
+    def test_rejects_a_source_document_time_it_does_not_emit(self):
+        def drop(time):
+            time.pop("bases")
+
+        changes = {
+            "context": lambda time: time.update(r4Context="DocumentReference"),
+            "cardinality": lambda time: time.update(cardinality="1..1"),
+            "members": lambda time: time.update(members=["basis"]),
+            "class": lambda time: time["bases"][1].update(sourceClass="HKDocumentSample"),
+            "duplicate": lambda time: time["bases"].append(dict(time["bases"][0])),
+            "meaning": lambda time: time["bases"][0].pop("meaning"),
+            "bases": drop,
+        }
+        for name, change in changes.items():
+            catalogs = self.catalogs()
+            change(catalogs["healthkit-adapter.json"]["sourceDocumentTimeExtension"])
+            with self.subTest(change=name), self.assertRaisesRegex(ValueError, "source document time"):
+                self.generate(catalogs)
+        catalogs = self.catalogs()
+        del catalogs["healthkit-adapter.json"]["sourceDocumentTimeExtension"]
+        with self.assertRaisesRegex(ValueError, "sourceDocumentTimeExtension"):
+            self.generate(catalogs)
+
+    def test_generates_the_data_absent_references_and_the_unreadable_symptoms_reason(self):
+        generated = self.generate(self.catalogs())
+
+        self.assertIn(
+            "        DataAbsentReferencePolicy(\n"
+            '            resourceType: "Observation",\n'
+            '            path: "hasMember",\n'
+            "            profiles: [Profile.healthkitEcgObservation],\n"
+            '            extensionURL: "http://hl7.org/fhir/StructureDefinition/data-absent-reason",\n'
+            '            codes: ["unknown"]\n'
+            "        ),\n",
+            generated,
+        )
+        self.assertIn(
+            "    static let unreadableSymptomsReason = DataAbsentReasonContract(\n"
+            '        extensionURL: "http://hl7.org/fhir/StructureDefinition/data-absent-reason",\n'
+            '        code: "unknown"\n',
+            self.generate_healthkit(self.catalogs()),
+        )
+
+    def test_rejects_a_data_absent_reference_the_validator_does_not_check(self):
+        changes = {
+            "ungoverned": lambda reference: reference.update(path="focus"),
+            "unvalidated": lambda reference: reference.update(path="subject"),
+            "profiles": lambda reference: reference.update(profiles=[]),
+            "codes": lambda reference: reference.update(codes=[]),
+            "extension": lambda reference: reference.pop("extension"),
+        }
+        for name, change in changes.items():
+            catalogs = self.catalogs()
+            change(catalogs["exchange-protocol.json"]["referencePolicy"]["dataAbsentReferences"][0])
+            with self.subTest(change=name), self.assertRaisesRegex(ValueError, "data-absent reference"):
+                self.generate(catalogs)
+
+    def test_rejects_unreadable_symptoms_it_does_not_emit(self):
+        def claim(catalogs):
+            evidence = catalogs["healthkit-adapter.json"]["sensorAdapterClaims"]["electrocardiogram"]["correlatedSymptomEvidence"]
+            return evidence["unreadableSymptoms"]
+
+        changes = {
+            "status": lambda unreadable: unreadable.update(symptomsStatus="notSet"),
+            "element": lambda unreadable: unreadable.update(r4Element="Observation.derivedFrom"),
+            "cardinality": lambda unreadable: unreadable.update(cardinality="0..*"),
+            "code": lambda unreadable: unreadable.pop("code"),
+        }
+        for name, change in changes.items():
+            catalogs = self.catalogs()
+            change(claim(catalogs))
+            with self.subTest(change=name), self.assertRaisesRegex(ValueError, "unreadable symptoms"):
+                self.generate_healthkit(catalogs)
+
     def test_rejects_mismatched_clinical_release_representation(self):
         catalogs = self.catalogs()
         admission = catalogs["healthkit-adapter.json"]["clinicalRecordAdmission"]
@@ -1005,6 +1133,57 @@ class GenerateGroveFHIRSwiftContractTests(unittest.TestCase):
             generated,
         )
         self.assertNotIn('allowedValues: ["lap", "running"]', generated)
+
+    def test_generates_the_component_extension_and_each_components_fixed_members(self):
+        measurement = {
+            **HEART_RATE,
+            "quantity": None,
+            "componentExtension": {"url": "https://example.org/test-details", "slice": "details"},
+            "components": [{
+                "id": "left-250",
+                "system": "http://loinc.org",
+                "code": "91375-6",
+                "quantity": {"system": UCUM, "code": "dB", "unit": "dB"},
+                "extensionValues": [
+                    {"member": "frequency", "valueQuantity": {"value": 250, "system": UCUM, "code": "Hz"}},
+                    {"member": "ear", "valueCode": "left"},
+                    {"member": "masked", "valueBoolean": False},
+                ],
+            }],
+        }
+        generated = "\n".join(MODULE.measurement_lines(measurement))
+        self.assertIn('componentExtension: ComponentExtensionContract(url: "https://example.org/test-details"),', generated)
+        self.assertIn(
+            'extensionValues: [ExtensionValueContract(member: "frequency", valueQuantity: "250", '
+            'system: "http://unitsofmeasure.org", code: "Hz"), '
+            'ExtensionValueContract(member: "ear", valueCode: "left"), '
+            'ExtensionValueContract(member: "masked", valueBoolean: false)]),',
+            generated,
+        )
+        plain = "\n".join(MODULE.measurement_lines(HEART_RATE))
+        self.assertIn("componentExtension: nil,", plain)
+
+    def test_rejects_extension_values_it_cannot_type(self):
+        component = {"id": "left-250", "system": "http://loinc.org", "code": "91375-6"}
+        base = {**HEART_RATE, "componentExtension": {"url": "https://example.org/test-details"}}
+        for values, message in [
+            ([{"member": "ear", "valueCode": "left", "valueBoolean": True}], "exactly one value"),
+            ([{"member": "ear"}], "exactly one value"),
+            ([{"member": "ear", "valueString": "left"}], "exactly one value"),
+            ([{"member": "ear", "valueCode": 1}], "not a string"),
+            ([{"member": "masked", "valueBoolean": "false"}], "not a boolean"),
+            ([{"member": "frequency", "valueQuantity": {"value": True, "system": UCUM, "code": "Hz"}}], "value, system and code"),
+            ([{"member": "frequency", "valueQuantity": {"value": 250, "code": "Hz"}}], "value, system and code"),
+        ]:
+            with self.subTest(values=values), self.assertRaisesRegex(ValueError, message):
+                MODULE.measurement_lines({**base, "components": [{**component, "extensionValues": values}]})
+        with self.assertRaisesRegex(ValueError, "names no component extension"):
+            MODULE.measurement_lines({
+                **HEART_RATE,
+                "components": [{**component, "extensionValues": [{"member": "ear", "valueCode": "left"}]}],
+            })
+        with self.assertRaisesRegex(ValueError, "without a url"):
+            MODULE.measurement_lines({**HEART_RATE, "componentExtension": {"slice": "details"}})
 
     def test_preserves_effective_datetime_or_period_choice(self):
         catalogs = self.catalogs()
@@ -1121,6 +1300,7 @@ class GenerateGroveFHIRSwiftContractTests(unittest.TestCase):
             '        quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "kg/m2", unit: "kg/m2", '
             "valueDomain: nil),\n"
             "        components: [],\n"
+            "        componentExtension: nil,\n"
             "        resultCodeSystem: nil,\n"
             "        allowedValues: [],\n"
             "        resultCodes: [],\n"

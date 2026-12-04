@@ -1,4 +1,53 @@
 {
+  "audiogram-test-details" : {
+    "entries" : [
+      {
+        "extensions" : [
+          "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type"
+        ],
+        "fullUrl" : "urn:uuid:88af284d-2ced-559c-850f-ea15c8d8f120",
+        "identifiers" : [
+          "source-record|https://grovealliance.org/fhir/testing/identifiers/healthkit/source-record/test/1|v0:test:1:IKCeoLWQqbB93IOxZjkHpdHI3TdU17182I8Opf0hKyA",
+          "source-output|https://grovealliance.org/fhir/testing/identifiers/healthkit/source-output/test/1|v0:test:1:tu6DO29xCVmxinA6iArukg65GyJGwj7Hjn_iKhlTGu8"
+        ],
+        "resourceType" : "Observation"
+      },
+      {
+        "extensions" : [
+
+        ],
+        "fullUrl" : "urn:uuid:eecd7aa5-3f56-57dc-85e3-75fb1d7747d6",
+        "identifiers" : [
+          "device-snapshot|https://grovealliance.org/fhir/testing/identifiers/healthkit/device-snapshot/test/1|v0:test:1:EtS_H7lbXColnb2cn4p55V4xPSYdwekyIKN1ZxhR1Sc"
+        ],
+        "resourceType" : "Device"
+      },
+      {
+        "extensions" : [
+
+        ],
+        "fullUrl" : "urn:uuid:12f291db-9efc-59f1-95f2-fc43d390ef2b",
+        "identifiers" : [
+          "device-snapshot|https://grovealliance.org/fhir/testing/identifiers/healthkit/device-snapshot/test/1|v0:test:1:aKPfjyYL_z9J-MBwJV2E4tguLthTq_nov6F3vgSwnJY",
+          "apple-bundle-id|https://grovealliance.org/fhir/healthkit/NamingSystem/apple-bundle-id|org.grovealliance.test"
+        ],
+        "resourceType" : "Device"
+      },
+      {
+        "extensions" : [
+          "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-record-version"
+        ],
+        "fullUrl" : "urn:uuid:1066a354-91b7-5d4f-974a-048eb1baa61d",
+        "identifiers" : [
+
+        ],
+        "resourceType" : "Provenance"
+      }
+    ],
+    "warnings" : [
+
+    ]
+  },
   "blood-pressure-correlation" : {
     "entries" : [
       {
@@ -295,8 +344,7 @@
     "entries" : [
       {
         "extensions" : [
-          "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type",
-          "https://grovealliance.org/fhir/core/StructureDefinition/metadata"
+          "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type"
         ],
         "fullUrl" : "urn:uuid:522e0b85-6287-5760-9cdb-8cbe87ee4011",
         "identifiers" : [
@@ -331,7 +379,7 @@
         "extensions" : [
           "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-record-version"
         ],
-        "fullUrl" : "urn:uuid:86257a1f-533e-52eb-b78c-d2fdf20e2242",
+        "fullUrl" : "urn:uuid:b015dd8b-eca9-52cb-8a23-0ddefffcc403",
         "identifiers" : [
 
         ],
@@ -536,6 +584,80 @@
 
     ]
   },
+  "electrocardiogram-unreadable-symptoms" : {
+    "entries" : [
+      {
+        "extensions" : [
+          "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type",
+          "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-ecg-symptoms-status",
+          "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-ecg-source-period"
+        ],
+        "fullUrl" : "urn:uuid:f0c4ed4d-4cab-5d74-b8a0-7c855f018b2c",
+        "identifiers" : [
+          "source-record|https://grovealliance.org/fhir/testing/identifiers/healthkit/source-record/test/1|v0:test:1:x9zm3U3ONWTllYwEdajCq2qV6q8vhVKKoka6a9VdMKk",
+          "source-output|https://grovealliance.org/fhir/testing/identifiers/healthkit/source-output/test/1|v0:test:1:tnHQ-ThtC9fTfrijYNoxjFlnVUlgzLW1TV91Ftn5ux8"
+        ],
+        "resourceType" : "Observation"
+      },
+      {
+        "extensions" : [
+          "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type"
+        ],
+        "fullUrl" : "urn:uuid:15bdda71-a19a-59ce-9225-a102bac88320",
+        "identifiers" : [
+          "source-record|https://grovealliance.org/fhir/testing/identifiers/healthkit/source-record/test/1|v0:test:1:x9zm3U3ONWTllYwEdajCq2qV6q8vhVKKoka6a9VdMKk",
+          "source-output|https://grovealliance.org/fhir/testing/identifiers/healthkit/source-output/test/1|v0:test:1:GUAHrY4n69Jma2ufpQ97LpJQiegmaxiZ7h2dDYkcJ_k"
+        ],
+        "resourceType" : "Observation"
+      },
+      {
+        "extensions" : [
+
+        ],
+        "fullUrl" : "urn:uuid:519ef5f3-8027-5799-b038-3abb51c7f1ae",
+        "identifiers" : [
+          "device-snapshot|https://grovealliance.org/fhir/testing/identifiers/healthkit/device-snapshot/test/1|v0:test:1:JVp-petL6D9eh2ddxSt8Es86MYd7nt5rNZppFfWftEE",
+          "recording-device|https://grovealliance.org/fhir/testing/identifiers/healthkit/recording-device/test/1|v0:test:1:Dgt8X2JgcAIPWmoXXzSkQTSEKHqu_bjRqEh689AtHjQ",
+          "device-local-identifier|https://grovealliance.org/fhir/testing/identifiers/healthkit/device-local-identifier|6C4B1D1E-0000-4000-8000-000000000001"
+        ],
+        "resourceType" : "Device"
+      },
+      {
+        "extensions" : [
+
+        ],
+        "fullUrl" : "urn:uuid:eecd7aa5-3f56-57dc-85e3-75fb1d7747d6",
+        "identifiers" : [
+          "device-snapshot|https://grovealliance.org/fhir/testing/identifiers/healthkit/device-snapshot/test/1|v0:test:1:EtS_H7lbXColnb2cn4p55V4xPSYdwekyIKN1ZxhR1Sc"
+        ],
+        "resourceType" : "Device"
+      },
+      {
+        "extensions" : [
+
+        ],
+        "fullUrl" : "urn:uuid:12f291db-9efc-59f1-95f2-fc43d390ef2b",
+        "identifiers" : [
+          "device-snapshot|https://grovealliance.org/fhir/testing/identifiers/healthkit/device-snapshot/test/1|v0:test:1:aKPfjyYL_z9J-MBwJV2E4tguLthTq_nov6F3vgSwnJY",
+          "apple-bundle-id|https://grovealliance.org/fhir/healthkit/NamingSystem/apple-bundle-id|org.grovealliance.test"
+        ],
+        "resourceType" : "Device"
+      },
+      {
+        "extensions" : [
+          "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-record-version"
+        ],
+        "fullUrl" : "urn:uuid:47892705-d150-576b-8b24-94c7cf855bbc",
+        "identifiers" : [
+
+        ],
+        "resourceType" : "Provenance"
+      }
+    ],
+    "warnings" : [
+
+    ]
+  },
   "electrocardiogram-with-symptom" : {
     "entries" : [
       {
@@ -614,8 +736,7 @@
     "entries" : [
       {
         "extensions" : [
-          "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type",
-          "https://grovealliance.org/fhir/core/StructureDefinition/metadata"
+          "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type"
         ],
         "fullUrl" : "urn:uuid:8a294dd6-c351-54b4-87aa-81ea07206c74",
         "identifiers" : [
@@ -662,7 +783,7 @@
         "extensions" : [
           "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-record-version"
         ],
-        "fullUrl" : "urn:uuid:eba657a1-db4b-5bb1-a8bb-6f11c69bde41",
+        "fullUrl" : "urn:uuid:198bd204-09eb-5744-8e58-b9078b99b916",
         "identifiers" : [
 
         ],
@@ -677,8 +798,7 @@
     "entries" : [
       {
         "extensions" : [
-          "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type",
-          "https://grovealliance.org/fhir/core/StructureDefinition/metadata"
+          "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type"
         ],
         "fullUrl" : "urn:uuid:83ea8a42-ca57-5036-9396-5371a81d42f2",
         "identifiers" : [
@@ -725,7 +845,7 @@
         "extensions" : [
           "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-record-version"
         ],
-        "fullUrl" : "urn:uuid:b17ea72c-e8f3-5e7c-85e2-55fd481f8c25",
+        "fullUrl" : "urn:uuid:9a1132f9-1269-5b9c-b595-e4cd025914d8",
         "identifiers" : [
 
         ],
@@ -954,8 +1074,7 @@
     "entries" : [
       {
         "extensions" : [
-          "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type",
-          "https://grovealliance.org/fhir/core/StructureDefinition/metadata"
+          "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type"
         ],
         "fullUrl" : "urn:uuid:bd399762-7aea-5d24-a2d7-9b7b62dbc6e1",
         "identifiers" : [
@@ -1060,7 +1179,7 @@
         "extensions" : [
           "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-record-version"
         ],
-        "fullUrl" : "urn:uuid:68621cfa-20f1-591a-b3cf-db7aaeb8cd20",
+        "fullUrl" : "urn:uuid:fbe5972d-1bd8-514a-8359-25be2e4867d6",
         "identifiers" : [
 
         ],
@@ -1687,6 +1806,55 @@
           "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-record-version"
         ],
         "fullUrl" : "urn:uuid:aa41fe92-b20a-5284-8d1b-9503b098ae0e",
+        "identifiers" : [
+
+        ],
+        "resourceType" : "Provenance"
+      }
+    ],
+    "warnings" : [
+
+    ]
+  },
+  "guide-example-audiogram" : {
+    "entries" : [
+      {
+        "extensions" : [
+          "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type"
+        ],
+        "fullUrl" : "urn:uuid:88af284d-2ced-559c-850f-ea15c8d8f120",
+        "identifiers" : [
+          "source-record|https://grovealliance.org/fhir/testing/identifiers/healthkit/source-record/test/1|v0:test:1:IKCeoLWQqbB93IOxZjkHpdHI3TdU17182I8Opf0hKyA",
+          "source-output|https://grovealliance.org/fhir/testing/identifiers/healthkit/source-output/test/1|v0:test:1:tu6DO29xCVmxinA6iArukg65GyJGwj7Hjn_iKhlTGu8"
+        ],
+        "resourceType" : "Observation"
+      },
+      {
+        "extensions" : [
+
+        ],
+        "fullUrl" : "urn:uuid:eecd7aa5-3f56-57dc-85e3-75fb1d7747d6",
+        "identifiers" : [
+          "device-snapshot|https://grovealliance.org/fhir/testing/identifiers/healthkit/device-snapshot/test/1|v0:test:1:EtS_H7lbXColnb2cn4p55V4xPSYdwekyIKN1ZxhR1Sc"
+        ],
+        "resourceType" : "Device"
+      },
+      {
+        "extensions" : [
+
+        ],
+        "fullUrl" : "urn:uuid:12f291db-9efc-59f1-95f2-fc43d390ef2b",
+        "identifiers" : [
+          "device-snapshot|https://grovealliance.org/fhir/testing/identifiers/healthkit/device-snapshot/test/1|v0:test:1:aKPfjyYL_z9J-MBwJV2E4tguLthTq_nov6F3vgSwnJY",
+          "apple-bundle-id|https://grovealliance.org/fhir/healthkit/NamingSystem/apple-bundle-id|org.grovealliance.test"
+        ],
+        "resourceType" : "Device"
+      },
+      {
+        "extensions" : [
+          "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-record-version"
+        ],
+        "fullUrl" : "urn:uuid:bc0898c1-445b-5ea0-bf64-1fd8087808f5",
         "identifiers" : [
 
         ],

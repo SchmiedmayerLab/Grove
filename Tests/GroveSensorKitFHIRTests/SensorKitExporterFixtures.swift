@@ -47,10 +47,12 @@ enum SensorKitExporterFixtures {
     static func exporter(
         _ producer: ExchangeProducer,
         nativeIdentifier: GovernedSourceIdentifierDisclosurePolicy = .omit,
+        sleepSessionIdentifier: GovernedSourceIdentifierDisclosurePolicy = .omit,
         visitLocationIdentifierSystem: IdentifierSystem = SensorFHIRIdentityTestSupport.visitLocationIdentifierSystem
     ) throws -> SensorKitFHIRExporter {
         var options = SensorKitFHIRExporter.Options()
         options.nativeIdentifier = nativeIdentifier
+        options.sleepSessionIdentifier = sleepSessionIdentifier
         return try SensorKitFHIRExporter(
             producer: producer,
             repositoryScope: SensorFHIRIdentityTestSupport.repositoryScope,

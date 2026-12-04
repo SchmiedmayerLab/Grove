@@ -90,7 +90,7 @@ struct ExchangeEnvelopeFixTests {
         var metadata = GoldenFixtures.timeZoneMetadata
         metadata[HKMetadataKeySyncIdentifier] = "document-1"
         metadata[HKMetadataKeySyncVersion] = 3
-        let document = try HKCDADocumentSample(
+        let document = try HKCDADocumentSample.validated(
             data: Data(GoldenCase.clinicalDocumentXML.utf8),
             start: GoldenFixtures.sampleStart,
             end: GoldenFixtures.sampleStart.addingTimeInterval(1),

@@ -106,6 +106,9 @@ struct HealthKitFHIRCatalogConversionTests {
             Issue.record("\(identifier) lost its quantity unit")
             return nil
         }
+        guard !Platform27Fixtures.isUnavailable(identifier) else {
+            return nil
+        }
         // HealthKit traps rather than throws on a mismatched unit, so the binding is checked
         // against the platform type before a sample is built.
         guard let type = HKObjectType.quantityType(forIdentifier: HKQuantityTypeIdentifier(rawValue: identifier)) else {

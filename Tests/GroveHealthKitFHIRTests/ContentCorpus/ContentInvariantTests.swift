@@ -78,12 +78,12 @@ enum ContentCorpusInvariants {
 /// corpus reproducing across processes; Mobile milliseconds rounding from 1970 is `HealthKitEffectiveTimeTests`.)
 @Suite
 struct ContentInvariantTests {
-    /// Supported rows the adapter does not convert yet: the audiogram and five characteristics.
-    private static let notYetConvertible: Set<String> = [
-        "HKDataTypeIdentifierAudiogram", "HKCharacteristicTypeIdentifierBiologicalSex",
+    /// Supported rows the adapter does not convert yet: five characteristics.
+    private static let notYetConvertible = Set<String>([
+        "HKCharacteristicTypeIdentifierBiologicalSex",
         "HKCharacteristicTypeIdentifierBloodType", "HKCharacteristicTypeIdentifierDateOfBirth",
         "HKCharacteristicTypeIdentifierFitzpatrickSkinType", "HKCharacteristicTypeIdentifierWheelchairUse"
-    ]
+    ]).union(Platform27Fixtures.isAvailable ? [] : Platform27Fixtures.convertibleOnlyWhereAvailable.map(\.rawValue))
 
     /// Platform-exclusive rows the adapter carries as recording documents: the heartbeat series, the workout route,
     /// CDA documents and the nine clinical record types.
@@ -140,13 +140,13 @@ struct ContentInvariantTests {
     @Test("Every bound quantity unit measures its source type, and both lookups of every binding agree")
     func quantityUnitsAreCompatible() throws {
         let bound = Self.boundQuantityRows
-        for (row, unit) in bound {
+        for (row, unit) in bound where !Platform27Fixtures.isUnavailable(row.sourceTypeIdentifier) {
             let type = try #require(HKObjectType.quantityType(forIdentifier: HKQuantityTypeIdentifier(rawValue: row.sourceTypeIdentifier)))
             #expect(type.is(compatibleWith: unit), "\(row.sourceTypeIdentifier) cannot be read in \(unit.unitString)")
         }
-        // The 108 unit-read quantity rows, less body-mass index: its generated contract is `HealthKitContract.bodyMassIndex`,
+        // The 109 unit-read quantity rows, less body-mass index: its generated contract is `HealthKitContract.bodyMassIndex`,
         // which no catalog lists (the generator refuses one that does), so `contracts` holds none (see ContentCorpusGrid).
-        #expect(bound.count == 107, "\(bound.count) quantity rows convert through a unit binding")
+        #expect(bound.count == 108, "\(bound.count) quantity rows convert through a unit binding")
         for binding in HealthKitCatalog.unitBindings {
             let byCode = try #require(HealthKitCatalog.unit(forUCUMCode: binding.ucumCode))
             let bySpelling = try #require(HealthKitCatalog.unit(forUnitSpelling: binding.displayUnit))
@@ -188,7 +188,9 @@ struct ContentInvariantTests {
             }
             return source.record.sourceTypeIdentifier
         })
-        let missing = Set(HealthKitContract.rows.map(\.sourceTypeIdentifier)).subtracting(Self.notSampleTypes).subtracting(converted)
+        // The grid builds no sample of a platform 27 type on a system that lacks it.
+        let missing = Set(HealthKitContract.rows.map(\.sourceTypeIdentifier).filter { !Platform27Fixtures.isUnavailable($0) })
+            .subtracting(Self.notSampleTypes).subtracting(converted)
         #expect(missing.isEmpty, "rows without a conversion vector: \(missing.sorted())")
     }
 }

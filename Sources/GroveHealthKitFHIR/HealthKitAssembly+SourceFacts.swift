@@ -22,7 +22,12 @@ extension HealthKitAssembly {
     struct SourceFacts {
         let recordingDevice: RecordingDevice?
         let writer: ExchangeWriterDraft?
-        let sourceRevision: Extension?
+        /// The extensions the source entity of the conversion Provenance carries: the source revision, unless the
+        /// writer states it or the source policy omits it, then the source document time of a clinical record or CDA
+        /// document.
+        let sourceExtensions: [Extension]
+        /// The sample metadata keys the source extensions carry: the time zone a source document time names.
+        let sourceMetadataKeys: Set<String>
         let nativeIdentifiers: [Identifier]
         let writerRecord: ExchangeOutputDraft.WriterRecord?
         /// Whether the deployment discloses readable identifiers but the writing source's bundle identifier cannot name
@@ -53,7 +58,10 @@ extension HealthKitAssembly {
                 self.recordingDevice = nil
             }
             self.writer = try Self.writer(revision, classification: policies.writer)
-            self.sourceRevision = self.writer == nil ? Self.sourceRevision(revision, facts: disclosure.sourceFacts) : nil
+            let sourceRevision = self.writer == nil ? Self.sourceRevision(revision, facts: disclosure.sourceFacts) : nil
+            let documentTime = try Self.sourceDocumentTime(of: sample, metadata: metadata)
+            self.sourceExtensions = [sourceRevision, documentTime?.extension].compactMap(\.self)
+            self.sourceMetadataKeys = documentTime?.namesZone == true ? [HKMetadataKeyTimeZone] : []
             let writerRecord = try Self.writerRecord(metadata: metadata.values, writerApplication: revision.source.bundleIdentifier)
             self.writerRecord = writerRecord
             // The sync identifier's system extends the native identifier's, so it is disclosed only beside the UUID.
@@ -92,6 +100,49 @@ extension HealthKitAssembly.SourceFacts {
             self.deviceFacts = deviceFacts
             self.omittedDeviceKeys = Set(RecordingDevice.metadataKeyFacts.filter { !deviceFacts.contains($0.value) }.keys)
         }
+    }
+}
+
+
+// MARK: - Source document time
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension HealthKitAssembly.SourceFacts {
+    /// The source document time of a clinical record or CDA document, and whether it names the sample's time zone;
+    /// `nil` for a sample of any other class.
+    ///
+    /// The basis is the one whose source class the sample is: a clinical record's download, or the dates the app that
+    /// created a CDA document supplied. Its period states the sample's start and end, at the
+    /// half-even millisecond with the zone's offset, and both endpoints name the zone in a `timezone` extension when
+    /// the sample states one. An endpoint with no FHIR date-time or an end before the start is refused. The dates
+    /// describe the source document, never the care it records, so no other element of the record states them.
+    static func sourceDocumentTime(
+        of sample: HKSample,
+        metadata: HealthKitSampleMetadata
+    ) throws(HealthKitConversionError.ValueFailure) -> (extension: Extension, namesZone: Bool)? {
+        #if os(watchOS)
+        return nil
+        #else
+        let basis: HealthKitSourceDocumentTime.Basis
+        switch sample {
+        case is HKClinicalRecord: basis = .clinicalRecordDownload
+        case is HKCDADocumentSample: basis = .cdaDocumentAppSupplied
+        default: return nil
+        }
+        let zone = try metadata.timeZone()
+        guard try EffectiveRule.interval(nonZero: false).admitsPeriod(from: sample.startDate, to: sample.endDate) else {
+            throw .effectivePeriodInvalid
+        }
+        let period = try HealthKitEffectiveTime.period(start: sample.startDate, end: sample.endDate, zone: zone)
+        let time = Extension(
+            extension: [
+                Extension(url: "basis", value: .code(basis.rawValue.asFHIRStringPrimitive())),
+                Extension(url: "period", value: .period(period))
+            ],
+            url: HealthKitSourceDocumentTime.extensionURL
+        )
+        return (time, zone != nil)
+        #endif
     }
 }
 

@@ -43,6 +43,7 @@ enum ContentCorpusCatalog {
 
     /// One inventory row and the outputs its conversion mints.
     private static func entry(_ type: String) throws -> LosslessJSONValue {
+        try ContentCorpusSamples.requireAvailable(type)
         guard let sourceType = HealthKitSourceType(rawValue: type) else {
             throw ContentCorpusSamples.RebuildError.unknownType(type)
         }

@@ -51,6 +51,8 @@ enum HealthKitContentRules {
         case protection
         /// The blood-pressure correlation's members, one component each.
         case bloodPressure
+        /// The audiogram's sensitivity tests, one component each.
+        case audiogram
         /// The workout's activity, totals and heart-rate statistics.
         case workout
         /// The reflection's valence and its coded axes.
@@ -93,9 +95,12 @@ enum HealthKitContentRules {
     )
 
     /// Supported rows the adapter declares it does not convert yet; any other supported row without a rule is a defect.
-    static let notYetConvertible: Set<HealthKitSourceType> = [
-        .biologicalSex, .bloodType, .dateOfBirth, .fitzpatrickSkinType, .wheelchairUse, .audiogram
-    ]
+    static let notYetConvertible: Set<HealthKitSourceType> = Set([
+        .biologicalSex, .bloodType, .dateOfBirth, .fitzpatrickSkinType, .wheelchairUse
+    ]).union(platform27Groups.isEmpty ? platform27Types : [])
+
+    /// The types of the rules that name a platform 27 SDK symbol.
+    private static let platform27Types: Set<HealthKitSourceType> = [.menopausalState]
 
     /// The correlation members, by contract component id; a member type alone converts only inside its correlation.
     static let bloodPressureMembers: KeyValuePairs<String, HealthKitSourceType> = [
@@ -220,7 +225,25 @@ enum HealthKitContentRules {
 extension HealthKitContentRules {
     /// Every listed source type's rule, grouped; a type the groups do not list converts under the rule its row implies,
     /// else is refused.
-    static let groups: [RuleGroup] = categoryGroups + recordGroups
+    static let groups: [RuleGroup] = categoryGroups + recordGroups + platform27Groups
+
+    /// The rules that name a platform 27 SDK symbol. They exist only on platform 27 and later, and only in a build with
+    /// a platform 27 SDK; elsewhere their types are not yet convertible.
+    private static let platform27Groups: [RuleGroup] = {
+        #if compiler(>=6.4)
+        guard #available(iOS 27, macOS 27, watchOS 27, visionOS 27, *) else {
+            return []
+        }
+        let state = CodedTable(
+            HKCategoryValueMenopausalState.self,
+            sourceSystem: nil,
+            rows: [.menopause: .init("menopause"), .perimenopause: .init("perimenopause"), .none: .init("none")]
+        )
+        return [RuleGroup(.observation(.coded(state)), [.menopausalState])]
+        #else
+        return []
+        #endif
+    }()
 
     /// The category rules.
     private static let categoryGroups = [
@@ -239,7 +262,9 @@ extension HealthKitContentRules {
         RuleGroup(.observation(.coded(.contraceptive)), [.contraceptive]),
         RuleGroup(.observation(.coded(.ovulationTestResult)), [.ovulationTestResult]),
         RuleGroup(.observation(.coded(.testResult)), [.pregnancyTestResult, .progesteroneTestResult]),
-        RuleGroup(.observation(.coded(.vaginalBleeding)), [.bleedingAfterPregnancy, .bleedingDuringPregnancy, .menstrualFlow]),
+        RuleGroup(.observation(.coded(.vaginalBleeding)), [
+            .bleedingAfterMenopause, .bleedingAfterPregnancy, .bleedingDuringPregnancy, .menstrualFlow
+        ]),
         RuleGroup(.observation(.coded(.lowCardioFitness)), [.lowCardioFitnessEvent]),
         RuleGroup(.observation(.coded(.walkingSteadiness)), [.appleWalkingSteadinessEvent]),
         RuleGroup(.observation(.coded(.environmentalAudioExposure)), [.audioExposureEvent]),
@@ -259,6 +284,7 @@ extension HealthKitContentRules {
         RuleGroup(.food, [.food]),
         RuleGroup(.observation(.quantity(.platformRate)), [.appleSleepingBreathingDisturbances]),
         RuleGroup(.observation(.bloodPressure), [.bloodPressure]),
+        RuleGroup(.observation(.audiogram), [.audiogram]),
         RuleGroup(.observation(.workout), [.workout]),
         RuleGroup(.observation(.stateOfMind), [.stateOfMind]),
         RuleGroup(.electrocardiogram, [.electrocardiogram]),
