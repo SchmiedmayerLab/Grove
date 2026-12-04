@@ -21,6 +21,9 @@ extension HealthKitRecordingFile {
     /// sample dates state when HealthKit downloaded the record, which the record's conversion Provenance states as its
     /// source document time; no element of the document states them.
     ///
+    /// The file recording carries only the resource, none of the files HealthKit stores with the record. Stage only a
+    /// record without files; export a record with files as ``HealthKitFHIRExporter/Record/clinicalRecord(_:attachments:)``.
+    ///
     /// - Parameters:
     ///   - record: The clinical record.
     ///   - relativePath: The relative path the attachment URL states.

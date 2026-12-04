@@ -185,8 +185,8 @@ A clinical record carries its provider-issued FHIR resource in the sample, but H
 Export a clinical record as ``HealthKitFHIRExporter/Record/clinicalRecord(_:attachments:)`` with one ``HealthKitFHIRExporter/Record/ClinicalAttachment`` per file: each becomes an attachment document that appends to the record's clinical-record document, which stays exactly as it is without files.
 GroveHealthKit's `HKObject.copyAttachments(from:into:)` streams every file into a directory and states its size and digests, so a file of any size costs no memory; pass each as an inline ``HealthKitFHIRExporter/Record/ClinicalAttachment/Payload/inline(_:)`` or, for a file you send beside the Bundle, a ``HealthKitFHIRExporter/Record/ClinicalAttachment/Payload/sidecar(path:byteCount:sha1:)`` naming where it goes.
 A record whose files cannot be read must not be exported without them: export it once they can be read.
-A clinical record that HealthKit stores no files with can also export as a file recording, which carries only the record's resource.
-The sample dates of a clinical record or CDA document state when HealthKit downloaded the clinical record, or what the creating app supplied for the CDA document, never the time of the care the document describes: the record states them only as the source document time on its conversion Provenance, with the sample's time zone.
+A clinical record that HealthKit stores no files with can also export as ``HealthKitFHIRExporter/Record/sample(_:)`` or as a file recording, which carries only the record's resource.
+A clinical record's sample dates state when HealthKit downloaded it, and a CDA document's state what the creating app supplied; neither states the time of the care the document describes. The record states them only as the source document time on its conversion Provenance, with the sample's time zone.
 
 ```swift
 try await exporter.export(records: [.electrocardiogram(ecg, voltages: voltages, symptoms: symptoms)]) { export in
