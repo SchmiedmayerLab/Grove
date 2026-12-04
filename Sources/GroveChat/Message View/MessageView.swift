@@ -50,6 +50,7 @@ struct MessageView: View {
                     ToolInteractionView(entity: message)
                 }
             }
+            .readableMessageWidth(alignment: message.alignment == .leading ? .leading : .trailing)
             if message.alignment == .leading {
                 Spacer(minLength: opposingEdgeInset)
             }

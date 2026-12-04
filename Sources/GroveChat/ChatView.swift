@@ -8,6 +8,30 @@
 
 private import GroveFoundation
 public import SwiftUI
+#if os(iOS)
+private import GroveViews
+#endif
+
+
+/// Widths available on either side of a vertical display division, in reading order.
+struct ChatColumns: Equatable {
+    let leading: CGFloat
+    let trailing: CGFloat
+
+    init?(_ geometry: GeometryProxy) {
+        #if os(iOS) && canImport(SwiftUI, _version: 8.1)
+        if #available(iOS 27.1, *) {
+            let divisions = geometry.reservedRegions(kind: .division, layoutDirectionBehavior: .mirrors)
+            if let fold = divisions.first(where: { $0.frame.height > $0.frame.width })?.frame {
+                leading = fold.minX
+                trailing = geometry.size.width - fold.maxX
+                return
+            }
+        }
+        #endif
+        return nil
+    }
+}
 
 
 /// Provides a basic reusable chat view which includes a message input field. The input can be typed out via the keyboard,
@@ -87,6 +111,10 @@ public struct ChatView: View {
         case available(enabled: Bool)
     }
 
+    #if os(iOS)
+    private static let minimumTypingWidthInEms: CGFloat = 5
+    #endif
+
     @Environment(\.chatViewInsets) private var insets
     @Environment(\.chatSpeechToTextEnabled) private var speechToText
     @Binding var chat: Chat
@@ -104,6 +132,21 @@ public struct ChatView: View {
     @State private var queue = ChatMessageQueue()
     /// How much of the bottom the composer takes, which the fanned-out queue stays clear of.
     @State private var composerHeight: CGFloat = 0
+    #if os(iOS)
+    @Environment(\.bodyFontPointSize) private var bodyFontPointSize
+    #endif
+    @State private var division: ChatColumns?
+
+    private var columns: ChatColumns? {
+        #if os(iOS)
+        if #available(iOS 26, *), let division {
+            let typingWidth = Self.minimumTypingWidthInEms * bodyFontPointSize
+            let minimumWidth = MessageInputView.minimumColumnWidth(textWidth: typingWidth)
+            return min(division.leading, division.trailing) >= minimumWidth ? division : nil
+        }
+        #endif
+        return nil
+    }
 
     public var body: some View {
         messagesView
@@ -114,6 +157,8 @@ public struct ChatView: View {
             }
             .safeAreaInset(edge: .bottom) {
                 inputView
+                    .frame(maxWidth: columns?.trailing)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
             }
             // Laid over the conversation below the composer's inset, the fan-out's scroll view grew into that inset
@@ -121,10 +166,17 @@ public struct ChatView: View {
             .overlay(alignment: .bottom) {
                 if queue.isExpanded {
                     QueuedMessagesFanOut(queue: queue, cornerRadius: 22)
+                        .frame(maxWidth: columns?.trailing)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                         .padding(.bottom, composerHeight)
                         .transition(.opacity)
                 }
             }
+            .conversationWidth()
+            #if os(iOS)
+            .onGeometryChange(for: ChatColumns?.self, of: ChatColumns.init) { division = $0 }
+            #endif
+            .environment(\.chatColumns, columns)
             .animation(.spring(duration: 0.35, bounce: 0.15), value: queue.isExpanded)
             .toolbar {
                 toolbar
@@ -253,6 +305,7 @@ public struct ChatView: View {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension EnvironmentValues {
+    @Entry var chatColumns: ChatColumns?
     @Entry fileprivate var chatViewInsets = EdgeInsets()
     @Entry fileprivate var chatSpeechToTextEnabled = true
 }
