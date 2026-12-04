@@ -1,0 +1,43 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import Foundation
+import GroveFHIRContract
+import Testing
+
+
+struct StrictJSONDocumentTests {
+    @Test(arguments: [
+        #"{"\u00e9":1,"e\u0301":2}"#,
+        #"{"currentKeyID":1,"current\u212aeyID":2}"#
+    ])
+    func comparesTheDecodedMemberBytes(_ json: String) throws {
+        let data = Data(json.utf8)
+        try StrictJSONDocument.validate(data)
+        #expect(throws: (any Error).self) {
+            try StrictJSONDocument.validate(data, rejectCanonicalAliases: true)
+        }
+    }
+
+    @Test(arguments: [#"{"a":1,"\u0061":2}"#, #"{"é":1,"\u00e9":2}"#], [false, true])
+    func rejectsAnEscapedDuplicateInEitherMode(_ json: String, rejectCanonicalAliases: Bool) {
+        #expect(throws: (any Error).self) {
+            try StrictJSONDocument.validate(Data(json.utf8), rejectCanonicalAliases: rejectCanonicalAliases)
+        }
+    }
+
+    @Test
+    func fhirResourceValidationStillRejectsCanonicalAliases() throws {
+        try FHIRJSONResourcePayload.validate(Data(#"{"resourceType":"Observation","é":1}"#.utf8))
+        let bytes = Data(#"{"resourceType":"Observation","é":1,"e\u0301":2}"#.utf8)
+        try StrictJSONDocument.validate(bytes)
+        #expect(throws: FHIRJSONResourcePayload.ValidationError.duplicateObjectKey("e\u{0301}")) {
+            try FHIRJSONResourcePayload.validate(bytes)
+        }
+    }
+}

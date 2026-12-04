@@ -10,7 +10,7 @@
 // accidentally select a less strict parser.
 // swiftlint:disable file_types_order
 
-package import Foundation
+public import Foundation
 
 
 /// Package-local validation shared by adapters that carry release-neutral FHIR JSON bytes.
@@ -57,6 +57,17 @@ private struct ResourceEnvelope: Decodable {
 }
 
 
+/// Validates UTF-8 JSON objects and arrays before decoding.
+public enum StrictJSONDocument {
+    /// Rejects malformed JSON and duplicate object members, including escaped names.
+    /// Set `rejectCanonicalAliases` when the consumer also treats canonically equivalent names as equal.
+    public static func validate(_ data: Data, rejectCanonicalAliases: Bool = false) throws {
+        var scanner = StrictJSONScanner(data)
+        try scanner.validate(rejectCanonicalAliases: rejectCanonicalAliases)
+    }
+}
+
+
 /// The one strict JSON recognizer Grove producers validate byte-preserved payloads with.
 ///
 /// Foundation's JSON APIs accept duplicate object members and retain only one value, so a decoded
@@ -70,6 +81,11 @@ package struct StrictJSONScanner {
         case duplicateMember(String)
         case nonFiniteNumber
         case nestingLimit
+    }
+
+    private enum MemberName: Hashable {
+        case decodedBytes(Data)
+        case canonical(String)
     }
 
     private static let nestingLimit = 512
@@ -86,6 +102,10 @@ package struct StrictJSONScanner {
     }
 
     package mutating func validate() throws(ScanError) {
+        try validate(rejectCanonicalAliases: true)
+    }
+
+    fileprivate mutating func validate(rejectCanonicalAliases: Bool) throws(ScanError) {
         guard !bytes.starts(with: [0xEF, 0xBB, 0xBF]) else {
             throw .byteOrderMark
         }
@@ -96,14 +116,14 @@ package struct StrictJSONScanner {
         guard let first = current, first == 0x7B || first == 0x5B else {
             throw .scalarRoot
         }
-        try parseValue(depth: 0)
+        try parseValue(depth: 0, rejectCanonicalAliases: rejectCanonicalAliases)
         skipWhitespace()
         guard offset == bytes.count else {
             throw .invalidJSON
         }
     }
 
-    private mutating func parseValue(depth: Int) throws(ScanError) {
+    private mutating func parseValue(depth: Int, rejectCanonicalAliases: Bool) throws(ScanError) {
         guard depth <= Self.nestingLimit else {
             throw .nestingLimit
         }
@@ -112,8 +132,8 @@ package struct StrictJSONScanner {
             throw .invalidJSON
         }
         switch current {
-        case 0x7B: try parseObject(depth: depth + 1)
-        case 0x5B: try parseArray(depth: depth + 1)
+        case 0x7B: try parseObject(depth: depth + 1, rejectCanonicalAliases: rejectCanonicalAliases)
+        case 0x5B: try parseArray(depth: depth + 1, rejectCanonicalAliases: rejectCanonicalAliases)
         case 0x22: _ = try parseString()
         case 0x74: try consume("true")
         case 0x66: try consume("false")
@@ -123,23 +143,24 @@ package struct StrictJSONScanner {
         }
     }
 
-    private mutating func parseObject(depth: Int) throws(ScanError) {
+    private mutating func parseObject(depth: Int, rejectCanonicalAliases: Bool) throws(ScanError) {
         offset += 1
         skipWhitespace()
         if current == 0x7D {
             offset += 1
             return
         }
-        var members: Set<String> = []
+        var members: Set<MemberName> = []
         while true {
             skipWhitespace()
             let member = try parseString()
-            guard members.insert(member).inserted else {
+            let name: MemberName = rejectCanonicalAliases ? .canonical(member) : .decodedBytes(Data(member.utf8))
+            guard members.insert(name).inserted else {
                 throw .duplicateMember(member)
             }
             skipWhitespace()
             try consumeByte(0x3A)
-            try parseValue(depth: depth)
+            try parseValue(depth: depth, rejectCanonicalAliases: rejectCanonicalAliases)
             skipWhitespace()
             if current == 0x7D {
                 offset += 1
@@ -149,7 +170,7 @@ package struct StrictJSONScanner {
         }
     }
 
-    private mutating func parseArray(depth: Int) throws(ScanError) {
+    private mutating func parseArray(depth: Int, rejectCanonicalAliases: Bool) throws(ScanError) {
         offset += 1
         skipWhitespace()
         if current == 0x5D {
@@ -157,7 +178,7 @@ package struct StrictJSONScanner {
             return
         }
         while true {
-            try parseValue(depth: depth)
+            try parseValue(depth: depth, rejectCanonicalAliases: rejectCanonicalAliases)
             skipWhitespace()
             if current == 0x5D {
                 offset += 1
