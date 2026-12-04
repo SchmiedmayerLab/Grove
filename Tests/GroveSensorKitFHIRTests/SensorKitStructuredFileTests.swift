@@ -52,7 +52,7 @@ struct SensorKitStructuredFileTests {
         try file.readRetryEvidenceChunks { bytes.append($0) }
         #expect(bytes == data.retryEvidence)
         #expect(bytes == data.nativePayload)
-        try RegisteredRecordingFormat.nativeRecording.validatePayload(file.file, maximumByteCount: file.file.byteCount)
+        try RegisteredRecordingFormat.nativeRecordingJSON.validatePayload(file.file, maximumByteCount: file.file.byteCount)
         #expect(throws: RecordingFile.FileError.byteLimitExceeded) {
             try SensorKitPreparedStructuredFile(deviceUsage: report, maximumByteCount: file.file.byteCount - 1)
         }
