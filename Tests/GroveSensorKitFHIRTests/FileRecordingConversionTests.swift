@@ -132,4 +132,12 @@ struct FileRecordingConversionTests {
             }
         }
     }
+
+    @Test
+    func bytePreservedFormatsHaveNoDecodedPayloadLimit() throws {
+        let size = RegisteredRecordingFormat.maximumDecodedPayloadByteCount + 1
+        for format in [RegisteredRecordingFormat.cdaDocument, .sourceFile] {
+            try format.validatePayloadSize(size)
+        }
+    }
 }
