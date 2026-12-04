@@ -194,10 +194,17 @@ final class LLMOpenAIStreamingFallbackTests {
         session.openAiClient = client
 
         var output = ""
-        for try await piece in try await session.generate() {
-            output.append(piece)
+        var attempts: [LLMRequestResult] = []
+        for try await event in try await session.generateEvents() {
+            switch event {
+            case .textDelta(let piece): output.append(piece)
+            case .requestFinished(let attempt): attempts.append(attempt)
+            case .finished: break
+            }
         }
         #expect(output == "Hello world!")
+        #expect(attempts.last?.status == .completed)
+        #expect(attempts.last?.terminalUsage == .init(inputTokens: 11, outputTokens: 5))
     }
 
     @MainActor

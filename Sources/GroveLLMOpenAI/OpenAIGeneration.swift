@@ -226,10 +226,11 @@ extension OpenAIGeneration {
     }
 
     /// Reports a decoded JSON response even when a streamed request falls back after receiving it.
+    /// A body without a status counts as terminal, like the complete unstreamed body a gateway may send.
     func observe(response: Components.Schemas.Response) {
         let terminal = switch response.value3.status {
-        case .completed, .incomplete, .failed, .cancelled: true
-        default: false
+        case .queued, .in_progress: false
+        default: true
         }
         observe(
             id: response.value3.id,
