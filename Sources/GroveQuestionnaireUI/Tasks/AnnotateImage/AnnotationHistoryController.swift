@@ -40,6 +40,7 @@ final class AnnotationHistoryController {
     }
 
     func undo() {
+        finishPendingChangeNow()
         guard undoManager.canUndo else {
             return
         }
@@ -49,6 +50,7 @@ final class AnnotationHistoryController {
     }
 
     func redo() {
+        finishPendingChangeNow()
         guard undoManager.canRedo else {
             return
         }
@@ -70,6 +72,15 @@ final class AnnotationHistoryController {
             }
             self?.finishPendingChange()
         }
+    }
+
+    /// Files a change that is still waiting for the pen to settle, so Undo and Redo act on the drawing the canvas shows.
+    private func finishPendingChangeNow() {
+        guard let pendingChangeTask else {
+            return
+        }
+        pendingChangeTask.cancel()
+        finishPendingChange()
     }
 
     private func finishHistoryAction() {
