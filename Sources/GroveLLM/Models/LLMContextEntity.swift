@@ -217,18 +217,40 @@ public struct LLMContextEntity: Codable, Equatable, Hashable, Identifiable, Send
         guard let data = try? Data(contentsOf: fileURL) else {
             return nil
         }
+        self.init(
+            fileData: data,
+            contentType: contentType,
+            filename: filename ?? fileURL.lastPathComponent,
+            fileURL: fileURL,
+            role: _role,
+            id: id,
+            date: date,
+            interactionId: interactionId
+        )
+    }
+
+    init(
+        fileData: Data,
+        contentType: MIMEType,
+        filename: String,
+        fileURL: URL? = nil,
+        role: Role = .user,
+        id: UUID = .init(),
+        date: Date = .now,
+        interactionId: LLMInteractionId? = nil
+    ) {
         self.id = id
         self.date = date
-        self.role = _role
+        self.role = role
         self.interactionId = interactionId
         self.content = ""
         self.complete = true
         self.completionDate = nil
         self._imageContent = nil
         self._fileContent = .init(
-            filename: filename ?? fileURL.lastPathComponent,
+            filename: filename,
             contentType: contentType,
-            base64Data: data.base64EncodedString(),
+            base64Data: fileData.base64EncodedString(),
             url: fileURL
         )
     }

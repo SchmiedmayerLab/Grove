@@ -29,12 +29,7 @@ private struct FallbackTestFunction: LLMTool {
 }
 
 
-/// Covers retrying a Responses API request without streaming.
-///
-/// A gateway can serve `/v1/responses` and still fail to stream it — Stanford's LiteLLM proxy answers `stream: true`
-/// with a 500 and the same request unstreamed with a 200. These pin that such a request still produces an answer,
-/// and — just as importantly — that a stream which breaks *after* output has arrived is never retried, since that
-/// would repeat what the user already read.
+/// Covers when a Responses request can be retried without streaming.
 @Suite("LLM OpenAI Streaming Fallback")
 final class LLMOpenAIStreamingFallbackTests {
     /// Answers each transport attempt from a handler, as the session's own client would see the network.
@@ -140,6 +135,29 @@ final class LLMOpenAIStreamingFallbackTests {
         #expect(transport.calls.withLock { $0 } == [true])
         #expect(requests.map(\.status) == [.failed])
         #expect(final == .init(status: .failed, attempts: 1, usage: .init()))
+    }
+
+    @MainActor
+    @Test("A declined redirect fails without retrying or falling back")
+    func declinedRedirectFails() async throws {
+        let session = try makeSession(retryPolicy: .attempts(2))
+        session.context.append(userMessage: "Synthetic prompt")
+        let transport = AttemptTransport { _ in
+            (
+                HTTPResponse(
+                    status: .temporaryRedirect,
+                    headerFields: [.location: "https://gateway.invalid/alternate"]
+                ),
+                HTTPBody("Synthetic provider error")
+            )
+        }
+        session.openAiClient = try Self.client(for: session, transport: transport)
+
+        let outcome = await Self.collect(try await session.generateEvents())
+        #expect(outcome.error as? LLMOpenAIError == .generationError)
+        #expect(transport.calls.withLock { $0 } == [true])
+        #expect(outcome.requests.map(\.status) == [.failed])
+        #expect(outcome.final == .init(status: .failed, attempts: 1, usage: .init()))
     }
 
     @MainActor
@@ -308,6 +326,13 @@ final class LLMOpenAIStreamingFallbackTests {
         #expect(attempts.map(\.terminalUsage) == [.init(inputTokens: 7, outputTokens: 3), .init(inputTokens: 11, outputTokens: 5)])
     }
 
+    deinit {
+        platformTask?.cancel()
+    }
+}
+
+
+extension LLMOpenAIStreamingFallbackTests {
     @MainActor
     @Test("A stream that fails after producing output is not retried")
     func doesNotRetryOncePartialOutputArrived() async throws {
@@ -473,10 +498,6 @@ final class LLMOpenAIStreamingFallbackTests {
         return platform(
             with: LLMOpenAISchema(parameters: .init(modelType: .gpt5_mini), injectIntoContext: true, functions)
         )
-    }
-
-    deinit {
-        platformTask?.cancel()
     }
 }
 

@@ -7,6 +7,11 @@
 //
 
 import Foundation
+
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
 import GeneratedOpenAIClient
 @testable import Grove
 @testable import GroveLLM
@@ -24,6 +29,16 @@ final class LLMOpenAIAPIModeTests: LLMOpenAIInferenceTests {
     func perModelPolicy() {
         #expect(LLMOpenAIAPIModePolicy.perModel.resolve(for: OpenAIPlatformDefinition.ModelType.gpt5_6) == .responses)
         #expect(LLMOpenAIAPIModePolicy.perModel.resolve(for: OpenAIPlatformDefinition.ModelType.gpt4o) == .chatCompletions)
+    }
+
+    @Test("The resource timeout is distinct from the inactivity timeout")
+    func resourceTimeoutConfiguresTheWholeRequest() {
+        let configured = LLMOpenAIPlatform(configuration: .init(authToken: .constant("fixture"), timeout: 12, resourceTimeout: 30))
+        #expect(configured.urlSession.configuration.timeoutIntervalForRequest == 12)
+        #expect(configured.urlSession.configuration.timeoutIntervalForResource == 30)
+
+        let defaults = LLMOpenAIPlatform(configuration: .init(authToken: .constant("fixture"), timeout: 12))
+        #expect(defaults.urlSession.configuration.timeoutIntervalForResource == URLSessionConfiguration.ephemeral.timeoutIntervalForResource)
     }
 
     @Test("A fixed policy overrides what the model itself declares")
