@@ -213,6 +213,175 @@ class LLMOpenAIResponsesInferenceTests: LLMOpenAIInferenceTests {
     }
 
     @MainActor
+    @Test("A Responses tool round reports both requests and completes after the second")
+    func reportsToolRoundRequests() async throws {
+        let session = try makeSession(modelType: .gpt5_mini) {
+            LLMOpenAITestFunction()
+        }
+        session.context.append(userMessage: "Run the test")
+
+        let client = MockChatClient()
+        var requestCount = 0
+        client.createResponseHandler = { _ in
+            defer { requestCount += 1 }
+            var builder = ResponsesStreamBuilder()
+            builder.created()
+            if requestCount == 0 {
+                builder.functionCall(name: LLMOpenAITestFunction().name, arguments: "{}")
+            } else {
+                builder.outputTextDelta("Done.")
+                builder.outputTextDone()
+            }
+            builder.completed(responseId: "resp_\(requestCount)")
+            return builder.output()
+        }
+        session.openAiClient = client
+
+        var requests: [LLMRequestResult] = []
+        var final: LLMGenerationResult?
+        for try await event in try await session.generateEvents() {
+            switch event {
+            case .textDelta: break
+            case .requestFinished(let result): requests.append(result)
+            case .finished(let result): final = result
+            }
+        }
+        #expect(requests.map(\.request) == [1, 2])
+        #expect(requests.map(\.status) == [.completed, .completed])
+        #expect(requests.map(\.reason) == [.toolCalls, nil])
+        #expect(requests.map(\.providerID) == ["resp_0", "resp_1"])
+        #expect(final == .init(status: .completed, attempts: 2, usage: .init()))
+    }
+
+    @MainActor
+    @Test("A failed response delivers its failed outcome before the stream throws and keeps delivered text")
+    func reportsResponseFailure() async throws {
+        let session = try makeSession(modelType: .gpt5_mini)
+        session.context.append(userMessage: "Hello!")
+
+        let client = MockChatClient()
+        var requests = 0
+        client.createResponseHandler = { _ in
+            requests += 1
+            var builder = ResponsesStreamBuilder()
+            builder.created()
+            builder.outputTextDelta("partial")
+            builder.failed(message: "the model is on fire")
+            return builder.output()
+        }
+        session.openAiClient = client
+
+        var events: [LLMGenerationEvent] = []
+        await #expect(throws: LLMOpenAIError.generationError) {
+            for try await event in try await session.generateEvents() {
+                events.append(event)
+            }
+        }
+        #expect(requests == 1)
+        #expect(events.count == 3)
+        #expect(events.first == .textDelta("partial"))
+        guard events.count == 3, case .requestFinished(let request) = events[1] else {
+            Issue.record("Missing request outcome")
+            return
+        }
+        #expect(request.status == .failed)
+        #expect(request.request == 1)
+        #expect(events.last == .finished(.init(status: .failed, attempts: 1, usage: .init())))
+    }
+
+    @MainActor
+    @Test(arguments: [false, true])
+    func reportsTerminalUsageOnlyFromTerminalResponse(terminal: Bool) async throws {
+        let session = try makeSession(modelType: .gpt5_mini)
+        session.context.append(userMessage: "Hello!")
+        let client = MockChatClient()
+        client.createResponseHandler = { _ in
+            var builder = ResponsesStreamBuilder()
+            builder.created()
+            builder.inProgress(usage: ["input_tokens": 3, "output_tokens": 1])
+            builder.outputTextDelta("partial")
+            if terminal {
+                builder.failed(message: "synthetic failure", usage: ["input_tokens": 7, "output_tokens": 0])
+            }
+            return builder.output()
+        }
+        session.openAiClient = client
+
+        var request: LLMRequestResult?
+        await #expect(throws: LLMOpenAIError.generationError) {
+            for try await event in try await session.generateEvents() {
+                if case .requestFinished(let result) = event { request = result }
+            }
+        }
+        let outcome = try #require(request)
+        #expect(outcome.status == .failed)
+        #expect(outcome.usage == (terminal ? .init(inputTokens: 7, outputTokens: 0) : .init(inputTokens: 3, outputTokens: 1)))
+        #expect(outcome.terminalUsage == (terminal ? .init(inputTokens: 7, outputTokens: 0) : nil))
+    }
+
+    @MainActor
+    @Test
+    func incompleteTerminalUsageDoesNotInheritCountsFromEarlierEvents() async throws {
+        let session = try makeSession(modelType: .gpt5_mini)
+        session.context.append(userMessage: "Hello!")
+        let client = MockChatClient()
+        client.createResponseHandler = { _ in
+            var builder = ResponsesStreamBuilder()
+            builder.created()
+            builder.inProgress(usage: ["input_tokens": 3, "output_tokens": 1])
+            builder.incomplete(usage: ["output_tokens": 4])
+            return builder.output()
+        }
+        session.openAiClient = client
+
+        var request: LLMRequestResult?
+        for try await event in try await session.generateEvents() {
+            if case .requestFinished(let result) = event { request = result }
+        }
+        let outcome = try #require(request)
+        #expect(outcome.status == .incomplete)
+        #expect(outcome.usage == .init(inputTokens: 3, outputTokens: 4))
+        #expect(outcome.terminalUsage == .init(outputTokens: 4))
+    }
+
+    @MainActor
+    @Test(arguments: ["omitted", "null", "numeric", "conflicting", "missing-response"])
+    func acceptsOnlyValidTerminalEnvelopes(variant: String) async throws {
+        let session = try makeSession(modelType: .gpt5_mini)
+        session.context.append(userMessage: "Hello!")
+        let client = MockChatClient()
+        client.createResponseHandler = { _ in
+            var builder = ResponsesStreamBuilder()
+            builder.created()
+            var response: [String: Any] = ["id": "terminal", "usage": ["input_tokens": 7, "output_tokens": 0]]
+            switch variant {
+            case "null": response["status"] = NSNull()
+            case "numeric": response["status"] = 17
+            case "conflicting": response["status"] = "in_progress"
+            default: break
+            }
+            var event: [String: Any] = ["type": "response.completed"]
+            if variant != "missing-response" { event["response"] = response }
+            builder.append(event)
+            return builder.output()
+        }
+        session.openAiClient = client
+
+        var request: LLMRequestResult?
+        do {
+            for try await event in try await session.generateEvents() {
+                if case .requestFinished(let result) = event { request = result }
+            }
+            #expect(variant == "omitted")
+        } catch LLMOpenAIError.generationError {
+            #expect(variant != "omitted")
+        }
+        let outcome = try #require(request)
+        #expect(outcome.status == (variant == "omitted" ? .completed : .failed))
+        #expect(outcome.terminalUsage == (variant == "omitted" ? .init(inputTokens: 7, outputTokens: 0) : nil))
+    }
+
+    @MainActor
     @Test("Malformed and unrecognized events are skipped rather than aborting the stream")
     func toleratesUnknownEvents() async throws {
         let session = try makeSession(modelType: .gpt5_mini)
