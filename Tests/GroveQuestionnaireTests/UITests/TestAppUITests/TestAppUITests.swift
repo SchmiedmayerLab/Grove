@@ -191,13 +191,18 @@ class TestAppUITests: XCTestCase, @unchecked Sendable {
     @MainActor
     func tap(_ element: XCUIElement, scrollAttempts: Int = 20) {
         for _ in 0..<scrollAttempts {
+            // An answer or a swipe scrolls the page a moment later, and XCTest does not wait for that; asking
+            // whether a control is hittable while it is still moving fails the test.
+            if element.exists {
+                element.waitUntilSettled(timeout: 2)
+            }
             guard !element.isHittable else {
-                break
+                element.tap()
+                return
             }
             app.swipeUp()
         }
         XCTAssert(waitUntil(timeout: 10) { element.isHittable })
-        // An answer moves the page on a moment after its tap, and XCTest does not wait for that.
         element.waitUntilSettled(timeout: 2)
         element.tap()
     }
