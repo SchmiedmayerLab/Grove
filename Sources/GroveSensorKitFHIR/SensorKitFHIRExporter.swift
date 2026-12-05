@@ -8,6 +8,7 @@
 
 public import Foundation
 public import GroveFHIRContract
+import ModelsR4
 
 
 /// Turns SensorKit records you already fetched into exchange records for one deployment, participant and installation.
@@ -22,9 +23,12 @@ public import GroveFHIRContract
 public final class SensorKitFHIRExporter: Sendable {
     /// Why an exporter could not be configured.
     public enum ConfigurationError: Error, Equatable, Sendable {
-        /// The visit-location or the disclosed native identifier's system is one of the deployment's own identity
-        /// systems.
+        /// The visit-location, the disclosed native identifier's or the disclosed sleep-session identifier's system is
+        /// one of the deployment's own identity systems.
         case reservedIdentifierSystem(IdentifierSystem)
+        /// The disclosed sleep-session identifier's system is also the visit location's or the disclosed native
+        /// identifier's; each native key space needs its own system.
+        case sharedIdentifierSystem(IdentifierSystem)
     }
 
     /// What the exporter discloses beyond the opaque identities every record carries.
@@ -32,6 +36,11 @@ public final class SensorKitFHIRExporter: Sendable {
         /// Discloses the exact ``SensorKitSourceRecordID`` on each record's designated primary output under a system
         /// you own; omitted by default. Grove's opaque identifiers stay the only entry keys.
         public var nativeIdentifier: GovernedSourceIdentifierDisclosurePolicy = .omit
+        /// Discloses the exact `SRSleepSession.identifier` of each sleep session that states one under a system you own,
+        /// scoped to this installation's SensorKit store; omitted by default. It is the session Observation's one
+        /// governed source identifier, so on that Observation it takes the place of the record id ``nativeIdentifier``
+        /// discloses. It names a key space of its own, so its system differs from every other disclosed system.
+        public var sleepSessionIdentifier: GovernedSourceIdentifierDisclosurePolicy = .omit
         /// At most how many child tasks build one call's records at once; `nil`, the default, builds on one per active
         /// core, and `1` builds on the calling task alone. It changes how fast a call runs, never what it exports.
         public var maximumConcurrency: Int?
@@ -88,6 +97,17 @@ public final class SensorKitFHIRExporter: Sendable {
         }
         if case .authorized(let system, _) = options.nativeIdentifier, reserved.contains(system) {
             throw .reservedIdentifierSystem(system)
+        }
+        if case .authorized(let system, _) = options.sleepSessionIdentifier {
+            guard !reserved.contains(system) else {
+                throw .reservedIdentifierSystem(system)
+            }
+            if system == visitLocationIdentifierSystem {
+                throw .sharedIdentifierSystem(system)
+            }
+            if case .authorized(system, _) = options.nativeIdentifier {
+                throw .sharedIdentifierSystem(system)
+            }
         }
         self.producer = producer
         self.visitLocationIdentifierSystem = visitLocationIdentifierSystem
@@ -176,7 +196,7 @@ extension SensorKitFHIRExporter {
                 let outputs = try SensorKitConverter.outputs(
                     of: record,
                     sourceRecord: sourceRecord,
-                    nativeIdentifier: exporter.options.nativeIdentifier.identifier(for: record.sourceRecordID.value),
+                    nativeIdentifiers: exporter.nativeIdentifiers(of: record),
                     context: context
                 )
                 self.content = .success(Content(sourceRecord: sourceRecord, outputs: outputs))
@@ -184,6 +204,16 @@ extension SensorKitFHIRExporter {
                 self.content = .failure(SensorKitConversionError(conversionFailure: error))
             }
         }
+    }
+
+    /// The source identifier the options disclose on the record's designated primary output: a sleep session's own
+    /// identifier where the session states one and it is disclosed, else the record id.
+    private func nativeIdentifiers(of record: SensorKitRecord) -> [Identifier] {
+        if case .sleepSession(let sleep) = record, let native = sleep.nativeSessionIdentifier,
+           let identifier = options.sleepSessionIdentifier.identifier(for: native) {
+            return [identifier]
+        }
+        return [options.nativeIdentifier.identifier(for: record.sourceRecordID.value)].compactMap(\.self)
     }
 
     /// The planned record, or why it has none.

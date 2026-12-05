@@ -20,12 +20,13 @@ cd "$(dirname "$0")/.."
 
 COMPONENT="${1:-${GROVE_FHIR_COMPONENT:-healthkit}}"
 GUIDES="${GROVE_FHIR_GUIDES:-$(pwd)/.fhir/grove-fhir}"
-# Grove pins a grove-fhir release by its version and by the commit its tag named when pinned. A tag can be moved, as
-# grove-fhir's 0.6.0 was, and a moved tag would change the contract checked here without any change to Grove.
-# .github/workflows/tests.yml defaults to the same version.
-PINNED_GROVE_FHIR_VERSION=0.9.0
-PINNED_GROVE_FHIR_COMMIT=805da4180ac1c42e8d5383a0e74d0f1e91a62a83
-GROVE_FHIR_REF="${GROVE_FHIR_REF:-$PINNED_GROVE_FHIR_VERSION}"
+# Grove pins grove-fhir by commit. A release is pinned by its version and by the commit its tag named when pinned: a tag
+# can be moved, as grove-fhir's 0.6.0 was, and a moved tag would change the contract checked here without any change to
+# Grove. An unreleased contract is pinned by its commit alone, with an empty version.
+# .github/workflows/tests.yml defaults to the same ref.
+PINNED_GROVE_FHIR_VERSION=
+PINNED_GROVE_FHIR_COMMIT=9740cbb9ffbb7d4bc13e7d1628b715391f14b327
+GROVE_FHIR_REF="${GROVE_FHIR_REF:-${PINNED_GROVE_FHIR_VERSION:-$PINNED_GROVE_FHIR_COMMIT}}"
 GUIDE_SOURCE="${GROVE_FHIR_GUIDE_SOURCE:-}"
 
 if [ "$COMPONENT" = "all" ]; then
@@ -68,7 +69,8 @@ if [ -z "$EXPECTED_GROVE_FHIR_REF" ] || [ "$ACTUAL_GROVE_FHIR_REF" != "$EXPECTED
     echo "error: actual grove-fhir SHA is $ACTUAL_GROVE_FHIR_REF" >&2
     exit 1
 fi
-if [ "$GROVE_FHIR_REF" = "$PINNED_GROVE_FHIR_VERSION" ] && [ "$ACTUAL_GROVE_FHIR_REF" != "$PINNED_GROVE_FHIR_COMMIT" ]; then
+if [ -n "$PINNED_GROVE_FHIR_VERSION" ] && [ "$GROVE_FHIR_REF" = "$PINNED_GROVE_FHIR_VERSION" ] \
+    && [ "$ACTUAL_GROVE_FHIR_REF" != "$PINNED_GROVE_FHIR_COMMIT" ]; then
     echo "error: grove-fhir $GROVE_FHIR_REF names $ACTUAL_GROVE_FHIR_REF, not the pinned $PINNED_GROVE_FHIR_COMMIT" >&2
     echo "error: the tag was moved; review what changed before pinning the commit it names now" >&2
     exit 1
