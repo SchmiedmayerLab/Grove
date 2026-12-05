@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).parents[2]
 MODULES = ["GroveQuestionnaire", "GroveQuestionnaireUI"]
 LANGUAGES = ["de", "es"]
-BUNDLE = re.compile(r"bundle:\s*\.module\b")
+BUNDLE = re.compile(r"bundle:\s*(?:\.module\b|\.atURL\(from:\s*\.module\))")
 LITERAL = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 SPECIFIER = r"%(?:\d+\$)?(?:@|lld|ld|d|lf|f|llu|lu|u)"
 
