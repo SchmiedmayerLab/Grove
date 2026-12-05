@@ -50,9 +50,13 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(app.buttons["Redo"].exists)
         XCTAssert(app.buttons["Undo"].isEnabled)
         XCTAssertFalse(app.buttons["Redo"].isEnabled)
+        // An empty drawing turns Done into Close. "Close" alone would also find the questionnaire's own Close button
+        // underneath the editor, so the empty drawing shows as Done going away.
+        app.buttons["Undo"].waitUntilSettled(timeout: 2)
         app.buttons["Undo"].tap()
         XCTAssert(app.buttons["Redo"].isEnabled)
-        XCTAssert(app.buttons["Close"].exists)
+        XCTAssert(waitUntil(timeout: 2) { !app.buttons["Done"].exists })
+        app.buttons["Redo"].waitUntilSettled(timeout: 2)
         app.buttons["Redo"].tap()
         XCTAssert(waitUntil(timeout: 2) { app.buttons["Done"].exists })
 
@@ -61,11 +65,9 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         XCTAssertFalse(painRegion.isSelected)
         strokeStart.press(forDuration: 0.1, thenDragTo: strokeEnd)
         // the pass along the stroke takes it out entirely, and the erase is one step of the history
-        XCTAssert(waitUntil(timeout: 2) { app.buttons["Close"].exists })
-        // The history files the erase 150 ms after the pen lifts, and nothing on screen changes when it does:
-        // Undo was already enabled. An Undo before then would take back the Redo instead.
-        sleep(for: .milliseconds(400))
+        XCTAssert(waitUntil(timeout: 2) { !app.buttons["Done"].exists })
         XCTAssert(app.buttons["Undo"].isEnabled)
+        app.buttons["Undo"].waitUntilSettled(timeout: 2)
         app.buttons["Undo"].tap()
         XCTAssert(waitUntil(timeout: 2) { app.buttons["Done"].exists })
         painRegion.tap()
@@ -75,6 +77,38 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(questionnaire.waitUntilReadiness(.ready))
         questionnaire.tapPrimaryAction()
         assertResponseWasCollected(from: "Annotate Image")
+    }
+
+
+    @MainActor
+    func testUndoRightAfterErasingEverythingKeepsTheEditorOpen() {
+        launchAppAndStartExample("Annotate Image", in: .modelValues)
+
+        XCTAssert(questionnaire.question("t0").waitUntilAsked())
+        app.buttons["OpenImageAnnotationEditor"].tap()
+        let canvas = app.descendants(matching: .any)["ImageAnnotationCanvas"].firstMatch
+        XCTAssert(waitUntil(timeout: 5) { canvas.exists })
+        let strokeStart = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.4))
+        let strokeEnd = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.6))
+        strokeStart.press(forDuration: 0.1, thenDragTo: strokeEnd)
+        XCTAssert(waitUntil(timeout: 2) {
+            app.buttons["Done"].exists && app.buttons["Undo"].exists && app.buttons["Undo"].isEnabled
+        })
+        let undo = app.buttons["Undo"]
+        XCTAssert(undo.waitUntilSettled(timeout: 2))
+        let undoFrame = undo.frame
+
+        app.buttons["AnnotationEraser"].tap()
+        strokeStart.press(forDuration: 0.1, thenDragTo: strokeEnd)
+        XCTAssert(waitUntil(timeout: 2) { !app.buttons["Done"].exists })
+        XCTAssertEqual(undo.frame, undoFrame)
+        // The tap goes where Undo was while the drawing had its stroke, as soon as the drawing is empty.
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: undoFrame.midX, dy: undoFrame.midY))
+            .tap()
+        XCTAssert(waitUntil(timeout: 2) { app.buttons["Done"].exists })
+        XCTAssert(canvas.exists)
+        XCTAssert(app.buttons["Redo"].isEnabled)
     }
 
 
