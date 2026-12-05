@@ -115,16 +115,17 @@ struct DocumentPlan: Sendable {
         try document(recording, title: title, contentType: format.registeredContentType)
     }
 
-    /// References the complete immutable recording without embedding its bytes or rewriting its sample envelope.
+    /// References the complete immutable recording under the title and media type it was staged with, without
+    /// embedding its bytes or rewriting its sample envelope.
     func document(recording: HealthKitRecordingFile) throws -> DocumentReference {
         guard recording.format == format, let size = Int32(exactly: recording.file.byteCount) else {
             throw HealthKitConversionError.ValueFailure.shapeInvalid
         }
         let attachment = Attachment(
-            contentType: format.registeredContentType?.asFHIRStringPrimitive(),
+            contentType: recording.contentType.asFHIRStringPrimitive(),
             hash: FHIRPrimitive(Base64Binary(with: recording.file.attachmentSHA1)),
             size: FHIRPrimitive(FHIRUnsignedInteger(size)),
-            title: title.asFHIRStringPrimitive(),
+            title: recording.title.asFHIRStringPrimitive(),
             url: FHIRPrimitive(FHIRURI(stringLiteral: recording.relativePath))
         )
         var document = skeleton
@@ -163,22 +164,23 @@ extension DocumentPlan {
         }
     }
 
-    /// The document carrying a clinical record's provider-issued FHIR resource: one JSON resource of an admitted
-    /// release, typed by that release's media type. Grove never converts or claims conformance over it.
-    func document(_ record: HKClinicalRecord) throws -> DocumentReference {
+    /// A clinical record's provider-issued FHIR resource and the media type of its release: one JSON resource of an
+    /// admitted release. Grove never converts or claims conformance over it.
+    func payload(_ record: HKClinicalRecord) throws(HealthKitConversionError) -> (data: Data, contentType: String) {
         guard let resource = record.fhirResource else {
-            throw HealthKitConversionError.clinicalRecord(.empty)
+            throw .clinicalRecord(.empty)
         }
         guard let release = Self.releaseCode(resource.fhirVersion.fhirRelease),
+              let contentType = HealthKitContract.clinicalFHIRContentTypeByRelease[release],
               HealthKitContract.admittedClinicalFHIRReleaseCodes.contains(release) else {
-            throw HealthKitConversionError.clinicalRecord(.unsupportedRelease)
+            throw .clinicalRecord(.unsupportedRelease)
         }
         do {
             try FHIRJSONResourcePayload.validate(resource.data)
         } catch {
-            throw HealthKitConversionError.clinicalRecord(.undecodable)
+            throw .clinicalRecord(.undecodable)
         }
-        return try document(resource.data, title: title, contentType: HealthKitContract.clinicalFHIRContentTypeByRelease[release])
+        return (resource.data, contentType)
     }
 
     /// The document carrying one file HealthKit stores with a clinical record of this plan's type, beside the record's
@@ -229,14 +231,26 @@ extension DocumentPlan {
         return document
     }
 
-    /// The document carrying a CDA document, under the title it states, else the plan's. Only an `HKDocumentQuery`
-    /// that asked for document data fills one in, so a sample from any other query is refused as empty.
-    func document(_ sample: HKCDADocumentSample) throws -> DocumentReference {
+    /// A CDA document's bytes and the title it states, else the plan's. Only an `HKDocumentQuery` that asked for
+    /// document data fills them in, so a sample from any other query is refused as empty.
+    func payload(_ sample: HKCDADocumentSample) throws(HealthKitConversionError) -> (data: Data, title: String) {
         guard let document = sample.document, let data = document.documentData, !data.isEmpty else {
-            throw HealthKitConversionError.clinicalRecord(.empty)
+            throw .clinicalRecord(.empty)
         }
         let stated = document.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return try self.document(data, title: stated.isEmpty ? title : stated, contentType: format.registeredContentType)
+        return (data, stated.isEmpty ? title : stated)
+    }
+
+    /// The document carrying a clinical record's provider-issued FHIR resource, typed by its release's media type.
+    func document(_ record: HKClinicalRecord) throws -> DocumentReference {
+        let payload = try payload(record)
+        return try document(payload.data, title: title, contentType: payload.contentType)
+    }
+
+    /// The document carrying a CDA document, under the title it states, else the plan's.
+    func document(_ sample: HKCDADocumentSample) throws -> DocumentReference {
+        let payload = try payload(sample)
+        return try document(payload.data, title: payload.title, contentType: format.registeredContentType)
     }
 }
 #endif

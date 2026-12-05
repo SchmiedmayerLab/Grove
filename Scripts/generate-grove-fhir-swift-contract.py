@@ -849,6 +849,61 @@ def load_concepts(path: Path) -> dict:
     return concepts
 
 
+SOURCE_DOCUMENT_TIME_CLASSES = {"HKClinicalRecord", "HKCDADocumentSample"}
+
+
+def source_document_time_lines(healthkit_catalog: dict) -> list[str]:
+    """The HealthKit source document time extension: its URL, basis system and one basis per document sample class."""
+    time = healthkit_catalog.get("sourceDocumentTimeExtension")
+    if not isinstance(time, dict):
+        raise ValueError("HealthKit adapter must state sourceDocumentTimeExtension")
+    bases = time.get("bases")
+    if (
+        time.get("r4Context") != "Provenance.entity"
+        or time.get("cardinality") != "0..1"
+        or time.get("members") != ["basis", "period"]
+        or not isinstance(time.get("url"), str)
+        or not isinstance(bases, list)
+        or {basis.get("sourceClass") for basis in bases if isinstance(basis, dict)} != SOURCE_DOCUMENT_TIME_CLASSES
+        or len(bases) != len(SOURCE_DOCUMENT_TIME_CLASSES)
+        or not all(isinstance(basis.get("code"), str) and isinstance(basis.get("meaning"), str) for basis in bases)
+    ):
+        raise ValueError(
+            "HealthKit source document time must be one optional basis-and-period extension on Provenance.entity "
+            "with one basis for each of HKClinicalRecord and HKCDADocumentSample"
+        )
+    lines = [
+        "/// The time a HealthKit clinical record or CDA document sample states for itself, carried on the source entity of",
+        "/// its conversion Provenance, generated from healthkit-adapter.json sourceDocumentTimeExtension. It is never the",
+        "/// time of the care the document describes.",
+        "public enum HealthKitSourceDocumentTime {",
+        f"    public static let extensionURL: FHIRPrimitive<FHIRURI> = {swift_string(time['url'])}",
+        "",
+        "    /// What a document sample's start and end dates mean.",
+        "    public enum Basis: String, CaseIterable, Sendable {",
+    ]
+    for basis in bases:
+        lines.append(f"        /// {basis['meaning']}")
+        lines.append(f"        case {swift_name(basis['code'])} = {swift_string(basis['code'])}")
+    lines.extend([
+        "",
+        "        /// The HealthKit class whose sample dates the basis describes.",
+        "        public var sourceClass: String {",
+        "            switch self {",
+    ])
+    for basis in bases:
+        lines.append(f"            case .{swift_name(basis['code'])}: {swift_string(basis['sourceClass'])}")
+    lines.extend([
+        "            }",
+        "        }",
+        "    }",
+        "}",
+        "",
+        "",
+    ])
+    return lines
+
+
 def generate(catalog_directory: Path) -> str:
     catalogs = load_catalogs(catalog_directory)
     package_graph = catalogs["package-graph.json"]
@@ -1442,6 +1497,7 @@ def generate(catalog_directory: Path) -> str:
         "",
         "",
     ])
+    lines.extend(source_document_time_lines(healthkit_catalog))
     lines.extend([
         "/// One closed direct `meta.profile` mode and the Grove identifier roles it requires.",
         "package struct DirectProfileClaim: Sendable {",
