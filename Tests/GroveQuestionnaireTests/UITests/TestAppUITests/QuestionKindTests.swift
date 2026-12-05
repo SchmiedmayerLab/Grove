@@ -80,6 +80,38 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
 
 
     @MainActor
+    func testUndoRightAfterErasingEverythingKeepsTheEditorOpen() {
+        launchAppAndStartExample("Annotate Image", in: .modelValues)
+
+        XCTAssert(questionnaire.question("t0").waitUntilAsked())
+        app.buttons["OpenImageAnnotationEditor"].tap()
+        let canvas = app.descendants(matching: .any)["ImageAnnotationCanvas"].firstMatch
+        XCTAssert(waitUntil(timeout: 5) { canvas.exists })
+        let strokeStart = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.4))
+        let strokeEnd = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.6))
+        strokeStart.press(forDuration: 0.1, thenDragTo: strokeEnd)
+        XCTAssert(waitUntil(timeout: 2) {
+            app.buttons["Done"].exists && app.buttons["Undo"].exists && app.buttons["Undo"].isEnabled
+        })
+        let undo = app.buttons["Undo"]
+        XCTAssert(undo.waitUntilSettled(timeout: 2))
+        let undoFrame = undo.frame
+
+        app.buttons["AnnotationEraser"].tap()
+        strokeStart.press(forDuration: 0.1, thenDragTo: strokeEnd)
+        XCTAssert(waitUntil(timeout: 2) { !app.buttons["Done"].exists })
+        XCTAssertEqual(undo.frame, undoFrame)
+        // The tap goes where Undo was while the drawing had its stroke, as soon as the drawing is empty.
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: undoFrame.midX, dy: undoFrame.midY))
+            .tap()
+        XCTAssert(waitUntil(timeout: 2) { app.buttons["Done"].exists })
+        XCTAssert(canvas.exists)
+        XCTAssert(app.buttons["Redo"].isEnabled)
+    }
+
+
+    @MainActor
     func testFileAttachments() {
         launchAppAndStartExample("File Attachment", in: .modelValues)
 
