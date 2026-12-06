@@ -221,11 +221,13 @@ extension GoldenCase {
             let record = try await ExporterGolden.clinicalRecord(uuid: 0xBA, version: .primaryDSTU2(), payload: #"{"resourceType":"Observation","id":"a1c-dstu2","status":"final"}"#)
             return try await ExporterGolden.output(of: [.sample(record)], deployment: false)
         },
-        // The deployment's clinical record with two files: the clinical-record document unchanged, and one attachment
-        // document per file in part order, each appending to it and stating its subject, date, author and study.
+        // The deployment's clinical record with two files: the clinical-record document referencing the staged resource,
+        // and one attachment document per file in part order, each appending to it and stating its subject, date, author
+        // and study.
         GoldenCase("exporter-deployment-clinical-record-attachments") {
             let record = try await ExporterGolden.clinicalRecord(uuid: 0xBC, version: .primaryR4(), payload: #"{"resourceType":"DiagnosticReport","id":"note-r4","status":"final"}"#)
-            return try await ExporterGolden.output(of: [.clinicalRecord(record, attachments: ExporterGolden.clinicalAttachments)], deployment: true)
+            let resource = try await HealthKitRecordingFile.clinicalRecordResource(record, relativePath: "documents/note-r4.json", maximumByteCount: 4_096)
+            return try await ExporterGolden.output(of: [.clinicalRecord(resource, attachments: ExporterGolden.clinicalAttachments)], deployment: true)
         }
     ]
     #endif
