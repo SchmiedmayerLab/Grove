@@ -93,19 +93,11 @@ struct AnnotateImageSheet: View {
         )
     }
 
+    /// Undo and Redo stay on the leading side. Close and Done share one trailing item,
+    /// so the drawing becoming empty does not move Undo or Redo.
     @ToolbarContentBuilder private var toolbarContent: some ToolbarContent {
-        if response.drawing.isEmpty {
-            ToolbarItem(placement: .cancellationAction) {
-                Button(action: dismiss.callAsFunction) {
-                    Label(LocalizedStringResource("Close", bundle: .module), systemImage: "xmark")
-                }
-            }
-        }
         if history.canUndo || history.canRedo {
-            if #available(iOS 26, macOS 26, *), response.drawing.isEmpty {
-                ToolbarSpacer(.fixed, placement: .cancellationAction)
-            }
-            ToolbarItemGroup(placement: .cancellationAction) {
+            ToolbarItemGroup(placement: .topBarLeading) {
                 Button(action: history.undo) {
                     Label(LocalizedStringResource("Undo", bundle: .module), systemImage: "arrow.uturn.backward")
                 }
@@ -116,18 +108,20 @@ struct AnnotateImageSheet: View {
                 .disabled(!history.canRedo)
             }
         }
-        if !response.drawing.isEmpty {
-            ToolbarItem(placement: .confirmationAction) {
-                if #available(iOS 26, macOS 26, *) {
-                    Button(role: .confirm, action: dismiss.callAsFunction) {
-                        Label(LocalizedStringResource("Done", bundle: .module), systemImage: "checkmark")
-                    }
-                } else {
-                    Button(action: dismiss.callAsFunction) {
-                        Label(LocalizedStringResource("Done", bundle: .module), systemImage: "checkmark")
-                    }
-                    .buttonStyleGlassProminent()
+        ToolbarItem(placement: .topBarTrailing) {
+            if response.drawing.isEmpty {
+                Button(action: dismiss.callAsFunction) {
+                    Label(LocalizedStringResource("Close", bundle: .module), systemImage: "xmark")
                 }
+            } else if #available(iOS 26, macOS 26, *) {
+                Button(role: .confirm, action: dismiss.callAsFunction) {
+                    Label(LocalizedStringResource("Done", bundle: .module), systemImage: "checkmark")
+                }
+            } else {
+                Button(action: dismiss.callAsFunction) {
+                    Label(LocalizedStringResource("Done", bundle: .module), systemImage: "checkmark")
+                }
+                .buttonStyleGlassProminent()
             }
         }
     }

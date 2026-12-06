@@ -59,6 +59,7 @@ extension ContentCorpusRecorder {
     /// The retraction of a deleted record of `type`: the targets its graph names, or why it names none. Routes are
     /// disclosed, so a route deletion names its targets too; a type without outputs has nothing to retract.
     static func retraction(of type: String, disclosure: ContentCorpusDisclosure?) async throws -> LosslessJSONValue {
+        try ContentCorpusSamples.requireAvailable(type)
         guard let sourceType = HealthKitSourceType(rawValue: type) else {
             throw ContentCorpusSamples.RebuildError.unknownType(type)
         }

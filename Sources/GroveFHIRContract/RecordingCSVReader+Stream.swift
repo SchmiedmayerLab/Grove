@@ -169,6 +169,9 @@ extension RecordingCSVReader.Stream {
         for (column, value) in zip(schema, row.fields) where !column.admits(value) {
             throw .invalidColumnValue(row: nextRow, column: column.name)
         }
+        if let group = schema.incompleteNullableGroup(row.fields) {
+            throw .incompleteNullableGroup(row: nextRow, group: group)
+        }
         nextRow += 1
     }
 }

@@ -24,6 +24,8 @@ public struct RecordingCSVWriter: ~Copyable {
         case text(String)
         case number(Double)
         case integer(Int)
+        /// An unsigned integer, such as a native batch identifier that can exceed `Int.max`.
+        case unsignedInteger(UInt64)
         /// Seconds since the Unix epoch, written in the registry's number form.
         case timestamp(Date)
         /// A column the source did not report. Written as an empty, unquoted field.
@@ -42,6 +44,8 @@ public struct RecordingCSVWriter: ~Copyable {
         case carriageReturn(column: String)
         /// A field violates its column's registered value type or absence rule.
         case invalidValue(column: String)
+        /// The fields of one nullable group, one optional source object, are neither all absent nor all present.
+        case incompleteNullableGroup(String)
         /// A field exceeds the most UTF-8 bytes a reader admits in one field.
         case fieldLimitExceeded
         /// A row exceeds the most bytes a reader admits in one encoded row.
@@ -142,6 +146,9 @@ public struct RecordingCSVWriter: ~Copyable {
                 throw .invalidValue(column: column.name)
             }
         }
+        if let group = schema.incompleteNullableGroup(fields.lazy.map(text)) {
+            throw .incompleteNullableGroup(group)
+        }
     }
 
     /// Appends one encoded row of `fields`, terminated by LF, to `bytes`.
@@ -194,6 +201,7 @@ public struct RecordingCSVWriter: ~Copyable {
         case .absent: ""
         case .text(let value): value
         case .integer(let value): String(value)
+        case .unsignedInteger(let value): String(value)
         // The one locale-independent shortest round-trip algorithm shared by every Swift producer.
         case .number(let value): String(groveFHIRPlainDecimal: value)
         case .timestamp(let date): String(groveFHIRPlainDecimal: date.timeIntervalSince1970)
