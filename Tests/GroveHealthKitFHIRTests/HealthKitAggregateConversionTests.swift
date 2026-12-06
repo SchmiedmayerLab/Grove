@@ -193,7 +193,7 @@ struct HealthKitFHIRAggregateConversionTests {
     @Test("Every registered type a bare sample cannot convert is refused for what its catalog row states")
     func unconvertibleRowsFailClosedWithTheirCatalogReason() throws {
         let notYetConvertible = Set<HealthKitSourceType>([
-            .audiogram, .biologicalSex, .bloodType, .dateOfBirth, .fitzpatrickSkinType, .wheelchairUse,
+            .biologicalSex, .bloodType, .dateOfBirth, .fitzpatrickSkinType, .wheelchairUse,
             .visionPrescription, .medicationDoseEvent, .userAnnotatedMedicationConcept
         ]).union(Platform27Fixtures.isAvailable ? [] : Platform27Fixtures.convertibleOnlyWhereAvailable)
         let recordingDocuments: Set<HealthKitSourceType> = [

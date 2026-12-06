@@ -26,6 +26,8 @@ struct ContractDraft {
     var quantity: QuantityContract?
     /// The components.
     var components: [ComponentContract]
+    /// The extension every component carries.
+    var componentExtension: ComponentExtensionContract?
     /// The CodeSystem of the coded results.
     var resultCodeSystem: String?
     /// The codes the contract admits without publishing them.
@@ -42,6 +44,7 @@ struct ContractDraft {
             requiredCodings: base.requiredCodings,
             quantity: quantity,
             components: components,
+            componentExtension: componentExtension,
             resultCodeSystem: resultCodeSystem,
             allowedValues: allowedValues,
             resultCodes: resultCodes,
@@ -58,6 +61,7 @@ struct ContractDraft {
         self.base = base
         code = base.code
         quantity = base.quantity
+        componentExtension = base.componentExtension
         components = base.components
         resultCodeSystem = base.resultCodeSystem
         allowedValues = base.allowedValues
@@ -118,6 +122,46 @@ struct HealthKitContentCompilerTests {
         try Self.expectRefused(.workout, "states no quantity component heart-rate-max") { $0.component("heart-rate-max") { _ in nil } }
         try Self.expectRefused(.stateOfMind, "states no coded component label") { $0.component("label") { _ in nil } }
         try Self.expectRefused(.appleWalkingSteadinessEvent, "states no coded component notification-occurrence") { $0.components = [] }
+    }
+
+    @Test("An audiogram contract without its component extension, or with a component that fixes no single ear and frequency, refuses the audiogram")
+    func audiogramMismatchesRefuseTheType() throws {
+        let ear = ExtensionValueContract(member: "ear", valueCode: "left")
+        let frequency = ExtensionValueContract(member: "frequency", valueQuantity: "250", system: "http://unitsofmeasure.org", code: "Hz")
+        try Self.expectRefused(.audiogram, "states no extension for its audiogram components") { $0.componentExtension = nil }
+        try Self.expectRefused(.audiogram, "states no audiogram sensitivity quantity") { $0.components = [] }
+        try Self.expectRefused(.audiogram, "states audiogram component left-250 at ear both") { draft in
+            draft.component("left-250") { $0.with(extensionValues: [frequency, ExtensionValueContract(member: "ear", valueCode: "both")]) }
+        }
+        try Self.expectRefused(.audiogram, "states audiogram component left-250 without one ear and positive frequency") { draft in
+            draft.component("left-250") { $0.with(extensionValues: [ear]) }
+        }
+        try Self.expectRefused(.audiogram, "fixes audiogram component left-250 member ear unexpectedly") { draft in
+            draft.component("left-250") { $0.with(extensionValues: [frequency, ear, ear]) }
+        }
+        try Self.expectRefused(.audiogram, "fixes audiogram component left-250 member masked unexpectedly") { draft in
+            draft.component("left-250") { $0.with(extensionValues: [frequency, ear, ExtensionValueContract(member: "masked", valueBoolean: false)]) }
+        }
+        try Self.expectRefused(.audiogram, "states audiogram ear left at 250 Hz twice") { draft in
+            draft.component("left-500") { $0.with(extensionValues: [frequency, ear]) }
+        }
+        try Self.expectRefused(.audiogram, "states audiogram component left-500 in another quantity") { draft in
+            draft.component("left-500") { $0.with(quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB[SPL]", unit: "dB")) }
+        }
+        try Self.expectRefused(.audiogram, "states audiogram frequencies in more than one unit") { draft in
+            let kilohertz = ExtensionValueContract(member: "frequency", valueQuantity: "0.5", system: "http://unitsofmeasure.org", code: "kHz")
+            draft.component("left-500") { $0.with(extensionValues: [kilohertz, ear]) }
+        }
+        try Self.expectRefused(.audiogram, "states audiogram frequencies in a unit other than UCUM Hz") { draft in
+            draft.components = draft.components.map { component in
+                component.with(extensionValues: component.extensionValues.map { fixed in
+                    guard case let .quantity(value, system, _) = fixed.value else {
+                        return fixed
+                    }
+                    return ExtensionValueContract(member: fixed.member, valueQuantity: "\(value)", system: system, code: "kHz")
+                })
+            }
+        }
     }
 
     @Test("A hand-written workout, State of Mind or notification-occurrence code the contract does not admit refuses its type")
@@ -292,6 +336,19 @@ extension HealthKitContentCompilerTests {
 
 
 extension ComponentContract {
+    /// The component fixing `extensionValues` instead of its own.
+    func with(extensionValues: [ExtensionValueContract]) -> ComponentContract {
+        ComponentContract(
+            id: id,
+            system: system,
+            code: code,
+            quantity: quantity,
+            resultCodeSystem: resultCodeSystem,
+            resultCodes: resultCodes,
+            extensionValues: extensionValues
+        )
+    }
+
     /// The component under `id`, coded `code`, read in `quantity`, publishing only the result codes `keep` keeps.
     func with(
         id: String? = nil,
@@ -305,7 +362,8 @@ extension ComponentContract {
             code: code ?? self.code,
             quantity: quantity ?? self.quantity,
             resultCodeSystem: resultCodeSystem,
-            resultCodes: resultCodes.filter(keep)
+            resultCodes: resultCodes.filter(keep),
+            extensionValues: extensionValues
         )
     }
 }

@@ -389,6 +389,49 @@ def coding_contract_expression(coding: dict) -> str:
     )
 
 
+def extension_value_expression(value: dict, label: str) -> str:
+    """One member a component fixes in its measurement's component extension, with exactly one value."""
+    member = value.get("member")
+    kinds = [key for key in ("valueCode", "valueBoolean", "valueQuantity") if key in value]
+    if not isinstance(member, str) or len(kinds) != 1 or set(value) != {"member", kinds[0]}:
+        raise ValueError(f"{label} must fix one member with exactly one value: {value!r}")
+    rendered = value[kinds[0]]
+    if kinds[0] == "valueCode":
+        if not isinstance(rendered, str):
+            raise ValueError(f"{label} member {member!r} fixes a code that is not a string")
+        return f"ExtensionValueContract(member: {swift_string(member)}, valueCode: {swift_string(rendered)})"
+    if kinds[0] == "valueBoolean":
+        if not isinstance(rendered, bool):
+            raise ValueError(f"{label} member {member!r} fixes a boolean that is not a boolean")
+        return f"ExtensionValueContract(member: {swift_string(member)}, valueBoolean: {str(rendered).lower()})"
+    number = rendered.get("value") if isinstance(rendered, dict) else None
+    if (
+        not isinstance(rendered, dict)
+        or set(rendered) != {"value", "system", "code"}
+        or isinstance(number, bool)
+        or not isinstance(number, (int, float))
+        or not isinstance(rendered["system"], str)
+        or not isinstance(rendered["code"], str)
+    ):
+        raise ValueError(f"{label} member {member!r} must fix a quantity's value, system and code: {rendered!r}")
+    return (
+        f"ExtensionValueContract(member: {swift_string(member)}, "
+        f"valueQuantity: {swift_string(json.dumps(number, allow_nan=False))}, "
+        f"system: {swift_string(rendered['system'])}, code: {swift_string(rendered['code'])})"
+    )
+
+
+def component_extension_expression(measurement: dict) -> str:
+    """The extension every component of the measurement carries, or `nil` when the catalog names none."""
+    extension = measurement.get("componentExtension")
+    if extension is None:
+        return "nil"
+    url = extension.get("url") if isinstance(extension, dict) else None
+    if not isinstance(url, str):
+        raise ValueError(f"measurement {measurement['id']!r} names a component extension without a url")
+    return f"ComponentExtensionContract(url: {swift_string(url)})"
+
+
 def measurement_lines(
     measurement: dict, access: str = "package", profile_expression: str | None = None
 ) -> list[str]:
@@ -427,6 +470,15 @@ def measurement_lines(
                 for result_code in component.get("resultCodes", [])
             )
             result_code_system = component_result_code_system(component)
+            extension_values = component.get("extensionValues", [])
+            if extension_values and measurement.get("componentExtension") is None:
+                raise ValueError(
+                    f"component {component['id']!r} of {measurement['id']!r} fixes extension values, "
+                    "but its measurement names no component extension"
+                )
+            rendered_extension_values = ", ".join(
+                extension_value_expression(value, f"component {component['id']!r}") for value in extension_values
+            )
             lines.append(
                 "            ComponentContract("
                 f"id: {swift_string(component['id'])}, "
@@ -435,11 +487,13 @@ def measurement_lines(
                 f"quantity: {rendered_quantity}, "
                 f"resultCodeSystem: "
                 f"{swift_string(result_code_system) if result_code_system else 'nil'}, "
-                f"resultCodes: [{rendered_result_codes}]),"
+                f"resultCodes: [{rendered_result_codes}], "
+                f"extensionValues: [{rendered_extension_values}]),"
             )
         lines.append("        ],")
     else:
         lines.append("        components: [],")
+    lines.append(f"        componentExtension: {component_extension_expression(measurement)},")
     result_code_system = measurement.get("resultCodeSystem")
     lines.append(
         f"        resultCodeSystem: {swift_string(result_code_system) if result_code_system else 'nil'},"
@@ -1032,6 +1086,53 @@ def generate(catalog_directory: Path) -> str:
         "    package let quantity: QuantityContract?",
         "    package let resultCodeSystem: String?",
         "    package let resultCodes: [ResultCodeContract]",
+        "    /// The members of the measurement's component extension that the component fixes.",
+        "    package let extensionValues: [ExtensionValueContract]",
+        "}",
+        "",
+        "",
+        "/// The extension every component of a measurement carries.",
+        "package struct ComponentExtensionContract: Hashable, Sendable {",
+        "    package let url: String",
+        "",
+        "    package init(url: String) {",
+        "        self.url = url",
+        "    }",
+        "}",
+        "",
+        "",
+        "/// One member of a component extension that the catalog fixes for one component.",
+        "package struct ExtensionValueContract: Hashable, Sendable {",
+        "    /// A fixed member value.",
+        "    package enum Value: Hashable, Sendable {",
+        "        case code(String)",
+        "        case boolean(Bool)",
+        "        case quantity(value: Decimal, system: String, code: String)",
+        "    }",
+        "",
+        "    package let member: String",
+        "    package let value: Value",
+        "",
+        "    package init(member: String, valueCode: String) {",
+        "        self.member = member",
+        "        value = .code(valueCode)",
+        "    }",
+        "",
+        "    package init(member: String, valueBoolean: Bool) {",
+        "        self.member = member",
+        "        value = .boolean(valueBoolean)",
+        "    }",
+        "",
+        "    package init(member: String, valueQuantity lexical: String, system: String, code: String) {",
+        "        guard let decimal = Decimal(",
+        "            string: lexical,",
+        "            locale: .posix",
+        "        ) else {",
+        "            preconditionFailure(\"Generated extension quantity is not a decimal: \\(lexical)\")",
+        "        }",
+        "        self.member = member",
+        "        value = .quantity(value: decimal, system: system, code: code)",
+        "    }",
         "}",
         "",
         "",
@@ -1064,6 +1165,8 @@ def generate(catalog_directory: Path) -> str:
         "    package let requiredCodings: [CodingContract]",
         "    package let quantity: QuantityContract?",
         "    package let components: [ComponentContract]",
+        "    /// The extension every component carries, if the catalog names one.",
+        "    package let componentExtension: ComponentExtensionContract?",
         "    package let resultCodeSystem: String?",
         "    package let allowedValues: [String]",
         "    package let resultCodes: [ResultCodeContract]",
