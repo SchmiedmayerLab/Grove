@@ -231,6 +231,21 @@ class DocumentationBuildTests(unittest.TestCase):
         self.assertEqual(result.stdout.split("Documentation warnings from this repository:\n")[1], "warning: broken catalog\n")
         self.assertEqual(len(calls), 1)
 
+    def test_unlocated_fragments_of_located_warnings_do_not_fail_docs(self):
+        message = "Parameter 'value' is missing documentation. Document 'value' parameter."
+        located = f"/derived/SourcePackages/checkouts/A/Sources/A/File.swift:1:2: warning: {message}"
+        for diagnostics in ([located, f"warning: {message}"], [f"warning: {message}", located]):
+            with self.subTest(diagnostics=diagnostics):
+                result, calls = self.run_build(DOCS_TEST_DIAGNOSTICS="\n".join(diagnostics))
+                self.assert_success(result)
+                self.assertEqual(len(calls), 3)
+                shutil.rmtree(self.derived_data, ignore_errors=True)
+
+        result, calls = self.run_build(DOCS_TEST_DIAGNOSTICS=f"{located}\nwarning: broken catalog")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout.split("Documentation warnings from this repository:\n")[1], "warning: broken catalog\n")
+        self.assertEqual(len(calls), 1)
+
     def test_archive_search_accepts_depth_three_and_rejects_depth_four(self):
         result, _ = self.run_build(DOCS_TEST_ARCHIVES=json.dumps({"Alpha": "one/two", "Beta": "one/two"}))
         self.assert_success(result)
