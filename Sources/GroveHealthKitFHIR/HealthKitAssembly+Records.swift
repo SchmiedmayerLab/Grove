@@ -149,11 +149,12 @@ extension HealthKitAssembly {
     }
 
     #if !os(watchOS)
-    /// Converts a clinical record and the files HealthKit stores with it: the record's clinical-record document, exactly as
-    /// it is without files, and one attachment document per file, in part order, each appending to it and stating its
-    /// subject, date, author and studies.
+    /// Converts a clinical record and the files HealthKit stores with it: the record's clinical-record document, which
+    /// references `recording`, the record's staged resource, exactly as the record's file recording does, and one
+    /// attachment document per file, in part order, each appending to it and stating its subject, date, author and
+    /// studies. Only a resource staged for export with its files is admitted.
     func convertClinicalRecord(
-        _ record: HKClinicalRecord,
+        _ recording: HealthKitRecordingFile,
         attachments: [HealthKitFHIRExporter.Record.ClinicalAttachment],
         plan: HealthKitContentPlan,
         request: Request
@@ -161,7 +162,10 @@ extension HealthKitAssembly {
         guard case .clinical(let documentPlan) = plan.route else {
             throw plan.refusal
         }
-        let clinical = try clinicalDocument(record, plan: plan, document: documentPlan)
+        guard let record = recording.sample as? HKClinicalRecord, recording.exportsWithAttachments else {
+            throw HealthKitConversionError.ValueFailure.shapeInvalid
+        }
+        let clinical = try documentPlan.document(recording: recording)
         var companions: [ExchangeOutputDraft] = []
         var withheldMetadata = false
         for (partIndex, attachment) in attachments.inPartOrder.enumerated() {

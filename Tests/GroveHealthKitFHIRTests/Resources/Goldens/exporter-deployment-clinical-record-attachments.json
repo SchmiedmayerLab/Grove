@@ -32,10 +32,10 @@
           {
             "attachment" : {
               "contentType" : "application/fhir+json; fhirVersion=4.0",
-              "data" : "eyJyZXNvdXJjZVR5cGUiOiJEaWFnbm9zdGljUmVwb3J0IiwiaWQiOiJub3RlLXI0Iiwic3RhdHVzIjoiZmluYWwifQ==",
               "hash" : "Y2+cakT0EWC9ZpeY0LqE3vfjjGw=",
               "size" : 67,
-              "title" : "Lab Result Record"
+              "title" : "Lab Result Record",
+              "url" : "documents/note-r4.json"
             },
             "format" : {
               "code" : "provider-issued-fhir-json",
@@ -842,11 +842,11 @@
                 }
               ]
             },
-            "value" : "v0:test:1:u0n34duG1dBMxmvhmyj1u9XQdyO69svBUa_4LXkX66E"
+            "value" : "v0:test:1:riCtbSMjPg733yqvnVHyMBuGg7ePUXYcrt9H2mtq4Ag"
           }
         }
       ],
-      "fullUrl" : "urn:uuid:fbe5972d-1bd8-514a-8359-25be2e4867d6",
+      "fullUrl" : "urn:uuid:b820437b-fe7b-55c4-9422-a8f5f1a38ee6",
       "resource" : {
         "activity" : {
           "coding" : [
@@ -964,7 +964,7 @@
                   }
                 ]
               },
-              "value" : "v0:test:1:u0n34duG1dBMxmvhmyj1u9XQdyO69svBUa_4LXkX66E"
+              "value" : "v0:test:1:riCtbSMjPg733yqvnVHyMBuGg7ePUXYcrt9H2mtq4Ag"
             }
           }
         ],
