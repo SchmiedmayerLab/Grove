@@ -133,6 +133,34 @@ struct HealthKitClinicalRecordingFileTests {
         #expect(try Self.bytes(staged.file) == Self.resource)
     }
 
+    @Test("A resource staged for export with its files is exported only as a clinical record with files")
+    func resourceExportsOnlyWithFiles() async throws {
+        let record = try Self.clinicalRecord()
+        let resource = try await HealthKitRecordingFile.clinicalRecordResource(record, relativePath: "a.json", maximumByteCount: 4_096)
+        #expect(try Self.bytes(resource.file) == Self.resource)
+        let fileRecording = try await HealthKitRecordingFile.clinicalRecord(record, relativePath: "a.json", maximumByteCount: 4_096) { 0 }
+        let cda = try await HealthKitRecordingFile.cdaDocument(try Self.cdaDocument(), relativePath: "a.xml", maximumByteCount: 1_000_000)
+        let exporter = try ExporterFixtures.exporter()
+        let records: [HealthKitFHIRExporter.Record] = [
+            .clinicalRecord(resource, attachments: []),
+            .fileRecording(resource),
+            .clinicalRecord(fileRecording, attachments: []),
+            .clinicalRecord(cda, attachments: [])
+        ]
+        var refused: [Bool] = []
+        for record in records {
+            let exports = try await ExporterFixtures.collect(exporter, [record])
+            #expect(exports.count == 1)
+            guard case .refused(let error)? = exports.first?.outcome else {
+                refused.append(false)
+                continue
+            }
+            #expect(error == .invalidValue(.labResultRecord, .shapeInvalid) || error == .invalidValue(.cda, .shapeInvalid))
+            refused.append(true)
+        }
+        #expect(refused == [false, true, true, true])
+    }
+
     @Test("A CDA document without a title is staged under the plan's title")
     func untitledDocument() async throws {
         let document = try Self.cdaDocument(title: "  ")

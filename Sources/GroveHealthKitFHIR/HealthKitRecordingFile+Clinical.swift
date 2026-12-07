@@ -22,7 +22,8 @@ extension HealthKitRecordingFile {
     /// source document time; no element of the document states them.
     ///
     /// The file recording carries only the resource, none of the files HealthKit stores with the record, so a record with
-    /// files is refused as ``RecordingError/clinicalRecordHasAttachments``: export it as
+    /// files is refused as ``RecordingError/clinicalRecordHasAttachments``: stage it with
+    /// ``clinicalRecordResource(_:relativePath:maximumByteCount:)`` and export it as
     /// ``HealthKitFHIRExporter/Record/clinicalRecord(_:attachments:)`` instead. A failure to list the record's files throws.
     ///
     /// - Parameters:
@@ -55,9 +56,30 @@ extension HealthKitRecordingFile {
         guard try await attachmentCount() == 0 else {
             throw RecordingError.clinicalRecordHasAttachments
         }
-        let payload = try document.payload(record)
-        let file = try RecordingFile.stage(data: payload.data, maximumByteCount: maximumByteCount)
-        return try Self(file: file, relativePath: relativePath, document: document, sample: record, contentType: payload.contentType)
+        return try resource(of: record, document: document, relativePath: relativePath, maximumByteCount: maximumByteCount)
+    }
+
+    /// Stages a clinical record's provider-issued FHIR resource, as ``clinicalRecord(_:from:relativePath:maximumByteCount:)``
+    /// does, for export with the files HealthKit stores with the record.
+    ///
+    /// Export it only as ``HealthKitFHIRExporter/Record/clinicalRecord(_:attachments:)``, with the record's files: its
+    /// clinical-record document references the file exactly as the record's file recording does, so the resource travels
+    /// with the same byte limit, whatever the record's files. Exported as a file recording, it is refused.
+    ///
+    /// - Parameters:
+    ///   - record: The clinical record.
+    ///   - relativePath: The relative path the attachment URL states.
+    ///   - maximumByteCount: The most bytes the resource may take, between 1 and `Int32.max`.
+    @concurrent
+    public static func clinicalRecordResource(_ record: HKClinicalRecord, relativePath: String, maximumByteCount: Int) async throws -> Self {
+        let document = try clinicalDocument(of: record, relativePath: relativePath)
+        return try resource(
+            of: record,
+            document: document,
+            relativePath: relativePath,
+            maximumByteCount: maximumByteCount,
+            exportsWithAttachments: true
+        )
     }
 
     /// Stages a CDA document's bytes unchanged, under the title the document states, else the plan's.
@@ -76,6 +98,26 @@ extension HealthKitRecordingFile {
         let payload = try document.payload(sample)
         let file = try RecordingFile.stage(data: payload.data, maximumByteCount: maximumByteCount)
         return try Self(file: file, relativePath: relativePath, document: document, sample: sample, title: payload.title)
+    }
+
+    /// `record`'s resource staged byte for byte under `document`'s release media type.
+    private static func resource(
+        of record: HKClinicalRecord,
+        document: DocumentPlan,
+        relativePath: String,
+        maximumByteCount: Int,
+        exportsWithAttachments: Bool = false
+    ) throws -> Self {
+        let payload = try document.payload(record)
+        let file = try RecordingFile.stage(data: payload.data, maximumByteCount: maximumByteCount)
+        return try Self(
+            file: file,
+            relativePath: relativePath,
+            document: document,
+            sample: record,
+            contentType: payload.contentType,
+            exportsWithAttachments: exportsWithAttachments
+        )
     }
 
     /// The clinical document plan of `sample`'s type, after checking the attachment path.

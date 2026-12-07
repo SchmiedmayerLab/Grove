@@ -28,8 +28,9 @@ public struct HealthKitRecordingFile: Sendable {
         case invalidRelativePath
         /// The sequence delivered another number of elements than the series sample states.
         case elementCountMismatch
-        /// HealthKit stores files with the clinical record, which a file recording cannot carry. Export the record as
-        /// ``HealthKitFHIRExporter/Record/clinicalRecord(_:attachments:)`` with its files instead.
+        /// HealthKit stores files with the clinical record, which a file recording cannot carry. Stage the record's
+        /// resource with ``HealthKitRecordingFile/clinicalRecordResource(_:relativePath:maximumByteCount:)`` and export it
+        /// as ``HealthKitFHIRExporter/Record/clinicalRecord(_:attachments:)`` with its files instead.
         case clinicalRecordHasAttachments
     }
 
@@ -44,6 +45,9 @@ public struct HealthKitRecordingFile: Sendable {
     /// The media type the attachment states.
     let contentType: String
     let sample: HKSample
+    /// Whether this is a clinical record's resource staged for export with the record's files, which only
+    /// ``HealthKitFHIRExporter/Record/clinicalRecord(_:attachments:)`` exports.
+    let exportsWithAttachments: Bool
 
     /// Writes a workout route's locations as a location track.
     ///
@@ -144,7 +148,8 @@ extension HealthKitRecordingFile {
         document: DocumentPlan,
         sample: HKSample,
         title: String? = nil,
-        contentType: String? = nil
+        contentType: String? = nil,
+        exportsWithAttachments: Bool = false
     ) throws {
         guard let contentType = contentType ?? document.format.registeredContentType else {
             throw HealthKitConversionError.ValueFailure.shapeInvalid
@@ -155,6 +160,7 @@ extension HealthKitRecordingFile {
         self.title = title ?? document.title
         self.contentType = contentType
         self.sample = sample
+        self.exportsWithAttachments = exportsWithAttachments
     }
 }
 
