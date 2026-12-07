@@ -31,14 +31,6 @@ struct HealthKitClinicalAttachmentTests {
     /// The provider-issued resource of ``setUp()``'s clinical record.
     private static let resource = #"{"resourceType":"DocumentReference","id":"note","status":"current"}"#
 
-    /// The deployment's exporter, which names a study, and its clinical record's resource staged for export with its files.
-    private static func setUp() async throws -> (HealthKitFHIRExporter, HealthKitRecordingFile) {
-        let exporter = try ExporterGolden.exporter(deployment: true)
-        let record = try await ExporterGolden.clinicalRecord(uuid: 0xC1, version: .primaryR4(), payload: resource)
-        let staged = try await HealthKitRecordingFile.clinicalRecordResource(record, relativePath: "documents/note.json", maximumByteCount: 4_096)
-        return (exporter, staged)
-    }
-
     /// The one record `exporter` delivers for `record`, which must not be refused.
     private static func export(_ record: HealthKitFHIRExporter.Record, with exporter: HealthKitFHIRExporter) async throws -> ExportedGraph {
         let exports = try await ExporterFixtures.collect(exporter, [record])
@@ -65,9 +57,7 @@ struct HealthKitClinicalAttachmentTests {
     @Test("A clinical record without files exports byte for byte as its file recording")
     func recordWithoutFilesIsUnchanged() async throws {
         let (exporter, staged) = try await Self.setUp()
-        let record = try #require(staged.sample as? HKClinicalRecord)
-        let fileRecording = try await HealthKitRecordingFile.clinicalRecord(record, relativePath: "documents/note.json", maximumByteCount: 4_096) { 0 }
-        let file = try await Self.export(.fileRecording(fileRecording), with: exporter)
+        let file = try await Self.export(.fileRecording(Self.fileRecording(of: staged)), with: exporter)
         let empty = try await Self.export(.clinicalRecord(staged, attachments: []), with: exporter)
         #expect(empty.record.json == file.record.json)
         #expect(Self.documents(of: empty).count == 1)
@@ -76,9 +66,7 @@ struct HealthKitClinicalAttachmentTests {
     @Test("Each file is an attachment document that appends to the clinical-record document, which references the resource")
     func attachmentsAppendToTheClinicalDocument() async throws {
         let (exporter, staged) = try await Self.setUp()
-        let record = try #require(staged.sample as? HKClinicalRecord)
-        let fileRecording = try await HealthKitRecordingFile.clinicalRecord(record, relativePath: "documents/note.json", maximumByteCount: 4_096) { 0 }
-        let file = try await Self.export(.fileRecording(fileRecording), with: exporter)
+        let file = try await Self.export(.fileRecording(Self.fileRecording(of: staged)), with: exporter)
         let graph = try await Self.export(.clinicalRecord(staged, attachments: ExporterGolden.clinicalAttachments), with: exporter)
 
         let documents = Self.documents(of: graph)
@@ -90,8 +78,7 @@ struct HealthKitClinicalAttachmentTests {
         #expect(clinical.document == file.document)
         #expect(clinical.document.relatesTo == nil)
         let content = try #require(clinical.document.content.first?.attachment)
-        #expect(content.data == nil)
-        #expect(content.url?.value?.url.absoluteString == "documents/note.json")
+        #expect(content.data == nil && content.url?.value?.url.absoluteString == "documents/note.json")
         #expect(content.size?.value?.integer == Int32(Self.resource.utf8.count))
         #expect(!String(decoding: graph.record.json, as: UTF8.self).contains(Data(Self.resource.utf8).base64EncodedString()))
         #expect(graph.provenance.target.map { $0.reference?.value?.string } == [clinical.url] + attachments.map(\.url))
@@ -306,6 +293,23 @@ struct HealthKitClinicalAttachmentTests {
         #expect(!fhir.admitsContentType("application/fhir+json"))
         #expect(!fhir.admitsContentType("application/fhir+json; fhirVersion=4"))
         #expect(RegisteredRecordingFormat.beatIntervalSeries.statedContentType(declared: "application/pdf") == "text/csv")
+    }
+}
+
+
+extension HealthKitClinicalAttachmentTests {
+    /// The deployment's exporter, which names a study, and its clinical record's resource staged for export with its files.
+    private static func setUp() async throws -> (HealthKitFHIRExporter, HealthKitRecordingFile) {
+        let exporter = try ExporterGolden.exporter(deployment: true)
+        let record = try await ExporterGolden.clinicalRecord(uuid: 0xC1, version: .primaryR4(), payload: resource)
+        let staged = try await HealthKitRecordingFile.clinicalRecordResource(record, relativePath: "documents/note.json", maximumByteCount: 4_096)
+        return (exporter, staged)
+    }
+
+    /// The file recording of the record whose resource `staged` holds, as a record without files stages it.
+    private static func fileRecording(of staged: HealthKitRecordingFile) async throws -> HealthKitRecordingFile {
+        let record = try #require(staged.sample as? HKClinicalRecord)
+        return try await HealthKitRecordingFile.clinicalRecord(record, relativePath: staged.relativePath, maximumByteCount: 4_096) { 0 }
     }
 }
 

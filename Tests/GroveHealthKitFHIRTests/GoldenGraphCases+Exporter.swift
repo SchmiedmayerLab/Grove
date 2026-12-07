@@ -226,7 +226,9 @@ extension GoldenCase {
         // and study.
         GoldenCase("exporter-deployment-clinical-record-attachments") {
             let record = try await ExporterGolden.clinicalRecord(uuid: 0xBC, version: .primaryR4(), payload: #"{"resourceType":"DiagnosticReport","id":"note-r4","status":"final"}"#)
-            let resource = try await HealthKitRecordingFile.clinicalRecordResource(record, relativePath: "documents/note-r4.json", maximumByteCount: 4_096)
+            let resource = try await HealthKitRecordingFile.clinicalRecordResource(
+                record, relativePath: "documents/note-r4.json", maximumByteCount: 4_096
+            )
             return try await ExporterGolden.output(of: [.clinicalRecord(resource, attachments: ExporterGolden.clinicalAttachments)], deployment: true)
         }
     ]
