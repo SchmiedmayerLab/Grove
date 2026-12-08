@@ -257,7 +257,7 @@ struct HealthKitRecordingDocumentTests {
     @Test("A CDA document is carried byte for byte under its own media type")
     func clinicalDocumentIsBytePreserved() async throws {
         let bytes = Data(Self.clinicalDocumentXML.utf8)
-        let sample = try HKCDADocumentSample(
+        let sample = try HKCDADocumentSample.validated(
             data: bytes,
             start: Self.seriesStart,
             end: Self.seriesStart.addingTimeInterval(1),

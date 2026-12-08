@@ -353,15 +353,19 @@ extension HealthKitFHIRExporter {
         case let .workoutRoute(route, _):
             return try assembly.convertWorkoutRoute(route, recording: plan.recordingPayload(), plan: content, request: request)
         case .fileRecording(let recording):
+            // A clinical record's resource staged for export with its files cannot leave without them.
+            guard !recording.exportsWithAttachments else {
+                throw HealthKitConversionError.ValueFailure.shapeInvalid
+            }
             return try assembly.documentGraph(
                 for: recording.sample,
                 plan: content,
-                document: content.recordingDocument().document(recording: recording),
+                document: content.fileDocument().document(recording: recording),
                 request: request
             )
         #if !os(watchOS)
-        case let .clinicalRecord(record, attachments):
-            return try assembly.convertClinicalRecord(record, attachments: attachments, plan: content, request: request)
+        case let .clinicalRecord(recording, attachments):
+            return try assembly.convertClinicalRecord(recording, attachments: attachments, plan: content, request: request)
         #endif
         }
     }

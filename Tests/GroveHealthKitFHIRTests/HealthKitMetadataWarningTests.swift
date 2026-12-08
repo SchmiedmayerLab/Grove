@@ -95,7 +95,7 @@ struct HealthKitMetadataWarningTests {
         let route = try StoredSampleFixtures.seriesSample(HKWorkoutRoute.self, sampleType: HKSeriesType.workoutRoute(), facts: Self.facts(0xF8, duration: 1, metadata: metadata))
         conversions.append(try #require(try AssemblyFixtures.conversions(.workoutRoute(route, locations: GoldenCase.routeLocations), inputs).first))
         #if !os(watchOS)
-        let document = try HKCDADocumentSample(
+        let document = try HKCDADocumentSample.validated(
             data: Data(GoldenCase.clinicalDocumentXML.utf8),
             start: GoldenFixtures.sampleStart,
             end: GoldenFixtures.sampleStart.addingTimeInterval(1),

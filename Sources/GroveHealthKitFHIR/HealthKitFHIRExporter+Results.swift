@@ -44,13 +44,16 @@ extension HealthKitFHIRExporter {
         /// A workout route with its locations, exported as a recording document only under
         /// ``Options/route`` `.authorized`.
         case workoutRoute(HKWorkoutRoute, locations: [CLLocation])
-        /// A complete file-backed route or beat series, preserving its sample metadata and device lineage.
+        /// A complete file-backed route, beat series, clinical record or CDA document, preserving its sample metadata and
+        /// device lineage.
         case fileRecording(HealthKitRecordingFile)
         #if !os(watchOS)
-        /// A clinical record with the files HealthKit stores with it, each exported as a HealthKit Clinical Record
-        /// Attachment beside the record's clinical-record document. ``sample(_:)`` passes a clinical record without
+        /// A clinical record with the files HealthKit stores with it: its provider-issued FHIR resource staged by
+        /// ``HealthKitRecordingFile/clinicalRecordResource(_:relativePath:maximumByteCount:)``, whose clinical-record
+        /// document references the file as a file recording's does, and each file exported as a HealthKit Clinical Record
+        /// Attachment beside that document. ``sample(_:)`` or ``fileRecording(_:)`` passes a clinical record without
         /// files; a record whose files cannot be read must not be exported without them.
-        case clinicalRecord(HKClinicalRecord, attachments: [ClinicalAttachment])
+        case clinicalRecord(HealthKitRecordingFile, attachments: [ClinicalAttachment])
         #endif
 
         /// A sample of ``unsavedSample(_:source:)``: one of the kinds of sample the exporter states an unsaved one's
@@ -97,7 +100,7 @@ extension HealthKitFHIRExporter {
             case .workoutRoute(let route, _): route
             case .fileRecording(let recording): recording.sample
             #if !os(watchOS)
-            case .clinicalRecord(let record, _): record
+            case .clinicalRecord(let recording, _): recording.sample
             #endif
             }
         }

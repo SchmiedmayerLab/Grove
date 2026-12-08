@@ -344,8 +344,7 @@
     "entries" : [
       {
         "extensions" : [
-          "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type",
-          "https://grovealliance.org/fhir/core/StructureDefinition/metadata"
+          "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type"
         ],
         "fullUrl" : "urn:uuid:522e0b85-6287-5760-9cdb-8cbe87ee4011",
         "identifiers" : [
@@ -380,7 +379,7 @@
         "extensions" : [
           "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-record-version"
         ],
-        "fullUrl" : "urn:uuid:86257a1f-533e-52eb-b78c-d2fdf20e2242",
+        "fullUrl" : "urn:uuid:b015dd8b-eca9-52cb-8a23-0ddefffcc403",
         "identifiers" : [
 
         ],
@@ -663,8 +662,7 @@
     "entries" : [
       {
         "extensions" : [
-          "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type",
-          "https://grovealliance.org/fhir/core/StructureDefinition/metadata"
+          "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type"
         ],
         "fullUrl" : "urn:uuid:8a294dd6-c351-54b4-87aa-81ea07206c74",
         "identifiers" : [
@@ -711,7 +709,7 @@
         "extensions" : [
           "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-record-version"
         ],
-        "fullUrl" : "urn:uuid:eba657a1-db4b-5bb1-a8bb-6f11c69bde41",
+        "fullUrl" : "urn:uuid:198bd204-09eb-5744-8e58-b9078b99b916",
         "identifiers" : [
 
         ],
@@ -726,8 +724,7 @@
     "entries" : [
       {
         "extensions" : [
-          "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type",
-          "https://grovealliance.org/fhir/core/StructureDefinition/metadata"
+          "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type"
         ],
         "fullUrl" : "urn:uuid:83ea8a42-ca57-5036-9396-5371a81d42f2",
         "identifiers" : [
@@ -774,7 +771,7 @@
         "extensions" : [
           "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-record-version"
         ],
-        "fullUrl" : "urn:uuid:b17ea72c-e8f3-5e7c-85e2-55fd481f8c25",
+        "fullUrl" : "urn:uuid:9a1132f9-1269-5b9c-b595-e4cd025914d8",
         "identifiers" : [
 
         ],
@@ -1003,8 +1000,7 @@
     "entries" : [
       {
         "extensions" : [
-          "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type",
-          "https://grovealliance.org/fhir/core/StructureDefinition/metadata"
+          "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type"
         ],
         "fullUrl" : "urn:uuid:bd399762-7aea-5d24-a2d7-9b7b62dbc6e1",
         "identifiers" : [
@@ -1109,7 +1105,7 @@
         "extensions" : [
           "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-record-version"
         ],
-        "fullUrl" : "urn:uuid:68621cfa-20f1-591a-b3cf-db7aaeb8cd20",
+        "fullUrl" : "urn:uuid:b820437b-fe7b-55c4-9422-a8f5f1a38ee6",
         "identifiers" : [
 
         ],

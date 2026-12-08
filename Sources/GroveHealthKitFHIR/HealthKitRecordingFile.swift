@@ -15,10 +15,10 @@ public import HealthKit
 
 
 /// A complete workout route or heartbeat series, written into a recording file without retaining its samples or its
-/// complete CSV in memory.
+/// complete CSV in memory, or a clinical record's FHIR resource or a CDA document's bytes, staged unchanged.
 ///
-/// Export one as ``HealthKitFHIRExporter/Record/fileRecording(_:)``. The file is a temporary snapshot; copy it into
-/// durable storage before acknowledging collection.
+/// Export one as ``HealthKitFHIRExporter/Record/fileRecording(_:)``: its document references the file instead of
+/// embedding the bytes. The file is a temporary snapshot; copy it into durable storage before acknowledging collection.
 @available(iOS 18, macOS 15, watchOS 11, *)
 public struct HealthKitRecordingFile: Sendable {
     /// Why a recording file could not be created.
@@ -28,6 +28,10 @@ public struct HealthKitRecordingFile: Sendable {
         case invalidRelativePath
         /// The sequence delivered another number of elements than the series sample states.
         case elementCountMismatch
+        /// HealthKit stores files with the clinical record, which a file recording cannot carry. Stage the record's
+        /// resource with ``HealthKitRecordingFile/clinicalRecordResource(_:relativePath:maximumByteCount:)`` and export it
+        /// as ``HealthKitFHIRExporter/Record/clinicalRecord(_:attachments:)`` with its files instead.
+        case clinicalRecordHasAttachments
     }
 
     /// The recording's bytes in the sample's registered format.
@@ -36,7 +40,14 @@ public struct HealthKitRecordingFile: Sendable {
     public let relativePath: String
     /// The registered format of the recording.
     public let format: RegisteredRecordingFormat
-    let sample: HKSeriesSample
+    /// The title the attachment states.
+    let title: String
+    /// The media type the attachment states.
+    let contentType: String
+    let sample: HKSample
+    /// Whether this is a clinical record's resource staged for export with the record's files, which only
+    /// ``HealthKitFHIRExporter/Record/clinicalRecord(_:attachments:)`` exports.
+    let exportsWithAttachments: Bool
 
     /// Writes a workout route's locations as a location track.
     ///
@@ -57,7 +68,7 @@ public struct HealthKitRecordingFile: Sendable {
     ) async throws -> Self {
         try await recording(
             of: route,
-            format: .locationTrackSamples,
+            type: .workoutRoute,
             elements: locations,
             relativePath: relativePath,
             maximumByteCount: maximumByteCount,
@@ -85,19 +96,19 @@ public struct HealthKitRecordingFile: Sendable {
         let start = series.startDate.timeIntervalSince1970
         return try await recording(
             of: series,
-            format: .beatIntervalSeries,
+            type: .heartbeatSeries,
             elements: beats,
             relativePath: relativePath,
             maximumByteCount: maximumByteCount
         ) { DocumentPlan.heartbeatFields($0, start: start) }
     }
 
-    // The sample, its format and path, the byte limit and the row mapping each vary by recording kind.
+    // The sample, its type and path, the byte limit and the row mapping each vary by recording kind.
     @concurrent
     // swiftlint:disable:next function_parameter_count
     private static func recording<Element>(
         of sample: HKSeriesSample,
-        format: RegisteredRecordingFormat,
+        type: HealthKitSourceType,
         elements: some AsyncSequence<Element, any Error> & Sendable,
         relativePath: String,
         maximumByteCount: Int,
@@ -109,7 +120,8 @@ public struct HealthKitRecordingFile: Sendable {
         guard sample.count >= 1 else {
             throw HealthKitConversionError.ValueFailure.emptyRecordingSeries
         }
-        var writer = try RecordingCSVFileWriter(format: format, maximumByteCount: maximumByteCount)
+        let document = try HealthKitContentPlan[type].recordingDocument()
+        var writer = try RecordingCSVFileWriter(format: document.format, maximumByteCount: maximumByteCount)
         var count = 0
         for try await element in elements {
             guard count < sample.count else {
@@ -121,8 +133,34 @@ public struct HealthKitRecordingFile: Sendable {
         guard count == sample.count else {
             throw RecordingError.elementCountMismatch
         }
-        let file = try writer.finish()
-        return Self(file: file, relativePath: relativePath, format: format, sample: sample)
+        return try Self(file: writer.finish(), relativePath: relativePath, document: document, sample: sample)
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension HealthKitRecordingFile {
+    /// The recording `file` of `sample` in `document`'s format, titled `title` or else as the document plan titles it,
+    /// with `contentType` or else the format's registered media type.
+    init(
+        file: RecordingFile,
+        relativePath: String,
+        document: DocumentPlan,
+        sample: HKSample,
+        title: String? = nil,
+        contentType: String? = nil,
+        exportsWithAttachments: Bool = false
+    ) throws {
+        guard let contentType = contentType ?? document.format.registeredContentType else {
+            throw HealthKitConversionError.ValueFailure.shapeInvalid
+        }
+        self.file = file
+        self.relativePath = relativePath
+        self.format = document.format
+        self.title = title ?? document.title
+        self.contentType = contentType
+        self.sample = sample
+        self.exportsWithAttachments = exportsWithAttachments
     }
 }
 

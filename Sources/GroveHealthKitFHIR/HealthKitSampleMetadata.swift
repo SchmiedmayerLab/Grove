@@ -324,11 +324,12 @@ extension HealthKitSampleMetadata {
     /// representation, or the typed metadata extension on its source output.
     /// A blood-pressure member's zone or manual entry that the record takes, because the correlation states none,
     /// is carried as the record's own would be. A device key in `omittedDeviceKeys`, whose fact the device policy
-    /// omits, is never withheld.
+    /// omits, is never withheld. A key in `sourceKeys` is carried by the conversion Provenance's source entity.
     func withheldKeys(
         in outputs: [ExchangeOutputDraft],
         device: RecordingDevice?,
         omittedDeviceKeys: Set<String> = [],
+        sourceKeys: Set<String> = [],
         preservedSampleKeys: Set<String> = [],
         excludedSampleKeys: Set<String> = []
     ) -> [String] {
@@ -336,7 +337,7 @@ extension HealthKitSampleMetadata {
             return []
         }
         let carried = recordValues.filter { key, value in
-            carries(key, value: value, in: outputs, device: device)
+            sourceKeys.contains(key) || carries(key, value: value, in: outputs, device: device)
         }
         // A blood-pressure member's zone and manual entry count only toward the record's, as the rules above define,
         // so neither is withheld from the member (healthkit mapping.md, Blood-pressure correlation objects).
@@ -357,14 +358,16 @@ extension HealthKitSampleMetadata {
 
     /// Source-sample values without a faithful representation in the mapped content or supporting graph.
     /// Conflicting device metadata remains here; a preferred HKDevice value cannot represent a different source value.
-    /// A device key in `omittedDeviceKeys`, whose fact the device policy omits, is not among them.
+    /// A device key in `omittedDeviceKeys`, whose fact the device policy omits, is not among them, and neither is a key in
+    /// `sourceKeys`, which the conversion Provenance's source entity carries.
     func unmappedValues(
         in outputs: [ExchangeOutputDraft],
         device: RecordingDevice?,
-        omittedDeviceKeys: Set<String> = []
+        omittedDeviceKeys: Set<String> = [],
+        sourceKeys: Set<String> = []
     ) -> [String: Any] {
         values.filter { key, value in
-            guard !omittedDeviceKeys.contains(key) else {
+            guard !omittedDeviceKeys.contains(key), !sourceKeys.contains(key) else {
                 return false
             }
             // The writer-record identity, its version and the readable sync identifier alone represent the sync pair.
