@@ -430,7 +430,7 @@ extension HealthKitFHIRExporter.Record {
         guard case .electrocardiogram(_, _, let symptoms) = self else {
             return []
         }
-        return symptoms
+        return symptoms.samples
     }
 
     /// What the recording document of a heartbeat series or a workout route carries under `content`, the plan of the
