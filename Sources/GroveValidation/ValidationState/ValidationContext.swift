@@ -24,7 +24,10 @@ public struct ValidationContext: Sendable {
 
     /// Indicates if all input is currently considered valid.
     ///
-    /// Please refer to the documentation of ``ValidationEngine/inputValid``.
+    /// Each view's input, as captured in this context, is checked against its validation rules
+    /// (see ``CapturedValidationState/inputValid``).
+    /// The result therefore always matches the captured input, also while a debounced validation is still pending,
+    /// and code that reacts to changes of the context, e.g. via `onChange(of:)`, sees the validity of the new input.
     @MainActor
     public var allInputValid: Bool {
         entries.allSatisfy { $0.inputValid }

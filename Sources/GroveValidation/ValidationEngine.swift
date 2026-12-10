@@ -163,6 +163,19 @@ public final class ValidationEngine: Identifiable {
         self.computedInputValid = validationResults.isEmpty
     }
 
+    /// Determines whether an input passes all ``validationRules``.
+    ///
+    /// Unlike ``inputValid``, which reports the last validation the engine ran, this checks `input` right away.
+    /// A validation of the input that is still pending (debounced) therefore doesn't matter.
+    /// Empty input on an engine that never ran counts as no input, as for ``inputValid``
+    /// (see ``ValidationEngine/Configuration-swift.struct/considerNoInputAsValid``).
+    func isValid(_ input: String) -> Bool {
+        if input.isEmpty && computedInputValid == nil {
+            return inputValid
+        }
+        return validationRules.allSatisfy { $0.validate(input) == nil }
+    }
+
     /// Runs all validations for a given input on text field submission or value change.
     ///
     /// The input is considered valid if all ``ValidationRule``s succeed or the input is empty. This is particularly
