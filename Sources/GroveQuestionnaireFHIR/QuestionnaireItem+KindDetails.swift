@@ -27,6 +27,8 @@ extension ModelsR4.QuestionnaireItem {
             extensions += config.fhirExtensions()
         case .numeric(let config):
             extensions += config.fhirExtensions(forTaskWithId: task.id, using: context)
+        case .dateTime(let config):
+            extensions += try config.boundExtensions(forTaskWithId: task.id)
         case .choice(let config):
             try applyChoiceDetails(config, of: task, extensions: &extensions)
         case .fileAttachment(let config):
@@ -42,7 +44,7 @@ extension ModelsR4.QuestionnaireItem {
             if let questionKind = questionKind as? any QuestionKindDefinitionWithFHIREncodingSupport.Type {
                 extensions += try questionKind.fhirItemExtensions(for: task)
             }
-        case .instructional, .boolean, .dateTime:
+        case .instructional, .boolean:
             break
         }
     }
@@ -211,6 +213,27 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.NumericTaskConfig {
             ))
         }
         return extensions
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig {
+    /// The `minValue` and `maxValue` a date question exports, typed like its answers.
+    fileprivate func boundExtensions(forTaskWithId taskId: GroveQuestionnaire.Questionnaire.Task.ID) throws -> [Extension] {
+        let bounds = [
+            (url: "http://hl7.org/fhir/StructureDefinition/minValue", value: minValue),
+            (url: "http://hl7.org/fhir/StructureDefinition/maxValue", value: maxValue)
+        ]
+        return try bounds.compactMap { bound in
+            guard let components = bound.value else {
+                return nil
+            }
+            guard let value = style.fhirValue(of: components) else {
+                throw ExportError("Date bound on '\(taskId)' is missing a year")
+            }
+            return Extension(url: FHIRPrimitive(FHIRURI(stringLiteral: bound.url)), value: value.extensionValue)
+        }
     }
 }
 
