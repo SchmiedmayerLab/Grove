@@ -40,6 +40,11 @@ extension QuestionnaireResponses.Response {
         switch task.kind.variant {
         case let .custom(questionKind, config: _):
             if let questionKind = questionKind as? any QuestionKindDefinitionWithFHIREncodingSupport.Type {
+                // An unanswered question has no item, as for the built-in kinds below: an item without answers
+                // is invalid, and one for a disabled question fails the pair's validation.
+                if case .none = self.value, nestedResponses.isEmpty {
+                    return nil
+                }
                 // Swallowing an encoding error here would emit a contentless item for an
                 // answered question — silent data loss. Let the conversion fail instead.
                 responseItem.answer = try questionKind.toFHIR(self, for: task)

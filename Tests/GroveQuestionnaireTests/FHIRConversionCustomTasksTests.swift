@@ -357,6 +357,21 @@ struct FHIRConversionCustomTasksTests {
         #expect(quantity.value?.value?.decimal == 73)
     }
 
+    /// An unanswered custom question has no response item, as an unanswered built-in question has none.
+    @Test
+    func unansweredCustomTaskHasNoResponseItem() throws {
+        let responses = QuestionnaireResponses(questionnaire: questionnaire(asking: FeetAndInchesQuestionKind.self))
+        let response = try ResourceBuilder().response(
+            from: responses,
+            status: .inProgress,
+            renderedIn: questionnaireResponseTestLocale,
+            authored: questionnaireResponseTestAuthoredAt,
+            authoredTimeZone: questionnaireResponseTestTimeZone
+        )
+        let items = (response.item ?? []).flatMap { [$0] + ($0.item ?? []) }
+        #expect(!items.contains { $0.linkId.value?.string == "height" })
+    }
+
     /// Grove can't tell how a custom question's initial value fits the item type the kind states.
     @Test(arguments: [QuestionnaireResponses.Response.Value.number(73), .string("")])
     func customTaskWithInitialValueFailsToExport(_ initialValue: QuestionnaireResponses.Response.Value) {
