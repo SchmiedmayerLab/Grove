@@ -11,7 +11,9 @@ import SwiftUI
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 struct DatePickerRow: View {
+    /// The participant's calendar, which the picker and the answer pill show dates in.
     @Environment(\.calendar) private var cal
+    @Environment(\.timeZone) private var timeZone
     let label: String
     let config: Questionnaire.Task.Kind.DateTimeConfig
     @Binding var response: DateComponents?
@@ -19,21 +21,16 @@ struct DatePickerRow: View {
 
     var body: some View {
         let binding = Binding<Date> {
-            if let response {
-                // should ideally never fail
-                cal.date(from: response) ?? .now
-            } else {
-                .now
-            }
+            responseDate ?? .now
         } set: { newValue in
-            response = cal.dateComponents(config.style.components, from: newValue)
+            response = config.style.answer(for: newValue, in: timeZone)
         }
         // A pill of our own rather than the compact picker, which reads out today while the page still counts
         // the question as unanswered. Opening it is the first answer: today, or now, until changed.
         LabeledContent {
             Button {
                 if response == nil {
-                    response = cal.dateComponents(config.style.components, from: .now)
+                    response = config.style.answer(for: .now, in: timeZone)
                 }
                 isPicking = true
             } label: {
@@ -60,9 +57,14 @@ struct DatePickerRow: View {
         .accessibilityValue(pillText)
     }
 
+    /// The instant the answer names. Answers are Gregorian whichever calendar the participant reads dates in.
+    private var responseDate: Date? {
+        response.flatMap { Calendar.dateAnswers(in: timeZone).date(from: $0) }
+    }
+
     /// The placeholder until there is an answer, then the answer.
     private var pillText: Text {
-        if let response, let date = cal.date(from: response) {
+        if let date = responseDate {
             Text(date, format: format)
         } else {
             Text(placeholder)
@@ -94,12 +96,16 @@ struct DatePickerRow: View {
         }
     }
     
+    /// Reads the answer in the participant's calendar and zone, as the picker shows it.
     private var format: Date.FormatStyle {
-        switch config.style {
+        var format: Date.FormatStyle = switch config.style {
         case .dateOnly: .dateTime.year().month().day()
         case .timeOnly: .dateTime.hour().minute()
         case .dateAndTime: .dateTime.year().month().day().hour().minute()
         }
+        format.calendar = cal
+        format.timeZone = timeZone
+        return format
     }
 
     private var components: DatePickerComponents {
@@ -125,21 +131,6 @@ struct DatePickerRow: View {
             #endif
         } else {
             picker.datePickerStyle(.graphical)
-        }
-    }
-}
-
-
-@available(iOS 18, macOS 15, watchOS 11, *)
-extension Questionnaire.Task.Kind.DateTimeConfig.Style {
-    var components: Set<Calendar.Component> {
-        switch self {
-        case .dateOnly:
-            [.year, .month, .day]
-        case .timeOnly:
-            [.hour, .minute, .second]
-        case .dateAndTime:
-            [.year, .month, .day, .hour, .minute, .second]
         }
     }
 }

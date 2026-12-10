@@ -177,6 +177,8 @@ extension QuestionnaireResponses.Response {
     }
 
     /// The FHIR answer value for a date answer, typed to match the item's date/time style.
+    ///
+    /// The answer's components are Gregorian, as FHIR's are, so they are written as they stand.
     private func dateAnswerValue(
         _ response: DateComponents,
         for task: GroveQuestionnaire.Questionnaire.Task
@@ -206,7 +208,8 @@ extension QuestionnaireResponses.Response {
             }
             // Without a zone, FHIRModels serializes a DateTime as date-only,
             // silently dropping the collected time of day; R4 also requires an
-            // offset whenever a time is present.
+            // offset whenever a time is present. An answer states the offset it
+            // was given in; one without names the device's wall clock.
             return .dateTime(FHIRPrimitive(DateTime(
                 date: FHIRDate(
                     year: year,
@@ -218,7 +221,7 @@ extension QuestionnaireResponses.Response {
                     minute: response.minute.map(numericCast) ?? 0,
                     second: response.second.map { Decimal($0) } ?? 0
                 ),
-                timezone: .current
+                timezone: response.timeZone ?? .current
             )))
         }
     }
