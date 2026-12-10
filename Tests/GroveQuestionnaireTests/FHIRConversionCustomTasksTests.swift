@@ -14,6 +14,121 @@ import ModelsR4
 import Testing
 
 
+// MARK: Exporting Custom Tasks
+
+
+/// A height question, written into FHIR as a plain `quantity` item that a custom item control marks as this kind.
+private struct FeetAndInchesQuestionKind: QuestionKindDefinitionWithFHIRSupport {
+    static let itemControlSystem = "https://example.org/fhir/CodeSystem/item-control"
+    static let itemControlCode = "feet-and-inches"
+
+    static func validate(
+        response: QuestionnaireResponses.Response,
+        for config: EmptyQuestionKindConfig
+    ) -> QuestionnaireResponses.ResponseValidationResult {
+        .ok
+    }
+
+    static func parse(_ item: QuestionnaireItem) throws(GroveQuestionnaire.Questionnaire.ConversionError) -> EmptyQuestionKindConfig? {
+        let codings = item.extensions(for: "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl")
+            .flatMap { $0.value?.codeableConceptValue?.coding ?? [] }
+        let isFeetAndInches = codings.contains {
+            $0.system?.value?.url.absoluteString == itemControlSystem && $0.code?.value?.string == itemControlCode
+        }
+        return isFeetAndInches ? .init() : nil
+    }
+
+    static func fhirItemType(for task: GroveQuestionnaire.Questionnaire.Task) throws -> QuestionnaireItemType {
+        .quantity
+    }
+
+    static func fhirItemExtensions(for task: GroveQuestionnaire.Questionnaire.Task) throws -> [Extension] {
+        [
+            Extension(
+                url: "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl",
+                value: .codeableConcept(CodeableConcept(coding: [
+                    Coding(code: itemControlCode.asFHIRStringPrimitive(), system: itemControlSystem.asFHIRURIPrimitive())
+                ]))
+            ),
+            Extension(
+                url: "http://hl7.org/fhir/StructureDefinition/questionnaire-unit",
+                value: .coding(Coding(
+                    code: "[in_i]".asFHIRStringPrimitive(),
+                    display: "in".asFHIRStringPrimitive(),
+                    system: "http://unitsofmeasure.org".asFHIRURIPrimitive()
+                ))
+            )
+        ]
+    }
+
+    static func toFHIR(
+        _ response: QuestionnaireResponses.Response,
+        for task: GroveQuestionnaire.Questionnaire.Task
+    ) throws -> [QuestionnaireResponseItemAnswer] {
+        guard case .number(let inches) = response.value else {
+            return []
+        }
+        return [
+            .init(value: .quantity(Quantity(
+                code: "[in_i]".asFHIRStringPrimitive(),
+                system: "http://unitsofmeasure.org".asFHIRURIPrimitive(),
+                unit: "in".asFHIRStringPrimitive(),
+                value: FHIRPrimitive(FHIRDecimal(Decimal(inches)))
+            )))
+        ]
+    }
+}
+
+/// A kind that writes its responses into FHIR, but not its questions.
+private struct AnswerOnlyQuestionKind: QuestionKindDefinitionWithFHIREncodingSupport {
+    static func validate(
+        response: QuestionnaireResponses.Response,
+        for config: EmptyQuestionKindConfig
+    ) -> QuestionnaireResponses.ResponseValidationResult {
+        .ok
+    }
+
+    static func toFHIR(
+        _ response: QuestionnaireResponses.Response,
+        for task: GroveQuestionnaire.Questionnaire.Task
+    ) throws -> [QuestionnaireResponseItemAnswer] {
+        []
+    }
+}
+
+private func questionnaire<Kind: QuestionKindDefinition>(
+    asking kind: Kind.Type
+) -> GroveQuestionnaire.Questionnaire where Kind.Config == EmptyQuestionKindConfig {
+    GroveQuestionnaire.Questionnaire(
+        url: URL(string: "https://example.org/fhir/Questionnaire/height")!,
+        version: "1.0.0",
+        language: "en-US",
+        title: "Height"
+    ) {
+        GroveQuestionnaire.Questionnaire.Section(
+            id: "entry",
+            tasks: [.init(id: "height", title: "Height", kind: .custom(kind, config: .init()))]
+        )
+    }
+}
+
+private func item(_ linkId: String, in items: [QuestionnaireItem]) -> QuestionnaireItem? {
+    for candidate in items {
+        if candidate.linkId.value?.string == linkId {
+            return candidate
+        }
+        if let nested = item(linkId, in: candidate.item ?? []) {
+            return nested
+        }
+    }
+    return nil
+}
+
+private func task(_ id: String, in questionnaire: GroveQuestionnaire.Questionnaire) -> GroveQuestionnaire.Questionnaire.Task? {
+    questionnaire.sections.flatMap(\.tasks).first { $0.id == id }
+}
+
+
 @Suite
 struct FHIRConversionCustomTasksTests {
     @Test
@@ -179,5 +294,73 @@ struct FHIRConversionCustomTasksTests {
             questionKind: RankChoicesTask.self,
             config: RankChoicesTask.Config(options: ["Strawberry", "Mango", "Chocolate"])
         ))
+    }
+
+
+    @Test
+    func customTaskExportsAsItemOfItsType() throws {
+        let exported = try ModelsR4.Questionnaire(questionnaire(asking: FeetAndInchesQuestionKind.self))
+        let heightItem = try #require(item("height", in: exported.item ?? []))
+        #expect(heightItem.type.value == .quantity)
+        #expect(heightItem.text?.value?.string == "Height")
+        let itemControl = heightItem.extensions(for: "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl").first
+        #expect(itemControl?.value?.codeableConceptValue?.coding?.first?.code?.value?.string == "feet-and-inches")
+        // FHIR defaults `required` to false, so the export must state it for a mandatory question
+        #expect(heightItem.required?.value?.bool == true)
+    }
+
+    @Test
+    func exportedCustomTaskImportsAsItsKind() throws {
+        let exported = try ModelsR4.Questionnaire(questionnaire(asking: FeetAndInchesQuestionKind.self))
+        let reimported = try GroveQuestionnaire.Questionnaire(
+            exported,
+            clock: questionnaireResponseTestClock,
+            using: .init(extraQuestionKinds: [FeetAndInchesQuestionKind.self])
+        )
+        let heightTask = try #require(task("height", in: reimported))
+        #expect(heightTask.kind == .custom(FeetAndInchesQuestionKind.self, config: .init()))
+    }
+
+    /// A consumer that doesn't know the kind asks a plain quantity question instead, in the unit the item states.
+    @Test
+    func exportedCustomTaskImportsAsPlainQuestionWithoutItsKind() throws {
+        let exported = try ModelsR4.Questionnaire(questionnaire(asking: FeetAndInchesQuestionKind.self))
+        let reimported = try GroveQuestionnaire.Questionnaire(exported, clock: questionnaireResponseTestClock)
+        let heightTask = try #require(task("height", in: reimported))
+        guard case .numeric(let config) = heightTask.kind.variant else {
+            Issue.record("Expected a numeric task, got \(heightTask.kind.variant)")
+            return
+        }
+        #expect(config.valueKind == .quantity)
+        #expect(config.unitCode == "[in_i]")
+    }
+
+    @Test
+    func customTaskResponseBuildsPair() throws {
+        let responses = QuestionnaireResponses(questionnaire: questionnaire(asking: FeetAndInchesQuestionKind.self))
+        responses.responses["height"] = .init(value: .number(73))
+        let pair = try ResourceBuilder().pair(
+            from: responses,
+            renderedIn: questionnaireResponseTestLocale,
+            authored: questionnaireResponseTestAuthoredAt,
+            authoredTimeZone: questionnaireResponseTestTimeZone
+        )
+        let heightItem = try #require(item("height", in: pair.questionnaire.item ?? []))
+        #expect(heightItem.type.value == .quantity)
+        let answer = try #require(pair.response.item?.flatMap { [$0] + ($0.item ?? []) }.first { $0.linkId.value?.string == "height" }?.answer?.first)
+        guard case .quantity(let quantity) = answer.value else {
+            Issue.record("Expected a quantity answer, got \(String(describing: answer.value))")
+            return
+        }
+        #expect(quantity.code?.value?.string == "[in_i]")
+        #expect(quantity.value?.value?.decimal == 73)
+    }
+
+    /// A kind that doesn't say how its questions are written into FHIR still can't be exported, as before.
+    @Test
+    func customTaskWithoutItemTypeFailsToExport() {
+        #expect(throws: ExportError.self) {
+            try ModelsR4.Questionnaire(questionnaire(asking: AnswerOnlyQuestionKind.self))
+        }
     }
 }

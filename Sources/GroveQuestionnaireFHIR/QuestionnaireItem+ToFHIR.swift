@@ -173,8 +173,11 @@ extension ModelsR4.QuestionnaireItem {
             return config.hasFreeTextOtherOption ? .openChoice : .choice
         case .fileAttachment:
             return .attachment
-        case .custom:
-            throw ExportError("Custom question kind on '\(task.id)' has no FHIR export")
+        case .custom(let questionKind, config: _):
+            guard let questionKind = questionKind as? any QuestionKindDefinitionWithFHIREncodingSupport.Type else {
+                throw ExportError("Custom question kind on '\(task.id)' has no FHIR export")
+            }
+            return try questionKind.fhirItemType(for: task)
         }
     }
 
