@@ -200,7 +200,8 @@ extension QuestionnaireResponses {
             }
             return .ok
         case .dateTime(let config):
-            let cal = Calendar.current
+            // Answers and bounds are Gregorian; the device's calendar only shows them.
+            let cal = Calendar.dateAnswers(in: .current)
             guard let response = responses[task.id].value.dateValue else {
                 return .ok
             }

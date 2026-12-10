@@ -456,7 +456,7 @@ extension ModelsR4.QuestionnaireItem {
             enabledCondition: condition,
             isReadOnly: self.readOnly?.value?.bool ?? false,
             isHidden: self.hidden || hiddenByUsageMode(),
-            initialValue: try initialResponseValue(for: kind),
+            initialValue: try initialResponseValue(for: kind, in: context.clock.timeZone),
             initialExpression: try sdcExpression(SDCExpressionURLs.initial),
             calculatedExpression: try sdcExpression(SDCExpressionURLs.calculated),
             variables: try sdcVariables(),
@@ -971,9 +971,10 @@ extension ModelsR4.QuestionnaireItem {
     }
 
     /// The task's pre-populated starting value: `answerOption.initialSelected` for
-    /// choice items, `item.initial` for everything else.
+    /// choice items, `item.initial` for everything else. A date and time reads in `timeZone`, the participant's.
     private func initialResponseValue(
-        for kind: GroveQuestionnaire.Questionnaire.Task.Kind
+        for kind: GroveQuestionnaire.Questionnaire.Task.Kind,
+        in timeZone: TimeZone
     ) throws(ConversionError) -> QuestionnaireResponses.Response.Value? {
         if case .choice(let config) = kind.variant {
             return try initialChoiceResponseValue(for: config)
@@ -985,7 +986,7 @@ extension ModelsR4.QuestionnaireItem {
         case .boolean, .integer, .decimal, .quantity, .string, .uri:
             return initial.scalarResponseValue
         case .date, .dateTime, .time:
-            return initial.dateResponseValue
+            return initial.dateResponseValue(in: timeZone)
         case .coding:
             // Handled in the choice branch above; a coding initial on a non-choice item is invalid.
             throw .other("initial coding on a non-choice item")
@@ -1142,7 +1143,9 @@ extension ModelsR4.QuestionnaireItemInitial.ValueX {
     }
 
     /// The response value of a `date`, `dateTime` or `time` `initial[x]`; `nil` for the other kinds.
-    fileprivate var dateResponseValue: QuestionnaireResponses.Response.Value? {
+    ///
+    /// A date and time names an instant through its offset; the answer reads that instant in `timeZone`.
+    fileprivate func dateResponseValue(in timeZone: TimeZone) -> QuestionnaireResponses.Response.Value? {
         switch self {
         case .date(let value):
             guard let date = value.value else {
@@ -1152,6 +1155,9 @@ extension ModelsR4.QuestionnaireItemInitial.ValueX {
         case .dateTime(let value):
             guard let dateTime = value.value else {
                 return nil
+            }
+            if dateTime.time != nil, dateTime.timeZone != nil, let instant = try? dateTime.asNSDate() {
+                return .date(GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style.dateAndTime.answer(for: instant, in: timeZone))
             }
             return .date(DateComponents(
                 year: dateTime.date.year,
@@ -1416,7 +1422,9 @@ extension ModelsR4.QuestionnaireItemEnableWhen.AnswerX {
             guard let value = value.value else {
                 return nil
             }
+            // The offset keeps the compared instant the one the condition names.
             return DateComponents(
+                timeZone: value.time == nil ? nil : value.timeZone,
                 year: value.date.year,
                 month: value.date.month.map(numericCast),
                 day: (value.date.day).map(numericCast),
