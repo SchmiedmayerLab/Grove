@@ -305,10 +305,10 @@ extension ModelsR4.QuestionnaireItem {
         for task: GroveQuestionnaire.Questionnaire.Task,
         using context: FHIRExportContext
     ) throws -> QuestionnaireItemInitial? {
-        guard let initialValue = task.initialValue else {
+        guard let initialValue = task.initialValue, initialValue != .none else {
             return nil
         }
-        if case .custom = task.kind.variant, !initialValue.isEmpty {
+        if case .custom = task.kind.variant {
             // A custom kind states only its item type, which doesn't say how its initial value is written.
             throw ExportError("Initial value on custom question '\(task.id)' is not exportable")
         }

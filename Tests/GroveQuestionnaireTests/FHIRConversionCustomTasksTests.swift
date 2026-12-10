@@ -358,10 +358,10 @@ struct FHIRConversionCustomTasksTests {
     }
 
     /// Grove can't tell how a custom question's initial value fits the item type the kind states.
-    @Test
-    func customTaskWithInitialValueFailsToExport() {
+    @Test(arguments: [QuestionnaireResponses.Response.Value.number(73), .string("")])
+    func customTaskWithInitialValueFailsToExport(_ initialValue: QuestionnaireResponses.Response.Value) {
         #expect(throws: ExportError.self) {
-            try ModelsR4.Questionnaire(questionnaire(asking: FeetAndInchesQuestionKind.self, initialValue: .number(73)))
+            try ModelsR4.Questionnaire(questionnaire(asking: FeetAndInchesQuestionKind.self, initialValue: initialValue))
         }
     }
 
