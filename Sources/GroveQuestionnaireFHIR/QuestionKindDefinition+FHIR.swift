@@ -46,8 +46,8 @@ public protocol QuestionKindDefinitionWithFHIREncodingSupport: QuestionKindDefin
 
     /// The extensions a question of this kind adds to its FHIR `Questionnaire` item, after those every question carries.
     ///
-    /// Typically the `questionnaire-itemControl` extension the kind is recognized by, and for a `quantity` item its
-    /// `questionnaire-unit`. The default implementation adds none.
+    /// Typically the `questionnaire-itemControl` extension the kind is recognized by, and for a `quantity` item the
+    /// `questionnaire-unitOption` naming its unit. The default implementation adds none.
     static func fhirItemExtensions(for task: GroveQuestionnaire.Questionnaire.Task) throws -> [ModelsR4.Extension]
 
     /// Converts a response collected for a question of this question kind to a FHIR `QuestionnaireResponseItemAnswer`.

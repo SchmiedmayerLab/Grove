@@ -308,6 +308,10 @@ extension ModelsR4.QuestionnaireItem {
         guard let initialValue = task.initialValue else {
             return nil
         }
+        if case .custom = task.kind.variant, !initialValue.isEmpty {
+            // A custom kind states only its item type, which doesn't say how its initial value is written.
+            throw ExportError("Initial value on custom question '\(task.id)' is not exportable")
+        }
         switch initialValue {
         case .none:
             return nil

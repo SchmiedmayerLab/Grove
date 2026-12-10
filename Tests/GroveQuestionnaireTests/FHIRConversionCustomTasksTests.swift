@@ -51,7 +51,7 @@ private struct FeetAndInchesQuestionKind: QuestionKindDefinitionWithFHIRSupport 
                 ]))
             ),
             Extension(
-                url: "http://hl7.org/fhir/StructureDefinition/questionnaire-unit",
+                url: "http://hl7.org/fhir/StructureDefinition/questionnaire-unitOption",
                 value: .coding(Coding(
                     code: "[in_i]".asFHIRStringPrimitive(),
                     display: "in".asFHIRStringPrimitive(),
@@ -97,7 +97,8 @@ private struct AnswerOnlyQuestionKind: QuestionKindDefinitionWithFHIREncodingSup
 }
 
 private func questionnaire<Kind: QuestionKindDefinition>(
-    asking kind: Kind.Type
+    asking kind: Kind.Type,
+    initialValue: QuestionnaireResponses.Response.Value? = nil
 ) -> GroveQuestionnaire.Questionnaire where Kind.Config == EmptyQuestionKindConfig {
     GroveQuestionnaire.Questionnaire(
         url: URL(string: "https://example.org/fhir/Questionnaire/height")!,
@@ -107,7 +108,7 @@ private func questionnaire<Kind: QuestionKindDefinition>(
     ) {
         GroveQuestionnaire.Questionnaire.Section(
             id: "entry",
-            tasks: [.init(id: "height", title: "Height", kind: .custom(kind, config: .init()))]
+            tasks: [.init(id: "height", title: "Height", kind: .custom(kind, config: .init()), initialValue: initialValue)]
         )
     }
 }
@@ -354,6 +355,14 @@ struct FHIRConversionCustomTasksTests {
         }
         #expect(quantity.code?.value?.string == "[in_i]")
         #expect(quantity.value?.value?.decimal == 73)
+    }
+
+    /// Grove can't tell how a custom question's initial value fits the item type the kind states.
+    @Test
+    func customTaskWithInitialValueFailsToExport() {
+        #expect(throws: ExportError.self) {
+            try ModelsR4.Questionnaire(questionnaire(asking: FeetAndInchesQuestionKind.self, initialValue: .number(73)))
+        }
     }
 
     /// A kind that doesn't say how its questions are written into FHIR still can't be exported, as before.
