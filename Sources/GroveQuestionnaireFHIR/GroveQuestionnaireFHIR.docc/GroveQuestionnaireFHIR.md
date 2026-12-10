@@ -89,6 +89,7 @@ Completed and amended responses that depend on an unevaluated error-severity `ta
 
 Questionnaire answers remain QuestionnaireResponse answers: this package does not infer Observations from answers, which requires a separately governed extraction definition.
 Custom question kinds participate by conforming to the protocols below; unsupported custom kinds fail export rather than being silently omitted.
+A kind with encoding support states the FHIR item type its questions are written as, and the extensions that mark them as the kind, typically a `questionnaire-itemControl` code its decoding support recognizes: a consumer that doesn't know the kind asks a plain question of the item's type instead.
 
 ## Topics
 

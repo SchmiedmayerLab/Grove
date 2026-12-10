@@ -173,8 +173,11 @@ extension ModelsR4.QuestionnaireItem {
             return config.hasFreeTextOtherOption ? .openChoice : .choice
         case .fileAttachment:
             return .attachment
-        case .custom:
-            throw ExportError("Custom question kind on '\(task.id)' has no FHIR export")
+        case .custom(let questionKind, config: _):
+            guard let questionKind = questionKind as? any QuestionKindDefinitionWithFHIREncodingSupport.Type else {
+                throw ExportError("Custom question kind on '\(task.id)' has no FHIR export")
+            }
+            return try questionKind.fhirItemType(for: task)
         }
     }
 
@@ -302,8 +305,12 @@ extension ModelsR4.QuestionnaireItem {
         for task: GroveQuestionnaire.Questionnaire.Task,
         using context: FHIRExportContext
     ) throws -> QuestionnaireItemInitial? {
-        guard let initialValue = task.initialValue else {
+        guard let initialValue = task.initialValue, initialValue != .none else {
             return nil
+        }
+        if case .custom = task.kind.variant {
+            // A custom kind states only its item type, which doesn't say how its initial value is written.
+            throw ExportError("Initial value on custom question '\(task.id)' is not exportable")
         }
         switch initialValue {
         case .none:

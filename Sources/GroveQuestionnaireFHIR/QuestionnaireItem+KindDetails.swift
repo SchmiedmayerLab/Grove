@@ -39,7 +39,12 @@ extension ModelsR4.QuestionnaireItem {
                     value: .decimal(FHIRPrimitive(FHIRDecimal(Decimal(maxSize))))
                 ))
             }
-        case .instructional, .boolean, .custom:
+        case .custom(let questionKind, config: _):
+            // `itemType(for:)` already refused a kind without FHIR encoding support.
+            if let questionKind = questionKind as? any QuestionKindDefinitionWithFHIREncodingSupport.Type {
+                extensions += try questionKind.fhirItemExtensions(for: task)
+            }
+        case .instructional, .boolean:
             break
         }
     }
