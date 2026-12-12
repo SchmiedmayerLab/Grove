@@ -40,4 +40,19 @@ struct StreamingScrollTests {
         #expect(MessagesView.answerIsStreaming(from: [partial], to: [final]))
         #expect(!MessagesView.answerIsStreaming(from: [final], to: [edited]))
     }
+
+    @Test("Only an answer that is still growing has its redraws paced")
+    func pacesOnlyAGrowingAnswer() {
+        let user = ChatEntity(role: .user, text: "Hello")
+        let partial = ChatEntity(role: .assistant(.response), text: "Hel", complete: false)
+        let longer = ChatEntity(role: .assistant(.response), text: "Hello th", complete: false, id: partial.id)
+        let final = ChatEntity(role: .assistant(.response), text: "Hello there", id: partial.id)
+        let followUp = ChatEntity(role: .user, text: "And then?")
+
+        #expect(MessagesView.onlyGrowsStreamingAnswer(from: [user, partial], to: [user, longer]))
+        #expect(!MessagesView.onlyGrowsStreamingAnswer(from: [user], to: [user, partial]), "A new message is drawn at once")
+        #expect(!MessagesView.onlyGrowsStreamingAnswer(from: [user, longer], to: [user, final]), "So is the finished answer")
+        #expect(!MessagesView.onlyGrowsStreamingAnswer(from: [user, final], to: [user, final, followUp]))
+        #expect(!MessagesView.onlyGrowsStreamingAnswer(from: [], to: []))
+    }
 }
