@@ -20,8 +20,8 @@ The GroveStudy package and the ``StudyDefinition`` type provide facilities for d
 ### Study Content Evolution
 *Content Evolution* refers to all those changes that are made within one specific study definition, e.g. adding a new component, or adjusting some component's schedule.
 The ``StudyDefinition/studyRevision`` property exists for tracking such changes; and should be incremented by `1` every time a changed version of a ``StudyDefinition`` is made available to an app.
-GroveStudy's [`StudyManager`](../../GroveStudy/GroveStudy.docc/GroveStudy.md) uses this value to ensure the integrity of a user's study enrollments,
-and to properly incurporate changes made to a study definition into the app's state.
+GroveStudy's [`StudyManager`](../../GroveStudy/GroveStudy.docc/GroveStudy.md) uses this value to discover newer revisions and to adopt them only when the app explicitly commits
+(after consent, when required). Discovery alone does not change the enrolled revision or scheduled work.
 
 ### Study Definition Evolution
 Changes made not to individual studies, but rather to the ``StudyDefinition`` type itself.

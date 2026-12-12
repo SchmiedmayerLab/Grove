@@ -68,12 +68,26 @@ struct HomeTab: View {
         AsyncButton("Enroll in \(mockStudyV1.studyDefinition.metadata.title[.enUS] ?? "") (v\(mockStudyV1.studyDefinition.studyRevision))", state: $viewState) {
             try await studyManager.enroll(in: mockStudyV1)
         }
-        AsyncButton("Update enrollment to study revision 2", state: $viewState) {
-            try await studyManager.informAboutStudies([mockStudyV2])
+        AsyncButton("Discover study revision 2", state: $viewState) {
+            _ = try studyManager.informAboutStudies([mockStudyV2])
         }
         .disabled(!enrollments.contains { $0.studyId == mockStudyV1.id && $0.studyRevision < mockStudyV2.studyDefinition.studyRevision })
-        AsyncButton("Update enrollment to study revision 3", state: $viewState) {
-            try await studyManager.informAboutStudies([mockStudyV3])
+        AsyncButton("Adopt study revision 2", state: $viewState) {
+            let offers = try studyManager.informAboutStudies([mockStudyV2])
+            for offer in offers {
+                try await studyManager.adoptStudyRevision(offer)
+            }
+        }
+        .disabled(!enrollments.contains { $0.studyId == mockStudyV1.id && $0.studyRevision < mockStudyV2.studyDefinition.studyRevision })
+        AsyncButton("Discover study revision 3", state: $viewState) {
+            _ = try studyManager.informAboutStudies([mockStudyV3])
+        }
+        .disabled(!enrollments.contains { $0.studyId == mockStudyV1.id && $0.studyRevision < mockStudyV3.studyDefinition.studyRevision })
+        AsyncButton("Adopt study revision 3", state: $viewState) {
+            let offers = try studyManager.informAboutStudies([mockStudyV3])
+            for offer in offers {
+                try await studyManager.adoptStudyRevision(offer)
+            }
         }
         .disabled(!enrollments.contains { $0.studyId == mockStudyV1.id && $0.studyRevision < mockStudyV3.studyDefinition.studyRevision })
         AsyncButton("Unenroll from Study", state: $viewState) {
