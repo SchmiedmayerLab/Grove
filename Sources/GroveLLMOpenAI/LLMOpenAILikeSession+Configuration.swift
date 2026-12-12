@@ -25,14 +25,6 @@ private func validateChatCompletionsCompatibility(of context: LLMContext) throws
     guard let compatibilityError = chatCompletionsCompatibilityError(in: context) else {
         return
     }
-    #if DEBUG
-    assertionFailure(
-        """
-        GroveLLMOpenAI: File attachments are not supported by the Chat Completions API. Configure the model to use \
-        the Responses API, and only fall back to Chat Completions when Responses is unavailable.
-        """
-    )
-    #endif
     throw compatibilityError
 }
 

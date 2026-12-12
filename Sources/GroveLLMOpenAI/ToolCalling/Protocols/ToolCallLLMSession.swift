@@ -112,7 +112,7 @@ extension ToolCallLLMSession {
         do {
             arguments = try function.arguments(from: functionArgument)
         } catch {
-            Self.logger.error("ToolCallLLMSession: Invalid function call arguments - \(error)")
+            Self.logger.error("ToolCallLLMSession: Invalid function call arguments.")
             await self.decrementToolCallCounter()
             throw LLMOpenAIError.invalidToolCallArguments(error)
         }
@@ -129,7 +129,7 @@ extension ToolCallLLMSession {
             await self.decrementToolCallCounter()
             throw CancellationError()
         } catch {
-            Self.logger.error("ToolCallLLMSession: Function call execution error - \(error)")
+            Self.logger.error("ToolCallLLMSession: Function call execution failed.")
             await self.decrementToolCallCounter()
             throw LLMOpenAIError.toolCallError(error)
         }

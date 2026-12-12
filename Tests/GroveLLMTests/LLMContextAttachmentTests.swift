@@ -98,6 +98,27 @@ struct LLMContextAttachmentTests {
         #expect(context.count == 2, "the write-back stays idempotent")
     }
 
+    @Test("In-memory document bytes travel as an inline file")
+    func inMemoryDocumentReachesResponsesInput() throws {
+        var context = LLMContext()
+        let bytes = Data([0, 1, 255])
+        context.append(userFile: bytes, filename: "source.pdf", contentType: "application/pdf")
+
+        let document = try #require(context.first)
+        #expect(document.role == .user)
+        #expect(document._fileContent?.url == nil)
+        #expect(context.count == 1)
+        let items = document.toResponsesInputItems()
+        guard case .Item(.InputMessage(let message))? = items.first,
+              case .InputFileContent(let file)? = message.content.first else {
+            Issue.record("Expected an inline file input")
+            return
+        }
+        #expect(file.filename == "source.pdf")
+        #expect(file.file_data == "data:application/pdf;base64,AAH/")
+        #expect(chatCompletionsCompatibilityError(in: context) == .fileAttachmentsRequireResponsesAPI)
+    }
+
     @Test("A file-only message carries the chat entity's identity on its last attachment")
     func fileOnlyWriteBackIsIdempotent() throws {
         var context = LLMContext()
