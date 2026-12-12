@@ -43,6 +43,16 @@ struct GroveFHIRExchangeIdentityTests {
         try BusinessIdentifier(system: IdentifierSystem(system), value: value)
     }
 
+    @Test("A repository ID accepts only ASCII bytes from the FHIR id grammar")
+    func repositoryIDRequiresASCII() throws {
+        let allowed = "K-a.0"
+        let canonicalEquivalent = "\u{212A}-a.0"
+        #expect(try RepositoryID(allowed).rawValue == allowed)
+        #expect(throws: ExchangeIdentityError.invalidRepositoryID(canonicalEquivalent)) {
+            _ = try RepositoryID(canonicalEquivalent)
+        }
+    }
+
     @Test("Source context matches the shared medication vector")
     func sourceContextVector() throws {
         let identifier = try Self.scope.sourceContext(
