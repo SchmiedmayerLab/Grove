@@ -29,11 +29,18 @@ struct ChatTestView: View {
         ProcessInfo.processInfo.arguments.contains("--drawOnLaunch")
     }
 
+    /// Whether the long conversations are on offer: not in the documentation's pictures, and not under the UI tests,
+    /// which expect the navigation bar as it is.
+    private static var offersLongChats: Bool {
+        !DocumentationConversation.isRequested && !ProcessInfo.processInfo.arguments.contains("--testMode")
+    }
+
     @State private var chat: Chat = ChatTestView.initialChat
     @State private var muted = true
     @State private var isGenerating = false
     @State private var lastError: (any Error)?
     @State private var generationTask: Task<Void, Never>?
+    @State private var showsLongChats = LongChatsView.requestedAtLaunch != nil
 
 
     var body: some View {
@@ -72,6 +79,17 @@ struct ChatTestView: View {
                         }
                     }
                 }
+                if Self.offersLongChats {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Long Chats", systemImage: "text.bubble") {
+                            generationTask?.cancel()
+                            showsLongChats = true
+                        }
+                    }
+                }
+            }
+            .navigationDestination(isPresented: $showsLongChats) {
+                LongChatsView()
             }
             .task {
                 if Self.drawsOnLaunch {
