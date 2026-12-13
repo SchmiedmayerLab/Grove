@@ -257,23 +257,39 @@ public struct NumberQuestion: TypedQuestion {
     }
 
     public static func == (question: Self, value: Double) -> Questionnaire.Condition {
-        .responseValueComparison(taskId: question.id, operator: .equal, value: .decimal(value))
+        .responseValueComparison(taskId: question.id, operator: .equal, value: question.conditionValue(value))
     }
 
     public static func > (question: Self, value: Double) -> Questionnaire.Condition {
-        .responseValueComparison(taskId: question.id, operator: .greaterThan, value: .decimal(value))
+        .responseValueComparison(taskId: question.id, operator: .greaterThan, value: question.conditionValue(value))
     }
 
     public static func >= (question: Self, value: Double) -> Questionnaire.Condition {
-        .responseValueComparison(taskId: question.id, operator: .greaterThanOrEqual, value: .decimal(value))
+        .responseValueComparison(taskId: question.id, operator: .greaterThanOrEqual, value: question.conditionValue(value))
     }
 
     public static func < (question: Self, value: Double) -> Questionnaire.Condition {
-        .responseValueComparison(taskId: question.id, operator: .lessThan, value: .decimal(value))
+        .responseValueComparison(taskId: question.id, operator: .lessThan, value: question.conditionValue(value))
     }
 
     public static func <= (question: Self, value: Double) -> Questionnaire.Condition {
-        .responseValueComparison(taskId: question.id, operator: .lessThanOrEqual, value: .decimal(value))
+        .responseValueComparison(taskId: question.id, operator: .lessThanOrEqual, value: question.conditionValue(value))
+    }
+
+    /// The condition value for `value`, with the digits it was written with; in the question's unit for a quantity question.
+    private func conditionValue(_ value: Double) -> Questionnaire.Condition.Value {
+        guard let decimal = Decimal(shortestDigitsOf: value), Double(decimal.description) == value else {
+            return .unrepresentableNumber
+        }
+        switch valueKind {
+        case .integer:
+            return Int32(exactly: value).map { .integer(Int($0)) } ?? .decimal(decimal)
+        case .decimal:
+            return .decimal(decimal)
+        case .quantity:
+            let recorded = RecordedQuantityUnit(system: unit?.system, code: unit?.code, text: unit?.display.base)
+            return .quantity(value: decimal, system: recorded.system, code: recorded.code, unit: recorded.text)
+        }
     }
 
     /// Bounds the accepted values (FHIR `minValue`/`maxValue`).

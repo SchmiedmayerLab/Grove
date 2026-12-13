@@ -193,7 +193,30 @@ extension GroveQuestionnaire.Questionnaire {
         ).first?.value, styleSensitive.value?.bool == true {
             warnings.append("The questionnaire declares itself style-sensitive; this renderer does not apply rendering-style/xhtml.")
         }
+        warnings += systemlessCodingWarnings(in: other.item ?? [])
         return warnings
+    }
+
+    /// A coding without a system matches only an answer coding without a system, so every enableWhen
+    /// `answerCoding` and every `answerOption` coding without one is reported.
+    private static func systemlessCodingWarnings(in items: [ModelsR4.QuestionnaireItem]) -> [String] {
+        items.flatMap { item in
+            let linkId = item.linkId.value?.string ?? "?"
+            var warnings: [String] = []
+            for condition in item.enableWhen ?? [] {
+                if case .coding(let coding) = condition.answer, coding.system?.value == nil {
+                    let code = coding.code?.value?.string ?? "?"
+                    warnings.append("The enableWhen coding '\(code)' on item '\(linkId)' has no system, so it matches only answers without a system.")
+                }
+            }
+            for option in item.answerOption ?? [] {
+                if case .coding(let coding) = option.value, coding.system?.value == nil {
+                    let code = coding.code?.value?.string ?? "?"
+                    warnings.append("The answer option '\(code)' on item '\(linkId)' has no system, so only enableWhen codings without a system match it.")
+                }
+            }
+            return warnings + systemlessCodingWarnings(in: item.item ?? [])
+        }
     }
 
     private static func entryMode(of other: ModelsR4.Questionnaire) -> EntryMode {
@@ -826,12 +849,13 @@ extension ModelsR4.QuestionnaireItem {
                         guard let time = value.value else {
                             throw .other("Invalid time value for answer option")
                         }
-                        let components = DateComponents(
-                            hour: numericCast(time.hour),
-                            minute: numericCast(time.minute),
-                            second: Int(time.second.doubleValue)
+                        var imported = GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option(
+                            id: "time|\(time.description)",
+                            title: title(.init(time.description)),
+                            answerValue: .time(time.dateComponents())
                         )
-                        options.append(.init(id: "time|\(time.description)", title: title(.init(time.description)), answerValue: .time(components)))
+                        imported.importedTemporalFraction = time.fractionalSecondDigits
+                        options.append(imported)
                     case .reference:
                         throw .other("Unsupported choice option value: \(option.value).")
                     }
@@ -1335,9 +1359,6 @@ extension GroveQuestionnaire.Questionnaire.Condition {
                 value: try enableWhen.answer.toConditionValue()
             )
         case .notEqual:
-            // Deliberately NOT compiled as not(equal): FHIR's != evaluates to false when
-            // the referenced question has no answer, whereas a negated equality would
-            // evaluate to true there.
             self = .responseValueComparison(
                 taskId: questionLinkId,
                 operator: .notEqual,
@@ -1389,64 +1410,31 @@ extension ModelsR4.QuestionnaireItemEnableWhen.AnswerX {
         case .coding(let value):
             let code = try Self.unwrap(value.code?.value?.string)
             // Match the option-id token form: system|code when the coding carries a
-            // system, bare code otherwise (which then matches any system).
+            // system, bare code otherwise (which then matches only an option without a system).
             let token = (value.system?.value?.url).map { "\($0.absoluteString)|\(code)" } ?? code
             return .SCMCOption(id: token)
-        case .date, .time, .dateTime:
-            return .date(try Self.unwrap(dateComponents()))
+        case .date(let date):
+            return .temporal(.date, try Self.unwrap(date.value?.description))
+        case .dateTime(let dateTime):
+            return .temporal(.dateTime, try Self.unwrap(dateTime.value?.description))
+        case .time(let time):
+            return .temporal(.time, try Self.unwrap(time.value?.description))
         case .decimal(let value):
-            return .decimal(try Self.unwrap(value.value?.decimal.doubleValue))
+            return .decimal(try Self.unwrap(value.value?.decimal))
         case .integer(let value):
             return .integer(Int(try Self.unwrap(value.value?.integer)))
         case .quantity(let quantity):
-            // Same-unit magnitude comparison; unit conversion is out of scope, so a
-            // condition whose unit differs from the question's simply never matches.
-            let value = try Self.unwrap(quantity.value?.value?.decimal.doubleValue)
-            return .quantity(value: value, unitCode: quantity.code?.value?.string ?? quantity.unit?.value?.string)
+            // The unit identity as written; units are not converted.
+            return .quantity(
+                value: try Self.unwrap(quantity.value?.value?.decimal),
+                system: quantity.system?.value?.url,
+                code: quantity.code?.value?.string,
+                unit: quantity.unit?.value?.string
+            )
         case .reference(let value):
             throw .other("Unsupported comparison value '\(value)'")
         case .string(let value):
             return .string(try Self.unwrap(value.value?.string))
-        }
-    }
-
-    /// The components of a `date`, `time` or `dateTime` answer; `nil` for the other kinds.
-    private func dateComponents() -> DateComponents? {
-        switch self {
-        case .date(let value):
-            guard let date = value.value else {
-                return nil
-            }
-            return DateComponents(
-                year: date.year,
-                month: date.month.map(numericCast),
-                day: date.day.map(numericCast)
-            )
-        case .time(let value):
-            guard let time = value.value else {
-                return nil
-            }
-            return DateComponents(
-                hour: numericCast(time.hour),
-                minute: numericCast(time.minute),
-                second: Int(time.second.doubleValue)
-            )
-        case .dateTime(let value):
-            guard let value = value.value else {
-                return nil
-            }
-            // The offset keeps the compared instant the one the condition names.
-            return DateComponents(
-                timeZone: value.time == nil ? nil : value.timeZone,
-                year: value.date.year,
-                month: value.date.month.map(numericCast),
-                day: (value.date.day).map(numericCast),
-                hour: (value.time?.hour).map(numericCast),
-                minute: (value.time?.minute).map(numericCast),
-                second: (value.time?.second.doubleValue).map(Int.init)
-            )
-        default:
-            return nil
         }
     }
 }

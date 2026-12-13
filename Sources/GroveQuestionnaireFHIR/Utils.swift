@@ -7,10 +7,43 @@
 //
 
 import Foundation
+import GroveQuestionnaire
+import ModelsR4
 
 
 extension Decimal {
+    /// The `Double` nearest to the decimal.
+    ///
+    /// `NSDecimalNumber.doubleValue` is not correctly rounded: it turns `36.52` into
+    /// `36.519999999999996`, which then differs from the `36.52` a participant types.
     var doubleValue: Double {
-        NSDecimalNumber(decimal: self).doubleValue
+        Double(description) ?? NSDecimalNumber(decimal: self).doubleValue
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension Quantity {
+    /// A `Quantity` of `value` in `unit`.
+    init(_ unit: RecordedQuantityUnit, value: FHIRPrimitive<FHIRDecimal>) {
+        self.init(
+            code: unit.code?.asFHIRStringPrimitive(),
+            system: unit.system?.asFHIRURIPrimitive(),
+            unit: unit.text?.asFHIRStringPrimitive(),
+            value: value
+        )
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension FHIRTime {
+    /// The time of day of `components`, with its fraction of a second.
+    init(timeOf components: DateComponents) {
+        self.init(
+            hour: UInt8(clamping: components.hour ?? 0),
+            minute: UInt8(clamping: components.minute ?? 0),
+            second: Decimal(components.second ?? 0) + Decimal(components.nanosecond ?? 0) / 1_000_000_000
+        )
     }
 }

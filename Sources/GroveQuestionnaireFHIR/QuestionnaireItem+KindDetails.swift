@@ -346,11 +346,11 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option {
                 day: components.day.map { UInt8(clamping: $0) }
             )))
         case .time(let components):
-            return .time(FHIRPrimitive(FHIRTime(
-                hour: UInt8(clamping: components.hour ?? 0),
-                minute: UInt8(clamping: components.minute ?? 0),
-                second: Decimal(components.second ?? 0)
-            )))
+            guard case .time(let time)? = GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style.timeOnly
+                .fhirValue(of: components, fraction: importedTemporalFraction) else {
+                throw ExportError("Invalid time answer option")
+            }
+            return .time(FHIRPrimitive(time))
         case nil:
             throw ExportError("Choice option '\(id)' on '\(taskId)' has no coding; declare a system")
         }

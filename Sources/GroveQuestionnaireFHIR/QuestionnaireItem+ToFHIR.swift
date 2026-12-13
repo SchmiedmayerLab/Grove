@@ -30,7 +30,7 @@ extension ModelsR4.QuestionnaireItem {
             extensions.append(.shortText(shortTitle))
         }
         extensions += group.observationExtraction?.fhirExtensions ?? []
-        try applyCondition(group.condition, using: context, extensions: &extensions)
+        try applyCondition(group.condition, extensions: &extensions)
         self.extension = extensions.isEmpty ? nil : extensions
     }
 
@@ -55,7 +55,7 @@ extension ModelsR4.QuestionnaireItem {
         }
 
         try applyKindDetails(of: task, using: context, extensions: &extensions)
-        try applyCondition(task.enabledCondition, using: context, extensions: &extensions)
+        try applyCondition(task.enabledCondition, extensions: &extensions)
         // que-11: an item with answerOptions records its pre-selection as
         // `answerOption.initialSelected`, written alongside the options above.
         if !isDisplay,

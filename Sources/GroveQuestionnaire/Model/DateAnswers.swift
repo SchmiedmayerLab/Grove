@@ -50,6 +50,12 @@ extension Questionnaire.Task.Kind.DateTimeConfig.Style {
 
 
 extension DateComponents {
+    /// A FHIR dateTime carries a clock only with a full date and at least one clock component.
+    package var hasDateTimeClock: Bool {
+        year != nil && month != nil && day != nil
+            && (hour != nil || minute != nil || second != nil || nanosecond != nil)
+    }
+
     /// These components with a date in another calendar restated in the Gregorian calendar of date answers.
     ///
     /// Only components that name their `calendar`, as `Calendar.dateComponents(in:from:)` does, can say that they

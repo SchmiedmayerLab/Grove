@@ -83,9 +83,7 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style {
             guard let date = Self.fhirDate(of: components) else {
                 return nil
             }
-            // A calendar date without clock components stays a date-precision dateTime.
-            let hasClock = components.hour != nil || components.minute != nil || components.second != nil || components.nanosecond != nil
-            guard date.month != nil, date.day != nil, hasClock else {
+            guard components.hasDateTimeClock else {
                 return .dateTime(DateTime(date: date))
             }
             // Without a zone, FHIRModels serializes a DateTime as date-only, silently dropping

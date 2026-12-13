@@ -1396,6 +1396,7 @@ var targets: [Target] = [
         name: "GroveQuestionnaire",
         dependencies: [
             .target(name: "GroveQuestionnaireMacrosImpl"),
+            .target(name: "GroveLocalization", condition: applePlatformsOnly),
             .target(name: "GroveFoundation"),
             .product(name: "Algorithms", package: "swift-algorithms"),
             .product(name: "Numerics", package: "swift-numerics")

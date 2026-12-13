@@ -142,6 +142,10 @@ public final class QuestionnaireResponses: Identifiable {
     /// The root's current revision; not observed, it is read while views render.
     @ObservationIgnored private var _revision = Revision()
 
+    /// What enableWhen evaluation derives from the questionnaire and the answers; not observed, it is filled while
+    /// views render. Kept on the root.
+    @ObservationIgnored var enablementCache = EnablementCache()
+
     /// Which state the answers are in: the same as long as nothing changed, whichever view they are read through.
     ///
     /// Anything derived from the answers, like an expression engine's encoding of them, can be kept for as long
@@ -310,31 +314,20 @@ extension QuestionnaireResponses {
         !task.isOptional && !task.isHidden && shouldEnable(task: task) && !hasResponse(for: task)
     }
     
-    func isMissingResponses(in section: Questionnaire.Section) -> Bool {
-        section.tasks.contains { task in
-            isMissingResponse(for: task)
-        }
-    }
-    
     /// Determines whether the questionnaire is currently complete in the specified section.
     ///
-    /// This function returns `true` iff all currently enabled required tasks have responses, and none of these responses are invalid.
+    /// Returns true when every enabled required task has a valid response and no enabled response is invalid.
     package func isComplete(in section: Questionnaire.Section) -> Bool {
-        !isMissingResponses(in: section) && section.tasks.allSatisfy { task in
-            // either the task is hidden or disabled, or its response is valid.
-            task.isHidden || !shouldEnable(task: task) || validateResponse(for: task).isOk
-        }
+        firstTaskPreventingCompletion(of: section) == nil
     }
 
     /// Returns the first task in the section that currently prevents the section from being complete.
-    ///
-    /// For example, if a required task is missing a response or its response is invalid, it would get returned.
     func firstTaskPreventingCompletion(of section: Questionnaire.Section) -> Questionnaire.Task? {
         section.tasks.first { task in
-            !task.isHidden && (isMissingResponse(for: task) || !validateResponse(for: task).isOk)
+            !task.isHidden && shouldEnable(task: task) && (isMissingResponse(for: task) || !validateResponse(for: task).isOk)
         }
     }
-    
+
     /// Determines the next section, taking into account the current responses and task conditions.
     ///
     /// This function automatically skips empty sections, if e.g. a section doesn't contain any tasks, or all of the section's tasks should be skipped, because of their conditions.

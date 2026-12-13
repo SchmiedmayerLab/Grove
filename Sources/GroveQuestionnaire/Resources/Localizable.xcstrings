@@ -20,6 +20,38 @@
         }
       }
     },
+    "Cannot determine whether to show “%@”. Review earlier answers or contact the questionnaire provider." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es lässt sich nicht feststellen, ob „%@“ angezeigt werden soll. Überprüfen Sie Ihre bisherigen Antworten oder wenden Sie sich an den Anbieter des Fragebogens."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede determinar si debe mostrarse «%@». Revisa tus respuestas anteriores o contacta con el proveedor del cuestionario."
+          }
+        }
+      }
+    },
+    "Cannot submit questionnaire" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fragebogen kann nicht gesendet werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede enviar el cuestionario"
+          }
+        }
+      }
+    },
     "Enter a number" : {
       "localizations" : {
         "de" : {
@@ -304,6 +336,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Debe ser anterior a %@"
+          }
+        }
+      }
+    },
+    "Review your answer to “%@” before submitting." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überprüfen Sie Ihre Antwort auf „%@“, bevor Sie den Fragebogen senden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa tu respuesta a «%@» antes de enviar el cuestionario."
           }
         }
       }

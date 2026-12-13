@@ -7,7 +7,7 @@
 //
 
 private import Accessibility
-private import GroveViews
+import GroveViews
 import SwiftUI
 
 
@@ -34,25 +34,27 @@ struct QuestionnaireSectionView<Header: View>: View {
     /// halfway into the gap it shares with the one before rather than against the navigation bar.
     private static var cardGap: CGFloat { 16 }
 
-    @Environment(ManagedNavigationStack.Path.self) private var navigationPath
-    @Environment(QuestionnaireResponses.self) private var responses
+    @Environment(ManagedNavigationStack.Path.self) var navigationPath
+    @Environment(QuestionnaireResponses.self) var responses
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.questionnaireLanguage) var language
+    @Environment(\.locale) var locale
 
-    private let header: Header
+    let header: Header
     let context: Context
-    private let completionStepConfig: CompletionStepConfig
-    private let progress: QuestionnaireProgress
-    private let completionAction: CompletionAction
+    let completionStepConfig: CompletionStepConfig
+    let progress: QuestionnaireProgress
+    let completionAction: CompletionAction
     let section: Questionnaire.Section
-    private let resultHandler: @MainActor (QuestionnaireSheet.Result) async throws -> Void
+    private let reviewTask: Questionnaire.Task.ID?
+    let resultHandler: @MainActor (QuestionnaireSheet.Result) async throws -> Void
 
-    @State private var indicateBlockingTasks = false
-    @State private var viewState: ViewState = .idle
+    @State var indicateBlockingTasks = false
+    @State var viewState: ViewState = .idle
     @State private var failedAttempts = 0
     /// The question the page has been asked to bring back into view.
-    @State private var taskToRevisit: Questionnaire.Task.ID?
-    @AccessibilityFocusState private var focusedTask: Questionnaire.Task.ID?
+    @State var taskToRevisit: Questionnaire.Task.ID?
+    @AccessibilityFocusState var focusedTask: Questionnaire.Task.ID?
 
     var body: some View {
         let runs = TaskRun.runs(of: renderedTasks)
@@ -73,6 +75,7 @@ struct QuestionnaireSectionView<Header: View>: View {
             }
             // Animate inserted follow-up questions as the answers change.
             .animation(reduceMotion ? nil : .default, value: runs.flatMap { $0.tasks.map(\.id) })
+            .onAppear(perform: focusReviewTask)
             .onChange(of: taskToRevisit) { _, task in
                 revisit(task, using: scrollViewProxy)
             }
@@ -123,14 +126,15 @@ struct QuestionnaireSectionView<Header: View>: View {
         section.tasks.filter { responses.renders($0) }
     }
 
-    private init(
+    init(
         context: Context,
         section: Questionnaire.Section,
         completionStepConfig: CompletionStepConfig,
         progress: QuestionnaireProgress,
         completionAction: CompletionAction,
         resultHandler: @escaping @MainActor (QuestionnaireSheet.Result) async throws -> Void,
-        header: Header
+        header: Header,
+        reviewTask: Questionnaire.Task.ID? = nil
     ) {
         self.context = context
         self.section = section
@@ -139,6 +143,7 @@ struct QuestionnaireSectionView<Header: View>: View {
         self.completionAction = completionAction
         self.resultHandler = resultHandler
         self.header = header
+        self.reviewTask = reviewTask
     }
 
     init(
@@ -401,6 +406,14 @@ extension QuestionnaireSectionView {
         .sensoryFeedback(.warning, trigger: failedAttempts)
     }
 
+    private func focusReviewTask() {
+        if let reviewTask, !indicateBlockingTasks {
+            indicateBlockingTasks = true
+            focusedTask = reviewTask
+            taskToRevisit = reviewTask
+        }
+    }
+
     private func advance() async throws {
         let blockingTasks = responses.tasksPreventingCompletion(of: section)
         guard let problematicTask = blockingTasks.first else {
@@ -420,80 +433,6 @@ extension QuestionnaireSectionView {
                 try? await Task.sleep(for: .milliseconds(350))
             }
             taskToRevisit = problematicTask.id
-        }
-    }
-
-    private func proceed() async throws {
-        if let nextSection = responses.nextRenderedSection(after: section, in: context.allSections) {
-            navigationPath.append {
-                QuestionnaireSectionView(
-                    context: context,
-                    section: nextSection,
-                    completionStepConfig: completionStepConfig,
-                    progress: progress,
-                    completionAction: completionAction,
-                    resultHandler: resultHandler,
-                    header: header
-                )
-            }
-            indicateBlockingTasks = false
-        } else {
-            switch context {
-            case .regular: // we're at root level, and we're done.
-                switch completionStepConfig {
-                case .disable:
-                    try await resultHandler(.completed(responses))
-                case .enable:
-                    navigationPath.append {
-                        CompletionPage(title: LocalizedStringResource("Questionnaire Complete", bundle: .module)) {
-                            try await resultHandler(.completed(responses))
-                        }
-                    }
-                }
-            case .answerNestedQuestions:
-                // we're done answering nested answers
-                try await resultHandler(.completed(responses))
-            }
-        }
-    }
-}
-
-
-// MARK: Leaving the Questionnaire
-
-@available(iOS 18, macOS 15, watchOS 11, *)
-extension QuestionnaireSectionView {
-    /// What closing the questionnaire right now would cost the participant.
-    private var exitStakes: QuestionnaireExitButton.Stakes {
-        guard responses.hasAnyResponses(in: context.allSections) else {
-            return .nothingToLose
-        }
-        switch context {
-        case .answerNestedQuestions(parentTask: _, let selectedOptionTitle, sections: _):
-            return .discardsFollowUps(optionTitle: selectedOptionTitle)
-        case .regular:
-            guard !responses.isCompleteFromHere(section, in: context.allSections) else {
-                return .canSubmit
-            }
-            let progress = responses.answeredQuestions(in: context.allSections)
-            return .losesAnswers(answered: progress.answered, total: progress.total)
-        }
-    }
-
-    /// Hands the result to the app from outside a button that could await it.
-    ///
-    /// A confirmation dialog is gone the instant its button is tapped, taking any task the button
-    /// owned with it, so the page keeps the work and reports through its own state instead — the
-    /// participant sees the page go quiet, and an error keeps them here with their answers intact.
-    private func handOff(_ result: QuestionnaireSheet.Result) {
-        Task {
-            viewState = .processing
-            do {
-                try await resultHandler(result)
-                viewState = .idle
-            } catch {
-                viewState = .error(AnyLocalizedError(error: error))
-            }
         }
     }
 }

@@ -425,11 +425,11 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option {
                 day: components.day.map(numericCast)
             )))
         case .time(let components):
-            return .time(FHIRPrimitive(FHIRTime(
-                hour: components.hour.map(numericCast) ?? 0,
-                minute: components.minute.map(numericCast) ?? 0,
-                second: components.second.map { Decimal($0) } ?? 0
-            )))
+            guard let time = GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style.timeOnly
+                .fhirValue(of: components, fraction: importedTemporalFraction) else {
+                throw FHIRResponseConversionError("Invalid time answer option")
+            }
+            return time.answerValue
         case nil:
             return .coding(toFHIRCoding(displayed: displayed))
         }

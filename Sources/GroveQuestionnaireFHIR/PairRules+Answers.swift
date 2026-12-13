@@ -8,6 +8,7 @@
 
 import CoreFoundation
 import Foundation
+import GroveQuestionnaire
 
 // The constraint matrix stays explicit so each R4 answer family fails closed at its own boundary.
 // swiftlint:disable cyclomatic_complexity large_tuple

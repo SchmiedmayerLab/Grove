@@ -14,8 +14,7 @@ import ModelsR4
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension ModelsR4.QuestionnaireItem {
     private static func enableWhen(
-        from condition: GroveQuestionnaire.Questionnaire.Condition,
-        using context: FHIRExportContext
+        from condition: GroveQuestionnaire.Questionnaire.Condition
     ) throws -> QuestionnaireItemEnableWhen {
         switch condition {
         case .hasResponse(let taskId):
@@ -32,7 +31,7 @@ extension ModelsR4.QuestionnaireItem {
             )
         case let .responseValueComparison(taskId, comparison, value):
             return QuestionnaireItemEnableWhen(
-                answer: try enableWhenAnswer(for: value, forTaskWithId: taskId, using: context),
+                answer: try enableWhenAnswer(for: value),
                 operator: FHIRPrimitive(enableWhenOperator(for: comparison)),
                 question: taskId.asFHIRStringPrimitive()
             )
@@ -55,9 +54,7 @@ extension ModelsR4.QuestionnaireItem {
     }
 
     private static func enableWhenAnswer(
-        for value: GroveQuestionnaire.Questionnaire.Condition.Value,
-        forTaskWithId taskId: GroveQuestionnaire.Questionnaire.Task.ID,
-        using context: FHIRExportContext
+        for value: GroveQuestionnaire.Questionnaire.Condition.Value
     ) throws -> QuestionnaireItemEnableWhen.AnswerX {
         switch value {
         case .bool(let bool):
@@ -65,34 +62,55 @@ extension ModelsR4.QuestionnaireItem {
         case .integer(let integer):
             return .integer(FHIRPrimitive(FHIRInteger(Int32(clamping: integer))))
         case .decimal(let decimal):
-            return .decimal(decimal.asQuestionnaireDecimalPrimitive())
+            return .decimal(FHIRPrimitive(FHIRDecimal(decimal)))
+        case .unrepresentableNumber:
+            throw ExportError("An enableWhen numeric threshold cannot be represented as a FHIR decimal")
         case .string(let string):
             return .string(string.asFHIRStringPrimitive())
-        case let .quantity(quantity, unitCode):
-            return .quantity(context.quantity(quantity, unitCode: unitCode, forTaskWithId: taskId))
+        case let .quantity(quantity, system, code, text):
+            return .quantity(Quantity(
+                code: code?.asFHIRStringPrimitive(),
+                system: system?.asFHIRURIPrimitive(),
+                unit: text?.asFHIRStringPrimitive(),
+                value: FHIRPrimitive(FHIRDecimal(quantity))
+            ))
         case .date(let components):
             return try enableWhenAnswer(forDate: components)
+        case let .temporal(kind, text):
+            return try enableWhenAnswer(forTemporal: kind, text: text)
         case .SCMCOption(let optionId):
             return enableWhenAnswer(forOption: optionId)
         }
     }
 
+    private static func enableWhenAnswer(
+        forTemporal kind: GroveQuestionnaire.Questionnaire.Condition.TemporalKind,
+        text: String
+    ) throws -> QuestionnaireItemEnableWhen.AnswerX {
+        switch kind {
+        case .date: .date(FHIRPrimitive(try FHIRDate(text)))
+        case .dateTime: .dateTime(FHIRPrimitive(try DateTime(text)))
+        case .time: .time(FHIRPrimitive(try FHIRTime(text)))
+        }
+    }
+
     private static func enableWhenAnswer(forDate components: DateComponents) throws -> QuestionnaireItemEnableWhen.AnswerX {
-        if components.year == nil {
-            return .time(FHIRPrimitive(FHIRTime(
-                hour: UInt8(clamping: components.hour ?? 0),
-                minute: UInt8(clamping: components.minute ?? 0),
-                second: Decimal(components.second ?? 0)
-            )))
+        let time = FHIRTime(timeOf: components)
+        guard let year = components.year else {
+            return .time(FHIRPrimitive(time))
         }
-        if components.hour != nil {
-            throw ExportError("dateTime enableWhen conditions are not exportable yet; compare on a date instead")
-        }
-        return .date(FHIRPrimitive(FHIRDate(
-            year: components.year ?? 0,
+        let date = FHIRDate(
+            year: year,
             month: components.month.map { UInt8(clamping: $0) },
             day: components.day.map { UInt8(clamping: $0) }
-        )))
+        )
+        guard components.hasDateTimeClock else {
+            return .date(FHIRPrimitive(date))
+        }
+        guard let text = ConditionAnswer.dateTimeText(components, timeZone: components.timeZone) else {
+            throw ExportError("A dateTime enableWhen condition with a time of day needs a time zone")
+        }
+        return .dateTime(FHIRPrimitive(try DateTime(text)))
     }
 
     /// Option tokens are `system|code` (or a bare code).
@@ -110,7 +128,6 @@ extension ModelsR4.QuestionnaireItem {
     /// when it is authored as a FHIRPath expression.
     mutating func applyCondition(
         _ condition: GroveQuestionnaire.Questionnaire.Condition,
-        using context: FHIRExportContext,
         extensions: inout [Extension]
     ) throws {
         var condition = condition.simplified()
@@ -136,13 +153,13 @@ extension ModelsR4.QuestionnaireItem {
                 ))
             ))
         case .all(let conditions):
-            self.enableWhen = try conditions.map { try Self.enableWhen(from: $0, using: context) }
+            self.enableWhen = try conditions.map { try Self.enableWhen(from: $0) }
             self.enableBehavior = FHIRPrimitive(EnableWhenBehavior.all)
         case .any(let conditions):
-            self.enableWhen = try conditions.map { try Self.enableWhen(from: $0, using: context) }
+            self.enableWhen = try conditions.map { try Self.enableWhen(from: $0) }
             self.enableBehavior = FHIRPrimitive(EnableWhenBehavior.any)
         case let leaf:
-            self.enableWhen = [try Self.enableWhen(from: leaf, using: context)]
+            self.enableWhen = [try Self.enableWhen(from: leaf)]
         }
     }
 }

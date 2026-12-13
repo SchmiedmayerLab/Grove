@@ -81,7 +81,11 @@ public struct QuestionnaireSheet: View {
                     progress: progress,
                     completionAction: completionAction
                 ) { result in
-                    responses.purgeResponsesToDisabledTasks()
+                    if case .completed(let completed) = result {
+                        try completed.prepareForCompletedHandoff(in: questionnaire.renderingLanguage(for: locale), locale: locale)
+                    } else {
+                        responses.purgeResponsesToDisabledTasks()
+                    }
                     try await resultHandler(result)
                 }
             } else {

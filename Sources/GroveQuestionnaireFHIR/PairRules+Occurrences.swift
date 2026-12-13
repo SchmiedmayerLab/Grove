@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import GroveQuestionnaire
 
 
 /// Every item instance of a response, in document order, with the enablement `enableWhen` gives it.

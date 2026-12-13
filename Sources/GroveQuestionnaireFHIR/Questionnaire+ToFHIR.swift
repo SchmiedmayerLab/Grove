@@ -45,12 +45,20 @@ struct FHIRExportContext {
     /// qty-3 makes a coded `Quantity` without a system an error, so a unit whose system the
     /// question does not declare is carried as display text rather than as a code.
     func quantity(_ value: Double, unitCode: String?, forTaskWithId taskId: GroveQuestionnaire.Questionnaire.Task.ID) -> Quantity {
+        quantity(value.asQuestionnaireDecimalPrimitive(), unitCode: unitCode, forTaskWithId: taskId)
+    }
+
+    private func quantity(
+        _ value: FHIRPrimitive<FHIRDecimal>,
+        unitCode: String?,
+        forTaskWithId taskId: GroveQuestionnaire.Questionnaire.Task.ID
+    ) -> Quantity {
         let system = unitCode.flatMap { unitSystem(ofUnit: $0, forTaskWithId: taskId) }
         return Quantity(
             code: system == nil ? nil : unitCode?.asFHIRStringPrimitive(),
             system: system?.asFHIRURIPrimitive(),
             unit: unitCode?.asFHIRStringPrimitive(),
-            value: value.asQuestionnaireDecimalPrimitive()
+            value: value
         )
     }
 
