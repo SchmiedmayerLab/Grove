@@ -113,6 +113,7 @@ struct AnnotateImageSheet: View {
                 Button(action: dismiss.callAsFunction) {
                     Label(LocalizedStringResource("Close", bundle: .module), systemImage: "xmark")
                 }
+                .accessibilityIdentifier("CloseImageAnnotationEditor")
             } else if #available(iOS 26, macOS 26, *) {
                 Button(role: .confirm, action: dismiss.callAsFunction) {
                     Label(LocalizedStringResource("Done", bundle: .module), systemImage: "checkmark")

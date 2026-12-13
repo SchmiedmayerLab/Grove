@@ -74,19 +74,16 @@ final class AnnotationHistoryController {
         }
     }
 
-    /// Files a change that is still waiting for the pen to settle, so Undo and Redo act on the drawing the canvas shows.
-    private func finishPendingChangeNow() {
-        guard let pendingChangeTask else {
-            return
-        }
-        pendingChangeTask.cancel()
-        self.pendingChangeTask = nil
-        finishPendingChange()
-    }
-
     private func finishHistoryAction() {
         isPerformingHistoryAction = false
         refreshAvailability()
+    }
+
+    /// Files a change still waiting out its delay, so that Undo takes back the latest change and Redo can't skip over it.
+    private func finishPendingChangeNow() {
+        pendingChangeTask?.cancel()
+        pendingChangeTask = nil
+        finishPendingChange()
     }
 
     private func finishPendingChange() {

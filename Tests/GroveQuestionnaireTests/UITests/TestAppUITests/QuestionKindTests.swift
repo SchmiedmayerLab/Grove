@@ -48,7 +48,8 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(app.staticTexts["Where do you feel pain or stiffness?"].exists)
         XCTAssertFalse(app.staticTexts["Region"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["Move & Zoom"].exists)
-        XCTAssert(app.buttons["Close"].exists)
+        let closeEditor = app.buttons["CloseImageAnnotationEditor"]
+        XCTAssert(closeEditor.exists)
         XCTAssertFalse(app.buttons["Done"].exists)
         XCTAssertFalse(app.buttons["Undo"].exists)
         XCTAssertFalse(app.buttons["Redo"].exists)
@@ -72,12 +73,11 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(app.buttons["Redo"].exists)
         XCTAssert(app.buttons["Undo"].isEnabled)
         XCTAssertFalse(app.buttons["Redo"].isEnabled)
-        // An empty drawing turns Done into Close. "Close" alone would also find the questionnaire's own Close button
-        // underneath the editor, so the empty drawing shows as Done going away.
+        XCTAssertFalse(closeEditor.exists)
         app.buttons["Undo"].waitUntilSettled(timeout: 2)
         app.buttons["Undo"].tap()
         XCTAssert(app.buttons["Redo"].isEnabled)
-        XCTAssert(waitUntil(timeout: 2) { !app.buttons["Done"].exists })
+        XCTAssert(waitUntil(timeout: 2) { closeEditor.exists })
         app.buttons["Redo"].waitUntilSettled(timeout: 2)
         app.buttons["Redo"].tap()
         XCTAssert(waitUntil(timeout: 2) { app.buttons["Done"].exists })
@@ -87,7 +87,7 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         XCTAssertFalse(painRegion.isSelected)
         strokeStart.press(forDuration: 0.1, thenDragTo: strokeEnd)
         // the pass along the stroke takes it out entirely, and the erase is one step of the history
-        XCTAssert(waitUntil(timeout: 2) { !app.buttons["Done"].exists })
+        XCTAssert(waitUntil(timeout: 5) { closeEditor.exists })
         XCTAssert(app.buttons["Undo"].isEnabled)
         app.buttons["Undo"].waitUntilSettled(timeout: 2)
         app.buttons["Undo"].tap()
