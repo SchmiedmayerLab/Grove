@@ -36,6 +36,15 @@ extension PairContext {
                 ))
                 continue
             }
+            if ["valueDate", "valueDateTime", "valueTime"].contains(answerValue.key),
+               PairCondition(key: answerValue.key, value: answerValue.value) == nil {
+                issues.append(.init(
+                    code: .answerType,
+                    path: answerPath,
+                    message: "Temporal answer is invalid or uses a fractional leap second."
+                ))
+                continue
+            }
             let options = definition["answerOption"] as? [FHIRJSONObject] ?? []
             if !options.isEmpty,
                ["valueCoding", "valueString", "valueInteger", "valueDate", "valueTime"]
