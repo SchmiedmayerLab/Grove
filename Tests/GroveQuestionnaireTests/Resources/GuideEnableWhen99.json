@@ -1,0 +1,2472 @@
+{
+  "revision": "8d5aada9d0c443f0feb0a373639d0ef98ad90897",
+  "pairs": [
+    {
+      "id": "test_repeating_groups_evaluate_enablement_per_occurrence/1",
+      "questionnaire": {
+        "resourceType": "Questionnaire",
+        "id": "paired-questionnaire",
+        "language": "en-US",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/artifact-versionAlgorithm",
+            "valueCoding": {
+              "system": "http://hl7.org/fhir/version-algorithm",
+              "code": "semver"
+            }
+          }
+        ],
+        "url": "https://example.org/fhir/Questionnaire/paired-questionnaire",
+        "version": "1.2.0",
+        "name": "PairedQuestionnaire",
+        "title": "Paired Questionnaire",
+        "status": "active",
+        "subjectType": [
+          "Patient"
+        ],
+        "item": [
+          {
+            "linkId": "episode",
+            "text": "Episode",
+            "type": "group",
+            "repeats": true,
+            "item": [
+              {
+                "linkId": "symptom-present",
+                "text": "Was a symptom present?",
+                "type": "boolean",
+                "required": true
+              },
+              {
+                "linkId": "symptom-note",
+                "text": "Describe the symptom",
+                "type": "string",
+                "required": true,
+                "enableWhen": [
+                  {
+                    "question": "symptom-present",
+                    "operator": "=",
+                    "answerBoolean": true
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "response": {
+        "resourceType": "QuestionnaireResponse",
+        "id": "paired-response",
+        "language": "en-US",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/questionnaireresponse-completionMode",
+            "valueCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationMode",
+                  "code": "ELECTRONIC"
+                }
+              ]
+            }
+          }
+        ],
+        "identifier": {
+          "system": "https://example.org/questionnaire-response-id",
+          "value": "paired-response-1"
+        },
+        "questionnaire": "https://example.org/fhir/Questionnaire/paired-questionnaire|1.2.0",
+        "status": "completed",
+        "subject": {
+          "reference": "Patient/participant-000"
+        },
+        "authored": "2026-08-19T12:00:00-07:00",
+        "item": [
+          {
+            "linkId": "episode",
+            "item": [
+              {
+                "linkId": "symptom-present",
+                "answer": [
+                  {
+                    "valueBoolean": true
+                  }
+                ]
+              },
+              {
+                "linkId": "symptom-note",
+                "answer": [
+                  {
+                    "valueString": "Headache"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "linkId": "episode",
+            "item": [
+              {
+                "linkId": "symptom-present",
+                "answer": [
+                  {
+                    "valueBoolean": false
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "id": "test_repeating_groups_evaluate_enablement_per_occurrence/2",
+      "questionnaire": {
+        "resourceType": "Questionnaire",
+        "id": "paired-questionnaire",
+        "language": "en-US",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/artifact-versionAlgorithm",
+            "valueCoding": {
+              "system": "http://hl7.org/fhir/version-algorithm",
+              "code": "semver"
+            }
+          }
+        ],
+        "url": "https://example.org/fhir/Questionnaire/paired-questionnaire",
+        "version": "1.2.0",
+        "name": "PairedQuestionnaire",
+        "title": "Paired Questionnaire",
+        "status": "active",
+        "subjectType": [
+          "Patient"
+        ],
+        "item": [
+          {
+            "linkId": "episode",
+            "text": "Episode",
+            "type": "group",
+            "repeats": true,
+            "item": [
+              {
+                "linkId": "symptom-present",
+                "text": "Was a symptom present?",
+                "type": "boolean",
+                "required": true
+              },
+              {
+                "linkId": "symptom-note",
+                "text": "Describe the symptom",
+                "type": "string",
+                "required": true,
+                "enableWhen": [
+                  {
+                    "question": "symptom-present",
+                    "operator": "=",
+                    "answerBoolean": true
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "response": {
+        "resourceType": "QuestionnaireResponse",
+        "id": "paired-response",
+        "language": "en-US",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/questionnaireresponse-completionMode",
+            "valueCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationMode",
+                  "code": "ELECTRONIC"
+                }
+              ]
+            }
+          }
+        ],
+        "identifier": {
+          "system": "https://example.org/questionnaire-response-id",
+          "value": "paired-response-1"
+        },
+        "questionnaire": "https://example.org/fhir/Questionnaire/paired-questionnaire|1.2.0",
+        "status": "completed",
+        "subject": {
+          "reference": "Patient/participant-000"
+        },
+        "authored": "2026-08-19T12:00:00-07:00",
+        "item": [
+          {
+            "linkId": "episode",
+            "item": [
+              {
+                "linkId": "symptom-present",
+                "answer": [
+                  {
+                    "valueBoolean": true
+                  }
+                ]
+              },
+              {
+                "linkId": "symptom-note",
+                "answer": [
+                  {
+                    "valueString": "Headache"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "linkId": "episode",
+            "item": [
+              {
+                "linkId": "symptom-present",
+                "answer": [
+                  {
+                    "valueBoolean": false
+                  }
+                ]
+              },
+              {
+                "linkId": "symptom-note",
+                "answer": [
+                  {
+                    "valueString": "Must be absent"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "issues": [
+        {
+          "rule": "pair-item-disabled",
+          "path": "QuestionnaireResponse.item[1].item[1]"
+        }
+      ]
+    },
+    {
+      "id": "test_enable_when_reads_a_later_question_from_the_previous_repetition/1",
+      "questionnaire": {
+        "resourceType": "Questionnaire",
+        "id": "paired-questionnaire",
+        "language": "en-US",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/artifact-versionAlgorithm",
+            "valueCoding": {
+              "system": "http://hl7.org/fhir/version-algorithm",
+              "code": "semver"
+            }
+          }
+        ],
+        "url": "https://example.org/fhir/Questionnaire/paired-questionnaire",
+        "version": "1.2.0",
+        "name": "PairedQuestionnaire",
+        "title": "Paired Questionnaire",
+        "status": "active",
+        "subjectType": [
+          "Patient"
+        ],
+        "item": [
+          {
+            "linkId": "visit",
+            "text": "Visit",
+            "type": "group",
+            "repeats": true,
+            "item": [
+              {
+                "linkId": "note",
+                "text": "Note",
+                "type": "string",
+                "required": true,
+                "enableWhen": [
+                  {
+                    "question": "attended",
+                    "operator": "=",
+                    "answerBoolean": true
+                  }
+                ]
+              },
+              {
+                "linkId": "attended",
+                "text": "Attended?",
+                "type": "boolean"
+              }
+            ]
+          }
+        ]
+      },
+      "response": {
+        "resourceType": "QuestionnaireResponse",
+        "id": "paired-response",
+        "language": "en-US",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/questionnaireresponse-completionMode",
+            "valueCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationMode",
+                  "code": "ELECTRONIC"
+                }
+              ]
+            }
+          }
+        ],
+        "identifier": {
+          "system": "https://example.org/questionnaire-response-id",
+          "value": "paired-response-1"
+        },
+        "questionnaire": "https://example.org/fhir/Questionnaire/paired-questionnaire|1.2.0",
+        "status": "completed",
+        "subject": {
+          "reference": "Patient/participant-000"
+        },
+        "authored": "2026-08-19T12:00:00-07:00",
+        "item": [
+          {
+            "linkId": "visit",
+            "item": [
+              {
+                "linkId": "note",
+                "answer": [
+                  {
+                    "valueString": "Text"
+                  }
+                ]
+              },
+              {
+                "linkId": "attended",
+                "answer": [
+                  {
+                    "valueBoolean": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "linkId": "visit",
+            "item": [
+              {
+                "linkId": "note",
+                "answer": [
+                  {
+                    "valueString": "Text"
+                  }
+                ]
+              },
+              {
+                "linkId": "attended",
+                "answer": [
+                  {
+                    "valueBoolean": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "linkId": "visit",
+            "item": [
+              {
+                "linkId": "attended",
+                "answer": [
+                  {
+                    "valueBoolean": true
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "id": "test_enable_when_reads_a_later_question_from_the_previous_repetition/2",
+      "questionnaire": {
+        "resourceType": "Questionnaire",
+        "id": "paired-questionnaire",
+        "language": "en-US",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/artifact-versionAlgorithm",
+            "valueCoding": {
+              "system": "http://hl7.org/fhir/version-algorithm",
+              "code": "semver"
+            }
+          }
+        ],
+        "url": "https://example.org/fhir/Questionnaire/paired-questionnaire",
+        "version": "1.2.0",
+        "name": "PairedQuestionnaire",
+        "title": "Paired Questionnaire",
+        "status": "active",
+        "subjectType": [
+          "Patient"
+        ],
+        "item": [
+          {
+            "linkId": "visit",
+            "text": "Visit",
+            "type": "group",
+            "repeats": true,
+            "item": [
+              {
+                "linkId": "note",
+                "text": "Note",
+                "type": "string",
+                "required": true,
+                "enableWhen": [
+                  {
+                    "question": "attended",
+                    "operator": "=",
+                    "answerBoolean": true
+                  }
+                ]
+              },
+              {
+                "linkId": "attended",
+                "text": "Attended?",
+                "type": "boolean"
+              }
+            ]
+          }
+        ]
+      },
+      "response": {
+        "resourceType": "QuestionnaireResponse",
+        "id": "paired-response",
+        "language": "en-US",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/questionnaireresponse-completionMode",
+            "valueCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationMode",
+                  "code": "ELECTRONIC"
+                }
+              ]
+            }
+          }
+        ],
+        "identifier": {
+          "system": "https://example.org/questionnaire-response-id",
+          "value": "paired-response-1"
+        },
+        "questionnaire": "https://example.org/fhir/Questionnaire/paired-questionnaire|1.2.0",
+        "status": "completed",
+        "subject": {
+          "reference": "Patient/participant-000"
+        },
+        "authored": "2026-08-19T12:00:00-07:00",
+        "item": [
+          {
+            "linkId": "visit",
+            "item": [
+              {
+                "linkId": "note",
+                "answer": [
+                  {
+                    "valueString": "Text"
+                  }
+                ]
+              },
+              {
+                "linkId": "attended",
+                "answer": [
+                  {
+                    "valueBoolean": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "linkId": "visit",
+            "item": [
+              {
+                "linkId": "note",
+                "answer": [
+                  {
+                    "valueString": "Text"
+                  }
+                ]
+              },
+              {
+                "linkId": "attended",
+                "answer": [
+                  {
+                    "valueBoolean": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "linkId": "visit",
+            "item": [
+              {
+                "linkId": "note",
+                "answer": [
+                  {
+                    "valueString": "Text"
+                  }
+                ]
+              },
+              {
+                "linkId": "attended",
+                "answer": [
+                  {
+                    "valueBoolean": true
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "issues": [
+        {
+          "rule": "pair-item-disabled",
+          "path": "QuestionnaireResponse.item[2].item[0]"
+        }
+      ]
+    },
+    {
+      "id": "test_enable_when_after_a_repeating_group_reads_its_last_repetition/1",
+      "questionnaire": {
+        "resourceType": "Questionnaire",
+        "id": "paired-questionnaire",
+        "language": "en-US",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/artifact-versionAlgorithm",
+            "valueCoding": {
+              "system": "http://hl7.org/fhir/version-algorithm",
+              "code": "semver"
+            }
+          }
+        ],
+        "url": "https://example.org/fhir/Questionnaire/paired-questionnaire",
+        "version": "1.2.0",
+        "name": "PairedQuestionnaire",
+        "title": "Paired Questionnaire",
+        "status": "active",
+        "subjectType": [
+          "Patient"
+        ],
+        "item": [
+          {
+            "linkId": "episode",
+            "text": "Episode",
+            "type": "group",
+            "repeats": true,
+            "item": [
+              {
+                "linkId": "symptom",
+                "text": "Symptom?",
+                "type": "boolean"
+              }
+            ]
+          },
+          {
+            "linkId": "summary",
+            "text": "Summary",
+            "type": "string",
+            "required": true,
+            "enableWhen": [
+              {
+                "question": "symptom",
+                "operator": "=",
+                "answerBoolean": true
+              }
+            ]
+          }
+        ]
+      },
+      "response": {
+        "resourceType": "QuestionnaireResponse",
+        "id": "paired-response",
+        "language": "en-US",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/questionnaireresponse-completionMode",
+            "valueCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationMode",
+                  "code": "ELECTRONIC"
+                }
+              ]
+            }
+          }
+        ],
+        "identifier": {
+          "system": "https://example.org/questionnaire-response-id",
+          "value": "paired-response-1"
+        },
+        "questionnaire": "https://example.org/fhir/Questionnaire/paired-questionnaire|1.2.0",
+        "status": "completed",
+        "subject": {
+          "reference": "Patient/participant-000"
+        },
+        "authored": "2026-08-19T12:00:00-07:00",
+        "item": [
+          {
+            "linkId": "episode",
+            "item": [
+              {
+                "linkId": "symptom",
+                "answer": [
+                  {
+                    "valueBoolean": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "linkId": "episode",
+            "item": [
+              {
+                "linkId": "symptom",
+                "answer": [
+                  {
+                    "valueBoolean": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "linkId": "summary",
+            "answer": [
+              {
+                "valueString": "Text"
+              }
+            ]
+          }
+        ]
+      },
+      "issues": [
+        {
+          "rule": "pair-item-disabled",
+          "path": "QuestionnaireResponse.item[2]"
+        }
+      ]
+    },
+    {
+      "id": "test_enable_when_after_a_repeating_group_reads_its_last_repetition/2",
+      "questionnaire": {
+        "resourceType": "Questionnaire",
+        "id": "paired-questionnaire",
+        "language": "en-US",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/artifact-versionAlgorithm",
+            "valueCoding": {
+              "system": "http://hl7.org/fhir/version-algorithm",
+              "code": "semver"
+            }
+          }
+        ],
+        "url": "https://example.org/fhir/Questionnaire/paired-questionnaire",
+        "version": "1.2.0",
+        "name": "PairedQuestionnaire",
+        "title": "Paired Questionnaire",
+        "status": "active",
+        "subjectType": [
+          "Patient"
+        ],
+        "item": [
+          {
+            "linkId": "episode",
+            "text": "Episode",
+            "type": "group",
+            "repeats": true,
+            "item": [
+              {
+                "linkId": "symptom",
+                "text": "Symptom?",
+                "type": "boolean"
+              }
+            ]
+          },
+          {
+            "linkId": "summary",
+            "text": "Summary",
+            "type": "string",
+            "required": true,
+            "enableWhen": [
+              {
+                "question": "symptom",
+                "operator": "=",
+                "answerBoolean": true
+              }
+            ]
+          }
+        ]
+      },
+      "response": {
+        "resourceType": "QuestionnaireResponse",
+        "id": "paired-response",
+        "language": "en-US",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/questionnaireresponse-completionMode",
+            "valueCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationMode",
+                  "code": "ELECTRONIC"
+                }
+              ]
+            }
+          }
+        ],
+        "identifier": {
+          "system": "https://example.org/questionnaire-response-id",
+          "value": "paired-response-1"
+        },
+        "questionnaire": "https://example.org/fhir/Questionnaire/paired-questionnaire|1.2.0",
+        "status": "completed",
+        "subject": {
+          "reference": "Patient/participant-000"
+        },
+        "authored": "2026-08-19T12:00:00-07:00",
+        "item": [
+          {
+            "linkId": "episode",
+            "item": [
+              {
+                "linkId": "symptom",
+                "answer": [
+                  {
+                    "valueBoolean": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "linkId": "episode",
+            "item": [
+              {
+                "linkId": "symptom",
+                "answer": [
+                  {
+                    "valueBoolean": false
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "id": "test_enable_when_after_a_repeating_group_reads_its_last_repetition/3",
+      "questionnaire": {
+        "resourceType": "Questionnaire",
+        "id": "paired-questionnaire",
+        "language": "en-US",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/artifact-versionAlgorithm",
+            "valueCoding": {
+              "system": "http://hl7.org/fhir/version-algorithm",
+              "code": "semver"
+            }
+          }
+        ],
+        "url": "https://example.org/fhir/Questionnaire/paired-questionnaire",
+        "version": "1.2.0",
+        "name": "PairedQuestionnaire",
+        "title": "Paired Questionnaire",
+        "status": "active",
+        "subjectType": [
+          "Patient"
+        ],
+        "item": [
+          {
+            "linkId": "episode",
+            "text": "Episode",
+            "type": "group",
+            "repeats": true,
+            "item": [
+              {
+                "linkId": "symptom",
+                "text": "Symptom?",
+                "type": "boolean"
+              }
+            ]
+          },
+          {
+            "linkId": "summary",
+            "text": "Summary",
+            "type": "string",
+            "required": true,
+            "enableWhen": [
+              {
+                "question": "symptom",
+                "operator": "=",
+                "answerBoolean": true
+              }
+            ]
+          }
+        ]
+      },
+      "response": {
+        "resourceType": "QuestionnaireResponse",
+        "id": "paired-response",
+        "language": "en-US",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/questionnaireresponse-completionMode",
+            "valueCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationMode",
+                  "code": "ELECTRONIC"
+                }
+              ]
+            }
+          }
+        ],
+        "identifier": {
+          "system": "https://example.org/questionnaire-response-id",
+          "value": "paired-response-1"
+        },
+        "questionnaire": "https://example.org/fhir/Questionnaire/paired-questionnaire|1.2.0",
+        "status": "completed",
+        "subject": {
+          "reference": "Patient/participant-000"
+        },
+        "authored": "2026-08-19T12:00:00-07:00",
+        "item": [
+          {
+            "linkId": "episode",
+            "item": [
+              {
+                "linkId": "symptom",
+                "answer": [
+                  {
+                    "valueBoolean": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "linkId": "episode",
+            "item": [
+              {
+                "linkId": "symptom",
+                "answer": [
+                  {
+                    "valueBoolean": true
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "issues": [
+        {
+          "rule": "pair-required-item",
+          "path": "QuestionnaireResponse.item"
+        }
+      ]
+    },
+    {
+      "id": "test_enable_when_reads_an_omitted_question_in_its_own_repetition/1",
+      "questionnaire": {
+        "resourceType": "Questionnaire",
+        "id": "paired-questionnaire",
+        "language": "en-US",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/artifact-versionAlgorithm",
+            "valueCoding": {
+              "system": "http://hl7.org/fhir/version-algorithm",
+              "code": "semver"
+            }
+          }
+        ],
+        "url": "https://example.org/fhir/Questionnaire/paired-questionnaire",
+        "version": "1.2.0",
+        "name": "PairedQuestionnaire",
+        "title": "Paired Questionnaire",
+        "status": "active",
+        "subjectType": [
+          "Patient"
+        ],
+        "item": [
+          {
+            "linkId": "round",
+            "text": "Round",
+            "type": "group",
+            "repeats": true,
+            "item": [
+              {
+                "linkId": "played",
+                "text": "Played?",
+                "type": "boolean"
+              },
+              {
+                "linkId": "score",
+                "text": "Score",
+                "type": "string",
+                "enableWhen": [
+                  {
+                    "question": "played",
+                    "operator": "=",
+                    "answerBoolean": true
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "response": {
+        "resourceType": "QuestionnaireResponse",
+        "id": "paired-response",
+        "language": "en-US",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/questionnaireresponse-completionMode",
+            "valueCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationMode",
+                  "code": "ELECTRONIC"
+                }
+              ]
+            }
+          }
+        ],
+        "identifier": {
+          "system": "https://example.org/questionnaire-response-id",
+          "value": "paired-response-1"
+        },
+        "questionnaire": "https://example.org/fhir/Questionnaire/paired-questionnaire|1.2.0",
+        "status": "completed",
+        "subject": {
+          "reference": "Patient/participant-000"
+        },
+        "authored": "2026-08-19T12:00:00-07:00",
+        "item": [
+          {
+            "linkId": "round",
+            "item": [
+              {
+                "linkId": "played",
+                "answer": [
+                  {
+                    "valueBoolean": true
+                  }
+                ]
+              },
+              {
+                "linkId": "score",
+                "answer": [
+                  {
+                    "valueString": "Text"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "linkId": "round",
+            "item": [
+              {
+                "linkId": "score",
+                "answer": [
+                  {
+                    "valueString": "Text"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "issues": [
+        {
+          "rule": "pair-item-disabled",
+          "path": "QuestionnaireResponse.item[1].item[0]"
+        }
+      ]
+    },
+    {
+      "id": "test_enable_when_in_nested_repeating_groups_reads_the_nearest_occurrence/1",
+      "questionnaire": {
+        "resourceType": "Questionnaire",
+        "id": "paired-questionnaire",
+        "language": "en-US",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/artifact-versionAlgorithm",
+            "valueCoding": {
+              "system": "http://hl7.org/fhir/version-algorithm",
+              "code": "semver"
+            }
+          }
+        ],
+        "url": "https://example.org/fhir/Questionnaire/paired-questionnaire",
+        "version": "1.2.0",
+        "name": "PairedQuestionnaire",
+        "title": "Paired Questionnaire",
+        "status": "active",
+        "subjectType": [
+          "Patient"
+        ],
+        "item": [
+          {
+            "linkId": "outer",
+            "text": "Outer",
+            "type": "group",
+            "repeats": true,
+            "item": [
+              {
+                "linkId": "flag",
+                "text": "Flag?",
+                "type": "boolean"
+              },
+              {
+                "linkId": "inner",
+                "text": "Inner",
+                "type": "group",
+                "repeats": true,
+                "item": [
+                  {
+                    "linkId": "flag-note",
+                    "text": "Flag note",
+                    "type": "string",
+                    "enableWhen": [
+                      {
+                        "question": "flag",
+                        "operator": "=",
+                        "answerBoolean": true
+                      }
+                    ]
+                  },
+                  {
+                    "linkId": "late-note",
+                    "text": "Late note",
+                    "type": "string",
+                    "enableWhen": [
+                      {
+                        "question": "late",
+                        "operator": "=",
+                        "answerBoolean": true
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "linkId": "late",
+                "text": "Late?",
+                "type": "boolean"
+              }
+            ]
+          }
+        ]
+      },
+      "response": {
+        "resourceType": "QuestionnaireResponse",
+        "id": "paired-response",
+        "language": "en-US",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/questionnaireresponse-completionMode",
+            "valueCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationMode",
+                  "code": "ELECTRONIC"
+                }
+              ]
+            }
+          }
+        ],
+        "identifier": {
+          "system": "https://example.org/questionnaire-response-id",
+          "value": "paired-response-1"
+        },
+        "questionnaire": "https://example.org/fhir/Questionnaire/paired-questionnaire|1.2.0",
+        "status": "completed",
+        "subject": {
+          "reference": "Patient/participant-000"
+        },
+        "authored": "2026-08-19T12:00:00-07:00",
+        "item": [
+          {
+            "linkId": "outer",
+            "item": [
+              {
+                "linkId": "flag",
+                "answer": [
+                  {
+                    "valueBoolean": true
+                  }
+                ]
+              },
+              {
+                "linkId": "inner",
+                "item": [
+                  {
+                    "linkId": "flag-note",
+                    "answer": [
+                      {
+                        "valueString": "Text"
+                      }
+                    ]
+                  },
+                  {
+                    "linkId": "late-note",
+                    "answer": [
+                      {
+                        "valueString": "Text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "linkId": "inner",
+                "item": [
+                  {
+                    "linkId": "flag-note",
+                    "answer": [
+                      {
+                        "valueString": "Text"
+                      }
+                    ]
+                  },
+                  {
+                    "linkId": "late-note",
+                    "answer": [
+                      {
+                        "valueString": "Text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "linkId": "late",
+                "answer": [
+                  {
+                    "valueBoolean": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "linkId": "outer",
+            "item": [
+              {
+                "linkId": "flag",
+                "answer": [
+                  {
+                    "valueBoolean": false
+                  }
+                ]
+              },
+              {
+                "linkId": "inner",
+                "item": [
+                  {
+                    "linkId": "late-note",
+                    "answer": [
+                      {
+                        "valueString": "Text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "linkId": "late",
+                "answer": [
+                  {
+                    "valueBoolean": false
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "issues": []
+    },
+    {
+      "id": "test_enable_when_in_nested_repeating_groups_reads_the_nearest_occurrence/2",
+      "questionnaire": {
+        "resourceType": "Questionnaire",
+        "id": "paired-questionnaire",
+        "language": "en-US",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/artifact-versionAlgorithm",
+            "valueCoding": {
+              "system": "http://hl7.org/fhir/version-algorithm",
+              "code": "semver"
+            }
+          }
+        ],
+        "url": "https://example.org/fhir/Questionnaire/paired-questionnaire",
+        "version": "1.2.0",
+        "name": "PairedQuestionnaire",
+        "title": "Paired Questionnaire",
+        "status": "active",
+        "subjectType": [
+          "Patient"
+        ],
+        "item": [
+          {
+            "linkId": "outer",
+            "text": "Outer",
+            "type": "group",
+            "repeats": true,
+            "item": [
+              {
+                "linkId": "flag",
+                "text": "Flag?",
+                "type": "boolean"
+              },
+              {
+                "linkId": "inner",
+                "text": "Inner",
+                "type": "group",
+                "repeats": true,
+                "item": [
+                  {
+                    "linkId": "flag-note",
+                    "text": "Flag note",
+                    "type": "string",
+                    "enableWhen": [
+                      {
+                        "question": "flag",
+                        "operator": "=",
+                        "answerBoolean": true
+                      }
+                    ]
+                  },
+                  {
+                    "linkId": "late-note",
+                    "text": "Late note",
+                    "type": "string",
+                    "enableWhen": [
+                      {
+                        "question": "late",
+                        "operator": "=",
+                        "answerBoolean": true
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "linkId": "late",
+                "text": "Late?",
+                "type": "boolean"
+              }
+            ]
+          }
+        ]
+      },
+      "response": {
+        "resourceType": "QuestionnaireResponse",
+        "id": "paired-response",
+        "language": "en-US",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/questionnaireresponse-completionMode",
+            "valueCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationMode",
+                  "code": "ELECTRONIC"
+                }
+              ]
+            }
+          }
+        ],
+        "identifier": {
+          "system": "https://example.org/questionnaire-response-id",
+          "value": "paired-response-1"
+        },
+        "questionnaire": "https://example.org/fhir/Questionnaire/paired-questionnaire|1.2.0",
+        "status": "completed",
+        "subject": {
+          "reference": "Patient/participant-000"
+        },
+        "authored": "2026-08-19T12:00:00-07:00",
+        "item": [
+          {
+            "linkId": "outer",
+            "item": [
+              {
+                "linkId": "flag",
+                "answer": [
+                  {
+                    "valueBoolean": true
+                  }
+                ]
+              },
+              {
+                "linkId": "inner",
+                "item": [
+                  {
+                    "linkId": "flag-note",
+                    "answer": [
+                      {
+                        "valueString": "Text"
+                      }
+                    ]
+                  },
+                  {
+                    "linkId": "late-note",
+                    "answer": [
+                      {
+                        "valueString": "Text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "linkId": "inner",
+                "item": [
+                  {
+                    "linkId": "flag-note",
+                    "answer": [
+                      {
+                        "valueString": "Text"
+                      }
+                    ]
+                  },
+                  {
+                    "linkId": "late-note",
+                    "answer": [
+                      {
+                        "valueString": "Text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "linkId": "late",
+                "answer": [
+                  {
+                    "valueBoolean": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "linkId": "outer",
+            "item": [
+              {
+                "linkId": "flag",
+                "answer": [
+                  {
+                    "valueBoolean": false
+                  }
+                ]
+              },
+              {
+                "linkId": "inner",
+                "item": [
+                  {
+                    "linkId": "flag-note",
+                    "answer": [
+                      {
+                        "valueString": "Text"
+                      }
+                    ]
+                  },
+                  {
+                    "linkId": "late-note",
+                    "answer": [
+                      {
+                        "valueString": "Text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "linkId": "late",
+                "answer": [
+                  {
+                    "valueBoolean": false
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "issues": [
+        {
+          "rule": "pair-item-disabled",
+          "path": "QuestionnaireResponse.item[1].item[1].item[0]"
+        }
+      ]
+    },
+    {
+      "id": "test_enable_when_does_not_skip_a_disabled_nearest_occurrence/1",
+      "questionnaire": {
+        "resourceType": "Questionnaire",
+        "id": "paired-questionnaire",
+        "language": "en-US",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/artifact-versionAlgorithm",
+            "valueCoding": {
+              "system": "http://hl7.org/fhir/version-algorithm",
+              "code": "semver"
+            }
+          }
+        ],
+        "url": "https://example.org/fhir/Questionnaire/paired-questionnaire",
+        "version": "1.2.0",
+        "name": "PairedQuestionnaire",
+        "title": "Paired Questionnaire",
+        "status": "active",
+        "subjectType": [
+          "Patient"
+        ],
+        "item": [
+          {
+            "linkId": "round",
+            "text": "Round",
+            "type": "group",
+            "repeats": true,
+            "item": [
+              {
+                "linkId": "played",
+                "text": "Played?",
+                "type": "boolean"
+              },
+              {
+                "linkId": "score",
+                "text": "Score",
+                "type": "string",
+                "enableWhen": [
+                  {
+                    "question": "played",
+                    "operator": "=",
+                    "answerBoolean": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "linkId": "summary",
+            "text": "Summary",
+            "type": "string",
+            "enableWhen": [
+              {
+                "question": "score",
+                "operator": "exists",
+                "answerBoolean": true
+              }
+            ]
+          }
+        ]
+      },
+      "response": {
+        "resourceType": "QuestionnaireResponse",
+        "id": "paired-response",
+        "language": "en-US",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/questionnaireresponse-completionMode",
+            "valueCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationMode",
+                  "code": "ELECTRONIC"
+                }
+              ]
+            }
+          }
+        ],
+        "identifier": {
+          "system": "https://example.org/questionnaire-response-id",
+          "value": "paired-response-1"
+        },
+        "questionnaire": "https://example.org/fhir/Questionnaire/paired-questionnaire|1.2.0",
+        "status": "completed",
+        "subject": {
+          "reference": "Patient/participant-000"
+        },
+        "authored": "2026-08-19T12:00:00-07:00",
+        "item": [
+          {
+            "linkId": "round",
+            "item": [
+              {
+                "linkId": "played",
+                "answer": [
+                  {
+                    "valueBoolean": true
+                  }
+                ]
+              },
+              {
+                "linkId": "score",
+                "answer": [
+                  {
+                    "valueString": "Text"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "linkId": "round",
+            "item": [
+              {
+                "linkId": "played",
+                "answer": [
+                  {
+                    "valueBoolean": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "linkId": "summary",
+            "answer": [
+              {
+                "valueString": "Text"
+              }
+            ]
+          }
+        ]
+      },
+      "issues": [
+        {
+          "rule": "pair-item-disabled",
+          "path": "QuestionnaireResponse.item[2]"
+        }
+      ]
+    },
+    {
+      "id": "test_enable_when_beneath_an_answer_reads_every_answer_of_the_question/1",
+      "questionnaire": {
+        "resourceType": "Questionnaire",
+        "id": "paired-questionnaire",
+        "language": "en-US",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/artifact-versionAlgorithm",
+            "valueCoding": {
+              "system": "http://hl7.org/fhir/version-algorithm",
+              "code": "semver"
+            }
+          }
+        ],
+        "url": "https://example.org/fhir/Questionnaire/paired-questionnaire",
+        "version": "1.2.0",
+        "name": "PairedQuestionnaire",
+        "title": "Paired Questionnaire",
+        "status": "active",
+        "subjectType": [
+          "Patient"
+        ],
+        "item": [
+          {
+            "linkId": "site",
+            "text": "Site",
+            "type": "string",
+            "repeats": true,
+            "item": [
+              {
+                "linkId": "knee-detail",
+                "text": "Knee detail",
+                "type": "string",
+                "enableWhen": [
+                  {
+                    "question": "site",
+                    "operator": "=",
+                    "answerString": "Knee"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "response": {
+        "resourceType": "QuestionnaireResponse",
+        "id": "paired-response",
+        "language": "en-US",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/questionnaireresponse-completionMode",
+            "valueCodeableConcept": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationMode",
+                  "code": "ELECTRONIC"
+                }
+              ]
+            }
+          }
+        ],
+        "identifier": {
+          "system": "https://example.org/questionnaire-response-id",
+          "value": "paired-response-1"
+        },
+        "questionnaire": "https://example.org/fhir/Questionnaire/paired-questionnaire|1.2.0",
+        "status": "completed",
+        "subject": {
+          "reference": "Patient/participant-000"
+        },
+        "authored": "2026-08-19T12:00:00-07:00",
+        "item": [
+          {
+            "linkId": "site",
+            "answer": [
+              {
+                "valueString": "Knee",
+                "item": [
+                  {
+                    "linkId": "knee-detail",
+                    "answer": [
+                      {
+                        "valueString": "Text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "valueString": "Ankle",
+                "item": [
+                  {
+                    "linkId": "knee-detail",
+                    "answer": [
+                      {
+                        "valueString": "Text"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "issues": []
+    }
+  ],
+  "comparisons": [
+    {
+      "id": "date-time-timezone-equivalence",
+      "sourceAnswer": {
+        "valueDateTime": "2026-08-29T09:00:00-07:00"
+      },
+      "operator": "=",
+      "conditionAnswer": {
+        "answerDateTime": "2026-08-29T16:00:00Z"
+      },
+      "expected": true
+    },
+    {
+      "id": "date-time-timezone-order",
+      "sourceAnswer": {
+        "valueDateTime": "2026-08-29T09:00:00-07:00"
+      },
+      "operator": "<",
+      "conditionAnswer": {
+        "answerDateTime": "2026-08-29T16:00:01Z"
+      },
+      "expected": true
+    },
+    {
+      "id": "date-partial-precision-overlap",
+      "sourceAnswer": {
+        "valueDate": "2026-08"
+      },
+      "operator": "<",
+      "conditionAnswer": {
+        "answerDate": "2026-08-15"
+      },
+      "expected": null
+    },
+    {
+      "id": "date-partial-precision-determinate-order",
+      "sourceAnswer": {
+        "valueDate": "2026-08"
+      },
+      "operator": "<",
+      "conditionAnswer": {
+        "answerDate": "2026-09-01"
+      },
+      "expected": true
+    },
+    {
+      "id": "date-time-fractional-precision-overlap",
+      "sourceAnswer": {
+        "valueDateTime": "2026-08-29T16:00:00Z"
+      },
+      "operator": "=",
+      "conditionAnswer": {
+        "answerDateTime": "2026-08-29T16:00:00.000Z"
+      },
+      "expected": null
+    },
+    {
+      "id": "date-and-date-time-are-not-interchangeable",
+      "sourceAnswer": {
+        "valueDate": "2026-08-29"
+      },
+      "operator": "=",
+      "conditionAnswer": {
+        "answerDateTime": "2026-08-29"
+      },
+      "expected": null
+    },
+    {
+      "id": "strings-do-not-use-lexical-order",
+      "sourceAnswer": {
+        "valueString": "later"
+      },
+      "operator": ">",
+      "conditionAnswer": {
+        "answerString": "earlier"
+      },
+      "expected": null
+    },
+    {
+      "id": "date-equal-at-identical-precision",
+      "sourceAnswer": {
+        "valueDate": "2026-08"
+      },
+      "operator": "=",
+      "conditionAnswer": {
+        "answerDate": "2026-08"
+      },
+      "expected": true
+    },
+    {
+      "id": "date-disjoint-at-different-precision",
+      "sourceAnswer": {
+        "valueDate": "2026-08"
+      },
+      "operator": "=",
+      "conditionAnswer": {
+        "answerDate": "2026-09-01"
+      },
+      "expected": false
+    },
+    {
+      "id": "date-time-partial-precision-overlap",
+      "sourceAnswer": {
+        "valueDateTime": "2026-08"
+      },
+      "operator": "<",
+      "conditionAnswer": {
+        "answerDateTime": "2026-08-15"
+      },
+      "expected": null
+    },
+    {
+      "id": "date-time-partial-precision-determinate-order",
+      "sourceAnswer": {
+        "valueDateTime": "2026-08"
+      },
+      "operator": "<",
+      "conditionAnswer": {
+        "answerDateTime": "2026-09"
+      },
+      "expected": true
+    },
+    {
+      "id": "time-fractional-precision-overlap",
+      "sourceAnswer": {
+        "valueTime": "12:00:00"
+      },
+      "operator": "<",
+      "conditionAnswer": {
+        "answerTime": "12:00:00.001"
+      },
+      "expected": null
+    },
+    {
+      "id": "time-fractional-precision-determinate-order",
+      "sourceAnswer": {
+        "valueTime": "12:00:00.000"
+      },
+      "operator": "<",
+      "conditionAnswer": {
+        "answerTime": "12:00:00.001"
+      },
+      "expected": true
+    },
+    {
+      "id": "date-time-offset-rolls-over-previous-day",
+      "sourceAnswer": {
+        "valueDateTime": "2026-01-01T00:15:00+14:00"
+      },
+      "operator": ">",
+      "conditionAnswer": {
+        "answerDateTime": "2025-12-31T10:14:59Z"
+      },
+      "expected": true
+    },
+    {
+      "id": "date-time-offset-rolls-over-next-day",
+      "sourceAnswer": {
+        "valueDateTime": "2026-12-31T23:45:00-14:00"
+      },
+      "operator": "=",
+      "conditionAnswer": {
+        "answerDateTime": "2027-01-01T13:45:00Z"
+      },
+      "expected": true
+    },
+    {
+      "id": "date-time-leap-second-offset-equivalence",
+      "sourceAnswer": {
+        "valueDateTime": "2016-12-31T23:59:60Z"
+      },
+      "operator": "=",
+      "conditionAnswer": {
+        "answerDateTime": "2017-01-01T00:59:60+01:00"
+      },
+      "expected": true
+    },
+    {
+      "id": "date-time-leap-second-before-next-minute",
+      "sourceAnswer": {
+        "valueDateTime": "2016-12-31T23:59:60Z"
+      },
+      "operator": "<",
+      "conditionAnswer": {
+        "answerDateTime": "2017-01-01T00:00:00Z"
+      },
+      "expected": true
+    },
+    {
+      "id": "time-leap-second-after-previous-second",
+      "sourceAnswer": {
+        "valueTime": "23:59:60"
+      },
+      "operator": ">",
+      "conditionAnswer": {
+        "answerTime": "23:59:59"
+      },
+      "expected": true
+    },
+    {
+      "id": "fractional-leap-second-is-not-admitted",
+      "sourceAnswer": {
+        "valueTime": "23:59:60.1"
+      },
+      "operator": "=",
+      "conditionAnswer": {
+        "answerTime": "23:59:60.1"
+      },
+      "expected": null
+    },
+    {
+      "id": "invalid-calendar-date-is-indeterminate",
+      "sourceAnswer": {
+        "valueDate": "2026-02-29"
+      },
+      "operator": "=",
+      "conditionAnswer": {
+        "answerDate": "2026-02-29"
+      },
+      "expected": null
+    },
+    {
+      "id": "not-equal-unanswered-is-true",
+      "sourceAnswers": [],
+      "operator": "!=",
+      "conditionAnswer": {
+        "answerCoding": {
+          "system": "https://example.org/codes",
+          "code": "a"
+        }
+      },
+      "expected": true
+    },
+    {
+      "id": "not-equal-only-equal-is-false",
+      "sourceAnswer": {
+        "valueCoding": {
+          "system": "https://example.org/codes",
+          "code": "a"
+        }
+      },
+      "operator": "!=",
+      "conditionAnswer": {
+        "answerCoding": {
+          "system": "https://example.org/codes",
+          "code": "a"
+        }
+      },
+      "expected": false
+    },
+    {
+      "id": "not-equal-mixed-repeated-answers-is-false",
+      "sourceAnswers": [
+        {
+          "valueCoding": {
+            "system": "https://example.org/codes",
+            "code": "a"
+          }
+        },
+        {
+          "valueCoding": {
+            "system": "https://example.org/codes",
+            "code": "b"
+          }
+        }
+      ],
+      "operator": "!=",
+      "conditionAnswer": {
+        "answerCoding": {
+          "system": "https://example.org/codes",
+          "code": "a"
+        }
+      },
+      "expected": false
+    },
+    {
+      "id": "not-equal-partial-date-is-indeterminate",
+      "sourceAnswer": {
+        "valueDate": "2026-08"
+      },
+      "operator": "!=",
+      "conditionAnswer": {
+        "answerDate": "2026-08-15"
+      },
+      "expected": null
+    },
+    {
+      "id": "not-equal-equal-and-indeterminate-answers-is-false",
+      "sourceAnswers": [
+        {
+          "valueDate": "2026-08"
+        },
+        {
+          "valueDate": "2026-08-15"
+        }
+      ],
+      "operator": "!=",
+      "conditionAnswer": {
+        "answerDate": "2026-08-15"
+      },
+      "expected": false
+    },
+    {
+      "id": "quantity-equality-compares-the-value",
+      "sourceAnswer": {
+        "valueQuantity": {
+          "value": 1,
+          "unit": "kg",
+          "system": "http://unitsofmeasure.org",
+          "code": "kg"
+        }
+      },
+      "operator": "=",
+      "conditionAnswer": {
+        "answerQuantity": {
+          "value": 2,
+          "unit": "kg",
+          "system": "http://unitsofmeasure.org",
+          "code": "kg"
+        }
+      },
+      "expected": false
+    },
+    {
+      "id": "quantity-equality-uses-the-coded-unit-not-display-text",
+      "sourceAnswer": {
+        "valueQuantity": {
+          "value": 1,
+          "unit": "kg",
+          "system": "http://unitsofmeasure.org",
+          "code": "kg"
+        }
+      },
+      "operator": "=",
+      "conditionAnswer": {
+        "answerQuantity": {
+          "value": 1,
+          "unit": "kilogram",
+          "system": "http://unitsofmeasure.org",
+          "code": "kg"
+        }
+      },
+      "expected": true
+    }
+  ],
+  "supplementalComparisons": [
+    {
+      "id": "quantity-unequal-across-coded-units",
+      "sourceAnswer": {
+        "valueQuantity": {
+          "value": 1,
+          "system": "http://unitsofmeasure.org",
+          "code": "kg"
+        }
+      },
+      "operator": "!=",
+      "conditionAnswer": {
+        "answerQuantity": {
+          "value": 1,
+          "system": "http://unitsofmeasure.org",
+          "code": "g"
+        }
+      },
+      "expected": true
+    },
+    {
+      "id": "quantity-order-indeterminate-across-coded-units",
+      "sourceAnswer": {
+        "valueQuantity": {
+          "value": 1,
+          "system": "http://unitsofmeasure.org",
+          "code": "kg"
+        }
+      },
+      "operator": "<",
+      "conditionAnswer": {
+        "answerQuantity": {
+          "value": 1,
+          "system": "http://unitsofmeasure.org",
+          "code": "g"
+        }
+      },
+      "expected": null
+    },
+    {
+      "id": "quantity-equality-requires-matching-system",
+      "sourceAnswer": {
+        "valueQuantity": {
+          "value": 1,
+          "code": "kg"
+        }
+      },
+      "operator": "=",
+      "conditionAnswer": {
+        "answerQuantity": {
+          "value": 1,
+          "system": "http://unitsofmeasure.org",
+          "code": "kg"
+        }
+      },
+      "expected": false
+    },
+    {
+      "id": "quantity-order-requires-both-systems",
+      "sourceAnswer": {
+        "valueQuantity": {
+          "value": 1,
+          "system": "http://unitsofmeasure.org",
+          "code": "kg"
+        }
+      },
+      "operator": ">=",
+      "conditionAnswer": {
+        "answerQuantity": {
+          "value": 1,
+          "code": "kg"
+        }
+      },
+      "expected": null
+    },
+    {
+      "id": "quantity-inequality-when-code-has-no-system",
+      "sourceAnswer": {
+        "valueQuantity": {
+          "value": 1,
+          "system": "http://unitsofmeasure.org",
+          "code": "kg"
+        }
+      },
+      "operator": "!=",
+      "conditionAnswer": {
+        "answerQuantity": {
+          "value": 1,
+          "code": "kg"
+        }
+      },
+      "expected": true
+    },
+    {
+      "id": "quantity-equality-uses-uncoded-display-unit",
+      "sourceAnswer": {
+        "valueQuantity": {
+          "value": 1,
+          "unit": "kg"
+        }
+      },
+      "operator": "=",
+      "conditionAnswer": {
+        "answerQuantity": {
+          "value": 1,
+          "unit": "kg"
+        }
+      },
+      "expected": true
+    },
+    {
+      "id": "quantity-uncoded-display-units-do-not-order",
+      "sourceAnswer": {
+        "valueQuantity": {
+          "value": 1,
+          "unit": "kg"
+        }
+      },
+      "operator": ">=",
+      "conditionAnswer": {
+        "answerQuantity": {
+          "value": 1,
+          "unit": "kg"
+        }
+      },
+      "expected": null
+    },
+    {
+      "id": "quantity-uncoded-different-labels-are-unequal",
+      "sourceAnswer": {
+        "valueQuantity": {
+          "value": 1,
+          "unit": "kg"
+        }
+      },
+      "operator": "!=",
+      "conditionAnswer": {
+        "answerQuantity": {
+          "value": 1,
+          "unit": "g"
+        }
+      },
+      "expected": true
+    },
+    {
+      "id": "quantity-order-matching-non-ucum-system",
+      "sourceAnswer": {
+        "valueQuantity": {
+          "value": 2,
+          "system": "urn:local:units",
+          "code": "x"
+        }
+      },
+      "operator": ">",
+      "conditionAnswer": {
+        "answerQuantity": {
+          "value": 1,
+          "system": "urn:local:units",
+          "code": "x"
+        }
+      },
+      "expected": true
+    },
+    {
+      "id": "quantity-comparator-does-not-change-equality",
+      "sourceAnswer": {
+        "valueQuantity": {
+          "value": 1,
+          "system": "http://unitsofmeasure.org",
+          "code": "kg",
+          "comparator": "<"
+        }
+      },
+      "operator": "=",
+      "conditionAnswer": {
+        "answerQuantity": {
+          "value": 1,
+          "system": "http://unitsofmeasure.org",
+          "code": "kg"
+        }
+      },
+      "expected": true
+    },
+    {
+      "id": "quantity-comparator-does-not-change-ordering",
+      "sourceAnswer": {
+        "valueQuantity": {
+          "value": 2,
+          "system": "http://unitsofmeasure.org",
+          "code": "kg",
+          "comparator": "<"
+        }
+      },
+      "operator": ">",
+      "conditionAnswer": {
+        "answerQuantity": {
+          "value": 1,
+          "system": "http://unitsofmeasure.org",
+          "code": "kg"
+        }
+      },
+      "expected": true
+    },
+    {
+      "id": "quantity-label-compares-exact-text",
+      "sourceAnswer": {
+        "valueQuantity": {
+          "value": 1,
+          "unit": "caf\u00e9"
+        }
+      },
+      "operator": "=",
+      "conditionAnswer": {
+        "answerQuantity": {
+          "value": 1,
+          "unit": "cafe\u0301"
+        }
+      },
+      "expected": false
+    },
+    {
+      "id": "quantity-code-compares-exact-text",
+      "sourceAnswer": {
+        "valueQuantity": {
+          "value": 1,
+          "system": "http://unitsofmeasure.org",
+          "code": "caf\u00e9"
+        }
+      },
+      "operator": "<=",
+      "conditionAnswer": {
+        "answerQuantity": {
+          "value": 1,
+          "system": "http://unitsofmeasure.org",
+          "code": "cafe\u0301"
+        }
+      },
+      "expected": null
+    },
+    {
+      "id": "quantity-system-compares-exact-text",
+      "sourceAnswer": {
+        "valueQuantity": {
+          "value": 1,
+          "system": "urn:units:caf\u00e9",
+          "code": "x"
+        }
+      },
+      "operator": ">=",
+      "conditionAnswer": {
+        "answerQuantity": {
+          "value": 1,
+          "system": "urn:units:cafe\u0301",
+          "code": "x"
+        }
+      },
+      "expected": null
+    },
+    {
+      "id": "coding-code-compares-exact-text",
+      "sourceAnswer": {
+        "valueCoding": {
+          "system": "urn:test",
+          "code": "caf\u00e9"
+        }
+      },
+      "operator": "=",
+      "conditionAnswer": {
+        "answerCoding": {
+          "system": "urn:test",
+          "code": "cafe\u0301"
+        }
+      },
+      "expected": false
+    },
+    {
+      "id": "coding-system-compares-exact-text",
+      "sourceAnswer": {
+        "valueCoding": {
+          "system": "urn:codes:caf\u00e9",
+          "code": "x"
+        }
+      },
+      "operator": "!=",
+      "conditionAnswer": {
+        "answerCoding": {
+          "system": "urn:codes:cafe\u0301",
+          "code": "x"
+        }
+      },
+      "expected": true
+    },
+    {
+      "id": "integer-and-decimal-equality-is-indeterminate",
+      "sourceAnswer": {
+        "valueInteger": 80
+      },
+      "operator": "=",
+      "conditionAnswer": {
+        "answerDecimal": 80.0
+      },
+      "expected": null
+    },
+    {
+      "id": "decimal-and-integer-inequality-is-indeterminate",
+      "sourceAnswer": {
+        "valueDecimal": 80.5
+      },
+      "operator": "!=",
+      "conditionAnswer": {
+        "answerInteger": 80
+      },
+      "expected": null
+    },
+    {
+      "id": "decimal-and-integer-order-is-indeterminate",
+      "sourceAnswer": {
+        "valueDecimal": 80.5
+      },
+      "operator": ">",
+      "conditionAnswer": {
+        "answerInteger": 80
+      },
+      "expected": null
+    },
+    {
+      "id": "integer-order",
+      "sourceAnswer": {
+        "valueInteger": 80
+      },
+      "operator": ">",
+      "conditionAnswer": {
+        "answerInteger": 79
+      },
+      "expected": true
+    },
+    {
+      "id": "civil-date-time-and-instant-order-is-indeterminate",
+      "sourceAnswer": {
+        "valueDateTime": "2026-08-29"
+      },
+      "operator": "<",
+      "conditionAnswer": {
+        "answerDateTime": "2026-09-01T00:00:00Z"
+      },
+      "expected": null
+    },
+    {
+      "id": "trailing-zero-digits-carry-precision",
+      "sourceAnswer": {
+        "valueTime": "12:00:00.1"
+      },
+      "operator": "=",
+      "conditionAnswer": {
+        "answerTime": "12:00:00.10"
+      },
+      "expected": null
+    },
+    {
+      "id": "late-fraction-before-leap-second",
+      "sourceAnswer": {
+        "valueTime": "23:59:59.999"
+      },
+      "operator": "<",
+      "conditionAnswer": {
+        "answerTime": "23:59:60"
+      },
+      "expected": true
+    },
+    {
+      "id": "whole-second-after-leap-second",
+      "sourceAnswer": {
+        "valueDateTime": "2017-01-01T00:00:00Z"
+      },
+      "operator": ">",
+      "conditionAnswer": {
+        "answerDateTime": "2016-12-31T23:59:60Z"
+      },
+      "expected": true
+    },
+    {
+      "id": "leap-second-with-zero-fraction-is-invalid",
+      "sourceAnswer": {
+        "valueTime": "23:59:60.0"
+      },
+      "operator": "=",
+      "conditionAnswer": {
+        "answerTime": "23:59:60.0"
+      },
+      "expected": null
+    },
+    {
+      "id": "date-time-fraction-rounds-at-guide-decimal-precision",
+      "sourceAnswer": {
+        "valueDateTime": "2026-08-29T16:00:00.123456789012345678Z"
+      },
+      "operator": "=",
+      "conditionAnswer": {
+        "answerDateTime": "2026-08-29T16:00:00.123456789012345679Z"
+      },
+      "expected": true
+    },
+    {
+      "id": "time-rounding-retains-digits-after-a-halfway-tie",
+      "sourceAnswer": {
+        "valueTime": "12:00:00.000000000001234567890125000000000001"
+      },
+      "operator": "=",
+      "conditionAnswer": {
+        "answerTime": "12:00:00.000000000001234567890130000000000000"
+      },
+      "expected": true
+    },
+    {
+      "id": "time-rounding-keeps-an-exact-halfway-tie-even",
+      "sourceAnswer": {
+        "valueTime": "12:00:00.000000000001234567890125000000000000"
+      },
+      "operator": "=",
+      "conditionAnswer": {
+        "answerTime": "12:00:00.000000000001234567890120000000000000"
+      },
+      "expected": true
+    },
+    {
+      "id": "malformed-temporal-answer-keeps-inequality-indeterminate",
+      "sourceAnswer": {
+        "valueTime": "23:59:60.0"
+      },
+      "operator": "!=",
+      "conditionAnswer": {
+        "answerTime": "23:59:59"
+      },
+      "expected": null
+    }
+  ]
+}

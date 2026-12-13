@@ -50,7 +50,7 @@ struct FHIRExportContext {
             code: system == nil ? nil : unitCode?.asFHIRStringPrimitive(),
             system: system?.asFHIRURIPrimitive(),
             unit: unitCode?.asFHIRStringPrimitive(),
-            value: value.asFHIRDecimalPrimitive()
+            value: value.asQuestionnaireDecimalPrimitive()
         )
     }
 
@@ -237,5 +237,16 @@ extension ModelsR4.Extension {
             url: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-shortText",
             value: .string(shortTitle.asFHIRStringPrimitive())
         )
+    }
+}
+
+
+extension Double {
+    /// Keeps the shortest round-trip digits from a native questionnaire field.
+    func asQuestionnaireDecimalPrimitive() -> FHIRPrimitive<FHIRDecimal> {
+        if let decimal = Decimal(shortestDigitsOf: self) {
+            return FHIRPrimitive(FHIRDecimal(decimal))
+        }
+        return asFHIRDecimalPrimitive()
     }
 }
