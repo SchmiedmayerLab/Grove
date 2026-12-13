@@ -42,12 +42,6 @@ tests = ["FHIRModelsExtensionsTests", "FHIRPathParserTests"]
 # there too, which checks more than the sources alone.
 linuxTargets = ["FHIRQuestionnaires", "FHIRModelsExtensionsTests", "FHIRPathParserTests"]
 
-[ResearchKitOnFHIR]
-platforms = ["iOS"]
-targets = ["ResearchKitOnFHIR"]
-tests = ["ResearchKitOnFHIRTests"]
-uiTests = ["iOS"]
-
 [Grove]
 platforms = ["iOS", "macOS", "macCatalyst", "watchOS", "visionOS", "tvOS", "Linux"]
 targets = ["Grove", "GroveTesting", "XCTGrove"]
@@ -183,7 +177,7 @@ uiTests = ["iOS", "iPadOS", "visionOS"]
 
 [GroveQuestionnaire]
 platforms = ["iOS", "macOS", "Linux"]
-targets = ["GroveQuestionnaire", "GroveQuestionnaireUI", "GroveQuestionnaireCatalog", "GroveQuestionnaireFHIR", "GroveQuestionnaireExtraction", "GroveQuestionnaireLegacy", "GroveQuestionnaireMacros", "GroveQuestionnaireMacrosImpl", "XCTGroveQuestionnaire"]
+targets = ["GroveQuestionnaire", "GroveQuestionnaireUI", "GroveQuestionnaireCatalog", "GroveQuestionnaireFHIR", "GroveQuestionnaireExtraction", "GroveQuestionnaireMacros", "GroveQuestionnaireMacrosImpl", "XCTGroveQuestionnaire"]
 tests = ["GroveQuestionnaireTests", "GroveQuestionnaireExtractionTests", "GroveQuestionnaireMacrosTests"]
 testPlatforms = { GroveQuestionnaireMacrosTests = ["macOS"] }
 uiTests = ["iOS", "iPadOS"]
