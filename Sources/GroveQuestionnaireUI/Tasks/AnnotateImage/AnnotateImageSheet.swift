@@ -99,6 +99,7 @@ struct AnnotateImageSheet: View {
                 Button(action: dismiss.callAsFunction) {
                     Label(LocalizedStringResource("Close", bundle: .module), systemImage: "xmark")
                 }
+                .accessibilityIdentifier("CloseImageAnnotationEditor")
             }
         }
         if history.canUndo || history.canRedo {
