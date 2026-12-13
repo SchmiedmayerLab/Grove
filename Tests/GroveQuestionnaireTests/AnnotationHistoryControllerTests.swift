@@ -29,12 +29,17 @@ struct AnnotationHistoryControllerTests {
     private static let stroke = drawing(atHeight: 20)
     private static let otherStroke = drawing(atHeight: 60)
 
-    private let canvasView = PKCanvasView()
+    private let canvasView: PKCanvasView
+    /// The canvas's own empty drawing, which doesn't compare equal to a new `PKDrawing()`.
+    private let blankDrawing: PKDrawing
     private let restorations = Restorations()
     private let history = AnnotationHistoryController()
 
 
     init() {
+        let canvasView = PKCanvasView()
+        self.canvasView = canvasView
+        blankDrawing = canvasView.drawing
         history.attach(to: canvasView, delegate: restorations)
     }
 
@@ -73,8 +78,8 @@ struct AnnotationHistoryControllerTests {
         draw(Self.stroke)
         history.undo()
 
-        #expect(canvasView.drawing == PKDrawing())
-        #expect(restorations.drawings == [PKDrawing()])
+        #expect(canvasView.drawing == blankDrawing)
+        #expect(restorations.drawings == [blankDrawing])
         #expect(!history.canUndo, "The change is a single step of the history.")
         #expect(history.canRedo)
 
@@ -105,7 +110,7 @@ struct AnnotationHistoryControllerTests {
         #expect(history.canRedo)
 
         history.undo()
-        #expect(canvasView.drawing == PKDrawing())
+        #expect(canvasView.drawing == blankDrawing)
         #expect(!history.canUndo)
         #expect(history.canRedo)
     }
@@ -124,7 +129,7 @@ struct AnnotationHistoryControllerTests {
         #expect(!history.canRedo)
 
         history.undo()
-        #expect(canvasView.drawing == PKDrawing())
+        #expect(canvasView.drawing == blankDrawing)
     }
 
 
