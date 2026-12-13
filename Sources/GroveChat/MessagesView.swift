@@ -143,6 +143,7 @@ public struct MessagesView: View {
     @State private var hasAppeared = false
     /// Whether the user is dragging the conversation, which is the only thing that stops it following.
     @State private var isScrolling = false
+    @Environment(\.chatColumns) private var columns
     @State private var scrollPosition = ScrollPosition()
     @Environment(\.chatHiddenMessages) private var hiddenMessages
     @Environment(\.chatEmptyState) private var emptyState
@@ -188,17 +189,19 @@ public struct MessagesView: View {
                 // Only the last message of a sender's run carries the bubble's tail, the way Messages
                 // marks where a turn ends.
                 MessageView(message, endsSenderRun: messages[safe: index + 1]?.role != message.role)
+                    .chatColumn(columns, alignment: message.alignment)
                     .padding(.top, messages[safe: index - 1].map { Self.spacing(from: $0, to: message) } ?? 0)
                     .id(message.id)
             }
             if shouldDisplayTypingIndicator {
                 TypingIndicator()
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .chatColumn(columns, alignment: .leading)
                     // With no messages above it the indicator sits against the navigation bar, which reads as
                     // part of the chrome rather than as the answer being written.
                     .padding(.top, messages.isEmpty ? Self.emptyConversationIndicatorInset : Self.messageSpacing)
             }
             ChatErrorView(state: errorState)
+                .chatColumn(columns, alignment: .leading)
                 .padding(.top, Self.messageSpacing)
         }
     }
@@ -213,14 +216,13 @@ public struct MessagesView: View {
     }
 
     public var body: some View {
-        conversation
+        conversation.conversationWidth()
     }
 
     /// The conversation itself, plus everything that decides where it is scrolled to.
     private var conversation: some View {
         ScrollView {
             messageStack
-                .padding(.horizontal)
                 .padding(.top, insets.top)
                 .padding(.bottom, insets.bottom)
                 .scrollTargetLayout()
@@ -363,6 +365,18 @@ public struct MessagesView: View {
         withAnimation(.smooth(duration: 0.3)) {
             scrollPosition.scrollTo(edge: .bottom)
         }
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension View {
+    fileprivate func chatColumn(_ columns: ChatColumns?, alignment: ChatEntity.Alignment) -> some View {
+        let edge: Alignment = alignment == .leading ? .leading : .trailing
+        return self
+            .padding(.horizontal)
+            .frame(maxWidth: alignment == .leading ? columns?.leading : columns?.trailing, alignment: edge)
+            .frame(maxWidth: .infinity, alignment: edge)
     }
 }
 
