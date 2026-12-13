@@ -58,7 +58,10 @@ final class ChatInteractionUITests: XCTestCase {
         XCTAssert(app.buttons["Stop Generating"].waitForExistence(timeout: 3))
 
         // The field stays open while the answer arrives; what is written goes once the answer is in.
-        try app.textFields["Message Input Textfield"].enter(value: "And another thing", options: [.disableKeyboardDismiss])
+        // It asks for a slow answer too, so that answer is still arriving when the test looks for it: XCTest notices the
+        // queue go up to a second late, and each wait checks only a second in, which can outlast a quick answer.
+        let followUp = "And answer this one slowly too"
+        try app.textFields["Message Input Textfield"].enter(value: followUp, options: [.disableKeyboardDismiss])
         let queueButton = app.buttons["Queue Message"]
         XCTAssert(queueButton.waitForExistence(timeout: 2), "Mid-answer the send button queues the message.")
         queueButton.tap()
@@ -67,7 +70,7 @@ final class ChatInteractionUITests: XCTestCase {
         XCTAssert(app.buttons["Stop Generating"].exists, "The answer in flight goes on while a message waits.")
 
         XCTAssert(queuedMessage.waitForNonExistence(timeout: 40), "The queued message goes once the answer is in.")
-        XCTAssert(app.staticTexts["And another thing"].waitForExistence(timeout: 3), "The queued message is in the conversation.")
+        XCTAssert(app.staticTexts[followUp].waitForExistence(timeout: 3), "The queued message is in the conversation.")
         XCTAssert(app.buttons["Stop Generating"].waitForExistence(timeout: 3), "The queued message gets an answer of its own.")
     }
 

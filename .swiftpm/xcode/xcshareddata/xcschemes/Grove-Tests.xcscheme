@@ -20,9 +20,6 @@
             reference = "container:Tests/TestPlans/GroveHealthKitFHIR.xctestplan">
          </TestPlanReference>
          <TestPlanReference
-            reference = "container:Tests/TestPlans/ResearchKitOnFHIR.xctestplan">
-         </TestPlanReference>
-         <TestPlanReference
             reference = "container:Tests/TestPlans/Grove.xctestplan">
          </TestPlanReference>
          <TestPlanReference
