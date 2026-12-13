@@ -39,7 +39,9 @@ on:
         default: aa185b756bc707fdaf3d202fa69f8061df9c2d6d
 
 concurrency:
-  group: tests-${{ github.ref }}
+  # A called workflow keeps this group, so a full run (Scheduled Tests, Release Validation) gets its own:
+  # a push to the same branch then neither cancels it nor is cancelled by it.
+  group: tests-${{ github.ref }}${{ inputs.run_all && '-all' || '' }}
   cancel-in-progress: true
 
 permissions:
