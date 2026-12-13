@@ -63,17 +63,40 @@ extension Questionnaire.Task.Kind {
             case timeOnly
             case dateAndTime
         }
+        package struct InitialFraction: Hashable, Sendable {
+            package let components: DateComponents
+            package let digits: String
+
+            package init(components: DateComponents, digits: String) {
+                self.components = components
+                self.digits = digits
+            }
+        }
+
         /// The date picker's style
         public let style: Style
-        /// The minimum allowed response value.
+        /// The minimum allowed response value, in the Gregorian calendar.
         public let minValue: DateComponents?
-        /// The maximum allowed response value.
+        /// The maximum allowed response value, in the Gregorian calendar.
         public let maxValue: DateComponents?
 
+        // DateComponents supplies editable nanoseconds while imported FHIR values retain the written digits.
+        package var initialFraction: InitialFraction?
+        package var minFraction: String?
+        package var maxFraction: String?
+
+        /// Bounds that name another `calendar` are restated in the Gregorian calendar; all others are taken as Gregorian.
         public init(style: Style, minValue: DateComponents? = nil, maxValue: DateComponents? = nil) {
             self.style = style
-            self.minValue = minValue
-            self.maxValue = maxValue
+            self.minValue = minValue?.restatedForDateAnswer()
+            self.maxValue = maxValue?.restatedForDateAnswer()
+        }
+
+        package func importedFraction(forInitial components: DateComponents) -> String? {
+            guard let initialFraction, initialFraction.components == components else {
+                return nil
+            }
+            return initialFraction.digits
         }
     }
 

@@ -55,10 +55,10 @@ class TestAppUITests: XCTestCase {
         
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         // Tapping "Open in Browser" opens the package's repository URL
-        // (https://github.com/SchmiedmayerLab/zstd.git) in Safari. That Safari comes to the
+        // (https://github.com/meta/zstd.git) in Safari. That Safari comes to the
         // foreground is the only behavior GroveLicense actually controls, so that is what we assert.
         // We deliberately do NOT assert on the fetched GitHub page's markup (title / About /
-        // repo header): that content is third-party, changes without notice (especially for a fork),
+        // repo header): that content is third-party, changes without notice,
         // and rendering it in mobile Safari on the self-hosted CI runner is subject to network,
         // rate-limiting, and login/consent interstitials — i.e. flaky and out of scope for this test.
         XCTAssert(safari.wait(for: .runningForeground, timeout: 20))

@@ -40,6 +40,11 @@ extension QuestionnaireResponses.Response {
         switch task.kind.variant {
         case let .custom(questionKind, config: _):
             if let questionKind = questionKind as? any QuestionKindDefinitionWithFHIREncodingSupport.Type {
+                // An unanswered question has no item, as for the built-in kinds below: an item without answers
+                // is invalid, and one for a disabled question fails the pair's validation.
+                if case .none = self.value, nestedResponses.isEmpty {
+                    return nil
+                }
                 // Swallowing an encoding error here would emit a contentless item for an
                 // answered question — silent data loss. Let the conversion fail instead.
                 responseItem.answer = try questionKind.toFHIR(self, for: task)
@@ -184,42 +189,9 @@ extension QuestionnaireResponses.Response {
         guard case .dateTime(let config) = task.kind.variant else {
             throw FHIRResponseConversionError("Invalid Input")
         }
-        switch config.style {
-        case .dateOnly:
-            guard let year = response.year else {
-                throw FHIRResponseConversionError("Date answer is missing a year")
-            }
-            return .date(FHIRPrimitive(FHIRDate(
-                year: year,
-                month: response.month.map(numericCast),
-                day: response.day.map(numericCast)
-            )))
-        case .timeOnly:
-            return .time(FHIRPrimitive(FHIRTime(
-                hour: response.hour.map(numericCast) ?? 0,
-                minute: response.minute.map(numericCast) ?? 0,
-                second: response.second.map { Decimal($0) } ?? 0
-            )))
-        case .dateAndTime:
-            guard let year = response.year else {
-                throw FHIRResponseConversionError("Date answer is missing a year")
-            }
-            // Without a zone, FHIRModels serializes a DateTime as date-only,
-            // silently dropping the collected time of day; R4 also requires an
-            // offset whenever a time is present.
-            return .dateTime(FHIRPrimitive(DateTime(
-                date: FHIRDate(
-                    year: year,
-                    month: response.month.map(numericCast),
-                    day: response.day.map(numericCast)
-                ),
-                time: FHIRTime(
-                    hour: response.hour.map(numericCast) ?? 0,
-                    minute: response.minute.map(numericCast) ?? 0,
-                    second: response.second.map { Decimal($0) } ?? 0
-                ),
-                timezone: .current
-            )))
+        guard let value = config.style.fhirValue(of: response, fraction: importedTemporalFraction) else {
+            throw FHIRResponseConversionError("Date answer is missing a year")
         }
+        return value.answerValue
     }
 }

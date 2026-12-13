@@ -174,7 +174,12 @@ public final class QuestionnaireResponses: Identifiable {
         // user can still edit (and which satisfy required readOnly items).
         for task in questionnaire.sections.lazy.flatMap(\.tasks) {
             if let initialValue = task.initialValue {
-                responses[task.id] = .init(value: initialValue)
+                let fraction: String? = if case .date(let components) = initialValue, case .dateTime(let config) = task.kind.variant {
+                    config.importedFraction(forInitial: components)
+                } else {
+                    nil
+                }
+                responses[task.id] = .init(value: initialValue, importedTemporalFraction: fraction)
             }
         }
     }

@@ -173,8 +173,11 @@ extension ModelsR4.QuestionnaireItem {
             return config.hasFreeTextOtherOption ? .openChoice : .choice
         case .fileAttachment:
             return .attachment
-        case .custom:
-            throw ExportError("Custom question kind on '\(task.id)' has no FHIR export")
+        case .custom(let questionKind, config: _):
+            guard let questionKind = questionKind as? any QuestionKindDefinitionWithFHIREncodingSupport.Type else {
+                throw ExportError("Custom question kind on '\(task.id)' has no FHIR export")
+            }
+            return try questionKind.fhirItemType(for: task)
         }
     }
 
@@ -302,8 +305,12 @@ extension ModelsR4.QuestionnaireItem {
         for task: GroveQuestionnaire.Questionnaire.Task,
         using context: FHIRExportContext
     ) throws -> QuestionnaireItemInitial? {
-        guard let initialValue = task.initialValue else {
+        guard let initialValue = task.initialValue, initialValue != .none else {
             return nil
+        }
+        if case .custom = task.kind.variant {
+            // A custom kind states only its item type, which doesn't say how its initial value is written.
+            throw ExportError("Initial value on custom question '\(task.id)' is not exportable")
         }
         switch initialValue {
         case .none:
@@ -319,7 +326,7 @@ extension ModelsR4.QuestionnaireItem {
                 context.quantity(number, unitCode: unitCode, forTaskWithId: task.id)
             ))
         case .date(let components):
-            return try initialDate(components, on: task.id)
+            return try initialDate(components, for: task)
         case .choice(let choice):
             return try initialCoding(forOption: choice.selectedOptions.first, on: task.id)
         case .attachments, .custom:
@@ -337,18 +344,21 @@ extension ModelsR4.QuestionnaireItem {
         return QuestionnaireItemInitial(value: .decimal(number.asQuestionnaireDecimalPrimitive()))
     }
 
+    /// A date initial value, typed like the question's answers: `valueDate`, `valueTime` or `valueDateTime`.
     private static func initialDate(
         _ components: DateComponents,
-        on taskId: GroveQuestionnaire.Questionnaire.Task.ID
+        for task: GroveQuestionnaire.Questionnaire.Task
     ) throws -> QuestionnaireItemInitial {
-        guard let year = components.year else {
-            throw ExportError("Initial date on '\(taskId)' is missing a year")
+        // Only a date question has a style; any other kind's date initial stays a date.
+        let converted: FHIRTemporalValue? = if case .dateTime(let config) = task.kind.variant {
+            config.style.fhirValue(of: components, fraction: config.importedFraction(forInitial: components))
+        } else {
+            GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style.dateOnly.fhirValue(of: components)
         }
-        return QuestionnaireItemInitial(value: .date(FHIRPrimitive(FHIRDate(
-            year: year,
-            month: components.month.map { UInt8(clamping: $0) },
-            day: components.day.map { UInt8(clamping: $0) }
-        ))))
+        guard let value = converted else {
+            throw ExportError("Initial date on '\(task.id)' is missing a year")
+        }
+        return QuestionnaireItemInitial(value: value.initialValue)
     }
 
     private static func initialCoding(

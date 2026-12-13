@@ -364,7 +364,7 @@ extension QuestionnaireResponses {
                         response <= expected
                     }
                 case .dateAndTime:
-                    let cal = Calendar.current
+                    let cal = Calendar.dateAnswers(in: .current)
                     guard let response = cal.date(from: response), let expected = cal.date(from: expected) else {
                         return false
                     }

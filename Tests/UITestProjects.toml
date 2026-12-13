@@ -122,9 +122,9 @@ kind = "upToNextMajorVersion"
 minimum_version = "4.10.0"
 products = ["SwiftPackageListPlugin"]
 [[GroveLicense.remote_packages]]
-url = "https://github.com/SchmiedmayerLab/zstd.git"
-kind = "exactVersion"
-version = "1.5.8-beta.1"
+url = "https://github.com/meta/zstd.git"
+kind = "upToNextMajorVersion"
+minimum_version = "1.6.0"
 products = ["libzstd"]
 
 [GroveLocation]

@@ -138,6 +138,9 @@ extension QuestionnaireResponses {
             case none
             case string(String)
             case bool(Bool)
+            /// A date, a time of day, or both, in the Gregorian calendar of FHIR's `date`, `time` and `dateTime`,
+            /// whichever calendar the participant reads dates in. A date and time may carry the `timeZone` it was
+            /// given in; one without reads in the device's zone.
             case date(DateComponents)
             case number(Double)
             /// A number paired with the participant-chosen unit code (FHIR `unitOption`).
@@ -239,16 +242,28 @@ extension QuestionnaireResponses {
         }
         
         /// The response's value.
-        public var value: Value
+        public var value: Value {
+            didSet {
+                importedTemporalFraction = nil
+            }
+        }
+
+        /// Wire precision carried by an imported initial answer until its value is assigned.
+        package private(set) var importedTemporalFraction: String?
         
         /// Nested responses that were collected for sub-tasks nested within this task.
         ///
         /// - Important: This property may only be used if ``value`` is not ``Value/none``
         public var nestedResponses: [NestedResponseIdentifier: Responses]
         
-        package init(value: Value, nestedResponses: [NestedResponseIdentifier: Responses] = [:]) {
+        package init(
+            value: Value,
+            nestedResponses: [NestedResponseIdentifier: Responses] = [:],
+            importedTemporalFraction: String? = nil
+        ) {
             self.value = value
             self.nestedResponses = nestedResponses
+            self.importedTemporalFraction = importedTemporalFraction
         }
         
         func sanitized() -> Response? {
@@ -259,7 +274,8 @@ extension QuestionnaireResponses {
             }
             return Self(
                 value: value,
-                nestedResponses: nestedResponses.compactMapValues { $0.sanitized() }
+                nestedResponses: nestedResponses.compactMapValues { $0.sanitized() },
+                importedTemporalFraction: importedTemporalFraction
             )
         }
     }

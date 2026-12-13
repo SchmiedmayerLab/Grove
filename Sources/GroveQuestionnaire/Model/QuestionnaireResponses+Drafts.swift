@@ -51,7 +51,7 @@ extension QuestionnaireResponses {
             throw DraftError.questionnaireMismatch
         }
         self.init(id: draft.responsesId, questionnaire: questionnaire)
-        self.responses = try draft.responses.restored()
+        self.responses = try draft.responses.restored(matching: responses)
     }
 
     /// Takes a serializable snapshot of the current responses.
@@ -80,10 +80,10 @@ extension QuestionnaireResponses {
             }
         }
 
-        func restored() throws -> Responses {
+        func restored(matching initialResponses: Responses) throws -> Responses {
             var responses = Responses()
             for (taskId, encoded) in entries {
-                if let response = try encoded.restored() {
+                if let response = try encoded.restored(matching: initialResponses[taskId]) {
                     responses[taskId] = response
                 }
             }
@@ -105,6 +105,7 @@ extension QuestionnaireResponses {
 
         var value: EncodedValue
         var nestedResponses: [String: EncodedResponses]
+        var importedTemporalFraction: String?
 
         /// `nil` for an unanswered response — there is nothing to carry into the draft.
         init?(_ response: Response, taskId: String) throws {
@@ -133,6 +134,7 @@ extension QuestionnaireResponses {
                 // silently dropping the participant's answer.
                 throw DraftError.unsupportedResponseValue(taskId: taskId)
             }
+            importedTemporalFraction = response.importedTemporalFraction
             nestedResponses = try response.nestedResponses.reduce(into: [:]) { result, entry in
                 switch entry.key {
                 case .choiceOption(let optionId):
@@ -141,8 +143,9 @@ extension QuestionnaireResponses {
             }
         }
 
-        func restored() throws -> Response? {
+        func restored(matching initial: Response) throws -> Response? {
             let restoredValue: Response.Value
+            var restoredFraction: String?
             switch value {
             case .string(let string):
                 restoredValue = .string(string)
@@ -150,6 +153,12 @@ extension QuestionnaireResponses {
                 restoredValue = .bool(bool)
             case .date(let components):
                 restoredValue = .date(components)
+                if let fraction = importedTemporalFraction,
+                   initial.importedTemporalFraction == fraction,
+                   let initialComponents = initial.value.dateValue,
+                   components.matchesImportedDateAnswer(initialComponents) {
+                    restoredFraction = fraction
+                }
             case .number(let number):
                 restoredValue = .number(number)
             case let .quantity(number, unitCode):
@@ -168,11 +177,54 @@ extension QuestionnaireResponses {
                 }
                 restoredValue = .attachments(attachments)
             }
-            var response = Response(value: restoredValue)
+            var response = Response(value: restoredValue, importedTemporalFraction: restoredFraction)
             for (optionId, nested) in nestedResponses {
-                response.nestedResponses[.choiceOption(optionId)] = try nested.restored()
+                let key = Response.NestedResponseIdentifier.choiceOption(optionId)
+                response.nestedResponses[key] = try nested.restored(matching: initial.nestedResponses[key] ?? Responses())
             }
             return response
         }
+    }
+}
+
+
+extension DateComponents {
+    private var zonedAnswerWholeSecond: Int64? {
+        let fields: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second]
+        guard let timeZone, let second, (0...60).contains(second),
+              fields.allSatisfy({ value(for: $0) != nil }) else {
+            return nil
+        }
+        var whole = self
+        // Use the preceding second to check a leap second's offset.
+        whole.second = min(second, 59)
+        whole.nanosecond = nil
+        let gregorian = Calendar.dateAnswers(in: timeZone)
+        guard let date = gregorian.date(from: whole) else {
+            return nil
+        }
+        let offset = timeZone.secondsFromGMT(for: date)
+        guard (-50_400...50_400).contains(offset), offset.isMultiple(of: 60) else {
+            return nil
+        }
+        let roundTrip = gregorian.dateComponents(fields, from: date)
+        guard fields.allSatisfy({ roundTrip.value(for: $0) == whole.value(for: $0) }) else {
+            return nil
+        }
+        return Int64(exactly: date.timeIntervalSince1970)
+    }
+
+    fileprivate func matchesImportedDateAnswer(_ initial: Self) -> Bool {
+        if self == initial, timeZone == nil || year == nil || hour == nil {
+            return true
+        }
+        // Imported timestamps can be seeded in a different zone. Compare whole seconds
+        // separately so Foundation Date never rounds the nanosecond fields.
+        guard nanosecond == initial.nanosecond,
+              let seconds = zonedAnswerWholeSecond, let initialSeconds = initial.zonedAnswerWholeSecond else {
+            return false
+        }
+        // A leap second only matches the same representation, since its offset check used second 59.
+        return seconds == initialSeconds && ((second != 60 && initial.second != 60) || self == initial)
     }
 }

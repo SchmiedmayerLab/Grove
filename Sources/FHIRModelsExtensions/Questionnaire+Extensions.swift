@@ -95,6 +95,8 @@ extension FHIRPrimitive where PrimitiveType == FHIRString {
 
 
 extension QuestionnaireItem {
+    package typealias TemporalBound = (components: DateComponents, fraction: String?)
+
     /// Supported FHIR extensions for QuestionnaireItems
     private enum SupportedExtensions {
         static let itemControl = "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl"
@@ -267,16 +269,24 @@ extension QuestionnaireItem {
     /// - Parameter clock: The instant and zone clock-sensitive expressions read.
     /// - Returns: An optional `DateComponents` containing the minimum date allowed.
     public func minDateValue(at clock: FHIRPathClock) throws -> DateComponents? {
-        try dateMinMaxValue(url: SupportedExtensions.minValue, clock: clock)
+        try dateMinMaxValue(url: SupportedExtensions.minValue, clock: clock)?.components
     }
 
     /// The maximum value for a date answer, resolving a relative FHIRPath bound such as `today()` at the clock.
     /// - Parameter clock: The instant and zone clock-sensitive expressions read.
     /// - Returns: An optional `DateComponents` containing the maximum date allowed.
     public func maxDateValue(at clock: FHIRPathClock) throws -> DateComponents? {
-        try dateMinMaxValue(url: SupportedExtensions.maxValue, clock: clock)
+        try dateMinMaxValue(url: SupportedExtensions.maxValue, clock: clock)?.components
     }
     
+    /// Resolves both bounds for an editable FHIR item, preserving omitted calendar components and written seconds.
+    package func preciseDateBounds(at clock: FHIRPathClock) throws -> (minimum: TemporalBound?, maximum: TemporalBound?) {
+        try (
+            dateMinMaxValue(url: SupportedExtensions.minValue, clock: clock, dateFallback: nil),
+            dateMinMaxValue(url: SupportedExtensions.maxValue, clock: clock, dateFallback: nil)
+        )
+    }
+
     /// Checks this QuestionnaireItem for an extension matching the given URL and then return it if it exists.
     /// - Parameters:
     ///   - url: A `String` identifying the extension.
@@ -330,8 +340,9 @@ extension QuestionnaireItem {
     // swiftlint:disable:next cyclomatic_complexity
     private func dateMinMaxValue(
         url: String,
-        clock: FHIRPathClock
-    ) throws -> DateComponents? {
+        clock: FHIRPathClock,
+        dateFallback: Int? = 1
+    ) throws -> TemporalBound? {
         guard let ext = try uniqueExtension(url: url) else {
             return nil
         }
@@ -340,23 +351,24 @@ extension QuestionnaireItem {
             guard let value = value.value else {
                 throw QuestionnaireItemBoundError.missingValue(url: url)
             }
-            return value.dateComponents()
+            return (value.dateComponents(missingComponentFallback: dateFallback), nil)
         case .time(let value):
             guard let value = value.value else {
                 throw QuestionnaireItemBoundError.missingValue(url: url)
             }
-            return value.dateComponents()
+            return (value.dateComponents(), value.fractionalSecondDigits)
         case .dateTime(let value):
             guard let value = value.value else {
                 throw QuestionnaireItemBoundError.missingValue(url: url)
             }
-            return value.dateComponents()
+            return (value.dateComponents(missingDateComponentFallback: dateFallback), value.time?.fractionalSecondDigits)
         case .string(let value):
             guard let expression = value.value?.string else {
                 throw QuestionnaireItemBoundError.missingValue(url: url)
             }
             do {
-                return try FHIRPathExpression.evaluate(expression: expression, clock: clock, as: DateComponents.self)
+                let components = try FHIRPathExpression.evaluate(expression: expression, clock: clock, as: DateComponents.self)
+                return (components, nil)
             } catch {
                 throw QuestionnaireItemBoundError.invalidFHIRPath(url: url, expression: expression, reason: String(describing: error))
             }

@@ -135,13 +135,20 @@ extension PairRules {
         }
     }
 
-    // Tri-state: nil means the answer families or quantity units are incomparable.
+    // Tri-state: nil means the answers cannot be ordered at their stated precision or units.
     // swiftlint:disable:next discouraged_optional_boolean
-    static func lessThanOrEqual(_ left: Any, _ right: Any) -> Bool? {
-        if let left = decimal(left), let right = decimal(right) {
-            return left <= right
+    static func lessThanOrEqual(_ left: Any, _ right: Any, valueKey: String) -> Bool? {
+        switch valueKey {
+        case "valueDate", "valueDateTime", "valueTime":
+            guard case .temporal(let left)? = PairCondition(key: valueKey, value: left),
+                  case .temporal(let right)? = PairCondition(key: valueKey, value: right) else {
+                return nil
+            }
+            return left.compare(to: right).map { $0 != .orderedDescending }
+        default:
+            break
         }
-        if let left = left as? String, let right = right as? String {
+        if let left = decimal(left), let right = decimal(right) {
             return left <= right
         }
         if let left = comparableQuantity(left), let right = comparableQuantity(right) {

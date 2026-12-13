@@ -26,15 +26,24 @@ extension FHIRDate {
 
 
 extension FHIRTime {
-    /// Creates a `DateComponents` instance with the `hour`, `minute`, and `second` components populated.
-    ///
-    /// - Note: The `FHIRTime`'s `second` value will be rounded if necessary.
-    @inlinable
+    /// The fractional spelling carried by the FHIR value, including any trailing zeros.
+    package var fractionalSecondDigits: String? {
+        let parts = description.split(separator: ".", maxSplits: 1)
+        return parts.count == 2 ? String(parts[1]) : nil
+    }
+
+    /// Creates components for display and editing, retaining the fractional value to nanosecond precision.
     public func dateComponents() -> DateComponents {
-        DateComponents(
-            hour: Int(self.hour),
-            minute: Int(self.minute),
-            second: self.second.intValue
+        let nanos = fractionalSecondDigits.map { fraction in
+            let digits = String(fraction.prefix(9))
+            return Int(digits + String(repeating: "0", count: 9 - digits.count)) ?? 0
+        }
+        let wholeSecond = description.split(separator: ":").last?.split(separator: ".", maxSplits: 1).first
+        return DateComponents(
+            hour: Int(hour),
+            minute: Int(minute),
+            second: wholeSecond.flatMap { Int($0) },
+            nanosecond: nanos
         )
     }
 }
@@ -51,9 +60,11 @@ extension DateTime {
             components.hour = timeComps.hour
             components.minute = timeComps.minute
             components.second = timeComps.second
+            components.nanosecond = timeComps.nanosecond
         }
-        if let originalTimeZoneString {
-            components.timeZone = TimeZone(identifier: originalTimeZoneString)
+        // The parsed offset: an offset string such as `+09:00` is not a zone identifier.
+        if self.time != nil {
+            components.timeZone = self.timeZone
         }
         return components
     }

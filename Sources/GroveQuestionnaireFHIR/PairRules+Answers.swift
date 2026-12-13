@@ -215,13 +215,13 @@ extension PairContext {
             guard let value = PairRules.firstExtensionValue(
                 definition,
                 url: bound.url
-            )?.value else {
+            ) else {
                 continue
             }
             let valid = bound.minimum
-                ? PairRules.lessThanOrEqual(value, answer.value)
-                : PairRules.lessThanOrEqual(answer.value, value)
-            if valid != true {
+                ? PairRules.lessThanOrEqual(value.value, answer.value, valueKey: answer.key)
+                : PairRules.lessThanOrEqual(answer.value, value.value, valueKey: answer.key)
+            if value.key != answer.key || valid != true {
                 issues.append(.init(
                     code: bound.code,
                     path: path,
