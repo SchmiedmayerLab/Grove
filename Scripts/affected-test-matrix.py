@@ -146,7 +146,6 @@ FHIR_VALIDATION_PATHS = {
 # FHIR-consuming packages is affected (or when one of its scripts changes directly).
 FHIR_PACKAGES = {
     "FHIRModelsExtensions",
-    "ResearchKitOnFHIR",
     "GroveFHIR",
     "GroveHealthKitFHIR",
     "GroveQuestionnaire",
@@ -158,7 +157,7 @@ FHIR_PACKAGES = {
 # tooling change that names no producer validates every lane.
 FHIR_COMPONENT_PACKAGES = {
     "healthkit": {"GroveHealthKitFHIR"},
-    "questionnaire": {"GroveQuestionnaire", "ResearchKitOnFHIR"},
+    "questionnaire": {"GroveQuestionnaire"},
     "sensor": {"GroveSensorKit", "GroveSensorKitFHIR"},
 }
 ALL_FHIR_COMPONENTS = set(FHIR_COMPONENT_PACKAGES)
