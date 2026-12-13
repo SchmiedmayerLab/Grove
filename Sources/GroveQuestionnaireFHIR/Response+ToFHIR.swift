@@ -108,14 +108,12 @@ extension QuestionnaireResponses.Response {
             guard case .choice(let config) = task.kind.variant else {
                 throw FHIRResponseConversionError("Invalid Input")
             }
-            let selected = try response.selectedOptions.map { optionId in
-                guard let option = try ChoiceOptionResolver.token(optionId, in: config.options) else {
-                    throw FHIRResponseConversionError("Unable to find option for '\(optionId)'")
-                }
-                return option
-            }
             // Answers follow the order of the options, which is the document order enableWhen reads them in.
-            var answers = try config.options.filter { option in selected.contains { $0.id == option.id } }.map { option in
+            let selected = config.options.filter { response.selectedOptions.contains($0.id) }
+            if let unknown = response.selectedOptions.subtracting(selected.map(\.id)).min() {
+                throw FHIRResponseConversionError("Unable to find option for '\(unknown)'")
+            }
+            var answers = try selected.map { option in
                 QuestionnaireResponseItemAnswer(value: try option.toFHIRAnswerValue(displayed: context.inBaseLanguage))
             }
             if let otherText = response.freeTextOtherResponse {
