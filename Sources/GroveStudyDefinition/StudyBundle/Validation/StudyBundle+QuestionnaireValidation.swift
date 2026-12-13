@@ -571,8 +571,8 @@ private struct QuestionnaireValidator: ~Copyable { // swiftlint:disable:this typ
             checkEqual(\.repeats?.value, "repeats")
             checkEqual(\.readOnly?.value, "readOnly")
             switch baseItemQuestionType {
-            case .choice:
-                // we don't need to check for non-emptiness here; that already happened in the other function.
+            case .choice, .openChoice:
+                // The per-file check requires configured options only for closed choices.
                 let baseItemOptions = baseItem.answerOption ?? []
                 let otherItemOptions = otherItem.answerOption ?? []
                 guard baseItemOptions.count == otherItemOptions.count else {
@@ -588,10 +588,30 @@ private struct QuestionnaireValidator: ~Copyable { // swiftlint:disable:this typ
                 for (optionIdx, (baseOption, otherOption)) in zip(baseItemOptions, otherItemOptions).enumerated() {
                     let path = path.answerOption[optionIdx]
                     switch (baseOption.value, otherOption.value) {
-                    case (.coding, .coding):
+                    case (.coding, .coding) where baseItemQuestionType == .choice:
                         let path = path.valueCoding
                         checkEqual(\.answerOption?[optionIdx].value.coding?.system?.value?.url, "system", path: path)
                         checkEqual(\.answerOption?[optionIdx].value.coding?.id?.value?.string, "id", path: path)
+                    case let (.string(baseString), .string(otherString)):
+                        let baseValue = baseString.value?.string
+                        let localizedValue = otherString.value?.string
+                        if baseValue.map({ Array($0.utf8) }) != localizedValue.map({ Array($0.utf8) }) {
+                            issues.append(.mismatchingFieldValues(
+                                baseFileRef: baseFileRef,
+                                localizedFileRef: otherFileRef,
+                                path: path.valueString,
+                                baseValue: Value(baseValue),
+                                localizedValue: Value(localizedValue)
+                            ))
+                        }
+                    case let (baseValue, localizedValue) where baseValue.kindType != localizedValue.kindType:
+                        issues.append(.mismatchingFieldValues(
+                            baseFileRef: baseFileRef,
+                            localizedFileRef: otherFileRef,
+                            path: path.value,
+                            baseValue: Value(baseValue.kindType),
+                            localizedValue: Value(localizedValue.kindType)
+                        ))
                     default:
                         break
                     }
@@ -738,12 +758,16 @@ private struct QuestionnaireValidator: ~Copyable { // swiftlint:disable:this typ
                 // postprocessing step to avoid finding and reporting the same duplicate multiple times.
                 allChoiceOptions.append(.init(fileRef: fileRef, path: path, system: system, code: code, title: title))
             }
-        case .date, .integer, .time, .string, .reference:
+        case .string(let string):
+            if string.value?.string.isEmpty != false {
+                issues.append(.missingField(fileRef: fileRef, path: path.valueString))
+            }
+        case .date, .integer, .time, .reference:
             issues.append(.invalidField(
                 fileRef: fileRef,
                 path: path.value,
                 fieldValue: Value(option.value.kindType),
-                failureReason: "Unsupported answer option kind '\(option.value.kindType)'; only 'valueCoding' is currently supported."
+                failureReason: "Unsupported answer option kind '\(option.value.kindType)'; supported kinds are 'valueCoding' and 'valueString'."
             ))
         }
     }

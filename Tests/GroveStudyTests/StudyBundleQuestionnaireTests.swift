@@ -294,3 +294,164 @@ struct StudyBundleQuestionnaireTests {
         ])
     }
 }
+
+
+extension StudyBundleQuestionnaireTests {
+    private static let coffeeOption = #"""
+    {
+      "valueString": "Coffee",
+      "_valueString": {
+        "id": "coffee-label",
+        "extension": [{
+          "url": "http://hl7.org/fhir/StructureDefinition/translation",
+          "extension": [{"url": "lang", "valueCode": "de"}, {"url": "content", "valueString": "Kaffee"}]
+        }]
+      }
+    }
+    """#
+
+    private static func stringChoiceQuestionnaire(language: String, type: String = "choice", option: String?) -> String {
+        let answerOption = option.map { #", "answerOption": [\#($0)]"# } ?? ""
+        return #"""
+        {
+          "resourceType": "Questionnaire",
+          "id": "survey",
+          "url": "https://example.org/fhir/Questionnaire/survey",
+          "version": "1.0.0",
+          "language": "\#(language)",
+          "status": "active",
+          "title": "Survey",
+          "item": [{
+            "linkId": "drink",
+            "type": "\#(type)",
+            "text": "\#(language == "de-DE" ? "Was haben Sie getrunken?" : "What did you drink?")"\#(answerOption)
+          }]
+        }
+        """#
+    }
+
+    @Test(arguments: [false, true])
+    func stringChoicePreservesWireValueAndTranslation(mergeLocaleFile: Bool) throws {
+        let bundleUrl = Self.temporaryBundleUrl()
+        defer {
+            try? FileManager.default.removeItem(at: bundleUrl)
+        }
+        let english = Self.stringChoiceQuestionnaire(language: "en-US", option: Self.coffeeOption)
+        var files: [StudyBundle.FileResourceInput] = [.init(fileRef: Self.fileRef, localization: .enUS, contents: Data(english.utf8))]
+        if mergeLocaleFile {
+            let german = Self.stringChoiceQuestionnaire(language: "de-DE", option: #"{"valueString":"Coffee"}"#)
+            files.append(.init(fileRef: Self.fileRef, localization: try #require(LocalizationKey("de-DE")), contents: Data(german.utf8)))
+        }
+        let bundle = try StudyBundle.writeToDisk(at: bundleUrl, definition: Self.definition, files: files)
+        #expect(try bundle.validate().isEmpty)
+        let folder = bundleUrl.appending(component: "questionnaire")
+        let writtenFiles = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        #expect(writtenFiles.map(\.lastPathComponent) == ["Survey+en-US.json"])
+        if !mergeLocaleFile {
+            #expect(try Data(contentsOf: folder.appending(component: "Survey+en-US.json")) == Data(english.utf8))
+        }
+        let resolved = try #require(bundle.questionnaire(for: Self.fileRef))
+        let item = try #require(resolved.item?.first)
+        let option = try #require(item.answerOption?.first)
+        guard case .string(let value) = option.value else {
+            Issue.record("Expected a string choice")
+            return
+        }
+        #expect(value.value?.string == "Coffee")
+        #expect(value.id == "coffee-label")
+        #expect(value.translations == ["de": "Kaffee"])
+        if mergeLocaleFile {
+            #expect(item.text?.translations == ["de-DE": "Was haben Sie getrunken?"])
+        }
+    }
+
+    @Test
+    func openChoiceWithoutConfiguredOptionsStillWrites() throws {
+        let bundleUrl = Self.temporaryBundleUrl()
+        defer {
+            try? FileManager.default.removeItem(at: bundleUrl)
+        }
+        let questionnaire = Self.stringChoiceQuestionnaire(language: "en-US", type: "open-choice", option: nil)
+        let bundle = try StudyBundle.writeToDisk(at: bundleUrl, definition: Self.definition, files: [
+            .init(fileRef: Self.fileRef, localization: .enUS, contents: questionnaire)
+        ])
+        #expect(try bundle.validate().isEmpty)
+        let item = try #require(bundle.questionnaire(for: Self.fileRef)?.item?.first)
+        #expect(item.type.value == .openChoice)
+        #expect(item.answerOption == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func openChoiceArchiveRejectsMetadataOnlyStringPairedWithAValue(metadataOnlyBase: Bool) throws {
+        let directory = Self.temporaryBundleUrl()
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let source = directory.appending(component: "source.\(StudyBundle.fileExtension)", directoryHint: .isDirectory)
+        let folder = source.appending(component: "questionnaire", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try JSONEncoder().encode(Self.definition).write(to: source.appending(component: "definition.json"))
+
+        // Identical primitive metadata isolates the presence of the wire value as the only option difference.
+        let metadataOnly = Self.coffeeOption.replacingOccurrences(of: #""valueString": "Coffee","#, with: "")
+        let englishOption = metadataOnlyBase ? metadataOnly : Self.coffeeOption
+        let germanOption = metadataOnlyBase ? Self.coffeeOption : metadataOnly
+        let english = Self.stringChoiceQuestionnaire(language: "en-US", type: "open-choice", option: englishOption)
+        let german = Self.stringChoiceQuestionnaire(language: "de-DE", type: "open-choice", option: germanOption)
+        try Data(english.utf8).write(to: folder.appending(component: "Survey+en-US.json"))
+        try Data(german.utf8).write(to: folder.appending(component: "Survey+de-DE.json"))
+
+        let archive = directory.appending(component: "test.\(StudyBundle.archiveFileExtension)")
+        try StudyBundle(bundleUrl: source).archive(to: archive)
+        let destination = directory.appending(component: "unpacked.\(StudyBundle.fileExtension)", directoryHint: .isDirectory)
+        let unpacked = try StudyBundle.unarchive(archive, to: destination)
+        let germanKey = try #require(LocalizationKey("de-DE"))
+        #expect(try unpacked.validate() == [
+            .questionnaire(.mismatchingFieldValues(
+                baseFileRef: .init(fileRef: Self.fileRef, localization: .enUS),
+                localizedFileRef: .init(fileRef: Self.fileRef, localization: germanKey),
+                path: Path.item[0].answerOption[0].valueString,
+                baseValue: .init(metadataOnlyBase ? nil : "Coffee"),
+                localizedValue: .init(metadataOnlyBase ? "Coffee" : nil)
+            ))
+        ])
+    }
+
+    @Test(arguments: [
+        ("choice", "Coffee", #"{"valueString":"Kaffee"}"#, "valueString"),
+        ("choice", "Café", #"{"valueString":"Cafe\u0301"}"#, "valueString"),
+        ("open-choice", "Café", #"{"valueString":"Cafe\u0301"}"#, "valueString"),
+        ("choice", "Coffee", #"{"valueCoding":{"system":"https://example.org/drink","code":"coffee","display":"Kaffee"}}"#, "value"),
+        ("open-choice", "Coffee", #"{"valueCoding":{"system":"https://example.org/drink","code":"coffee","display":"Kaffee"}}"#, "value")
+    ])
+    func stringChoiceLocaleFilesRejectMismatchedIdentity(type: String, base: String, otherOption: String, field: String) throws {
+        let bundleUrl = Self.temporaryBundleUrl()
+        let german = try #require(LocalizationKey("de-DE"))
+        let error = #expect(throws: StudyBundle.CreateBundleError.self) {
+            try StudyBundle.writeToDisk(at: bundleUrl, definition: Self.definition, files: [
+                .init(
+                    fileRef: Self.fileRef,
+                    localization: .enUS,
+                    contents: Self.stringChoiceQuestionnaire(language: "en-US", type: type, option: #"{"valueString":"\#(base)"}"#)
+                ),
+                .init(
+                    fileRef: Self.fileRef,
+                    localization: german,
+                    contents: Self.stringChoiceQuestionnaire(language: "de-DE", type: type, option: otherOption)
+                )
+            ])
+        }
+        guard case .failedValidation(let issues)? = error else {
+            Issue.record("Expected a validation failure")
+            return
+        }
+        #expect(issues.count == 1)
+        guard case .questionnaire(.mismatchingFieldValues(_, let localized, let path, _, _))? = issues.first else {
+            Issue.record("Expected a mismatching field value")
+            return
+        }
+        #expect(localized.localization == german)
+        #expect(path.description == "item[0].answerOption[0].\(field)")
+        #expect(!FileManager.default.fileExists(atPath: bundleUrl.path))
+    }
+}
