@@ -652,6 +652,26 @@ struct ObservationExtractionTests {
 
     // MARK: Refusals
 
+    @Test("A panel component must declare the catalog code system", arguments: ["https://example.org/other-measurements", nil] as [String?])
+    func panelComponentRequiresItsCodeSystem(system: String?) throws {
+        var questionnaire = try Self.fixture("HomeVitals_questionnaire", as: ModelsR4.Questionnaire.self)
+        let panel = try #require(questionnaire.item?.firstIndex { $0.linkId.value?.string == "blood-pressure" })
+        let systolic = try #require(questionnaire.item?[panel].item?.firstIndex { $0.linkId.value?.string == "systolic" })
+        questionnaire.item?[panel].item?[systolic].code?[0].system = system.map { FHIRPrimitive(FHIRURI(stringLiteral: $0)) }
+        let response = try Self.fixture("HomeVitals_response", as: ModelsR4.QuestionnaireResponse.self)
+        let extractor = QuestionnaireObservationExtractor(questionnaire: questionnaire, response: response)
+
+        if system == nil {
+            #expect(throws: ObservationExtractionError.itemCodeMissing(linkID: "systolic")) {
+                try extractor.extract()
+            }
+        } else {
+            #expect(throws: ObservationExtractionError.componentNotInMeasurement(linkID: "systolic", code: "8480-6")) {
+                try extractor.extract()
+            }
+        }
+    }
+
     @Test("An instrument marking nothing refuses before any identity is minted")
     func unmarkedInstrumentRefuses() throws {
         var questionnaire: ModelsR4.Questionnaire = try Self.fixture("HomeVitals_questionnaire", as: ModelsR4.Questionnaire.self)
