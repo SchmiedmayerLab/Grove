@@ -39,25 +39,25 @@ struct EnableWhenTests {
     }
 
     static let numericCases: [NumericCase] = {
-        let decimalAgainstInteger: [(Double, QuestionnaireItemOperator, Bool)] = [
-            (80.5, .greaterThanOrEqual, true), (80.5, .greaterThan, true), (80.5, .equal, false),
-            (80.5, .notEqual, true), (80.5, .lessThan, false), (80.5, .lessThanOrEqual, false),
-            (80.0, .equal, true), (80.0, .notEqual, false), (80.0, .greaterThanOrEqual, true),
-            (80.0, .lessThanOrEqual, true), (80.0, .greaterThan, false), (80.0, .lessThan, false),
-            (79.9, .lessThan, true), (79.9, .lessThanOrEqual, true), (79.9, .greaterThanOrEqual, false), (79.9, .equal, false)
+        let decimalAgainstInteger: [(Double, QuestionnaireItemOperator)] = [
+            (80.5, .greaterThanOrEqual), (80.5, .greaterThan), (80.5, .equal),
+            (80.5, .notEqual), (80.5, .lessThan), (80.5, .lessThanOrEqual),
+            (80.0, .equal), (80.0, .notEqual), (80.0, .greaterThanOrEqual),
+            (80.0, .lessThanOrEqual), (80.0, .greaterThan), (80.0, .lessThan),
+            (79.9, .lessThan), (79.9, .lessThanOrEqual), (79.9, .greaterThanOrEqual), (79.9, .equal)
         ]
-        let integerAgainstDecimal: [(Double, String, QuestionnaireItemOperator, Bool)] = [
-            (80, "80.0", .equal, false), (80, "80.5", .lessThan, false), (80, "80.5", .equal, false),
-            (80, "79.9", .greaterThan, false), (80, "80.0", .notEqual, false)
+        let integerAgainstDecimal: [(Double, String, QuestionnaireItemOperator)] = [
+            (80, "80.0", .equal), (80, "80.5", .lessThan), (80, "80.5", .equal),
+            (80, "79.9", .greaterThan), (80, "80.0", .notEqual)
         ]
         let decimalAgainstDecimal: [(Double, String, QuestionnaireItemOperator, Bool)] = [
             (79.9, "79.9", .equal, true), (36.52, "36.52", .equal, true), (36.52, "36.5", .greaterThan, true),
             (80, "80.00000000000000001", .lessThan, true), (80, "80.00000000000000001", .equal, false)
         ]
         return decimalAgainstInteger.map {
-            NumericCase(itemType: .decimal, response: $0.0, condition: .integer(80), operation: $0.1, holds: $0.2)
+            NumericCase(itemType: .decimal, response: $0.0, condition: .integer(80), operation: $0.1, holds: false)
         } + integerAgainstDecimal.map {
-            NumericCase(itemType: .integer, response: $0.0, condition: .decimal($0.1), operation: $0.2, holds: $0.3)
+            NumericCase(itemType: .integer, response: $0.0, condition: .decimal($0.1), operation: $0.2, holds: false)
         } + decimalAgainstDecimal.map {
             NumericCase(itemType: .decimal, response: $0.0, condition: .decimal($0.1), operation: $0.2, holds: $0.3)
         }
@@ -1053,8 +1053,9 @@ struct EnableWhenTests {
             ("after-ten-in-karachi", "2024-03-05T10:00:00+05:00", .greaterThan, true),
             ("before-eleven-in-karachi", "2024-03-05T11:00:00+05:00", .lessThan, true),
             ("at-the-instant-in-utc", "2024-03-05T05:30:00Z", .equal, true),
-            ("before-a-fraction-later", "2024-03-05T05:30:00.5Z", .lessThan, true),
-            ("not-a-fraction-later", "2024-03-05T05:30:00.5Z", .equal, false)
+            ("overlapping-less-than", "2024-03-05T05:30:00.5Z", .lessThan, false),
+            ("overlapping-equal", "2024-03-05T05:30:00.5Z", .equal, false),
+            ("before-a-later-second", "2024-03-05T05:30:01.0Z", .lessThan, true)
         ]
         var items = try cases.map { entry in
             var target = item(entry.id, .boolean, when: [condition("seen", entry.operation, try dateTime(entry.condition))])
@@ -1070,7 +1071,12 @@ struct EnableWhenTests {
         for entry in cases {
             #expect(try enabled(entry.id, in: responses) == entry.enabled, "\(entry.id)")
         }
-        #expect(try disagreements(answeringEnabled: cases.map(\.id), in: responses).isEmpty)
+        let issues = try pairIssues(answeringEnabled: cases.map(\.id), in: responses)
+        #expect(!issues.contains { $0.code == .itemDisabled || $0.code == .requiredItem })
+        let evaluationIssues = issues.filter { $0.code == .enableWhenEvaluation }
+        #expect(evaluationIssues.count == 2)
+        #expect(evaluationIssues.contains { $0.message.contains("'overlapping-less-than'") })
+        #expect(evaluationIssues.contains { $0.message.contains("'overlapping-equal'") })
         let exported = try ModelsR4.Questionnaire(questionnaire)
         let karachi = exported.item?.first { $0.linkId.value?.string == "after-ten-in-karachi" }?.enableWhen?.first?.answer
         guard case .dateTime(let value)? = karachi else {
@@ -1462,9 +1468,8 @@ extension EnableWhenTests {
         ])
     }
 
-    /// Answers every enabled one of the boolean `targets` and returns the pair issues that disagree with the
-    /// enablement on the device: an exported item that is disabled, or an enabled required item that is missing.
-    private func disagreements(answeringEnabled targets: [String], in responses: QuestionnaireResponses) throws -> [ValidationIssue] {
+    /// Answers the boolean targets the device enables, then checks the exported pair.
+    private func pairIssues(answeringEnabled targets: [String], in responses: QuestionnaireResponses) throws -> [ValidationIssue] {
         for target in targets where try enabled(target, in: responses) {
             responses.responses[target] = .init(value: .bool(true))
         }
@@ -1477,7 +1482,10 @@ extension EnableWhenTests {
             authoredTimeZone: questionnaireResponseTestTimeZone
         )
         return PairValidator().issues(questionnaire: questionnaire, response: response)
-            .filter { $0.code == .itemDisabled || $0.code == .requiredItem }
+    }
+
+    private func disagreements(answeringEnabled targets: [String], in responses: QuestionnaireResponses) throws -> [ValidationIssue] {
+        try pairIssues(answeringEnabled: targets, in: responses).filter { $0.code == .itemDisabled || $0.code == .requiredItem }
     }
 
     private func enabled(_ taskId: String, in responses: QuestionnaireResponses) throws -> Bool {
