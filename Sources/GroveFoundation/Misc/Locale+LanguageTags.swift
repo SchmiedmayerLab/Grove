@@ -20,6 +20,11 @@ extension Locale {
         var exactTags = [identifier(.bcp47)]
         if let code = language.languageCode?.identifier, let region = region?.identifier {
             exactTags.append("\(code)-\(region)")
+            // Foundation can minimize an ICU identifier such as zh_Hant_TW to zh-TW.
+            // Try its script-bearing form if the application offers no exact regional match.
+            if let script = language.script?.identifier {
+                exactTags.append("\(code)-\(script)-\(region)")
+            }
         }
         for tag in exactTags {
             if let match = offered.first(where: { $0.caseInsensitiveCompare(tag) == .orderedSame }) {
