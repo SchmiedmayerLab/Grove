@@ -67,7 +67,11 @@ struct AnnotationHistoryControllerTests {
         draw(Self.stroke)
         #expect(!history.canUndo)
 
-        try await Task.sleep(for: .milliseconds(400))
+        // the delay is 150 ms, but with suites running in parallel the filing can wait longer for the main actor
+        let deadline = ContinuousClock.now + .seconds(10)
+        while !history.canUndo, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
 
         #expect(history.canUndo)
         #expect(!history.canRedo)
