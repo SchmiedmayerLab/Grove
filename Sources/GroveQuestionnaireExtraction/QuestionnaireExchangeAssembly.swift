@@ -100,7 +100,7 @@ struct ExtractedResponse {
         repositoryScope: BusinessIdentifier,
         nativeSubmissionID: String? = nil
     ) throws {
-        let measurements = try QuestionnaireObservationExtractor(questionnaire: questionnaire, response: response).extract()
+        let measurements = try QuestionnaireObservationExtractor(questionnaire: questionnaire).extract(response: response)
         // A record must carry at least one source output; an unmarked instrument, or a response answering none of its
         // marked items, refuses here, before any identity is minted.
         guard !measurements.isEmpty else {

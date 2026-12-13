@@ -72,6 +72,7 @@ enum ExtractedValue: Equatable {
 
     /// One component's fixed code and the value answered for it.
     struct Component: Equatable {
+        let linkID: String
         let code: CodingContract
         let value: Quantity
     }
@@ -80,6 +81,7 @@ enum ExtractedValue: Equatable {
 
 /// One measurement the pair extracts to, bound to its catalog contract.
 struct ExtractedMeasurement {
+    let linkID: String
     let contract: MeasurementContract
     let value: ExtractedValue
     let categories: [CodeableConcept]
@@ -99,7 +101,6 @@ struct ExtractedMeasurement {
 /// and dropping the answered ones would silently discard what the participant stated.
 struct QuestionnaireObservationExtractor {
     let questionnaire: ModelsR4.Questionnaire
-    let response: ModelsR4.QuestionnaireResponse
 
     private static func measurement(system: String, code: String) -> MeasurementContract? {
         (MeasurementCatalog.all + HealthKitMeasurementCatalog.all).first {
@@ -121,19 +122,12 @@ struct QuestionnaireObservationExtractor {
         throw ObservationExtractionError.multipleAnswers(linkID: linkID)
     }
 
-    func extract() throws -> [ExtractedMeasurement] {
-        let status = response.status.value?.rawValue ?? ""
-        guard status == "completed" || status == "amended" else {
-            throw ObservationExtractionError.responseNotCompleted(status: status)
-        }
-        guard response.subject != nil else {
-            throw ObservationExtractionError.subjectMissing
-        }
+    func extractMeasurements(from responseItems: [QuestionnaireResponseItem]) throws -> [ExtractedMeasurement] {
         var extracted: [ExtractedMeasurement] = []
         for item in questionnaire.item ?? [] {
             try appendExtractions(
                 from: item,
-                answers: responseItem(linkID: item.linkId.value?.string, in: response.item ?? []),
+                answers: responseItem(linkID: item.linkId.value?.string, in: responseItems),
                 into: &extracted
             )
         }
@@ -203,6 +197,7 @@ struct QuestionnaireObservationExtractor {
             return nil
         }
         return ExtractedMeasurement(
+            linkID: linkID,
             contract: contract,
             value: value,
             categories: item.extractionCategories
@@ -285,6 +280,7 @@ struct QuestionnaireObservationExtractor {
                 throw ObservationExtractionError.unsupportedAnswer(linkID: childLinkID)
             }
             components.append(ExtractedValue.Component(
+                linkID: childLinkID,
                 code: componentCode,
                 value: quantity
             ))
@@ -388,5 +384,19 @@ struct QuestionnaireObservationExtractor {
             return nil
         }
         return items.first { $0.linkId.value?.string == linkID }
+    }
+}
+
+
+extension QuestionnaireObservationExtractor {
+    func extract(response: ModelsR4.QuestionnaireResponse) throws -> [ExtractedMeasurement] {
+        let status = response.status.value?.rawValue ?? ""
+        guard status == "completed" || status == "amended" else {
+            throw ObservationExtractionError.responseNotCompleted(status: status)
+        }
+        guard response.subject != nil else {
+            throw ObservationExtractionError.subjectMissing
+        }
+        return try extractMeasurements(from: response.item ?? [])
     }
 }
