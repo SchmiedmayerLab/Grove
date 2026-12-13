@@ -27,39 +27,41 @@ public import SwiftUI
 @available(iOS 18, macOS 15, watchOS 11, *)
 @MainActor
 @Observable
-private final class StreamedAnswerPacer {
+final class StreamedAnswerPacer {
     /// About as fast as reading a streamed answer benefits from.
     static let interval: Duration = .milliseconds(50)
 
     /// The chat to draw; `nil` until the chat first changes, which leaves the binding's value to be drawn.
     private(set) var chat: Chat?
     @ObservationIgnored private var lastShown: ContinuousClock.Instant?
+    /// The newest chat held back, which the paced update draws when it comes due.
+    @ObservationIgnored private var pendingChat: Chat?
     @ObservationIgnored private var pendingUpdate: Task<Void, Never>?
 
     /// Takes in a change to the chat.
-    ///
-    /// - Parameter latest: Reads the chat as it is when a paced update comes due, so no token is left out.
-    func receive(_ newValue: Chat, after oldValue: Chat, latest: @escaping @MainActor () -> Chat) {
+    func receive(_ newValue: Chat, after oldValue: Chat) {
         guard MessagesView.onlyGrowsStreamingAnswer(from: oldValue, to: newValue),
               let lastShown, ContinuousClock.now < lastShown + Self.interval else {
             show(newValue)
             return
         }
+        pendingChat = newValue
         guard pendingUpdate == nil else {
             return
         }
         pendingUpdate = Task { [weak self] in
             try? await Task.sleep(until: lastShown + Self.interval, clock: .continuous)
-            guard !Task.isCancelled else {
+            guard !Task.isCancelled, let self, let pendingChat else {
                 return
             }
-            self?.show(latest())
+            show(pendingChat)
         }
     }
 
     private func show(_ chat: Chat) {
         pendingUpdate?.cancel()
         pendingUpdate = nil
+        pendingChat = nil
         self.chat = chat
         lastShown = .now
     }
@@ -315,9 +317,7 @@ public struct MessagesView: View {
             isScrolling = newPhase.isScrolling
         }
         .onChange(of: chat) { oldValue, newValue in
-            pacer.receive(newValue, after: oldValue) { [chat = $chat] in
-                chat.wrappedValue
-            }
+            pacer.receive(newValue, after: oldValue)
         }
         // Following what is drawn rather than what arrived keeps the scroll in step with the paced answer.
         .onChange(of: shownChat) { oldValue, newValue in

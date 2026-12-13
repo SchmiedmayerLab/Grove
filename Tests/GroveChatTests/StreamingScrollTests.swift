@@ -55,4 +55,24 @@ struct StreamingScrollTests {
         #expect(!MessagesView.onlyGrowsStreamingAnswer(from: [user, final], to: [user, final, followUp]))
         #expect(!MessagesView.onlyGrowsStreamingAnswer(from: [], to: []))
     }
+
+    @Test("A paced redraw shows the newest text that arrived before it came due")
+    func pacedRedrawShowsTheNewestText() async throws {
+        let user = ChatEntity(role: .user, text: "Hello")
+        let first = ChatEntity(role: .assistant(.response), text: "A", complete: false)
+        let second = ChatEntity(role: .assistant(.response), text: "AB", complete: false, id: first.id)
+        let third = ChatEntity(role: .assistant(.response), text: "ABC", complete: false, id: first.id)
+        let pacer = StreamedAnswerPacer()
+
+        pacer.receive([user, first], after: [user])
+        #expect(pacer.chat == [user, first], "A new message is drawn at once")
+        pacer.receive([user, second], after: [user, first])
+        pacer.receive([user, third], after: [user, second])
+
+        let deadline = ContinuousClock.now + .seconds(5)
+        while pacer.chat != [user, third], ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(pacer.chat == [user, third], "The last text of a burst is not left out")
+    }
 }
