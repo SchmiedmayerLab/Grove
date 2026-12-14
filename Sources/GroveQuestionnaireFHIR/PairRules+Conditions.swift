@@ -19,6 +19,8 @@ struct PairTemporal: Equatable {
     let seconds: Int?
     /// Digits after the decimal point as written, trailing zeros included: they state the precision.
     let fraction: String
+    /// Whether the value is second 60 of its minute, which precedes the next minute's first second.
+    var isLeapSecond = false
 
     /// `YYYY`, `YYYY-MM` or `YYYY-MM-DD`.
     static func date(_ text: String) -> Self? {
@@ -49,7 +51,24 @@ struct PairTemporal: Equatable {
             return nil
         }
         let days = daysSinceEpoch(year: day.date[0], month: day.date[1], day: day.date[2])
-        return Self(date: day.date, seconds: days * 86_400 + clockSeconds - offset, fraction: clock.fraction)
+        return Self(
+            date: day.date,
+            seconds: days * 86_400 + clockSeconds - offset,
+            fraction: clock.fraction,
+            isLeapSecond: clock.isLeapSecond
+        )
+    }
+
+    /// The order of two dateTimes for an inclusive bound: complete ones by the instant they name, and partial ones, which
+    /// name no instant, as they are written, so `2026-12` lies within a minimum of `2026`.
+    static func compareDateTimeBounds(_ left: String, _ right: String) -> ComparisonResult? {
+        guard let leftValue = dateTime(left), let rightValue = dateTime(right) else {
+            return nil
+        }
+        guard leftValue.seconds != nil, rightValue.seconds != nil else {
+            return left.compare(right, options: .literal)
+        }
+        return leftValue.compareAsBound(to: rightValue)
     }
 
     /// `hh:mm:ss` with optional fractional seconds.
@@ -60,7 +79,12 @@ struct PairTemporal: Equatable {
               let seconds = fractionalSeconds(parts[2]) else {
             return nil
         }
-        return Self(date: [], seconds: clock[0] * 3_600 + clock[1] * 60 + seconds.whole, fraction: seconds.fraction)
+        return Self(
+            date: [],
+            seconds: clock[0] * 3_600 + clock[1] * 60 + seconds.whole,
+            fraction: seconds.fraction,
+            isLeapSecond: seconds.whole == 60
+        )
     }
 
     private static func digits(_ parts: [String]) -> [Int]? { // swiftlint:disable:this discouraged_optional_collection
@@ -72,7 +96,7 @@ struct PairTemporal: Equatable {
         let parts = text.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
         guard (1...2).contains(parts.count), parts[0].count == 2,
               parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy { $0.isASCII && $0.isNumber } }),
-              let whole = Int(parts[0]), whole <= 60 else {
+              let whole = Int(parts[0]), whole <= 60, whole != 60 || parts.count == 1 else {
             return nil
         }
         return (whole, parts.dropFirst().first ?? "")
@@ -119,14 +143,31 @@ struct PairTemporal: Equatable {
         return era * 146_097 + dayOfEra - 719_468
     }
 
+    /// The order for an inclusive bound, which takes a fraction of a second left out as zero, so that `11:30:00` lies
+    /// within a maximum of `11:30:00.0`.
+    func compareAsBound(to other: Self) -> ComparisonResult? {
+        guard seconds != nil, seconds == other.seconds, isLeapSecond == other.isLeapSecond else {
+            return compare(to: other)
+        }
+        let length = max(fraction.count, other.fraction.count)
+        return PairCondition.order(
+            fraction.padding(toLength: length, withPad: "0", startingAt: 0),
+            other.fraction.padding(toLength: length, withPad: "0", startingAt: 0)
+        )
+    }
+
     /// The order of two values; values that agree down to the coarser precision of the two have no order.
     ///
     /// A date without a time compares with the day the other value states, so any time on that day equals it.
     func compare(to other: Self) -> ComparisonResult? {
         if let seconds, let otherSeconds = other.seconds {
-            return seconds == otherSeconds
-                ? FHIRComparison.order(ofFraction: fraction, other.fraction)
-                : PairCondition.order(seconds, otherSeconds)
+            guard seconds == otherSeconds else {
+                return PairCondition.order(seconds, otherSeconds)
+            }
+            guard isLeapSecond == other.isLeapSecond else {
+                return isLeapSecond ? .orderedAscending : .orderedDescending
+            }
+            return FHIRComparison.order(ofFraction: fraction, other.fraction)
         }
         for (left, right) in zip(date, other.date) where left != right {
             return PairCondition.order(left, right)
@@ -305,7 +346,7 @@ enum PairCondition {
             guard let code, let expectedCode else {
                 return false
             }
-            return code == expectedCode && system == expectedSystem
+            return FHIRComparison.isSameText(code, expectedCode) && FHIRComparison.isSameText(system, expectedSystem)
         case let (.reference(answer), .reference(value)):
             return answer != nil && answer == value
         case let (.quantity(answer), .quantity(value)):
@@ -328,6 +369,9 @@ enum PairCondition {
             (answerType == valueType ? answer.compare(to: value) : nil).map(Ordering.ordered) ?? .unknown
         case let (.quantity(answer), .quantity(threshold)):
             answer.order(comparedTo: threshold)
+        case (.other, _):
+            // An answer that could not be read, such as a malformed date, could have had any value.
+            .unknown
         default:
             .incomparable
         }

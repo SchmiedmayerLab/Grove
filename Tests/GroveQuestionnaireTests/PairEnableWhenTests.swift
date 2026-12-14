@@ -88,6 +88,22 @@ struct PairEnableWhenTests {
         ])
     }
 
+    /// Each question is asked only if the next one is answered with Yes. The test runs on a background thread, as an
+    /// export does, whose stack is far smaller than the main thread's.
+    @Test(arguments: [true, false])
+    func longChainsOfLaterQuestionsAreEvaluated(lastAnswer: Bool) async throws {
+        let count = 2_000
+        let items: [JSONObject] = (0..<count).map { index in
+            index == count - 1
+                ? ["linkId": "q\(index)", "type": "boolean", "text": "Question"]
+                : question("q\(index)", "boolean", when: ["question": "q\(index + 1)", "operator": "=", "answerBoolean": true])
+        }
+        let response = (0..<count).map { answered("q\($0)", ["valueBoolean": $0 < count - 1 || lastAnswer]) }
+        let issues = try issues(items: items, response: response)
+        #expect(disabled(issues).count == (lastAnswer ? 0 : count - 1))
+        #expect(!issues.contains { $0.code == .enableWhenEvaluation })
+    }
+
     /// Items nested under a question's answers read the whole question, every answer included.
     @Test
     func itemsUnderAnswersReadTheEnclosingQuestion() throws {
@@ -195,6 +211,40 @@ struct PairEnableWhenTests {
         #expect(disabled(issues).isEmpty == testCase.holds)
     }
 
+    @Test(arguments: [
+        (36.52, "36.52"),
+        (1e128, "1" + String(repeating: "0", count: 128)),
+        (-1e128, "-1" + String(repeating: "0", count: 128))
+    ])
+    func nativeDecimalResponseKeepsItsShortestDigits(value: Double, spelling: String) throws {
+        let base = GroveQuestionnaire.Questionnaire(
+            url: try #require(URL(string: "https://example.org/fhir/Questionnaire/decimal")),
+            version: "1.0.0",
+            language: "en-US",
+            title: "Decimal"
+        ) {
+            Section("section") {
+                NumberQuestion("weight", "Weight")
+            }
+        }
+        let responses = QuestionnaireResponses(questionnaire: base)
+        responses.responses["weight"] = .init(value: .number(value))
+        let pair = try ResourceBuilder().pair(
+            from: responses,
+            renderedIn: questionnaireResponseTestLocale,
+            authored: questionnaireResponseTestAuthoredAt,
+            authoredTimeZone: questionnaireResponseTestTimeZone
+        )
+        let item = try #require(pair.response.item?.first?.item?.first)
+        let answer = try #require(item.answer?.first)
+        guard case let .decimal(decimal) = answer.value else {
+            Issue.record("Expected a native decimal answer")
+            return
+        }
+        let expected = try #require(Decimal(string: spelling))
+        #expect(decimal.value?.decimal == expected)
+    }
+
     /// A decimal reads back with the digits it was written with, so `79.9` has one decimal place.
     @Test
     func decimalPlacesUseTheWrittenDigits() throws {
@@ -202,7 +252,8 @@ struct PairEnableWhenTests {
             "linkId": "weight", "type": "decimal", "text": "Weight",
             "extension": [["url": "http://hl7.org/fhir/StructureDefinition/maxDecimalPlaces", "valueInteger": 1]]
         ]]
-        let issues = try issues(items: items, response: [answered("weight", ["valueDecimal": 79.9])])
+        let writtenDecimal = NSDecimalNumber(string: "79.9")
+        let issues = try issues(items: items, response: [answered("weight", ["valueDecimal": writtenDecimal])])
         #expect(!issues.contains { $0.code == .answerDecimalPlaces })
     }
 

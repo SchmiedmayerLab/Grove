@@ -44,7 +44,6 @@ struct PairOccurrences {
     /// Whether each occurrence is enabled, by its enclosing items and its own enablement; `nil` when unknown.
     private var states: [Bool?] = [] // swiftlint:disable:this discouraged_optional_boolean
     private var evaluated: [Bool] = []
-    private var evaluating: Set<Int> = []
     private let rules: PairEnableWhenRules
     private let expressionEnablement: (FHIRJSONObject, String) -> Bool? // swiftlint:disable:this discouraged_optional_boolean
 
@@ -67,7 +66,7 @@ struct PairOccurrences {
         states = Array(repeating: nil, count: occurrences.count)
         evaluated = Array(repeating: false, count: occurrences.count)
         for index in occurrences.indices {
-            _ = state(of: index)
+            evaluate(index)
         }
     }
 
@@ -75,8 +74,12 @@ struct PairOccurrences {
     private static func values(of answers: [FHIRJSONObject], for definition: FHIRJSONObject, repeats: Bool) -> [PairCondition] {
         let type = definition["type"] as? String ?? ""
         let keys = (PairRules.answerTypes[type] ?? []).union(conditionAnswerTypes[type] ?? [])
-        let values = answers.compactMap { answer in
-            PairRules.answerValue(answer).flatMap { keys.contains($0.key) ? PairCondition(key: $0.key, value: $0.value) : nil }
+        let values = answers.compactMap { answer -> PairCondition? in
+            guard let value = PairRules.answerValue(answer), keys.contains(value.key) else {
+                return nil
+            }
+            // An uncomparable answer is still present. Dropping it would make `!=` behave like an unanswered item.
+            return PairCondition(key: value.key, value: value.value) ?? .other
         }
         return repeats ? values : Array(values.prefix(1))
     }
@@ -112,38 +115,59 @@ struct PairOccurrences {
         return false
     }
 
-    /// Whether the occurrence is enabled. An occurrence on the evaluation stack forms a reference cycle and is unknown.
-    private mutating func state(of index: Int) -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
-        if evaluated[index] {
-            return states[index]
+    /// The occurrences whose enablement decides this one's: its enclosing item and the questions its conditions read.
+    private func dependencies(of index: Int) -> [Int] {
+        let occurrence = occurrences[index]
+        let enclosing = occurrence.parent.map { [$0] } ?? []
+        guard !rules.cyclic.contains(occurrence.linkID), let conditions = rules.rules(of: occurrence.definition) else {
+            return enclosing
         }
-        guard evaluating.insert(index).inserted else {
-            return nil
+        return enclosing + conditions.compactMap { $0.flatMap { source(of: $0.question, from: index) } }
+    }
+
+    /// Evaluates the occurrence after everything it depends on.
+    ///
+    /// The pending occurrences are kept in an array: one call per dependency overflows the stack of a background thread
+    /// for a long chain of conditions. An occurrence that is still open when it is read again forms a reference cycle
+    /// and stays unknown to its reader.
+    private mutating func evaluate(_ index: Int) {
+        var pending = [index]
+        var open: Set<Int> = []
+        while let current = pending.last {
+            guard !evaluated[current] else {
+                pending.removeLast()
+                continue
+            }
+            if open.insert(current).inserted {
+                let needed = dependencies(of: current).filter { !evaluated[$0] && !open.contains($0) }
+                guard needed.isEmpty else {
+                    pending += needed
+                    continue
+                }
+            }
+            states[current] = enablement(of: current)
+            evaluated[current] = true
+            pending.removeLast()
         }
-        defer {
-            evaluating.remove(index)
-        }
-        let enclosing = occurrences[index].parent.map { state(of: $0) } ?? true
+    }
+
+    /// Whether the occurrence is enabled, once its dependencies are evaluated.
+    private mutating func enablement(of index: Int) -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+        let enclosing = occurrences[index].parent.map { states[$0] } ?? true
         guard !rules.cyclic.contains(occurrences[index].linkID) else {
             // An item that depends on itself has no enablement of its own; a disabled enclosing item still disables it.
-            let enablement = PairCondition.all([enclosing, nil])
-            states[index] = enablement
-            evaluated[index] = true
-            return enablement
+            return PairCondition.all([enclosing, nil])
         }
         let condition = conditionState(of: index)
         conditionStates[index] = condition
         let definition = occurrences[index].definition
         let hasExpression = !PairRules.extensions(definition, url: PairRules.URL.enableWhenExpression).isEmpty
         let own = hasExpression ? expressionEnablement(definition, occurrences[index].expressionPath) : condition
-        let enablement = PairCondition.all([enclosing, own])
-        states[index] = enablement
-        evaluated[index] = true
-        return enablement
+        return PairCondition.all([enclosing, own])
     }
 
     /// The outcome of the occurrence's core `enableWhen`. The answers of a disabled question count as absent.
-    private mutating func conditionState(of index: Int) -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+    private func conditionState(of index: Int) -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
         let definition = occurrences[index].definition
         guard let conditions = rules.rules(of: definition) else {
             return nil
@@ -157,7 +181,7 @@ struct PairOccurrences {
                 return nil
             }
             let answers = occurrences[source].answers
-            switch state(of: source) {
+            switch states[source] {
             case .some(true):
                 return PairCondition.test(rule.operation, expected: rule.expected, answers: answers)
             case .some(false):
