@@ -114,10 +114,18 @@ struct ContentInvariantTests {
         }
     }
 
-    @Test("Every supported row mints outputs except the declared not-yet set; only platform-exclusive documents mint any otherwise")
+    /// Platform-exclusive rows the adapter converts as structured clinical outputs, not as documents.
+    private static let platformStructured: Set<String> = [
+        "HKVisionPrescriptionTypeIdentifier",
+        "HKMedicationDoseEventTypeIdentifierMedicationDoseEvent",
+        "HKDataTypeUserAnnotatedMedicationConcept"
+    ]
+
+    @Test("Every supported row mints outputs except the declared not-yet set; platform-exclusive rows mint documents or structured outputs")
     func ruleTableIsTotal() throws {
         var unconverted: Set<String> = []
         var documents: Set<String> = []
+        var structured: Set<String> = []
         for row in HealthKitContract.rows {
             let type = try #require(HealthKitSourceType(rawValue: row.sourceTypeIdentifier))
             let outputs = HealthKitContentPlan[type].outputs
@@ -125,8 +133,13 @@ struct ContentInvariantTests {
             case .supported where outputs.isEmpty:
                 unconverted.insert(row.sourceTypeIdentifier)
             case .platformExclusive where !outputs.isEmpty:
-                documents.insert(row.sourceTypeIdentifier)
-                #expect(outputs.count == 1 && outputs[0].artifactFormatCode != nil, "\(row.sourceTypeIdentifier) mints \(outputs)")
+                if Self.platformStructured.contains(row.sourceTypeIdentifier) {
+                    structured.insert(row.sourceTypeIdentifier)
+                    #expect(outputs.count == 1 && outputs[0].artifactFormatCode == nil, "\(row.sourceTypeIdentifier) mints \(outputs)")
+                } else {
+                    documents.insert(row.sourceTypeIdentifier)
+                    #expect(outputs.count == 1 && outputs[0].artifactFormatCode != nil, "\(row.sourceTypeIdentifier) mints \(outputs)")
+                }
             case .intentionallyUnsupported:
                 #expect(outputs.isEmpty, "\(row.sourceTypeIdentifier) is intentionally unsupported but mints outputs")
             default:
@@ -135,6 +148,7 @@ struct ContentInvariantTests {
         }
         #expect(unconverted == Self.notYetConvertible)
         #expect(documents == Self.platformDocuments)
+        #expect(structured == Self.platformStructured)
     }
 
     @Test("Every bound quantity unit measures its source type, and both lookups of every binding agree")
@@ -207,6 +221,8 @@ extension ContentCorpusRecord {
         case .heartbeatSeries: HKDataTypeIdentifierHeartbeatSeries
         case .workoutRoute: HKWorkoutRouteTypeIdentifier
         case .cdaDocument: "HKDocumentTypeIdentifierCDA"
+        case .visionPrescription: HKObjectType.visionPrescriptionType().identifier
+        case .medicationDoseEvent: "HKMedicationDoseEventTypeIdentifierMedicationDoseEvent"
         }
     }
 }

@@ -23,9 +23,15 @@ enum AssemblyFixtures {
     /// for it.
     static func conversions(_ record: HealthKitFHIRExporter.Record, _ inputs: ExportInputs = ExportInputs()) throws -> [HealthKitAssembly.Conversion] {
         let exporter = try ExporterFixtures.exporter(inputs)
-        let plan = try #require(HealthKitContentPlan.plan(for: record.sample))
+        if #available(iOS 26, macOS 26, watchOS 26, *), case let .userAnnotatedMedication(medication) = record {
+            let plan = HealthKitContentPlan[.userAnnotatedMedicationConcept]
+            let request = HealthKitAssembly.Request(instant: inputs.instant, facts: exporter.producer.facts)
+            return try exporter.assembly.convertUserAnnotatedMedication(medication, plan: plan, request: request)
+        }
+        let sample = try #require(record.sample)
+        let plan = try #require(HealthKitContentPlan.plan(for: sample))
         let request = Self.request(
-            for: record.sample,
+            for: sample,
             revisionOverride: record.unsavedSampleRevision(producer: exporter.producer.facts),
             exporter: exporter,
             inputs: inputs
@@ -56,6 +62,8 @@ enum AssemblyFixtures {
         case let .clinicalRecord(clinicalRecord, attachments):
             return try exporter.assembly.convertClinicalRecord(clinicalRecord, attachments: attachments, plan: plan, request: request)
         #endif
+        case .userAnnotatedMedication:
+            return []
         }
     }
 

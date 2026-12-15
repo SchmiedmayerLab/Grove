@@ -142,6 +142,17 @@ extension HealthKitFHIRExporter {
     /// One record prepared before it is built: its type's content plan, an ECG's evidence validated, and what the policies
     /// resolved for each sample it converts, its record and each registered ECG symptom.
     struct Plan: Sendable {
+        /// The facts one record is planned with.
+        private struct Planned {
+            let content: HealthKitContentPlan?
+            let evidence: HealthKitECGContent.Evidence?
+            let recording: Result<Data, any Error>?
+            let omitted: Bool
+            let revisionOverride: HKSourceRevision?
+            let primary: ResolvedPolicies?
+            let symptoms: [ResolvedPolicies?]
+        }
+
         /// The record.
         let record: Record
         /// The plan of the record's type, or `nil` for a type the inventory does not list.
@@ -169,11 +180,47 @@ extension HealthKitFHIRExporter {
         let symptoms: [ResolvedPolicies?]
 
         var source: Export.Source {
-            Export.Source(uuid: record.sample.uuid, typeIdentifier: record.sample.sampleType.identifier)
+            record.exportSource
         }
 
         init(_ record: Record, exporter: HealthKitFHIRExporter) {
-            let sample = record.sample
+            self.init(record, planned: Self.planned(record, exporter: exporter))
+        }
+
+        private init(_ record: Record, planned: Planned) {
+            self.record = record
+            content = planned.content
+            evidence = planned.evidence
+            recording = planned.recording
+            omitted = planned.omitted
+            revisionOverride = planned.revisionOverride
+            primary = planned.primary
+            symptoms = planned.symptoms
+        }
+
+        private static func planned(_ record: Record, exporter: HealthKitFHIRExporter) -> Planned {
+            if case .userAnnotatedMedication = record {
+                return Planned(
+                    content: HealthKitContentPlan[.userAnnotatedMedicationConcept],
+                    evidence: nil,
+                    recording: nil,
+                    omitted: false,
+                    revisionOverride: nil,
+                    primary: .unresolved,
+                    symptoms: []
+                )
+            }
+            guard let sample = record.sample else {
+                return Planned(
+                    content: nil,
+                    evidence: nil,
+                    recording: nil,
+                    omitted: false,
+                    revisionOverride: nil,
+                    primary: nil,
+                    symptoms: []
+                )
+            }
             let content = HealthKitContentPlan.plan(for: sample)
             let evidence: HealthKitECGContent.Evidence? = if let content, case let .electrocardiogram(ecg, voltages, _) = record {
                 try? content.ecgEvidence(ecg, voltages: voltages)
@@ -181,20 +228,21 @@ extension HealthKitFHIRExporter {
                 nil
             }
             let omitted = if content != nil, case .workoutRoute = record { exporter.options.route == .omit } else { false }
-            self.record = record
-            self.content = content
-            self.evidence = evidence
-            self.recording = omitted ? nil : content.flatMap { record.recording(content: $0) }
-            self.omitted = omitted
             let revisionOverride = record.unsavedSampleRevision(producer: exporter.producer.facts)
-            self.revisionOverride = revisionOverride
             let primary = omitted || content == nil
                 ? nil
                 : ResolvedPolicies(sample, options: exporter.options, revisionOverride: revisionOverride)
-            self.primary = primary
-            self.symptoms = primary == nil ? [] : record.symptoms.map { symptom in
-                HealthKitContentPlan.plan(for: symptom) == nil ? nil : ResolvedPolicies(symptom, options: exporter.options)
-            }
+            return Planned(
+                content: content,
+                evidence: evidence,
+                recording: omitted ? nil : content.flatMap { record.recording(content: $0) },
+                omitted: omitted,
+                revisionOverride: revisionOverride,
+                primary: primary,
+                symptoms: primary == nil ? [] : record.symptoms.map { symptom in
+                    HealthKitContentPlan.plan(for: symptom) == nil ? nil : ResolvedPolicies(symptom, options: exporter.options)
+                }
+            )
         }
 
         /// ``recording``'s bytes, or what serializing them threw.
@@ -225,7 +273,7 @@ extension HealthKitFHIRExporter {
             return delivery([])
         }
         guard let primary = plan.primary, let content = plan.content else {
-            let refusal = HealthKitConversionError.unregisteredSourceType(plan.record.sample.sampleType.identifier)
+            let refusal = HealthKitConversionError.unregisteredSourceType(plan.source.typeIdentifier)
             return delivery([Export(source: plan.source, outcome: .refused(refusal), warnings: [])])
         }
         do {
@@ -264,7 +312,12 @@ extension HealthKitFHIRExporter {
         primary: ResolvedPolicies,
         at instant: Date
     ) throws -> [HealthKitAssembly.Conversion] {
-        let request = assemblyRequest(for: plan.record.sample, revisionOverride: plan.revisionOverride, policies: primary, at: instant)
+        let request: HealthKitAssembly.Request
+        if let sample = plan.record.sample {
+            request = assemblyRequest(for: sample, revisionOverride: plan.revisionOverride, policies: primary, at: instant)
+        } else {
+            request = HealthKitAssembly.Request(instant: instant, facts: producer.facts, policies: primary)
+        }
         switch plan.record {
         case .sample(let sample):
             return try assembly.convert(sample, plan: content, request: request)
@@ -288,6 +341,11 @@ extension HealthKitFHIRExporter {
         case let .clinicalRecord(record, attachments):
             return try assembly.convertClinicalRecord(record, attachments: attachments, plan: content, request: request)
         #endif
+        case let .userAnnotatedMedication(medication):
+            guard #available(iOS 26, macOS 26, watchOS 26, *) else {
+                throw HealthKitConversionError.notYetConvertible(.userAnnotatedMedicationConcept)
+            }
+            return try assembly.convertUserAnnotatedMedication(medication, plan: content, request: request)
         }
     }
 
@@ -348,7 +406,7 @@ extension HealthKitFHIRExporter.Record {
             Result { try content.recordingDocument().beatIntervals(seriesStart: series.startDate, heartbeats: beats) }
         case let .workoutRoute(_, locations):
             Result { try content.recordingDocument().locationTrack(locations) }
-        case .sample, .unsavedSample, .electrocardiogram:
+        case .sample, .unsavedSample, .electrocardiogram, .userAnnotatedMedication:
             nil
         #if !os(watchOS)
         case .clinicalRecord:

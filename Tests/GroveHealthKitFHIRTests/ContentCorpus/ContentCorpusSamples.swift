@@ -85,6 +85,10 @@ enum ContentCorpusSamples {
             return try initializedSample(source.record, facts: facts)
         case let .bare(type, sampleClass):
             return try bare(type: type, sampleClass: sampleClass, facts: facts)
+        case let .visionPrescription(product):
+            return try visionPrescription(product: product, facts: facts)
+        case let .medicationDoseEvent(logStatus, scheduleType):
+            return try doseEvent(logStatus: logStatus, scheduleType: scheduleType, facts: facts)
         case .cdaDocument, .clinicalRecord:
             return try clinicalSample(source.record, facts: facts)
         case .electrocardiogram, .heartbeatSeries, .workoutRoute:
@@ -175,6 +179,35 @@ enum ContentCorpusSamples {
             throw RebuildError.unknownClass(sampleClass)
         }
         return try StoredSampleFixtures.seriesSample(healthKitClass, sampleType: sampleType, facts: facts)
+    }
+
+    /// A glasses or contacts prescription stating `product`, restated with the vector's facts.
+    private static func visionPrescription(product: String, facts: StoredSampleFixtures.SampleFacts) throws -> HKSample {
+        let sample: HKSample = switch product {
+        case "glasses": try MedicationVisionFixtures.glasses(uuid: facts.uuid)
+        case "contacts": try MedicationVisionFixtures.contacts(uuid: facts.uuid)
+        default: throw RebuildError.unstatable("vision product \(product)")
+        }
+        return try StoredSampleFixtures.restated(sample, facts: facts)
+    }
+
+    /// A dose event stating `logStatus` and `scheduleType`, restated with the vector's facts. The type exists from iOS 26.
+    private static func doseEvent(
+        logStatus: Int,
+        scheduleType: Int,
+        facts: StoredSampleFixtures.SampleFacts
+    ) throws -> HKSample {
+        guard #available(iOS 26, macOS 26, watchOS 26, *) else {
+            throw RebuildError.unavailableHere("HKMedicationDoseEvent")
+        }
+        guard let status = HKMedicationDoseEvent.LogStatus(rawValue: logStatus),
+              let schedule = HKMedicationDoseEvent.ScheduleType(rawValue: scheduleType) else {
+            throw RebuildError.unstatable("log status \(logStatus) / schedule \(scheduleType)")
+        }
+        return try StoredSampleFixtures.restated(
+            MedicationVisionFixtures.doseEvent(logStatus: status, scheduleType: schedule, uuid: facts.uuid),
+            facts: facts
+        )
     }
 
     /// A CDA document or clinical record, which watchOS does not have.

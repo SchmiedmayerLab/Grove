@@ -160,6 +160,16 @@ struct HealthKitContentCompiler {
         return HealthKitContentPlan(type, entry: entry, route: route, outputs: outputs)
     }
 
+    /// The row must claim exactly `profile`; a structured rule whose row names another profile does not compile.
+    private static func expectProfile(
+        _ row: HealthKitContractRow,
+        _ profile: FHIRPrimitive<Canonical>
+    ) throws(HealthKitContentDefect) {
+        guard row.profiles == [profile] else {
+            throw HealthKitContentDefect("claims \(row.profiles), not \(profile)")
+        }
+    }
+
     /// The contract of a row: its first measurement's.
     private func contract(of row: HealthKitContractRow) throws(HealthKitContentDefect) -> MeasurementContract {
         guard let id = row.measurementIDs.first, let contract = contracts[id] else {
@@ -230,6 +240,18 @@ struct HealthKitContentCompiler {
                 title: row.title
             )
             return Self.clinical(document, type: type, entry: entry)
+        case .medicationStatement:
+            try Self.expectProfile(row, Profile.healthkitUserAnnotatedMedication)
+            let outputs = [HealthKitOutputSlot.structured(role: "medication-statement")]
+            return HealthKitContentPlan(type, entry: entry, route: .medicationStatement, outputs: outputs)
+        case .medicationAdministration:
+            try Self.expectProfile(row, Profile.healthkitMedicationDoseEvent)
+            let outputs = [HealthKitOutputSlot.structured(role: "medication-administration")]
+            return HealthKitContentPlan(type, entry: entry, route: .medicationAdministration, outputs: outputs)
+        case .visionPrescription:
+            try Self.expectProfile(row, Profile.healthkitVisionPrescription)
+            let outputs = [HealthKitOutputSlot.structured(role: "vision-prescription")]
+            return HealthKitContentPlan(type, entry: entry, route: .visionPrescription, outputs: outputs)
         }
     }
 

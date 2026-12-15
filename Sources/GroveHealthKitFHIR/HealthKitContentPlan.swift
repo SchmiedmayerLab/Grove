@@ -51,6 +51,17 @@ struct HealthKitOutputSlot: Sendable {
         )
     }
 
+    /// A structured clinical output: it links its subject and studies, never a gateway, manual entry or recording device.
+    static func structured(role: String) -> HealthKitOutputSlot {
+        HealthKitOutputSlot(
+            role: role,
+            discriminator: "single",
+            links: [.subject, .studies],
+            derivedFromPrimary: false,
+            artifactFormatCode: nil
+        )
+    }
+
     /// A document carrying a native artifact: it links its subject, recording device and studies, never a gateway or
     /// manual entry.
     static func document(role: String, format: RegisteredRecordingFormat) -> HealthKitOutputSlot {
@@ -95,6 +106,12 @@ final class HealthKitContentPlan: Sendable {
         case recording(DocumentPlan)
         /// A clinical record or CDA document, carried from the sample.
         case clinical(DocumentPlan)
+        /// A tracked medication statement, built from the caller's user-annotated medication; a sample is refused.
+        case medicationStatement
+        /// A logged dose, built from the sample.
+        case medicationAdministration
+        /// A vision prescription, built from the sample.
+        case visionPrescription
         /// Nothing converts: every record of the type is refused with this error.
         case refused(HealthKitConversionError)
     }

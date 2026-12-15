@@ -170,7 +170,7 @@ struct HealthKitFHIRExporterTests {
             (.invalidValue(.stepCount, .outsideDomain), ExchangeGraphRule.mobileInputValueOutsideDomain.diagnostic(at: "HKSample.value")),
             (.notYetConvertible(.food), notYetConvertible),
             (.notYetConvertible(.audiogram), notYetConvertible),
-            (.notYetConvertible(.visionPrescription), notYetConvertible)
+            (.invalidValue(.visionPrescription, .shapeInvalid), ExchangeGraphRule.mobileInputValueShapeInvalid.diagnostic(at: "HKSample.value"))
         ]
         let samples: [HKSample] = [fractionalSteps, food, audiogram, prescription, try GoldenFixtures.heartRate(uuid: GoldenFixtures.uuid(8))]
         let exports = try await Self.collect(Self.exporter(), samples)

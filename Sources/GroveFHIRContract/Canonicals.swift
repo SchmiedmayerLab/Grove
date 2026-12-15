@@ -74,6 +74,20 @@ public enum Canonicals {
     public static let healthKitVaginalBleeding = uri("/healthkit/CodeSystem/healthkit-vaginal-bleeding")
     public static let healthKitECGSymptomsStatusExtension = uri("/healthkit/StructureDefinition/healthkit-ecg-symptoms-status")
     public static let healthKitECGSourcePeriodExtension = uri("/healthkit/StructureDefinition/healthkit-ecg-source-period")
+    public static let healthKitMedicationNickname = uri("/healthkit/StructureDefinition/healthkit-medication-nickname")
+    public static let healthKitMedicationHasSchedule = uri("/healthkit/StructureDefinition/healthkit-medication-has-schedule")
+    public static let healthKitMedicationGeneralForm = uri("/healthkit/StructureDefinition/healthkit-medication-general-form")
+    public static let healthKitMedicationDoseLogStatus = uri("/healthkit/StructureDefinition/healthkit-medication-dose-log-status")
+    public static let healthKitMedicationDoseSchedule = uri("/healthkit/StructureDefinition/healthkit-medication-dose-schedule")
+    public static let healthKitVisionPrescriptionExpiration = uri("/healthkit/StructureDefinition/healthkit-vision-prescription-expiration")
+    public static let healthKitLensVertexDistance = uri("/healthkit/StructureDefinition/healthkit-lens-vertex-distance")
+    public static let healthKitLensFarPupillaryDistance = uri("/healthkit/StructureDefinition/healthkit-lens-far-pupillary-distance")
+    public static let healthKitLensNearPupillaryDistance = uri("/healthkit/StructureDefinition/healthkit-lens-near-pupillary-distance")
+    public static let healthKitMedicationGeneralFormCodeSystem = uri("/healthkit/CodeSystem/healthkit-medication-general-form")
+    public static let healthKitDoseLogStatusCodeSystem = uri("/healthkit/CodeSystem/healthkit-medication-dose-log-status")
+    public static let healthKitScheduleTypeCodeSystem = uri("/healthkit/CodeSystem/healthkit-medication-schedule-type")
+    public static let dataAbsentReason = FHIRPrimitive(FHIRURI(stringLiteral: "http://hl7.org/fhir/StructureDefinition/data-absent-reason"))
+    public static let visionPrescriptionProductCodeSystem = "http://terminology.hl7.org/CodeSystem/ex-visionprescriptionproduct"
 
     // MARK: Standard R4 extensions and terminology
 

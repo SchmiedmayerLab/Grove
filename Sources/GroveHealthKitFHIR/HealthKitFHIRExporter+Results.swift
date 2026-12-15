@@ -49,6 +49,10 @@ extension HealthKitFHIRExporter {
         /// files; a record whose files cannot be read must not be exported without them.
         case clinicalRecord(HKClinicalRecord, attachments: [ClinicalAttachment])
         #endif
+        /// A user-annotated medication, which is not an `HKSample`. An archived medication is refused: archival is
+        /// not completed or stopped use.
+        @available(iOS 26, macOS 26, watchOS 26, *)
+        case userAnnotatedMedication(HKUserAnnotatedMedication)
 
         /// A sample of ``unsavedSample(_:source:)``: one of the kinds of sample the exporter states an unsaved one's
         /// origin for.
@@ -85,7 +89,8 @@ extension HealthKitFHIRExporter {
             }
         }
 
-        var sample: HKSample {
+        /// The sample this record converts from, or `nil` for a user-annotated medication, which is not a sample.
+        var sample: HKSample? {
             switch self {
             case .sample(let sample): sample
             case .unsavedSample(let unsavedSample, source: _): unsavedSample.sample
@@ -95,7 +100,26 @@ extension HealthKitFHIRExporter {
             #if !os(watchOS)
             case .clinicalRecord(let record, _): record
             #endif
+            case .userAnnotatedMedication: nil
             }
+        }
+
+        /// The source the exporter reports for this record.
+        var exportSource: Export.Source {
+            if let sample {
+                return Export.Source(uuid: sample.uuid, typeIdentifier: sample.sampleType.identifier)
+            }
+            if #available(iOS 26, macOS 26, watchOS 26, *), case .userAnnotatedMedication(let medication) = self {
+                let identity = try? HealthKitConceptIdentity(medication.medication.identifier)
+                return Export.Source(
+                    uuid: identity?.uuid ?? UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)),
+                    typeIdentifier: HealthKitSourceType.userAnnotatedMedicationConcept.rawValue
+                )
+            }
+            return Export.Source(
+                uuid: UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)),
+                typeIdentifier: ""
+            )
         }
 
         /// The source revision HealthKit would stamp if an unsaved sample's `source` saved it now, which the record states
