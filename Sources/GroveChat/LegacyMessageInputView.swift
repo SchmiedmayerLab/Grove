@@ -237,7 +237,7 @@ struct LegacyMessageInputView: View {
         }
         speechRecognizer.stop()
         let draft = QueuedMessage(text: message.trimmingCharacters(in: .whitespacesAndNewlines), quotation: quotation, attachments: [])
-        field.clear($message)
+        field.setText("", boundTo: $message)
         quotation = nil
         if isGenerating || !queue.messages.isEmpty {
             queue.messages.append(draft)
@@ -263,7 +263,7 @@ struct LegacyMessageInputView: View {
     /// Takes a queued message back into the field, ahead of whatever is being written there.
     private func edit(_ queuedMessage: QueuedMessage) {
         queue.messages.removeAll { $0.id == queuedMessage.id }
-        message = [queuedMessage.text, message].filter { !$0.isEmpty }.joined(separator: "\n")
+        field.setText([queuedMessage.text, message].filter { !$0.isEmpty }.joined(separator: "\n"), boundTo: $message)
         quotation = queuedMessage.quotation ?? quotation
         textFieldIsFocused = true
     }

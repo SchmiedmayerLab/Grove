@@ -97,6 +97,25 @@ final class ChatInteractionUITests: XCTestCase {
         XCTAssertEqual(textField.value as? String, "Done")
     }
 
+    func testAQueuedMessageIsTakenBackInFrontOfTheDraft() throws {
+        let app = XCUIApplication()
+        let textField = app.textFields["Message Input Textfield"]
+
+        try textField.enter(value: "Answer slowly", options: [.disableKeyboardDismiss])
+        app.buttons["Send Message"].tap()
+        XCTAssert(app.buttons["Stop Generating"].waitForExistence(timeout: 3))
+        try textField.enter(value: "Queued", options: [.disableKeyboardDismiss])
+        app.buttons["Queue Message"].tap()
+        try textField.enter(value: "Draft", options: [.disableKeyboardDismiss])
+
+        app.buttons["Edit Queued Message"].tap()
+        XCTAssert(app.descendants(matching: .any)["Queued Message"].waitForNonExistence(timeout: 3))
+        XCTAssertEqual(textField.value as? String, "Queued\nDraft")
+
+        textField.typeText(" and more")
+        XCTAssertEqual(textField.value as? String, "Queued\nDraft and more", "Typing goes on at the end.")
+    }
+
     func testSeveralQueuedMessagesStackAndFanOut() throws {
         let app = XCUIApplication()
 

@@ -13,8 +13,8 @@ import Testing
 import UIKit
 
 
-/// Types into a hosted field the way UIKit does, and clears it before SwiftUI has had a chance to update it: the gap
-/// in which a message sent mid-typing used to stay in the field.
+/// Types into a hosted field the way UIKit does, and changes its text before SwiftUI has had a chance to update it: the
+/// gap in which a message sent mid-typing used to stay in the field, and one taken back for editing used to get lost.
 @Suite("Composer Field")
 @MainActor
 struct ComposerFieldTests {
@@ -69,7 +69,7 @@ struct ComposerFieldTests {
     func clearsWhatWasJustTyped() async throws {
         messageView.insertText("Hello")
         #expect(draft.text == "Hello")
-        field.clear(text)
+        field.setText("", boundTo: text)
         try await settle()
 
         #expect(draft.text.isEmpty)
@@ -81,7 +81,7 @@ struct ComposerFieldTests {
     func keepsWhatIsTypedAfterwards() async throws {
         messageView.insertText("Hello")
         try await settle()
-        field.clear(text)
+        field.setText("", boundTo: text)
         messageView.insertText("And")
         try await settle()
 
@@ -94,13 +94,35 @@ struct ComposerFieldTests {
         #expect(messageView.text == "And more")
     }
 
+    @Test("A message taken back for editing goes in front of what was just typed")
+    func showsWhatIsTakenBack() async throws {
+        messageView.insertText("Draft")
+        field.setText("Queued\nDraft", boundTo: text)
+        try await settle()
+
+        #expect(draft.text == "Queued\nDraft")
+        #expect(messageView.text == "Queued\nDraft")
+    }
+
+    @Test("What is typed right after taking a message back goes after it")
+    func keepsWhatIsTakenBack() async throws {
+        messageView.insertText("Draft")
+        try await settle()
+        field.setText("Queued\nDraft", boundTo: text)
+        messageView.insertText(" and more")
+        try await settle()
+
+        #expect(draft.text == "Queued\nDraft and more")
+        #expect(messageView.text == "Queued\nDraft and more")
+    }
+
     @Test("Another field being written in keeps its text")
     func leavesOtherFieldsAlone() async throws {
         messageView.insertText("Hello")
         try #require(otherView.becomeFirstResponder())
         otherView.insertText("Note")
         try await settle()
-        field.clear(text)
+        field.setText("", boundTo: text)
         try await settle()
 
         #expect(draft.text.isEmpty)
