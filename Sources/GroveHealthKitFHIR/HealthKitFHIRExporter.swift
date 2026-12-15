@@ -398,15 +398,6 @@ extension HealthKitFHIRExporter.Record {
         return symptoms
     }
 
-    /// A user-annotated medication, which HealthKit does not model as an `HKSample`.
-    ///
-    /// `HKUserAnnotatedMedication` exists only on OS 26, so the record stores a floor-safe box. An archived
-    /// medication is refused when the record converts.
-    @available(iOS 26, macOS 26, watchOS 26, *)
-    public static func userAnnotatedMedication(_ medication: HKUserAnnotatedMedication) -> Self {
-        .userAnnotatedMedication(AnnotatedMedication(medication))
-    }
-
     /// What the recording document of a heartbeat series or a workout route carries under `content`, the plan of the
     /// record's type: its beat intervals or its track, or what serializing them throws; `nil` for any other record.
     func recording(content: HealthKitContentPlan) -> Result<Data, any Error>? {

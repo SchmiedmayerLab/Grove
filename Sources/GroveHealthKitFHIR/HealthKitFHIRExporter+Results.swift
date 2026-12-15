@@ -50,7 +50,7 @@ extension HealthKitFHIRExporter {
         case clinicalRecord(HKClinicalRecord, attachments: [ClinicalAttachment])
         #endif
         /// A user-annotated medication, which is not an `HKSample`. An archived medication is refused: archival is
-        /// not completed or stopped use. Construct it with ``userAnnotatedMedication(_:)`` on OS 26; the HealthKit
+        /// not completed or stopped use. Box the HealthKit object as ``AnnotatedMedication`` on OS 26; the HealthKit
         /// class itself is unavailable at this package's deployment floor.
         case userAnnotatedMedication(AnnotatedMedication)
 
@@ -93,7 +93,7 @@ extension HealthKitFHIRExporter {
                 return medication
             }
 
-            /// Boxes `medication` for ``Record/userAnnotatedMedication(_:)``.
+            /// Boxes `medication` for ``Record/userAnnotatedMedication(_:)`` via ``AnnotatedMedication``.
             @available(iOS 26, macOS 26, watchOS 26, *)
             public init(_ medication: HKUserAnnotatedMedication) {
                 object = medication

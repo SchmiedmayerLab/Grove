@@ -115,7 +115,7 @@ struct HealthKitMedicationVisionConversionTests {
     @Test("A non-archived medication concept converts to an active MedicationStatement")
     @available(iOS 26, macOS 26, watchOS 26, *)
     func medicationConverts() async throws {
-        let record = HealthKitFHIRExporter.Record.userAnnotatedMedication(try MedicationVisionFixtures.medication())
+        let record = HealthKitFHIRExporter.Record.userAnnotatedMedication(.init(try MedicationVisionFixtures.medication()))
         let exported = try await ExporterFixtures.export(record)
         let statement = try #require(exported.graph.resource(MedicationStatement.self, at: exported.identifiers.primaryOutput))
         #expect(statement.status.value == .active)
@@ -134,7 +134,9 @@ struct HealthKitMedicationVisionConversionTests {
     @Test("An archived medication is not admitted")
     @available(iOS 26, macOS 26, watchOS 26, *)
     func archivedMedicationRefused() async throws {
-        let record = HealthKitFHIRExporter.Record.userAnnotatedMedication(try MedicationVisionFixtures.medication(archived: true))
+        let record = HealthKitFHIRExporter.Record.userAnnotatedMedication(
+            .init(try MedicationVisionFixtures.medication(archived: true))
+        )
         await #expect(throws: HealthKitConversionError.notYetConvertible(.userAnnotatedMedicationConcept)) {
             try await ExporterFixtures.export(record)
         }
