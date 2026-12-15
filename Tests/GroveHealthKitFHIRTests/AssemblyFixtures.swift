@@ -21,12 +21,15 @@ import Testing
 enum AssemblyFixtures {
     /// Every conversion of `record` under `inputs`' facts and options, the record's own first: what the exporter builds
     /// for it.
-    static func conversions(_ record: HealthKitFHIRExporter.Record, _ inputs: ExportInputs = ExportInputs()) throws -> [HealthKitAssembly.Conversion] {
+    static func conversions(
+        _ record: HealthKitFHIRExporter.Record,
+        _ inputs: ExportInputs = ExportInputs()
+    ) throws -> [HealthKitAssembly.Conversion] {
         let exporter = try ExporterFixtures.exporter(inputs)
-        if #available(iOS 26, macOS 26, watchOS 26, *), case let .userAnnotatedMedication(medication) = record {
+        if #available(iOS 26, macOS 26, watchOS 26, *), case let .userAnnotatedMedication(boxed) = record {
             let plan = HealthKitContentPlan[.userAnnotatedMedicationConcept]
             let request = HealthKitAssembly.Request(instant: inputs.instant, facts: exporter.producer.facts)
-            return try exporter.assembly.convertUserAnnotatedMedication(medication, plan: plan, request: request)
+            return try exporter.assembly.convertUserAnnotatedMedication(boxed.medication, plan: plan, request: request)
         }
         let sample = try #require(record.sample)
         let plan = try #require(HealthKitContentPlan.plan(for: sample))

@@ -25,7 +25,7 @@ enum MedicationVisionFixtures {
     static func glasses(
         uuid: UUID = uuid,
         expiration: Date? = GoldenFixtures.sampleStart.addingTimeInterval(86_400 * 365),
-        metadata: [String: any Sendable]? = GoldenFixtures.timeZoneMetadata
+        metadata: [String: any Sendable]? = GoldenFixtures.timeZoneMetadata // swiftlint:disable:this discouraged_optional_collection
     ) throws -> HKGlassesPrescription {
         let prism = HKVisionPrism(
             verticalAmount: HKQuantity(unit: .prismDiopter(), doubleValue: 1.5),

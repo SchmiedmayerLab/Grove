@@ -341,11 +341,11 @@ extension HealthKitFHIRExporter {
         case let .clinicalRecord(record, attachments):
             return try assembly.convertClinicalRecord(record, attachments: attachments, plan: content, request: request)
         #endif
-        case let .userAnnotatedMedication(medication):
+        case let .userAnnotatedMedication(boxed):
             guard #available(iOS 26, macOS 26, watchOS 26, *) else {
                 throw HealthKitConversionError.notYetConvertible(.userAnnotatedMedicationConcept)
             }
-            return try assembly.convertUserAnnotatedMedication(medication, plan: content, request: request)
+            return try assembly.convertUserAnnotatedMedication(boxed.medication, plan: content, request: request)
         }
     }
 
@@ -396,6 +396,15 @@ extension HealthKitFHIRExporter.Record {
             return []
         }
         return symptoms
+    }
+
+    /// A user-annotated medication, which HealthKit does not model as an `HKSample`.
+    ///
+    /// `HKUserAnnotatedMedication` exists only on OS 26, so the record stores a floor-safe box. An archived
+    /// medication is refused when the record converts.
+    @available(iOS 26, macOS 26, watchOS 26, *)
+    public static func userAnnotatedMedication(_ medication: HKUserAnnotatedMedication) -> Self {
+        .userAnnotatedMedication(AnnotatedMedication(medication))
     }
 
     /// What the recording document of a heartbeat series or a workout route carries under `content`, the plan of the

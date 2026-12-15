@@ -50,9 +50,9 @@ extension HealthKitFHIRExporter {
         case clinicalRecord(HKClinicalRecord, attachments: [ClinicalAttachment])
         #endif
         /// A user-annotated medication, which is not an `HKSample`. An archived medication is refused: archival is
-        /// not completed or stopped use.
-        @available(iOS 26, macOS 26, watchOS 26, *)
-        case userAnnotatedMedication(HKUserAnnotatedMedication)
+        /// not completed or stopped use. Construct it with ``userAnnotatedMedication(_:)`` on OS 26; the HealthKit
+        /// class itself is unavailable at this package's deployment floor.
+        case userAnnotatedMedication(AnnotatedMedication)
 
         /// A sample of ``unsavedSample(_:source:)``: one of the kinds of sample the exporter states an unsaved one's
         /// origin for.
@@ -75,6 +75,28 @@ extension HealthKitFHIRExporter {
                 case .correlation(let sample):
                     sample
                 }
+            }
+        }
+
+        /// A user-annotated medication boxed so ``Record`` stays available at the deployment floor.
+        ///
+        /// `HKUserAnnotatedMedication` is an OS 26 class. The box stores it as an `NSObject` the floor can name.
+        public struct AnnotatedMedication: @unchecked Sendable {
+            private let object: NSObject
+
+            /// The HealthKit object this box holds.
+            @available(iOS 26, macOS 26, watchOS 26, *)
+            var medication: HKUserAnnotatedMedication {
+                guard let medication = object as? HKUserAnnotatedMedication else {
+                    preconditionFailure("A boxed user-annotated medication holds HKUserAnnotatedMedication.")
+                }
+                return medication
+            }
+
+            /// Boxes `medication` for ``Record/userAnnotatedMedication(_:)``.
+            @available(iOS 26, macOS 26, watchOS 26, *)
+            public init(_ medication: HKUserAnnotatedMedication) {
+                object = medication
             }
         }
 
@@ -109,8 +131,8 @@ extension HealthKitFHIRExporter {
             if let sample {
                 return Export.Source(uuid: sample.uuid, typeIdentifier: sample.sampleType.identifier)
             }
-            if #available(iOS 26, macOS 26, watchOS 26, *), case .userAnnotatedMedication(let medication) = self {
-                let identity = try? HealthKitConceptIdentity(medication.medication.identifier)
+            if #available(iOS 26, macOS 26, watchOS 26, *), case .userAnnotatedMedication(let boxed) = self {
+                let identity = try? HealthKitConceptIdentity(boxed.medication.medication.identifier)
                 return Export.Source(
                     uuid: identity?.uuid ?? UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)),
                     typeIdentifier: HealthKitSourceType.userAnnotatedMedicationConcept.rawValue
