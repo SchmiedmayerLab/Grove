@@ -175,7 +175,8 @@ extension View {
 @available(iOS 18, macOS 15, watchOS 11, *)
 #Preview {
     @Previewable @State var interventions = ChatInterventions()
-    ChatInterventionBanners(interventions)
+    Color.clear
+        .chatInterventionBanners(interventions)
         .chatInterventionSupportPage(interventions)
         .task {
             interventions.raise(.preview, inChat: "chat")

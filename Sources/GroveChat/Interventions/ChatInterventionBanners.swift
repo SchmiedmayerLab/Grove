@@ -11,32 +11,17 @@
 public import SwiftUI
 
 
-/// The banners of a chat's interventions, for a screen other than the chat itself.
-///
-/// A chat with the ``SwiftUICore/View/chatInterventions(_:chatID:)`` modifier already shows its banners. Use this view where help
-/// has to stay within reach after the participant left the chat, such as a home screen or a voice conversation:
-///
-/// ```swift
-/// HomeView()
-///     .safeAreaInset(edge: .top, spacing: 0) {
-///         ChatInterventionBanners(interventions) { $0.supportPage != nil }
-///     }
-///     .chatInterventionSupportPage(interventions)
-/// ```
-///
-/// The view is empty while there is nothing to show.
-///
-/// - Note: The banners only ask for their support page. A view with ``SwiftUICore/View/chatInterventionSupportPage(_:)`` has to be
-///     on screen to show it.
+/// The banners of one chat or of all of them.
 @available(iOS 18, macOS 15, watchOS 11, *)
-public struct ChatInterventionBanners: View {
-    private let interventions: ChatInterventions
-    private let chatID: String?
-    private let isIncluded: (ChatIntervention) -> Bool
-    private let cardMessages: Set<ChatEntity.ID>
-    private let maximumHeight: CGFloat
+private struct ChatInterventionBanners: View {
+    let interventions: ChatInterventions
+    let chatID: String?
+    let cardMessages: Set<ChatEntity.ID>
+    let isIncluded: (ChatIntervention) -> Bool
+    /// How much room there is for the banners, which scroll if they need more.
+    let maximumHeight: CGFloat
 
-    public var body: some View {
+    var body: some View {
         let banners = interventions.banners(inChat: chatID, besidesCardsFor: cardMessages, where: isIncluded)
         VStack(spacing: 0) {
             if !banners.isEmpty {
@@ -55,45 +40,13 @@ public struct ChatInterventionBanners: View {
         .animation(.smooth(duration: 0.3), value: banners.map(\.category))
     }
 
-    /// - Parameters:
-    ///   - interventions: The app's interventions.
-    ///   - chatID: The chat whose interventions to show, or `nil` for those of every chat.
-    ///   - isIncluded: Leaves out the interventions it returns `false` for, such as those that only make sense next to the conversation.
-    public init(
-        _ interventions: ChatInterventions,
-        chatID: String? = nil,
-        where isIncluded: @escaping (ChatIntervention) -> Bool = { _ in true }
-    ) {
-        self.interventions = interventions
-        self.chatID = chatID
-        self.isIncluded = isIncluded
-        self.cardMessages = []
-        self.maximumHeight = .infinity
-    }
-
-    /// - Parameters:
-    ///   - cardMessages: The messages below which the chat shows their interventions as cards.
-    ///   - maximumHeight: How much room the chat has for the banners, which scroll if they need more.
-    fileprivate init(
-        _ interventions: ChatInterventions,
-        chatID: String,
-        besidesCardsFor cardMessages: Set<ChatEntity.ID>,
-        maximumHeight: CGFloat
-    ) {
-        self.interventions = interventions
-        self.chatID = chatID
-        self.isIncluded = { _ in true }
-        self.cardMessages = cardMessages
-        self.maximumHeight = maximumHeight
-    }
-
     private func list(of banners: [ChatIntervention]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(banners, id: \.category) { banner in
                 ChatInterventionNotice(intervention: banner) {
                     interventions.present(banner)
                 } dismiss: {
-                    interventions.dismissBanner(banner, inChat: chatID, besidesCardsFor: cardMessages)
+                    interventions.dismissBanner(banner, inChat: chatID, besidesCardsFor: cardMessages, where: isIncluded)
                 }
                 .accessibilityIdentifier("Chat Intervention Banner: \(banner.category.rawValue)")
             }
@@ -234,6 +187,37 @@ private struct HeightLimit: Layout {
 }
 
 
+/// Shows banners at the top of a view.
+@available(iOS 18, macOS 15, watchOS 11, *)
+private struct ChatInterventionBannerInset: ViewModifier {
+    /// How much of the view the banners can take up, which several of them exceed at large text sizes.
+    private static let maximumHeightFraction = 0.4
+
+    let interventions: ChatInterventions
+    let chatID: String?
+    /// The messages below which the view shows their interventions as cards.
+    var cardMessages: Set<ChatEntity.ID> = []
+    var isIncluded: (ChatIntervention) -> Bool = { _ in true }
+
+    @State private var height = CGFloat.infinity
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaInset(edge: .top, spacing: 0) {
+                ChatInterventionBanners(
+                    interventions: interventions,
+                    chatID: chatID,
+                    cardMessages: cardMessages,
+                    isIncluded: isIncluded,
+                    maximumHeight: height * Self.maximumHeightFraction
+                )
+            }
+            // Measured with the banners, whose height would otherwise change their own limit.
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+    }
+}
+
+
 // MARK: In a chat
 
 /// The interventions a chat shows, and which chat it is.
@@ -256,28 +240,20 @@ extension EnvironmentValues {
 
 /// Shows a chat's banners above the conversation, and the support page over it.
 @available(iOS 18, macOS 15, watchOS 11, *)
-struct ChatInterventionBannerInset: ViewModifier {
-    /// How much of the chat the banners can take up, which several of them exceed at large text sizes.
-    private static let maximumHeightFraction = 0.4
-
+struct ChatInterventionOverlay: ViewModifier {
+    /// The messages that have their interventions below them.
     let cardMessages: Set<ChatEntity.ID>
 
     @Environment(\.chatInterventions) private var context
-    @State private var chatHeight = CGFloat.infinity
 
     func body(content: Content) -> some View {
         if let context {
             content
-                .safeAreaInset(edge: .top, spacing: 0) {
-                    ChatInterventionBanners(
-                        context.interventions,
-                        chatID: context.chatID,
-                        besidesCardsFor: cardMessages,
-                        maximumHeight: chatHeight * Self.maximumHeightFraction
-                    )
-                }
-                // Measured with the banners, whose height would otherwise change their own limit.
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { chatHeight = $0 }
+                .modifier(ChatInterventionBannerInset(
+                    interventions: context.interventions,
+                    chatID: context.chatID,
+                    cardMessages: cardMessages
+                ))
                 .chatInterventionSupportPage(context.interventions)
         } else {
             content
@@ -338,6 +314,37 @@ extension View {
     ///   - chatID: Identifies the chat that is shown, the same way as in ``ChatInterventions/raise(_:inChat:)``.
     public func chatInterventions(_ interventions: ChatInterventions, chatID: String) -> some View {
         environment(\.chatInterventions, ChatInterventionContext(interventions: interventions, chatID: chatID))
+    }
+
+    /// Shows the banners of chats at the top of another screen.
+    ///
+    /// A chat with the ``SwiftUICore/View/chatInterventions(_:chatID:)`` modifier already shows its banners. Use this one where help
+    /// has to stay within reach after the participant left the chat, such as a home screen or a voice conversation.
+    ///
+    /// ### Usage
+    ///
+    /// ```swift
+    /// NavigationStack {
+    ///     ChatsList()
+    ///         .chatInterventionBanners(interventions) { $0.supportPage != nil }
+    /// }
+    /// .chatInterventionSupportPage(interventions)
+    /// ```
+    ///
+    /// - Note: The banners only ask for their support page. A view with ``SwiftUICore/View/chatInterventionSupportPage(_:)`` has to
+    ///     be on screen to show it.
+    ///
+    /// - Parameters:
+    ///   - interventions: The app's interventions.
+    ///   - chatID: The chat whose banners to show, or `nil` for those of every chat.
+    ///   - isIncluded: Leaves out the interventions it returns `false` for, such as those that only make sense next to the
+    ///     conversation.
+    public func chatInterventionBanners(
+        _ interventions: ChatInterventions,
+        chatID: String? = nil,
+        where isIncluded: @escaping (ChatIntervention) -> Bool = { _ in true }
+    ) -> some View {
+        modifier(ChatInterventionBannerInset(interventions: interventions, chatID: chatID, isIncluded: isIncluded))
     }
 }
 

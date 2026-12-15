@@ -213,6 +213,17 @@ struct ChatInterventionsTests {
         #expect(interventions.banners(inChat: nil) { $0.supportPage != nil }.map(\.text) == ["Crisis"])
     }
 
+    @Test("Dismissing a banner keeps what the screen left out")
+    func dismissingFilteredBanner() {
+        let adviceWithPage = ChatIntervention(.medicalAdvice, urgency: .notice, systemImage: "stethoscope", text: "Page", supportPage: Self.page)
+        interventions.raise(adviceWithPage, inChat: "A")
+        interventions.raise(advice, inChat: "B")
+
+        interventions.dismissBanner(adviceWithPage, inChat: nil) { $0.supportPage != nil }
+        #expect(banners().isEmpty)
+        #expect(banners(inChat: "B") == [.medicalAdvice])
+    }
+
     @Test("A reset leaves nothing for the next person")
     func reset() {
         interventions.raise(crisis, inChat: "A")

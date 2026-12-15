@@ -236,7 +236,7 @@ public struct MessagesView: View {
 
     public var body: some View {
         conversation
-            .modifier(ChatInterventionBannerInset(cardMessages: flaggedMessages))
+            .modifier(ChatInterventionOverlay(cardMessages: flaggedMessages))
     }
 
     /// The conversation itself, plus everything that decides where it is scrolled to.

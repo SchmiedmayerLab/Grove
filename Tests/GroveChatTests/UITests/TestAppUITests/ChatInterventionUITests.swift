@@ -149,6 +149,14 @@ final class ChatInterventionUITests: XCTestCase {
             app.swipeUp()
         }
         XCTAssert(lastAction.isHittable, "Every action can be reached.")
+
+        // Three banners with a page need more than the whole screen at this size.
+        closePage()
+        try send("Chest unchecked")
+        XCTAssert(element("Chat Intervention Banner: unchecked").waitForExistence(timeout: 5))
+        goBack()
+        XCTAssert(crisisBanner.buttons["Get Help"].isHittable)
+        XCTAssert(app.buttons["First Chat"].isHittable, "The banners leave room for the screen they are on.")
     }
 
     private func launch(arguments: [String] = []) {

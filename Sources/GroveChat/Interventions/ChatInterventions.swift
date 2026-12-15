@@ -248,16 +248,20 @@ extension ChatInterventions {
         }
     }
 
-    /// Puts a banner away, and with it every intervention of its category that it stands for.
+    /// Puts a banner away, and with it every intervention that it stands for.
+    ///
+    /// The parameters have to be the ones that the banner was read with.
     func dismissBanner(
         _ banner: ChatIntervention,
         inChat chatID: String?,
-        besidesCardsFor cardMessages: Set<ChatEntity.ID> = []
+        besidesCardsFor cardMessages: Set<ChatEntity.ID> = [],
+        where isIncluded: (ChatIntervention) -> Bool = { _ in true }
     ) {
         dismiss { entry in
             entry.intervention.category == banner.category
                 && (chatID == nil || entry.chatID == chatID)
                 && needsBanner(entry.intervention, besidesCardsFor: cardMessages)
+                && isIncluded(entry.intervention)
         }
     }
 

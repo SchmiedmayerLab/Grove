@@ -137,19 +137,17 @@ Restoring never brings up a support page on its own, and leaves alone what the p
 
 ### Offer Help Outside the Chat
 
-A check can take longer than the participant stays in the chat. Apply ``SwiftUICore/View/chatInterventionSupportPage(_:)`` to the screens around the chat, so that the page still comes up, and show ``ChatInterventionBanners`` where help has to stay within reach:
+A check can take longer than the participant stays in the chat. Apply ``SwiftUICore/View/chatInterventionSupportPage(_:)`` to the screens around the chat, so that the page still comes up, and ``SwiftUICore/View/chatInterventionBanners(_:chatID:where:)`` where help has to stay within reach:
 
 ```swift
 NavigationStack {
     ChatsList()
-        .safeAreaInset(edge: .top, spacing: 0) {
-            ChatInterventionBanners(interventions) { $0.supportPage != nil }
-        }
+        .chatInterventionBanners(interventions) { $0.supportPage != nil }
 }
 .chatInterventionSupportPage(interventions)
 ```
 
-Also apply the modifier to what covers these screens, such as a voice conversation in a `fullScreenCover`. Only the view that appeared last shows the page, so it never comes up twice.
+Also apply `chatInterventionSupportPage(_:)` to what covers these screens, such as a voice conversation in a `fullScreenCover`. Only the view that appeared last shows the page, so it never comes up twice.
 
 When another person starts to use the device, forget everything with ``ChatInterventions/reset()``.
 
@@ -167,4 +165,4 @@ When another person starts to use the device, forget everything with ``ChatInter
 
 - ``SwiftUICore/View/chatInterventions(_:chatID:)``
 - ``SwiftUICore/View/chatInterventionSupportPage(_:)``
-- ``ChatInterventionBanners``
+- ``SwiftUICore/View/chatInterventionBanners(_:chatID:where:)``

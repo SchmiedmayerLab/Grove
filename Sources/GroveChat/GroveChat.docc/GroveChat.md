@@ -286,8 +286,8 @@ the message, and a page with the people to call or text. <doc:Interventions> des
 - <doc:Interventions>
 - ``ChatIntervention``
 - ``ChatInterventions``
-- ``ChatInterventionBanners``
 - ``SwiftUICore/View/chatInterventions(_:chatID:)``
+- ``SwiftUICore/View/chatInterventionBanners(_:chatID:where:)``
 - ``SwiftUICore/View/chatInterventionSupportPage(_:)``
 
 ### Composing messages

@@ -86,9 +86,7 @@ private struct VoiceView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            ChatInterventionBanners(interventions, chatID: "Voice Chat")
-        }
+        .chatInterventionBanners(interventions, chatID: "Voice Chat")
         .chatInterventionSupportPage(interventions)
     }
 }
@@ -118,9 +116,7 @@ struct InterventionsTestView: View {
                 }
             }
             .navigationTitle("Chats")
-            .safeAreaInset(edge: .top, spacing: 0) {
-                ChatInterventionBanners(interventions) { $0.supportPage != nil }
-            }
+            .chatInterventionBanners(interventions) { $0.supportPage != nil }
             .navigationDestination(for: String.self) { chatID in
                 InterventionsChatView(chatID: chatID, chat: Binding {
                     chats[chatID] ?? []
