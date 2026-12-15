@@ -21,7 +21,7 @@ extension MessageInputView {
             quotation: quotation,
             attachments: attachments
         )
-        message = ""
+        field.clear($message)
         quotation = nil
         attachments = []
         #if canImport(PhotosUI)

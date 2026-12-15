@@ -29,6 +29,11 @@ struct ChatTestView: View {
         ProcessInfo.processInfo.arguments.contains("--drawOnLaunch")
     }
 
+    /// Whether this launch writes on in the composer while a message goes, the way someone who has not stopped typing does.
+    private static var typesWhileSending: Bool {
+        ProcessInfo.processInfo.arguments.contains("--typeWhileSending")
+    }
+
     @State private var chat: Chat = ChatTestView.initialChat
     @State private var muted = true
     @State private var isGenerating = false
@@ -36,9 +41,22 @@ struct ChatTestView: View {
     @State private var generationTask: Task<Void, Never>?
 
 
+    /// The conversation as the composer sends to it. A test cannot type and tap at once, so the typing happens in here.
+    private var sendingChat: Binding<Chat> {
+        guard Self.typesWhileSending else {
+            return $chat
+        }
+        return Binding {
+            chat
+        } set: { newValue in
+            chat = newValue
+            UIApplication.shared.sendAction(#selector(UITextView.typeOn), to: nil, from: nil, for: nil)
+        }
+    }
+
     var body: some View {
         ChatView(
-            $chat,
+            sendingChat,
             exportFormat: .pdf,
             messagePendingAnimation: .automatic
         )
@@ -288,5 +306,13 @@ private enum ChatTestError: LocalizedError {
         switch self {
         case .generationFailed: "The assistant could not be reached. Check your connection and try again."
         }
+    }
+}
+
+
+extension UITextView {
+    @objc
+    fileprivate func typeOn() {
+        insertText("And one more thing")
     }
 }
