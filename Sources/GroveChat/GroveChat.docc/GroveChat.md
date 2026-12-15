@@ -250,6 +250,11 @@ struct ConversationView: View {
 A failure reported this way appears inline, where the answer would have been, rather than as an alert that takes
 the conversation away — with a retry next to it.
 
+### Offering Help When a Chat Is Flagged
+
+When a check finds that a participant may need help, or that an answer goes too far, the chat can show a banner, a card below
+the message, and a page with the people to call or text. <doc:Interventions> describes how an app sets this up.
+
 ## Topics
 
 ### Display messages
@@ -275,6 +280,15 @@ the conversation away — with a retry next to it.
 - ``SwiftUICore/View/chatError(_:retry:)``
 - ``SwiftUICore/View/chatEmptyState(_:description:systemImage:)``
 - ``SwiftUICore/View/chatEmptyState(_:)``
+
+### Offering help
+
+- <doc:Interventions>
+- ``ChatIntervention``
+- ``ChatInterventions``
+- ``ChatInterventionBanners``
+- ``SwiftUICore/View/chatInterventions(_:chatID:)``
+- ``SwiftUICore/View/chatInterventionSupportPage(_:)``
 
 ### Composing messages
 
