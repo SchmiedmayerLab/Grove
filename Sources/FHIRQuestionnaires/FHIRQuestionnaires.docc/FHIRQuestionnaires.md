@@ -57,14 +57,7 @@ Questionnaire.exampleQuestionnaires
 
 **Skip Logic Example**
 
-A FHIR questionnaire demonstrating enableWhen conditions that are converted to ResearchKit skip logic:
-```swift
-Questionnaire.skipLogicExample
-```
-
-**Skip Logic Example**
-
-A FHIR questionnaire demonstrating enableWhen conditions that are converted to ResearchKit skip logic:
+A FHIR questionnaire demonstrating enableWhen conditions that skip questions:
 ```swift
 Questionnaire.skipLogicExample
 ```
@@ -88,4 +81,11 @@ Questionnaire.textValidationExample
 A FHIR questionnaire demonstrating the use of a contained ValueSet:
 ```swift
 Questionnaire.containedValueSetExample
+```
+
+**Unit Conversion Example**
+
+A FHIR questionnaire that asks for a value in mmol/L and records it in mg/dL as well, through a hidden item with an SDC `calculatedExpression`:
+```swift
+Questionnaire.unitConversionExample
 ```

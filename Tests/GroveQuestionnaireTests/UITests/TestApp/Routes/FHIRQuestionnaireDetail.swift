@@ -8,7 +8,6 @@
 
 import GroveQuestionnaire
 import GroveQuestionnaireFHIR
-import GroveQuestionnaireLegacy
 import ModelsR4
 import SwiftUI
 
@@ -17,11 +16,8 @@ import SwiftUI
 struct FHIRQuestionnaireDetail: View {
     let example: FHIRExample
 
-    @Environment(ResponsesStore.self) private var responsesStore
-
     @State private var converted: Result<GroveQuestionnaire.Questionnaire, any Error>?
     @State private var running: Example?
-    @State private var runningLegacy = false
 
     var body: some View {
         List {
@@ -54,17 +50,14 @@ struct FHIRQuestionnaireDetail: View {
         .navigationTitle(example.title)
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            converted = Result { try GroveQuestionnaire.Questionnaire(example.fhir) }
-        }
-        .runsQuestionnaires($running)
-        .sheet(isPresented: $runningLegacy) {
-            QuestionnaireView(questionnaire: example.fhir, completionStepMessage: "Completed") { result in
-                if case .completed(let response) = result {
-                    responsesStore.record(response, from: "\(example.title) (ResearchKit)")
-                }
-                runningLegacy = false
+            converted = Result {
+                try GroveQuestionnaire.Questionnaire(example.fhir, clock: .live(in: .current))
+            }
+            if case .success(let questionnaire) = converted, LaunchShortcut.claim(example.title) {
+                running = Example(questionnaire, title: example.title)
             }
         }
+        .runsQuestionnaires($running)
     }
 
     private func modelSection(for questionnaire: GroveQuestionnaire.Questionnaire) -> some View {
@@ -89,11 +82,6 @@ struct FHIRQuestionnaireDetail: View {
                 running = Example(questionnaire, title: example.title)
             }
             .accessibilityIdentifier("StartQuestionnaire")
-            // The ResearchKit renderer draws the same resource, for comparison while apps migrate.
-            Button("Open in the Legacy Renderer") {
-                runningLegacy = true
-            }
-            .accessibilityIdentifier("StartLegacyQuestionnaire")
         }
     }
 }

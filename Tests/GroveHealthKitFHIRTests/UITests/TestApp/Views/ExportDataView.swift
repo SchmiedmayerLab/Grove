@@ -7,8 +7,10 @@
 //
 
 import Foundation
-import HealthKit
+import GroveFHIRContract
 import GroveHealthKitFHIR
+import HealthKit
+import ModelsR4
 import SwiftUI
 
 
@@ -51,7 +53,7 @@ struct ExportDataView: View {
             runAsync {
                 try await healthStore.requestAuthorization(
                     toShare: [],
-                    read: [HKQuantityType(.activeEnergyBurned), HKQuantityType(.stepCount), HKQuantityType(.appleExerciseTime)]
+                    read: [HKQuantityType(.stepCount)]
                 )
             }
         }
@@ -59,11 +61,19 @@ struct ExportDataView: View {
         Button("Query Samples") {
             runAsync {
                 let fetchStartTS = CACurrentMediaTime()
-                let samples = try await healthStore.query(.init(.appleExerciseTime))
+                let samples = try await healthStore.query(.init(.stepCount))
                 let fetchEndTS = CACurrentMediaTime()
                 print("did fetch samples (#=\(samples.count)) (took \(fetchEndTS - fetchStartTS) sec)")
                 let mapResourcesStartTS = CACurrentMediaTime()
-                _ = try samples.mapIntoResourceProxies()
+                var refusal: HealthKitConversionError?
+                _ = try await makeFHIRTestExporter().export(samples) { export in
+                    if case .refused(let error) = export.outcome, refusal == nil {
+                        refusal = error
+                    }
+                }
+                if let refusal {
+                    throw refusal
+                }
                 let mapResourcesEndTS = CACurrentMediaTime()
                 print("did turn into resources (took \(mapResourcesEndTS - mapResourcesStartTS) sec)")
                 await MainActor.run {
@@ -76,7 +86,7 @@ struct ExportDataView: View {
     
     private func runAsync(_ operation: @Sendable @escaping () async throws -> Void) {
         precondition(viewState.isIdle)
-        Task {
+        Swift::Task {
             viewState = .processing
             do {
                 try await operation()
@@ -101,3 +111,4 @@ extension HKHealthStore {
         return try await descriptor.result(for: self)
     }
 }
+

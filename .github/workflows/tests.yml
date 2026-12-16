@@ -14,25 +14,45 @@ on:
       - main
   pull_request:
   workflow_dispatch:
+    inputs:
+      grove_fhir_ref:
+        description: grove-fhir tag or commit carrying the Grove FHIR Implementation Guides contract.
+        type: string
+        default: 0.9.0
+      fhir_only:
+        description: Run only producer conformance against the selected grove-fhir contract.
+        type: boolean
+        default: false
+      verify_release_packages:
+        description: Build a grove-fhir release tag's guides and check they match its packages (runs only FHIR conformance).
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       run_all:
         description: Run every unit and UI test.
         type: boolean
         default: false
+      grove_fhir_ref:
+        description: grove-fhir tag or commit carrying the Grove FHIR Implementation Guides contract.
+        type: string
+        default: 0.9.0
 
 concurrency:
-  group: tests-${{ github.ref }}
+  # A called workflow keeps this group, so a full run (Scheduled Tests, Release Validation) gets its own:
+  # a push to the same branch then neither cancels it nor is cancelled by it.
+  group: tests-${{ github.ref }}${{ inputs.run_all && '-all' || '' }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 env:
-  # TEMPORARY: Swift 6.4 can link _swift_initBorrow when targeting the iOS 26.5 runtime.
-  # Keep every Apple test job on Swift 6.3.3 until the back-deployment fix ships.
+  # Match MHC's installed Xcode selection; some runners no longer retain Xcode 26.6.
+  # Tests keep their 26.5 simulator destinations. Package.swift excludes swift-collections 1.7.0,
+  # whose Ref helpers linked _swift_initBorrow on older runtimes with Swift 6.4.
   # https://github.com/apple/swift-collections/issues/733
-  TEST_XCODE_VERSION: '26.6'
+  TEST_XCODE_VERSION: 'latest-stable'
 
 jobs:
   detect:
@@ -40,11 +60,18 @@ jobs:
     # Package.swift changes are compared through SwiftPM's evaluated manifest graph. A macOS runner
     # makes that graph include the dependencies guarded by `#if canImport(Darwin)` as well.
     runs-on: [self-hosted, macOS]
+    # Match run-package-tests.sh. Compatibility-only changes belong to Deployment Floor.
+    env:
+      GROVE_LOWERED_DEPLOYMENT_TARGETS: '0'
+      GROVE_ENABLE_DEFAULT_PACKAGE_TRAITS: '1'
+      GROVE_EXCLUDE_DOCC_CATALOGS: '1'
     outputs:
       matrix: ${{ steps.compute.outputs.matrix }}
       ui_matrix: ${{ steps.compute.outputs.ui_matrix }}
       has_jobs: ${{ steps.compute.outputs.has_jobs }}
       has_ui_jobs: ${{ steps.compute.outputs.has_ui_jobs }}
+      has_fhir_conformance: ${{ steps.compute.outputs.has_fhir_conformance }}
+      fhir_components: ${{ steps.compute.outputs.fhir_components }}
       affected: ${{ steps.compute.outputs.affected }}
     steps:
       - uses: actions/checkout@v7
@@ -84,7 +111,7 @@ jobs:
             echo "__ALL__" > changed.txt   # the default branch without a usable previous tip -> test everything
           fi
           echo "base_sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
-          if grep -Fxq "Package.swift" changed.txt; then
+          if grep -Eq '^Package(@[^/]*)?\.swift$' changed.txt; then
             echo "manifest_changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "manifest_changed=false" >> "$GITHUB_OUTPUT"
@@ -138,14 +165,26 @@ jobs:
           if [ "${{ steps.changes.outputs.ui_test_projects_changed }}" = "true" ] && [ -f "$RUNNER_TEMP/base-ui-test-projects.toml" ]; then
             ARGS+=(--base-ui-test-projects "$RUNNER_TEMP/base-ui-test-projects.toml")
           fi
+          # Verifying the release packages is a conformance-lane check, so it runs that lane whatever changed.
+          if [ "${{ inputs.fhir_only }}" = "true" ] || [ "${{ inputs.verify_release_packages }}" = "true" ]; then
+            ARGS+=(--fhir-only)
+          fi
           python3 Scripts/affected-test-matrix.py "${ARGS[@]}" >> "$GITHUB_OUTPUT"
       - name: Dump matrix (debug)
         env:
           AFFECTED: ${{ steps.compute.outputs.affected }}
+          FHIR_COMPONENTS: ${{ steps.compute.outputs.fhir_components }}
+          HAS_FHIR_CONFORMANCE: ${{ steps.compute.outputs.has_fhir_conformance }}
           HAS_JOBS: ${{ steps.compute.outputs.has_jobs }}
           MATRIX: ${{ steps.compute.outputs.matrix }}
+          RUNNER_NOTE: ${{ steps.compute.outputs.runner_note }}
         run: |
+          if [ -n "$RUNNER_NOTE" ]; then
+            echo "::warning title=Runner assignment::$RUNNER_NOTE"
+          fi
           echo "has_jobs = $HAS_JOBS"
+          echo "has_fhir_conformance = $HAS_FHIR_CONFORMANCE"
+          echo "fhir_components = $FHIR_COMPONENTS"
           echo "affected = $AFFECTED"
           JOBS=$(printf '%s' "$MATRIX" | python3 -c 'import json,sys; print(len(json.load(sys.stdin).get("include",[])))' 2>/dev/null || echo "?")
           echo "scheduled jobs = $JOBS"
@@ -156,7 +195,12 @@ jobs:
             echo "**has_jobs:** \`$HAS_JOBS\`  •  **scheduled jobs:** \`$JOBS\`"
             echo ""
             echo "**Affected packages:** $AFFECTED"
+            echo "**FHIR producer lanes:** $FHIR_COMPONENTS"
             echo ""
+            if [ -n "$RUNNER_NOTE" ]; then
+              echo "**Runner assignment:** $RUNNER_NOTE"
+              echo ""
+            fi
             echo "<details><summary>Generated matrix JSON ($JOBS jobs)</summary>"
             echo ""
             echo '```json'
@@ -170,11 +214,11 @@ jobs:
     name: ${{ matrix.package }} (${{ matrix.platform }})
     needs: detect
     if: needs.detect.outputs.has_jobs == 'true'
-    # Runner per job: Linux -> GitHub-hosted ubuntu; otherwise self-hosted iff packages.toml's
-    # self-hosted-ci routed unit tests there (matrix.selfHosted), else GitHub-hosted macos-latest. The
-    # self-hosted label set (matrix.selfHostedLabels) is ["self-hosted","macOS"] plus any
-    # per-package `extra_runner_labels` from packages.toml, computed by
-    # Scripts/affected-test-matrix.py.
+    # Runner per job: Linux -> GitHub-hosted ubuntu; otherwise self-hosted iff matrix.selfHosted, else
+    # GitHub-hosted macos-latest. Scripts/affected-test-matrix.py sets selfHosted from a packages.toml
+    # pin or, for unpinned unit tests, from recorded durations (Scripts/refresh-ci-durations.py). The
+    # self-hosted label set (matrix.selfHostedLabels) is ["self-hosted","macOS"] plus any per-package
+    # `extra_runner_labels` from packages.toml.
     runs-on: ${{ matrix.platform == 'Linux' && 'ubuntu-latest' || (matrix.selfHosted && fromJson(matrix.selfHostedLabels) || fromJson('["macos-latest"]')) }}
     strategy:
       fail-fast: false
@@ -238,15 +282,135 @@ jobs:
           name: ${{ matrix.package }}-${{ matrix.platform }}-UITests.xcresult
           path: ${{ matrix.package }}-${{ matrix.platform }}-UITests.xcresult
 
+  fhir-conformance:
+    name: FHIR Output Conformance
+    needs: detect
+    if: needs.detect.outputs.has_fhir_conformance == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      GROVE_FHIR_REF: ${{ inputs.grove_fhir_ref || '0.9.0' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: SchmiedmayerLab/grove-fhir
+          path: .fhir/grove-fhir
+          ref: ${{ env.GROVE_FHIR_REF }}
+          persist-credentials: false
+      - name: Record grove-fhir contract revision
+        working-directory: .fhir/grove-fhir
+        run: |
+          echo "grove-fhir ref: $GROVE_FHIR_REF"
+          echo "grove-fhir SHA: $(git rev-parse HEAD)"
+      - name: Choose where the implementation guides come from
+        env:
+          VERIFY_RELEASE_PACKAGES: ${{ inputs.verify_release_packages }}
+        run: |
+          RESOLVED_GROVE_FHIR_SHA="$(git -C .fhir/grove-fhir rev-parse HEAD)"
+          echo "GROVE_FHIR_GUIDE_CACHE_KEY=grove-fhir-validation-${{ runner.os }}-$RESOLVED_GROVE_FHIR_SHA-${{ hashFiles('.fhir/grove-fhir/Gemfile.lock', '.fhir/grove-fhir/package-lock.json', '.fhir/grove-fhir/Scripts/**', '.fhir/grove-fhir/catalog/**', '.fhir/grove-fhir/mobile/**', '.fhir/grove-fhir/sensor/**', '.fhir/grove-fhir/clinical-records/**', '.fhir/grove-fhir/sensorkit/**', '.fhir/grove-fhir/healthkit/**', '.fhir/grove-fhir/questionnaire/**') }}" >> "$GITHUB_ENV"
+          # validate-fhir-conformance.sh downloads a release tag's packages itself, so only a commit, or a release
+          # being compared with its own build, is built here. See GROVE_FHIR_GUIDE_SOURCE in that script.
+          if [ "$VERIFY_RELEASE_PACKAGES" = "true" ]; then
+            GUIDE_SOURCE=compare
+          elif git -C .fhir/grove-fhir rev-parse -q --verify "refs/tags/$GROVE_FHIR_REF^{commit}" > /dev/null; then
+            GUIDE_SOURCE=release
+          else
+            GUIDE_SOURCE=build
+          fi
+          echo "grove-fhir guide source: $GUIDE_SOURCE"
+          echo "GROVE_FHIR_GUIDE_SOURCE=$GUIDE_SOURCE" >> "$GITHUB_ENV"
+          # The packages compared below come from the build step, or from a cache keyed by this commit and its guide
+          # sources, so the script need not rebuild them to be sure they are current.
+          echo "GROVE_FHIR_GUIDES_CURRENT=1" >> "$GITHUB_ENV"
+      - name: Restore built implementation guides
+        if: env.GROVE_FHIR_GUIDE_SOURCE != 'release'
+        id: guide-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            .fhir/grove-fhir/.build/fhir-home
+            .fhir/grove-fhir/.build/fhir-tools
+            .fhir/grove-fhir/mobile/output/package.tgz
+            .fhir/grove-fhir/sensor/output/package.tgz
+            .fhir/grove-fhir/clinical-records/output/package.tgz
+            .fhir/grove-fhir/sensorkit/output/package.tgz
+            .fhir/grove-fhir/healthkit/output/package.tgz
+            .fhir/grove-fhir/questionnaire/output/package.tgz
+          key: ${{ env.GROVE_FHIR_GUIDE_CACHE_KEY }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: .fhir/grove-fhir/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: false
+      - name: Build active implementation guides
+        if: env.GROVE_FHIR_GUIDE_SOURCE != 'release' && steps.guide-cache.outputs.cache-hit != 'true'
+        working-directory: .fhir/grove-fhir
+        env:
+          FHIR_COMPONENTS: ${{ needs.detect.outputs.fhir_components }}
+        run: |
+          npm ci
+          GUIDES=()
+          add_guide() {
+            local candidate="$1"
+            local existing
+            for existing in "${GUIDES[@]}"; do
+              [ "$existing" = "$candidate" ] && return
+            done
+            GUIDES+=("$candidate")
+          }
+          IFS=',' read -r -a COMPONENTS <<< "$FHIR_COMPONENTS"
+          for component in "${COMPONENTS[@]}"; do
+            case "$component" in
+              healthkit) add_guide mobile; add_guide sensor; add_guide clinical-records; add_guide healthkit ;;
+              questionnaire) add_guide questionnaire ;;
+              sensor) add_guide mobile; add_guide sensor; add_guide sensorkit ;;
+              *) echo "::error::Unknown FHIR component '$component'."; exit 1 ;;
+            esac
+          done
+          ./Scripts/build-guides.sh "${GUIDES[@]}"
+      - name: Save built implementation guides
+        if: env.GROVE_FHIR_GUIDE_SOURCE != 'release' && steps.guide-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            .fhir/grove-fhir/.build/fhir-home
+            .fhir/grove-fhir/.build/fhir-tools
+            .fhir/grove-fhir/mobile/output/package.tgz
+            .fhir/grove-fhir/sensor/output/package.tgz
+            .fhir/grove-fhir/clinical-records/output/package.tgz
+            .fhir/grove-fhir/sensorkit/output/package.tgz
+            .fhir/grove-fhir/healthkit/output/package.tgz
+            .fhir/grove-fhir/questionnaire/output/package.tgz
+          key: ${{ steps.guide-cache.outputs.cache-primary-key }}
+      - name: Validate resources emitted by Grove
+        env:
+          FHIR_COMPONENTS: ${{ needs.detect.outputs.fhir_components }}
+        run: |
+          IFS=',' read -r -a COMPONENTS <<< "$FHIR_COMPONENTS"
+          for component in "${COMPONENTS[@]}"; do
+            ./Scripts/validate-fhir-conformance.sh "$component"
+          done
+
   # Single gate to use as the required status check in branch protection.
-  # Does no work itself; it aggregates the unit and UI test jobs.
+  # Does no work itself; it aggregates the unit, UI and FHIR conformance jobs.
   # `!cancelled()` keeps it running (and reporting pass/fail) when `test` failed or was skipped —
   # a skipped required check never satisfies branch protection — while a run superseded by a newer
   # push shows as cancelled rather than failed.
   all-tests-pass:
     name: All tests pass
     if: ${{ !cancelled() }}
-    needs: [detect, test, test-ui]
+    needs: [detect, test, test-ui, fhir-conformance]
     runs-on: ubuntu-latest
     steps:
       - name: Verify test results
@@ -254,14 +418,15 @@ jobs:
           echo "detect  = ${{ needs.detect.result }}"
           echo "test    = ${{ needs.test.result }}"
           echo "test-ui = ${{ needs.test-ui.result }}"
+          echo "fhir    = ${{ needs.fhir-conformance.result }}"
           if [ "${{ needs.detect.result }}" != "success" ]; then
             echo "::error::The 'detect' job did not succeed — cannot determine which tests to run."
             exit 1
           fi
-          for r in "${{ needs.test.result }}" "${{ needs.test-ui.result }}"; do
+          for r in "${{ needs.test.result }}" "${{ needs.test-ui.result }}" "${{ needs.fhir-conformance.result }}"; do
             case "$r" in
               success|skipped) ;;
               *) echo "::error::One or more test jobs did not pass (result: $r)."; exit 1 ;;
             esac
           done
-          echo "All required unit and UI tests passed (or were not affected)."
+          echo "All required unit, UI and FHIR conformance jobs passed (or were not affected)."

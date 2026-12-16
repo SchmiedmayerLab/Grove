@@ -23,7 +23,7 @@ public import HealthKit
 /// It keeps track of the session's identity, and the stores the individual batches that need to be processed as part of the session.
 /// It also keeps track of the already-completed sample types, to prevent unnecessary duplicates when exporting.
 @available(iOS 18, macOS 15, watchOS 11, *)
-struct ExportSessionDescriptor: Codable {
+struct ExportSessionDescriptor: Codable, Sendable {
     let sessionId: BulkExportSessionIdentifier
     let startDate: ExportSessionStartDate
     let endDate: Date
@@ -79,6 +79,32 @@ struct ExportSessionDescriptor: Codable {
         })
     }
     
+    /// Updates both batch lists together so persistence sees a complete transition.
+    mutating func finishBatch(
+        _ originalBatch: ExportBatch,
+        result: Result<Void, any Error>,
+        cancellationWasRequested: Bool
+    ) {
+        guard let index = pendingBatches.firstIndex(of: originalBatch) else {
+            preconditionFailure("Unable to find to-be-removed batch")
+        }
+        var batch = pendingBatches.remove(at: index)
+        switch result {
+        case .success:
+            batch.result = .success
+            completedBatches.append(batch)
+        case .failure(let error):
+            if error is CancellationError && cancellationWasRequested {
+                // A requested pause or termination leaves canceled work pending for resumption.
+                batch.result = nil
+                pendingBatches.insert(batch, at: 0)
+            } else {
+                batch.result = .failure(errorDescription: error.localizedDescription)
+                pendingBatches.append(batch)
+            }
+        }
+    }
+
     /// Resets the `result` of all failed batches to `nil`, so that they will be retried by the ``BulkExportSession``.
     mutating func unmarkAllFailedBatches() {
         assert(completedBatches.allSatisfy { $0.result == .success })

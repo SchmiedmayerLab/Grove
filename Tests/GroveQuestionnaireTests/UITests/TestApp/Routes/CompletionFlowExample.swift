@@ -7,6 +7,7 @@
 //
 
 import GroveQuestionnaire
+import GroveQuestionnaireUI
 import SwiftUI
 
 
@@ -45,5 +46,6 @@ struct CompletionFlowExample: View {
         .navigationTitle("Completion Flow")
         .navigationBarTitleDisplayMode(.inline)
         .runsQuestionnaires($running)
+        .startsAtLaunch(variants, in: $running)
     }
 }

@@ -6,10 +6,12 @@
 // SPDX-License-Identifier: MIT
 //
 
+#if DSTU2
 #if canImport(PDFKit) && canImport(UniformTypeIdentifiers)
 
 import Foundation
 @testable import GroveFHIR
+import GroveFoundation
 import PDFKit
 import Testing
 import UniformTypeIdentifiers
@@ -34,15 +36,15 @@ private struct MockPDFDocumentProvider: PDFDocumentProviding {
 
 
 private class MockPDFPage: PDFPage {
-    private let mockAttributedString: NSAttributedString
+    private let mockText: String
 
-    override var attributedString: NSAttributedString? {
-        mockAttributedString
+    override var string: String? {
+        mockText
     }
 
 
     init(text: String) {
-        self.mockAttributedString = NSAttributedString(string: text)
+        self.mockText = text
         super.init()
     }
 }
@@ -93,7 +95,7 @@ struct PDFContentExtractorTests {
             documentProvider: MockPDFDocumentProvider(result: .success(mockPDFDocument))
         )
 
-        let (outputType, extracted) = try extractor.extractContent(from: Data())
+        let (_, extracted) = try extractor.extractContent(from: Data())
         #expect(String(decoding: extracted, as: UTF8.self) == expectedText)
     }
 
@@ -127,7 +129,7 @@ struct PDFContentExtractorTests {
             documentProvider: MockPDFDocumentProvider(result: .success(MockPartialPagesPDFDocument()))
         )
 
-        let (outputType, extracted) = try extractor.extractContent(from: Data())
+        let (_, extracted) = try extractor.extractContent(from: Data())
         let extractedText = String(decoding: extracted, as: UTF8.self)
         #expect(extractedText.contains("Page 1 content"))
         #expect(!extractedText.contains("Page 2 content"))
@@ -148,18 +150,11 @@ struct PDFContentExtractorTests {
     func testCompatibleContentTypes() {
         let extractor = PDFContentExtractor()
 
-        if let applicationPdfUTType = UTType(mimeType: "application/pdf") {
-            #expect(extractor.isCompatible(with: applicationPdfUTType))
-        } else {
-            Issue.record("Failed to create UTType for application/pdf")
-        }
+        #expect(extractor.isCompatible(with: .pdf))
 
-        if let textPlainUTType = UTType(mimeType: "text/plain") {
-            #expect(!extractor.isCompatible(with: textPlainUTType))
-        } else {
-            Issue.record("Failed to create UTType for text/plain")
-        }
+        #expect(!extractor.isCompatible(with: .plainText))
     }
 }
 
+#endif
 #endif
