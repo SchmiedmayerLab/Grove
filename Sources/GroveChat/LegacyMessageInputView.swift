@@ -19,6 +19,7 @@ struct LegacyMessageInputView: View {
 
     @State private var speechRecognizer = SpeechRecognizer()
     @State private var message: String = ""
+    @State private var field = ComposerField()
     /// A passage of an earlier message the participant is asking about, staged until the message goes.
     @State private var quotation: String?
     /// What was written before dictation began, to fall back to if it is cancelled.
@@ -117,6 +118,7 @@ struct LegacyMessageInputView: View {
             }
             .accessibilityLabel(Text("MESSAGE_INPUT_TEXTFIELD", bundle: .module))
             .focused($textFieldIsFocused)
+            .composerField(field)
             .modifier(QuotationPickup(quotation: $quotation, isFocused: $textFieldIsFocused))
             .lineLimit(1...5)
             .padding(.horizontal, 14)
@@ -239,7 +241,7 @@ struct LegacyMessageInputView: View {
         // can keep showing its old text although the bound text is empty, for example after a word confirmed by an input
         // method. Keys typed right after tapping Send can also bring the sent text back. `replaceText` therefore also
         // empties the text view behind the field, and whatever is typed from here on starts the next message.
-        $message.replaceText(with: "", isFocused: textFieldIsFocused)
+        $message.replaceText(with: "", in: field)
         quotation = nil
         if isGenerating || !queue.messages.isEmpty {
             queue.messages.append(draft)
@@ -266,7 +268,7 @@ struct LegacyMessageInputView: View {
     private func edit(_ queuedMessage: QueuedMessage) {
         queue.messages.removeAll { $0.id == queuedMessage.id }
         let text = [queuedMessage.text, message].filter { !$0.isEmpty }.joined(separator: "\n")
-        $message.replaceText(with: text, isFocused: textFieldIsFocused)
+        $message.replaceText(with: text, in: field)
         quotation = queuedMessage.quotation ?? quotation
         textFieldIsFocused = true
     }

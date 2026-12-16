@@ -25,7 +25,7 @@ extension MessageInputView {
         // can keep showing its old text although the bound text is empty, for example after a word confirmed by an input
         // method. Keys typed right after tapping Send can also bring the sent text back. `replaceText` therefore also
         // empties the text view behind the field, and whatever is typed from here on starts the next message.
-        $message.replaceText(with: "", isFocused: textFieldIsFocused)
+        $message.replaceText(with: "", in: field)
         quotation = nil
         attachments = []
         #if canImport(PhotosUI)
@@ -59,7 +59,7 @@ extension MessageInputView {
     func edit(_ queuedMessage: QueuedMessage) {
         queue.messages.removeAll { $0.id == queuedMessage.id }
         let text = [queuedMessage.text, message].filter { !$0.isEmpty }.joined(separator: "\n")
-        $message.replaceText(with: text, isFocused: textFieldIsFocused)
+        $message.replaceText(with: text, in: field)
         quotation = queuedMessage.quotation ?? quotation
         attachments = queuedMessage.attachments + attachments
         textFieldIsFocused = true
