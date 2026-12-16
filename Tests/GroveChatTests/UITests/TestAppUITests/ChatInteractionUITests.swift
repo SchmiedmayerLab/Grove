@@ -76,7 +76,7 @@ final class ChatInteractionUITests: XCTestCase {
 
     func testWhatIsTypedWhileSendingStartsTheNextMessage() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--testMode", "--tapWhileTyping"]
+        app.launchArguments = ["--testMode", "--sendWhileTyping"]
         let textField = app.textFields["Message Input Textfield"]
         XCTAssert(app.launchAndWait(for: textField), "The chat did not come up after launch.")
         let emptyValue = textField.value as? String
@@ -115,23 +115,23 @@ final class ChatInteractionUITests: XCTestCase {
         XCTAssertEqual(textField.value as? String, emptyValue, "Sending a message empties the field.")
     }
 
-    func testAQueuedMessageIsTakenBackInFrontOfWhatIsBeingTyped() throws {
+    func testAQueuedMessageIsTakenBackInFrontOfTheDraft() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--testMode", "--tapWhileTyping"]
         let textField = app.textFields["Message Input Textfield"]
-        XCTAssert(app.launchAndWait(for: textField), "The chat did not come up after launch.")
 
         try textField.enter(value: "Answer slowly", options: [.disableKeyboardDismiss])
         app.buttons["Send Message"].tap()
         XCTAssert(app.buttons["Stop Generating"].waitForExistence(timeout: 3))
         try textField.enter(value: "Queued", options: [.disableKeyboardDismiss])
         app.buttons["Queue Message"].tap()
-        XCTAssert(app.descendants(matching: .any)["Queued Message"].waitForExistence(timeout: 3))
+        try textField.enter(value: "Draft", options: [.disableKeyboardDismiss])
 
-        // The test app taps Edit at the question mark.
-        textField.typeText("Draft?0123456789")
+        app.buttons["Edit Queued Message"].tap()
         XCTAssert(app.descendants(matching: .any)["Queued Message"].waitForNonExistence(timeout: 3))
-        XCTAssertEqual(textField.value as? String, "Queued\nDraft?0123456789")
+        XCTAssertEqual(textField.value as? String, "Queued\nDraft")
+
+        textField.typeText(" and more")
+        XCTAssertEqual(textField.value as? String, "Queued\nDraft and more", "Typing goes on at the end.")
     }
 
     func testSeveralQueuedMessagesStackAndFanOut() throws {

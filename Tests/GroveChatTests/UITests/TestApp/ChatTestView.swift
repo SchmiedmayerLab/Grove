@@ -29,11 +29,11 @@ struct ChatTestView: View {
         ProcessInfo.processInfo.arguments.contains("--drawOnLaunch")
     }
 
-    /// Whether this launch taps a button as soon as its mark is typed: `!` sends the message, `?` takes a queued one back.
+    /// Whether this launch taps Send as soon as an exclamation mark is typed.
     ///
     /// XCTest waits for the app before it taps, so a test can type what comes before and after a tap, but not tap in between.
-    private static var tapsWhileTyping: Bool {
-        ProcessInfo.processInfo.arguments.contains("--tapWhileTyping")
+    private static var sendsWhileTyping: Bool {
+        ProcessInfo.processInfo.arguments.contains("--sendWhileTyping")
     }
 
     /// Whether this launch enters a word the way an input method does: composed first, then confirmed. No test can type like that.
@@ -46,7 +46,7 @@ struct ChatTestView: View {
     @State private var isGenerating = false
     @State private var lastError: (any Error)?
     @State private var generationTask: Task<Void, Never>?
-    @State private var hasTappedWhileTyping = false
+    @State private var hasSentWhileTyping = false
 
 
     var body: some View {
@@ -87,8 +87,8 @@ struct ChatTestView: View {
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidChangeNotification)) { notification in
-                if Self.tapsWhileTyping, let textView = notification.object as? UITextView {
-                    tapIfMarked(textView)
+                if Self.sendsWhileTyping, let textView = notification.object as? UITextView {
+                    sendIfMarked(textView)
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification)) { notification in
@@ -111,15 +111,14 @@ struct ChatTestView: View {
             }
     }
 
-    private func tapIfMarked(_ textView: UITextView) {
-        let buttons: [Character: String] = ["!": "Send Message", "?": "Edit Queued Message"]
-        guard !hasTappedWhileTyping, let button = textView.text.last.flatMap({ buttons[$0] }) else {
+    private func sendIfMarked(_ textView: UITextView) {
+        guard !hasSentWhileTyping, textView.text.last == "!" else {
             return
         }
-        hasTappedWhileTyping = true
+        hasSentWhileTyping = true
         // A busy app: the rest of the typing has to wait, and arrives before SwiftUI has updated the field.
         Thread.sleep(forTimeInterval: 0.5)
-        textView.window?.accessibilityElement(labelEndingWith: button)?.accessibilityActivate()
+        textView.window?.accessibilityElement(labeled: "Send Message")?.accessibilityActivate()
     }
 
     /// Answers a message, reporting the generation state and any failure the way a real chat would.
@@ -339,12 +338,12 @@ extension UITextView {
 
 
 extension NSObject {
-    /// Looks for an element of the app itself. The suffix also finds a button that is combined with the text next to it.
-    fileprivate func accessibilityElement(labelEndingWith suffix: String) -> NSObject? {
-        if accessibilityLabel?.hasSuffix(suffix) == true {
+    /// Looks for an element of the app itself.
+    fileprivate func accessibilityElement(labeled label: String) -> NSObject? {
+        if accessibilityLabel == label {
             return self
         }
         let children = (accessibilityElements as? [NSObject] ?? []) + ((self as? UIView)?.subviews ?? [])
-        return children.lazy.compactMap { $0.accessibilityElement(labelEndingWith: suffix) }.first
+        return children.lazy.compactMap { $0.accessibilityElement(labeled: label) }.first
     }
 }
