@@ -1,7 +1,7 @@
 //
 // This source file is part of the Grove open-source project
 //
-// SPDX-FileCopyrightText: 2022 Stanford University and the project authors (see CONTRIBUTORS.md)
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
 //
 // SPDX-License-Identifier: MIT
 //
@@ -12,21 +12,22 @@ public import ModelsR4
 
 extension Observation {
     /// Sets the `Observation`'s effective date.
-    @inlinable
     public mutating func setEffective(startDate: Date, endDate: Date, timeZone: TimeZone) throws {
+        // Preserve each endpoint's offset through the repeated DST hour.
+        let startZone = timeZone.fixedOffset(at: startDate)
         if startDate == endDate {
-            effective = .dateTime(FHIRPrimitive(try DateTime(date: startDate, timeZone: timeZone)))
+            effective = .dateTime(FHIRPrimitive(try DateTime(date: startDate, timeZone: startZone)))
         } else {
+            let endZone = timeZone.fixedOffset(at: endDate)
             effective = .period(Period(
-                end: FHIRPrimitive(try DateTime(date: endDate, timeZone: timeZone)),
-                start: FHIRPrimitive(try DateTime(date: startDate, timeZone: timeZone))
+                end: FHIRPrimitive(try DateTime(date: endDate, timeZone: endZone)),
+                start: FHIRPrimitive(try DateTime(date: startDate, timeZone: startZone))
             ))
         }
     }
     
     /// Sets the `Observation`'s issued date.
-    @inlinable
     public mutating func setIssued(on date: Date) throws {
-        issued = FHIRPrimitive(try Instant(date: date))
+        issued = FHIRPrimitive(try Instant(date: date, timeZone: TimeZone.current.fixedOffset(at: date)))
     }
 }

@@ -33,9 +33,17 @@ Use methods like ``GroveBluetoothServices/BloodPressureMeasurement/bloodPressure
 ``GroveBluetoothServices/WeightMeasurement/weightSample(source:resolution:)`` to convert these measurements to their respective HealthKit Sample
 representation.
 
-> Tip: By using the [`resource`](../../GroveHealthKitFHIR/GroveHealthKitFHIR.docc/GroveHealthKitFHIR.md)
-    provided through [`GroveHealthKitFHIR`](../../GroveHealthKitFHIR/GroveHealthKitFHIR.docc/GroveHealthKitFHIR.md) you can convert
-    your Bluetooth measurements to [HL7 FHIR Observation Resources](http://hl7.org/fhir/R4/observation.html).
+> Tip: After producing an `HKSample`, pass it to the profile-aware
+    [`HealthKitFHIRExporter`](../../GroveHealthKitFHIR/GroveHealthKitFHIR.docc/GroveHealthKitFHIR.md).
+    For a supported sample type it delivers a complete HL7 FHIR R4 record with Observation,
+    Device, and Provenance resources; a sample it cannot export is refused with a typed error.
+    [The Exchange Graph](../../GroveHealthKitFHIR/GroveHealthKitFHIR.docc/TheExchangeGraph.md)
+    shows what those resources look like.
+    Every `HKDevice` becomes a recording Device stating all its facts, but the exporter can name the
+    physical unit only from a token: the ``HealthDevice/hkDevice`` this module builds states no
+    `localIdentifier`, so under the exporter's default `UnitTokenPolicy` that Device has no
+    `recording-device` identity. When your device has a stable per-unit token, name it through the
+    exporter's `.custom` unit-token policy.
 
 ## Topics
 

@@ -23,6 +23,16 @@ public struct CapturedValidationState {
     nonisolated private let input: String
     private let focusState: FocusState<Bool>.Binding
 
+    /// Indicates if the captured input passes the ``ValidationEngine/validationRules`` of the engine.
+    ///
+    /// This checks the captured input itself, whereas ``ValidationEngine/inputValid`` reports the last validation the engine ran,
+    /// which may still be pending (debounced), or may belong to a previous input.
+    /// Empty input on an engine that never ran counts as no input
+    /// (see ``ValidationEngine/Configuration-swift.struct/considerNoInputAsValid``).
+    public var inputValid: Bool {
+        engine.isValid(input)
+    }
+
     init(engine: ValidationEngine, input: String, focus focusState: FocusState<Bool>.Binding) {
         self.engine = engine
         self.input = input

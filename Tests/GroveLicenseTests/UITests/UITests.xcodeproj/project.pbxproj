@@ -163,7 +163,7 @@
 			packageReferences = (
 				654293E43002D0F400AF6915 /* XCLocalSwiftPackageReference "../../.." */,
 				20064BC2FB490C8668B1F170 /* XCRemoteSwiftPackageReference "https://github.com/FelixHerrmann/swift-package-list" */,
-				EA4A75A54D3922A35C586D92 /* XCRemoteSwiftPackageReference "https://github.com/SchmiedmayerLab/zstd.git" */,
+				955421E236376028E1746AE5 /* XCRemoteSwiftPackageReference "https://github.com/meta/zstd.git" */,
 			);
 			preferredProjectObjectVersion = 90;
 			productRefGroup = 000000000000000000000020 /* Products */;
@@ -504,12 +504,12 @@
 				minimumVersion = 4.10.0;
 			};
 		};
-		EA4A75A54D3922A35C586D92 /* XCRemoteSwiftPackageReference "https://github.com/SchmiedmayerLab/zstd.git" */ = {
+		955421E236376028E1746AE5 /* XCRemoteSwiftPackageReference "https://github.com/meta/zstd.git" */ = {
 			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/SchmiedmayerLab/zstd.git";
+			repositoryURL = "https://github.com/meta/zstd.git";
 			requirement = {
-				kind = exactVersion;
-				version = 1.5.8-beta.1;
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.6.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
@@ -522,7 +522,7 @@
 		};
 		6D5DF8A53AD052526155A3E1 /* libzstd */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = EA4A75A54D3922A35C586D92 /* package */;
+			package = 955421E236376028E1746AE5 /* package */;
 			productName = libzstd;
 		};
 		C668B1FFAA9DF45069A6DA29 /* SwiftPackageListPlugin */ = {

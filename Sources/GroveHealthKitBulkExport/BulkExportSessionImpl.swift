@@ -18,7 +18,7 @@ import HealthKit
 import Synchronization
 
 
-/// A long-running backgrund exporting task that fetches and processes HealthKit data.
+/// A long-running background exporting task that fetches and processes HealthKit data.
 @available(iOS 18, macOS 15, watchOS 11, *)
 @Observable
 final class BulkExportSessionImpl<Processor: BatchProcessor>: Sendable, BulkExportSession {
@@ -34,19 +34,21 @@ final class BulkExportSessionImpl<Processor: BatchProcessor>: Sendable, BulkExpo
     @ObservationIgnored private let batchProcessor: Processor
     @ObservationIgnored @MainActor private var pendingStateChangeRequest: StateChangeRequest?
     @ObservationIgnored private let persistDescriptor: SessionDescriptorPersisting
+    @ObservationIgnored private let processBatch: (@Sendable (ExportBatch) async throws -> Processor.Output)?
+    // Successful processing is retained across checkpoint failures in this live session.
+    @ObservationIgnored @MainActor private var unpublishedOutputs: [ExportBatch: Processor.Output] = [:]
+    @ObservationIgnored @MainActor private var checkpointFailure: CheckpointWriteFailure?
     
     @MainActor private var descriptor: ExportSessionDescriptor {
         didSet {
-            if state != .terminated {
-                persistDescriptor(descriptor)
-            }
+            persistDescriptor(descriptor)
         }
     }
     
     /// The `Task` on which the session's exporting is executed.
     @ObservationIgnored @MainActor private var task: Task<Void, Never>?
     
-    @MainActor private(set) var state: BulkExportSessionState = .paused {
+    @MainActor private(set) var state: BulkExportSessionState = .paused(reason: .notStarted) {
         willSet {
             if state == .terminated && newValue != .terminated {
                 preconditionFailure("Attempted to move already-terminated session back into non-terminated state")
@@ -90,14 +92,20 @@ final class BulkExportSessionImpl<Processor: BatchProcessor>: Sendable, BulkExpo
         endDate: Date,
         batchSize: ExportSessionBatchSize,
         localStorage: LocalStorage,
-        batchProcessor: Processor
+        batchProcessor: Processor,
+        persistence: SessionDescriptorPersisting? = nil,
+        processBatch: (@Sendable (ExportBatch) async throws -> Processor.Output)? = nil
     ) async throws {
         self.sessionId = sessionId
         self.bulkExporter = bulkExporter
         self.healthKit = healthKit
         self.batchProcessor = batchProcessor
-        let storageKey = LocalStorageKey<ExportSessionDescriptor>(BulkHealthExporter.localStorageKey(forSessionId: sessionId))
-        self.persistDescriptor = .init(localStorage: localStorage, storageKey: storageKey)
+        self.processBatch = processBatch
+        let storageKey = LocalStorageKey<ExportSessionDescriptor>(
+            BulkHealthExporter.localStorageKey(forSessionId: sessionId),
+            setting: bulkExporter.checkpointStorageSetting
+        )
+        self.persistDescriptor = persistence ?? .init(localStorage: localStorage, storageKey: storageKey)
         if let descriptor = try localStorage.load(storageKey) {
             self.descriptor = descriptor
             // when restoring a previously-persisted session, we want to "reset" all failed batches, so that everything is processed again.
@@ -140,15 +148,16 @@ extension BulkExportSessionImpl {
         case .terminated:
             throw .isTerminated
         }
-        guard task == nil || task?.isCancelled == true else {
-            // is already running
+        guard task == nil else {
             throw .alreadyRunning
         }
         state = .running
+        checkpointFailure = nil
         let (batchResults, batchResultsContinuation) = AsyncStream.makeStream(of: Processor.Output.self)
         if retryFailedBatches {
-            self.descriptor.unmarkAllFailedBatches()
+            descriptor.unmarkAllFailedBatches()
         }
+        persistDescriptor(descriptor)
         task = Task.detached {
             await self._run(
                 concurrencyLevel: concurrencyLevel,
@@ -157,151 +166,171 @@ extension BulkExportSessionImpl {
         }
         return batchResults
     }
-    
-    
+
     @MainActor
     func pause() async {
-        guard let task else {
+        guard let task, state == .running else {
             return
         }
-        switch state {
-        case .paused, .completed, .terminated:
-            return
-        case .running:
+        if pendingStateChangeRequest != .terminated {
             pendingStateChangeRequest = .paused
-            task.cancel()
-            _ = await task.result
         }
+        task.cancel()
+        _ = await task.result
     }
-    
-    
+
     @MainActor
     func _terminate() async { // swiftlint:disable:this identifier_name
         defer {
             bulkExporter.remove(self)
         }
-        guard let task else {
-            state = .terminated
-            return
-        }
-        switch state {
-        case .terminated, .completed:
-            return
-        case .paused:
-            state = .terminated
-        case .running:
+        if let task {
             pendingStateChangeRequest = .terminated
             task.cancel()
             _ = await task.result
         }
+        state = .terminated
+        unpublishedOutputs.removeAll()
+        // A scheduled descriptor write must not recreate restoration info after deletion.
+        _ = await flushDescriptor()
     }
-    
-    
+
+    @MainActor
+    private func beginBatch(_ batch: ExportBatch) -> Bool {
+        // The task queue eagerly enqueues work. Check here, when a worker actually starts.
+        guard !Task.isCancelled, pendingStateChangeRequest == nil, checkpointFailure == nil else {
+            return false
+        }
+        currentBatches.insert(batch)
+        return true
+    }
+
+    @MainActor
+    private func record(
+        _ batch: ExportBatch,
+        result: Result<Processor.Output, any Error>
+    ) -> Task<Void, any Error> {
+        // The original batch's result is part of its hash. Remove it before changing the descriptor.
+        currentBatches.remove(batch)
+        if case .success(let output) = result {
+            unpublishedOutputs[batch] = output
+        }
+        descriptor.finishBatch(
+            batch,
+            result: result.map { _ in () },
+            cancellationWasRequested: pendingStateChangeRequest != nil
+        )
+        return persistDescriptor.checkpoint()
+    }
+
+    @MainActor
+    private func noteCheckpointFailure(_ error: any Error) {
+        // Keep the first failure even if a later snapshot succeeds: it may already have stopped workers.
+        if checkpointFailure == nil {
+            checkpointFailure = CheckpointWriteFailure(error)
+            bulkExporter.logger.error("Failed to persist export checkpoint: \(String(describing: error))")
+        }
+    }
+
+    @MainActor
+    private func publishOutput(for batch: ExportBatch, to continuation: AsyncStream<Processor.Output>.Continuation) async {
+        // Remove before suspending in didPersist, so this output can be acknowledged only once.
+        guard let output = unpublishedOutputs.removeValue(forKey: batch) else {
+            return
+        }
+        continuation.yield(output)
+        await batchProcessor.didPersist(output)
+    }
+
+    @MainActor
+    private func flushDescriptor() async -> CheckpointWriteFailure? {
+        do {
+            try await persistDescriptor.flush()
+            return nil
+        } catch {
+            noteCheckpointFailure(error)
+            return CheckpointWriteFailure(error)
+        }
+    }
+
     @concurrent
-    private func _run( // swiftlint:disable:this function_body_length cyclomatic_complexity
+    private func handleBatch(_ batch: ExportBatch, continuation: AsyncStream<Processor.Output>.Continuation) async {
+        guard await beginBatch(batch) else {
+            return
+        }
+        let result: Result<Processor.Output, any Error>
+        do {
+            if let processBatch {
+                result = .success(try await processBatch(batch))
+            } else {
+                result = .success(try await queryAndProcess(sampleType: batch.sampleType, for: batch.timeRange))
+            }
+        } catch {
+            let underlyingError = (error as? QueryAndProcessError)?.underlyingError ?? error
+            let cancellationWasRequested = await pendingStateChangeRequest != nil
+            if !(underlyingError is CancellationError && cancellationWasRequested) {
+                bulkExporter.logger.error("Failed to query and process batch \(String(describing: batch)): \(String(describing: underlyingError))")
+            }
+            result = .failure(underlyingError)
+        }
+        let checkpoint = await record(batch, result: result)
+        do {
+            try await checkpoint.value
+            await publishOutput(for: batch, to: continuation)
+        } catch {
+            // Do not roll back successful processing. Resume retries this checkpoint and held output.
+            await noteCheckpointFailure(error)
+        }
+    }
+
+    @concurrent
+    private func _run(
         concurrencyLevel: BulkExportConcurrencyLevel,
         batchResultsContinuation: AsyncStream<Processor.Output>.Continuation
     ) async {
-        let logger = self.bulkExporter.logger
-        let popBatch = { @MainActor @Sendable (batch: ExportBatch, result: Result<Void, any Error>) in
-            var batch = batch
-            if let batchIdx = self.descriptor.pendingBatches.firstIndex(of: batch) {
-                self.descriptor.pendingBatches.remove(at: batchIdx)
-            } else {
-                preconditionFailure("Unable to find to-be-removed batch")
+        // Persist the current descriptor before publishing held outputs or processing more batches.
+        // This also retries a failed checkpoint when no batches need processing anymore.
+        if await flushDescriptor() == nil {
+            let heldBatches = await Array(unpublishedOutputs.keys)
+            for batch in heldBatches {
+                await publishOutput(for: batch, to: batchResultsContinuation)
             }
-            switch result {
-            case .success:
-                batch.result = .success
-                self.descriptor.completedBatches.append(batch)
-            case .failure(let error):
-                if error is CancellationError {
-                    // If this is a CancellationError, the batch didn't actually fail, but simply got cancelled.
-                    batch.result = nil
-                    self.descriptor.pendingBatches.insert(batch, at: 0)
-                } else {
-                    batch.result = .failure(errorDescription: error.localizedDescription)
-                    self.descriptor.pendingBatches.append(batch)
-                }
-            }
-        }
-        
-        /// processes a single batch
-        ///
-        /// - invariant: the batch must not have been processed already. (i.e., `batch.result == nil` must be true.)
-        let handleBatch = { @Sendable (batch: ExportBatch) in
-            switch batch.result {
-            case .success, .failure:
-                // unreachable (taken care of by caller)
-                return
-            case nil: // the batch hasn't run yet
-                await MainActor.run {
-                    _ = self.currentBatches.insert(batch)
-                }
-                defer {
-                    Task { @MainActor in
-                        self.currentBatches.remove(batch)
-                    }
-                }
-                let result: Processor.Output
-                do {
-                    result = try await self.queryAndProcess(sampleType: batch.sampleType, for: batch.timeRange)
-                } catch let error as QueryAndProcessError {
-                    if !(error.underlyingError is CancellationError && Task.isCancelled) {
-                        logger.error(
-                            "Failed to query and process batch \(String(describing: batch)): \(String(describing: error)). Will schedule for retry on next app launch."
-                        )
-                    }
-                    await popBatch(batch, .failure(error.underlyingError))
-                    return
-                } catch {
-                    // SAFETY: this is in fact unreachable: the `queryAndProcess` call above has a typed throw, but the compiler doesn't seem to understand this.
-                    fatalError("unreachable")
-                }
-                batchResultsContinuation.yield(result)
-                await popBatch(batch, .success(()))
-            }
-        }
-        
-        let isDone = { @MainActor @Sendable in
-            self.task = nil
-            if !(self.state == .paused || self.state == .terminated) {
-                // if we end up in here (ie, outside of the while loop), and we haven't manually paused or terminated the session,
-                // it reached its end normally and we simply want to complete it.
-                self.state = .completed
-            }
-            batchResultsContinuation.finish()
-        }
-        
-        await withTaskCancellationHandler {
             await withManagedTaskQueue(limit: concurrencyLevel.effectiveLimit) { taskQueue in
                 let batches = await self.descriptor.pendingBatches
                 for batch in batches where batch.result == nil {
                     taskQueue.addTask {
-                        guard !Task.isCancelled else {
-                            return
-                        }
-                        await handleBatch(batch)
+                        await self.handleBatch(batch, continuation: batchResultsContinuation)
                     }
-                }
-            }
-            await isDone()
-        } onCancel: {
-            Task {
-                await MainActor.run {
-                    switch self.pendingStateChangeRequest {
-                    case nil:
-                        break
-                    case .paused:
-                        self.state = .paused
-                    case .terminated:
-                        self.state = .terminated
-                    }
-                    self.pendingStateChangeRequest = nil
-                    isDone()
                 }
             }
         }
+        // Drain child tasks and all queued writes before finishing the stream. A transient write
+        // failure still pauses this run; failed publications are retried on the next explicit start.
+        _ = await flushDescriptor()
+        await finishRun(continuation: batchResultsContinuation)
+    }
+
+    @MainActor
+    private func finishRun(continuation: AsyncStream<Processor.Output>.Continuation) {
+        task = nil
+        currentBatches.removeAll()
+        switch pendingStateChangeRequest {
+        case .terminated:
+            state = .terminated
+            unpublishedOutputs.removeAll()
+        case .paused, nil:
+            if let checkpointFailure {
+                state = .paused(reason: .failure(.checkpointWriteFailed(checkpointFailure)))
+            } else if pendingStateChangeRequest == .paused {
+                state = .paused(reason: .requested)
+            } else if !descriptor.pendingBatches.isEmpty {
+                state = .paused(reason: .failedBatches)
+            } else {
+                state = .completed
+            }
+        }
+        pendingStateChangeRequest = nil
+        continuation.finish()
     }
 }
 
@@ -309,38 +338,54 @@ extension BulkExportSessionImpl {
 // MARK: Helpers
 
 @available(iOS 18, macOS 15, watchOS 11, *)
-private final class SessionDescriptorPersisting: Sendable {
+final class SessionDescriptorPersisting: Sendable {
     @globalActor
-    private actor PersistSessionStateActor {
+    actor PersistSessionStateActor {
         static let shared = PersistSessionStateActor()
     }
-    
-    private let localStorage: LocalStorage
-    private let storageKey: LocalStorageKey<ExportSessionDescriptor>
+
+    private let store: @Sendable (ExportSessionDescriptor) throws -> Void
     private let persistTask = Mutex<Task<Void, any Error>?>(nil)
-    
+
     init(localStorage: LocalStorage, storageKey: LocalStorageKey<ExportSessionDescriptor>) {
-        self.localStorage = localStorage
-        self.storageKey = storageKey
+        self.store = { try localStorage.store($0, for: storageKey) }
     }
-    
-    func callAsFunction(_ descriptor: ExportSessionDescriptor) {
-        Task { @concurrent in
-            await persistDescriptor(descriptor)
-        }
+
+    init(store: @escaping @Sendable (ExportSessionDescriptor) throws -> Void) {
+        self.store = store
     }
-    
-    @concurrent
-    private func persistDescriptor(_ descriptor: ExportSessionDescriptor) async {
+
+    /// Registers and writes every snapshot in mutation order. Each task acknowledges its own write.
+    @discardableResult
+    func callAsFunction(_ descriptor: ExportSessionDescriptor) -> Task<Void, any Error> {
+        // Registration is synchronous so an older snapshot cannot be enqueued after a newer one.
         persistTask.withLock { persistTask in
-            persistTask?.cancel()
-            persistTask = Task { @PersistSessionStateActor in
-                guard !Task.isCancelled else {
-                    return
+            let previousTask = persistTask
+            let nextTask = Task { @PersistSessionStateActor in
+                if let previousTask {
+                    _ = await previousTask.result
                 }
-                try? localStorage.store(descriptor, for: storageKey)
+                // Keep the write synchronous on this actor to preserve replacement order.
+                try store(descriptor)
             }
+            persistTask = nextTask
+            return nextTask
         }
+    }
+
+    func checkpoint() -> Task<Void, any Error> {
+        persistTask.withLock { persistTask in
+            guard let persistTask else {
+                preconditionFailure("A descriptor mutation did not schedule persistence")
+            }
+            return persistTask
+        }
+    }
+
+    /// Waits for the latest registered snapshot; call after producers have stopped.
+    func flush() async throws {
+        let task = persistTask.withLock { $0 }
+        try await task?.value
     }
 }
 
@@ -367,7 +412,11 @@ extension BulkExportSessionImpl {
         let sampleType = SampleType(sampleType)
         let samples: [Sample]
         do {
-            samples = try await healthKit.query(sampleType, timeRange: .init(timeRange))
+            samples = try await healthKit.query(
+                sampleType,
+                timeRange: .ever,
+                predicate: ExportBatch.samplePredicate(for: timeRange)
+            )
         } catch {
             throw .query(error)
         }
