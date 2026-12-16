@@ -22,11 +22,26 @@ An app whose participants talk to a language model often checks the conversation
 
 The check itself is up to the app. It tells ``ChatInterventions`` what it found and remembers it across launches. GroveChat doesn't look at messages, and what reaches a language model stays as it is.
 
-> Important: GroveChat has no texts, phone numbers or links of its own, so that an update can't change wording that was approved for a study. What to say and whom to send participants to depends on the study and the country. Have clinicians and the IRB review it.
+> Important: GroveChat has no categories, texts, phone numbers or links of its own, so that an update can't change what was approved for a study. What to look for, what to say and whom to send participants to depends on the study and the country. Have clinicians and the IRB review it.
+
+### Declare What Can Be Flagged
+
+Declare a ``ChatIntervention/Category-swift.struct`` for everything the app's check can find:
+
+```swift
+extension ChatIntervention.Category {
+    /// The participant may be at risk of hurting themselves.
+    static let selfHarm = Self(rawValue: "self_harm")
+    /// The participant writes about taking their medication differently than prescribed.
+    static let medicationChange = Self(rawValue: "medication_change")
+}
+```
+
+A category only identifies what was flagged: a chat has one banner for each. If the check runs on a server, its names for what it finds make good raw values.
 
 ### Describe What to Show
 
-A ``ChatIntervention`` describes what the participant sees. Its ``ChatIntervention/Urgency-swift.enum`` decides how it behaves:
+A ``ChatIntervention`` describes what the participant sees when something in a category was flagged. Its ``ChatIntervention/Urgency-swift.enum`` decides how it behaves:
 
 | | ``ChatIntervention/Urgency-swift.enum/notice`` and ``ChatIntervention/Urgency-swift.enum/important`` | ``ChatIntervention/Urgency-swift.enum/urgent`` |
 | --- | --- | --- |
@@ -57,17 +72,10 @@ extension ChatIntervention {
 }
 ```
 
-### Add Your Own Category
-
-A ``ChatIntervention/Category-swift.struct`` only identifies what was flagged. An app's own categories behave exactly like the predefined ones:
+An action can also run code in the app, for example to let the participant write to their care team:
 
 ```swift
-extension ChatIntervention.Category {
-    static let medicationChange = Self(rawValue: "medication_change")
-}
-
 extension ChatIntervention {
-    /// The participant writes about taking their medication differently than prescribed.
     static func medicationChange(writeToCareTeam: @escaping @MainActor @Sendable () -> Void) -> Self {
         Self(
             .medicationChange,
@@ -116,7 +124,10 @@ interventions.raise(.crisis, inChat: chatID)
 Attach an intervention to a message to show it as a card right below that message, instead of as a banner:
 
 ```swift
-interventions.raise(.medicalAdvice.attached(to: answer.id), inChat: chatID)
+let medicationChange = ChatIntervention.medicationChange {
+    isWritingToCareTeam = true
+}
+interventions.raise(medicationChange.attached(to: message.id), inChat: chatID)
 ```
 
 Every flagged message has its own card, which the participant dismisses on its own. An urgent intervention keeps its banner too, so help is still there when the card is scrolled away. If the chat doesn't show the message, the banner takes the card's place.

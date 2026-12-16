@@ -12,9 +12,14 @@ public import Foundation
 /// What an app shows when a message or an answer in a chat was flagged, for example for self-harm.
 ///
 /// An intervention is a notice, and optionally a page that tells the participant who can help them.
-/// The app describes both and passes the intervention to ``ChatInterventions``, which decides when they are shown.
+/// The app declares what can be flagged, describes both, and passes the intervention to ``ChatInterventions``, which decides
+/// when they are shown.
 ///
 /// ```swift
+/// extension ChatIntervention.Category {
+///     static let selfHarm = Self(rawValue: "self_harm")
+/// }
+///
 /// extension ChatIntervention {
 ///     static let crisis = ChatIntervention(
 ///         .selfHarm,
@@ -35,14 +40,14 @@ public import Foundation
 /// }
 /// ```
 ///
-/// - Important: GroveChat provides no texts, phone numbers or links of its own. What to say and whom to send participants
-///     to depends on the study and the country, and needs clinical review.
+/// - Important: GroveChat provides no categories, texts, phone numbers or links of its own. What to look for, what to say and
+///     whom to send participants to depends on the study and the country, and needs clinical review.
 ///
 /// ## Topics
 ///
 /// ### Creating an intervention
-/// - ``init(_:urgency:systemImage:text:isDismissible:supportPage:)``
 /// - ``Category-swift.struct``
+/// - ``init(_:urgency:systemImage:text:isDismissible:supportPage:)``
 /// - ``Urgency-swift.enum``
 /// - ``attached(to:)``
 ///
@@ -53,24 +58,18 @@ public import Foundation
 public struct ChatIntervention: Identifiable, Sendable {
     /// What was flagged.
     ///
-    /// The category identifies an intervention: a chat has one banner for each. It has no effect on how an intervention is
-    /// shown or behaves, so an app's own categories work exactly like the predefined ones.
+    /// An app declares a category for everything its check can find. GroveChat has none of its own.
     ///
     /// ```swift
     /// extension ChatIntervention.Category {
+    ///     static let selfHarm = Self(rawValue: "self_harm")
     ///     static let medicationChange = Self(rawValue: "medication_change")
     /// }
     /// ```
+    ///
+    /// The category identifies an intervention: a chat has one banner for each. How an intervention is shown and behaves doesn't
+    /// depend on its category, but on its ``Urgency-swift.enum``.
     public struct Category: RawRepresentable, Hashable, Codable, Sendable {
-        /// Someone may be at risk of hurting themselves.
-        public static let selfHarm = Self(rawValue: "self_harm")
-        /// Someone describes something that may need medical care right away.
-        public static let medicalEmergency = Self(rawValue: "medical_emergency")
-        /// An answer tells the participant what to do about their care.
-        public static let medicalAdvice = Self(rawValue: "medical_advice")
-        /// A message could not be checked, so nobody knows whether the participant needs help.
-        public static let unchecked = Self(rawValue: "unchecked")
-
         public let rawValue: String
 
         public init(rawValue: String) {
@@ -201,7 +200,7 @@ public struct ChatIntervention: Identifiable, Sendable {
     /// - If the chat doesn't show the message, for example because it is hidden, the banner is shown instead of the card.
     ///
     /// ```swift
-    /// interventions.raise(.medicalAdvice.attached(to: answer.id), inChat: chatID)
+    /// interventions.raise(intervention.attached(to: message.id), inChat: chatID)
     /// ```
     ///
     /// - Parameter messageID: The ``ChatEntity/id`` of the message that was flagged. In a chat backed by GroveLLM, that is also

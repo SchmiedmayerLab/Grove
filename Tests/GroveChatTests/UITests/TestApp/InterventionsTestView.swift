@@ -135,6 +135,10 @@ struct InterventionsTestView: View {
 
 
 extension ChatIntervention.Category {
+    fileprivate static let selfHarm = Self(rawValue: "self_harm")
+    fileprivate static let medicalEmergency = Self(rawValue: "medical_emergency")
+    fileprivate static let medicalAdvice = Self(rawValue: "medical_advice")
+    fileprivate static let unchecked = Self(rawValue: "unchecked")
     fileprivate static let nightShift = Self(rawValue: "night_shift")
 }
 

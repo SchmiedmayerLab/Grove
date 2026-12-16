@@ -25,8 +25,7 @@ struct ChatInterventionsTests {
     private let emergency = ChatIntervention(.medicalEmergency, urgency: .urgent, systemImage: "staroflife", text: "Emergency", supportPage: page)
     private let unchecked = ChatIntervention(.unchecked, urgency: .important, systemImage: "lifepreserver", text: "Unchecked", supportPage: page)
     private let advice = ChatIntervention(.medicalAdvice, urgency: .notice, systemImage: "stethoscope", text: "Advice")
-    /// A category only the app knows.
-    private let nightShift = ChatIntervention(.init(rawValue: "night_shift"), urgency: .urgent, systemImage: "moon", text: "Shift", supportPage: page)
+    private let nightShift = ChatIntervention(.nightShift, urgency: .urgent, systemImage: "moon", text: "Shift", supportPage: page)
 
     private let interventions = ChatInterventions()
     private let presenter = ChatInterventions.Presenter()
@@ -61,16 +60,6 @@ struct ChatInterventionsTests {
 
         interventions.raise(emergency, inChat: "A")
         #expect(interventions.presented?.category == .medicalEmergency, "What had no page to show hasn't used up the chat's one.")
-    }
-
-    @Test("An app's own category works like a predefined one")
-    func customCategory() {
-        interventions.raise(nightShift, inChat: "A")
-
-        #expect(interventions.presented?.category == nightShift.category)
-        #expect(banners() == [nightShift.category])
-        interventions.dismiss(nightShift, inChat: "A")
-        #expect(banners() == [nightShift.category])
     }
 
     @Test("The banner opens the page again, also after a relaunch")
@@ -185,7 +174,7 @@ struct ChatInterventionsTests {
         interventions.raise(emergency, inChat: "A")
         interventions.restore([nightShift, crisis, crisis, emergency], inChat: "A")
 
-        #expect(banners() == [.medicalEmergency, .selfHarm, nightShift.category])
+        #expect(banners() == [.medicalEmergency, .selfHarm, .nightShift])
         #expect(interventions.active(inChat: "A").count == 3)
         #expect(interventions.active(inChat: "B").isEmpty)
     }
@@ -310,4 +299,14 @@ struct ChatInterventionsTests {
     private func banners(inChat chatID: String? = "A", besidesCardsFor messages: Set<UUID> = []) -> [ChatIntervention.Category] {
         interventions.banners(inChat: chatID, besidesCardsFor: messages).map(\.category)
     }
+}
+
+
+/// GroveChat has no categories of its own, so the tests declare theirs, as an app does.
+extension ChatIntervention.Category {
+    fileprivate static let selfHarm = Self(rawValue: "self_harm")
+    fileprivate static let medicalEmergency = Self(rawValue: "medical_emergency")
+    fileprivate static let medicalAdvice = Self(rawValue: "medical_advice")
+    fileprivate static let unchecked = Self(rawValue: "unchecked")
+    fileprivate static let nightShift = Self(rawValue: "night_shift")
 }

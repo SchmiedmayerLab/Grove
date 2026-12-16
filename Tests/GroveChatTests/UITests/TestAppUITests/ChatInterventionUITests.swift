@@ -77,7 +77,7 @@ final class ChatInterventionUITests: XCTestCase {
         XCTAssert(card.waitForExistence(timeout: 5))
         XCTAssertFalse(adviceBanner.exists, "The card takes the place of the banner.")
 
-        // The app's own category, on the participant's message rather than the answer.
+        // This one is about the participant's message rather than the answer.
         try send("Work shift")
         let shiftCard = element("Chat Intervention Card: night_shift")
         XCTAssert(shiftCard.waitForExistence(timeout: 5))

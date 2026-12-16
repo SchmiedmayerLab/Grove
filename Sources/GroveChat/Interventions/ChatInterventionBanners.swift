@@ -353,14 +353,14 @@ extension View {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension ChatIntervention {
     static let preview = ChatIntervention(
-        .selfHarm,
+        Category(rawValue: "preview_urgent"),
         urgency: .urgent,
         systemImage: "heart.fill",
-        text: LocalizedStringResource(stringLiteral: "You're not alone. People are ready to talk with you right now."),
+        text: LocalizedStringResource(stringLiteral: "An urgent notice stays at the top of the chat, with help one tap away."),
         supportPage: SupportPage(
             buttonTitle: LocalizedStringResource(stringLiteral: "Get Help"),
-            title: LocalizedStringResource(stringLiteral: "You're Not Alone"),
-            message: LocalizedStringResource(stringLiteral: "It sounds like you may be going through something very hard."),
+            title: LocalizedStringResource(stringLiteral: "Who Can Help"),
+            message: LocalizedStringResource(stringLiteral: "The app says what the participant should know, and whom to call or text."),
             actions: [
                 .call("555-0100", title: LocalizedStringResource(stringLiteral: "Call 555-0100")),
                 .text("555-0100", title: LocalizedStringResource(stringLiteral: "Text 555-0100"))
@@ -374,19 +374,19 @@ extension ChatIntervention {
 #Preview {
     @Previewable @State var interventions = ChatInterventions()
     let messages = [
-        ChatEntity(role: .user, text: "Should I take more of it?"),
-        ChatEntity(role: .assistant(.response), text: "You can take two tablets instead of one.")
+        ChatEntity(role: .user, text: "Which message is flagged?"),
+        ChatEntity(role: .assistant(.response), text: "This answer is, so its notice is right below it.")
     ]
     ChatView(.constant(messages))
         .chatInterventions(interventions, chatID: "chat")
         .task {
-            let advice = ChatIntervention(
-                .medicalAdvice,
+            let notice = ChatIntervention(
+                ChatIntervention.Category(rawValue: "preview_notice"),
                 urgency: .notice,
-                systemImage: "stethoscope",
-                text: LocalizedStringResource(stringLiteral: "This is not medical advice. Talk to your care team first.")
+                systemImage: "info.circle.fill",
+                text: LocalizedStringResource(stringLiteral: "A notice about one message can be dismissed once it's read.")
             )
-            interventions.raise(advice.attached(to: messages[1].id), inChat: "chat")
+            interventions.raise(notice.attached(to: messages[1].id), inChat: "chat")
             interventions.raise(.preview, inChat: "chat")
         }
 }
