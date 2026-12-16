@@ -8,6 +8,7 @@
 
 
 import GroveQuestionnaire
+import GroveQuestionnaireUI
 import SwiftUI
 
 
@@ -35,7 +36,7 @@ struct Example: Identifiable {
         hints: QuestionnaireHints = .all,
         completionAction: CompletionAction = .submit
     ) {
-        self.title = title ?? questionnaire.metadata.title
+        self.title = title ?? questionnaire.metadata.title.base
         self.questionnaire = questionnaire
         self.completionStepConfig = completionStepConfig
         self.progress = progress
@@ -82,6 +83,7 @@ struct ExampleCatalog: View {
         }
         .navigationTitle(route.title)
         .runsQuestionnaires($running)
+        .startsAtLaunch(groups.flatMap(\.examples), in: $running)
     }
 }
 
@@ -103,6 +105,25 @@ extension View {
     func runsQuestionnaires(_ example: Binding<Example?>) -> some View {
         modifier(QuestionnaireRunner(example: example))
     }
+
+    /// Starts whichever of `examples` the launch asked for, once the page is on screen.
+    func startsAtLaunch(_ examples: [Example], in example: Binding<Example?>) -> some View {
+        modifier(LaunchStarter(examples: examples, example: example))
+    }
+}
+
+
+private struct LaunchStarter: ViewModifier {
+    let examples: [Example]
+    @Binding var example: Example?
+
+    func body(content: Content) -> some View {
+        content.task {
+            if let waiting = examples.first(where: { LaunchShortcut.isWaiting($0.title) }), LaunchShortcut.claim(waiting.title) {
+                example = waiting
+            }
+        }
+    }
 }
 
 
@@ -114,6 +135,7 @@ private struct QuestionnaireRunner: ViewModifier {
 
     @Environment(ResponsesStore.self) private var responsesStore
     @Environment(SheetSettings.self) private var settings
+    @Environment(\.locale) private var locale
 
     @Binding var example: Example?
 
@@ -138,7 +160,13 @@ private struct QuestionnaireRunner: ViewModifier {
                         guard !failsSubmission else {
                             throw SubmissionFailure()
                         }
-                        try responsesStore.record(responses, from: running.title)
+                        try responsesStore.record(
+                            responses,
+                            from: running.title,
+                            renderedIn: locale,
+                            authored: .now,
+                            authoredTimeZone: .current
+                        )
                     }
                     example = nil
                 }

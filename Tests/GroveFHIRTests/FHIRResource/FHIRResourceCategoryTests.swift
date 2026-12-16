@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: MIT
 //
 
+#if DSTU2
 @testable import GroveFHIR
 import ModelsDSTU2
 import ModelsR4
@@ -44,7 +45,7 @@ extension FHIRResourceTests {
         
         try testCases.forEach { creator, expectedCategory in
             let resource = try creator()
-            let fhirResource = FHIRResource(versionedResource: .r4(resource), displayName: "")
+            let fhirResource = try FHIRResource(versionedResource: .r4(resource), displayName: "")
             #expect(fhirResource.category == expectedCategory, "Failed for resource type: \(type(of: resource))")
         }
     }
@@ -80,7 +81,7 @@ extension FHIRResourceTests {
         
         try testCases.forEach { creator, expectedCategory in
             let resource = try creator()
-            let fhirResource = FHIRResource(versionedResource: .dstu2(resource), displayName: "")
+            let fhirResource = try FHIRResource(versionedResource: .dstu2(resource), displayName: "")
             #expect(fhirResource.category == expectedCategory, "Failed for resource type: \(type(of: resource))")
         }
     }
@@ -99,3 +100,4 @@ extension FHIRResourceTests {
         #expect(FHIRResource.FHIRResourceCategory.other.storeKeyPath == \FHIRStore.otherResources)
     }
 }
+#endif

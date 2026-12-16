@@ -11,8 +11,123 @@ import Foundation
 @testable import GroveQuestionnaire
 @testable import GroveQuestionnaireFHIR
 import ModelsR4
-import SwiftUI
 import Testing
+
+
+// MARK: Exporting Custom Tasks
+
+
+/// A height question, written into FHIR as a plain `quantity` item that a custom item control marks as this kind.
+private struct FeetAndInchesQuestionKind: QuestionKindDefinitionWithFHIRSupport {
+    static let itemControlSystem = "https://example.org/fhir/CodeSystem/item-control"
+    static let itemControlCode = "feet-and-inches"
+
+    static func validate(
+        response: QuestionnaireResponses.Response,
+        for config: EmptyQuestionKindConfig
+    ) -> QuestionnaireResponses.ResponseValidationResult {
+        .ok
+    }
+
+    static func parse(_ item: QuestionnaireItem) throws(GroveQuestionnaire.Questionnaire.ConversionError) -> EmptyQuestionKindConfig? {
+        let codings = item.extensions(for: "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl")
+            .flatMap { $0.value?.codeableConceptValue?.coding ?? [] }
+        let isFeetAndInches = codings.contains {
+            $0.system?.value?.url.absoluteString == itemControlSystem && $0.code?.value?.string == itemControlCode
+        }
+        return isFeetAndInches ? .init() : nil
+    }
+
+    static func fhirItemType(for task: GroveQuestionnaire.Questionnaire.Task) throws -> QuestionnaireItemType {
+        .quantity
+    }
+
+    static func fhirItemExtensions(for task: GroveQuestionnaire.Questionnaire.Task) throws -> [Extension] {
+        [
+            Extension(
+                url: "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl",
+                value: .codeableConcept(CodeableConcept(coding: [
+                    Coding(code: itemControlCode.asFHIRStringPrimitive(), system: itemControlSystem.asFHIRURIPrimitive())
+                ]))
+            ),
+            Extension(
+                url: "http://hl7.org/fhir/StructureDefinition/questionnaire-unitOption",
+                value: .coding(Coding(
+                    code: "[in_i]".asFHIRStringPrimitive(),
+                    display: "in".asFHIRStringPrimitive(),
+                    system: "http://unitsofmeasure.org".asFHIRURIPrimitive()
+                ))
+            )
+        ]
+    }
+
+    static func toFHIR(
+        _ response: QuestionnaireResponses.Response,
+        for task: GroveQuestionnaire.Questionnaire.Task
+    ) throws -> [QuestionnaireResponseItemAnswer] {
+        guard case .number(let inches) = response.value else {
+            return []
+        }
+        return [
+            .init(value: .quantity(Quantity(
+                code: "[in_i]".asFHIRStringPrimitive(),
+                system: "http://unitsofmeasure.org".asFHIRURIPrimitive(),
+                unit: "in".asFHIRStringPrimitive(),
+                value: FHIRPrimitive(FHIRDecimal(Decimal(inches)))
+            )))
+        ]
+    }
+}
+
+/// A kind that writes its responses into FHIR, but not its questions.
+private struct AnswerOnlyQuestionKind: QuestionKindDefinitionWithFHIREncodingSupport {
+    static func validate(
+        response: QuestionnaireResponses.Response,
+        for config: EmptyQuestionKindConfig
+    ) -> QuestionnaireResponses.ResponseValidationResult {
+        .ok
+    }
+
+    static func toFHIR(
+        _ response: QuestionnaireResponses.Response,
+        for task: GroveQuestionnaire.Questionnaire.Task
+    ) throws -> [QuestionnaireResponseItemAnswer] {
+        []
+    }
+}
+
+private func questionnaire<Kind: QuestionKindDefinition>(
+    asking kind: Kind.Type,
+    initialValue: QuestionnaireResponses.Response.Value? = nil
+) -> GroveQuestionnaire.Questionnaire where Kind.Config == EmptyQuestionKindConfig {
+    GroveQuestionnaire.Questionnaire(
+        url: URL(string: "https://example.org/fhir/Questionnaire/height")!,
+        version: "1.0.0",
+        language: "en-US",
+        title: "Height"
+    ) {
+        GroveQuestionnaire.Questionnaire.Section(
+            id: "entry",
+            tasks: [.init(id: "height", title: "Height", kind: .custom(kind, config: .init()), initialValue: initialValue)]
+        )
+    }
+}
+
+private func item(_ linkId: String, in items: [QuestionnaireItem]) -> QuestionnaireItem? {
+    for candidate in items {
+        if candidate.linkId.value?.string == linkId {
+            return candidate
+        }
+        if let nested = item(linkId, in: candidate.item ?? []) {
+            return nested
+        }
+    }
+    return nil
+}
+
+private func task(_ id: String, in questionnaire: GroveQuestionnaire.Questionnaire) -> GroveQuestionnaire.Questionnaire.Task? {
+    questionnaire.sections.flatMap(\.tasks).first { $0.id == id }
+}
 
 
 @Suite
@@ -23,14 +138,6 @@ struct FHIRConversionCustomTasksTests {
             let options: [String]
         }
         struct RankChoicesTask: QuestionKindDefinition, QuestionKindDefinitionWithFHIRSupport {
-            static func makeView(
-                for task: GroveQuestionnaire.Questionnaire.Task,
-                using config: Config,
-                response: Binding<QuestionnaireResponses.Response>
-            ) -> some View {
-                EmptyView()
-            }
-            
             static func validate(
                 response: QuestionnaireResponses.Response,
                 for config: Config
@@ -38,10 +145,10 @@ struct FHIRConversionCustomTasksTests {
                 .ok
             }
             
-            static func parse(_ item: QuestionnaireItem) throws(GroveQuestionnaire.Questionnaire.FHIRConversionError) -> Config? {
+            static func parse(_ item: QuestionnaireItem) throws(GroveQuestionnaire.Questionnaire.ConversionError) -> Config? {
                 guard let itemControlExt = item.extensions(for: "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl").first,
                       let itemControlCoding = itemControlExt.value?.codeableConceptValue?.coding?.first,
-                      itemControlCoding.system == "http://spezi.stanford.edu/fhir/CodeSystem/custom-task/item-control",
+                      itemControlCoding.system == "https://grovealliance.org/fhir/questionnaire/CodeSystem/test-custom-item-control",
                       itemControlCoding.code == "rank-options" else {
                     return nil
                 }
@@ -69,11 +176,13 @@ struct FHIRConversionCustomTasksTests {
               "title": "Test",
               "resourceType": "Questionnaire",
               "id": "org.grovealliance.Grove.Questionnaire.test",
+              "url": "https://example.org/fhir/Questionnaire/test-custom-task",
+              "version": "1.0.0",
               "language": "en-US",
               "status": "draft",
               "meta": {
                 "profile": [
-                  "http://spezi.health/fhir/StructureDefinition/sdf-Questionnaire"
+                  "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire"
                 ],
                 "tag": [
                   {
@@ -143,7 +252,7 @@ struct FHIRConversionCustomTasksTests {
                       "valueCodeableConcept": {
                         "coding": [
                           {
-                            "system": "http://spezi.stanford.edu/fhir/CodeSystem/custom-task/item-control",
+                            "system": "https://grovealliance.org/fhir/questionnaire/CodeSystem/test-custom-item-control",
                             "code": "rank-options"
                           }
                         ]
@@ -157,6 +266,7 @@ struct FHIRConversionCustomTasksTests {
         )
         let questionnaire = try GroveQuestionnaire.Questionnaire(
             try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: input),
+            clock: questionnaireResponseTestClock,
             using: .init(
                 extraQuestionKinds: [RankChoicesTask.self]
             )
@@ -186,272 +296,95 @@ struct FHIRConversionCustomTasksTests {
             config: RankChoicesTask.Config(options: ["Strawberry", "Mango", "Chocolate"])
         ))
     }
-    
-    
+
+
     @Test
-    func annotationTask() throws {
-        let input = Data(
-            """
-            {
-              "title": "Test",
-              "resourceType": "Questionnaire",
-              "id": "org.grovealliance.Grove.Questionnaire.test",
-              "language": "en-US",
-              "status": "draft",
-              "meta": {
-                "profile": [
-                  "http://spezi.health/fhir/StructureDefinition/sdf-Questionnaire"
-                ],
-                "tag": [
-                  {
-                    "system": "urn:ietf:bcp:47",
-                    "code": "en-US",
-                    "display": "English"
-                  }
-                ]
-              },
-              "item": [
-                {
-                  "linkId": "pain-leg",
-                  "text": "In each leg, where do you feel pain?",
-                  "type": "attachment",
-                  "extension": [
-                    {
-                      "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl",
-                      "valueCodeableConcept": {
-                        "coding": [
-                          {
-                            "system": "http://spezi.stanford.edu/fhir/CodeSystem/questionnaire-item-control",
-                            "code": "annotate-image"
-                          }
-                        ]
-                      }
-                    },
-                    {
-                      "url": "http://spezi.stanford.edu/fhir/CodeSystem/questionnaire-item-control/annotate-image/input-image",
-                      "valueString": "bodymap.png"
-                    },
-                    {
-                      "url": "http://spezi.stanford.edu/fhir/CodeSystem/questionnaire-item-control/annotate-image/region",
-                      "extension": [
-                        {
-                          "url": "label",
-                          "valueString": "Pain"
-                        },
-                        {
-                          "url": "color",
-                          "valueString": "red"
-                        }
-                      ]
-                    },
-                    {
-                      "url": "http://spezi.stanford.edu/fhir/CodeSystem/questionnaire-item-control/annotate-image/region",
-                      "extension": [
-                        {
-                          "url": "label",
-                          "valueString": "Stiffness"
-                        },
-                        {
-                          "url": "color",
-                          "valueString": "blue"
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            }
-            """.utf8
-        )
-        let questionnaire = try GroveQuestionnaire.Questionnaire(
-            try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: input)
-        )
-        #expect(questionnaire.sections.count == 1)
-        #expect(questionnaire.sections[0].tasks.count == 1)
-        let task = try #require(questionnaire.sections.first?.tasks.first)
-        #expect(task == .init(
-            id: "pain-leg",
-            title: "In each leg, where do you feel pain?",
-            kind: .annotateImage(AnnotateImageConfig(
-                inputImage: .namedInMainBundle(filename: "bodymap.png"),
-                regions: [
-                    .init(name: "Pain", color: .red),
-                    .init(name: "Stiffness", color: .blue)
-                ]
-            )),
-            isOptional: true // no `required` in the fixture; FHIR defaults it to false
-        ))
+    func customTaskExportsAsItemOfItsType() throws {
+        let exported = try ModelsR4.Questionnaire(questionnaire(asking: FeetAndInchesQuestionKind.self))
+        let heightItem = try #require(item("height", in: exported.item ?? []))
+        #expect(heightItem.type.value == .quantity)
+        #expect(heightItem.text?.value?.string == "Height")
+        let itemControl = heightItem.extensions(for: "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl").first
+        #expect(itemControl?.value?.codeableConceptValue?.coding?.first?.code?.value?.string == "feet-and-inches")
+        // FHIR defaults `required` to false, so the export must state it for a mandatory question
+        #expect(heightItem.required?.value?.bool == true)
     }
 
-
-    /// The implementation guide's published example, byte for byte.
-    ///
-    /// The renderer and the guide have to agree on the exact identifiers, datatypes and
-    /// carrier extensions, and only the published bytes can prove that they do.
     @Test
-    func publishedGuideExampleParses() throws {
-        let input = Data(#"""
-            {
-              "resourceType": "Questionnaire",
-              "id": "GroveQuestionnaireExample",
-              "status": "active",
-              "name": "GroveExampleQuestionnaire",
-              "title": "Grove Example Questionnaire",
-              "url": "https://grovealliance.org/fhir/core/Questionnaire/GroveQuestionnaireExample",
-              "item": [
-                {
-                  "linkId": "email",
-                  "type": "string",
-                  "text": "What is your email address?",
-                  "extension": [
-                    {
-                      "url": "http://hl7.org/fhir/StructureDefinition/targetConstraint",
-                      "extension": [
-                        {
-                          "url": "key",
-                          "valueId": "email-format"
-                        },
-                        {
-                          "url": "severity",
-                          "valueCode": "error"
-                        },
-                        {
-                          "url": "expression",
-                          "valueExpression": {
-                            "language": "text/fhirpath",
-                            "expression": "$this.matches('^[A-Z0-9a-z._%+-]+@[A-Za-z0-9.-]+\\\\.[A-Za-z]{2,}$')"
-                          }
-                        },
-                        {
-                          "url": "human",
-                          "valueString": "Please enter a valid email address."
-                        }
-                      ]
-                    },
-                    {
-                      "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-keyboard",
-                      "valueCoding": {
-                        "system": "http://hl7.org/fhir/uv/sdc/CodeSystem/keyboardType",
-                        "code": "email"
-                      }
-                    },
-                    {
-                      "url": "https://grovealliance.org/fhir/core/StructureDefinition/grove-autocomplete",
-                      "valueCode": "email"
-                    },
-                    {
-                      "url": "https://grovealliance.org/fhir/core/StructureDefinition/grove-autocapitalize",
-                      "valueCode": "none"
-                    }
-                  ]
-                },
-                {
-                  "linkId": "pain-location",
-                  "type": "attachment",
-                  "text": "Mark where it hurts.",
-                  "extension": [
-                    {
-                      "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl",
-                      "valueCodeableConcept": {
-                        "coding": [
-                          {
-                            "system": "https://grovealliance.org/fhir/core/CodeSystem/grove-questionnaire-item-control",
-                            "code": "annotate-image"
-                          }
-                        ]
-                      }
-                    },
-                    {
-                      "url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-itemMedia",
-                      "valueAttachment": {
-                        "contentType": "image/png",
-                        "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
-                        "title": "Body outline"
-                      }
-                    },
-                    {
-                      "url": "http://hl7.org/fhir/StructureDefinition/mimeType",
-                      "valueCode": "image/png"
-                    },
-                    {
-                      "url": "http://hl7.org/fhir/StructureDefinition/maxSize",
-                      "valueDecimal": 5242880
-                    },
-                    {
-                      "url": "https://grovealliance.org/fhir/core/StructureDefinition/grove-annotate-image-region",
-                      "extension": [
-                        {
-                          "url": "label",
-                          "valueString": "Left shoulder"
-                        },
-                        {
-                          "url": "code",
-                          "valueCoding": {
-                            "code": "16982005",
-                            "system": "http://snomed.info/sct",
-                            "display": "Shoulder region structure"
-                          }
-                        },
-                        {
-                          "url": "color",
-                          "valueCode": "red"
-                        }
-                      ]
-                    },
-                    {
-                      "url": "https://grovealliance.org/fhir/core/StructureDefinition/grove-annotate-image-region",
-                      "extension": [
-                        {
-                          "url": "label",
-                          "valueString": "Right shoulder"
-                        },
-                        {
-                          "url": "color",
-                          "valueCode": "blue"
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            }
-            """#.utf8)
-        let questionnaire = try GroveQuestionnaire.Questionnaire(
-            try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: input)
+    func exportedCustomTaskImportsAsItsKind() throws {
+        let exported = try ModelsR4.Questionnaire(questionnaire(asking: FeetAndInchesQuestionKind.self))
+        let reimported = try GroveQuestionnaire.Questionnaire(
+            exported,
+            clock: questionnaireResponseTestClock,
+            using: .init(extraQuestionKinds: [FeetAndInchesQuestionKind.self])
         )
-        let tasks = questionnaire.sections.flatMap(\.tasks)
-        // The annotate-image item resolves against the identifiers the guide publishes,
-        // taking its base image from the SDC itemMedia attachment.
-        let painLocation = try #require(tasks.first { $0.id == "pain-location" })
-        guard case .custom(_, let config) = painLocation.kind.variant,
-              let config = config as? AnnotateImageConfig else {
-            Issue.record("Expected the annotate-image kind, got \(painLocation.kind.variant)")
-            return
-        }
-        guard case .inlineData(let data) = config.inputImage else {
-            Issue.record("Expected the base image to come from itemMedia, got \(config.inputImage)")
-            return
-        }
-        #expect(!data.isEmpty)
-        #expect(config.regions == [.init(name: "Left shoulder", color: .red), .init(name: "Right shoulder", color: .blue)])
-        // The base image is not additionally rendered as decoration alongside the canvas.
-        #expect(painLocation.media == nil)
+        let heightTask = try #require(task("height", in: reimported))
+        #expect(heightTask.kind == .custom(FeetAndInchesQuestionKind.self, config: .init()))
+    }
 
-        let email = try #require(tasks.first { $0.id == "email" })
-        guard case .freeText(let freeText) = email.kind.variant else {
-            Issue.record("Expected a free-text task")
+    /// A consumer that doesn't know the kind asks a plain quantity question instead, in the unit the item states.
+    @Test
+    func exportedCustomTaskImportsAsPlainQuestionWithoutItsKind() throws {
+        let exported = try ModelsR4.Questionnaire(questionnaire(asking: FeetAndInchesQuestionKind.self))
+        let reimported = try GroveQuestionnaire.Questionnaire(exported, clock: questionnaireResponseTestClock)
+        let heightTask = try #require(task("height", in: reimported))
+        guard case .numeric(let config) = heightTask.kind.variant else {
+            Issue.record("Expected a numeric task, got \(heightTask.kind.variant)")
             return
         }
-        #expect(freeText.keyboard == .email)
-        #expect(email.constraints.count == 1)
-        #expect(email.constraints.first?.key == "email-format")
+        #expect(config.valueKind == .quantity)
+        #expect(config.unitCode == "[in_i]")
+    }
 
-        // The guide's flagship validation rule accepts an address and rejects a non-address.
-        let responses = QuestionnaireResponses(questionnaire: questionnaire)
-        responses.responses["email"] = .init(value: .string("ada@example.org"))
-        #expect(responses.validateResponse(for: email).isOk)
-        responses.responses["email"] = .init(value: .string("not-an-address"))
-        #expect(responses.validateResponse(for: email).isInvalid)
-        #expect(responses.expressionFailures.isEmpty)
+    @Test
+    func customTaskResponseBuildsPair() throws {
+        let responses = QuestionnaireResponses(questionnaire: questionnaire(asking: FeetAndInchesQuestionKind.self))
+        responses.responses["height"] = .init(value: .number(73))
+        let pair = try ResourceBuilder().pair(
+            from: responses,
+            renderedIn: questionnaireResponseTestLocale,
+            authored: questionnaireResponseTestAuthoredAt,
+            authoredTimeZone: questionnaireResponseTestTimeZone
+        )
+        let heightItem = try #require(item("height", in: pair.questionnaire.item ?? []))
+        #expect(heightItem.type.value == .quantity)
+        let answer = try #require(pair.response.item?.flatMap { [$0] + ($0.item ?? []) }.first { $0.linkId.value?.string == "height" }?.answer?.first)
+        guard case .quantity(let quantity) = answer.value else {
+            Issue.record("Expected a quantity answer, got \(String(describing: answer.value))")
+            return
+        }
+        #expect(quantity.code?.value?.string == "[in_i]")
+        #expect(quantity.value?.value?.decimal == 73)
+    }
+
+    /// An unanswered custom question has no response item, as an unanswered built-in question has none.
+    @Test
+    func unansweredCustomTaskHasNoResponseItem() throws {
+        let responses = QuestionnaireResponses(questionnaire: questionnaire(asking: FeetAndInchesQuestionKind.self))
+        let response = try ResourceBuilder().response(
+            from: responses,
+            status: .inProgress,
+            renderedIn: questionnaireResponseTestLocale,
+            authored: questionnaireResponseTestAuthoredAt,
+            authoredTimeZone: questionnaireResponseTestTimeZone
+        )
+        let items = (response.item ?? []).flatMap { [$0] + ($0.item ?? []) }
+        #expect(!items.contains { $0.linkId.value?.string == "height" })
+    }
+
+    /// Grove can't tell how a custom question's initial value fits the item type the kind states.
+    @Test(arguments: [QuestionnaireResponses.Response.Value.number(73), .string("")])
+    func customTaskWithInitialValueFailsToExport(_ initialValue: QuestionnaireResponses.Response.Value) {
+        #expect(throws: ExportError.self) {
+            try ModelsR4.Questionnaire(questionnaire(asking: FeetAndInchesQuestionKind.self, initialValue: initialValue))
+        }
+    }
+
+    /// A kind that doesn't say how its questions are written into FHIR still can't be exported, as before.
+    @Test
+    func customTaskWithoutItemTypeFailsToExport() {
+        #expect(throws: ExportError.self) {
+            try ModelsR4.Questionnaire(questionnaire(asking: AnswerOnlyQuestionKind.self))
+        }
     }
 }

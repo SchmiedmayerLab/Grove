@@ -7,10 +7,11 @@
 //
 
 import Foundation
-import HealthKit
-import GroveHealthKitFHIR
-import ModelsR4
+import GroveFHIRContract
 import GroveHealthKit
+import GroveHealthKitFHIR
+import HealthKit
+import ModelsR4
 import SwiftUI
 
 
@@ -27,7 +28,7 @@ struct ReadDataView<Sample: _HKSampleWithSampleType>: View {
         Form {
             Section {
                 Button("Read \(sampleType.displayTitle)") {
-                    Swift::Task {
+                    _ = Swift::Task {
                         try await readData()
                         showingSheet.toggle()
                     }
@@ -53,10 +54,19 @@ struct ReadDataView<Sample: _HKSampleWithSampleType>: View {
             limit: 1,
             sortedBy: [.init(\.startDate, order: .reverse)]
         )
-        let observations = samples.compactMap { try? $0.resource() }
+        let healthKitSamples: [HKSample] = samples
+        var bundles: [ModelsR4.Bundle] = []
+        try await makeFHIRTestExporter().export(healthKitSamples) { export in
+            switch export.outcome {
+            case .record(let record):
+                bundles.append(try JSONDecoder().decode(ModelsR4.Bundle.self, from: record.json))
+            case .refused(let error):
+                throw error
+            }
+        }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        let data = try encoder.encode(observations)
+        let data = try encoder.encode(bundles)
         self.json = String(decoding: data, as: UTF8.self)
     }
 }

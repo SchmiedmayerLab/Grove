@@ -23,6 +23,10 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # Match the toolchain used by the Apple test jobs.
+  ANALYSIS_XCODE_VERSION: 'latest-stable'
+
 jobs:
   ui-test-projects:
     name: UI Test Project Consistency
@@ -31,6 +35,24 @@ jobs:
       - uses: actions/checkout@v7
       - name: Verify generated UI test projects
         run: python3 Scripts/generate-ui-test-projects.py --check
+
+  generated-sources:
+    name: Generated Source Consistency
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install gyb
+        # Pinned: gyb from a moving branch could flip this check with no change in this repository.
+        env:
+          SWIFT_TAG: swift-6.1.2-RELEASE
+        run: curl -fsSL "https://raw.githubusercontent.com/apple/swift/$SWIFT_TAG/utils/gyb.py" -o "$RUNNER_TEMP/gyb.py"
+      - name: Set up Swift
+        uses: SwiftyLab/setup-swift@v1
+      - name: Resolve packages
+        # FHIR+ExtensionUtils.swift.gyb reads the ModelsR4 sources out of the resolved checkout.
+        run: swift package resolve
+      - name: Verify every gyb template matches its committed output
+        run: GYB="$RUNNER_TEMP/gyb.py" Scripts/check-gyb-output.sh
 
   documentation-targets:
     name: Documentation Target Consistency
@@ -51,7 +73,8 @@ jobs:
   # REUSE runs as part of the Repository Standards workflow.
   swiftlint:
     name: SwiftLint
-    runs-on: ubuntu-latest
+    # The action's Linux binary needs libxml2.so.2, which ubuntu-26.04 no longer supplies.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
@@ -63,21 +86,43 @@ jobs:
 
   periphery:
     name: Dead Code Analysis
-    runs-on: macos-latest
+    runs-on: [self-hosted, macOS, ARM64]
     steps:
       - uses: actions/checkout@v7
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: ${{ env.ANALYSIS_XCODE_VERSION }}
+      - name: Use selected Xcode for this job
+        # The runner's inherited DEVELOPER_DIR takes precedence over xcode-select.
+        run: echo "DEVELOPER_DIR=$MD_APPLE_SDK_ROOT/Contents/Developer" >> "$GITHUB_ENV"
       - name: Install Periphery
         run: brew install periphery
       - name: Periphery
+        env:
+          # Authenticate package fetches across the shared runner fleet.
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: url.https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/.insteadOf
+          GIT_CONFIG_VALUE_0: https://github.com/
         run: Scripts/run-periphery.sh --strict
 
   documentation:
     name: Documentation
-    runs-on: macos-latest
+    runs-on: [self-hosted, macOS, ARM64]
     steps:
       - uses: actions/checkout@v7
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: ${{ env.ANALYSIS_XCODE_VERSION }}
+      - name: Use selected Xcode for this job
+        # The runner's inherited DEVELOPER_DIR takes precedence over xcode-select.
+        run: echo "DEVELOPER_DIR=$MD_APPLE_SDK_ROOT/Contents/Developer" >> "$GITHUB_ENV"
       - name: Build DocC Documentation
-        run: Scripts/build-documentation.sh
+        env:
+          # Authenticate package fetches across the shared runner fleet.
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: url.https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/.insteadOf
+          GIT_CONFIG_VALUE_0: https://github.com/
+        run: python3 Scripts/build-documentation.py
       - name: Clean generated artifacts
         if: always()
         run: bash Scripts/cleanup-generated-artifacts.sh

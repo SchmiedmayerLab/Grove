@@ -63,8 +63,8 @@ Grove introduces a module-based approach to building digital health applications
       <img src="Sources/GroveDevicesUI/GroveDevicesUI.docc/Resources/PairedDevices~dark.png#gh-dark-mode-only" alt="The paired devices list of the Bluetooth device modules" width="90%"/>
     </td>
     <td align="center" width="25%">
-      <img src="Sources/GroveQuestionnaire/GroveQuestionnaire.docc/Resources/Overview.png#gh-light-mode-only" alt="A questionnaire page with a choice, a multiple choice, a slider and a time question on cards" width="90%"/>
-      <img src="Sources/GroveQuestionnaire/GroveQuestionnaire.docc/Resources/Overview~dark.png#gh-dark-mode-only" alt="A questionnaire page with a choice, a multiple choice, a slider and a time question on cards" width="90%"/>
+      <img src="Sources/GroveQuestionnaireUI/GroveQuestionnaireUI.docc/Resources/Overview.png#gh-light-mode-only" alt="A questionnaire page with a choice, a multiple choice, a slider and a time question on cards" width="90%"/>
+      <img src="Sources/GroveQuestionnaireUI/GroveQuestionnaireUI.docc/Resources/Overview~dark.png#gh-dark-mode-only" alt="A questionnaire page with a choice, a multiple choice, a slider and a time question on cards" width="90%"/>
     </td>
     <td align="center" width="25%">
       <img src="Sources/GroveChat/GroveChat.docc/Resources/Conversation.png#gh-light-mode-only" alt="A conversation with an attached chart and a picture the assistant generated" width="90%"/>
@@ -154,6 +154,10 @@ Then add the products you use to the target that needs them:
 
 Use an Xcode or Swift toolchain that supports Swift Package tools version 6.2.
 If Xcode cannot resolve the package, confirm that the package URL and selected version are correct, then use **File > Packages > Resolve Package Versions**.
+
+> [!NOTE]
+> For iOS 15, macOS 12 and watchOS 8, use an exact `-apple15` compatibility tag with default traits disabled.
+> See [Apple 15 releases](Scripts/APPLE15_RELEASES.md) for version selection.
 
 
 ### The Grove Building Blocks
