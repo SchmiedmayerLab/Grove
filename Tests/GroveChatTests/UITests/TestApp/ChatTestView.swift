@@ -29,9 +29,11 @@ struct ChatTestView: View {
         ProcessInfo.processInfo.arguments.contains("--drawOnLaunch")
     }
 
-    /// Whether this launch writes on in the composer while a message goes, the way someone who has not stopped typing does.
-    private static var typesWhileSending: Bool {
-        ProcessInfo.processInfo.arguments.contains("--typeWhileSending")
+    /// Whether this launch taps a button as soon as its mark is typed: `!` sends the message, `?` takes a queued one back.
+    ///
+    /// XCTest waits for the app before it taps, so a test can type what comes before and after a tap, but not tap in between.
+    private static var tapsWhileTyping: Bool {
+        ProcessInfo.processInfo.arguments.contains("--tapWhileTyping")
     }
 
     /// Whether this launch enters a word the way an input method does: composed first, then confirmed. No test can type like that.
@@ -44,24 +46,12 @@ struct ChatTestView: View {
     @State private var isGenerating = false
     @State private var lastError: (any Error)?
     @State private var generationTask: Task<Void, Never>?
+    @State private var hasTappedWhileTyping = false
 
-
-    /// The conversation as the composer sends to it. A test cannot type and tap at once, so the typing happens in here.
-    private var sendingChat: Binding<Chat> {
-        guard Self.typesWhileSending else {
-            return $chat
-        }
-        return Binding {
-            chat
-        } set: { newValue in
-            chat = newValue
-            UIApplication.shared.sendAction(#selector(UITextView.typeOn), to: nil, from: nil, for: nil)
-        }
-    }
 
     var body: some View {
         ChatView(
-            sendingChat,
+            $chat,
             exportFormat: .pdf,
             messagePendingAnimation: .automatic
         )
@@ -96,6 +86,11 @@ struct ChatTestView: View {
                     }
                 }
             }
+            .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidChangeNotification)) { notification in
+                if Self.tapsWhileTyping, let textView = notification.object as? UITextView {
+                    tapIfMarked(textView)
+                }
+            }
             .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification)) { notification in
                 if Self.composesOnFocus, let textView = notification.object as? UITextView {
                     textView.composeAndConfirm()
@@ -114,6 +109,17 @@ struct ChatTestView: View {
                 }
                 respond(to: message)
             }
+    }
+
+    private func tapIfMarked(_ textView: UITextView) {
+        let buttons: [Character: String] = ["!": "Send Message", "?": "Edit Queued Message"]
+        guard !hasTappedWhileTyping, let button = textView.text.last.flatMap({ buttons[$0] }) else {
+            return
+        }
+        hasTappedWhileTyping = true
+        // A busy app: the rest of the typing has to wait, and arrives before SwiftUI has updated the field.
+        Thread.sleep(forTimeInterval: 0.5)
+        textView.window?.accessibilityElement(labelEndingWith: button)?.accessibilityActivate()
     }
 
     /// Answers a message, reporting the generation state and any failure the way a real chat would.
@@ -321,11 +327,6 @@ private enum ChatTestError: LocalizedError {
 
 
 extension UITextView {
-    @objc
-    fileprivate func typeOn() {
-        insertText("And one more thing")
-    }
-
     fileprivate func composeAndConfirm() {
         Task {
             try await Task.sleep(for: .milliseconds(500))
@@ -333,5 +334,17 @@ extension UITextView {
             try await Task.sleep(for: .milliseconds(500))
             unmarkText()
         }
+    }
+}
+
+
+extension NSObject {
+    /// Looks for an element of the app itself. The suffix also finds a button that is combined with the text next to it.
+    fileprivate func accessibilityElement(labelEndingWith suffix: String) -> NSObject? {
+        if accessibilityLabel?.hasSuffix(suffix) == true {
+            return self
+        }
+        let children = (accessibilityElements as? [NSObject] ?? []) + ((self as? UIView)?.subviews ?? [])
+        return children.lazy.compactMap { $0.accessibilityElement(labelEndingWith: suffix) }.first
     }
 }
