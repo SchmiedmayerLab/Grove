@@ -110,6 +110,10 @@ The generated linkIds are still checked for uniqueness; only questions declared 
 | ``DynamicChoiceQuestion`` | `String` | `choice` |
 | ``DynamicMultiChoiceQuestion`` | `Set<String>` | `choice` with `repeats` |
 
+A date answer's `DateComponents` are Gregorian, like FHIR's, whichever calendar the participant reads dates in.
+Build an initial value or a bound with a Gregorian calendar, not `Calendar.current`, or start the question at
+an instant with ``DateQuestion/initialValue(_:in:)``.
+
 Each kind adds the modifiers that only make sense for it — `length(_:)`, `matching(_:)`
 and `keyboard(_:)` on text; `range(_:)`, `slider(step:)` and `unitOptions(_:)` on numbers;
 `dropDown()`, `autocomplete()`, `horizontal()` and `allowsOther(_:)` on choices. See

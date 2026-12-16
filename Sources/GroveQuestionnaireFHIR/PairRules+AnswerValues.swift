@@ -8,6 +8,7 @@
 
 import CoreFoundation
 import Foundation
+import ModelsR4
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
@@ -118,6 +119,12 @@ extension PairRules {
         if let left = decimal(left), let right = decimal(right) {
             return left <= right
         }
+        if let left = instant(ofDateTime: left), let right = instant(ofDateTime: right) {
+            return left <= right
+        }
+        if let left = time(left), let right = time(right) {
+            return left <= right
+        }
         if let left = left as? String, let right = right as? String {
             return left <= right
         }
@@ -128,6 +135,28 @@ extension PairRules {
             return left.value <= right.value
         }
         return nil
+    }
+
+    /// The instant a FHIR `dateTime` with a time names through its offset; `nil` for any other value.
+    ///
+    /// Two such values in different offsets order by instant, not by their text: `10:30:00+01:00` precedes `10:00:00Z`.
+    static func instant(ofDateTime value: Any) -> Date? {
+        guard let string = value as? String, string.contains("T"),
+              let dateTime = try? ModelsR4.DateTime(string),
+              dateTime.time != nil, dateTime.timeZone != nil else {
+            return nil
+        }
+        return try? dateTime.asNSDate()
+    }
+
+    /// The FHIR `time` a value spells; `nil` for any other value.
+    ///
+    /// Two times compare by value, however their seconds are spelled: `11:30:00` equals `11:30:00.0`.
+    static func time(_ value: Any) -> FHIRTime? {
+        guard let string = value as? String else {
+            return nil
+        }
+        return try? FHIRTime(string)
     }
 
     static func compare(_ left: Any, _ right: Any) -> ComparisonResult? {
@@ -177,7 +206,12 @@ extension PairRules {
             return Decimal(string: number.stringValue, locale: Locale(identifier: "en_US_POSIX"))
         }
         if let string = value as? String {
-            return Decimal(string: string, locale: Locale(identifier: "en_US_POSIX"))
+            // Only a whole number: `Decimal(string:)` reads a prefix, which made the date "2026-12-03" the decimal 2026.
+            let scanner = Scanner(string: string)
+            guard let decimal = scanner.scanDecimal(), scanner.isAtEnd else {
+                return nil
+            }
+            return decimal
         }
         return nil
     }

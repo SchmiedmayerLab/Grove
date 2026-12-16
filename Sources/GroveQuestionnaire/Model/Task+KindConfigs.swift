@@ -65,15 +65,16 @@ extension Questionnaire.Task.Kind {
         }
         /// The date picker's style
         public let style: Style
-        /// The minimum allowed response value.
+        /// The minimum allowed response value, in the Gregorian calendar.
         public let minValue: DateComponents?
-        /// The maximum allowed response value.
+        /// The maximum allowed response value, in the Gregorian calendar.
         public let maxValue: DateComponents?
 
+        /// Bounds that name another `calendar` are restated in the Gregorian calendar; all others are taken as Gregorian.
         public init(style: Style, minValue: DateComponents? = nil, maxValue: DateComponents? = nil) {
             self.style = style
-            self.minValue = minValue
-            self.maxValue = maxValue
+            self.minValue = minValue?.restatedForDateAnswer()
+            self.maxValue = maxValue?.restatedForDateAnswer()
         }
     }
 

@@ -123,12 +123,12 @@ class AffectedManifestTests(unittest.TestCase):
 
     def test_trait_order_is_not_a_manifest_change(self):
         base = package_dump([target("GroveChat")], traits=[
-            {"name": "default", "enabledTraits": ["Textual", "MLX", "ResearchKit"]},
+            {"name": "default", "enabledTraits": ["Textual", "MLX", "DSTU2"]},
             {"name": "MLX", "enabledTraits": []},
         ])
         head = package_dump([target("GroveChat")], traits=[
             {"name": "MLX", "enabledTraits": []},
-            {"name": "default", "enabledTraits": ["ResearchKit", "Textual", "MLX"]},
+            {"name": "default", "enabledTraits": ["DSTU2", "Textual", "MLX"]},
         ])
 
         self.assertEqual(MODULE.affected_by_manifest(base, head, MODULE.PKGS), set())
@@ -288,7 +288,7 @@ class InfrastructureSelectionTests(unittest.TestCase):
             for name, info in MODULE.PKGS.items() if name in smoke
         }
         self.assertEqual(len(shapes), len(smoke))
-        self.assertLess(len(smoke), len(MODULE.PKGS) // 2)
+        self.assertLess(len(smoke) * 2, len(MODULE.PKGS))
 
     def test_shared_local_action_runs_the_smoke_set(self):
         result = run_selector(".github/actions/setup/action.yml")

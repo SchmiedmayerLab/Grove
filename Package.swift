@@ -50,12 +50,11 @@ let defaultSwiftSettings: [SwiftSetting] = [
 
 let textualTrait = "Textual"
 let mlxTrait = "MLX"
-let researchKitTrait = "ResearchKit"
 let dstu2Trait = "DSTU2"
-// MLX, ResearchKit and DSTU2 stay opt-in: they pull in large dependencies a consumer may not want in its graph.
+// MLX and DSTU2 stay opt-in: they pull in large dependencies a consumer may not want in its graph.
 // Swift keeps every linked module's types in the binary, used or not, so linking FHIRModels' ModelsDSTU2 alone
 // costs an app about 11 MB of machine code.
-let optionalPackageTraits = [mlxTrait, researchKitTrait, dstu2Trait]
+let optionalPackageTraits = [mlxTrait, dstu2Trait]
 
 /// The condition of a dependency on FHIRModels' ModelsDSTU2: only with the DSTU2 trait, and on the same platforms as
 /// ``fhirModelsCondition``.
@@ -178,11 +177,10 @@ var dependencies: [Package.Dependency] = [
     .package(url: "https://github.com/ml-explore/mlx-swift-examples.git", from: "2.29.1"),
     .package(url: "https://github.com/huggingface/swift-transformers.git", from: "1.0.0"),
     .package(url: "https://github.com/pointfreeco/swift-snapshot-testing.git", from: "1.19.2"),
-    .package(url: "https://github.com/SchmiedmayerLab/ResearchKit.git", "3.1.4"..<"3.2.0"),
     .package(url: "https://github.com/swiftlang/swift-syntax.git", "603.0.0"..<"605.0.0"),
     .package(url: "https://github.com/dfed/swift-testing-expectation.git", .upToNextMinor(from: "0.1.4")),
     .package(url: "https://github.com/techprimate/TPPDF.git", from: "2.6.1"),
-    .package(url: "https://github.com/SchmiedmayerLab/zstd.git", exact: "1.5.8-beta.1")
+    .package(url: "https://github.com/meta/zstd.git", from: "1.6.0")
 ]
 
 #if canImport(Darwin)
@@ -208,8 +206,6 @@ var products: [Product] = [
     .library(name: "FHIRModelsExtensions", targets: ["FHIRModelsExtensions"]),
     .library(name: "FHIRPathParser", targets: ["FHIRPathParser"]),
     .library(name: "FHIRQuestionnaires", targets: ["FHIRQuestionnaires"]),
-    // MARK: ResearchKitOnFHIR
-    .library(name: "ResearchKitOnFHIR", targets: ["ResearchKitOnFHIR"]),
     // MARK: Grove
     .library(name: "Grove", targets: ["Grove"]),
     .library(name: "GroveTesting", targets: ["GroveTesting"]),
@@ -278,7 +274,6 @@ var products: [Product] = [
     .library(name: "GroveQuestionnaireCatalog", targets: ["GroveQuestionnaireCatalog"]),
     .library(name: "GroveQuestionnaireFHIR", targets: ["GroveQuestionnaireFHIR"]),
     .library(name: "GroveQuestionnaireExtraction", targets: ["GroveQuestionnaireExtraction"]),
-    .library(name: "GroveQuestionnaireLegacy", targets: ["GroveQuestionnaireLegacy"]),
     .library(name: "XCTGroveQuestionnaire", targets: ["XCTGroveQuestionnaire"]),
     // MARK: GroveScheduler
     .library(name: "GroveScheduler", targets: ["GroveScheduler"]),
@@ -397,31 +392,6 @@ var targets: [Target] = [
         resources: [
             .process("Resources")
         ],
-        swiftSettings: defaultSwiftSettings,
-        plugins: [] + defaultPlugins
-    ),
-    // MARK: ResearchKitOnFHIR
-    .target(
-        name: "ResearchKitOnFHIR",
-        dependencies: [
-            .product(name: "ResearchKit", package: "ResearchKit", condition: .when(platforms: [.iOS], traits: [researchKitTrait])),
-            .product(name: "ResearchKitSwiftUI", package: "ResearchKit", condition: .when(platforms: [.iOS], traits: [researchKitTrait])),
-            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition),
-            .target(name: "FHIRModelsExtensions"),
-            .target(name: "FHIRPathParser")
-        ],
-        exclude: targetExcludes("ResearchKitOnFHIR"),
-        swiftSettings: defaultSwiftSettings,
-        plugins: [] + defaultPlugins
-    ),
-    .testTarget(
-        name: "ResearchKitOnFHIRTests",
-        dependencies: [
-            .target(name: "ResearchKitOnFHIR", condition: .when(traits: [researchKitTrait])),
-            .target(name: "FHIRPathParser"),
-            .target(name: "FHIRQuestionnaires")
-        ],
-        exclude: testTargetExcludes("ResearchKitOnFHIRTests", additional: ["UITests"]),
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins
     ),
@@ -1421,7 +1391,6 @@ var targets: [Target] = [
         dependencies: [
             .target(name: "GroveQuestionnaire"),
             .target(name: "GroveQuestionnaireMacrosImpl"),
-            .target(name: "GroveQuestionnaireLegacy", condition: .when(platforms: [.iOS], traits: [researchKitTrait])),
             .target(name: "GroveViews", condition: applePlatformsOnly),
             .product(name: "MarkdownUI", package: "swift-markdown-ui", condition: applePlatformsOnly),
             .product(name: "Numerics", package: "swift-numerics")
@@ -1454,17 +1423,6 @@ var targets: [Target] = [
             .target(name: "GroveFoundation")
         ],
         exclude: targetExcludes("GroveQuestionnaireFHIR"),
-        swiftSettings: defaultSwiftSettings,
-        plugins: [] + defaultPlugins
-    ),
-    .target(
-        name: "GroveQuestionnaireLegacy",
-        dependencies: [
-            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition),
-            .product(name: "ResearchKit", package: "ResearchKit", condition: .when(platforms: [.iOS], traits: [researchKitTrait])),
-            .product(name: "ResearchKitSwiftUI", package: "ResearchKit", condition: .when(platforms: [.iOS], traits: [researchKitTrait])),
-            .target(name: "ResearchKitOnFHIR", condition: .when(platforms: [.iOS], traits: [researchKitTrait]))
-        ],
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins
     ),
@@ -2074,10 +2032,6 @@ let package = Package(
         .trait(
             name: dstu2Trait,
             description: "Enable GroveFHIR and the DSTU2 API of FHIRModelsExtensions, which depend on FHIRModels' ModelsDSTU2."
-        ),
-        .trait(
-            name: researchKitTrait,
-            description: "Enable legacy questionnaire targets that depend on ResearchKit."
         )
     ],
     dependencies: dependencies,
