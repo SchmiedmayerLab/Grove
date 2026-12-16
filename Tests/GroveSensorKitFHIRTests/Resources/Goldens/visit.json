@@ -1,0 +1,493 @@
+{
+  "entry" : [
+    {
+      "extension" : [
+        {
+          "url" : "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+          "valueIdentifier" : {
+            "system" : "https://grovealliance.org/fhir/testing/identifiers/pseudonym/source-output/test/1",
+            "type" : {
+              "coding" : [
+                {
+                  "code" : "source-output",
+                  "system" : "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                }
+              ]
+            },
+            "value" : "v0:test:1:QXwZL7pnSU3zmDp7ieJizILOSk8wjqI9mFScKMxsl9I"
+          }
+        }
+      ],
+      "fullUrl" : "urn:uuid:b3caee1a-255a-57ee-9314-745798cb300d",
+      "resource" : {
+        "code" : {
+          "coding" : [
+            {
+              "code" : "visit-summary",
+              "display" : "Visit summary",
+              "system" : "https://grovealliance.org/fhir/sensorkit/CodeSystem/sensorkit-concept"
+            }
+          ]
+        },
+        "component" : [
+          {
+            "code" : {
+              "coding" : [
+                {
+                  "code" : "visit-location-category",
+                  "display" : "Visit location category",
+                  "system" : "https://grovealliance.org/fhir/sensorkit/CodeSystem/sensorkit-concept"
+                }
+              ]
+            },
+            "valueCodeableConcept" : {
+              "coding" : [
+                {
+                  "code" : "work",
+                  "display" : "Work",
+                  "system" : "https://grovealliance.org/fhir/sensorkit/CodeSystem/sensorkit-value"
+                }
+              ]
+            }
+          },
+          {
+            "code" : {
+              "coding" : [
+                {
+                  "code" : "distance-from-home",
+                  "display" : "Distance from home",
+                  "system" : "https://grovealliance.org/fhir/sensorkit/CodeSystem/sensorkit-concept"
+                }
+              ]
+            },
+            "valueQuantity" : {
+              "code" : "m",
+              "system" : "http://unitsofmeasure.org",
+              "unit" : "m",
+              "value" : 1250
+            }
+          },
+          {
+            "code" : {
+              "coding" : [
+                {
+                  "code" : "arrival-window",
+                  "display" : "Arrival window",
+                  "system" : "https://grovealliance.org/fhir/sensorkit/CodeSystem/sensorkit-concept"
+                }
+              ]
+            },
+            "valuePeriod" : {
+              "end" : "2026-08-17T16:31:00-07:00",
+              "start" : "2026-08-17T16:30:00-07:00"
+            }
+          },
+          {
+            "code" : {
+              "coding" : [
+                {
+                  "code" : "departure-window",
+                  "display" : "Departure window",
+                  "system" : "https://grovealliance.org/fhir/sensorkit/CodeSystem/sensorkit-concept"
+                }
+              ]
+            },
+            "valuePeriod" : {
+              "end" : "2026-08-17T17:31:00-07:00",
+              "start" : "2026-08-17T17:30:00-07:00"
+            }
+          }
+        ],
+        "device" : {
+          "reference" : "urn:uuid:bf186d2e-0a9e-5788-8649-5ba96307285e"
+        },
+        "effectivePeriod" : {
+          "end" : "2026-08-17T17:31:00-07:00",
+          "start" : "2026-08-17T16:30:00-07:00"
+        },
+        "extension" : [
+          {
+            "url" : "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-source-type",
+            "valueCode" : "visits"
+          }
+        ],
+        "focus" : [
+          {
+            "identifier" : {
+              "system" : "https://grovealliance.org/fhir/testing/identifiers/sensorkit-location",
+              "value" : "6f2692c2-7a8e-45db-8f2f-3300157fc0b4"
+            },
+            "type" : "Location"
+          }
+        ],
+        "identifier" : [
+          {
+            "system" : "https://grovealliance.org/fhir/testing/identifiers/pseudonym/source-record/test/1",
+            "type" : {
+              "coding" : [
+                {
+                  "code" : "source-record",
+                  "system" : "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                }
+              ]
+            },
+            "value" : "v0:test:1:b9fEMvTdG-_PDWjRAQPg17zb7_aw3qiHPUyLLS5l9KQ"
+          },
+          {
+            "system" : "https://grovealliance.org/fhir/testing/identifiers/pseudonym/source-output/test/1",
+            "type" : {
+              "coding" : [
+                {
+                  "code" : "source-output",
+                  "system" : "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                }
+              ]
+            },
+            "value" : "v0:test:1:QXwZL7pnSU3zmDp7ieJizILOSk8wjqI9mFScKMxsl9I"
+          }
+        ],
+        "meta" : {
+          "profile" : [
+            "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-visit-observation"
+          ]
+        },
+        "resourceType" : "Observation",
+        "status" : "final",
+        "subject" : {
+          "identifier" : {
+            "system" : "https://grovealliance.org/fhir/testing/identifiers/participant",
+            "value" : "example"
+          },
+          "type" : "Patient"
+        }
+      }
+    },
+    {
+      "extension" : [
+        {
+          "url" : "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+          "valueIdentifier" : {
+            "system" : "https://grovealliance.org/fhir/testing/identifiers/pseudonym/device-snapshot/test/1",
+            "type" : {
+              "coding" : [
+                {
+                  "code" : "device-snapshot",
+                  "system" : "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                }
+              ]
+            },
+            "value" : "v0:test:1:1XImyrgMM6lkCQYDhx238GGbAqRDJr2okXjNqCcgIJs"
+          }
+        }
+      ],
+      "fullUrl" : "urn:uuid:bf186d2e-0a9e-5788-8649-5ba96307285e",
+      "resource" : {
+        "deviceName" : [
+          {
+            "name" : "Example Watch",
+            "type" : "user-friendly-name"
+          },
+          {
+            "name" : "Apple Watch",
+            "type" : "model-name"
+          }
+        ],
+        "identifier" : [
+          {
+            "system" : "https://grovealliance.org/fhir/testing/identifiers/pseudonym/device-snapshot/test/1",
+            "type" : {
+              "coding" : [
+                {
+                  "code" : "device-snapshot",
+                  "system" : "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                }
+              ]
+            },
+            "value" : "v0:test:1:1XImyrgMM6lkCQYDhx238GGbAqRDJr2okXjNqCcgIJs"
+          }
+        ],
+        "meta" : {
+          "profile" : [
+            "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-recording-device"
+          ]
+        },
+        "modelNumber" : "Watch7,1",
+        "resourceType" : "Device",
+        "status" : "active",
+        "version" : [
+          {
+            "type" : {
+              "coding" : [
+                {
+                  "code" : "os-name",
+                  "display" : "Operating system name",
+                  "system" : "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type"
+                }
+              ]
+            },
+            "value" : "watchOS"
+          },
+          {
+            "type" : {
+              "coding" : [
+                {
+                  "code" : "os-version",
+                  "display" : "Operating system version",
+                  "system" : "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type"
+                }
+              ]
+            },
+            "value" : "11.2"
+          }
+        ]
+      }
+    },
+    {
+      "extension" : [
+        {
+          "url" : "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+          "valueIdentifier" : {
+            "system" : "https://grovealliance.org/fhir/testing/identifiers/pseudonym/device-snapshot/test/1",
+            "type" : {
+              "coding" : [
+                {
+                  "code" : "device-snapshot",
+                  "system" : "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                }
+              ]
+            },
+            "value" : "v0:test:1:P3UG-hExEm0ViHZOxslAO9SgZ30KCh_dYI8AjLkHeKI"
+          }
+        }
+      ],
+      "fullUrl" : "urn:uuid:b1e39138-0872-51f7-966f-5c2e6b376b42",
+      "resource" : {
+        "deviceName" : [
+          {
+            "name" : "Test Host",
+            "type" : "user-friendly-name"
+          }
+        ],
+        "identifier" : [
+          {
+            "system" : "https://grovealliance.org/fhir/testing/identifiers/pseudonym/device-snapshot/test/1",
+            "type" : {
+              "coding" : [
+                {
+                  "code" : "device-snapshot",
+                  "system" : "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                }
+              ]
+            },
+            "value" : "v0:test:1:P3UG-hExEm0ViHZOxslAO9SgZ30KCh_dYI8AjLkHeKI"
+          }
+        ],
+        "manufacturer" : "Example Device Company",
+        "meta" : {
+          "profile" : [
+            "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device"
+          ]
+        },
+        "modelNumber" : "Phone One",
+        "resourceType" : "Device",
+        "status" : "active",
+        "version" : [
+          {
+            "type" : {
+              "coding" : [
+                {
+                  "code" : "os-version",
+                  "display" : "Operating system version",
+                  "system" : "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type"
+                }
+              ]
+            },
+            "value" : "20.1"
+          }
+        ]
+      }
+    },
+    {
+      "extension" : [
+        {
+          "url" : "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+          "valueIdentifier" : {
+            "system" : "https://grovealliance.org/fhir/testing/identifiers/pseudonym/device-snapshot/test/1",
+            "type" : {
+              "coding" : [
+                {
+                  "code" : "device-snapshot",
+                  "system" : "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                }
+              ]
+            },
+            "value" : "v0:test:1:m7pSlPHgav8OZ6jftwK72KNrRqg1LRvTiv-MhkqYe94"
+          }
+        }
+      ],
+      "fullUrl" : "urn:uuid:384d9f42-4ef7-5dc4-b9f2-278d76f9b39d",
+      "resource" : {
+        "deviceName" : [
+          {
+            "name" : "Sensor Conformance",
+            "type" : "user-friendly-name"
+          }
+        ],
+        "identifier" : [
+          {
+            "system" : "https://grovealliance.org/fhir/testing/identifiers/pseudonym/device-snapshot/test/1",
+            "type" : {
+              "coding" : [
+                {
+                  "code" : "device-snapshot",
+                  "system" : "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                }
+              ]
+            },
+            "value" : "v0:test:1:m7pSlPHgav8OZ6jftwK72KNrRqg1LRvTiv-MhkqYe94"
+          },
+          {
+            "system" : "https://grovealliance.org/fhir/healthkit/NamingSystem/apple-bundle-id",
+            "type" : {
+              "coding" : [
+                {
+                  "code" : "apple-bundle-id",
+                  "system" : "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-identifier-type"
+                }
+              ]
+            },
+            "value" : "org.grovealliance.sensor-conformance"
+          }
+        ],
+        "meta" : {
+          "profile" : [
+            "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-application-device"
+          ]
+        },
+        "parent" : {
+          "reference" : "urn:uuid:b1e39138-0872-51f7-966f-5c2e6b376b42"
+        },
+        "resourceType" : "Device",
+        "status" : "active",
+        "version" : [
+          {
+            "type" : {
+              "coding" : [
+                {
+                  "code" : "531975",
+                  "display" : "MDC_ID_PROD_SPEC_SW",
+                  "system" : "urn:iso:std:iso:11073:10101"
+                }
+              ]
+            },
+            "value" : "0.5.0"
+          }
+        ]
+      }
+    },
+    {
+      "extension" : [
+        {
+          "url" : "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+          "valueIdentifier" : {
+            "system" : "https://grovealliance.org/fhir/testing/identifiers/pseudonym/record-version/test/1",
+            "type" : {
+              "coding" : [
+                {
+                  "code" : "record-version",
+                  "system" : "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                }
+              ]
+            },
+            "value" : "v0:test:1:yoloiog_KSPuMcHQOLpSKUa3SQhFxI4ZZ1ADQTod_6Y"
+          }
+        }
+      ],
+      "fullUrl" : "urn:uuid:a00e5186-314d-5765-9b35-0ca373e9e468",
+      "resource" : {
+        "activity" : {
+          "coding" : [
+            {
+              "code" : "transform",
+              "display" : "Transform/Translate Record Lifecycle Event",
+              "system" : "http://terminology.hl7.org/CodeSystem/iso-21089-lifecycle"
+            }
+          ]
+        },
+        "agent" : [
+          {
+            "type" : {
+              "coding" : [
+                {
+                  "code" : "assembler",
+                  "display" : "Assembler",
+                  "system" : "http://terminology.hl7.org/CodeSystem/provenance-participant-type"
+                }
+              ]
+            },
+            "who" : {
+              "reference" : "urn:uuid:384d9f42-4ef7-5dc4-b9f2-278d76f9b39d"
+            }
+          }
+        ],
+        "entity" : [
+          {
+            "role" : "source",
+            "what" : {
+              "identifier" : {
+                "system" : "https://grovealliance.org/fhir/testing/identifiers/pseudonym/source-record/test/1",
+                "type" : {
+                  "coding" : [
+                    {
+                      "code" : "source-record",
+                      "system" : "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                    }
+                  ]
+                },
+                "value" : "v0:test:1:b9fEMvTdG-_PDWjRAQPg17zb7_aw3qiHPUyLLS5l9KQ"
+              }
+            }
+          }
+        ],
+        "extension" : [
+          {
+            "url" : "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-record-version",
+            "valueIdentifier" : {
+              "system" : "https://grovealliance.org/fhir/testing/identifiers/pseudonym/record-version/test/1",
+              "type" : {
+                "coding" : [
+                  {
+                    "code" : "record-version",
+                    "system" : "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value" : "v0:test:1:yoloiog_KSPuMcHQOLpSKUa3SQhFxI4ZZ1ADQTod_6Y"
+            }
+          }
+        ],
+        "meta" : {
+          "profile" : [
+            "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-conversion-provenance"
+          ]
+        },
+        "occurredDateTime" : "2026-08-17T23:31:00Z",
+        "recorded" : "2026-08-17T23:31:00Z",
+        "resourceType" : "Provenance",
+        "target" : [
+          {
+            "reference" : "urn:uuid:b3caee1a-255a-57ee-9314-745798cb300d"
+          }
+        ]
+      }
+    }
+  ],
+  "meta" : {
+    "profile" : [
+      "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-exchange-bundle"
+    ]
+  },
+  "resourceType" : "Bundle",
+  "timestamp" : "2026-08-17T23:31:00Z",
+  "type" : "collection"
+}

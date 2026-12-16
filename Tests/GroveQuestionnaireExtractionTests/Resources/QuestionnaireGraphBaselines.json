@@ -1,0 +1,2986 @@
+{
+  "fractional": {
+    "entry": [
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-context-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "context-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:0Bqdjt59Tx6RlSNPK625TzKjLgrZiw6OHtnobZsfskk"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92",
+        "resource": {
+          "id": "GroveQuestionnairePatientExample",
+          "identifier": [
+            {
+              "system": "https://example.org/research/participant-id",
+              "value": "participant-001"
+            },
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-context-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "context-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:0Bqdjt59Tx6RlSNPK625TzKjLgrZiw6OHtnobZsfskk"
+            }
+          ],
+          "resourceType": "Patient"
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-context-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "context-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:fE9dYA07a6yqebbrEAnnljfpr727wsDXFFvPxDPLuPI"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:bb260a25-2384-5fda-8371-2ec5f32c64ea",
+        "resource": {
+          "author": {
+            "reference": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92"
+          },
+          "authored": "2026-08-28T08:32:00-07:00",
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/questionnaireresponse-completionMode",
+              "valueCodeableConcept": {
+                "coding": [
+                  {
+                    "code": "ELECTRONIC",
+                    "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationMode"
+                  }
+                ]
+              }
+            },
+            {
+              "extension": [
+                {
+                  "url": "applicationIdentifier",
+                  "valueIdentifier": {
+                    "system": "https://study.example.org/fhir/NamingSystem/application",
+                    "value": "org.grovealliance.example.client"
+                  }
+                },
+                {
+                  "url": "applicationName",
+                  "valueString": "Grove Questionnaire Client"
+                },
+                {
+                  "url": "applicationVersion",
+                  "valueString": "1.4.0"
+                },
+                {
+                  "url": "applicationBuild",
+                  "valueString": "1402"
+                },
+                {
+                  "url": "hostModel",
+                  "valueString": "iPhone17,1"
+                },
+                {
+                  "url": "hostOperatingSystemName",
+                  "valueString": "iOS"
+                },
+                {
+                  "url": "hostOperatingSystemVersion",
+                  "valueString": "26.0"
+                },
+                {
+                  "url": "hostOperatingSystemBuild",
+                  "valueString": "23A341"
+                }
+              ],
+              "url": "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire-writer-context"
+            },
+            {
+              "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-context-snapshot",
+              "valueIdentifier": {
+                "system": "https://study.example.org/fhir/NamingSystem/grove-context-snapshot-v0/test-key/1",
+                "type": {
+                  "coding": [
+                    {
+                      "code": "context-snapshot",
+                      "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                    }
+                  ]
+                },
+                "value": "v0:test-key:1:fE9dYA07a6yqebbrEAnnljfpr727wsDXFFvPxDPLuPI"
+              }
+            }
+          ],
+          "id": "GroveHomeVitalsResponseExample",
+          "identifier": {
+            "system": "https://study.example.org/fhir/NamingSystem/questionnaire-response",
+            "value": "home-vitals-2026-08-28"
+          },
+          "item": [
+            {
+              "answer": [
+                {
+                  "valueQuantity": {
+                    "code": "kg",
+                    "system": "http://unitsofmeasure.org",
+                    "unit": "kg",
+                    "value": 72.5
+                  }
+                }
+              ],
+              "linkId": "body-weight"
+            },
+            {
+              "item": [
+                {
+                  "answer": [
+                    {
+                      "valueQuantity": {
+                        "code": "mm[Hg]",
+                        "system": "http://unitsofmeasure.org",
+                        "unit": "mm[Hg]",
+                        "value": 118
+                      }
+                    }
+                  ],
+                  "linkId": "systolic"
+                },
+                {
+                  "answer": [
+                    {
+                      "valueQuantity": {
+                        "code": "mm[Hg]",
+                        "system": "http://unitsofmeasure.org",
+                        "unit": "mm[Hg]",
+                        "value": 76
+                      }
+                    }
+                  ],
+                  "linkId": "diastolic"
+                }
+              ],
+              "linkId": "blood-pressure"
+            }
+          ],
+          "language": "en-US",
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire-response"
+            ]
+          },
+          "questionnaire": "https://grovealliance.org/fhir/questionnaire/Questionnaire/GroveHomeVitalsExample|0.8.0",
+          "resourceType": "QuestionnaireResponse",
+          "status": "completed",
+          "subject": {
+            "reference": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92"
+          }
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-device-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "device-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:NxJqueNQ5lpYv-LJQj39FEYN6mUYcXMXib0PFIzrjes"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:decd74e0-c88b-5176-b87e-51354ea95e59",
+        "resource": {
+          "identifier": [
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-device-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "device-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:NxJqueNQ5lpYv-LJQj39FEYN6mUYcXMXib0PFIzrjes"
+            }
+          ],
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device"
+            ]
+          },
+          "modelNumber": "iPhone17,1",
+          "resourceType": "Device",
+          "status": "active",
+          "version": [
+            {
+              "type": {
+                "coding": [
+                  {
+                    "code": "os-version",
+                    "display": "Operating system version",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type"
+                  }
+                ]
+              },
+              "value": "26.0"
+            },
+            {
+              "type": {
+                "coding": [
+                  {
+                    "code": "os-name",
+                    "display": "Operating system name",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type"
+                  }
+                ]
+              },
+              "value": "iOS"
+            },
+            {
+              "type": {
+                "coding": [
+                  {
+                    "code": "os-build",
+                    "display": "Operating system build",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type"
+                  }
+                ]
+              },
+              "value": "23A341"
+            }
+          ]
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-device-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "device-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:DSRDjlGUmg_I26hIJCbmlnnEpho5cYQ_hI1KOapqH9Q"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:f37fcd62-f302-53d8-bf14-1f2bad362c73",
+        "resource": {
+          "deviceName": [
+            {
+              "name": "Grove Questionnaire Client",
+              "type": "user-friendly-name"
+            }
+          ],
+          "identifier": [
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-device-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "device-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:DSRDjlGUmg_I26hIJCbmlnnEpho5cYQ_hI1KOapqH9Q"
+            },
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/application",
+              "value": "org.grovealliance.example.client"
+            }
+          ],
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-application-device"
+            ]
+          },
+          "parent": {
+            "reference": "urn:uuid:decd74e0-c88b-5176-b87e-51354ea95e59"
+          },
+          "resourceType": "Device",
+          "status": "active",
+          "version": [
+            {
+              "type": {
+                "coding": [
+                  {
+                    "code": "531975",
+                    "display": "MDC_ID_PROD_SPEC_SW",
+                    "system": "urn:iso:std:iso:11073:10101"
+                  }
+                ]
+              },
+              "value": "1.4.0"
+            },
+            {
+              "type": {
+                "coding": [
+                  {
+                    "code": "build",
+                    "display": "Build",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type"
+                  }
+                ]
+              },
+              "value": "1402"
+            }
+          ]
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-source-output-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "source-output",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:oY5ARo6F_wNj5wVdtFqORMdUwZ__B9kQ6GW1RSaEz10"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:6354cdfc-827e-5a50-841a-69586d67fe4c",
+        "resource": {
+          "category": [
+            {
+              "coding": [
+                {
+                  "code": "vital-signs",
+                  "display": "Vital Signs",
+                  "system": "http://terminology.hl7.org/CodeSystem/observation-category"
+                }
+              ]
+            }
+          ],
+          "code": {
+            "coding": [
+              {
+                "code": "29463-7",
+                "system": "http://loinc.org"
+              }
+            ]
+          },
+          "derivedFrom": [
+            {
+              "reference": "urn:uuid:bb260a25-2384-5fda-8371-2ec5f32c64ea"
+            }
+          ],
+          "effectiveDateTime": "2026-08-28T08:32:00-07:00",
+          "extension": [
+            {
+              "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-recording-method",
+              "valueCoding": {
+                "code": "manual-entry",
+                "display": "Manual entry",
+                "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-recording-method"
+              }
+            },
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/observation-gatewayDevice",
+              "valueReference": {
+                "reference": "urn:uuid:f37fcd62-f302-53d8-bf14-1f2bad362c73"
+              }
+            }
+          ],
+          "identifier": [
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-source-record-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "source-record",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:7_7dmqTFxPH01QGTycmp8nIPty7WwphH2X0ZaV-p3wk"
+            },
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-source-output-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "source-output",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:oY5ARo6F_wNj5wVdtFqORMdUwZ__B9kQ6GW1RSaEz10"
+            }
+          ],
+          "issued": "2026-08-28T08:32:00-07:00",
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-weight"
+            ]
+          },
+          "performer": [
+            {
+              "reference": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92"
+            }
+          ],
+          "resourceType": "Observation",
+          "status": "final",
+          "subject": {
+            "reference": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92"
+          },
+          "valueQuantity": {
+            "code": "kg",
+            "system": "http://unitsofmeasure.org",
+            "unit": "kg",
+            "value": 72.5
+          }
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-source-output-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "source-output",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:ljzpyfYa15oOpj_A37-cd-_8JXqQwwfomR9iT0gct6g"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:977b6928-c8f7-5df6-9c1f-0f06e6c2b23a",
+        "resource": {
+          "category": [
+            {
+              "coding": [
+                {
+                  "code": "vital-signs",
+                  "display": "Vital Signs",
+                  "system": "http://terminology.hl7.org/CodeSystem/observation-category"
+                }
+              ]
+            }
+          ],
+          "code": {
+            "coding": [
+              {
+                "code": "85354-9",
+                "system": "http://loinc.org"
+              }
+            ]
+          },
+          "component": [
+            {
+              "code": {
+                "coding": [
+                  {
+                    "code": "8480-6",
+                    "system": "http://loinc.org"
+                  }
+                ]
+              },
+              "valueQuantity": {
+                "code": "mm[Hg]",
+                "system": "http://unitsofmeasure.org",
+                "unit": "mmHg",
+                "value": 118
+              }
+            },
+            {
+              "code": {
+                "coding": [
+                  {
+                    "code": "8462-4",
+                    "system": "http://loinc.org"
+                  }
+                ]
+              },
+              "valueQuantity": {
+                "code": "mm[Hg]",
+                "system": "http://unitsofmeasure.org",
+                "unit": "mmHg",
+                "value": 76
+              }
+            }
+          ],
+          "derivedFrom": [
+            {
+              "reference": "urn:uuid:bb260a25-2384-5fda-8371-2ec5f32c64ea"
+            }
+          ],
+          "effectiveDateTime": "2026-08-28T08:32:00-07:00",
+          "extension": [
+            {
+              "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-recording-method",
+              "valueCoding": {
+                "code": "manual-entry",
+                "display": "Manual entry",
+                "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-recording-method"
+              }
+            },
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/observation-gatewayDevice",
+              "valueReference": {
+                "reference": "urn:uuid:f37fcd62-f302-53d8-bf14-1f2bad362c73"
+              }
+            }
+          ],
+          "identifier": [
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-source-record-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "source-record",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:7_7dmqTFxPH01QGTycmp8nIPty7WwphH2X0ZaV-p3wk"
+            },
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-source-output-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "source-output",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:ljzpyfYa15oOpj_A37-cd-_8JXqQwwfomR9iT0gct6g"
+            }
+          ],
+          "issued": "2026-08-28T08:32:00-07:00",
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure"
+            ]
+          },
+          "performer": [
+            {
+              "reference": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92"
+            }
+          ],
+          "resourceType": "Observation",
+          "status": "final",
+          "subject": {
+            "reference": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92"
+          }
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-record-version-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "record-version",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:fbv9bZYj--qvpFT_K9uaglll8eDtDwLB9270I30X15I"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:11a4ee6b-e637-5cd3-a2cc-58ee2629c7bb",
+        "resource": {
+          "activity": {
+            "coding": [
+              {
+                "code": "transform",
+                "display": "Transform/Translate Record Lifecycle Event",
+                "system": "http://terminology.hl7.org/CodeSystem/iso-21089-lifecycle"
+              }
+            ]
+          },
+          "agent": [
+            {
+              "type": {
+                "coding": [
+                  {
+                    "code": "assembler",
+                    "display": "Assembler",
+                    "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type"
+                  }
+                ]
+              },
+              "who": {
+                "reference": "urn:uuid:f37fcd62-f302-53d8-bf14-1f2bad362c73"
+              }
+            }
+          ],
+          "entity": [
+            {
+              "role": "source",
+              "what": {
+                "identifier": {
+                  "system": "https://study.example.org/fhir/NamingSystem/grove-source-record-v0/test-key/1",
+                  "type": {
+                    "coding": [
+                      {
+                        "code": "source-record",
+                        "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                      }
+                    ]
+                  },
+                  "value": "v0:test-key:1:7_7dmqTFxPH01QGTycmp8nIPty7WwphH2X0ZaV-p3wk"
+                }
+              }
+            }
+          ],
+          "extension": [
+            {
+              "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-record-version",
+              "valueIdentifier": {
+                "system": "https://study.example.org/fhir/NamingSystem/grove-record-version-v0/test-key/1",
+                "type": {
+                  "coding": [
+                    {
+                      "code": "record-version",
+                      "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                    }
+                  ]
+                },
+                "value": "v0:test-key:1:fbv9bZYj--qvpFT_K9uaglll8eDtDwLB9270I30X15I"
+              }
+            }
+          ],
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance"
+            ]
+          },
+          "occurredDateTime": "2026-08-28T08:32:05.123-07:00",
+          "recorded": "2026-08-28T15:32:05.123Z",
+          "resourceType": "Provenance",
+          "target": [
+            {
+              "reference": "urn:uuid:6354cdfc-827e-5a50-841a-69586d67fe4c"
+            },
+            {
+              "reference": "urn:uuid:977b6928-c8f7-5df6-9c1f-0f06e6c2b23a"
+            }
+          ]
+        }
+      }
+    ],
+    "meta": {
+      "profile": [
+        "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-exchange-bundle"
+      ]
+    },
+    "resourceType": "Bundle",
+    "timestamp": "2026-08-28T15:32:05.123Z",
+    "type": "collection"
+  },
+  "guide": {
+    "entry": [
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-context-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "context-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:0Bqdjt59Tx6RlSNPK625TzKjLgrZiw6OHtnobZsfskk"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92",
+        "resource": {
+          "id": "GroveQuestionnairePatientExample",
+          "identifier": [
+            {
+              "system": "https://example.org/research/participant-id",
+              "value": "participant-001"
+            },
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-context-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "context-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:0Bqdjt59Tx6RlSNPK625TzKjLgrZiw6OHtnobZsfskk"
+            }
+          ],
+          "resourceType": "Patient"
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-context-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "context-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:fE9dYA07a6yqebbrEAnnljfpr727wsDXFFvPxDPLuPI"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:bb260a25-2384-5fda-8371-2ec5f32c64ea",
+        "resource": {
+          "author": {
+            "reference": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92"
+          },
+          "authored": "2026-08-28T08:32:00-07:00",
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/questionnaireresponse-completionMode",
+              "valueCodeableConcept": {
+                "coding": [
+                  {
+                    "code": "ELECTRONIC",
+                    "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationMode"
+                  }
+                ]
+              }
+            },
+            {
+              "extension": [
+                {
+                  "url": "applicationIdentifier",
+                  "valueIdentifier": {
+                    "system": "https://study.example.org/fhir/NamingSystem/application",
+                    "value": "org.grovealliance.example.client"
+                  }
+                },
+                {
+                  "url": "applicationName",
+                  "valueString": "Grove Questionnaire Client"
+                },
+                {
+                  "url": "applicationVersion",
+                  "valueString": "1.4.0"
+                },
+                {
+                  "url": "applicationBuild",
+                  "valueString": "1402"
+                },
+                {
+                  "url": "hostModel",
+                  "valueString": "iPhone17,1"
+                },
+                {
+                  "url": "hostOperatingSystemName",
+                  "valueString": "iOS"
+                },
+                {
+                  "url": "hostOperatingSystemVersion",
+                  "valueString": "26.0"
+                },
+                {
+                  "url": "hostOperatingSystemBuild",
+                  "valueString": "23A341"
+                }
+              ],
+              "url": "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire-writer-context"
+            },
+            {
+              "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-context-snapshot",
+              "valueIdentifier": {
+                "system": "https://study.example.org/fhir/NamingSystem/grove-context-snapshot-v0/test-key/1",
+                "type": {
+                  "coding": [
+                    {
+                      "code": "context-snapshot",
+                      "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                    }
+                  ]
+                },
+                "value": "v0:test-key:1:fE9dYA07a6yqebbrEAnnljfpr727wsDXFFvPxDPLuPI"
+              }
+            }
+          ],
+          "id": "GroveHomeVitalsResponseExample",
+          "identifier": {
+            "system": "https://study.example.org/fhir/NamingSystem/questionnaire-response",
+            "value": "home-vitals-2026-08-28"
+          },
+          "item": [
+            {
+              "answer": [
+                {
+                  "valueQuantity": {
+                    "code": "kg",
+                    "system": "http://unitsofmeasure.org",
+                    "unit": "kg",
+                    "value": 72.5
+                  }
+                }
+              ],
+              "linkId": "body-weight"
+            },
+            {
+              "item": [
+                {
+                  "answer": [
+                    {
+                      "valueQuantity": {
+                        "code": "mm[Hg]",
+                        "system": "http://unitsofmeasure.org",
+                        "unit": "mm[Hg]",
+                        "value": 118
+                      }
+                    }
+                  ],
+                  "linkId": "systolic"
+                },
+                {
+                  "answer": [
+                    {
+                      "valueQuantity": {
+                        "code": "mm[Hg]",
+                        "system": "http://unitsofmeasure.org",
+                        "unit": "mm[Hg]",
+                        "value": 76
+                      }
+                    }
+                  ],
+                  "linkId": "diastolic"
+                }
+              ],
+              "linkId": "blood-pressure"
+            }
+          ],
+          "language": "en-US",
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire-response"
+            ]
+          },
+          "questionnaire": "https://grovealliance.org/fhir/questionnaire/Questionnaire/GroveHomeVitalsExample|0.8.0",
+          "resourceType": "QuestionnaireResponse",
+          "status": "completed",
+          "subject": {
+            "reference": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92"
+          }
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-device-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "device-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:NxJqueNQ5lpYv-LJQj39FEYN6mUYcXMXib0PFIzrjes"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:decd74e0-c88b-5176-b87e-51354ea95e59",
+        "resource": {
+          "identifier": [
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-device-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "device-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:NxJqueNQ5lpYv-LJQj39FEYN6mUYcXMXib0PFIzrjes"
+            }
+          ],
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device"
+            ]
+          },
+          "modelNumber": "iPhone17,1",
+          "resourceType": "Device",
+          "status": "active",
+          "version": [
+            {
+              "type": {
+                "coding": [
+                  {
+                    "code": "os-version",
+                    "display": "Operating system version",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type"
+                  }
+                ]
+              },
+              "value": "26.0"
+            },
+            {
+              "type": {
+                "coding": [
+                  {
+                    "code": "os-name",
+                    "display": "Operating system name",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type"
+                  }
+                ]
+              },
+              "value": "iOS"
+            },
+            {
+              "type": {
+                "coding": [
+                  {
+                    "code": "os-build",
+                    "display": "Operating system build",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type"
+                  }
+                ]
+              },
+              "value": "23A341"
+            }
+          ]
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-device-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "device-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:DSRDjlGUmg_I26hIJCbmlnnEpho5cYQ_hI1KOapqH9Q"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:f37fcd62-f302-53d8-bf14-1f2bad362c73",
+        "resource": {
+          "deviceName": [
+            {
+              "name": "Grove Questionnaire Client",
+              "type": "user-friendly-name"
+            }
+          ],
+          "identifier": [
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-device-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "device-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:DSRDjlGUmg_I26hIJCbmlnnEpho5cYQ_hI1KOapqH9Q"
+            },
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/application",
+              "value": "org.grovealliance.example.client"
+            }
+          ],
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-application-device"
+            ]
+          },
+          "parent": {
+            "reference": "urn:uuid:decd74e0-c88b-5176-b87e-51354ea95e59"
+          },
+          "resourceType": "Device",
+          "status": "active",
+          "version": [
+            {
+              "type": {
+                "coding": [
+                  {
+                    "code": "531975",
+                    "display": "MDC_ID_PROD_SPEC_SW",
+                    "system": "urn:iso:std:iso:11073:10101"
+                  }
+                ]
+              },
+              "value": "1.4.0"
+            },
+            {
+              "type": {
+                "coding": [
+                  {
+                    "code": "build",
+                    "display": "Build",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type"
+                  }
+                ]
+              },
+              "value": "1402"
+            }
+          ]
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-source-output-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "source-output",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:oY5ARo6F_wNj5wVdtFqORMdUwZ__B9kQ6GW1RSaEz10"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:6354cdfc-827e-5a50-841a-69586d67fe4c",
+        "resource": {
+          "category": [
+            {
+              "coding": [
+                {
+                  "code": "vital-signs",
+                  "display": "Vital Signs",
+                  "system": "http://terminology.hl7.org/CodeSystem/observation-category"
+                }
+              ]
+            }
+          ],
+          "code": {
+            "coding": [
+              {
+                "code": "29463-7",
+                "system": "http://loinc.org"
+              }
+            ]
+          },
+          "derivedFrom": [
+            {
+              "reference": "urn:uuid:bb260a25-2384-5fda-8371-2ec5f32c64ea"
+            }
+          ],
+          "effectiveDateTime": "2026-08-28T08:32:00-07:00",
+          "extension": [
+            {
+              "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-recording-method",
+              "valueCoding": {
+                "code": "manual-entry",
+                "display": "Manual entry",
+                "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-recording-method"
+              }
+            },
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/observation-gatewayDevice",
+              "valueReference": {
+                "reference": "urn:uuid:f37fcd62-f302-53d8-bf14-1f2bad362c73"
+              }
+            }
+          ],
+          "identifier": [
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-source-record-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "source-record",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:7_7dmqTFxPH01QGTycmp8nIPty7WwphH2X0ZaV-p3wk"
+            },
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-source-output-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "source-output",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:oY5ARo6F_wNj5wVdtFqORMdUwZ__B9kQ6GW1RSaEz10"
+            }
+          ],
+          "issued": "2026-08-28T08:32:00-07:00",
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-weight"
+            ]
+          },
+          "performer": [
+            {
+              "reference": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92"
+            }
+          ],
+          "resourceType": "Observation",
+          "status": "final",
+          "subject": {
+            "reference": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92"
+          },
+          "valueQuantity": {
+            "code": "kg",
+            "system": "http://unitsofmeasure.org",
+            "unit": "kg",
+            "value": 72.5
+          }
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-source-output-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "source-output",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:ljzpyfYa15oOpj_A37-cd-_8JXqQwwfomR9iT0gct6g"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:977b6928-c8f7-5df6-9c1f-0f06e6c2b23a",
+        "resource": {
+          "category": [
+            {
+              "coding": [
+                {
+                  "code": "vital-signs",
+                  "display": "Vital Signs",
+                  "system": "http://terminology.hl7.org/CodeSystem/observation-category"
+                }
+              ]
+            }
+          ],
+          "code": {
+            "coding": [
+              {
+                "code": "85354-9",
+                "system": "http://loinc.org"
+              }
+            ]
+          },
+          "component": [
+            {
+              "code": {
+                "coding": [
+                  {
+                    "code": "8480-6",
+                    "system": "http://loinc.org"
+                  }
+                ]
+              },
+              "valueQuantity": {
+                "code": "mm[Hg]",
+                "system": "http://unitsofmeasure.org",
+                "unit": "mmHg",
+                "value": 118
+              }
+            },
+            {
+              "code": {
+                "coding": [
+                  {
+                    "code": "8462-4",
+                    "system": "http://loinc.org"
+                  }
+                ]
+              },
+              "valueQuantity": {
+                "code": "mm[Hg]",
+                "system": "http://unitsofmeasure.org",
+                "unit": "mmHg",
+                "value": 76
+              }
+            }
+          ],
+          "derivedFrom": [
+            {
+              "reference": "urn:uuid:bb260a25-2384-5fda-8371-2ec5f32c64ea"
+            }
+          ],
+          "effectiveDateTime": "2026-08-28T08:32:00-07:00",
+          "extension": [
+            {
+              "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-recording-method",
+              "valueCoding": {
+                "code": "manual-entry",
+                "display": "Manual entry",
+                "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-recording-method"
+              }
+            },
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/observation-gatewayDevice",
+              "valueReference": {
+                "reference": "urn:uuid:f37fcd62-f302-53d8-bf14-1f2bad362c73"
+              }
+            }
+          ],
+          "identifier": [
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-source-record-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "source-record",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:7_7dmqTFxPH01QGTycmp8nIPty7WwphH2X0ZaV-p3wk"
+            },
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-source-output-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "source-output",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:ljzpyfYa15oOpj_A37-cd-_8JXqQwwfomR9iT0gct6g"
+            }
+          ],
+          "issued": "2026-08-28T08:32:00-07:00",
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure"
+            ]
+          },
+          "performer": [
+            {
+              "reference": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92"
+            }
+          ],
+          "resourceType": "Observation",
+          "status": "final",
+          "subject": {
+            "reference": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92"
+          }
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-record-version-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "record-version",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:pp3_aQrznp0JIQBUnviGA_ZaCltCJvs8JUMpCpWG7-o"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:f3b8417d-1085-5fc6-8eff-49420d5fc291",
+        "resource": {
+          "activity": {
+            "coding": [
+              {
+                "code": "transform",
+                "display": "Transform/Translate Record Lifecycle Event",
+                "system": "http://terminology.hl7.org/CodeSystem/iso-21089-lifecycle"
+              }
+            ]
+          },
+          "agent": [
+            {
+              "type": {
+                "coding": [
+                  {
+                    "code": "assembler",
+                    "display": "Assembler",
+                    "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type"
+                  }
+                ]
+              },
+              "who": {
+                "reference": "urn:uuid:f37fcd62-f302-53d8-bf14-1f2bad362c73"
+              }
+            }
+          ],
+          "entity": [
+            {
+              "role": "source",
+              "what": {
+                "identifier": {
+                  "system": "https://study.example.org/fhir/NamingSystem/grove-source-record-v0/test-key/1",
+                  "type": {
+                    "coding": [
+                      {
+                        "code": "source-record",
+                        "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                      }
+                    ]
+                  },
+                  "value": "v0:test-key:1:7_7dmqTFxPH01QGTycmp8nIPty7WwphH2X0ZaV-p3wk"
+                }
+              }
+            }
+          ],
+          "extension": [
+            {
+              "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-record-version",
+              "valueIdentifier": {
+                "system": "https://study.example.org/fhir/NamingSystem/grove-record-version-v0/test-key/1",
+                "type": {
+                  "coding": [
+                    {
+                      "code": "record-version",
+                      "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                    }
+                  ]
+                },
+                "value": "v0:test-key:1:pp3_aQrznp0JIQBUnviGA_ZaCltCJvs8JUMpCpWG7-o"
+              }
+            }
+          ],
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance"
+            ]
+          },
+          "occurredDateTime": "2026-08-28T08:32:05-07:00",
+          "recorded": "2026-08-28T15:32:05Z",
+          "resourceType": "Provenance",
+          "target": [
+            {
+              "reference": "urn:uuid:6354cdfc-827e-5a50-841a-69586d67fe4c"
+            },
+            {
+              "reference": "urn:uuid:977b6928-c8f7-5df6-9c1f-0f06e6c2b23a"
+            }
+          ]
+        }
+      }
+    ],
+    "meta": {
+      "profile": [
+        "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-exchange-bundle"
+      ]
+    },
+    "resourceType": "Bundle",
+    "timestamp": "2026-08-28T15:32:05Z",
+    "type": "collection"
+  },
+  "positive-offset": {
+    "entry": [
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-context-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "context-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:0Bqdjt59Tx6RlSNPK625TzKjLgrZiw6OHtnobZsfskk"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92",
+        "resource": {
+          "id": "GroveQuestionnairePatientExample",
+          "identifier": [
+            {
+              "system": "https://example.org/research/participant-id",
+              "value": "participant-001"
+            },
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-context-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "context-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:0Bqdjt59Tx6RlSNPK625TzKjLgrZiw6OHtnobZsfskk"
+            }
+          ],
+          "resourceType": "Patient"
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-context-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "context-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:KPK30-hdAUf9L7ItdnhuuCWGOQxAPrqne1_QUdjfcl4"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:1331c29e-91c1-5bec-a0fc-dcaebd2f6eeb",
+        "resource": {
+          "authored": "2026-08-29T06:02:00.25+05:30",
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/questionnaireresponse-completionMode",
+              "valueCodeableConcept": {
+                "coding": [
+                  {
+                    "code": "ELECTRONIC",
+                    "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationMode"
+                  }
+                ]
+              }
+            },
+            {
+              "extension": [
+                {
+                  "url": "applicationIdentifier",
+                  "valueIdentifier": {
+                    "system": "https://study.example.org/fhir/NamingSystem/application",
+                    "value": "org.grovealliance.example.client"
+                  }
+                },
+                {
+                  "url": "applicationName",
+                  "valueString": "Grove Questionnaire Client"
+                },
+                {
+                  "url": "applicationVersion",
+                  "valueString": "1.5.0"
+                }
+              ],
+              "url": "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire-writer-context"
+            },
+            {
+              "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-context-snapshot",
+              "valueIdentifier": {
+                "system": "https://study.example.org/fhir/NamingSystem/grove-context-snapshot-v0/test-key/1",
+                "type": {
+                  "coding": [
+                    {
+                      "code": "context-snapshot",
+                      "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                    }
+                  ]
+                },
+                "value": "v0:test-key:1:KPK30-hdAUf9L7ItdnhuuCWGOQxAPrqne1_QUdjfcl4"
+              }
+            }
+          ],
+          "id": "GroveHomeVitalsResponseExample",
+          "identifier": {
+            "system": "https://study.example.org/fhir/NamingSystem/questionnaire-response",
+            "value": "home-vitals-2026-08-28"
+          },
+          "item": [
+            {
+              "answer": [
+                {
+                  "valueQuantity": {
+                    "code": "kg",
+                    "system": "http://unitsofmeasure.org",
+                    "unit": "kg",
+                    "value": 72.5
+                  }
+                }
+              ],
+              "linkId": "body-weight"
+            },
+            {
+              "item": [
+                {
+                  "answer": [
+                    {
+                      "valueQuantity": {
+                        "code": "mm[Hg]",
+                        "system": "http://unitsofmeasure.org",
+                        "unit": "mm[Hg]",
+                        "value": 118
+                      }
+                    }
+                  ],
+                  "linkId": "systolic"
+                },
+                {
+                  "answer": [
+                    {
+                      "valueQuantity": {
+                        "code": "mm[Hg]",
+                        "system": "http://unitsofmeasure.org",
+                        "unit": "mm[Hg]",
+                        "value": 76
+                      }
+                    }
+                  ],
+                  "linkId": "diastolic"
+                }
+              ],
+              "linkId": "blood-pressure"
+            }
+          ],
+          "language": "en-US",
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire-response"
+            ]
+          },
+          "questionnaire": "https://grovealliance.org/fhir/questionnaire/Questionnaire/GroveHomeVitalsExample|0.8.0",
+          "resourceType": "QuestionnaireResponse",
+          "status": "completed",
+          "subject": {
+            "reference": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92"
+          }
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-device-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "device-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:nf8E1HLrcNu7ZU8c-Vv48RdjZFBstCpmRsgA36iqvZM"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:e9b4eeab-3795-509b-93c1-8e1954d0c443",
+        "resource": {
+          "deviceName": [
+            {
+              "name": "Grove Questionnaire Client",
+              "type": "user-friendly-name"
+            }
+          ],
+          "identifier": [
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-device-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "device-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:nf8E1HLrcNu7ZU8c-Vv48RdjZFBstCpmRsgA36iqvZM"
+            },
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/application",
+              "value": "org.grovealliance.example.client"
+            }
+          ],
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-application-device"
+            ]
+          },
+          "resourceType": "Device",
+          "status": "active",
+          "version": [
+            {
+              "type": {
+                "coding": [
+                  {
+                    "code": "531975",
+                    "display": "MDC_ID_PROD_SPEC_SW",
+                    "system": "urn:iso:std:iso:11073:10101"
+                  }
+                ]
+              },
+              "value": "1.5.0"
+            }
+          ]
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-source-output-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "source-output",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:oY5ARo6F_wNj5wVdtFqORMdUwZ__B9kQ6GW1RSaEz10"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:6354cdfc-827e-5a50-841a-69586d67fe4c",
+        "resource": {
+          "category": [
+            {
+              "coding": [
+                {
+                  "code": "vital-signs",
+                  "display": "Vital Signs",
+                  "system": "http://terminology.hl7.org/CodeSystem/observation-category"
+                }
+              ]
+            }
+          ],
+          "code": {
+            "coding": [
+              {
+                "code": "29463-7",
+                "system": "http://loinc.org"
+              }
+            ]
+          },
+          "derivedFrom": [
+            {
+              "reference": "urn:uuid:1331c29e-91c1-5bec-a0fc-dcaebd2f6eeb"
+            }
+          ],
+          "effectiveDateTime": "2026-08-29T06:02:00.25+05:30",
+          "extension": [
+            {
+              "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-recording-method",
+              "valueCoding": {
+                "code": "manual-entry",
+                "display": "Manual entry",
+                "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-recording-method"
+              }
+            },
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/observation-gatewayDevice",
+              "valueReference": {
+                "reference": "urn:uuid:e9b4eeab-3795-509b-93c1-8e1954d0c443"
+              }
+            }
+          ],
+          "identifier": [
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-source-record-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "source-record",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:7_7dmqTFxPH01QGTycmp8nIPty7WwphH2X0ZaV-p3wk"
+            },
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-source-output-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "source-output",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:oY5ARo6F_wNj5wVdtFqORMdUwZ__B9kQ6GW1RSaEz10"
+            }
+          ],
+          "issued": "2026-08-29T06:02:00.25+05:30",
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-weight"
+            ]
+          },
+          "resourceType": "Observation",
+          "status": "final",
+          "subject": {
+            "reference": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92"
+          },
+          "valueQuantity": {
+            "code": "kg",
+            "system": "http://unitsofmeasure.org",
+            "unit": "kg",
+            "value": 72.5
+          }
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-source-output-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "source-output",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:ljzpyfYa15oOpj_A37-cd-_8JXqQwwfomR9iT0gct6g"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:977b6928-c8f7-5df6-9c1f-0f06e6c2b23a",
+        "resource": {
+          "category": [
+            {
+              "coding": [
+                {
+                  "code": "vital-signs",
+                  "display": "Vital Signs",
+                  "system": "http://terminology.hl7.org/CodeSystem/observation-category"
+                }
+              ]
+            }
+          ],
+          "code": {
+            "coding": [
+              {
+                "code": "85354-9",
+                "system": "http://loinc.org"
+              }
+            ]
+          },
+          "component": [
+            {
+              "code": {
+                "coding": [
+                  {
+                    "code": "8480-6",
+                    "system": "http://loinc.org"
+                  }
+                ]
+              },
+              "valueQuantity": {
+                "code": "mm[Hg]",
+                "system": "http://unitsofmeasure.org",
+                "unit": "mmHg",
+                "value": 118
+              }
+            },
+            {
+              "code": {
+                "coding": [
+                  {
+                    "code": "8462-4",
+                    "system": "http://loinc.org"
+                  }
+                ]
+              },
+              "valueQuantity": {
+                "code": "mm[Hg]",
+                "system": "http://unitsofmeasure.org",
+                "unit": "mmHg",
+                "value": 76
+              }
+            }
+          ],
+          "derivedFrom": [
+            {
+              "reference": "urn:uuid:1331c29e-91c1-5bec-a0fc-dcaebd2f6eeb"
+            }
+          ],
+          "effectiveDateTime": "2026-08-29T06:02:00.25+05:30",
+          "extension": [
+            {
+              "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-recording-method",
+              "valueCoding": {
+                "code": "manual-entry",
+                "display": "Manual entry",
+                "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-recording-method"
+              }
+            },
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/observation-gatewayDevice",
+              "valueReference": {
+                "reference": "urn:uuid:e9b4eeab-3795-509b-93c1-8e1954d0c443"
+              }
+            }
+          ],
+          "identifier": [
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-source-record-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "source-record",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:7_7dmqTFxPH01QGTycmp8nIPty7WwphH2X0ZaV-p3wk"
+            },
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-source-output-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "source-output",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:ljzpyfYa15oOpj_A37-cd-_8JXqQwwfomR9iT0gct6g"
+            }
+          ],
+          "issued": "2026-08-29T06:02:00.25+05:30",
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure"
+            ]
+          },
+          "resourceType": "Observation",
+          "status": "final",
+          "subject": {
+            "reference": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92"
+          }
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-record-version-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "record-version",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:9agAnUtZLgFc4HpqKW0ORl7AWJSFMkglUDqy_0qiHok"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:a8bf2ada-d4a5-5d5e-a675-30f61050e081",
+        "resource": {
+          "activity": {
+            "coding": [
+              {
+                "code": "transform",
+                "display": "Transform/Translate Record Lifecycle Event",
+                "system": "http://terminology.hl7.org/CodeSystem/iso-21089-lifecycle"
+              }
+            ]
+          },
+          "agent": [
+            {
+              "type": {
+                "coding": [
+                  {
+                    "code": "assembler",
+                    "display": "Assembler",
+                    "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type"
+                  }
+                ]
+              },
+              "who": {
+                "reference": "urn:uuid:e9b4eeab-3795-509b-93c1-8e1954d0c443"
+              }
+            }
+          ],
+          "entity": [
+            {
+              "role": "source",
+              "what": {
+                "identifier": {
+                  "system": "https://study.example.org/fhir/NamingSystem/grove-source-record-v0/test-key/1",
+                  "type": {
+                    "coding": [
+                      {
+                        "code": "source-record",
+                        "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                      }
+                    ]
+                  },
+                  "value": "v0:test-key:1:7_7dmqTFxPH01QGTycmp8nIPty7WwphH2X0ZaV-p3wk"
+                }
+              }
+            }
+          ],
+          "extension": [
+            {
+              "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-record-version",
+              "valueIdentifier": {
+                "system": "https://study.example.org/fhir/NamingSystem/grove-record-version-v0/test-key/1",
+                "type": {
+                  "coding": [
+                    {
+                      "code": "record-version",
+                      "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                    }
+                  ]
+                },
+                "value": "v0:test-key:1:9agAnUtZLgFc4HpqKW0ORl7AWJSFMkglUDqy_0qiHok"
+              }
+            }
+          ],
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance"
+            ]
+          },
+          "occurredDateTime": "2026-08-29T18:56:40.988+05:30",
+          "recorded": "2026-08-29T13:26:40.988Z",
+          "resourceType": "Provenance",
+          "target": [
+            {
+              "reference": "urn:uuid:6354cdfc-827e-5a50-841a-69586d67fe4c"
+            },
+            {
+              "reference": "urn:uuid:977b6928-c8f7-5df6-9c1f-0f06e6c2b23a"
+            }
+          ]
+        }
+      }
+    ],
+    "meta": {
+      "profile": [
+        "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-exchange-bundle"
+      ]
+    },
+    "resourceType": "Bundle",
+    "timestamp": "2026-08-29T13:26:40.988Z",
+    "type": "collection"
+  },
+  "retraction": {
+    "entry": [
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-record-retraction-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "record-retraction",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:D9xY1ZRrqFDf0QIqa1oUyQgV4bq1GwWjhVKiZw5i5Ps"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:cfd47d1e-6dbf-5131-a753-1b83b9f9dc0e",
+        "resource": {
+          "activity": {
+            "coding": [
+              {
+                "code": "source-record-retracted",
+                "display": "Source record retracted",
+                "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-lifecycle-event"
+              }
+            ]
+          },
+          "agent": [
+            {
+              "type": {
+                "coding": [
+                  {
+                    "code": "assembler",
+                    "display": "Assembler",
+                    "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type"
+                  }
+                ]
+              },
+              "who": {
+                "reference": "urn:uuid:516cd480-1d71-5e42-afb5-0837a496e731"
+              }
+            }
+          ],
+          "entity": [
+            {
+              "role": "source",
+              "what": {
+                "identifier": {
+                  "system": "https://study.example.org/fhir/NamingSystem/grove-source-record-v0/test-key/1",
+                  "type": {
+                    "coding": [
+                      {
+                        "code": "source-record",
+                        "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                      }
+                    ]
+                  },
+                  "value": "v0:test-key:1:7_7dmqTFxPH01QGTycmp8nIPty7WwphH2X0ZaV-p3wk"
+                }
+              }
+            }
+          ],
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-retraction-provenance"
+            ]
+          },
+          "occurredDateTime": "2026-08-29T15:32:05Z",
+          "recorded": "2026-08-29T15:32:05Z",
+          "resourceType": "Provenance",
+          "target": [
+            {
+              "extension": [
+                {
+                  "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-retraction-target-role",
+                  "valueCode": "primary-output"
+                }
+              ],
+              "identifier": {
+                "system": "https://study.example.org/fhir/NamingSystem/grove-source-output-v0/test-key/1",
+                "type": {
+                  "coding": [
+                    {
+                      "code": "source-output",
+                      "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                    }
+                  ]
+                },
+                "value": "v0:test-key:1:oY5ARo6F_wNj5wVdtFqORMdUwZ__B9kQ6GW1RSaEz10"
+              },
+              "type": "Observation"
+            },
+            {
+              "extension": [
+                {
+                  "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-retraction-target-role",
+                  "valueCode": "primary-output"
+                }
+              ],
+              "identifier": {
+                "system": "https://study.example.org/fhir/NamingSystem/grove-source-output-v0/test-key/1",
+                "type": {
+                  "coding": [
+                    {
+                      "code": "source-output",
+                      "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                    }
+                  ]
+                },
+                "value": "v0:test-key:1:ljzpyfYa15oOpj_A37-cd-_8JXqQwwfomR9iT0gct6g"
+              },
+              "type": "Observation"
+            }
+          ]
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-device-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "device-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:mmi99j3K8oX31pKHaHcFOg0FrR6MwNDIY-jn3-5bhZs"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:56759361-dd08-5725-9abc-b578c6aee7c0",
+        "resource": {
+          "identifier": [
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-device-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "device-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:mmi99j3K8oX31pKHaHcFOg0FrR6MwNDIY-jn3-5bhZs"
+            }
+          ],
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device"
+            ]
+          },
+          "modelNumber": "iPhone17,1",
+          "resourceType": "Device",
+          "status": "active",
+          "version": [
+            {
+              "type": {
+                "coding": [
+                  {
+                    "code": "os-version",
+                    "display": "Operating system version",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type"
+                  }
+                ]
+              },
+              "value": "26.0"
+            }
+          ]
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-device-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "device-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:uRt0z5PfhXazZdcrJ6NdvEJ8KqfLAL3M5nt-wlmDC0o"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:516cd480-1d71-5e42-afb5-0837a496e731",
+        "resource": {
+          "deviceName": [
+            {
+              "name": "Grove Example App",
+              "type": "user-friendly-name"
+            }
+          ],
+          "identifier": [
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-device-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "device-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:uRt0z5PfhXazZdcrJ6NdvEJ8KqfLAL3M5nt-wlmDC0o"
+            },
+            {
+              "system": "https://grovealliance.org/fhir/healthkit/NamingSystem/apple-bundle-id",
+              "type": {
+                "coding": [
+                  {
+                    "code": "apple-bundle-id",
+                    "system": "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-identifier-type"
+                  }
+                ]
+              },
+              "value": "org.grovealliance.example.app"
+            }
+          ],
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-application-device"
+            ]
+          },
+          "parent": {
+            "reference": "urn:uuid:56759361-dd08-5725-9abc-b578c6aee7c0"
+          },
+          "resourceType": "Device",
+          "status": "active",
+          "version": [
+            {
+              "type": {
+                "coding": [
+                  {
+                    "code": "531975",
+                    "display": "MDC_ID_PROD_SPEC_SW",
+                    "system": "urn:iso:std:iso:11073:10101"
+                  }
+                ]
+              },
+              "value": "2.0.0"
+            }
+          ]
+        }
+      }
+    ],
+    "meta": {
+      "profile": [
+        "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-retraction-bundle"
+      ]
+    },
+    "resourceType": "Bundle",
+    "timestamp": "2026-08-29T15:32:05Z",
+    "type": "collection"
+  },
+  "utc": {
+    "entry": [
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-context-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "context-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:0Bqdjt59Tx6RlSNPK625TzKjLgrZiw6OHtnobZsfskk"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92",
+        "resource": {
+          "id": "GroveQuestionnairePatientExample",
+          "identifier": [
+            {
+              "system": "https://example.org/research/participant-id",
+              "value": "participant-001"
+            },
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-context-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "context-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:0Bqdjt59Tx6RlSNPK625TzKjLgrZiw6OHtnobZsfskk"
+            }
+          ],
+          "resourceType": "Patient"
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-context-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "context-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:zkCN6sD8VzCoiNPx0Zv0iE2SlxxiAKwLs1zMgqynJQE"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:62689965-1e0f-52c4-b3e3-f6c511bcfd53",
+        "resource": {
+          "author": {
+            "reference": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92"
+          },
+          "authored": "2026-08-28T15:32:00Z",
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/questionnaireresponse-completionMode",
+              "valueCodeableConcept": {
+                "coding": [
+                  {
+                    "code": "ELECTRONIC",
+                    "system": "http://terminology.hl7.org/CodeSystem/v3-ParticipationMode"
+                  }
+                ]
+              }
+            },
+            {
+              "extension": [
+                {
+                  "url": "applicationIdentifier",
+                  "valueIdentifier": {
+                    "system": "https://study.example.org/fhir/NamingSystem/application",
+                    "value": "org.grovealliance.example.client"
+                  }
+                },
+                {
+                  "url": "applicationName",
+                  "valueString": "Grove Questionnaire Client"
+                },
+                {
+                  "url": "applicationVersion",
+                  "valueString": "1.5.0"
+                },
+                {
+                  "url": "hostModel",
+                  "valueString": "iPhone18,2"
+                },
+                {
+                  "url": "hostOperatingSystemVersion",
+                  "valueString": "27.0"
+                }
+              ],
+              "url": "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire-writer-context"
+            },
+            {
+              "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-context-snapshot",
+              "valueIdentifier": {
+                "system": "https://study.example.org/fhir/NamingSystem/grove-context-snapshot-v0/test-key/1",
+                "type": {
+                  "coding": [
+                    {
+                      "code": "context-snapshot",
+                      "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                    }
+                  ]
+                },
+                "value": "v0:test-key:1:zkCN6sD8VzCoiNPx0Zv0iE2SlxxiAKwLs1zMgqynJQE"
+              }
+            }
+          ],
+          "id": "GroveHomeVitalsResponseExample",
+          "identifier": {
+            "system": "https://study.example.org/fhir/NamingSystem/questionnaire-response",
+            "value": "home-vitals-2026-08-28"
+          },
+          "item": [
+            {
+              "answer": [
+                {
+                  "valueQuantity": {
+                    "code": "kg",
+                    "system": "http://unitsofmeasure.org",
+                    "unit": "kg",
+                    "value": 72.5
+                  }
+                }
+              ],
+              "linkId": "body-weight"
+            },
+            {
+              "item": [
+                {
+                  "answer": [
+                    {
+                      "valueQuantity": {
+                        "code": "mm[Hg]",
+                        "system": "http://unitsofmeasure.org",
+                        "unit": "mm[Hg]",
+                        "value": 118
+                      }
+                    }
+                  ],
+                  "linkId": "systolic"
+                },
+                {
+                  "answer": [
+                    {
+                      "valueQuantity": {
+                        "code": "mm[Hg]",
+                        "system": "http://unitsofmeasure.org",
+                        "unit": "mm[Hg]",
+                        "value": 76
+                      }
+                    }
+                  ],
+                  "linkId": "diastolic"
+                }
+              ],
+              "linkId": "blood-pressure"
+            }
+          ],
+          "language": "en-US",
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire-response"
+            ]
+          },
+          "questionnaire": "https://grovealliance.org/fhir/questionnaire/Questionnaire/GroveHomeVitalsExample|0.8.0",
+          "resourceType": "QuestionnaireResponse",
+          "status": "completed",
+          "subject": {
+            "reference": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92"
+          }
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-device-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "device-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:hgfw_Dv1oxQt-hRtdpisTC-ENclJJGE7pIWb6Z1p-pE"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:52e0b29e-ea4d-5dff-b6b9-b09c79d79683",
+        "resource": {
+          "identifier": [
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-device-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "device-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:hgfw_Dv1oxQt-hRtdpisTC-ENclJJGE7pIWb6Z1p-pE"
+            }
+          ],
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device"
+            ]
+          },
+          "modelNumber": "iPhone18,2",
+          "resourceType": "Device",
+          "status": "active",
+          "version": [
+            {
+              "type": {
+                "coding": [
+                  {
+                    "code": "os-version",
+                    "display": "Operating system version",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type"
+                  }
+                ]
+              },
+              "value": "27.0"
+            }
+          ]
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-device-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "device-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:sY05GGwcwfLHtIXAS8oZAUIoSTH7uJifG3EpAnR36ZM"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:9a78c895-0fe5-5413-9636-58b8a7130e3d",
+        "resource": {
+          "deviceName": [
+            {
+              "name": "Grove Questionnaire Client",
+              "type": "user-friendly-name"
+            }
+          ],
+          "identifier": [
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-device-snapshot-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "device-snapshot",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:sY05GGwcwfLHtIXAS8oZAUIoSTH7uJifG3EpAnR36ZM"
+            },
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/application",
+              "value": "org.grovealliance.example.client"
+            }
+          ],
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-application-device"
+            ]
+          },
+          "parent": {
+            "reference": "urn:uuid:52e0b29e-ea4d-5dff-b6b9-b09c79d79683"
+          },
+          "resourceType": "Device",
+          "status": "active",
+          "version": [
+            {
+              "type": {
+                "coding": [
+                  {
+                    "code": "531975",
+                    "display": "MDC_ID_PROD_SPEC_SW",
+                    "system": "urn:iso:std:iso:11073:10101"
+                  }
+                ]
+              },
+              "value": "1.5.0"
+            }
+          ]
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-source-output-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "source-output",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:oY5ARo6F_wNj5wVdtFqORMdUwZ__B9kQ6GW1RSaEz10"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:6354cdfc-827e-5a50-841a-69586d67fe4c",
+        "resource": {
+          "category": [
+            {
+              "coding": [
+                {
+                  "code": "vital-signs",
+                  "display": "Vital Signs",
+                  "system": "http://terminology.hl7.org/CodeSystem/observation-category"
+                }
+              ]
+            }
+          ],
+          "code": {
+            "coding": [
+              {
+                "code": "29463-7",
+                "system": "http://loinc.org"
+              }
+            ]
+          },
+          "derivedFrom": [
+            {
+              "reference": "urn:uuid:62689965-1e0f-52c4-b3e3-f6c511bcfd53"
+            }
+          ],
+          "effectiveDateTime": "2026-08-28T15:32:00Z",
+          "extension": [
+            {
+              "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-recording-method",
+              "valueCoding": {
+                "code": "manual-entry",
+                "display": "Manual entry",
+                "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-recording-method"
+              }
+            },
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/observation-gatewayDevice",
+              "valueReference": {
+                "reference": "urn:uuid:9a78c895-0fe5-5413-9636-58b8a7130e3d"
+              }
+            }
+          ],
+          "identifier": [
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-source-record-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "source-record",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:7_7dmqTFxPH01QGTycmp8nIPty7WwphH2X0ZaV-p3wk"
+            },
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-source-output-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "source-output",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:oY5ARo6F_wNj5wVdtFqORMdUwZ__B9kQ6GW1RSaEz10"
+            }
+          ],
+          "issued": "2026-08-28T15:32:00Z",
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-weight"
+            ]
+          },
+          "performer": [
+            {
+              "reference": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92"
+            }
+          ],
+          "resourceType": "Observation",
+          "status": "final",
+          "subject": {
+            "reference": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92"
+          },
+          "valueQuantity": {
+            "code": "kg",
+            "system": "http://unitsofmeasure.org",
+            "unit": "kg",
+            "value": 72.5
+          }
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-source-output-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "source-output",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:ljzpyfYa15oOpj_A37-cd-_8JXqQwwfomR9iT0gct6g"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:977b6928-c8f7-5df6-9c1f-0f06e6c2b23a",
+        "resource": {
+          "category": [
+            {
+              "coding": [
+                {
+                  "code": "vital-signs",
+                  "display": "Vital Signs",
+                  "system": "http://terminology.hl7.org/CodeSystem/observation-category"
+                }
+              ]
+            }
+          ],
+          "code": {
+            "coding": [
+              {
+                "code": "85354-9",
+                "system": "http://loinc.org"
+              }
+            ]
+          },
+          "component": [
+            {
+              "code": {
+                "coding": [
+                  {
+                    "code": "8480-6",
+                    "system": "http://loinc.org"
+                  }
+                ]
+              },
+              "valueQuantity": {
+                "code": "mm[Hg]",
+                "system": "http://unitsofmeasure.org",
+                "unit": "mmHg",
+                "value": 118
+              }
+            },
+            {
+              "code": {
+                "coding": [
+                  {
+                    "code": "8462-4",
+                    "system": "http://loinc.org"
+                  }
+                ]
+              },
+              "valueQuantity": {
+                "code": "mm[Hg]",
+                "system": "http://unitsofmeasure.org",
+                "unit": "mmHg",
+                "value": 76
+              }
+            }
+          ],
+          "derivedFrom": [
+            {
+              "reference": "urn:uuid:62689965-1e0f-52c4-b3e3-f6c511bcfd53"
+            }
+          ],
+          "effectiveDateTime": "2026-08-28T15:32:00Z",
+          "extension": [
+            {
+              "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-recording-method",
+              "valueCoding": {
+                "code": "manual-entry",
+                "display": "Manual entry",
+                "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-recording-method"
+              }
+            },
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/observation-gatewayDevice",
+              "valueReference": {
+                "reference": "urn:uuid:9a78c895-0fe5-5413-9636-58b8a7130e3d"
+              }
+            }
+          ],
+          "identifier": [
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-source-record-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "source-record",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:7_7dmqTFxPH01QGTycmp8nIPty7WwphH2X0ZaV-p3wk"
+            },
+            {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-source-output-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "source-output",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:ljzpyfYa15oOpj_A37-cd-_8JXqQwwfomR9iT0gct6g"
+            }
+          ],
+          "issued": "2026-08-28T15:32:00Z",
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure"
+            ]
+          },
+          "performer": [
+            {
+              "reference": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92"
+            }
+          ],
+          "resourceType": "Observation",
+          "status": "final",
+          "subject": {
+            "reference": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92"
+          }
+        }
+      },
+      {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+            "valueIdentifier": {
+              "system": "https://study.example.org/fhir/NamingSystem/grove-record-version-v0/test-key/1",
+              "type": {
+                "coding": [
+                  {
+                    "code": "record-version",
+                    "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                  }
+                ]
+              },
+              "value": "v0:test-key:1:v4e1neoojWpp5Cg2olEbAkvlhw6M_PUO20h4yjDjpT8"
+            }
+          }
+        ],
+        "fullUrl": "urn:uuid:89fc4bfa-d352-585f-bcd5-ea6d1350a540",
+        "resource": {
+          "activity": {
+            "coding": [
+              {
+                "code": "transform",
+                "display": "Transform/Translate Record Lifecycle Event",
+                "system": "http://terminology.hl7.org/CodeSystem/iso-21089-lifecycle"
+              }
+            ]
+          },
+          "agent": [
+            {
+              "type": {
+                "coding": [
+                  {
+                    "code": "assembler",
+                    "display": "Assembler",
+                    "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type"
+                  }
+                ]
+              },
+              "who": {
+                "reference": "urn:uuid:9a78c895-0fe5-5413-9636-58b8a7130e3d"
+              }
+            }
+          ],
+          "entity": [
+            {
+              "role": "source",
+              "what": {
+                "identifier": {
+                  "system": "https://study.example.org/fhir/NamingSystem/grove-source-record-v0/test-key/1",
+                  "type": {
+                    "coding": [
+                      {
+                        "code": "source-record",
+                        "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                      }
+                    ]
+                  },
+                  "value": "v0:test-key:1:7_7dmqTFxPH01QGTycmp8nIPty7WwphH2X0ZaV-p3wk"
+                }
+              }
+            }
+          ],
+          "extension": [
+            {
+              "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-record-version",
+              "valueIdentifier": {
+                "system": "https://study.example.org/fhir/NamingSystem/grove-record-version-v0/test-key/1",
+                "type": {
+                  "coding": [
+                    {
+                      "code": "record-version",
+                      "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+                    }
+                  ]
+                },
+                "value": "v0:test-key:1:v4e1neoojWpp5Cg2olEbAkvlhw6M_PUO20h4yjDjpT8"
+              }
+            }
+          ],
+          "meta": {
+            "profile": [
+              "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance"
+            ]
+          },
+          "occurredDateTime": "2026-08-28T15:32:05Z",
+          "recorded": "2026-08-28T15:32:05Z",
+          "resourceType": "Provenance",
+          "target": [
+            {
+              "reference": "urn:uuid:6354cdfc-827e-5a50-841a-69586d67fe4c"
+            },
+            {
+              "reference": "urn:uuid:977b6928-c8f7-5df6-9c1f-0f06e6c2b23a"
+            }
+          ]
+        }
+      }
+    ],
+    "meta": {
+      "profile": [
+        "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-exchange-bundle"
+      ]
+    },
+    "resourceType": "Bundle",
+    "timestamp": "2026-08-28T15:32:05Z",
+    "type": "collection"
+  }
+}

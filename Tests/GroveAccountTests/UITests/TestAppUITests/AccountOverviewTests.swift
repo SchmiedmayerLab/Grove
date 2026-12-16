@@ -41,11 +41,14 @@ final class AccountOverviewTests: XCTestCase { // swiftlint:disable:this type_bo
         XCTAssertTrue(app.staticTexts["Date of Birth, Mar 9, 1824"].exists)
 #endif
 
+        // Logout is the last row and can sit below the fold, where the list hasn't created it yet.
 #if os(visionOS)
         app.scrollUpInOverview()
+#else
+        app.swipeUp()
 #endif
-        XCTAssertTrue(app.staticTexts["License Information"].exists)
-        XCTAssertTrue(app.buttons["Logout"].exists)
+        XCTAssertTrue(app.staticTexts["License Information"].waitForExistence(timeout: 2.0))
+        XCTAssertTrue(app.buttons["Logout"].waitForExistence(timeout: 2.0))
     }
 
     @MainActor
@@ -95,11 +98,14 @@ final class AccountOverviewTests: XCTestCase { // swiftlint:disable:this type_bo
 
         app.openAccountOverview()
 
+        // Logout is the last row and can sit below the fold, where the list hasn't created it yet.
 #if os(visionOS)
         app.scrollUpInOverview()
+#else
+        app.swipeUp()
 #endif
 
-        XCTAssertTrue(app.buttons["Logout"].exists)
+        XCTAssertTrue(app.buttons["Logout"].waitForExistence(timeout: 2.0))
         app.buttons["Logout"].tap()
 
         let alert = "Are you sure you want to logout?"
@@ -337,8 +343,8 @@ final class AccountOverviewTests: XCTestCase { // swiftlint:disable:this type_bo
         XCTAssertFalse(app.buttons["Done"].isEnabled)
 
         // edit name
-        XCTAssertTrue(app.textFields["enter last name"].exists)
-        try app.textFields["enter last name"].delete(count: 8)
+        XCTAssertTrue(app.lastNameField.exists)
+        try app.lastNameField.delete(count: 8)
         XCTAssertTrue(app.buttons["Done"].isEnabled)
         app.buttons["Done"].tap()
 
@@ -369,10 +375,10 @@ final class AccountOverviewTests: XCTestCase { // swiftlint:disable:this type_bo
         XCTAssertTrue(app.navigationBars.buttons["Done"].waitForExistence(timeout: 2.0))
         XCTAssertFalse(app.navigationBars.buttons["Done"].isEnabled)
 
-        XCTAssertTrue(app.textFields["enter first name"].exists)
-        XCTAssertTrue(app.textFields["enter last name"].exists)
-        try app.textFields["enter first name"].enter(value: "Leland")
-        try app.textFields["enter last name"].enter(value: "Stanford")
+        XCTAssertTrue(app.firstNameField.exists)
+        XCTAssertTrue(app.lastNameField.exists)
+        try app.firstNameField.enter(value: "Leland")
+        try app.lastNameField.enter(value: "Stanford")
 
         app.navigationBars.buttons["Done"].tap()
 
@@ -400,17 +406,17 @@ final class AccountOverviewTests: XCTestCase { // swiftlint:disable:this type_bo
         let warningLength = "Your password must be at least 8 characters long."
         XCTAssertTrue(app.staticTexts[warningLength].waitForExistence(timeout: 2.0)) // the section footer
 
-        XCTAssertTrue(app.secureTextFields["enter password"].exists)
-        XCTAssertTrue(app.secureTextFields["re-enter password"].exists)
+        XCTAssertTrue(app.secureTextFields["New Password"].exists)
+        XCTAssertTrue(app.secureTextFields["Repeat Password"].exists)
 
-        try app.secureTextFields["enter password"].enter(value: "12345", options: .disableKeyboardDismiss)
+        try app.secureTextFields["New Password"].enter(value: "12345", options: .disableKeyboardDismiss)
         XCTAssertTrue(app.staticTexts.matching(identifier: warningLength).firstMatch.waitForExistence(timeout: 2.0))
         XCTAssertEqual(app.staticTexts.matching(identifier: warningLength).count, 2) // additional red warning.
-        try app.secureTextFields["enter password"].enter(value: "6789", options: .skipTextFieldSelection)
+        try app.secureTextFields["New Password"].enter(value: "6789", options: .skipTextFieldSelection)
 
-        try app.secureTextFields["re-enter password"].enter(value: "12345", options: .disableKeyboardDismiss)
+        try app.secureTextFields["Repeat Password"].enter(value: "12345", options: .disableKeyboardDismiss)
         XCTAssertTrue(app.staticTexts["Passwords do not match."].waitForExistence(timeout: 2.0))
-        try app.secureTextFields["re-enter password"].enter(value: "6789", options: .skipTextFieldSelection)
+        try app.secureTextFields["Repeat Password"].enter(value: "6789", options: .skipTextFieldSelection)
 
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 2.0))
         app.buttons["Done"].tap()
@@ -460,7 +466,7 @@ final class AccountOverviewTests: XCTestCase { // swiftlint:disable:this type_bo
         XCTAssertTrue(app.buttons["Phone Numbers"].exists)
         app.buttons["Phone Numbers"].tap()
         
-        try await app.addPhoneNumber("6502345678", otc: "012345")
+        try app.addPhoneNumber("6502345678", otc: "012345")
         
         XCTAssertTrue(app.staticTexts["+1 (650) 234-5678"].waitForExistence(timeout: 8.0))
         
@@ -493,7 +499,7 @@ final class AccountOverviewTests: XCTestCase { // swiftlint:disable:this type_bo
         XCTAssertTrue(app.buttons["Phone Numbers"].exists)
         app.buttons["Phone Numbers"].tap()
         
-        try await app.addPhoneNumber("6502345678", otc: "123456")
+        try app.addPhoneNumber("6502345678", otc: "123456")
         
         XCTAssertTrue(app.staticTexts["Failed to verify phone number. Please check your code and try again."].waitForExistence(timeout: 8.0))
     }

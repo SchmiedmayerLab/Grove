@@ -26,7 +26,9 @@ struct FHIRExpressionTests {
 
     private func makeQuestionnaire(items: [ModelsR4.QuestionnaireItem]) -> ModelsR4.Questionnaire {
         var questionnaire = ModelsR4.Questionnaire(status: FHIRPrimitive(PublicationStatus.active))
+        questionnaire.language = "en-US"
         questionnaire.url = "https://example.org/fhir/Questionnaire/expressions".asFHIRURIPrimitive()
+        questionnaire.version = "1.0.0".asFHIRStringPrimitive()
         questionnaire.item = items
         return questionnaire
     }
@@ -66,11 +68,39 @@ struct FHIRExpressionTests {
             value: .expression(fhirPath("%resource.item.where(linkId = 'age').answer.value.first() >= 18"))
         )
         ]
-        let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [age, followUp]))
+        let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [age, followUp]), clock: questionnaireResponseTestClock)
         #expect(questionnaire.expressionEngine != nil)
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         let target = try #require(questionnaire.sections.flatMap(\.tasks).first { $0.id == "adult-only" })
         #expect(!responses.shouldEnable(task: target), "unanswered source must disable the item")
+        responses.responses["age"] = .init(value: .number(21))
+        #expect(responses.shouldEnable(task: target))
+        responses.responses["age"] = .init(value: .number(15))
+        #expect(!responses.shouldEnable(task: target))
+    }
+
+    @Test
+    func enableWhenExpressionOnATopLevelGroupGatesItsItems() throws {
+        var age = ModelsR4.QuestionnaireItem(linkId: "age".asFHIRStringPrimitive(), type: .init(.integer))
+        age.text = "age".asFHIRStringPrimitive()
+        var intake = ModelsR4.QuestionnaireItem(linkId: "intake".asFHIRStringPrimitive(), type: .init(.group))
+        intake.text = "intake".asFHIRStringPrimitive()
+        intake.item = [age]
+        var consent = ModelsR4.QuestionnaireItem(linkId: "consent".asFHIRStringPrimitive(), type: .init(.boolean))
+        consent.text = "consent".asFHIRStringPrimitive()
+        var adults = ModelsR4.QuestionnaireItem(linkId: "adults".asFHIRStringPrimitive(), type: .init(.group))
+        adults.text = "adults".asFHIRStringPrimitive()
+        adults.item = [consent]
+        adults.extension = [
+            Extension(
+                url: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-enableWhenExpression",
+                value: .expression(fhirPath("%resource.descendants().where(linkId = 'age').answer.value.first() >= 18"))
+            )
+        ]
+        let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [intake, adults]), clock: questionnaireResponseTestClock)
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        let target = try #require(questionnaire.sections.flatMap(\.tasks).first { $0.id == "consent" })
+        #expect(!responses.shouldEnable(task: target), "the group's expression gates the items it holds")
         responses.responses["age"] = .init(value: .number(21))
         #expect(responses.shouldEnable(task: target))
         responses.responses["age"] = .init(value: .number(15))
@@ -96,15 +126,92 @@ struct FHIRExpressionTests {
         ]
         let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [
             weightedChoice("q1"), weightedChoice("q2"), total
-        ]))
+        ]), clock: questionnaireResponseTestClock)
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         responses.responses["q1"] = .init(value: .choice(.init(selectedOptions: ["https://example.org/scale|several-days"])))
         responses.responses["q2"] = .init(value: .choice(.init(selectedOptions: ["https://example.org/scale|nearly-every-day"])))
         #expect(responses.responses["total"].value == .number(4))
         // The hidden score item flows into the emitted response.
-        let fhirResponse = try ModelsR4.QuestionnaireResponse(responses)
+        let fhirResponse = try ModelsR4.QuestionnaireResponse(
+            responses,
+            renderedIn: questionnaireResponseTestLocale,
+            authored: questionnaireResponseTestAuthoredAt,
+            authoredTimeZone: questionnaireResponseTestTimeZone
+        )
         let totalItem = fhirResponse.item?.first { $0.linkId.value?.string == "total" }
         #expect(totalItem?.answer?.first?.value == .decimal(FHIRPrimitive(FHIRDecimal(4))))
+    }
+
+    /// A hidden quantity item can convert another quantity answer: the expression reads the participant's
+    /// mmol/L value, and the result is emitted in the calculated item's own unit, which is what extraction reads.
+    @Test
+    func calculatedQuantityConvertsIntoItsOwnUnit() throws {
+        func unitOption(_ code: String, _ display: String) -> Extension {
+            Extension(
+                url: "http://hl7.org/fhir/StructureDefinition/questionnaire-unitOption",
+                value: .coding(Coding(
+                    code: code.asFHIRStringPrimitive(),
+                    display: display.asFHIRStringPrimitive(),
+                    system: "http://unitsofmeasure.org".asFHIRURIPrimitive()
+                ))
+            )
+        }
+        var entered = ModelsR4.QuestionnaireItem(linkId: "glucose-entered".asFHIRStringPrimitive(), type: .init(.quantity))
+        entered.text = "glucose-entered".asFHIRStringPrimitive()
+        entered.extension = [unitOption("mmol/L", "millimole per litre")]
+        var converted = ModelsR4.QuestionnaireItem(linkId: "glucose".asFHIRStringPrimitive(), type: .init(.quantity))
+        converted.text = "glucose".asFHIRStringPrimitive()
+        converted.readOnly = FHIRPrimitive(FHIRBool(true))
+        converted.extension = [
+            Extension(
+                url: "http://hl7.org/fhir/StructureDefinition/questionnaire-hidden",
+                value: .boolean(FHIRPrimitive(FHIRBool(true)))
+            ),
+            Extension(
+                url: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-calculatedExpression",
+                value: .expression(fhirPath("%resource.item.where(linkId = 'glucose-entered').answer.value.value * 18.0156"))
+            ),
+            unitOption("mg/dL", "milligram per deciliter")
+        ]
+        let questionnaire = try GroveQuestionnaire.Questionnaire(
+            makeQuestionnaire(items: [entered, converted]),
+            clock: questionnaireResponseTestClock
+        )
+        let task = try #require(questionnaire.sections.flatMap(\.tasks).first { $0.id == "glucose" })
+        #expect(task.isHidden)
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["glucose-entered"] = .init(value: .number(5.5))
+        guard case .number(let milligrams) = responses.responses["glucose"].value else {
+            Issue.record("the calculated item must hold a number, got \(responses.responses["glucose"].value)")
+            return
+        }
+        #expect(abs(milligrams - 99.0858) < 0.0001)
+
+        let fhirResponse = try ModelsR4.QuestionnaireResponse(
+            responses,
+            renderedIn: questionnaireResponseTestLocale,
+            authored: questionnaireResponseTestAuthoredAt,
+            authoredTimeZone: questionnaireResponseTestTimeZone
+        )
+        let enteredItem = fhirResponse.item?.first { $0.linkId.value?.string == "glucose-entered" }
+        guard case .quantity(let enteredQuantity)? = enteredItem?.answer?.first?.value else {
+            Issue.record("the participant's answer must be emitted as a Quantity")
+            return
+        }
+        #expect(enteredQuantity.code?.value?.string == "mmol/L")
+        let convertedItem = fhirResponse.item?.first { $0.linkId.value?.string == "glucose" }
+        guard case .quantity(let quantity)? = convertedItem?.answer?.first?.value else {
+            Issue.record("the hidden calculated item must be emitted as a Quantity")
+            return
+        }
+        #expect(quantity.code?.value?.string == "mg/dL")
+        #expect(quantity.system?.value?.url.absoluteString == "http://unitsofmeasure.org")
+        let emitted = try #require(quantity.value?.value?.decimal)
+        #expect((emitted - 99.0858).magnitude < 0.0001)
+
+        // Withdrawing the participant's answer withdraws the value calculated from it.
+        responses.responses["glucose-entered"] = .init(value: .none)
+        #expect(responses.responses["glucose"].value == .none)
     }
 
     // MARK: variable
@@ -128,7 +235,7 @@ struct FHIRExpressionTests {
             value: .expression(scoreVariable)
         )
         ]
-        let converted = try GroveQuestionnaire.Questionnaire(questionnaire)
+        let converted = try GroveQuestionnaire.Questionnaire(questionnaire, clock: questionnaireResponseTestClock)
         let responses = QuestionnaireResponses(questionnaire: converted)
         let target = try #require(converted.sections.flatMap(\.tasks).first { $0.id == "flagged" })
         responses.responses["q1"] = .init(value: .choice(.init(selectedOptions: ["https://example.org/scale|several-days"])))
@@ -147,6 +254,40 @@ struct FHIRExpressionTests {
         #expect(expression.expression?.value?.string == "%resource.item.answer.weight().sum()")
     }
 
+    /// An item's variable is visible beneath it but reads the item it is declared on: `%qitem` is that item and
+    /// `%context` its answers, not the descendant asking.
+    @Test
+    func inheritedVariablesReadTheDeclaringItem() throws {
+        var first = ModelsR4.QuestionnaireItem(linkId: "g.a".asFHIRStringPrimitive(), type: .init(.boolean))
+        first.text = "first".asFHIRStringPrimitive()
+        var second = ModelsR4.QuestionnaireItem(linkId: "g.b".asFHIRStringPrimitive(), type: .init(.boolean))
+        second.text = "second".asFHIRStringPrimitive()
+        second.extension = [
+            Extension(
+                url: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-enableWhenExpression",
+                value: .expression(fhirPath("%declaring = 'g' and %firstAnswer"))
+            )
+        ]
+        var group = ModelsR4.QuestionnaireItem(linkId: "g".asFHIRStringPrimitive(), type: .init(.group))
+        group.text = "group".asFHIRStringPrimitive()
+        group.item = [first, second]
+        var declaring = fhirPath("%qitem.linkId")
+        declaring.name = FHIRPrimitive(ModelsR4.FHIRString("declaring"))
+        var firstAnswer = fhirPath("%context.item.where(linkId = 'g.a').answer.value")
+        firstAnswer.name = FHIRPrimitive(ModelsR4.FHIRString("firstAnswer"))
+        group.extension = [declaring, firstAnswer].map {
+            Extension(url: "http://hl7.org/fhir/StructureDefinition/variable", value: .expression($0))
+        }
+        let converted = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [group]), clock: questionnaireResponseTestClock)
+        let responses = QuestionnaireResponses(questionnaire: converted)
+        let target = try #require(converted.sections.flatMap(\.tasks).first { $0.id == "g.b" })
+        responses.responses["g.a"] = .init(value: .bool(false))
+        #expect(!responses.shouldEnable(task: target))
+        responses.responses["g.a"] = .init(value: .bool(true))
+        #expect(responses.shouldEnable(task: target))
+        #expect(responses.expressionFailures.isEmpty)
+    }
+
     // MARK: launchContext + initialExpression
 
     @Test
@@ -163,6 +304,7 @@ struct FHIRExpressionTests {
         patient.name = [HumanName(family: "Lovelace".asFHIRStringPrimitive(), given: ["Ada".asFHIRStringPrimitive()])]
         let questionnaire = try GroveQuestionnaire.Questionnaire(
             makeQuestionnaire(items: [name]),
+            clock: questionnaireResponseTestClock,
             using: .init(launchContext: ["patient": ResourceProxy(with: patient)])
         )
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
@@ -180,6 +322,55 @@ struct FHIRExpressionTests {
         #expect(exportedName.initial == nil, "an evaluated initialExpression must not become a static initial value")
     }
 
+    @Test
+    func clockSensitiveExportsAreByteStable() throws {
+        var capturedAt = ModelsR4.QuestionnaireItem(
+            linkId: "captured-at".asFHIRStringPrimitive(),
+            type: .init(.dateTime)
+        )
+        capturedAt.text = "Captured at".asFHIRStringPrimitive()
+        capturedAt.readOnly = FHIRPrimitive(FHIRBool(true))
+        capturedAt.extension = [
+            Extension(
+                url: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression",
+                value: .expression(fhirPath("now()"))
+            )
+        ]
+
+        let source = makeQuestionnaire(items: [capturedAt])
+        let instant = Date(timeIntervalSince1970: 1_700_000_000.125)
+        let authored = Date(timeIntervalSince1970: 1_700_000_100)
+        let identifier = Identifier(
+            system: "https://example.org/fhir/NamingSystem/questionnaire-responses".asFHIRURIPrimitive(),
+            value: "clock-sensitive-export".asFHIRStringPrimitive()
+        )
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+
+        func encodedResponse(evaluatedAt instant: Date) throws -> Data {
+            let questionnaire = try GroveQuestionnaire.Questionnaire(
+                source,
+                clock: .fixed(at: instant, in: questionnaireResponseTestTimeZone)
+            )
+            let responses = QuestionnaireResponses(questionnaire: questionnaire)
+            let response = try ModelsR4.QuestionnaireResponse(
+                responses,
+                identifier: identifier,
+                renderedIn: questionnaireResponseTestLocale,
+                authored: authored,
+                authoredTimeZone: questionnaireResponseTestTimeZone
+            )
+            return try encoder.encode(response)
+        }
+
+        let first = try encodedResponse(evaluatedAt: instant)
+        let second = try encodedResponse(evaluatedAt: instant)
+        let later = try encodedResponse(evaluatedAt: instant.addingTimeInterval(60))
+
+        #expect(first == second)
+        #expect(first != later)
+    }
+
     // MARK: targetConstraint
 
     @Test
@@ -194,7 +385,7 @@ struct FHIRExpressionTests {
             Extension(url: "human", value: .string(FHIRPrimitive(ModelsR4.FHIRString("Please enter a plausible number of drinks per week."))))
         ]
         count.extension = [constraint]
-        let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [count]))
+        let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [count]), clock: questionnaireResponseTestClock)
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         let task = try #require(questionnaire.sections.flatMap(\.tasks).first)
         responses.responses["drinks"] = .init(value: .number(12))
@@ -219,7 +410,7 @@ struct FHIRExpressionTests {
             value: .expression(fhirPath("%resource.item.notAFunction()"))
         )
         ]
-        let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [flagged]))
+        let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [flagged]), clock: questionnaireResponseTestClock)
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         let task = try #require(questionnaire.sections.flatMap(\.tasks).first)
         // The item still disappears — but the reason is recoverable rather than lost.
@@ -241,7 +432,7 @@ struct FHIRExpressionTests {
             Extension(url: "human", value: .string(FHIRPrimitive(ModelsR4.FHIRString("Unreachable."))))
         ]
         count.extension = [constraint]
-        let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [count]))
+        let questionnaire = try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [count]), clock: questionnaireResponseTestClock)
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         let task = try #require(questionnaire.sections.flatMap(\.tasks).first)
         responses.responses["drinks"] = .init(value: .number(12))
@@ -265,8 +456,8 @@ struct FHIRExpressionTests {
             ))
         )
         ]
-        #expect(throws: GroveQuestionnaire.Questionnaire.FHIRConversionError.self) {
-            try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [item]))
+        #expect(throws: GroveQuestionnaire.Questionnaire.ConversionError.self) {
+            try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [item]), clock: questionnaireResponseTestClock)
         }
     }
 }

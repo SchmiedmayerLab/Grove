@@ -12,7 +12,7 @@ import SwiftUI
 
 
 struct WriteDataView: View {
-    @Environment(HealthKitManager.self) private var manager
+    private let manager = HealthKitManager()
     @State private var steps: Double?
     @State private var status = ""
     
@@ -22,7 +22,7 @@ struct WriteDataView: View {
             Section {
                 TextField("Number of steps...", value: $steps, format: .number)
                 Button("Write Step Count") {
-                    Task {
+                    _ = Task {
                         try await writeSteps()
                     }
                 }

@@ -1,0 +1,56 @@
+#
+# This source file is part of the Grove open-source project
+#
+# SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+#
+# SPDX-License-Identifier: MIT
+#
+
+name: Scheduled Tests
+
+# Pull requests and pushes run only the tests their changes affect, so a package nobody touches can go
+# untested for a long time, while a new Xcode or OS release breaks it. Every 14 days this runs every unit,
+# UI and FHIR conformance test against the default branch as it is at that moment.
+on:
+  schedule:
+    # Every Saturday; the fortnight job below keeps every other one. Off the hour, where GitHub delays
+    # and drops fewer scheduled runs.
+    - cron: '17 4 * * 6'
+  workflow_dispatch:
+
+concurrency:
+  group: scheduled-tests-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  fortnight:
+    name: Check the 14-day slot
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.slot.outputs.run }}
+    steps:
+      - name: Run on even weeks since the anchor
+        id: slot
+        env:
+          # A Saturday. Runs fall on it and every 14 days after: 2026-12-19, 2027-01-02, ...
+          ANCHOR: '2026-12-05'
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != "schedule" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          DAYS=$(( ( $(date -u +%s) - $(date -u -d "$ANCHOR" +%s) ) / 86400 ))
+          if [ $(( DAYS / 7 % 2 )) -eq 0 ]; then RUN=true; else RUN=false; fi
+          echo "$DAYS days since $ANCHOR: run=$RUN"
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+
+  tests:
+    name: Complete test suite
+    needs: fortnight
+    if: needs.fortnight.outputs.run == 'true'
+    uses: ./.github/workflows/tests.yml
+    with:
+      run_all: true

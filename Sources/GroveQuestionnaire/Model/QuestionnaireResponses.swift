@@ -7,8 +7,8 @@
 //
 
 public import Foundation
+private import GroveFoundation
 public import Observation
-private import OSLog
 
 
 /// Stores and manages responses to a questionnaire.
@@ -59,7 +59,15 @@ public final class QuestionnaireResponses: Identifiable {
         /// A view into another ``QuestionnaireResponses`` instances, scoped to see only the responses at a specific path.
         case view(parent: QuestionnaireResponses, pathFromParent: ResponsesPath)
     }
-    
+
+    /// Identifies one state of one root's answers, independently of its persisted response ID.
+    /// A restored draft gets a fresh identity even when it keeps the same ``id``.
+    package struct Revision: Equatable, Sendable {
+        // periphery:ignore - read by synthesized Equatable to distinguish response roots
+        private let rootInstanceId = UUID()
+        fileprivate var number = 0
+    }
+
     /// An id identifying this responses instance
     public let id: UUID
     
@@ -81,12 +89,14 @@ public final class QuestionnaireResponses: Identifiable {
                 if sanitized != responses {
                     _variant = .root(sanitized)
                 }
+                _revision.number += 1
                 recalculateExpressions()
             case .view:
                 break
             }
         }
     }
+
 
     /// Guards ``recalculateExpressions()`` against re-entrancy: storing a calculated
     /// value mutates the responses, which triggers the observer again.
@@ -110,7 +120,7 @@ public final class QuestionnaireResponses: Identifiable {
     }
     
     /// The responses collected from the questionnaire.
-    public internal(set) var responses: Responses {
+    public package(set) var responses: Responses {
         get {
             switch _variant {
             case .root(let responses):
@@ -129,7 +139,34 @@ public final class QuestionnaireResponses: Identifiable {
         }
     }
     
-    init(id: UUID = UUID(), questionnaire: Questionnaire) {
+    /// The root's current revision; not observed, it is read while views render.
+    @ObservationIgnored private var _revision = Revision()
+
+    /// Which state the answers are in: the same as long as nothing changed, whichever view they are read through.
+    ///
+    /// Anything derived from the answers, like an expression engine's encoding of them, can be kept for as long
+    /// as the revision stays.
+    package var revision: Revision {
+        switch _variant {
+        case .root:
+            _revision
+        case let .view(parent, _):
+            parent.revision
+        }
+    }
+
+    /// The complete response tree, including when accessed from a choice's follow-up questions.
+    package var root: QuestionnaireResponses {
+        switch _variant {
+        case .root:
+            self
+        case .view(let parent, _):
+            parent.root
+        }
+    }
+
+
+    package init(id: UUID = UUID(), questionnaire: Questionnaire) {
         self.id = id
         self.questionnaire = questionnaire
         _variant = .root(Responses())
@@ -147,9 +184,8 @@ public final class QuestionnaireResponses: Identifiable {
         questionnaire = parent.questionnaire
         _variant = .view(parent: parent, pathFromParent: pathFromParent)
     }
-    
-    
-    func view(appending path: ResponsesPath) -> Self {
+
+    package func view(appending path: ResponsesPath) -> Self {
         Self(parent: self, pathFromParent: path)
     }
 
@@ -164,32 +200,47 @@ public final class QuestionnaireResponses: Identifiable {
             return
         }
         guard let engine = questionnaire.expressionEngine else {
-            // A questionnaire declared in Swift carries no engine until `withExpressionEngine()`
+            // A questionnaire declared in Swift carries no engine until `withExpressionEngine(clock:)`
             // attaches one. Saying so beats leaving every computed value empty, which reads as
             // a scoring bug rather than a setup step.
-            Self.logger.warning(
-                "\(self.questionnaire.metadata.title, privacy: .public) has calculated expressions but no expression engine; call withExpressionEngine() on it before presenting it."
-            )
+            let title = questionnaire.metadata.title.base
+            // os.Logger redacts interpolated values unless marked public; swift-log has no such concept.
+            #if canImport(os)
+            Self.logger.warning("\(title, privacy: .public) has calculated expressions but no expression engine; call withExpressionEngine(clock:) on it.")
+            #else
+            Self.logger.warning("\(title) has calculated expressions but no expression engine; call withExpressionEngine(clock:) on it.")
+            #endif
             return
         }
         isRecalculating = true
         defer {
             isRecalculating = false
         }
-        for task in calculatedTasks {
-            guard let expression = task.calculatedExpression else {
-                continue
-            }
-            do {
-                guard let value = try engine.evaluateValue(expression, for: task, in: self) else {
+        // Every value of a pass is read against the same answers and written in one go: a write invalidates what
+        // the engine derived from the answers, and one per calculated item made an answer cost as many encodings.
+        // A calculated item that reads another settles in the next pass, a chain of them in as many passes as it
+        // is long; what has not settled by then is a cycle and stays as it is.
+        for _ in calculatedTasks.indices {
+            var updated = responses
+            for task in calculatedTasks {
+                guard let expression = task.calculatedExpression else {
                     continue
                 }
-                if responses[task.id].value != value {
-                    responses[task.id] = .init(value: value)
+                do {
+                    guard let value = try engine.evaluateValue(expression, for: task, in: self) else {
+                        continue
+                    }
+                    if updated[task.id].value != value {
+                        updated[task.id] = .init(value: value)
+                    }
+                } catch {
+                    recordExpressionFailure(expression, for: task.id, error: error)
                 }
-            } catch {
-                recordExpressionFailure(expression, for: task.id, error: error)
             }
+            guard updated != responses else {
+                return
+            }
+            responses = updated
         }
     }
 }
@@ -219,12 +270,12 @@ extension QuestionnaireResponses {
             }
             let reason = String(describing: error)
             expressionFailures.append(.init(taskId: taskId, expression: expression, reason: reason))
-            Self.logger.error(
-                """
-                Expression on '\(taskId ?? questionnaire.id, privacy: .public)' failed: \
-                \(expression, privacy: .public) — \(reason, privacy: .public)
-                """
-            )
+            let owner = taskId ?? questionnaire.id
+            #if canImport(os)
+            Self.logger.error("Expression on '\(owner, privacy: .public)' failed: \(expression, privacy: .public) — \(reason, privacy: .public)")
+            #else
+            Self.logger.error("Expression on '\(owner)' failed: \(expression) — \(reason)")
+            #endif
         case .view(let parent, pathFromParent: _):
             parent.recordExpressionFailure(expression, for: taskId, error: error)
         }
@@ -236,7 +287,7 @@ extension QuestionnaireResponses {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension QuestionnaireResponses {
-    func hasResponse(for task: Questionnaire.Task) -> Bool {
+    package func hasResponse(for task: Questionnaire.Task) -> Bool {
         switch task.kind.variant {
         case .instructional:
             // instructional tasks never collect a response; they are always considered as being complete.
@@ -247,7 +298,7 @@ extension QuestionnaireResponses {
     }
     
     
-    func isMissingResponse(for task: Questionnaire.Task) -> Bool {
+    package func isMissingResponse(for task: Questionnaire.Task) -> Bool {
         // NOTE: on platforms without UIKit (eg macOS, which isn't officially supported yet), a required annotate-image
         // task can never satisfy this check; see the non-UIKit branch of `AnnotateImageQuestionKind.makeView(for:using:response:)` for more info.
         // A hidden task is never shown, so it can never block completion.
@@ -263,7 +314,7 @@ extension QuestionnaireResponses {
     /// Determines whether the questionnaire is currently complete in the specified section.
     ///
     /// This function returns `true` iff all currently enabled required tasks have responses, and none of these responses are invalid.
-    func isComplete(in section: Questionnaire.Section) -> Bool {
+    package func isComplete(in section: Questionnaire.Section) -> Bool {
         !isMissingResponses(in: section) && section.tasks.allSatisfy { task in
             // either the task is hidden or disabled, or its response is valid.
             task.isHidden || !shouldEnable(task: task) || validateResponse(for: task).isOk
@@ -282,7 +333,7 @@ extension QuestionnaireResponses {
     /// Determines the next section, taking into account the current responses and task conditions.
     ///
     /// This function automatically skips empty sections, if e.g. a section doesn't contain any tasks, or all of the section's tasks should be skipped, because of their conditions.
-    func nextSection(
+    package func nextSection(
         after section: Questionnaire.Section,
         in sections: some Collection<Questionnaire.Section>
     ) -> Questionnaire.Section? {
@@ -309,7 +360,7 @@ extension QuestionnaireResponses {
     ///
     /// This function goes through the entire questionnaire, in order, re-evaluates each task's ``Questionnaire/Task/enabledCondition``, and removes all responses whose task's
     /// are no longer enabled.
-    func purgeResponsesToDisabledTasks() {
+    package func purgeResponsesToDisabledTasks() {
         _purgeResponsesToDisabledTasks(questionnaire.sections.lazy.flatMap(\.tasks))
     }
     

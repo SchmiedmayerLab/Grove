@@ -51,6 +51,13 @@ struct ContentView: View {
                 Button("Screenshots") {
                     isPresentingScreenshotView = true
                 }
+                NavigationLink("Consent Validation") {
+                    ConsentValidationTestView()
+                }
+                NavigationLink("Consent Footers") {
+                    ConsentFooterTestView()
+                }
+                documentExamples
             }
         }
         .navigationTitle("GroveConsent")
@@ -82,6 +89,7 @@ struct ContentView: View {
             }
             .adjustingSizeOnVisionOS()
         }
+        #if os(macOS)
         .sheet(isPresented: $isPresentingScreenshotView) {
             ManagedNavigationStack {
                 ScreenshotView1()
@@ -89,6 +97,30 @@ struct ContentView: View {
                 ScreenshotView3()
             }
             .adjustingSizeOnVisionOS()
+        }
+        #else
+        // Full screen, so the documentation screenshots show the flow the way an app presents it.
+        .fullScreenCover(isPresented: $isPresentingScreenshotView) {
+            ManagedNavigationStack {
+                ScreenshotView1()
+                ScreenshotView2()
+                ScreenshotView3()
+            }
+            .adjustingSizeOnVisionOS()
+        }
+        #endif
+    }
+
+    @ViewBuilder
+    private var documentExamples: some View {
+        NavigationLink("Heading Hierarchy") {
+            ConsentExampleView(resource: "ConsentTypography")
+        }
+        NavigationLink("Structured Consent") {
+            ConsentExampleView(resource: "ConsentStructured")
+        }
+        NavigationLink("Daily Activity Consent") {
+            ConsentExampleView(resource: "ConsentDailyActivity")
         }
     }
 }

@@ -8,6 +8,7 @@
 
 
 import GroveQuestionnaire
+import GroveQuestionnaireUI
 import SwiftUI
 
 
@@ -16,7 +17,8 @@ struct Example: Identifiable {
     let title: String
     let questionnaire: Questionnaire
     let completionStepConfig: CompletionStepConfig
-    let questionProgressConfig: QuestionProgressConfig
+    let progress: QuestionnaireProgress
+    let hints: QuestionnaireHints
     let completionAction: CompletionAction
 
     var id: String {
@@ -29,13 +31,16 @@ struct Example: Identifiable {
         // The renderer's own default: an extra screen to dismiss is a cost, and the Completion
         // Flow examples are where it is meant to be looked at.
         completionStepConfig: CompletionStepConfig = .disable,
-        questionProgressConfig: QuestionProgressConfig = .disable,
+        progress: QuestionnaireProgress = .bar,
+        // Every hint on, so the catalog shows what the sheet can say.
+        hints: QuestionnaireHints = .all,
         completionAction: CompletionAction = .submit
     ) {
-        self.title = title ?? questionnaire.metadata.title
+        self.title = title ?? questionnaire.metadata.title.base
         self.questionnaire = questionnaire
         self.completionStepConfig = completionStepConfig
-        self.questionProgressConfig = questionProgressConfig
+        self.progress = progress
+        self.hints = hints
         self.completionAction = completionAction
     }
 }
@@ -78,6 +83,7 @@ struct ExampleCatalog: View {
         }
         .navigationTitle(route.title)
         .runsQuestionnaires($running)
+        .startsAtLaunch(groups.flatMap(\.examples), in: $running)
     }
 }
 
@@ -99,6 +105,25 @@ extension View {
     func runsQuestionnaires(_ example: Binding<Example?>) -> some View {
         modifier(QuestionnaireRunner(example: example))
     }
+
+    /// Starts whichever of `examples` the launch asked for, once the page is on screen.
+    func startsAtLaunch(_ examples: [Example], in example: Binding<Example?>) -> some View {
+        modifier(LaunchStarter(examples: examples, example: example))
+    }
+}
+
+
+private struct LaunchStarter: ViewModifier {
+    let examples: [Example]
+    @Binding var example: Example?
+
+    func body(content: Content) -> some View {
+        content.task {
+            if let waiting = examples.first(where: { LaunchShortcut.isWaiting($0.title) }), LaunchShortcut.claim(waiting.title) {
+                example = waiting
+            }
+        }
+    }
 }
 
 
@@ -109,6 +134,8 @@ private struct QuestionnaireRunner: ViewModifier {
     }
 
     @Environment(ResponsesStore.self) private var responsesStore
+    @Environment(SheetSettings.self) private var settings
+    @Environment(\.locale) private var locale
 
     @Binding var example: Example?
 
@@ -122,9 +149,10 @@ private struct QuestionnaireRunner: ViewModifier {
             .sheet(item: $example) { running in
                 QuestionnaireSheet(
                     running.questionnaire,
-                    completionStepConfig: running.completionStepConfig,
-                    questionProgressConfig: running.questionProgressConfig,
-                    completionAction: running.completionAction
+                    completionStepConfig: settings.completionStepConfig(for: running),
+                    progress: settings.progress(for: running),
+                    hints: settings.hints(for: running),
+                    completionAction: settings.completionAction(for: running)
                 ) { result in
                     if case .completed(let responses) = result {
                         // Throwing here is what a failed submit looks like: the renderer reports it
@@ -132,7 +160,13 @@ private struct QuestionnaireRunner: ViewModifier {
                         guard !failsSubmission else {
                             throw SubmissionFailure()
                         }
-                        try responsesStore.record(responses, from: running.title)
+                        try responsesStore.record(
+                            responses,
+                            from: running.title,
+                            renderedIn: locale,
+                            authored: .now,
+                            authoredTimeZone: .current
+                        )
                     }
                     example = nil
                 }

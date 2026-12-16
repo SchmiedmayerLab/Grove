@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import GroveFoundation
 import GroveQuestionnaire
 import SwiftUI
 import UniformTypeIdentifiers
@@ -19,7 +20,9 @@ extension Questionnaire {
         Metadata(
             id: "org.grovealliance.GroveQuestionnaire.demo.\(id)",
             url: URL(string: "https://grovealliance.org/questionnaires/demo/\(id)"),
-            title: title,
+            version: "1.0.0",
+            language: "en-US",
+            title: .init(title),
             explainer: ""
         )
     }
@@ -276,7 +279,7 @@ extension Questionnaire {
         metadata: metadata("file-attachment", "File Attachment"),
         sections: [.init(id: "s0", tasks: [
             .init(id: "t0", title: "Photo Question", kind: .fileAttachment(.init(
-                contentTypes: [.image],
+                contentTypes: [.png, .jpeg, "image/heic"],
                 maxSize: nil,
                 allowsMultipleSelection: false
             )))
@@ -384,7 +387,7 @@ extension Questionnaire.Task {
         .init(id: "taskTime", title: "Test Task: Time", kind: .dateTime(.init(style: .timeOnly))),
         .init(id: "taskText", title: "Test Task: Text", kind: .freeText(.init())),
         .init(id: "taskNumber1", title: "Test Task: Number (Pad)", kind: .numeric(.init(inputMode: .numberPad(.decimal)))),
-        .init(id: "taskNumber2", title: "Test Task: Number (Slider)", kind: .numeric(.init(inputMode: .slider(stepValue: 1)))),
+        .init(id: "taskNumber2", title: "Test Task: Number (Slider)", kind: .numeric(.init(inputMode: .slider(stepValue: 1), minimum: 0, maximum: 10))),
         .init(
             id: "taskChoice1",
             title: "Test Task: Choice (1)",
@@ -418,7 +421,7 @@ extension Questionnaire.Task {
             ))
         ),
         .init(id: "taskAttachment", title: "Test Task: Attachment", kind: .fileAttachment(.init(
-            contentTypes: [.image],
+            contentTypes: [.png, .jpeg, "image/heic"],
             allowsMultipleSelection: true
         )))
     ]

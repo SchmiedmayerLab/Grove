@@ -80,8 +80,11 @@ enum QuestionKinds {
         .optional()
 
     static let day = DateQuestion("day", "Date")
+        .optional()
     static let moment = DateQuestion.time("moment", "Time")
+        .optional()
     static let dayAndMoment = DateQuestion.dateTime("day-and-moment", "Date and time")
+        .optional()
 
     static let rating = NumberQuestion("rating", "Decimal, as a slider")
         .range(-5...12)
@@ -100,6 +103,7 @@ enum QuestionKinds {
     static let questionnaire = Questionnaire(
         url: URL(string: "https://grovealliance.org/samples/QuestionKinds")!,
         version: "1.0.0",
+        language: "en-US",
         title: "Question Kinds",
         explainer: "A page each of text and choice, dates, and numbers."
     ) {

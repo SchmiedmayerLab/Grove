@@ -22,37 +22,56 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         app.buttons["OpenImageAnnotationEditor"].tap()
 
         let canvas = app.descendants(matching: .any)["ImageAnnotationCanvas"].firstMatch
-        XCTAssert(canvas.waitForExistence(timeout: 5))
+        XCTAssert(waitUntil(timeout: 5) { canvas.exists })
+        // the questionnaire behind the sheet has a Close button of its own
+        let closeEditor = app.buttons["CloseImageAnnotationEditor"]
         XCTAssert(app.staticTexts["Where do you feel pain or stiffness?"].exists)
         XCTAssertFalse(app.staticTexts["Region"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["Move & Zoom"].exists)
-        XCTAssert(app.buttons["Close"].exists)
-        XCTAssertFalse(app.buttons["Remove"].exists)
+        XCTAssert(closeEditor.exists)
         XCTAssertFalse(app.buttons["Done"].exists)
         XCTAssertFalse(app.buttons["Undo"].exists)
         XCTAssertFalse(app.buttons["Redo"].exists)
 
         let painRegion = app.buttons["AnnotationRegion:Pain"]
+        let eraser = app.buttons["AnnotationEraser"]
         XCTAssert(painRegion.exists)
         XCTAssert(painRegion.isSelected)
+        XCTAssert(eraser.exists)
+        XCTAssertFalse(eraser.isSelected)
         canvas.pinch(withScale: 2, velocity: 1)
         canvas.pinch(withScale: 0.5, velocity: -1)
-        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.4))
-            .press(
-                forDuration: 0.1,
-                thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.6))
-        )
-        XCTAssert(app.buttons["Remove"].waitForExistence(timeout: 2))
-        XCTAssert(app.buttons["Done"].exists)
+        let strokeStart = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.4))
+        let strokeEnd = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.6))
+        strokeStart.press(forDuration: 0.1, thenDragTo: strokeEnd)
+        // the stroke is drawn at once but filed into the history a moment after the pen lifts
+        XCTAssert(waitUntil(timeout: 2) {
+            app.buttons["Done"].exists && app.buttons["Undo"].exists && app.buttons["Undo"].isEnabled
+        })
         XCTAssert(app.buttons["Undo"].exists)
         XCTAssert(app.buttons["Redo"].exists)
         XCTAssert(app.buttons["Undo"].isEnabled)
         XCTAssertFalse(app.buttons["Redo"].isEnabled)
+        XCTAssertFalse(closeEditor.exists)
         app.buttons["Undo"].tap()
         XCTAssert(app.buttons["Redo"].isEnabled)
-        XCTAssert(app.buttons["Close"].exists)
+        XCTAssert(waitUntil(timeout: 2) { closeEditor.exists })
         app.buttons["Redo"].tap()
-        XCTAssert(app.buttons["Done"].waitForExistence(timeout: 2))
+        XCTAssert(waitUntil(timeout: 2) { app.buttons["Done"].exists })
+
+        eraser.tap()
+        XCTAssert(eraser.isSelected)
+        XCTAssertFalse(painRegion.isSelected)
+        strokeStart.press(forDuration: 0.1, thenDragTo: strokeEnd)
+        // the pass along the stroke takes it out entirely, and the erase is one step of the history;
+        // PencilKit reports the erase only once the pen lifts, so Undo has to wait for the editor to show it
+        XCTAssert(waitUntil(timeout: 5) { closeEditor.exists })
+        XCTAssert(app.buttons["Undo"].isEnabled)
+        app.buttons["Undo"].tap()
+        XCTAssert(waitUntil(timeout: 2) { app.buttons["Done"].exists })
+        painRegion.tap()
+        XCTAssert(painRegion.isSelected)
+        XCTAssertFalse(eraser.isSelected)
         app.buttons["Done"].tap()
         XCTAssert(questionnaire.waitUntilReadiness(.ready))
         questionnaire.tapPrimaryAction()
@@ -69,20 +88,18 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
 
         questionnaire.question("t0").attachFile(from: .photoLibrary)
         let image = app.otherElements["Photos"].scrollViews.otherElements["photos_sectioned_layout"].images.firstMatch
-        XCTAssert(image.waitForExistence(timeout: 30))
+        XCTAssert(waitUntil(timeout: 30) { image.exists })
         image.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         do {
             let task0 = app.otherElements["Task:t0"]
-            XCTAssert(
-                task0.staticTexts.element(
-                    matching: "identifier = %@ AND label MATCHES %@", "FileAttachmentFilename", "IMG_.*.jpeg"
-                ).waitForExistence(timeout: 30)
+            let filename = task0.staticTexts.element(
+                matching: "identifier = %@ AND label MATCHES %@", "FileAttachmentFilename", "IMG_.*.jpeg"
             )
-            XCTAssert(
-                task0.staticTexts.element(
-                    matching: "identifier = %@ AND label MATCHES %@", "FileAttachmentFilesize", ".* MB"
-                ).waitForExistence(timeout: 10)
+            XCTAssert(waitUntil(timeout: 30) { filename.exists })
+            let filesize = task0.staticTexts.element(
+                matching: "identifier = %@ AND label MATCHES %@", "FileAttachmentFilesize", ".* MB"
             )
+            XCTAssert(waitUntil(timeout: 10) { filesize.exists })
         }
         XCTAssertEqual(questionnaire.question("t0").attachedFilenames.count, 1)
         XCTAssert(questionnaire.waitUntilReadiness(.ready))
@@ -115,12 +132,14 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(questionnaire.question("continent").waitUntilAsked())
 
         questionnaire.tapPrimaryAction()
-        XCTAssert(questionnaire.question("continent").blockingMark.waitForExistence(timeout: 10))
+        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("continent").blockingMark.exists })
 
         questionnaire.question("continent").chooseFromMenu("Europe")
-        XCTAssert(questionnaire.question("continent").blockingMark.waitForNonExistence(timeout: 5))
-        // the questions that were not answered keep their mark
-        XCTAssert(questionnaire.question("flavour").isMarkedAsBlocking)
+        XCTAssert(waitUntil(timeout: 5) { !questionnaire.question("continent").blockingMark.exists })
+        // The neighbouring unanswered question keeps its mark. Checking it here avoids
+        // dragging the sheet back to a question above the drop-down.
+        XCTAssert(waitUntil(timeout: 10) { questionnaire.question("agrees").blockingMark.exists })
+        XCTAssert(questionnaire.waitUntilReadiness(.incomplete))
     }
 
 
@@ -157,9 +176,9 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         let toggle = app.buttons["StopwatchToggle"]
         XCTAssertEqual(toggle.label, "Start")
         toggle.tap()
-        XCTAssert(toggle.wait(for: \.label, toEqual: "Stop", timeout: 5))
+        XCTAssert(waitUntil(timeout: 5) { toggle.exists && toggle.label == "Stop" })
         toggle.tap()
-        XCTAssert(toggle.wait(for: \.label, toEqual: "Start", timeout: 5))
+        XCTAssert(waitUntil(timeout: 5) { toggle.exists && toggle.label == "Start" })
 
         // the elapsed time is only written back when the watch is stopped
         XCTAssert(questionnaire.waitUntilReadiness(.ready))

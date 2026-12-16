@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: MIT
 //
 
+private import Foundation
 private import GroveFoundation
 
 
@@ -29,7 +30,7 @@ extension QuestionnaireResponses {
     
     /// Determines whether the task should currently be enabled, based on its ``Questionnaire/Task/enabledCondition``
     /// and the conditions of the groups enclosing it.
-    func shouldEnable(task: Questionnaire.Task) -> Bool {
+    package func shouldEnable(task: Questionnaire.Task) -> Bool {
         shouldEnable(task: task, visited: [])
     }
 
@@ -81,6 +82,60 @@ extension QuestionnaireResponses {
     }
     
     
+    /// Whether the task's enablement can still change with answers not yet given.
+    ///
+    /// A condition over an unanswered question, or an expression with nothing to evaluate over, is
+    /// unsettled: the task may yet be asked. Everything else is settled, one way or the other.
+    package func isEnablementSettled(for task: Questionnaire.Task) -> Bool {
+        isEnablementSettled(for: task, visited: [])
+    }
+
+    private func isEnablementSettled(for task: Questionnaire.Task, visited: Set<Questionnaire.Task.ID>) -> Bool {
+        guard !visited.contains(task.id) else {
+            return true
+        }
+        let visited = visited.union([task.id])
+        let config = TaskLookupConfig(limitToPreviousTasks: false, exposeParentScope: true)
+        return task.groupPath.allSatisfy { isSettled($0.condition, for: task, visited: visited, config: config) }
+            && isSettled(task.enabledCondition, for: task, visited: visited, config: config)
+    }
+
+    private func isSettled(
+        _ condition: Questionnaire.Condition,
+        for task: Questionnaire.Task,
+        visited: Set<Questionnaire.Task.ID>,
+        config: TaskLookupConfig
+    ) -> Bool {
+        func settled(_ inner: Questionnaire.Condition) -> Bool {
+            isSettled(inner, for: task, visited: visited, config: config)
+        }
+        func holds(_ inner: Questionnaire.Condition) -> Bool {
+            evaluate(inner, for: task, visited: visited, config: config)
+        }
+        switch condition {
+        case .not(let inner):
+            return settled(inner)
+        case .all(let inner):
+            // One settled miss decides it; otherwise every part has to be settled.
+            return inner.contains { settled($0) && !holds($0) } || inner.allSatisfy { settled($0) }
+        case .any(let inner):
+            return inner.contains { settled($0) && holds($0) } || inner.allSatisfy { settled($0) }
+        case .expression(let expression):
+            guard let engine = questionnaire.expressionEngine else {
+                return true
+            }
+            return (try? engine.evaluateBoolean(expression, scope: .item(task.id), in: self)) != .empty
+        case .hasResponse(let taskId), .isMissingResponse(let taskId), .responseValueComparison(let taskId, _, _):
+            guard let resolved = resolveTaskId(targetTaskId: taskId, currentTaskId: task.id, using: config) else {
+                return true
+            }
+            // An answer settles it, and so does the referenced question being ruled out for good.
+            return resolved.responses.hasResponse(for: resolved.task)
+                || (!resolved.responses.shouldEnable(task: resolved.task, visited: visited)
+                    && resolved.responses.isEnablementSettled(for: resolved.task, visited: visited))
+        }
+    }
+
     /// Looks up a ``Questionnaire/Task``, based on its id, in compliance with a ``TaskLookupConfig``.
     private func resolveTaskId( // swiftlint:disable:this cyclomatic_complexity
         targetTaskId: Questionnaire.Task.ID,
@@ -309,7 +364,7 @@ extension QuestionnaireResponses {
                         response <= expected
                     }
                 case .dateAndTime:
-                    let cal = Calendar.current
+                    let cal = Calendar.dateAnswers(in: .current)
                     guard let response = cal.date(from: response), let expected = cal.date(from: expected) else {
                         return false
                     }
@@ -334,7 +389,7 @@ extension QuestionnaireResponses {
                     // Same-unit magnitude comparison; a condition without a unit matches any.
                     // A unit the participant chose (unitOption) takes precedence over the fixed unit.
                     let taskUnit = responses[task.id].value.quantityValue?.unitCode
-                        ?? config.unitCode ?? (config.unit.isEmpty ? nil : config.unit)
+                        ?? config.unitCode ?? (config.unit.base.isEmpty ? nil : config.unit.base)
                     guard unitCode == nil || unitCode == taskUnit,
                           let response = responses[task.id].value.numberValue else {
                         return false

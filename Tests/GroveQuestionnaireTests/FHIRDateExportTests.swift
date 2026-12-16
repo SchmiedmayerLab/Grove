@@ -1,0 +1,260 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import Foundation
+@testable import GroveQuestionnaire
+@testable import GroveQuestionnaireFHIR
+import ModelsR4
+import Testing
+
+
+/// A date question exports its initial value and bounds typed like its answers, and reads them back as they were.
+@Suite
+struct FHIRDateExportTests {
+    private typealias Style = GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style
+    private typealias JSONObject = [String: Any]
+
+    private static let tokyo = TimeZone(identifier: "Asia/Tokyo")! // swiftlint:disable:this force_unwrapping
+    private static let berlin = TimeZone(identifier: "Europe/Berlin")! // swiftlint:disable:this force_unwrapping
+    private static let utc = TimeZone(secondsFromGMT: 0)! // swiftlint:disable:this force_unwrapping
+    /// 09:30 on 3 December 2026 in Tokyo.
+    private static let morning = ISO8601DateFormatter().date(from: "2026-12-03T00:30:00Z")! // swiftlint:disable:this force_unwrapping
+
+    private static func questionnaire(
+        @QuestionnaireBuilder sections: () -> [GroveQuestionnaire.Questionnaire.Section]
+    ) throws -> GroveQuestionnaire.Questionnaire {
+        GroveQuestionnaire.Questionnaire(
+            url: try #require(URL(string: "https://example.org/fhir/Questionnaire/dates")),
+            version: "1.0.0",
+            language: "en-US",
+            title: "Dates",
+            sections: sections
+        )
+    }
+
+    /// The FHIR export of `questionnaire` as a consumer reads its JSON, and the questionnaire imported from that JSON
+    /// by a participant in `timeZone`.
+    private static func roundTrip(
+        _ questionnaire: GroveQuestionnaire.Questionnaire,
+        in timeZone: TimeZone
+    ) throws -> (json: JSONObject, imported: GroveQuestionnaire.Questionnaire) {
+        let data = try JSONEncoder().encode(try ModelsR4.Questionnaire(questionnaire))
+        let json = try #require(try JSONSerialization.jsonObject(with: data) as? JSONObject)
+        let fhir = try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: data)
+        let imported = try GroveQuestionnaire.Questionnaire(fhir, clock: .fixed(at: questionnaireResponseTestAuthoredAt, in: timeZone))
+        return (json, imported)
+    }
+
+    private static func item(_ linkId: String, in object: JSONObject) -> JSONObject? {
+        for item in object["item"] as? [JSONObject] ?? [] {
+            if item["linkId"] as? String == linkId {
+                return item
+            }
+            if let found = Self.item(linkId, in: item) {
+                return found
+            }
+        }
+        return nil
+    }
+
+    private static func initial(_ linkId: String, in json: JSONObject) -> [String: String] {
+        (item(linkId, in: json)?["initial"] as? [JSONObject])?.first as? [String: String] ?? [:]
+    }
+
+    private static func bound(_ name: String, of linkId: String, in json: JSONObject) -> [String: String] {
+        let url = "http://hl7.org/fhir/StructureDefinition/\(name)"
+        let extensions = item(linkId, in: json)?["extension"] as? [JSONObject] ?? []
+        guard var bound = extensions.first(where: { $0["url"] as? String == url }) else {
+            return [:]
+        }
+        bound["url"] = nil
+        return bound as? [String: String] ?? [:]
+    }
+
+    private static func task(_ id: String, in questionnaire: GroveQuestionnaire.Questionnaire) throws -> GroveQuestionnaire.Questionnaire.Task {
+        try #require(questionnaire.sections.flatMap(\.tasks).first { $0.id == id })
+    }
+
+    private static func config(of task: GroveQuestionnaire.Questionnaire.Task) throws -> GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig {
+        guard case .dateTime(let config) = task.kind.variant else {
+            Issue.record("Expected a date question, got \(task.kind)")
+            throw CancellationError()
+        }
+        return config
+    }
+
+    @Test
+    func initialValuesExportTypedLikeTheirAnswers() throws {
+        let source = try Self.questionnaire {
+            Section("s1") {
+                DateQuestion("birth-date", "Birth date").initialValue(Self.morning, in: Self.tokyo)
+                DateQuestion.dateTime("measured-at", "Measured at").initialValue(Self.morning, in: Self.tokyo)
+                // A time has no year, which once failed the whole export.
+                DateQuestion.time("woke-at", "Woke at").initialValue(Self.morning, in: Self.tokyo)
+            }
+        }
+        let (json, imported) = try Self.roundTrip(source, in: Self.tokyo)
+        #expect(Self.initial("birth-date", in: json) == ["valueDate": "2026-12-03"])
+        #expect(Self.initial("measured-at", in: json) == ["valueDateTime": "2026-12-03T09:30:00+09:00"])
+        #expect(Self.initial("woke-at", in: json) == ["valueTime": "09:30:00"])
+        for id in ["birth-date", "measured-at", "woke-at"] {
+            #expect(try Self.task(id, in: imported).initialValue == Self.task(id, in: source).initialValue, "\(id)")
+        }
+
+        // A participant elsewhere starts the question at the same instant.
+        let elsewhere = try Self.roundTrip(source, in: Self.berlin).imported
+        let measuredAt = try #require(Self.task("measured-at", in: elsewhere).initialValue?.dateValue)
+        #expect(Calendar.dateAnswers(in: Self.utc).date(from: measuredAt) == Self.morning)
+    }
+
+    @Test
+    func aDateTimeInitialWithoutAnOffsetExportsTheDevicesOffset() throws {
+        let components = DateComponents(year: 2026, month: 12, day: 3, hour: 9, minute: 30)
+        let source = try Self.questionnaire {
+            Section("s1") {
+                DateQuestion.dateTime("measured-at", "Measured at").initialValue(components)
+            }
+        }
+        let (json, imported) = try Self.roundTrip(source, in: .current)
+        let value = try #require(Self.initial("measured-at", in: json)["valueDateTime"])
+        #expect(value.hasPrefix("2026-12-03T09:30:00"))
+        #expect(try ModelsR4.DateTime(value).asNSDate() == Calendar.dateAnswers(in: .current).date(from: components))
+        let initial = try #require(Self.task("measured-at", in: imported).initialValue?.dateValue)
+        #expect([initial.year, initial.month, initial.day, initial.hour, initial.minute] == [2026, 12, 3, 9, 30])
+    }
+
+    @Test
+    func aPartialDateTimeExportsWithoutATime() throws {
+        let source = try Self.questionnaire {
+            Section("s1") {
+                DateQuestion.dateTime("measured-in", "Measured in")
+                    .initialValue(DateComponents(year: 2026, month: 12))
+                    .range(from: DateComponents(year: 2026))
+            }
+        }
+        // A time after a partial date, as in 2026-12T00:00:00Z, is not a FHIR dateTime: the JSON would not read back.
+        let (json, imported) = try Self.roundTrip(source, in: Self.tokyo)
+        #expect(Self.initial("measured-in", in: json) == ["valueDateTime": "2026-12"])
+        #expect(Self.bound("minValue", of: "measured-in", in: json) == ["valueDateTime": "2026"])
+        #expect(try Self.task("measured-in", in: imported).initialValue == Self.task("measured-in", in: source).initialValue)
+    }
+
+    @Test
+    func boundsExportTypedLikeTheirAnswers() throws {
+        let opening = Style.dateAndTime.answer(for: Self.morning, in: Self.tokyo)
+        let closing = Style.dateAndTime.answer(for: Self.morning.addingTimeInterval(8 * 3600), in: Self.tokyo)
+        let source = try Self.questionnaire {
+            Section("s1") {
+                DateQuestion("birth-date", "Birth date")
+                    .range(from: DateComponents(year: 1900, month: 1, day: 1), to: DateComponents(year: 2026, month: 12, day: 3))
+                DateQuestion.dateTime("measured-at", "Measured at")
+                    .range(from: opening, to: closing)
+                DateQuestion.time("woke-at", "Woke at")
+                    .range(from: DateComponents(hour: 4, minute: 0, second: 0), to: DateComponents(hour: 11, minute: 30, second: 0))
+            }
+        }
+        let (json, imported) = try Self.roundTrip(source, in: Self.tokyo)
+        #expect(Self.bound("minValue", of: "birth-date", in: json) == ["valueDate": "1900-01-01"])
+        #expect(Self.bound("maxValue", of: "birth-date", in: json) == ["valueDate": "2026-12-03"])
+        #expect(Self.bound("minValue", of: "measured-at", in: json) == ["valueDateTime": "2026-12-03T09:30:00+09:00"])
+        #expect(Self.bound("maxValue", of: "measured-at", in: json) == ["valueDateTime": "2026-12-03T17:30:00+09:00"])
+        #expect(Self.bound("minValue", of: "woke-at", in: json) == ["valueTime": "04:00:00"])
+        #expect(Self.bound("maxValue", of: "woke-at", in: json) == ["valueTime": "11:30:00"])
+        for id in ["birth-date", "measured-at", "woke-at"] {
+            let exported = try Self.config(of: Self.task(id, in: source))
+            let read = try Self.config(of: Self.task(id, in: imported))
+            #expect(read.minValue == exported.minValue, "\(id)")
+            #expect(read.maxValue == exported.maxValue, "\(id)")
+        }
+    }
+
+    @Test
+    func aDateBoundWithoutAYearFailsTheExport() throws {
+        let source = try Self.questionnaire {
+            Section("s1") {
+                DateQuestion("birth-date", "Birth date").range(from: DateComponents(month: 1, day: 1))
+            }
+        }
+        #expect(throws: (any Error).self) {
+            try ModelsR4.Questionnaire(source)
+        }
+    }
+
+    @Test
+    func pairValidationOrdersDateTimeBoundsByInstant() throws {
+        // At most 10:00 UTC.
+        let measuredAt = DateQuestion.dateTime("measured-at", "Measured at")
+            .range(to: DateComponents(timeZone: Self.utc, year: 2026, month: 12, day: 3, hour: 10, minute: 0, second: 0))
+        let source = try Self.questionnaire {
+            Section("s1") {
+                measuredAt
+            }
+        }
+        let berlinWinter = try #require(TimeZone(secondsFromGMT: 3600))
+        func pair(answeredAtHour hour: Int) throws -> ResourcePair {
+            let responses = QuestionnaireResponses(questionnaire: source)
+            responses[measuredAt] = DateComponents(timeZone: berlinWinter, year: 2026, month: 12, day: 3, hour: hour, minute: 30, second: 0)
+            return try ResourceBuilder().pair(
+                from: responses,
+                renderedIn: questionnaireResponseTestLocale,
+                authored: questionnaireResponseTestAuthoredAt,
+                authoredTimeZone: berlinWinter
+            )
+        }
+        // 10:30 in Berlin is 09:30 UTC: within the bound, though its text sorts after it.
+        _ = try pair(answeredAtHour: 10)
+        // 11:30 in Berlin is 10:30 UTC.
+        #expect(throws: ContractError.self) {
+            try pair(answeredAtHour: 11)
+        }
+    }
+
+    @Test
+    func pairValidationComparesDateAndTimeBoundsInFull() throws {
+        let birthDate = DateQuestion("birth-date", "Birth date")
+            .range(from: DateComponents(year: 2026, month: 1, day: 1), to: DateComponents(year: 2026, month: 12, day: 3))
+        let wokeAt = DateQuestion.time("woke-at", "Woke at")
+            .range(from: DateComponents(hour: 4, minute: 0, second: 0), to: DateComponents(hour: 11, minute: 30, second: 0))
+        let source = try Self.questionnaire {
+            Section("s1") {
+                birthDate
+                wokeAt
+            }
+        }
+        func pair(born: DateComponents, woke: DateComponents) throws -> ResourcePair {
+            let responses = QuestionnaireResponses(questionnaire: source)
+            responses[birthDate] = born
+            responses[wokeAt] = woke
+            return try ResourceBuilder().pair(
+                from: responses,
+                renderedIn: questionnaireResponseTestLocale,
+                authored: questionnaireResponseTestAuthoredAt,
+                authoredTimeZone: questionnaireResponseTestTimeZone
+            )
+        }
+        let inRange = (born: DateComponents(year: 2026, month: 6, day: 1), woke: DateComponents(hour: 11, minute: 0, second: 0))
+        _ = try pair(born: inRange.born, woke: inRange.woke)
+        // Past the bound within its year and its hour, which a comparison of the leading number alone accepted.
+        #expect(throws: ContractError.self) {
+            try pair(born: DateComponents(year: 2026, month: 12, day: 25), woke: inRange.woke)
+        }
+        #expect(throws: ContractError.self) {
+            try pair(born: inRange.born, woke: DateComponents(hour: 11, minute: 45, second: 0))
+        }
+    }
+
+    @Test
+    func pairValidationComparesTimesByValue() {
+        // A bound is inclusive, however its seconds are spelled.
+        #expect(PairRules.lessThanOrEqual("11:30:00.0", "11:30:00") == true)
+        #expect(PairRules.lessThanOrEqual("11:30:00", "11:30:00.0") == true)
+        #expect(PairRules.lessThanOrEqual("11:30:00.5", "11:30:00") == false)
+        // A leap second is the last second of its minute, not the first of the next.
+        #expect(PairRules.lessThanOrEqual("13:00:00", "12:59:60") == false)
+    }
+}

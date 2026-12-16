@@ -15,29 +15,202 @@ import Synchronization
 
 /// Used to keep track of previously-fetched SensorKit samples to avoid duplicates when querying data.
 struct QueryAnchor: Hashable, Codable, Sendable {
+    private enum CodingKeys: String, CodingKey {
+        case timestamp
+        case resetGeneration
+        case batchSequence
+        case pendingBatch
+        case streamPartition
+    }
+
+    struct PendingBatch: Hashable, Codable, Sendable {
+        enum Mode: String, Codable, Sendable {
+            case sampleCount
+            case timeRange
+        }
+
+        let mode: Mode
+        let lowerBound: Date?
+        let upperBound: Date
+        let sampleCount: Int
+
+        var timeRange: Range<Date>? {
+            guard mode == .timeRange, let lowerBound else {
+                return nil
+            }
+            return lowerBound..<upperBound
+        }
+
+        static func sampleCount(deliveryTimestamp: Date, sampleCount: Int) -> Self {
+            Self(
+                mode: .sampleCount,
+                lowerBound: nil,
+                upperBound: deliveryTimestamp,
+                sampleCount: sampleCount
+            )
+        }
+
+        static func timeRange(_ timeRange: Range<Date>, sampleCount: Int) -> Self {
+            Self(
+                mode: .timeRange,
+                lowerBound: timeRange.lowerBound,
+                upperBound: timeRange.upperBound,
+                sampleCount: sampleCount
+            )
+        }
+    }
+
     /// The most-recent point in time for which data was queried.
     ///
     /// Note that this refers to the upper bound of the time range *for* which data was queried, not the point in time *at* which the query took place.
     let timestamp: Date
+
+    /// Monotonically increases whenever the consumer explicitly resets this cursor.
+    ///
+    /// Acknowledgements bind to both the timestamp and this generation, so a batch fetched before
+    /// reset can never restore the reset cursor afterwards.
+    let resetGeneration: UInt64
+
+    /// Number of non-empty acquisition batches durably acknowledged in this reset generation.
+    /// This advances even when SensorKit delivers consecutive batches at the same timestamp.
+    let batchSequence: UInt64
+
+    /// Durable delivery boundary of a batch exposed to a consumer but not yet acknowledged.
+    ///
+    /// Persisting this before the batch is yielded makes a crash retry reuse the same query mode,
+    /// range or delivery timestamp, and requested sample count even if the caller changes its
+    /// configured batch size after restart. SensorKit does not promise exact-content replay for
+    /// that boundary; consumers that assign per-record identities must verify retried content and
+    /// fail closed if SensorKit backfills or reorders the pending delivery.
+    let pendingBatch: PendingBatch?
+
+    /// Separates this cursor's acquisition coordinates from those of every other cursor of its sensor and device.
+    ///
+    /// A cursor that starts without persisted state restarts at the same coordinates as the one before it, for example
+    /// after a reinstall, so a fresh cursor mints a random partition and keeps it through every later state. It mints it
+    /// the first time it persists anything, never in ``init()``: that value is the empty sentinel which loading returns and
+    /// ``ManagedQueryAnchor`` compares against. `0` is the partition of a cursor persisted before partitions existed.
+    let streamPartition: UInt64
+
+    /// The partition of the state that follows this one: a fresh cursor mints its own as it leaves the empty sentinel.
+    private var nextStreamPartition: UInt64 {
+        self == QueryAnchor() ? .random(in: 1...UInt64.max) : streamPartition
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    var acquisitionBatchCoordinate: SensorKit.AcquisitionBatchCoordinate {
+        SensorKit.AcquisitionBatchCoordinate(
+            streamPartition: streamPartition,
+            cursorTimestamp: timestamp,
+            resetGeneration: resetGeneration,
+            sequence: batchSequence
+        )
+    }
     
     /// Creates a new, empty `QueryAnchor`.
     init() {
         self.timestamp = .distantPast
+        self.resetGeneration = 0
+        self.batchSequence = 0
+        self.pendingBatch = nil
+        self.streamPartition = 0
     }
     
     /// Creates a new `QueryAnchor` for the specified timestamp.
-    init(timestamp: Date) {
+    init(
+        timestamp: Date,
+        resetGeneration: UInt64 = 0,
+        batchSequence: UInt64 = 0,
+        pendingBatch: PendingBatch? = nil,
+        streamPartition: UInt64 = 0
+    ) {
         self.timestamp = timestamp
+        self.resetGeneration = resetGeneration
+        self.batchSequence = batchSequence
+        self.pendingBatch = pendingBatch
+        self.streamPartition = streamPartition
     }
-    
+
     init(from decoder: any Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        timestamp = try container.decode(Date.self)
+        // The legacy representation encoded only a date. Decode it as generation zero so the first
+        // reset after migration can fence any earlier acknowledgement deterministically.
+        if let timestamp = try? decoder.singleValueContainer().decode(Date.self) {
+            self.init(timestamp: timestamp)
+            return
+        }
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            timestamp: try container.decode(Date.self, forKey: .timestamp),
+            resetGeneration: try container.decode(UInt64.self, forKey: .resetGeneration),
+            batchSequence: try container.decodeIfPresent(UInt64.self, forKey: .batchSequence) ?? 0,
+            pendingBatch: try container.decodeIfPresent(PendingBatch.self, forKey: .pendingBatch),
+            streamPartition: try container.decodeIfPresent(UInt64.self, forKey: .streamPartition) ?? 0
+        )
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    static func requireDeliveryAnchor(_ deliveredAnchor: Self?) throws -> Self {
+        guard let deliveredAnchor else {
+            throw SensorKit.QueryAnchorAcknowledgementError.missingDeliveryAnchor
+        }
+        return deliveredAnchor
+    }
+
+    func advancedPastEmptyRange(to timestamp: Date) -> Self {
+        Self(
+            timestamp: timestamp,
+            resetGeneration: resetGeneration,
+            batchSequence: batchSequence,
+            streamPartition: nextStreamPartition
+        )
+    }
+
+    func preparing(_ pendingBatch: PendingBatch) -> Self {
+        Self(
+            timestamp: timestamp,
+            resetGeneration: resetGeneration,
+            batchSequence: batchSequence,
+            pendingBatch: pendingBatch,
+            streamPartition: nextStreamPartition
+        )
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    func committingPendingBatch() throws -> Self {
+        guard let pendingBatch else {
+            return self
+        }
+        let (nextSequence, overflow) = batchSequence.addingReportingOverflow(1)
+        guard !overflow else {
+            throw SensorKit.QueryAnchorAcknowledgementError.exhaustedBatchSequence
+        }
+        return Self(
+            timestamp: pendingBatch.upperBound,
+            resetGeneration: resetGeneration,
+            batchSequence: nextSequence,
+            streamPartition: streamPartition
+        )
+    }
+
+    func reset() -> Self {
+        Self(timestamp: .distantPast, resetGeneration: resetGeneration &+ 1, streamPartition: nextStreamPartition)
+    }
+
+    /// Abandons the pending batch but keeps the committed cursor, under a new reset generation.
+    ///
+    /// The abandoned range is fetched again, and the new generation gives its records fresh
+    /// acquisition coordinates, so no identity minted for the abandoned delivery is reused.
+    func discardingPendingBatch() -> Self {
+        Self(timestamp: timestamp, resetGeneration: resetGeneration &+ 1, streamPartition: streamPartition)
     }
     
     func encode(to encoder: any Encoder) throws {
-        var container = encoder.singleValueContainer()
-        try container.encode(timestamp)
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(timestamp, forKey: .timestamp)
+        try container.encode(resetGeneration, forKey: .resetGeneration)
+        try container.encode(batchSequence, forKey: .batchSequence)
+        try container.encodeIfPresent(pendingBatch, forKey: .pendingBatch)
+        try container.encode(streamPartition, forKey: .streamPartition)
     }
 }
 
@@ -46,7 +219,7 @@ struct QueryAnchor: Hashable, Codable, Sendable {
 @available(iOS 18, macOS 15, watchOS 11, *)
 public final class ManagedQueryAnchor: Sendable {
     private let get: @Sendable () throws -> QueryAnchor
-    private let set: @Sendable (QueryAnchor) throws -> Void
+    private let compareExchange: @Sendable (QueryAnchor, QueryAnchor) throws -> Bool
     
     var value: QueryAnchor {
         get throws {
@@ -56,25 +229,69 @@ public final class ManagedQueryAnchor: Sendable {
     
     private init(
         get: @escaping @Sendable () throws -> QueryAnchor,
-        set: @escaping @Sendable (QueryAnchor) throws -> Void
+        compareExchange: @escaping @Sendable (QueryAnchor, QueryAnchor) throws -> Bool
     ) {
         self.get = get
-        self.set = set
+        self.compareExchange = compareExchange
     }
     
     convenience init(storageKey: LocalStorageKey<QueryAnchor>, in localStorage: LocalStorage) {
         self.init {
             try localStorage.load(storageKey) ?? QueryAnchor()
-        } set: {
-            try localStorage.store($0, for: storageKey)
+        } compareExchange: { expected, desired in
+            let persistedExpected: QueryAnchor? = expected == QueryAnchor() ? nil : expected
+            if try localStorage.compareExchange(expected: persistedExpected, desired: desired, for: storageKey) {
+                return true
+            }
+            // A default anchor may have been materialized explicitly by an older client.
+            guard expected == QueryAnchor() else {
+                return false
+            }
+            return try localStorage.compareExchange(expected: expected, desired: desired, for: storageKey)
         }
     }
     
-    func update(_ newValue: QueryAnchor) throws {
-        if let oldValue = try? get(), oldValue == newValue {
+    func update(from expectedValue: QueryAnchor, to newValue: QueryAnchor) throws -> Bool {
+        if expectedValue == newValue {
+            return try value == expectedValue
+        }
+        return try compareExchange(expectedValue, newValue)
+    }
+
+    /// Atomically resets the cursor while invalidating every acknowledgement issued beforehand.
+    ///
+    /// A pending batch is abandoned along with the cursor: the new reset generation guarantees that
+    /// none of its acquisition coordinates is ever reused.
+    func reset() throws {
+        try transition { $0.reset() }
+    }
+
+    /// Abandons a pending batch that can no longer be resolved, for example after
+    /// ``SensorKit/QueryAnchorAcknowledgementError/pendingBatchMismatch``.
+    ///
+    /// The committed cursor is kept, so the abandoned range is fetched again; the reset generation
+    /// advances, so records fetched afterwards never reuse an identity minted for the abandoned
+    /// delivery. Does nothing when no batch is pending.
+    func discardPendingBatch() throws {
+        try transition { $0.pendingBatch == nil ? nil : $0.discardingPendingBatch() }
+    }
+
+    /// Atomically replaces the persisted anchor with `next(current)`, retrying on concurrent updates.
+    /// `next` returning `nil` leaves the anchor unchanged.
+    private func transition(_ next: (QueryAnchor) -> QueryAnchor?) throws {
+        while true {
+            let current = try value
+            guard let desired = next(current) else {
+                return
+            }
+            guard !current.resetGeneration.addingReportingOverflow(1).overflow else {
+                throw SensorKit.QueryAnchorAcknowledgementError.exhaustedResetGeneration
+            }
+            guard try update(from: current, to: desired) else {
+                continue
+            }
             return
         }
-        try set(newValue)
     }
 }
 
@@ -96,8 +313,14 @@ extension ManagedQueryAnchor {
         )
         return Self {
             storage.anchor.withLock { $0 }
-        } set: { newAnchor in
-            storage.anchor.withLock { $0 = newAnchor }
+        } compareExchange: { expected, desired in
+            storage.anchor.withLock { current in
+                guard current == expected else {
+                    return false
+                }
+                current = desired
+                return true
+            }
         }
     }
 }

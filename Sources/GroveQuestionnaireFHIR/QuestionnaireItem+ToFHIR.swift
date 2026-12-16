@@ -19,13 +19,17 @@ extension ModelsR4.QuestionnaireItem {
         using context: FHIRExportContext
     ) throws {
         self.init(linkId: group.id.asFHIRStringPrimitive(), type: FHIRPrimitive(QuestionnaireItemType.group))
-        if !group.title.isEmpty {
+        if !group.title.base.isEmpty {
             self.text = group.title.asFHIRStringPrimitive()
+        }
+        if !group.codes.isEmpty {
+            self.code = group.codes.map(\.fhirCoding)
         }
         var extensions: [Extension] = []
         if let shortTitle = group.shortTitle {
             extensions.append(.shortText(shortTitle))
         }
+        extensions += group.observationExtraction?.fhirExtensions ?? []
         try applyCondition(group.condition, using: context, extensions: &extensions)
         self.extension = extensions.isEmpty ? nil : extensions
     }
@@ -46,7 +50,7 @@ extension ModelsR4.QuestionnaireItem {
         extensions += Self.expressionExtensions(of: task)
         extensions += Self.constraintExtensions(of: task)
         // The footer authored via .help() exports as a nested help display item.
-        if !task.footer.isEmpty && !isDisplay {
+        if !task.footer.base.isEmpty && !isDisplay {
             self.item = [Self.helpItem(for: task)]
         }
 
@@ -169,8 +173,11 @@ extension ModelsR4.QuestionnaireItem {
             return config.hasFreeTextOtherOption ? .openChoice : .choice
         case .fileAttachment:
             return .attachment
-        case .custom:
-            throw FHIRExportError("Custom question kind on '\(task.id)' has no FHIR export")
+        case .custom(let questionKind, config: _):
+            guard let questionKind = questionKind as? any QuestionKindDefinitionWithFHIREncodingSupport.Type else {
+                throw ExportError("Custom question kind on '\(task.id)' has no FHIR export")
+            }
+            return try questionKind.fhirItemType(for: task)
         }
     }
 
@@ -298,8 +305,12 @@ extension ModelsR4.QuestionnaireItem {
         for task: GroveQuestionnaire.Questionnaire.Task,
         using context: FHIRExportContext
     ) throws -> QuestionnaireItemInitial? {
-        guard let initialValue = task.initialValue else {
+        guard let initialValue = task.initialValue, initialValue != .none else {
             return nil
+        }
+        if case .custom = task.kind.variant {
+            // A custom kind states only its item type, which doesn't say how its initial value is written.
+            throw ExportError("Initial value on custom question '\(task.id)' is not exportable")
         }
         switch initialValue {
         case .none:
@@ -315,11 +326,11 @@ extension ModelsR4.QuestionnaireItem {
                 context.quantity(number, unitCode: unitCode, forTaskWithId: task.id)
             ))
         case .date(let components):
-            return try initialDate(components, on: task.id)
+            return try initialDate(components, for: task)
         case .choice(let choice):
             return try initialCoding(forOption: choice.selectedOptions.first, on: task.id)
         case .attachments, .custom:
-            throw FHIRExportError("Initial value on '\(task.id)' is not exportable")
+            throw ExportError("Initial value on '\(task.id)' is not exportable")
         }
     }
 
@@ -333,18 +344,21 @@ extension ModelsR4.QuestionnaireItem {
         return QuestionnaireItemInitial(value: .decimal(number.asFHIRDecimalPrimitive()))
     }
 
+    /// A date initial value, typed like the question's answers: `valueDate`, `valueTime` or `valueDateTime`.
     private static func initialDate(
         _ components: DateComponents,
-        on taskId: GroveQuestionnaire.Questionnaire.Task.ID
+        for task: GroveQuestionnaire.Questionnaire.Task
     ) throws -> QuestionnaireItemInitial {
-        guard let year = components.year else {
-            throw FHIRExportError("Initial date on '\(taskId)' is missing a year")
+        // Only a date question has a style; any other kind's date initial stays a date.
+        let style: GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style = if case .dateTime(let config) = task.kind.variant {
+            config.style
+        } else {
+            .dateOnly
         }
-        return QuestionnaireItemInitial(value: .date(FHIRPrimitive(FHIRDate(
-            year: year,
-            month: components.month.map { UInt8(clamping: $0) },
-            day: components.day.map { UInt8(clamping: $0) }
-        ))))
+        guard let value = style.fhirValue(of: components) else {
+            throw ExportError("Initial date on '\(task.id)' is missing a year")
+        }
+        return QuestionnaireItemInitial(value: value.initialValue)
     }
 
     private static func initialCoding(
@@ -352,7 +366,7 @@ extension ModelsR4.QuestionnaireItem {
         on taskId: GroveQuestionnaire.Questionnaire.Task.ID
     ) throws -> QuestionnaireItemInitial {
         guard let optionId, let separator = optionId.firstIndex(of: "|") else {
-            throw FHIRExportError("Initial choice on '\(taskId)' must reference a coded option")
+            throw ExportError("Initial choice on '\(taskId)' must reference a coded option")
         }
         return QuestionnaireItemInitial(value: .coding(Coding(
             code: String(optionId[optionId.index(after: separator)...]).asFHIRStringPrimitive(),
@@ -369,22 +383,17 @@ extension ModelsR4.QuestionnaireItem {
     ) {
         switch task.kind.variant {
         case .instructional(let text):
-            self.text = text.asFHIRStringPrimitive()
+            self.text = text.asFHIRStringPrimitive(markdown: task.markdownText)
         default:
-            if !task.title.isEmpty {
-                self.text = task.title.asFHIRStringPrimitive()
+            if !task.title.base.isEmpty {
+                self.text = task.title.asFHIRStringPrimitive(markdown: task.markdownText)
             }
         }
         self.prefix = task.prefix?.asFHIRStringPrimitive()
         if !task.codes.isEmpty {
-            self.code = task.codes.map { code in
-                Coding(
-                    code: code.code.asFHIRStringPrimitive(),
-                    display: code.display?.asFHIRStringPrimitive(),
-                    system: code.system?.asFHIRURIPrimitive()
-                )
-            }
+            self.code = task.codes.map(\.fhirCoding)
         }
+        extensions += task.observationExtraction?.fhirExtensions ?? []
         self.definition = task.definition?.asFHIRURIPrimitive()
         if let shortTitle = task.shortTitle {
             extensions.append(.shortText(shortTitle))

@@ -7,6 +7,7 @@
 //
 
 public import Foundation
+package import GroveFoundation
 #if canImport(UIKit)
 public import class UIKit.UIImage
 #elseif canImport(AppKit)
@@ -97,14 +98,26 @@ public struct LLMContextEntity: Codable, Equatable, Hashable, Identifiable, Send
 
     /// - Important: This type is not stable and will be removed in an upcoming release.
     package struct _ImageContent: Codable, Hashable, Sendable { // swiftlint:disable:this type_name
-        package let contentType: String
+        /// A picture the assistant has started but not finished; the chat shows a placeholder in its place.
+        package static let generating = Self(contentType: .png, base64Image: "")
+
+        package let contentType: MIMEType
         package let base64Image: String
+
+        package var isGenerating: Bool {
+            base64Image.isEmpty
+        }
+
+        package init(contentType: MIMEType, base64Image: String) {
+            self.contentType = contentType
+            self.base64Image = base64Image
+        }
     }
 
     /// - Important: This type is not stable and will be removed in an upcoming release.
     package struct _FileContent: Codable, Hashable, Sendable { // swiftlint:disable:this type_name
         package let filename: String
-        package let contentType: String
+        package let contentType: MIMEType
         package let base64Data: String
         /// Where the file was read from, so the chat can show and preview it again.
         package let url: URL?
@@ -195,7 +208,7 @@ public struct LLMContextEntity: Codable, Equatable, Hashable, Identifiable, Send
     package init?(
         _role: Role, // swiftlint:disable:this identifier_name
         fileURL: URL,
-        contentType: String,
+        contentType: MIMEType,
         filename: String? = nil,
         id: UUID = UUID(),
         date: Date = .now,
@@ -219,6 +232,24 @@ public struct LLMContextEntity: Codable, Equatable, Hashable, Identifiable, Send
             url: fileURL
         )
     }
+
+    package init(
+        _role: Role, // swiftlint:disable:this identifier_name
+        _imageContent: _ImageContent, // swiftlint:disable:this identifier_name
+        id: UUID = UUID(),
+        date: Date = .now,
+        interactionId: LLMInteractionId? = nil
+    ) {
+        self.id = id
+        self.date = date
+        self.role = _role
+        self.interactionId = interactionId
+        self.content = ""
+        self.complete = true
+        self.completionDate = date
+        self._imageContent = _imageContent
+        self._fileContent = nil
+    }
 }
 
 
@@ -238,15 +269,16 @@ extension LLMContextEntity {
         case png
         case jpeg(compressionFactor: Double)
 
-        fileprivate var contentType: String {
+        fileprivate var contentType: MIMEType {
             switch self {
             case .png:
-                "image/png"
+                .png
             case .jpeg:
-                "image/jpeg"
+                .jpeg
             }
         }
     }
+
 
     /// - Important: This init is not stable and will be removed in an upcoming release.
     public init?(

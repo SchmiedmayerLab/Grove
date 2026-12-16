@@ -6,8 +6,11 @@
 // SPDX-License-Identifier: MIT
 //
 
+// swiftlint:disable file_length
+
 public import Foundation
 public import XCTest
+private import XCTestExtensions
 
 
 /// Answers a `QuestionnaireSheet` from a UI test.
@@ -39,9 +42,13 @@ public import XCTest
 /// - ``section``
 ///
 /// ### Reading the Page
+/// - ``pageTitle``
+/// - ``progressBar``
+/// - ``progress``
+/// - ``isTitled(_:)``
+/// - ``waitUntilTitled(_:timeout:)``
 /// - ``navigationBar``
 /// - ``navigationBarShows(_:)``
-/// - ``waitUntilNavigationBarShows(_:timeout:)``
 /// - ``sectionIntro``
 /// - ``progressIndicator``
 /// - ``visibleText``
@@ -67,7 +74,6 @@ public import XCTest
 /// - ``tapPrimaryAction()``
 /// - ``goBack(timeout:file:line:)``
 /// - ``scrollDown()``
-/// - ``scrollToPrimaryAction()``
 ///
 /// ### Finishing
 /// - ``completionPage``
@@ -87,7 +93,7 @@ public import XCTest
 public struct QuestionnaireSheetNavigator {
     /// What the primary action is currently offering to do.
     ///
-    /// The renderer pins one button to the bottom of every page, and what it says is a fact
+    /// The renderer floats one button over the bottom of every page, and what it says is a fact
     /// about where the page sits in the questionnaire.
     public enum Action: String {
         /// More pages follow this one.
@@ -134,6 +140,11 @@ public struct QuestionnaireSheetNavigator {
 // MARK: Finding the Questionnaire
 
 extension QuestionnaireSheetNavigator {
+    /// The navigation stack that owns the complete questionnaire run.
+    var questionnaireRoot: XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "GroveQuestionnaireNavStack").firstMatch
+    }
+
     /// The scrolling content of the section on screen.
     ///
     /// A section is drawn as a `Form`, whose element type differs between OS versions, so this
@@ -142,21 +153,33 @@ extension QuestionnaireSheetNavigator {
         app.descendants(matching: .any).matching(identifier: "GroveQuestionnaireSection").firstMatch
     }
 
-    /// Whether any page of the questionnaire — a section, or the completion page — is on screen.
-    public var isPresented: Bool {
-        section.exists || completionPage.exists
+    /// The element that scrolls the current page.
+    ///
+    /// SwiftUI can omit a `Form`'s accessibility identifier when the form is the sole page in its
+    /// navigation stack. The stack remains a collection view in that case and provides the same
+    /// scrolling surface.
+    var scrollablePage: XCUIElement {
+        section.exists ? section : questionnaireRoot
     }
 
-    /// Waits until the questionnaire is on screen.
+    /// Whether any page of the questionnaire — a section, or the completion page — is on screen.
+    public var isPresented: Bool {
+        questionnaireRoot.exists
+    }
+
+    /// Waits until the questionnaire is on screen and the sheet has come to rest.
+    ///
+    /// A sheet an app presents on its own — from a task, or at launch — is still sliding up when it first
+    /// appears, and nothing waits for it the way XCTest waits after a tap.
     @discardableResult
     public func waitUntilPresented(timeout: TimeInterval = Self.defaultTimeout) -> Bool {
-        section.waitForExistence(timeout: timeout) || completionPage.exists
+        waitUntil(timeout: timeout) { isPresented } && questionnaireRoot.waitUntilSettled(timeout: timeout)
     }
 
     /// Waits until the questionnaire has gone, which is what a handed-off or discarded run looks like.
     @discardableResult
     public func waitUntilDismissed(timeout: TimeInterval = Self.defaultTimeout) -> Bool {
-        section.waitForNonExistence(timeout: timeout) && completionPage.waitForNonExistence(timeout: timeout)
+        waitUntil(timeout: timeout) { !isPresented }
     }
 }
 
@@ -167,9 +190,17 @@ extension QuestionnaireSheetNavigator {
     /// The navigation bar of the page on screen.
     ///
     /// A questionnaire runs in a navigation stack of its own, and a follow-up question stacks a
-    /// second one on top, so the last bar is the one the participant can see.
+    /// second one on top, so the last of those stacks carries the bar the participant can see. The
+    /// app's own bars, behind the sheet, are not in the running.
     public var navigationBar: XCUIElement {
-        app.navigationBars.allElementsBoundByIndex.last ?? app.navigationBars.firstMatch
+        let stacks = app.descendants(matching: .any).matching(identifier: "GroveQuestionnaireNavStack")
+        return (stacks.allElementsBoundByIndex.last ?? app).navigationBars.firstMatch
+    }
+
+    /// The page's own title, at the head of its content on a run without a progress bar; with one, the
+    /// navigation bar names the page, and ``isTitled(_:)`` reads whichever of the two is showing.
+    public var pageTitle: XCUIElement {
+        app.staticTexts.lastMatch(identifier: "PageTitle")
     }
 
     /// The section's own text, above the questions, on every page whose section carries one.
@@ -189,28 +220,39 @@ extension QuestionnaireSheetNavigator {
     /// Choice options are buttons rather than text, so they are not in here; ask the question
     /// they belong to about those.
     public var visibleText: [String] {
-        section.staticTexts.allElementsBoundByIndex.map(\.label)
+        pageLines.map(\.label)
     }
 
     /// Whether `text` appears anywhere on the page, above or below the fold.
     public func showsText(_ text: String) -> Bool {
-        scan { section.staticTexts.matching(label: text).firstMatch.exists }
+        scan { scrollablePage.staticTexts.matching(label: text).firstMatch.exists }
     }
 
-    /// Whether the navigation bar carries `text`, as the page's title or as its subtitle.
+    /// Whether the navigation bar carries `text`.
     ///
-    /// The renderer names a page by a short name (SDC `shortText`) alone: the sole group's if the
-    /// page has one, else the section's, else the questionnaire's own title. The questionnaire's
-    /// title is the subtitle wherever it is not already the name — and only the newest OS versions
-    /// draw a subtitle, so a test should not insist on seeing both.
+    /// The bar takes the page's title over only once the page has scrolled past it; a test that
+    /// has not scrolled asks ``isTitled(_:)`` instead.
     public func navigationBarShows(_ text: String) -> Bool {
         navigationBar.staticTexts.matching(label: text).firstMatch.exists
     }
 
-    /// Waits for the navigation bar to carry `text`.
+    /// Whether the page on screen is named `title`, at the head of its content or in the bar.
+    ///
+    /// The renderer names a page by a short name (SDC `shortText`) alone: the sole group's if the
+    /// page has one, else the section's, else the questionnaire's own title. The questionnaire's
+    /// title is shown under the name wherever it is not already the name.
+    public func isTitled(_ title: String) -> Bool {
+        let pageTitle = pageTitle
+        return pageTitle.exists && pageTitle.label == title || navigationBarShows(title)
+    }
+
+    /// Waits until the page on screen is named `title`.
+    ///
+    /// The page is looked up afresh on every check: a follow-up sheet brings a page of its own,
+    /// which is not there yet when the wait begins.
     @discardableResult
-    public func waitUntilNavigationBarShows(_ text: String, timeout: TimeInterval = Self.defaultTimeout) -> Bool {
-        navigationBar.staticTexts.matching(label: text).firstMatch.waitForExistence(timeout: timeout)
+    public func waitUntilTitled(_ title: String, timeout: TimeInterval = Self.defaultTimeout) -> Bool {
+        waitUntil(timeout: timeout) { isTitled(title) }
     }
 
     /// Scrolls the page down by roughly one screen.
@@ -221,13 +263,18 @@ extension QuestionnaireSheetNavigator {
         app.swipeUp()
     }
 
-    /// Scrolls until the page's action is on screen.
-    ///
-    /// The action is the last row of the form rather than chrome pinned over it, so on a long page
-    /// it is not in the accessibility tree until the list has realised that far.
+    /// The old name of ``waitUntilTitled(_:timeout:)``, from when only the bar named a page.
+    @available(*, deprecated, renamed: "waitUntilTitled(_:timeout:)")
+    @discardableResult
+    public func waitUntilNavigationBarShows(_ text: String, timeout: TimeInterval = Self.defaultTimeout) -> Bool {
+        waitUntilTitled(text, timeout: timeout)
+    }
+
+    /// The action floats over every page, so there is nothing left to scroll to.
+    @available(*, deprecated, message: "The primary action is always on screen.")
     @discardableResult
     public func scrollToPrimaryAction() -> Bool {
-        scan { primaryAction.isHittable }
+        primaryAction.exists
     }
 }
 
@@ -235,7 +282,7 @@ extension QuestionnaireSheetNavigator {
 // MARK: The Primary Action
 
 extension QuestionnaireSheetNavigator {
-    /// The one prominent button at the foot of the page on screen.
+    /// The one prominent button floating over the foot of the page on screen.
     ///
     /// Every page in the stack keeps its own, and a follow-up question stacks another sheet on
     /// top of them all, so the last match is the one the participant can reach.
@@ -243,18 +290,9 @@ extension QuestionnaireSheetNavigator {
         app.buttons.lastMatch(identifier: "PrimaryAction")
     }
 
-    /// The primary action, brought onto the screen first.
-    ///
-    /// The action is the page's last row rather than chrome pinned over it, so an unscrolled page
-    /// would otherwise report no action at all rather than the one it has.
-    private var reachablePrimaryAction: XCUIElement {
-        scrollToPrimaryAction()
-        return primaryAction
-    }
-
     /// What the primary action is offering to do, read from what it says.
     public var offeredAction: Action? {
-        Action(rawValue: reachablePrimaryAction.label)
+        Action(rawValue: primaryAction.label)
     }
 
     /// What the page reports about the answers it is holding.
@@ -262,7 +300,7 @@ extension QuestionnaireSheetNavigator {
     /// The button stays enabled either way — it has to be, to be able to explain what is
     /// missing — so readiness rides on the accessibility value rather than on `isEnabled`.
     public var readiness: Readiness? {
-        (reachablePrimaryAction.value as? String).flatMap(Readiness.init(rawValue:))
+        (primaryAction.value as? String).flatMap(Readiness.init(rawValue:))
     }
 
     /// Whether the page would move on if the primary action were tapped now.
@@ -270,16 +308,24 @@ extension QuestionnaireSheetNavigator {
         readiness == .ready
     }
 
+    /// The primary action read in one go, or `nil` while there is none.
+    ///
+    /// A wait looks before the button is there and while a page is leaving; reading a missing button's
+    /// label or value would fail the test rather than keep waiting.
+    private var primaryActionAsItStands: (any XCUIElementSnapshot)? {
+        try? primaryAction.snapshot()
+    }
+
     /// Waits until the page reports `readiness`.
     @discardableResult
     public func waitUntilReadiness(_ readiness: Readiness, timeout: TimeInterval = Self.defaultTimeout) -> Bool {
-        reachablePrimaryAction.wait(forValue: readiness.rawValue, timeout: timeout)
+        waitUntil(timeout: timeout) { (primaryActionAsItStands?.value as? String) == readiness.rawValue }
     }
 
     /// Waits until the primary action offers `action`.
     @discardableResult
     public func waitUntilOffering(_ action: Action, timeout: TimeInterval = Self.defaultTimeout) -> Bool {
-        reachablePrimaryAction.wait(for: \.label, toEqual: action.rawValue, timeout: timeout)
+        waitUntil(timeout: timeout) { primaryActionAsItStands?.label == action.rawValue }
     }
 }
 
@@ -300,7 +346,7 @@ extension QuestionnaireSheetNavigator {
             XCTFail("The page is not ready to advance; it reports '\(readiness?.rawValue ?? "nothing")'.", file: file, line: line)
             return
         }
-        reachablePrimaryAction.tap()
+        primaryAction.tap()
     }
 
     /// Hands the answers to the app, having checked that this really is the last page.
@@ -320,8 +366,16 @@ extension QuestionnaireSheetNavigator {
     ///
     /// Tapping an unfinished page is how a test reaches the marks: the renderer answers the tap
     /// by marking every question that blocks the page and bringing the first of them into view.
+    /// On an unfinished page this returns once the page has come to rest there.
     public func tapPrimaryAction() {
-        reachablePrimaryAction.tap()
+        let isUnfinished = readiness == .incomplete
+        primaryAction.tap()
+        guard isUnfinished else {
+            return
+        }
+        // The renderer lets the marks grow in for 350 ms before it scrolls, and XCTest does not wait for that.
+        Thread.sleep(forTimeInterval: 0.4)
+        waitUntilPageIsAtRest()
     }
 
     /// Returns to the previous page.
@@ -333,9 +387,13 @@ extension QuestionnaireSheetNavigator {
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
+        // The app's own bars behind the sheet carry back buttons too, out of reach; only a hittable one will do.
         let backButtons = app.navigationBars.buttons.matching(identifier: "BackButton")
-        _ = backButtons.firstMatch.waitForExistence(timeout: timeout)
-        let backButton = backButtons.allElementsBoundByIndex.last { $0.isHittable }
+        var backButton: XCUIElement?
+        waitUntil(timeout: timeout) {
+            backButton = backButtons.allElementsBoundByIndex.last { $0.isHittable }
+            return backButton != nil
+        }
         guard let backButton else {
             XCTFail("The questionnaire offers no way back from this page.", file: file, line: line)
             return
@@ -361,7 +419,7 @@ extension QuestionnaireSheetNavigator {
     /// Waits until the completion page is on screen.
     @discardableResult
     public func waitUntilAtCompletionPage(timeout: TimeInterval = Self.defaultTimeout) -> Bool {
-        completionPage.waitForExistence(timeout: timeout)
+        waitUntil(timeout: timeout) { isAtCompletionPage }
     }
 
     /// Taps `Done` on the completion page, which is what finally hands the answers over.
@@ -374,7 +432,7 @@ extension QuestionnaireSheetNavigator {
             XCTFail("The questionnaire is not at its completion page.", file: file, line: line)
             return
         }
-        reachablePrimaryAction.tap()
+        primaryAction.tap()
     }
 }
 
@@ -407,19 +465,22 @@ extension QuestionnaireSheetNavigator {
     /// Dismisses the exit confirmation, leaving the answers as they are.
     public func keepAnswering(timeout: TimeInterval = 2) {
         let option = exitOption(.keepAnswering)
-        if option.waitForExistence(timeout: timeout) {
+        // The confirmation's buttons arrive together, so one that is up without this button is a popover.
+        waitUntil(timeout: timeout) { option.exists || isShowingExitConfirmation }
+        if option.exists {
             option.tap()
         } else {
             // A popover has no cancel button; tapping away from it is the way back.
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
         }
-        _ = exitOption(.discardAnswers).waitForNonExistence(timeout: timeout)
+        waitUntil(timeout: timeout) { !isShowingExitConfirmation }
     }
 
     /// Closes a questionnaire that has nothing to lose, which leaves without asking anything.
     public func close(timeout: TimeInterval = 2, file: StaticString = #filePath, line: UInt = #line) {
-        closeButton.tap()
-        if exitOption(.keepAnswering).waitForExistence(timeout: timeout) {
+        let isAsking = { isShowingExitConfirmation || exitOption(.keepAnswering).exists }
+        closeAndWait(timeout: timeout, until: isAsking)
+        if isAsking() {
             XCTFail("The questionnaire asked before closing; use close(choosing:) to answer it.", file: file, line: line)
         }
     }
@@ -433,7 +494,7 @@ extension QuestionnaireSheetNavigator {
     ) {
         closeButton.tap()
         let option = exitOption(choice)
-        guard option.waitForExistence(timeout: timeout) else {
+        guard waitUntil(timeout: timeout, { option.exists }) else {
             XCTFail("The exit confirmation does not offer '\(choice.rawValue)'.", file: file, line: line)
             return
         }
@@ -448,10 +509,21 @@ extension QuestionnaireSheetNavigator {
     ///
     /// - parameter timeout: How long to give the confirmation to appear before deciding there is none.
     public func closeDiscardingAnswers(timeout: TimeInterval = 2) {
-        closeButton.tap()
         let discard = exitOption(.discardAnswers)
-        if discard.waitForExistence(timeout: timeout) {
+        closeAndWait(timeout: timeout) { discard.exists }
+        if discard.exists {
             discard.tap()
         }
+    }
+
+    /// Taps Close, and waits until either the sheet it closes has gone or `isAsking` holds.
+    ///
+    /// Waiting for a confirmation that never comes would take the whole timeout; a sheet that has
+    /// gone is the sign that none will.
+    private func closeAndWait(timeout: TimeInterval, until isAsking: () -> Bool) {
+        let sheets = app.descendants(matching: .any).matching(identifier: "GroveQuestionnaireNavStack")
+        let sheetsBefore = sheets.count
+        closeButton.tap()
+        waitUntil(timeout: timeout) { isAsking() || sheets.count < sheetsBefore }
     }
 }
