@@ -235,6 +235,10 @@ struct LegacyMessageInputView: View {
         }
         speechRecognizer.stop()
         let draft = QueuedMessage(text: message.trimmingCharacters(in: .whitespacesAndNewlines), quotation: quotation, attachments: [])
+        // Empties the field. `message = ""` is not enough on iOS: SwiftUI has a bug where a `TextField` that is being edited
+        // can keep showing its old text although the bound text is empty, for example after a word confirmed by an input
+        // method. Keys typed right after tapping Send can also bring the sent text back. `replaceText` therefore also
+        // empties the text view behind the field, and whatever is typed from here on starts the next message.
         $message.replaceText(with: "", isFocused: textFieldIsFocused)
         quotation = nil
         if isGenerating || !queue.messages.isEmpty {
