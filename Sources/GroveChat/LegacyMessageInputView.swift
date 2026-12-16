@@ -19,7 +19,6 @@ struct LegacyMessageInputView: View {
 
     @State private var speechRecognizer = SpeechRecognizer()
     @State private var message: String = ""
-    @State private var field = ComposerField()
     /// A passage of an earlier message the participant is asking about, staged until the message goes.
     @State private var quotation: String?
     /// What was written before dictation began, to fall back to if it is cancelled.
@@ -118,7 +117,6 @@ struct LegacyMessageInputView: View {
             }
             .accessibilityLabel(Text("MESSAGE_INPUT_TEXTFIELD", bundle: .module))
             .focused($textFieldIsFocused)
-            .composerField(field)
             .modifier(QuotationPickup(quotation: $quotation, isFocused: $textFieldIsFocused))
             .lineLimit(1...5)
             .padding(.horizontal, 14)
@@ -237,7 +235,7 @@ struct LegacyMessageInputView: View {
         }
         speechRecognizer.stop()
         let draft = QueuedMessage(text: message.trimmingCharacters(in: .whitespacesAndNewlines), quotation: quotation, attachments: [])
-        field.setText("", boundTo: $message)
+        $message.replaceText(with: "", isFocused: textFieldIsFocused)
         quotation = nil
         if isGenerating || !queue.messages.isEmpty {
             queue.messages.append(draft)
@@ -263,7 +261,8 @@ struct LegacyMessageInputView: View {
     /// Takes a queued message back into the field, ahead of whatever is being written there.
     private func edit(_ queuedMessage: QueuedMessage) {
         queue.messages.removeAll { $0.id == queuedMessage.id }
-        field.setText([queuedMessage.text, message].filter { !$0.isEmpty }.joined(separator: "\n"), boundTo: $message)
+        let text = [queuedMessage.text, message].filter { !$0.isEmpty }.joined(separator: "\n")
+        $message.replaceText(with: text, isFocused: textFieldIsFocused)
         quotation = queuedMessage.quotation ?? quotation
         textFieldIsFocused = true
     }

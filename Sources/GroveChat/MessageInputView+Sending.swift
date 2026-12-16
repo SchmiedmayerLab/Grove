@@ -21,7 +21,7 @@ extension MessageInputView {
             quotation: quotation,
             attachments: attachments
         )
-        field.setText("", boundTo: $message)
+        $message.replaceText(with: "", isFocused: textFieldIsFocused)
         quotation = nil
         attachments = []
         #if canImport(PhotosUI)
@@ -54,7 +54,8 @@ extension MessageInputView {
     /// Takes a queued message back into the field, ahead of whatever is being written there.
     func edit(_ queuedMessage: QueuedMessage) {
         queue.messages.removeAll { $0.id == queuedMessage.id }
-        field.setText([queuedMessage.text, message].filter { !$0.isEmpty }.joined(separator: "\n"), boundTo: $message)
+        let text = [queuedMessage.text, message].filter { !$0.isEmpty }.joined(separator: "\n")
+        $message.replaceText(with: text, isFocused: textFieldIsFocused)
         quotation = queuedMessage.quotation ?? quotation
         attachments = queuedMessage.attachments + attachments
         textFieldIsFocused = true
