@@ -31,14 +31,15 @@ private struct ComposerFieldAnchor: UIViewRepresentable {
 @MainActor
 final class ComposerField {
     #if os(iOS)
-    /// An empty view right behind the field, with the field's size.
+    /// An empty view in the field's background.
     fileprivate weak var anchor: UIView?
 
     /// The text view behind the field, while the participant is writing in it.
     ///
-    /// Never the text view of another field: it has to be in the same window, and in the same place as this field.
+    /// A background lies directly behind its view, so this is the next text view in front of the anchor. It also has to be
+    /// in the anchor's place, so that no other field is taken for this one should SwiftUI ever build its fields differently.
     fileprivate var textView: UITextView? {
-        guard let anchor, let textView = anchor.window?.firstResponder as? UITextView else {
+        guard let anchor, let textView = anchor.nextTextView, textView.isFirstResponder else {
             return nil
         }
         let center = CGPoint(x: textView.bounds.midX, y: textView.bounds.midY)
@@ -85,8 +86,17 @@ extension View {
 
 #if os(iOS)
 extension UIView {
-    fileprivate var firstResponder: UIView? {
-        isFirstResponder ? self : subviews.lazy.compactMap(\.firstResponder).first
+    /// The next text view in front of this view.
+    fileprivate var nextTextView: UITextView? {
+        guard let superview else {
+            return nil
+        }
+        let viewsInFront = superview.subviews.drop { $0 !== self }.dropFirst()
+        return viewsInFront.lazy.compactMap(\.firstTextView).first ?? superview.nextTextView
+    }
+
+    private var firstTextView: UITextView? {
+        self as? UITextView ?? subviews.lazy.compactMap(\.firstTextView).first
     }
 }
 #endif

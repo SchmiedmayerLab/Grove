@@ -146,6 +146,22 @@ struct ComposerFieldTests {
         #expect(otherView.text == "Note")
     }
 
+    @Test("A text view lying over the field keeps its text")
+    func leavesWhatCoversTheFieldAlone() async throws {
+        messageView.insertText("Hello")
+        try await settle()
+        let cover = UITextView(frame: messageView.convert(messageView.bounds, to: window))
+        window.addSubview(cover)
+        try #require(cover.becomeFirstResponder())
+        cover.insertText("Note")
+        text.replaceText(with: "", in: field)
+        try await settle()
+
+        #expect(draft.text.isEmpty)
+        #expect(messageView.text.isEmpty)
+        #expect(cover.text == "Note")
+    }
+
     /// Gives SwiftUI the time to bring the fields up to date.
     private func settle() async throws {
         try await Task.sleep(for: .milliseconds(200))
