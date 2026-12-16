@@ -34,6 +34,11 @@ struct ChatTestView: View {
         ProcessInfo.processInfo.arguments.contains("--typeWhileSending")
     }
 
+    /// Whether this launch enters a word the way an input method does: composed first, then confirmed. No test can type like that.
+    private static var composesOnFocus: Bool {
+        ProcessInfo.processInfo.arguments.contains("--composeOnFocus")
+    }
+
     @State private var chat: Chat = ChatTestView.initialChat
     @State private var muted = true
     @State private var isGenerating = false
@@ -89,6 +94,11 @@ struct ChatTestView: View {
                             chat = []
                         }
                     }
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification)) { notification in
+                if Self.composesOnFocus, let textView = notification.object as? UITextView {
+                    textView.composeAndConfirm()
                 }
             }
             .task {
@@ -314,5 +324,14 @@ extension UITextView {
     @objc
     fileprivate func typeOn() {
         insertText("And one more thing")
+    }
+
+    fileprivate func composeAndConfirm() {
+        Task {
+            try await Task.sleep(for: .milliseconds(500))
+            setMarkedText("にほん", selectedRange: NSRange(location: 3, length: 0))
+            try await Task.sleep(for: .milliseconds(500))
+            unmarkText()
+        }
     }
 }

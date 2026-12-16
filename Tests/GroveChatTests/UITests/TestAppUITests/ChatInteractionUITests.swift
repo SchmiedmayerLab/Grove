@@ -97,6 +97,23 @@ final class ChatInteractionUITests: XCTestCase {
         XCTAssertEqual(textField.value as? String, "Done")
     }
 
+    func testAConfirmedCompositionLeavesTheFieldWhenSent() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--testMode", "--composeOnFocus"]
+        let textField = app.textFields["Message Input Textfield"]
+        XCTAssert(app.launchAndWait(for: textField), "The chat did not come up after launch.")
+        let emptyValue = textField.value as? String
+
+        textField.tap()
+        let entered = expectation(for: NSPredicate(format: "value == %@", "にほん"), evaluatedWith: textField)
+        wait(for: [entered], timeout: 5)
+        // Long after the word was confirmed: nothing is being typed when the message goes.
+        sleep(2)
+        app.buttons["Send Message"].tap()
+        XCTAssert(app.staticTexts["にほん"].waitForExistence(timeout: 3))
+        XCTAssertEqual(textField.value as? String, emptyValue, "Sending a message empties the field.")
+    }
+
     func testAQueuedMessageIsTakenBackInFrontOfTheDraft() throws {
         let app = XCUIApplication()
         let textField = app.textFields["Message Input Textfield"]
