@@ -13,48 +13,58 @@ public import GroveFHIRContract
 public import HealthKit
 
 
-/// Turns HealthKit samples into exchange graphs for one deployment, participant and installation.
+/// Turns HealthKit samples into exchange records for one deployment, participant and installation.
 ///
-/// Configure it once and keep it for as long as its `ExchangeProducer` is valid; it is safe to share
-/// across tasks. Every export mints its events through the producer, in one ledger transaction per call,
-/// so an exact redelivery before `ExchangeProducer.Receipt.release()` reproduces the same events byte for
-/// byte, even when the application, the host or the studies changed in between. A sample that cannot be
-/// converted is reported as a refusal instead of ending the call. The exporter never queries HealthKit:
-/// companion data such as ECG voltages arrives through ``Record``.
+/// Configure it once and keep it for as long as its `ExchangeProducer` is valid; it is safe to share across tasks. An
+/// exact redelivery reproduces the same record versions as long as nothing a record states changed. A sample that cannot
+/// be converted is reported as a refusal instead of ending the call. The exporter never queries HealthKit: companion data
+/// such as ECG voltages arrives through ``Record``.
 @available(iOS 18, macOS 15, watchOS 11, *)
 public final class HealthKitFHIRExporter: Sendable {
     /// Why an exporter could not be configured.
     public enum ConfigurationError: Error, Equatable, Sendable {
         /// The disclosed native identifier's system is one of the deployment's own identity systems.
         case reservedNativeIdentifierSystem(IdentifierSystem)
+        /// The disclosed native identifier's system cannot be extended by a path: it names no authority, such as a
+        /// `urn:oid:` system, or it has a query or a fragment. A stated system is refused only while
+        /// ``Options/syncIdentifier`` is authorized, as the readable sync identifier's system extends it. For a derived
+        /// system, which always extends it, it is the repository scope's system.
+        case nativeIdentifierSystemNotExtensible(IdentifierSystem)
+        /// The disclosed native identifier's type is the `healthkit-sync-id` coding, which types readable sync identifiers
+        /// alone.
+        case reservedNativeIdentifierType(GovernedSourceIdentifierDisclosurePolicy.IdentifierType)
     }
 
     let producer: ExchangeProducer
     let options: Options
     let assembly: HealthKitAssembly
-    /// What shapes every graph beside the frozen facts; it fingerprints each request.
-    let context: ExchangeRequestContext
     /// The totals ``throughput`` reports; `nil` unless ``Options/measuresThroughput`` is set.
     let throughputRecorder: Throughput.Recorder?
 
-    public convenience init(
+    public init(
         producer: ExchangeProducer,
         repositoryScope: BusinessIdentifier,
         options: Options = Options()
     ) throws(ConfigurationError) {
-        try self.init(producer: producer, repositoryScope: repositoryScope, options: options, outputRevisions: .current)
-    }
-
-    /// An exporter that fingerprints its requests under `outputRevisions`; tests vary them.
-    init(
-        producer: ExchangeProducer,
-        repositoryScope: BusinessIdentifier,
-        options: Options,
-        outputRevisions: OutputRevisions
-    ) throws(ConfigurationError) {
-        if case .authorized(let system, _) = options.nativeIdentifier,
-           producer.identityScope.systems.all.contains(system) {
-            throw .reservedNativeIdentifierSystem(system)
+        // Neither the native record identifier nor a readable sync identifier derived from it may use a Grove system, the
+        // readable sync identifier's system extends the native one's path, and only a readable sync identifier is typed as one.
+        let nativeIdentifier = options.nativeIdentifier.policy(in: repositoryScope, identityScope: producer.identityScope)
+        if options.nativeIdentifier.isAuthorized, !nativeIdentifier.isAuthorized {
+            throw .nativeIdentifierSystemNotExtensible(repositoryScope.system)
+        }
+        if case let .authorized(system, type) = nativeIdentifier {
+            if let type, type.system.rawValue == HealthKitContract.syncIdentifierTypeSystem.value?.url.absoluteString,
+               type.code == HealthKitContract.syncIdentifierTypeCode {
+                throw .reservedNativeIdentifierType(type)
+            }
+            let syncIdentifierPrefix = HealthKitContract.syncIdentifierSystemPrefix(in: system.rawValue)
+            guard !producer.identityScope.systems.all.contains(where: { $0 == system || $0.rawValue.hasPrefix(syncIdentifierPrefix) }) else {
+                throw .reservedNativeIdentifierSystem(system)
+            }
+            // Only a disclosed sync identifier extends the system's path; a derived system always extends the scope's.
+            guard options.syncIdentifier != .authorized || GovernedSourceIdentifierDisclosurePolicy.acceptsSyncIdentifierPath(system) else {
+                throw .nativeIdentifierSystemNotExtensible(system)
+            }
         }
         self.producer = producer
         self.options = options
@@ -67,48 +77,39 @@ public final class HealthKitFHIRExporter: Sendable {
             ),
             options: options
         )
-        self.context = ExchangeRequestContext(
-            label: "grove-healthkit-context-v0",
-            outputRevisions: [outputRevisions.assembler, outputRevisions.healthKit],
-            producer: producer,
-            repositoryScope: repositoryScope,
-            settings: options.fingerprintParts
-        )
         self.throughputRecorder = options.measuresThroughput ? Throughput.Recorder() : nil
     }
 
-    /// Converts samples, calling `receive` once per produced graph or refusal, in input order and on the calling task.
+    /// Converts samples, calling `receive` once per produced record or refusal, in input order and on the calling task.
     ///
     /// The call runs where its caller runs, on the caller's actor if it has one, so `receive` may capture the caller's
-    /// state. The graphs are built on child tasks, at most ``Options/maximumConcurrency`` at once and a bounded number of
-    /// records at a time, so a large call keeps that many cores busy while `receive` takes one export at a time.
+    /// state. The records are built on child tasks, at most ``Options/maximumConcurrency`` at once and a bounded number at
+    /// a time, so a large call keeps that many cores busy while `receive` takes one export at a time.
     ///
-    /// A record that cannot be converted is refused in place, and so is a record the call names again with
-    /// other content (``HealthKitConversionError/conflictingDuplicate``): the first input of a record keeps
-    /// its event, so an exact retry of the call reproduces every event. Only these end the call:
+    /// A record that cannot be converted is refused in place. Only these end the call:
     /// - an `instant` no FHIR instant can state (before year 1 or after year 9999) throws
-    ///   `ExchangeIdentityError.invalidInstant` before the ledger is touched;
-    /// - the producer's ledger throws `ExchangeProducer.LedgerError` when a stored entry is corrupt or
-    ///   from a later layout, and `ExchangeProducer.resetLedger()` always recovers;
-    /// - errors of the ledger's storage and of `receive` are rethrown unchanged, and so is the `CancellationError` a
-    ///   cancelled task stops with before it hands over its next records; the reservations made stay for the redelivery.
+    ///   `ExchangeIdentityError.invalidInstant`;
+    /// - errors of `receive` are rethrown unchanged, and so is the `CancellationError` a cancelled task stops with before
+    ///   it hands over its next records.
     nonisolated(nonsending) public func export<Samples: Collection>(
         _ samples: Samples,
         at instant: Date = .now,
         receive: (Export) throws -> Void
-    ) async throws -> ExchangeProducer.Receipt where Samples.Element: HKSample {
+    ) async throws where Samples.Element: HKSample {
         try await export(records: samples.map { Record.sample($0) }, at: instant, receive: receive)
     }
 
     /// ``export(_:at:receive:)`` for records that carry companion data.
     ///
-    /// The records are planned first, then one reserve transaction covers every event they need, then their graphs are
-    /// built and handed to `receive` in input order, on the calling task.
+    /// The records are planned first, then built and handed to `receive` in input order, on the calling task.
     nonisolated(nonsending) public func export(
         records: some Collection<Record>,
         at instant: Date = .now,
         receive: (Export) throws -> Void
-    ) async throws -> ExchangeProducer.Receipt {
+    ) async throws {
+        guard (try? ExchangeInstant.fhirInstant(instant)) != nil else {
+            throw ExchangeIdentityError.invalidInstant
+        }
         // `nil` unless this exporter measures its throughput; then every phase below is timed.
         let measurement = throughputRecorder.map(Throughput.Call.init)
         defer {
@@ -127,36 +128,20 @@ public final class HealthKitFHIRExporter: Sendable {
                 measurement.planned(plan.source.typeIdentifier, in: planning ?? .zero)
             }
         }
-        // One fingerprint per key and call, the first in input order: a key reserved under two would keep only the
-        // later, and a retry of the call would mint both again.
-        let firstPerKey = Dictionary(plans.flatMap(\.requests).map { ($0.key, $0) }) { first, _ in first }
-        // Refusals alone need no event, and a call that reserves nothing never touches the ledger.
-        let reserveStart = measurement?.now
-        let (reserved, receipt) = try producer.reserve(Set(firstPerKey.values), at: instant)
-        measurement?.reserved(since: reserveStart)
         try await ConcurrentBuild.forEach(plans, width: width) { plan in
-            self.build(plan, reserved: reserved, measuring: measuring)
+            self.build(plan, at: instant, measuring: measuring)
         } hand: { plan, delivery in
             try hand(delivery, of: plan, measurement: measurement, receive: receive)
         }
-        return receipt
     }
 }
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension HealthKitFHIRExporter {
-    /// One record prepared before the reservation: its type's content plan, an ECG's evidence validated, and one event
-    /// per sample it converts, its record and each registered ECG symptom, under what the policies resolved for that
-    /// sample. Each event's fingerprint covers those answers and the record's companion data, and its graph is built
-    /// from exactly them.
+    /// One record prepared before it is built: its type's content plan, an ECG's evidence validated, and what the policies
+    /// resolved for each sample it converts, its record and each registered ECG symptom.
     struct Plan: Sendable {
-        /// One sample's request and what the policies answered for it.
-        struct Event: Sendable {
-            let request: ExchangeEventRequest
-            let policies: ResolvedPolicies
-        }
-
         /// The record.
         let record: Record
         /// The plan of the record's type, or `nil` for a type the inventory does not list.
@@ -165,19 +150,23 @@ extension HealthKitFHIRExporter {
         /// does not validate, which its delivery refuses for that reason.
         let evidence: HealthKitECGContent.Evidence?
         /// A heartbeat series' beat intervals or a route's track as its recording document carries them, serialized
-        /// once here for the event's fingerprint and its graph; `nil` for any other record.
+        /// once here; `nil` for any other record.
         let recording: Result<Data, any Error>?
-        /// Whether the options export nothing for the record, a workout route while `route` is `.omit`: it reserves
-        /// no event and hands nothing over, which is not a refusal.
+        /// Whether the options export nothing for the record, a workout route while `route` is `.omit`: it hands nothing
+        /// over, which is not a refusal.
         let omitted: Bool
-        /// The record's own event, or `nil` for a type the inventory does not list and for an omitted record.
-        let primary: Event?
+        /// The source revision the record states in place of its sample's own; see
+        /// ``Record/unsavedSampleRevision(producer:)``.
+        ///
+        /// Only ever an override, never the sample's own revision: HealthKit declares `sourceRevision` nonnull, but returns
+        /// no object for a sample the store never held, and a nil reference stored as non-optional reads as `nil` to any
+        /// `Optional` wrapping the plan, which ends the iteration that hands the plans over.
+        let revisionOverride: HKSourceRevision?
+        /// What the policies answered for the record, or `nil` for a type the inventory does not list and for an omitted
+        /// record.
+        let primary: ResolvedPolicies?
         /// One entry per correlated symptom, in the record's order; `nil` for a symptom of an unregistered type.
-        let symptoms: [Event?]
-
-        var requests: [ExchangeEventRequest] {
-            ([primary] + symptoms).compactMap { $0?.request }
-        }
+        let symptoms: [ResolvedPolicies?]
 
         var source: Export.Source {
             Export.Source(uuid: record.sample.uuid, typeIdentifier: record.sample.sampleType.identifier)
@@ -192,37 +181,20 @@ extension HealthKitFHIRExporter {
                 nil
             }
             let omitted = if content != nil, case .workoutRoute = record { exporter.options.route == .omit } else { false }
-            let recording = omitted ? nil : content.flatMap { record.recording(content: $0) }
-            let primary = omitted ? nil : content.map { content in
-                Self.event(
-                    for: sample,
-                    key: .active(type: content.sourceType, uuid: sample.uuid),
-                    exporter: exporter,
-                    companionParts: record.companionParts(evidence: evidence, recording: recording)
-                )
-            }
             self.record = record
             self.content = content
             self.evidence = evidence
-            self.recording = recording
+            self.recording = omitted ? nil : content.flatMap { record.recording(content: $0) }
             self.omitted = omitted
+            let revisionOverride = record.unsavedSampleRevision(producer: exporter.producer.facts)
+            self.revisionOverride = revisionOverride
+            let primary = omitted || content == nil
+                ? nil
+                : ResolvedPolicies(sample, options: exporter.options, revisionOverride: revisionOverride)
             self.primary = primary
-            // A record that is refused outright reserves nothing for its symptoms either.
             self.symptoms = primary == nil ? [] : record.symptoms.map { symptom in
-                ExchangeEventKey.active(symptom).map { Self.event(for: symptom, key: $0, exporter: exporter, companionParts: []) }
+                HealthKitContentPlan.plan(for: symptom) == nil ? nil : ResolvedPolicies(symptom, options: exporter.options)
             }
-        }
-
-        /// The event of `sample` under `key`: fingerprinted with what the policies answer for the sample and with
-        /// `companionParts`.
-        private static func event(
-            for sample: HKSample,
-            key: ExchangeEventKey,
-            exporter: HealthKitFHIRExporter,
-            companionParts: [String]
-        ) -> Event {
-            let policies = ResolvedPolicies(sample, options: exporter.options)
-            return Event(request: exporter.context.request(for: key, recordParts: policies.fingerprintParts + companionParts), policies: policies)
         }
 
         /// ``recording``'s bytes, or what serializing them threw.
@@ -237,18 +209,14 @@ extension HealthKitFHIRExporter {
     /// What one record's delivery hands over: its exports, and what building them took when measured.
     struct Delivery: Sendable {
         let exports: [Export]
-        /// Building the record's graphs, validation included; zero unless measured.
+        /// Building the record, validation included; zero unless measured.
         let building: Swift.Duration
-        /// Validating them; zero unless measured.
+        /// Validating it; zero unless measured.
         let validation: Swift.Duration
     }
 
-    /// The exports of one planned record, built without the caller: refusals in place, graphs otherwise.
-    private func build(
-        _ plan: Plan,
-        reserved: [ExchangeEventRequest: ExchangeEventReservation],
-        measuring: Bool
-    ) -> Delivery {
+    /// The exports of one planned record, built without the caller: refusals in place, records otherwise.
+    private func build(_ plan: Plan, at instant: Date, measuring: Bool) -> Delivery {
         let start = measuring ? ContinuousClock.now : nil
         func delivery(_ exports: [Export], validation: Swift.Duration = .zero) -> Delivery {
             Delivery(exports: exports, building: start.map { ContinuousClock.now - $0 } ?? .zero, validation: validation)
@@ -260,14 +228,8 @@ extension HealthKitFHIRExporter {
             let refusal = HealthKitConversionError.unregisteredSourceType(plan.record.sample.sampleType.identifier)
             return delivery([Export(source: plan.source, outcome: .refused(refusal), warnings: [])])
         }
-        guard plan.requests.allSatisfy({ reserved[$0] != nil }) else {
-            // An earlier input of this call named one of its records with other content and holds that key's event.
-            return delivery([Export(source: plan.source, outcome: .refused(.conflictingDuplicate), warnings: [])])
-        }
-        // A refusal keeps its reservations held: they are released with the receipt, never mid-call, so a
-        // standalone export of the same record in this call keeps its event.
         do {
-            let conversions = try convert(plan, content: content, primary: primary, reserved: reserved)
+            let conversions = try convert(plan, content: content, primary: primary, at: instant)
             return delivery(conversions.map(\.export), validation: conversions.reduce(.zero) { $0 + $1.validation })
         } catch {
             let failure = HealthKitConversionError(conversionFailure: error, source: plan.source.sourceType)
@@ -296,30 +258,18 @@ extension HealthKitFHIRExporter {
         }
     }
 
-    private func reservation(
-        for request: ExchangeEventRequest,
-        in reserved: [ExchangeEventRequest: ExchangeEventReservation]
-    ) -> ExchangeEventReservation {
-        guard let reservation = reserved[request] else {
-            preconditionFailure("Every planned request is reserved in the same call.")
-        }
-        return reservation
-    }
-
     private func convert(
         _ plan: Plan,
         content: HealthKitContentPlan,
-        primary: Plan.Event,
-        reserved: [ExchangeEventRequest: ExchangeEventReservation]
+        primary: ResolvedPolicies,
+        at instant: Date
     ) throws -> [HealthKitAssembly.Conversion] {
-        let request = try assemblyRequest(
-            for: plan.record.sample,
-            policies: primary.policies,
-            reservation: reservation(for: primary.request, in: reserved)
-        )
+        let request = assemblyRequest(for: plan.record.sample, revisionOverride: plan.revisionOverride, policies: primary, at: instant)
         switch plan.record {
         case .sample(let sample):
             return try assembly.convert(sample, plan: content, request: request)
+        case .unsavedSample(let unsavedSample, source: _):
+            return try assembly.convert(unsavedSample.sample, plan: content, request: request)
         case let .electrocardiogram(ecg, voltages, symptoms):
             // An ECG whose evidence did not validate when it was planned is refused now, for the same reason.
             let evidence = try plan.evidence ?? content.ecgEvidence(ecg, voltages: voltages)
@@ -328,30 +278,27 @@ extension HealthKitFHIRExporter {
                 symptoms: symptoms,
                 plan: content,
                 request: request,
-                symptomRequests: symptomRequests(plan, reserved: reserved)
+                symptomRequests: symptomRequests(plan, at: instant)
             )
         case let .heartbeatSeries(series, _):
             return try assembly.convertHeartbeatSeries(series, recording: plan.recordingPayload(), plan: content, request: request)
         case let .workoutRoute(route, _):
             return try assembly.convertWorkoutRoute(route, recording: plan.recordingPayload(), plan: content, request: request)
+        #if !os(watchOS)
+        case let .clinicalRecord(record, attachments):
+            return try assembly.convertClinicalRecord(record, attachments: attachments, plan: content, request: request)
+        #endif
         }
     }
 
-    /// Each registered symptom's request under its own reservation, looked up by its request, never by position.
-    private func symptomRequests(
-        _ plan: Plan,
-        reserved: [ExchangeEventRequest: ExchangeEventReservation]
-    ) throws -> [UUID: HealthKitAssembly.Request] {
+    /// Each registered symptom's request, keyed by its sample's UUID.
+    private func symptomRequests(_ plan: Plan, at instant: Date) -> [UUID: HealthKitAssembly.Request] {
         var requests: [UUID: HealthKitAssembly.Request] = [:]
-        for (symptom, event) in zip(plan.record.symptoms, plan.symptoms) {
-            guard let event, requests[symptom.uuid] == nil else {
+        for (symptom, policies) in zip(plan.record.symptoms, plan.symptoms) {
+            guard let policies, requests[symptom.uuid] == nil else {
                 continue
             }
-            requests[symptom.uuid] = try assemblyRequest(
-                for: symptom,
-                policies: event.policies,
-                reservation: reservation(for: event.request, in: reserved)
-            )
+            requests[symptom.uuid] = assemblyRequest(for: symptom, policies: policies, at: instant)
         }
         return requests
     }
@@ -360,67 +307,54 @@ extension HealthKitFHIRExporter {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension HealthKitFHIRExporter {
-    /// What the assembly builds one record's graph from: its event under `reservation`, the facts frozen with it, and
-    /// the answers the policies resolved for its sample before the reservation, which its fingerprint covers. Not the
-    /// ledger request (`ExchangeRequestContext.request(for:recordParts:)`), which that reservation answered.
+    /// What the assembly builds one record from: the conversion instant, the producer's facts, the source revision the
+    /// record states in place of its sample's own, if any, and what the policies answered for its sample.
     func assemblyRequest(
         for sample: HKSample,
+        revisionOverride: HKSourceRevision? = nil,
         policies: ResolvedPolicies,
-        reservation: ExchangeEventReservation
-    ) throws -> HealthKitAssembly.Request {
+        at instant: Date
+    ) -> HealthKitAssembly.Request {
         HealthKitAssembly.Request(
-            event: try ExchangeEventIdentifier(
-                system: producer.identityScope.systems.event,
-                producerInstance: reservation.producerInstance,
-                sequence: reservation.sequence
+            instant: instant,
+            facts: producer.facts,
+            // The gateway role compares the sample's revision with the producer's build.
+            converterRole: options.role.converterRole(
+                for: revisionOverride ?? sample.sourceRevision,
+                application: producer.facts.application
             ),
-            instant: reservation.instant,
-            facts: reservation.facts,
-            // The gateway role compares the sample's revision with the build the event froze.
-            converterRole: options.role.converterRole(for: sample.sourceRevision, application: reservation.facts.application),
-            bundleID: try bundleID(for: sample.uuid),
+            sourceRevisionOverride: revisionOverride,
             policies: policies
         )
-    }
-
-    /// The `Bundle.id` of the record with `uuid` under ``Options/legacyBundleID``.
-    func bundleID(for uuid: UUID) throws -> RepositoryID? {
-        switch options.legacyBundleID {
-        case .none:
-            nil
-        default:
-            try RepositoryID(uuid.uuidString)
-        }
     }
 }
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension HealthKitFHIRExporter.Record {
-    /// The correlated symptoms, each its own event.
+    /// The correlated symptoms, each a record of its own.
     var symptoms: [HKCategorySample] {
         guard case .electrocardiogram(_, _, let symptoms) = self else {
             return []
         }
         return symptoms
     }
-}
 
-
-@available(iOS 18, macOS 15, watchOS 11, *)
-extension ExchangeEventKey {
-    /// The active-event key of a HealthKit sample: its source type and UUID, nothing else.
-    static func active(_ sample: HKSample) -> ExchangeEventKey? {
-        HealthKitContentPlan.plan(for: sample).map { active(type: $0.sourceType, uuid: sample.uuid) }
-    }
-
-    /// The active-event key of the record of `type` with `uuid`.
-    static func active(type: HealthKitSourceType, uuid: UUID) -> ExchangeEventKey {
-        ExchangeEventKey(
-            kind: .active,
-            adapterID: HealthKitAssembly.adapter.adapterID,
-            sourceRecord: "\(type.rawValue)|\(uuid.uuidString.lowercased())"
-        )
+    /// What the recording document of a heartbeat series or a workout route carries under `content`, the plan of the
+    /// record's type: its beat intervals or its track, or what serializing them throws; `nil` for any other record.
+    func recording(content: HealthKitContentPlan) -> Result<Data, any Error>? {
+        switch self {
+        case let .heartbeatSeries(series, beats):
+            Result { try content.recordingDocument().beatIntervals(seriesStart: series.startDate, heartbeats: beats) }
+        case let .workoutRoute(_, locations):
+            Result { try content.recordingDocument().locationTrack(locations) }
+        case .sample, .unsavedSample, .electrocardiogram:
+            nil
+        #if !os(watchOS)
+        case .clinicalRecord:
+            nil
+        #endif
+        }
     }
 }
 

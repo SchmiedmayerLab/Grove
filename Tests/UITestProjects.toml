@@ -21,12 +21,6 @@ test_products = ["XCTHealthKit", "XCTestExtensions"]
 "INFOPLIST_KEY_NSHealthShareUsageDescription" = "Please provide read permission to test the module's functionality."
 "INFOPLIST_KEY_NSHealthUpdateUsageDescription" = "Please provide update permission to test the module's functionality."
 
-[ResearchKitOnFHIR]
-app_products = ["FHIRQuestionnaires", "ResearchKitOnFHIR"]
-traits = ["ResearchKit"]
-[ResearchKitOnFHIR.app_settings]
-"INFOPLIST_KEY_NSCameraUsageDescription" = "Uses camera to test image capture"
-
 [GroveAccessGuard]
 app_products = ["Grove", "GroveAccessGuard", "GroveFoundation", "GroveViews"]
 [GroveAccessGuard.app_settings]
@@ -74,6 +68,7 @@ test_products = ["XCTestExtensions"]
 [GroveFHIR]
 app_products = ["Grove", "GroveFHIR", "GroveFHIRMockPatients", "GroveViews"]
 test_products = ["XCTestExtensions"]
+traits = ["DSTU2"]
 
 [GroveFirebase]
 app_products = ["Grove", "GroveAccount", "GroveFirebaseAccount", "GroveFirebaseAccountStorage", "GroveFirestore", "GroveFirebaseStorage", "GrovePersonalInfo", "GroveValidation", "GroveViews"]
@@ -121,9 +116,9 @@ kind = "upToNextMajorVersion"
 minimum_version = "4.10.0"
 products = ["SwiftPackageListPlugin"]
 [[GroveLicense.remote_packages]]
-url = "https://github.com/SchmiedmayerLab/zstd.git"
-kind = "exactVersion"
-version = "1.5.8-beta.1"
+url = "https://github.com/meta/zstd.git"
+kind = "upToNextMajorVersion"
+minimum_version = "1.6.0"
 products = ["libzstd"]
 
 [GroveLocation]
@@ -148,7 +143,6 @@ app_products = ["FHIRQuestionnaires", "GroveQuestionnaire", "GroveQuestionnaireC
 test_products = ["XCTGroveQuestionnaire", "XCTestExtensions"]
 # Linked but not imported; kept so the linkage stays as it was.
 test_fixture_products = ["GroveFoundation"]
-traits = ["ResearchKit"]
 [GroveQuestionnaire.app_settings]
 "INFOPLIST_KEY_NSCameraUsageDescription" = "A question can ask for a photo taken on the spot."
 
@@ -208,7 +202,7 @@ test_products = ["XCTHealthKit", "XCTestExtensions"]
 
 [XCTestExtensions]
 app_products = ["XCTestApp"]
-test_products = ["XCTestExtensions"]
+test_products = ["XCTHealthKit", "XCTestExtensions"]
 [XCTestExtensions.app_settings]
 "CODE_SIGN_ENTITLEMENTS" = "TestApp/TestApp.entitlements"
 "INFOPLIST_FILE" = "TestApp/Info.plist"

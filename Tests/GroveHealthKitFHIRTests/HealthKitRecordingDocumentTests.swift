@@ -167,7 +167,7 @@ struct HealthKitRecordingDocumentTests {
         let content = try #require(document.content.first)
         #expect(content.format?.code?.value?.string == "beat-interval-series")
         #expect(content.format?.system?.value?.url.absoluteString
-            == "https://grovealliance.org/fhir/sensor/CodeSystem/grove-recording-format")
+            == "https://grovealliance.org/fhir/mobile/CodeSystem/grove-payload-format")
         #expect(content.format?.version == nil)
         #expect(content.attachment.contentType?.value?.string == "text/csv")
         #expect(content.attachment.title?.value?.string == "Heartbeat series beat intervals")
@@ -176,13 +176,13 @@ struct HealthKitRecordingDocumentTests {
         #expect(content.attachment.hash?.value?.dataString == "eQkKWi5ACtHFVRcy+yqDrwwrQs0=")
     }
 
-    @Test("The document states its HealthKit source type and its conversion event")
+    @Test("The document states its HealthKit source type and its conversion")
     func documentGraphStatesItsSourceAndProvenance() async throws {
         let conversion = try await ExporterFixtures.export(try Self.heartbeatSeries(), inputs())
 
         let coding = try #require(conversion.document.type?.coding?.first)
         #expect(coding.system?.value?.url.absoluteString
-            == "https://grovealliance.org/fhir/sensor/CodeSystem/grove-recording-format")
+            == "https://grovealliance.org/fhir/mobile/CodeSystem/grove-payload-format")
         #expect(coding.code?.value?.string == "beat-interval-series")
         let sourceTypes = conversion.document.extension?.filter {
             $0.url == Canonicals.healthKitSourceTypeExtension
@@ -267,12 +267,12 @@ struct HealthKitRecordingDocumentTests {
         let conversion = try await ExporterFixtures.export(sample, inputs())
         let content = try #require(conversion.document.content.first)
 
-        #expect(content.format?.code?.value?.string == "clinical-document")
+        #expect(content.format?.code?.value?.string == "cda-document")
         #expect(content.attachment.contentType?.value?.string == "application/hl7-cda+xml")
         #expect(content.attachment.title?.value?.string == "Grove Example Summary")
         #expect(content.attachment.size?.value?.integer == Int32(bytes.count))
         #expect(content.attachment.data?.value?.dataString == bytes.base64EncodedString())
-        #expect(conversion.document.type?.coding?.first?.code?.value?.string == "clinical-document")
+        #expect(conversion.document.type?.coding?.first?.code?.value?.string == "cda-document")
         #expect(conversion.document.extension?.contains {
             guard $0.url == Canonicals.healthKitSourceTypeExtension,
                   case .code(let value) = $0.value else {
@@ -295,10 +295,13 @@ extension HealthKitRecordingDocumentTests {
         let conversion = try await ExporterFixtures.export(record, inputs(studies: studies))
         #expect(conversion.document.context?.related?.count ?? 0 == studyCount)
         #expect(conversion.document.extension?.contains { $0.url == Canonicals.instantiatesCanonical } != true)
-        #expect(conversion.identifiers == baseline.identifiers)
+        #expect(conversion.identifiers.sourceRecord == baseline.identifiers.sourceRecord)
+        #expect(conversion.identifiers.primaryOutput == baseline.identifiers.primaryOutput)
+        #expect(conversion.identifiers.sourceArtifact == baseline.identifiers.sourceArtifact)
         #expect(conversion.document.content == baseline.document.content)
-        #expect(conversion.provenance == baseline.provenance)
-        #expect(conversion.bundle.identifier == baseline.bundle.identifier)
+        #expect(conversion.provenance.entity == baseline.provenance.entity)
+        #expect(conversion.provenance.target == baseline.provenance.target)
+        #expect((conversion.record.version == baseline.record.version) == (studyCount == 0))
         _ = try ExchangeGraph(validating: JSONEncoder().encode(conversion.bundle), kind: .active)
     }
 }

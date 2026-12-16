@@ -13,7 +13,7 @@ import Foundation
 extension Questionnaire {
     // MARK: Example FHIR Questionnaires to demonstrate library functionality
     
-    /// A FHIR questionnaire demonstrating enableWhen conditions that are converted to ResearchKit skip logic
+    /// A FHIR questionnaire demonstrating enableWhen conditions that skip questions
     public static var skipLogicExample: Questionnaire {
         loadQuestionnaire(withName: "SkipLogicExample")
     }

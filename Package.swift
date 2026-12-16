@@ -50,9 +50,17 @@ let defaultSwiftSettings: [SwiftSetting] = [
 
 let textualTrait = "Textual"
 let mlxTrait = "MLX"
-let researchKitTrait = "ResearchKit"
-// MLX and ResearchKit stay opt-in: they pull in large dependencies a consumer may not want in its graph.
-let optionalPackageTraits = [mlxTrait, researchKitTrait]
+let dstu2Trait = "DSTU2"
+// MLX and DSTU2 stay opt-in: they pull in large dependencies a consumer may not want in its graph.
+// Swift keeps every linked module's types in the binary, used or not, so linking FHIRModels' ModelsDSTU2 alone
+// costs an app about 11 MB of machine code.
+let optionalPackageTraits = [mlxTrait, dstu2Trait]
+
+/// The condition of a dependency on FHIRModels' ModelsDSTU2: only with the DSTU2 trait, and on the same platforms as
+/// ``fhirModelsCondition``.
+let fhirModelsDSTU2Condition: TargetDependencyCondition? = isLoweredDeploymentTargetEnabled
+    ? .when(platforms: [.iOS, .macOS, .macCatalyst, .visionOS, .tvOS, .linux], traits: [dstu2Trait])
+    : .when(traits: [dstu2Trait])
 
 // Rich Markdown rendering is what the chat is expected to look like — tables, code blocks and all — so Textual is
 // on unless a consumer deliberately turns it off, rather than something every app has to remember to ask for.
@@ -144,10 +152,10 @@ func matchingFiles(in targetPath: String, skipping skippedExcludes: [String], wh
 
 var dependencies: [Package.Dependency] = [
     .package(url: "https://github.com/antlr/antlr4.git", from: "4.13.1"),
-    // 0.9.3 fixes the DSTU2 model regression and restores iOS 15/macOS 12 deployment support
-    // after 0.9.2 temporarily raised those floors. `.upToNextMinor` intentionally admits only
-    // compatible 0.9.x fixes; lowered watchOS 8 builds still exclude FHIRModels as documented above.
-    .package(url: "https://github.com/SchmiedmayerLab/FHIRModels.git", .upToNextMinor(from: "0.9.3")),
+    // 0.9.4 is the first release back on the iOS 15 / macOS 12 / watchOS 8 floors after 0.9.2 raised them.
+    // `.upToNextMinor` intentionally admits only compatible 0.9.x fixes; lowered watchOS 8 builds still
+    // exclude FHIRModels as documented above.
+    .package(url: "https://github.com/apple/FHIRModels.git", .upToNextMinor(from: "0.9.4")),
     .package(url: "https://github.com/PhoneNumberKit/PhoneNumberKit.git", from: "5.0.0"),
     .package(url: "https://github.com/apple/swift-algorithms.git", from: "1.2.1"),
     .package(url: "https://github.com/apple/swift-async-algorithms.git", from: "1.1.3"),
@@ -169,11 +177,10 @@ var dependencies: [Package.Dependency] = [
     .package(url: "https://github.com/ml-explore/mlx-swift-examples.git", from: "2.29.1"),
     .package(url: "https://github.com/huggingface/swift-transformers.git", from: "1.0.0"),
     .package(url: "https://github.com/pointfreeco/swift-snapshot-testing.git", from: "1.19.2"),
-    .package(url: "https://github.com/SchmiedmayerLab/ResearchKit.git", "3.1.4"..<"3.2.0"),
     .package(url: "https://github.com/swiftlang/swift-syntax.git", "603.0.0"..<"605.0.0"),
     .package(url: "https://github.com/dfed/swift-testing-expectation.git", .upToNextMinor(from: "0.1.4")),
     .package(url: "https://github.com/techprimate/TPPDF.git", from: "2.6.1"),
-    .package(url: "https://github.com/SchmiedmayerLab/zstd.git", exact: "1.5.8-beta.1")
+    .package(url: "https://github.com/meta/zstd.git", from: "1.6.0")
 ]
 
 #if canImport(Darwin)
@@ -181,7 +188,7 @@ var dependencies: [Package.Dependency] = [
 // references it, so on Linux these were fetched for nothing. firebase-ios-sdk additionally ships no
 // Linux products, which breaks graph loading outright.
 dependencies += [
-    .package(url: "https://github.com/firebase/firebase-ios-sdk.git", from: "12.1.0"),
+    .package(url: "https://github.com/firebase/firebase-ios-sdk.git", from: "13.2.0"),
     .package(url: "https://github.com/stephencelis/SQLite.swift.git", .upToNextMinor(from: "0.16.0")),
     .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.6.1")
 ]
@@ -199,8 +206,6 @@ var products: [Product] = [
     .library(name: "FHIRModelsExtensions", targets: ["FHIRModelsExtensions"]),
     .library(name: "FHIRPathParser", targets: ["FHIRPathParser"]),
     .library(name: "FHIRQuestionnaires", targets: ["FHIRQuestionnaires"]),
-    // MARK: ResearchKitOnFHIR
-    .library(name: "ResearchKitOnFHIR", targets: ["ResearchKitOnFHIR"]),
     // MARK: Grove
     .library(name: "Grove", targets: ["Grove"]),
     .library(name: "GroveTesting", targets: ["GroveTesting"]),
@@ -269,7 +274,6 @@ var products: [Product] = [
     .library(name: "GroveQuestionnaireCatalog", targets: ["GroveQuestionnaireCatalog"]),
     .library(name: "GroveQuestionnaireFHIR", targets: ["GroveQuestionnaireFHIR"]),
     .library(name: "GroveQuestionnaireExtraction", targets: ["GroveQuestionnaireExtraction"]),
-    .library(name: "GroveQuestionnaireLegacy", targets: ["GroveQuestionnaireLegacy"]),
     .library(name: "XCTGroveQuestionnaire", targets: ["XCTGroveQuestionnaire"]),
     // MARK: GroveScheduler
     .library(name: "GroveScheduler", targets: ["GroveScheduler"]),
@@ -320,8 +324,8 @@ var targets: [Target] = [
         name: "FHIRModelsExtensions",
         dependencies: [
             .target(name: "FHIRPathParser"),
-            .product(name: "ModelsDSTU2", package: "FHIRModels", condition: fhirModelsCondition),
-            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
+            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition),
+            .product(name: "ModelsDSTU2", package: "FHIRModels", condition: fhirModelsDSTU2Condition)
         ],
         exclude: targetExcludes("FHIRModelsExtensions", additional: ["FHIR+ExtensionUtils.swift.gyb"]),
         swiftSettings: defaultSwiftSettings,
@@ -388,31 +392,6 @@ var targets: [Target] = [
         resources: [
             .process("Resources")
         ],
-        swiftSettings: defaultSwiftSettings,
-        plugins: [] + defaultPlugins
-    ),
-    // MARK: ResearchKitOnFHIR
-    .target(
-        name: "ResearchKitOnFHIR",
-        dependencies: [
-            .product(name: "ResearchKit", package: "ResearchKit", condition: .when(platforms: [.iOS], traits: [researchKitTrait])),
-            .product(name: "ResearchKitSwiftUI", package: "ResearchKit", condition: .when(platforms: [.iOS], traits: [researchKitTrait])),
-            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition),
-            .target(name: "FHIRModelsExtensions"),
-            .target(name: "FHIRPathParser")
-        ],
-        exclude: targetExcludes("ResearchKitOnFHIR"),
-        swiftSettings: defaultSwiftSettings,
-        plugins: [] + defaultPlugins
-    ),
-    .testTarget(
-        name: "ResearchKitOnFHIRTests",
-        dependencies: [
-            .target(name: "ResearchKitOnFHIR", condition: .when(traits: [researchKitTrait])),
-            .target(name: "FHIRPathParser"),
-            .target(name: "FHIRQuestionnaires")
-        ],
-        exclude: testTargetExcludes("ResearchKitOnFHIRTests", additional: ["UITests"]),
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins
     ),
@@ -819,7 +798,7 @@ var targets: [Target] = [
             .target(name: "Grove"),
             .target(name: "FHIRModelsExtensions"),
             .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition),
-            .product(name: "ModelsDSTU2", package: "FHIRModels", condition: fhirModelsCondition)
+            .product(name: "ModelsDSTU2", package: "FHIRModels", condition: fhirModelsDSTU2Condition)
         ],
         exclude: targetExcludes("GroveFHIR"),
         swiftSettings: defaultSwiftSettings,
@@ -1412,7 +1391,6 @@ var targets: [Target] = [
         dependencies: [
             .target(name: "GroveQuestionnaire"),
             .target(name: "GroveQuestionnaireMacrosImpl"),
-            .target(name: "GroveQuestionnaireLegacy", condition: .when(platforms: [.iOS], traits: [researchKitTrait])),
             .target(name: "GroveViews", condition: applePlatformsOnly),
             .product(name: "MarkdownUI", package: "swift-markdown-ui", condition: applePlatformsOnly),
             .product(name: "Numerics", package: "swift-numerics")
@@ -1445,17 +1423,6 @@ var targets: [Target] = [
             .target(name: "GroveFoundation")
         ],
         exclude: targetExcludes("GroveQuestionnaireFHIR"),
-        swiftSettings: defaultSwiftSettings,
-        plugins: [] + defaultPlugins
-    ),
-    .target(
-        name: "GroveQuestionnaireLegacy",
-        dependencies: [
-            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition),
-            .product(name: "ResearchKit", package: "ResearchKit", condition: .when(platforms: [.iOS], traits: [researchKitTrait])),
-            .product(name: "ResearchKitSwiftUI", package: "ResearchKit", condition: .when(platforms: [.iOS], traits: [researchKitTrait])),
-            .target(name: "ResearchKitOnFHIR", condition: .when(platforms: [.iOS], traits: [researchKitTrait]))
-        ],
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins
     ),
@@ -2063,8 +2030,8 @@ let package = Package(
             description: "Enable local LLM targets that depend on MLX and swift-transformers."
         ),
         .trait(
-            name: researchKitTrait,
-            description: "Enable legacy questionnaire targets that depend on ResearchKit."
+            name: dstu2Trait,
+            description: "Enable GroveFHIR and the DSTU2 API of FHIRModelsExtensions, which depend on FHIRModels' ModelsDSTU2."
         )
     ],
     dependencies: dependencies,

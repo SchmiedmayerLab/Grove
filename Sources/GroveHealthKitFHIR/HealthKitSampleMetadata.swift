@@ -15,8 +15,9 @@ import ModelsR4
 
 
 /// The metadata keys a source type's own content carries, and whether its record holds its correlation's members'
-/// metadata. The keys every path can carry (the time zone, manual entry and the sync pair) are carried as the graph's
-/// outputs show; every other key is withheld and reported.
+/// metadata. The keys every path can carry (the time zone, manual entry, the sync pair and the device keys) are carried as
+/// the graph's outputs and recording Device show. Source-sample keys can also be preserved in the typed metadata
+/// extension; unrepresented keys remain observable omissions.
 @available(iOS 18, macOS 15, watchOS 11, *)
 struct MetadataRule: Sendable {
     /// The rule of a type whose content reads no metadata key of its own.
@@ -188,15 +189,20 @@ struct MetadataComponentRule: Sendable {
 /// manual-entry flag decide when it states them; otherwise the members state the zone every member naming one names,
 /// and manual entry only when every member states it.
 @available(iOS 18, macOS 15, watchOS 11, *)
-struct HealthKitSampleMetadata: @unchecked Sendable { // The values are HealthKit's immutable property-list objects.
+struct HealthKitSampleMetadata: Sendable {
+    // NOTE: `values`, `memberValues`, and `containedValues` are all `nonisolated(unsafe)`.
+    // this is in fact safe, as the `Any` values contained within the 3 properties are
+    // all coming from HKObject.metadata dictionaries, which only allow certain types
+    // (NSString, NSNumber, NSDate, and HKQuantity) all of which are Sendable.
+    
     /// The sample's metadata, empty when it states none.
-    let values: [String: Any]
+    nonisolated(unsafe) let values: [String: Any]
     /// The metadata of each member of the correlation, in no particular order; empty unless the rule reads members.
-    let memberValues: [[String: Any]]
+    nonisolated(unsafe) let memberValues: [[String: Any]]
     /// The metadata of each object the sample contains that states some: a correlation's objects, a workout's events
     /// and activities, and each activity's events. Only the withheld keys read it; a blood-pressure correlation's
     /// zone and manual entry read ``memberValues``.
-    let containedValues: [[String: Any]]
+    nonisolated(unsafe) let containedValues: [[String: Any]]
     /// Whether the record states manual entry: `HKMetadataKeyWasUserEntered` is explicitly `true` on the sample or,
     /// when the sample states no Boolean, on each of its members, of which there is at least one.
     let wasUserEntered: Bool
@@ -294,48 +300,83 @@ extension HealthKitSampleMetadata {
         return record
     }
 
-    /// Every key of `record` that `carried` lacks, and every key a `contained` object states unless the record carries
-    /// the equal value under it, each once and sorted. Manual entry stated `false` is never withheld, as the guide
-    /// represents it by omission (healthkit mapping.md: "omission means the converter does not know the capture mode").
+    /// Every key of `record` that `carried` lacks, and every key a `contained` object states, each once and sorted.
+    ///
+    /// A record value never represents a contained object's, not even an equal one under the same key: a contained value
+    /// counts as represented only where a clinical mapping incorporates it (healthkit mapping.md, withheld metadata), and
+    /// the caller leaves those out. Manual entry stated `false` is never withheld, as the guide represents it by omission
+    /// (healthkit mapping.md: "omission means the converter does not know the capture mode").
     static func withheldKeys(record: [String: Any], contained: [[String: Any]], carried: [String: Any]) -> [String] {
         var withheld = Set(record.keys.filter { carried[$0] == nil })
         for metadata in contained {
-            for (key, value) in metadata where !isCarried(key, value: value, carried: carried) {
+            for (key, value) in metadata where !(key == HKMetadataKeyWasUserEntered && (value as? Bool) == false) {
                 withheld.insert(key)
             }
         }
         return withheld.sorted()
     }
 
-    /// Whether a contained object's `value` for `key` is carried: manual entry explicitly `false`, which every path
-    /// represents by omission, or the very value the record carries under the key.
-    private static func isCarried(_ key: String, value: Any, carried: [String: Any]) -> Bool {
-        if key == HKMetadataKeyWasUserEntered, (value as? Bool) == false {
-            return true
-        }
-        return (carried[key] as? NSObject)?.isEqual(value) == true
-    }
-
-    /// The keys the sample, or an object it contains, carried that the graph's `outputs` do not represent, each once and
-    /// sorted. The outputs are final but for the envelope: they state the record's entry method and writer record.
+    /// The keys the sample, or an object it contains, carried that the graph's `outputs` and the `device` they reference do
+    /// not represent, each once and sorted. The outputs are final but for the envelope: they state the record's entry
+    /// method and writer record.
     ///
     /// A key is carried only through the representation the guide publishes for it, on an output that has that
-    /// representation: "There is no generic metadata extension." (healthkit mapping.md, Supported HealthKit metadata)
+    /// representation, or the typed metadata extension on its source output.
     /// A blood-pressure member's zone or manual entry that the record takes, because the correlation states none,
-    /// is carried as the record's own would be.
-    func withheldKeys(in outputs: [ExchangeOutputDraft]) -> [String] {
+    /// is carried as the record's own would be. A device key in `omittedDeviceKeys`, whose fact the device policy
+    /// omits, is never withheld.
+    func withheldKeys(
+        in outputs: [ExchangeOutputDraft],
+        device: RecordingDevice?,
+        omittedDeviceKeys: Set<String> = [],
+        preservedSampleKeys: Set<String> = [],
+        excludedSampleKeys: Set<String> = []
+    ) -> [String] {
         guard !values.isEmpty || !containedValues.isEmpty else {
             return []
         }
         let carried = recordValues.filter { key, value in
-            carries(key, value: value, in: outputs)
+            carries(key, value: value, in: outputs, device: device)
         }
         // A blood-pressure member's zone and manual entry count only toward the record's, as the rules above define,
         // so neither is withheld from the member (healthkit mapping.md, Blood-pressure correlation objects).
-        let contained = memberValues.isEmpty ? containedValues : containedValues.map { metadata in
+        let contained = (memberValues.isEmpty ? containedValues : containedValues.map { metadata in
             metadata.filter { key, _ in key != HKMetadataKeyTimeZone && key != HKMetadataKeyWasUserEntered }
+        }).map { metadata in
+            omittedDeviceKeys.isEmpty ? metadata : metadata.filter { key, _ in !omittedDeviceKeys.contains(key) }
         }
-        return Self.withheldKeys(record: values, contained: contained, carried: carried)
+        // Generic metadata represents only its owner. It cannot make a same-named contained value disappear.
+        // A key the extension preserves or the metadata policy excludes is not withheld. The sync pair is never generic
+        // metadata, so an output without the writer record withholds it under every metadata policy.
+        let own = values.filter { key, _ in
+            HealthKitContract.metadataExcludedKeys.contains(key)
+                || !(preservedSampleKeys.contains(key) || excludedSampleKeys.contains(key) || omittedDeviceKeys.contains(key))
+        }
+        return Self.withheldKeys(record: own, contained: contained, carried: carried)
+    }
+
+    /// Source-sample values without a faithful representation in the mapped content or supporting graph.
+    /// Conflicting device metadata remains here; a preferred HKDevice value cannot represent a different source value.
+    /// A device key in `omittedDeviceKeys`, whose fact the device policy omits, is not among them.
+    func unmappedValues(
+        in outputs: [ExchangeOutputDraft],
+        device: RecordingDevice?,
+        omittedDeviceKeys: Set<String> = []
+    ) -> [String: Any] {
+        values.filter { key, value in
+            guard !omittedDeviceKeys.contains(key) else {
+                return false
+            }
+            // The writer-record identity, its version and the readable sync identifier alone represent the sync pair.
+            guard !HealthKitContract.metadataExcludedKeys.contains(key) else {
+                return false
+            }
+            // Absence of manual-entry coding cannot distinguish an explicit false from missing source metadata.
+            if key == HKMetadataKeyWasUserEntered, (value as? Bool) == false {
+                return true
+            }
+            return !carries(key, value: value, in: outputs, device: device)
+        }
     }
 
     /// Whether a blood-pressure correlation or one of its members states manual entry `true` that `outputs` do not
@@ -348,14 +389,14 @@ extension HealthKitSampleMetadata {
         return ([values] + memberValues).contains { ($0[HKMetadataKeyWasUserEntered] as? Bool) == true }
     }
 
-    /// Whether `outputs` represent the sample's `value` for `key`:
-    /// - the sync pair as the writer-record identity and version, which only an Observation primary states, and only for
-    ///   an attributable writer (healthkit profiles.fsh, healthkit-writer-record-1);
+    /// Whether `outputs` and the recording `device` represent the sample's `value` for `key`:
+    /// - the sync pair as the writer-record identity and version, which the primary states only for an attributable
+    ///   writer (healthkit profiles.fsh, healthkit-writer-record-1);
     /// - manual entry, `false` by omission and `true` as an Observation's manual-entry recording method;
-    /// - the time zone as a `timezone` extension on an Observation's effective time (mapping.md: "Map an available
-    ///   IANA time-zone name to the standard FHIR `timezone` extension"), which a document has no element for;
+    /// - the time zone as a `timezone` extension on an Observation's effective time or a recording document's source period;
+    /// - a device key as the very value the recording Device states in the element the guide gives it;
     /// - a key of the type's own content when its reader accepts the value.
-    private func carries(_ key: String, value: Any, in outputs: [ExchangeOutputDraft]) -> Bool {
+    private func carries(_ key: String, value: Any, in outputs: [ExchangeOutputDraft], device: RecordingDevice?) -> Bool {
         switch key {
         case HKMetadataKeySyncIdentifier, HKMetadataKeySyncVersion:
             return outputs.first?.writerRecord != nil
@@ -365,7 +406,13 @@ extension HealthKitSampleMetadata {
             }
             return !entered || outputs.contains(where: \.statesManualEntry)
         case HKMetadataKeyTimeZone:
-            return outputs.contains(where: \.namesEffectiveZone)
+            return outputs.contains(where: \.namesMeasurementZone)
+        case HKMetadataKeyDeviceSerialNumber, HKMetadataKeyDeviceName, HKMetadataKeyDeviceManufacturerName,
+            HKMetadataKeyUDIDeviceIdentifier, HKMetadataKeyUDIProductionIdentifier:
+            guard let stated = value as? String, outputs.contains(where: { $0.links.contains(.recordingDevice) }) else {
+                return false
+            }
+            return device?.statedFact(forMetadataKey: key) == stated
         default:
             return contentFields.contains { $0.key == key && $0.readerAccepts(value) }
         }
@@ -379,15 +426,17 @@ extension ExchangeOutputDraft {
         if case .observation = resource { links.contains(.manualEntry) && wasUserEntered } else { false }
     }
 
-    /// Whether the output is an Observation naming the zone of its effective time in a `timezone` extension.
-    fileprivate var namesEffectiveZone: Bool {
-        guard case .observation(let observation) = resource else {
-            return false
-        }
-        return switch observation.effective {
-        case .dateTime(let instant): instant.namesZone
-        case .period(let period): period.start?.namesZone == true || period.end?.namesZone == true
-        case .instant, .timing, nil: false
+    /// Whether the output names the zone of its measurement time in a `timezone` extension.
+    fileprivate var namesMeasurementZone: Bool {
+        switch resource {
+        case .observation(let observation):
+            switch observation.effective {
+            case .dateTime(let instant): instant.namesZone
+            case .period(let period): period.start?.namesZone == true || period.end?.namesZone == true
+            case .instant, .timing, nil: false
+            }
+        case .document(let document):
+            document.context?.period?.start?.namesZone == true || document.context?.period?.end?.namesZone == true
         }
     }
 }

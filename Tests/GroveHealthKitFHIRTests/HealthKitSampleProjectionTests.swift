@@ -119,6 +119,28 @@ struct HealthKitSampleProjectionTests {
         return cases
     }
 
+    /// A blood pressure panel of 118/76 mmHg.
+    private static func bloodPressureObservation() throws -> ModelsR4.Observation {
+        var observation = try Self.observation(contract: MeasurementCatalog.bloodPressure)
+        observation.component = MeasurementCatalog.bloodPressure.components.map { component in
+            ObservationComponent(
+                code: CodeableConcept(coding: [
+                    Coding(
+                        code: component.code.asFHIRStringPrimitive(),
+                        system: FHIRPrimitive(FHIRURI(stringLiteral: component.system))
+                    )
+                ]),
+                value: .quantity(Quantity(
+                    code: "mm[Hg]".asFHIRStringPrimitive(),
+                    system: FHIRPrimitive(FHIRURI(stringLiteral: "http://unitsofmeasure.org")),
+                    unit: "mmHg".asFHIRStringPrimitive(),
+                    value: FHIRPrimitive(FHIRDecimal(component.id == "systolic" ? 118 : 76))
+                ))
+            )
+        }
+        return observation
+    }
+
     @Test("A weight observation lands as a body-mass sample with its stated envelope")
     func weightProjectsWithEnvelope() throws {
         let observation = try Self.observation(contract: MeasurementCatalog.bodyWeight, value: 72.5)
@@ -145,7 +167,7 @@ struct HealthKitSampleProjectionTests {
     @Test("A reading from before the 1582 calendar reform lands on its proleptic Gregorian instant")
     func preReformInstantIsProleptic() throws {
         var observation = try Self.observation(contract: MeasurementCatalog.bodyWeight, value: 72.5)
-        observation.effective = .dateTime(FHIRPrimitive(try DateTime("1500-01-01T00:00:00Z")))
+        observation.effective = .dateTime(FHIRPrimitive(DateTime("1500-01-01T00:00:00Z")))
         let sample = try observation.healthKitSample()
         #expect(sample.startDate == Date(timeIntervalSince1970: -14_831_769_600))
         #expect(sample.endDate == sample.startDate)
@@ -158,7 +180,7 @@ struct HealthKitSampleProjectionTests {
             HKQuantitySample(type: HKQuantityType(.bodyMass), quantity: HKQuantity(unit: .gramUnit(with: .kilo), doubleValue: 70), start: start, end: start),
             uuid: GoldenFixtures.uuid(1)
         )
-        let projected = try await ExporterFixtures.export(sample).graph.healthKitSamples()
+        let projected = try await ExporterFixtures.export(sample).record.healthKitSamples()
         #expect(projected.failures.isEmpty)
         #expect(projected.conversions.map(\.startDate) == [start])
     }
@@ -218,28 +240,40 @@ struct HealthKitSampleProjectionTests {
 
     @Test("A blood pressure panel becomes one correlation with both readings")
     func bloodPressureBecomesACorrelation() throws {
-        var observation = try Self.observation(contract: MeasurementCatalog.bloodPressure)
-        observation.component = MeasurementCatalog.bloodPressure.components.map { component in
-            ObservationComponent(
-                code: CodeableConcept(coding: [
-                    Coding(
-                        code: component.code.asFHIRStringPrimitive(),
-                        system: FHIRPrimitive(FHIRURI(stringLiteral: component.system))
-                    )
-                ]),
-                value: .quantity(Quantity(
-                    code: "mm[Hg]".asFHIRStringPrimitive(),
-                    system: FHIRPrimitive(FHIRURI(stringLiteral: "http://unitsofmeasure.org")),
-                    unit: "mmHg".asFHIRStringPrimitive(),
-                    value: FHIRPrimitive(FHIRDecimal(component.id == "systolic" ? 118 : 76))
-                ))
-            )
-        }
+        let observation = try Self.bloodPressureObservation()
         let correlation = try #require(observation.healthKitSample() as? HKCorrelation)
         #expect(correlation.correlationType == HKCorrelationType(.bloodPressure))
         let readings = correlation.objects.compactMap { $0 as? HKQuantitySample }
         #expect(Set(readings.map { $0.quantity.doubleValue(for: .millimeterOfMercury()) }) == [118, 76])
         #expect(correlation.metadata?[HKMetadataKeyWasUserEntered] as? Bool == true)
+    }
+
+    /// HealthKit silently drops a correlation whose zone differs from its members' (FB25571287).
+    @Test("A blood pressure correlation's members state its zone and manual entry, but not its sync identity")
+    func bloodPressureMembersStateTheZone() throws {
+        let observation = try Self.bloodPressureObservation()
+        let correlation = try #require(observation.healthKitSample(syncIdentifier: "response-1|blood-pressure") as? HKCorrelation)
+        #expect(correlation.metadata?[HKMetadataKeyTimeZone] as? String == "GMT-0700")
+        #expect(correlation.metadata?[HKMetadataKeySyncIdentifier] as? String == "response-1|blood-pressure")
+        #expect(correlation.objects.count == 2)
+        for member in correlation.objects {
+            #expect(member.metadata?[HKMetadataKeyTimeZone] as? String == "GMT-0700")
+            #expect(member.metadata?[HKMetadataKeyWasUserEntered] as? Bool == true)
+            #expect(member.metadata?[HKMetadataKeySyncIdentifier] == nil)
+            #expect(member.metadata?[HKMetadataKeySyncVersion] == nil)
+        }
+    }
+
+    @Test("A blood pressure panel that isn't a manual entry states no manual entry on its members either")
+    func bloodPressureMembersStateNoManualEntryUnlessStated() throws {
+        var observation = try Self.bloodPressureObservation()
+        observation.extension = nil
+        let correlation = try #require(observation.healthKitSample() as? HKCorrelation)
+        #expect(correlation.metadata?[HKMetadataKeyWasUserEntered] == nil)
+        for member in correlation.objects {
+            #expect(member.metadata?[HKMetadataKeyWasUserEntered] == nil)
+            #expect(member.metadata?[HKMetadataKeyTimeZone] as? String == "GMT-0700")
+        }
     }
 
     @Test("A panel missing a reading refuses instead of writing half a correlation")

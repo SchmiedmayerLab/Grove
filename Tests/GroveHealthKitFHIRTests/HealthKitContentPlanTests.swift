@@ -20,8 +20,12 @@ import Testing
 /// the known types state a metadata component, and every unit the plans read measures what it reads.
 @Suite
 struct HealthKitContentPlanTests {
-    /// The profiles a recording or clinical-record document claims.
-    private static let documentProfiles = [Profile.healthkitRecordingDocument, Profile.healthkitClinicalRecordDocument]
+    /// The profiles a recording, clinical-record, or CDA document claims.
+    private static let documentProfiles = [
+        Profile.healthkitRecordingDocument,
+        Profile.healthkitClinicalRecordDocument,
+        Profile.healthkitCdaDocument
+    ]
 
     @Test("The compiler reconciles every rule and every coded value with its contract")
     func compileDefectsAreEmpty() {
@@ -62,7 +66,7 @@ struct HealthKitContentPlanTests {
             guard case .refused(let refusal) = plan.route else {
                 #expect(!plan.outputs.isEmpty, "\(type.rawValue) converts but mints no outputs")
                 #expect(row.implementationStatus == .supported, "\(type.rawValue) is \(row.implementationStatus) but converts")
-                #expect(!plan.outputs.contains { $0.resourceType == .documentReference }, "\(type.rawValue)")
+                #expect(!plan.outputs.contains { $0.artifactFormatCode != nil }, "\(type.rawValue)")
                 continue
             }
             #expect(plan.outputs.isEmpty, "\(type.rawValue) is refused but mints outputs")
@@ -105,7 +109,7 @@ struct HealthKitContentPlanTests {
         ])
     }
 
-    @Test("Every unit a plan reads measures the quantity it reads, and every UCUM code the rules bind is read")
+    @Test("Every plan unit measures its quantity, and every shared UCUM binding serves a plan or metadata")
     func quantityUnitsAreCompatible() throws {
         var read = Self.electrocardiogramUnits()
         for plan in HealthKitContentPlan.all {
@@ -138,6 +142,8 @@ struct HealthKitContentPlanTests {
                 break
             }
         }
+        read.formUnion(HealthKitSourceMetadata.knownQuantityCodes.values)
+        read.formUnion(HealthKitSourceMetadata.fallbackQuantityCodes)
         #expect(read == Set(HealthKitContentRules.ucumUnits.keys))
     }
 }
@@ -148,7 +154,7 @@ extension HealthKitContentPlanTests {
     /// clinical record on watchOS, which has none: refused as platform exclusive, yet keeping its slot for retraction.
     private static func expectDocument(_ plan: HealthKitContentPlan) {
         let type = plan.sourceType.rawValue
-        #expect(plan.outputs.map(\.resourceType) == [.documentReference], "\(type) mints \(plan.outputs)")
+        #expect(plan.outputs.count == 1 && plan.outputs[0].artifactFormatCode != nil, "\(type) mints \(plan.outputs)")
         let role = plan.outputs.first?.role
         switch plan.route {
         case .recording:

@@ -19,6 +19,7 @@ import HealthKit
 /// whether the export call named it before with other content, then its content (values, units, effective times),
 /// then what it states about its origin (its recording device, its writer, its sync identifier and version). A content
 /// fault thus reads the same under every writer policy.
+@available(iOS 18, macOS 15, watchOS 11, *)
 public enum HealthKitConversionError: Error, Equatable, Sendable {
     /// The identifier is not in the adapter inventory at all.
     case unregisteredSourceType(String)
@@ -34,10 +35,6 @@ public enum HealthKitConversionError: Error, Equatable, Sendable {
     case clinicalRecord(ClinicalRecordFailure)
     /// A source revision classified as an application carries no valid Apple bundle identifier.
     case sourceApplicationInvalid
-    /// The export call named the record, or an ECG's symptom, earlier with other content: other companion data, or
-    /// other answers from a policy closure. The first input keeps the record's event; each later one that differs is
-    /// refused, so an exact retry of the call reproduces every event.
-    case conflictingDuplicate
     case exchangeIdentity(ExchangeIdentityError)
     case exchangeGraph(ExchangeGraphError)
     /// A failure raised by something this domain does not model, named by its type alone: a failing FHIR date
@@ -68,7 +65,7 @@ public enum HealthKitConversionError: Error, Equatable, Sendable {
         case .ecgEvidence: .healthkitInputEcgEvidence
         case .clinicalRecord(let failure): failure.rule
         case .sourceApplicationInvalid: .healthkitInputSourceApplicationInvalid
-        case .conflictingDuplicate, .exchangeIdentity, .dependency:
+        case .exchangeIdentity, .dependency:
             .mobileInputUnclassified
         case .exchangeGraph(let error): ExchangeGraphRule(rawValue: error.diagnostic.code) ?? .mobileExchangeUnclassified
         }
@@ -83,13 +80,13 @@ public enum HealthKitConversionError: Error, Equatable, Sendable {
         case .ecgEvidence: "HKElectrocardiogram"
         case .clinicalRecord: "HKClinicalRecord.fhirResource"
         case .sourceApplicationInvalid: "HKSourceRevision.source.bundleIdentifier"
-        case .conflictingDuplicate: "HKSample"
         case .exchangeIdentity, .exchangeGraph, .dependency: "Bundle"
         }
     }
 }
 
 
+@available(iOS 18, macOS 15, watchOS 11, *)
 extension HealthKitConversionError {
     /// A fail-closed reason why caller-supplied HealthKit ECG evidence was rejected.
     public enum ECGEvidenceFailure: Hashable, Sendable {
@@ -203,6 +200,7 @@ extension HealthKitConversionError {
 }
 
 
+@available(iOS 18, macOS 15, watchOS 11, *)
 extension HealthKitConversionError.ValueFailure {
     var rule: ExchangeGraphRule {
         switch self {
@@ -231,6 +229,7 @@ extension HealthKitConversionError.ValueFailure {
 }
 
 
+@available(iOS 18, macOS 15, watchOS 11, *)
 extension HealthKitConversionError.ClinicalRecordFailure {
     var rule: ExchangeGraphRule {
         switch self {
@@ -242,6 +241,7 @@ extension HealthKitConversionError.ClinicalRecordFailure {
 }
 
 
+@available(iOS 18, macOS 15, watchOS 11, *)
 extension HealthKitConversionError {
     /// Narrows any failure raised while converting one record to this published domain.
     init(conversionFailure error: any Error, source: HealthKitSourceType?) {
@@ -259,10 +259,10 @@ extension HealthKitConversionError {
         }
     }
 
-    /// Narrows a failure to build a deleted record's retraction event to this published domain; the event's own checks,
+    /// Narrows a failure to build a deleted record's retraction to this published domain; the retraction's own checks,
     /// such as a deletion bound no FHIR dateTime can state, are refused as a dependency. (The exporter already refuses a
     /// reserved native identifier system when it is configured.)
-    init(_ error: RetractionEvent.ValidationError) {
+    init(_ error: RetractionRecord.ValidationError) {
         self = switch error {
         case .exchangeIdentity(let error): .exchangeIdentity(error)
         case .exchangeGraph(let error): .exchangeGraph(error)

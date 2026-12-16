@@ -41,8 +41,9 @@ struct HealthKitWorkoutSegmentTests {
         )
         var inputs = ExportInputs.applicationWriter
         inputs.options.nativeIdentifier = .authorized(system: GoldenFixtures.nativeIdentifierSystem)
+        inputs.options.syncIdentifier = .authorized
         let conversion = try AssemblyFixtures.conversion(sample, inputs)
-        let entries = try #require(conversion.graph.bundle.entry)
+        let entries = try #require(conversion.record.bundle.entry)
         let observations = entries.compactMap { $0.resource?.get(if: Observation.self) }
         let session = try #require(observations.first)
         let count = (sample.workoutEvents ?? []).count + sample.workoutActivities.count
@@ -70,7 +71,7 @@ struct HealthKitWorkoutSegmentTests {
     func duplicateEventsHaveDistinctStableIdentitiesWithoutDuplicatingActivityEvents() throws {
         let base = GoldenFixtures.workout(withEvents: false)
         let event = HKWorkoutEvent(type: .lap, dateInterval: DateInterval(start: base.startDate, duration: 30), metadata: nil)
-        let workout = HKWorkout(
+        let workout = HKWorkout.fixture(
             activityType: .running,
             start: base.startDate,
             end: base.endDate,
@@ -96,7 +97,7 @@ struct HealthKitWorkoutSegmentTests {
             dateInterval: DateInterval(start: base.startDate, duration: 0),
             metadata: nil
         )
-        let workout = HKWorkout(
+        let workout = HKWorkout.fixture(
             activityType: .running,
             start: base.startDate,
             end: base.endDate,
@@ -110,7 +111,7 @@ struct HealthKitWorkoutSegmentTests {
         try StoredSampleFixtures.restate(workout, with: ["workoutActivityType": 999])
         let stored = try StoredSampleFixtures.stored(workout, uuid: GoldenFixtures.uuid(0xC3))
         let conversion = try AssemblyFixtures.conversion(stored)
-        let observations = conversion.graph.bundle.entry?.compactMap { $0.resource?.get(if: Observation.self) } ?? []
+        let observations = conversion.record.bundle.entry?.compactMap { $0.resource?.get(if: Observation.self) } ?? []
         #expect(observations.count == 2 + workout.workoutActivities.count)
         for observation in observations.prefix(2) {
             guard case .codeableConcept(let value)? = observation.value else {

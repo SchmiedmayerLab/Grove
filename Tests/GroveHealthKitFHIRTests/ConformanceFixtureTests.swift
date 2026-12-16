@@ -88,11 +88,15 @@ struct ConformanceFixtureTests {
     /// invariant admits -1 through 1, an IG defect.
     private static let validatedGoldens: Set<String> = [
         "guide-example-heart-rate",
+        "guide-example-source-metadata",
         "high-heart-rate-threshold",
         "workout-session",
         "workout-session-context",
         "writer-non-ascii-name",
         "gad7-assessment",
+        "device-metadata-facts",
+        "sync-identifier-disclosure",
+        "heartbeat-series-sync-identifier-disclosure",
         "exporter-default-apple-watch-heart-rate",
         "exporter-default-apple-watch-heart-rate-without-unit-token",
         "exporter-deployment-own-heart-rate",
@@ -102,6 +106,7 @@ struct ConformanceFixtureTests {
         "exporter-deployment-retraction",
         "exporter-clinical-record-r4",
         "exporter-clinical-record-dstu2",
+        "exporter-deployment-clinical-record-attachments",
         "walking-steadiness-notification"
     ]
 
@@ -345,7 +350,7 @@ struct ConformanceFixtureTests {
         let workout = try vector("workout")
         try requireCode("running", in: workout)
         let workoutDates = try dates(workout)
-        try await add("workout", HKWorkout(
+        try await add("workout", HKWorkout.fixture(
             activityType: .running,
             start: workoutDates.start,
             end: workoutDates.end,
@@ -360,7 +365,7 @@ struct ConformanceFixtureTests {
         let workoutSegment = try vector("workout-segment")
         try requireCode("lap", in: workoutSegment)
         let segmentDates = try dates(workoutSegment)
-        let segmentWorkout = HKWorkout(
+        let segmentWorkout = HKWorkout.fixture(
             activityType: .running,
             start: segmentDates.start,
             end: segmentDates.end,
@@ -578,7 +583,7 @@ struct ConformanceFixtureTests {
         let validatedGoldens = Self.validatedGoldens.subtracting(GoldenCase.unavailableHere)
         #expect(Set(GoldenCase.all.map(\.name)).isSuperset(of: validatedGoldens))
         for goldenCase in GoldenCase.all where validatedGoldens.contains(goldenCase.name) {
-            try await goldenCase.output().graph.json.write(to: directory.appendingPathComponent("golden-\(goldenCase.name).json"))
+            try await goldenCase.output().record.json.write(to: directory.appendingPathComponent("golden-\(goldenCase.name).json"))
         }
         #expect(fixtures.count == 30)
         let emittedVectorIDs = Set(fixtures.keys).intersection(Set(MobileSemanticVectorFixtures.all.map(\.id)))

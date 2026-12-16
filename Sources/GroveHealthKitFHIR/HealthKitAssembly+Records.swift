@@ -20,8 +20,8 @@ import ModelsR4
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension HealthKitContentPlan {
     /// An ECG record's evidence under this plan, read once and validated: its zone, voltages and algorithm version,
-    /// beside the sample's metadata, bridged once for the graph. It is the first step of an ECG's conversion; the
-    /// exporter takes it when it plans the record, as the record's fingerprint covers the voltages.
+    /// beside the sample's metadata, bridged once for the record. It is the first step of an ECG's conversion; the
+    /// exporter takes it when it plans the record.
     func ecgEvidence(
         _ ecg: HKElectrocardiogram,
         voltages: [HKElectrocardiogram.VoltageMeasurement]
@@ -37,8 +37,8 @@ extension HealthKitContentPlan {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension HealthKitAssembly {
     /// Converts an ECG whose evidence is read and validated (``HealthKitContentPlan/ecgEvidence(_:voltages:)``) and every
-    /// correlated symptom as independently exchangeable source events, each symptom under the request keyed by its
-    /// sample's UUID: the symptoms are validated first, each converting as its own graph, then the waveform and its
+    /// correlated symptom as independently exchangeable source records, each symptom under the request keyed by its
+    /// sample's UUID: the symptoms are validated first, each converting as its own record, then the waveform and its
     /// average heart rate are built.
     func convertECG(
         _ evidence: HealthKitECGContent.Evidence,
@@ -57,7 +57,7 @@ extension HealthKitAssembly {
         return [primary] + companions
     }
 
-    /// Each correlated symptom under its own event, in the deterministic order the ECG references them.
+    /// Each correlated symptom as its own record, in the deterministic order the ECG references them.
     private func symptomConversions(
         _ correlatedSymptoms: [HKCategorySample],
         status: HKElectrocardiogram.SymptomsStatus,
@@ -80,8 +80,7 @@ extension HealthKitAssembly {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension HealthKitContentPlan {
-    /// The recording document this plan carries a record of its type in, which states the payload's format; the
-    /// exporter's companion fingerprint writes the payload through it too.
+    /// The recording document this plan carries a record of its type in, which states the payload's format.
     func recordingDocument() throws(HealthKitConversionError) -> DocumentPlan {
         guard case .recording(let document) = route else {
             throw refusal
@@ -103,9 +102,8 @@ extension HealthKitAssembly {
         try documentGraph(for: series, plan: plan, document: try plan.recordingDocument().document(recording: recording), request: request)
     }
 
-    /// Converts a workout route into the recording document that carries `recording`, its track. The exporter plans
-    /// no event for a route while ``HealthKitFHIRExporter/Options/route`` is `.omit`, so only an authorized one gets
-    /// here.
+    /// Converts a workout route into the recording document that carries `recording`, its track. The exporter builds
+    /// nothing for a route while ``HealthKitFHIRExporter/Options/route`` is `.omit`, so only an authorized one gets here.
     func convertWorkoutRoute(
         _ route: HKWorkoutRoute,
         recording: Data,
@@ -130,16 +128,85 @@ extension HealthKitAssembly {
         throw HealthKitConversionError.platformExclusiveSourceType(plan.sourceType)
     }
 
-    /// One document's graph under `sample`'s envelope.
+    #if !os(watchOS)
+    /// Converts a clinical record and the files HealthKit stores with it: the record's clinical-record document, exactly as
+    /// it is without files, and one attachment document per file, in part order, each appending to it and stating its
+    /// subject, date, author and studies.
+    func convertClinicalRecord(
+        _ record: HKClinicalRecord,
+        attachments: [HealthKitFHIRExporter.Record.ClinicalAttachment],
+        plan: HealthKitContentPlan,
+        request: Request
+    ) throws -> [Conversion] {
+        guard case .clinical(let documentPlan) = plan.route else {
+            throw plan.refusal
+        }
+        let clinical = try clinicalDocument(record, plan: plan, document: documentPlan)
+        var companions: [ExchangeOutputDraft] = []
+        var withheldMetadata = false
+        for (partIndex, attachment) in attachments.inPartOrder.enumerated() {
+            // The sync pair is never generic metadata: only a primary output's writer record represents it, so an
+            // attachment withholds it under every metadata policy, as an output without the writer record does.
+            let syncKeys = attachment.metadata.keys.filter(HealthKitContract.metadataExcludedKeys.contains)
+            let metadata = HealthKitSourceMetadata(
+                sample: nil,
+                values: attachment.metadata
+                    .filter { !HealthKitContract.metadataExcludedKeys.contains($0.key) }
+                    .mapValues { $0 as Any },
+                policy: options.metadata
+            )
+            withheldMetadata = withheldMetadata || metadata.unsupportedCount > 0 || !syncKeys.isEmpty
+            companions.append(ExchangeOutputDraft(
+                role: HealthKitContract.clinicalAttachmentOutputRole,
+                discriminator: attachment.identifier.uuidString.lowercased(),
+                resource: .document(try documentPlan.attachmentDocument(attachment)),
+                links: plan.outputs[0].links,
+                appendsToPrimary: true,
+                artifactFormatCode: HealthKitContract.clinicalAttachmentPayloadFormatCode,
+                artifactPartIndex: UInt64(partIndex),
+                trailingExtensions: metadata.container.map { [$0] } ?? []
+            ))
+        }
+        // An attachment's metadata value the extension cannot carry, and its sync pair, are withheld, as a sample's are.
+        let warnings = withheldMetadata
+            ? [ExchangeGraphRule.mobileOmissionUnmodeledMetadata.diagnostic(at: "HKAttachment.metadata")]
+            : []
+        return try documentGraph(for: record, plan: plan, document: clinical, companions: companions, companionWarnings: warnings, request: request)
+    }
+    #endif
+
+    /// One document's graph under `sample`'s envelope, with the `companions` that follow the document, such as a clinical
+    /// record's attachments, and what they withheld as `companionWarnings`.
     func documentGraph(
         for sample: HKSample,
         plan: HealthKitContentPlan,
         document: DocumentReference,
+        companions: [ExchangeOutputDraft] = [],
+        companionWarnings: [ProducerDiagnostic] = [],
         request: Request
     ) throws -> [Conversion] {
         let metadata = HealthKitSampleMetadata(sample, rule: plan.metadata)
+        var document = document
+        if case .recording = plan.route, document.context?.period == nil {
+            let zone = try metadata.timeZone()
+            guard try EffectiveRule.interval(nonZero: false).admitsPeriod(from: sample.startDate, to: sample.endDate) else {
+                throw HealthKitConversionError.ValueFailure.effectivePeriodInvalid
+            }
+            var context = document.context ?? DocumentReferenceContext()
+            context.period = try HealthKitEffectiveTime.period(start: sample.startDate, end: sample.endDate, zone: zone)
+            document.context = context
+        }
         let output = plan.outputs[0].draft(.document(document))
-        return [try graph(for: sample, type: plan.sourceType, metadata: metadata, outputs: [output], request: request)]
+        return [
+            try graph(
+                for: sample,
+                type: plan.sourceType,
+                metadata: metadata,
+                outputs: [output] + companions,
+                additionalWarnings: companionWarnings,
+                request: request
+            )
+        ]
     }
 }
 
@@ -148,71 +215,41 @@ extension HealthKitAssembly {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension HealthKitAssembly {
-    /// The complete retraction of the deleted record of `type` with `uuid`, as its own exchange event; every target
-    /// is recomputed from the record's coordinates, so nothing from its conversion needs to be kept.
+    /// The retraction of the deleted record of `type` with `uuid`, as a record of its own. Its one target is the source
+    /// record, so it restates no output list from the current catalog: it suppresses every output of every version of the
+    /// record, one only an earlier conversion emitted included, and nothing from a conversion needs to be kept. The
+    /// sample's UUID rides along as the target's native record identifier exactly when
+    /// ``HealthKitFHIRExporter/Options/nativeIdentifier`` authorizes it.
     func retraction(
         of uuid: UUID,
         type: HealthKitSourceType,
         request: Request,
-        occurred: RetractionEvent.Occurrence
-    ) throws(HealthKitConversionError) -> RetractionEvent {
-        let targets = try retractionTargets(of: uuid, type: type)
-        let sourceRecord = try sourceRecordIdentity(of: uuid, type: type)
-        do throws(RetractionEvent.ValidationError) {
-            return try RetractionEvent(
-                event: request.event,
-                instant: request.instant,
-                identityScope: scope.identityScope,
-                application: request.facts.application,
-                sourceRecord: sourceRecord.identifier,
-                targets: targets,
-                occurred: occurred,
-                bundleID: request.bundleID
-            )
-        } catch {
-            throw HealthKitConversionError(error)
-        }
-    }
-
-    /// The logical targets a deletion retracts, named from the catalog alone: the same identity scope
-    /// and output roles yield the same identifiers the addition minted. The sample's UUID rides along
-    /// as each target's native record identifier exactly when ``HealthKitFHIRExporter/Options/nativeIdentifier``
-    /// authorizes it.
-    private func retractionTargets(of uuid: UUID, type: HealthKitSourceType) throws(HealthKitConversionError) -> [RetractionEvent.Target] {
+        occurred: RetractionRecord.Occurrence
+    ) throws(HealthKitConversionError) -> RetractionRecord {
         let plan = HealthKitContentPlan[type]
         guard !plan.outputs.isEmpty else {
             throw plan.refusal
         }
-        let nativeRecordIdentifier = options.nativeIdentifier.nativeRecordIdentifier(for: uuid.uuidString.lowercased())
         let sourceRecord = try sourceRecordIdentity(of: uuid, type: type)
-        if type == .workout || type == .electrocardiogram {
-            // Deletions carry neither workout segments nor the presence of an ECG's optional heart-rate child.
-            do {
-                return [try RetractionEvent.Target(sourceRecord: sourceRecord.identifier, nativeRecordIdentifier: nativeRecordIdentifier)]
-            } catch {
-                throw HealthKitConversionError(dependency: error)
-            }
+        let target: RetractionRecord.Target
+        do {
+            target = try RetractionRecord.Target(
+                sourceRecord: sourceRecord.identifier,
+                nativeRecordIdentifier: disclosure.nativeIdentifier.nativeRecordIdentifier(for: uuid.uuidString.lowercased())
+            )
+        } catch {
+            throw HealthKitConversionError(dependency: error)
         }
-        var targets: [RetractionEvent.Target] = []
-        for output in plan.outputs {
-            let identity: RoledIdentifier
-            do {
-                identity = try sourceRecord.output(role: output.role, discriminator: output.discriminator)
-            } catch {
-                throw .exchangeIdentity(error)
-            }
-            do {
-                targets.append(try RetractionEvent.Target(
-                    identifier: identity,
-                    resourceType: output.resourceType,
-                    role: output.retractionRole,
-                    nativeRecordIdentifier: nativeRecordIdentifier
-                ))
-            } catch {
-                throw HealthKitConversionError(dependency: error)
-            }
+        do throws(RetractionRecord.ValidationError) {
+            return try ExchangeGraphAssembler(envelope: ExchangeEnvelope(scope: scope, facts: request.facts)).retraction(
+                of: sourceRecord.identifier,
+                targets: [target],
+                occurred: occurred,
+                at: request.instant
+            )
+        } catch {
+            throw HealthKitConversionError(error)
         }
-        return targets
     }
 
     private func sourceRecordIdentity(of uuid: UUID, type: HealthKitSourceType) throws(HealthKitConversionError) -> SourceRecordIdentity {

@@ -74,7 +74,9 @@ import ModelsR4
 
 SOURCE_TYPE_IDENTIFIER = re.compile(r"^HK([A-Za-z]+?)Type(?:Identifier)?([A-Za-z0-9]*)$")
 LEADING_ACRONYM = re.compile(r"^([A-Z]+)(?=[A-Z][a-z]|[0-9]|$)")
-EQUALITY_VECTORS = re.compile(r"^(?P<corpus>\S+): (?P<formatting>[a-z0-9-]+) and (?P<lexeme>[a-z0-9-]+)$")
+EQUALITY_VECTORS = re.compile(
+    r"^(?P<corpus>\S+): (?P<formatting>[a-z0-9-]+), (?P<lexeme>[a-z0-9-]+), and (?P<altered>[a-z0-9-]+);"
+)
 SWIFT_CASE_NAME = re.compile(r"[a-z][A-Za-z0-9]*")
 SOURCE_LEAD = re.compile(r"HKElectrocardiogram\.Lead\.(?P<case>[a-z][A-Za-z0-9]*)")
 CANONICAL_INTEGER = re.compile(r"0|[1-9][0-9]*")
@@ -189,13 +191,13 @@ def producer_rule_lines(exchange_protocol: dict) -> list[str]:
     return lines
 
 
-def study_context_lines(exchange_protocol: dict) -> list[str]:
-    roles = exchange_protocol["lifecycle"]["active"]["studyContext"]["entryNodeRoles"]
+def context_snapshot_role_lines(exchange_protocol: dict) -> list[str]:
+    roles = exchange_protocol["entryIdentity"]["contextSnapshotRoles"]
     if len(roles) != len(set(roles)) or not roles:
-        raise ValueError("study context entry-node roles must be a nonempty unique list")
+        raise ValueError("context-snapshot roles must be a nonempty unique list")
     lines = [
-        "/// The entry-node roles of a bundled study context, generated from exchange-protocol.json.",
-        "package enum StudyContextEntryNodeRole: String, CaseIterable, Sendable {",
+        "/// The node roles of a context-snapshot key, generated from exchange-protocol.json.",
+        "package enum ContextSnapshotRole: String, CaseIterable, Sendable {",
     ]
     for role in roles:
         lines.append(f"    case {swift_name(role)} = {swift_string(role)}")
@@ -210,6 +212,9 @@ def opaque_identity_lines(exchange_protocol: dict) -> list[str]:
     unsigned_decimal = opaque_identity["componentRequirements"]["unsignedDecimal"]
     if not set(unsigned_decimal) <= names:
         raise ValueError(f"unsigned-decimal components {unsigned_decimal!r} are not identity components")
+    digests = opaque_identity["componentRequirements"]["digestComponents"]
+    if not set(digests) <= names:
+        raise ValueError(f"digest components {digests!r} are not identity components")
     lines = [
         "/// The catalog's component rules for each opaque identity kind, generated from exchange-protocol.json.",
         "extension OpaqueIdentityKind {",
@@ -238,6 +243,9 @@ def opaque_identity_lines(exchange_protocol: dict) -> list[str]:
         "",
         "    /// Components whose value is a canonical unsigned decimal.",
         f"    static let unsignedDecimalComponents: Set<String> = [{', '.join(swift_string(name) for name in unsigned_decimal)}]",
+        "",
+        "    /// Components whose value is a SHA-256 digest in base64url without padding.",
+        f"    static let digestComponents: Set<String> = [{', '.join(swift_string(name) for name in digests)}]",
         "}",
         "",
         "",
@@ -245,29 +253,25 @@ def opaque_identity_lines(exchange_protocol: dict) -> list[str]:
     return lines
 
 
-def identifier_system_forms(exchange_protocol: dict) -> dict[str, str]:
-    forms = {
-        "opaqueIdentitySystemForm": exchange_protocol["opaqueIdentity"]["recommendedSystemForm"],
-        "eventIdentifierSystemForm": exchange_protocol["event"]["bundleIdentifier"]["recommendedSystemForm"],
-        "entryNodeIdentifierSystemForm": exchange_protocol["entryIdentity"]["entryNode"]["recommendedSystemForm"],
-    }
-    for name, form in forms.items():
-        if not form.startswith("<deployment-root>/"):
-            raise ValueError(f"{name} must start with the deployment root placeholder: {form!r}")
+def opaque_identity_system_form(exchange_protocol: dict) -> str:
+    form = exchange_protocol["opaqueIdentity"]["recommendedSystemForm"]
+    if not form.startswith("<deployment-root>/"):
+        raise ValueError(f"opaque identity system form must start with the deployment root placeholder: {form!r}")
     for placeholder in ("<identity-kind>", "<key-id>", "<epoch>"):
-        if placeholder not in forms["opaqueIdentitySystemForm"]:
+        if placeholder not in form:
             raise ValueError(f"opaque identity system form lacks {placeholder}")
-    return forms
+    return form
 
 
 def equality_vectors(exchange_protocol: dict) -> dict[str, str]:
     match = EQUALITY_VECTORS.match(exchange_protocol["payload"]["equality"]["vectors"])
     if match is None:
-        raise ValueError("payload.equality.vectors must name its corpus and two events")
+        raise ValueError("payload.equality.vectors must name its corpus and three retries")
     return {
         "equalityVectorCorpus": match.group("corpus"),
         "equalityFormattingVector": match.group("formatting"),
         "equalityDecimalLexemeVector": match.group("lexeme"),
+        "equalityAlteredRetryVector": match.group("altered"),
     }
 
 
@@ -299,6 +303,7 @@ def generate_healthkit(catalog_directory: Path) -> str:
     lines.extend([
         "",
         "    /// The inventory row of a sample's type, or `nil` for a type the inventory does not list.",
+        "    @available(macOS 13, *)",
         "    public init?(_ sample: HKSample) {",
         "        self.init(rawValue: sample.sampleType.identifier)",
         "    }",
@@ -814,7 +819,11 @@ def generate(catalog_directory: Path) -> str:
     document_claim_names = [
         "sensorRecordingDocumentClaim",
         "healthKitRecordingDocumentClaim",
+        "clinicalRecordDocumentClaim",
+        "clinicalRecordAttachmentClaim",
         "healthKitClinicalRecordDocumentClaim",
+        "healthKitCDADocumentClaim",
+        "healthKitClinicalRecordAttachmentClaim",
         "sensorKitRecordingDocumentClaim",
         "providerRecordingDocumentClaim",
     ]
@@ -1110,6 +1119,21 @@ def generate(catalog_directory: Path) -> str:
         "/// Machine-generated HealthKit producer contract and complete source inventory.",
         "package enum HealthKitContract {",
     ])
+    metadata = healthkit_catalog["metadataExtension"]
+    if metadata["valueElements"] != ["valueString", "valueDecimal", "valueBoolean", "valueDateTime", "valueCoding", "valueQuantity"]:
+        raise ValueError("HealthKit metadata must preserve the six supported typed values")
+    sync_identifier = healthkit_catalog["identity"]["writerRecord"]["revision"]["readableIdentifier"]
+    if (
+        sync_identifier["writerSegment"] != "bundle-identifier"
+        or sync_identifier["writerSegmentPattern"] != "^[A-Za-z0-9.-]+$"
+        or sync_identifier["resourceTypes"] != ["Observation", "DocumentReference"]
+        or sync_identifier["sourceField"] not in metadata["excludedKeys"]
+    ):
+        raise ValueError(
+            "HealthKit readable sync identifier must be an excluded metadata key that Observation and "
+            "DocumentReference outputs state under the writer's bundle identifier of ASCII letters, digits, hyphens "
+            "and periods"
+        )
     source_type_extension = healthkit_catalog["sourceTypeExtension"]
     if (
         source_type_extension["valueElement"] != "valueCode"
@@ -1133,7 +1157,7 @@ def generate(catalog_directory: Path) -> str:
     admitted_clinical_releases = clinical_admission["admittedFHIRReleases"]
     clinical_content_types = clinical_representation["contentTypeByRelease"]
     if (
-        clinical_admission["payloadFormat"] != "fhir-resource"
+        clinical_admission["payloadFormat"] != "provider-issued-fhir-json"
         or admitted_clinical_releases != ["dstu2", "r4"]
         or clinical_admission["rejectedFHIRReleases"] != ["unknown"]
         or clinical_representation["resourceType"] != "DocumentReference"
@@ -1145,6 +1169,22 @@ def generate(catalog_directory: Path) -> str:
     ):
         raise ValueError(
             "HealthKit clinical-record admission must preserve exact DSTU2 or R4 in an R4 DocumentReference"
+        )
+    clinical_attachments = clinical_admission["attachments"]
+    clinical_attachment_relationship = clinical_attachments["relationship"]
+    if (
+        clinical_attachments["cardinality"] != "0..*"
+        or clinical_attachment_relationship["r4Path"] != "DocumentReference.relatesTo"
+        or clinical_attachment_relationship["direction"] != "attachment-to-clinical-record-only"
+        or not clinical_attachments["outputRole"]
+        or not clinical_attachments["payloadFormat"]
+        # ExchangeGraphAssembler writes the relationship as FHIRModels' typed `.appends`, so the guide must state that
+        # code rather than the generator emitting a string nothing reads.
+        or clinical_attachment_relationship["code"] != "appends"
+    ):
+        raise ValueError(
+            "HealthKit clinical-record attachments must be 0..* documents that relate to the clinical-record document "
+            "only through DocumentReference.relatesTo with code appends"
         )
     if set(healthkit_catalog["sensorAdapterClaims"]) != {"electrocardiogram"}:
         raise ValueError(
@@ -1183,6 +1223,16 @@ def generate(catalog_directory: Path) -> str:
     if any(measurement["id"] == "body-mass-index" for measurement in measurements):
         raise ValueError("body-mass-index is a standard adapter claim, not a catalog measurement")
     lines.extend([
+        f"    package static let metadataExtensionURL = {swift_string(metadata['url'])}",
+        "    /// The metadata keys the typed extension never carries: the writer-record identity represents them.",
+        "    package static let metadataExcludedKeys: Set<String> = ["
+        + ", ".join(swift_string(key) for key in metadata["excludedKeys"]) + "]",
+        "    package static let syncIdentifierTypeSystem: FHIRPrimitive<FHIRURI> = "
+        f"{swift_string(sync_identifier['typeSystem'])}",
+        f"    package static let syncIdentifierTypeCode = {swift_string(sync_identifier['typeCode'])}",
+        "    /// The path segment between the store scope and the writing application in a readable sync identifier's system.",
+        "    package static let syncIdentifierSystemPathSegment = "
+        f"{swift_string(sync_identifier['systemPathSegment'])}",
         "    package static let sourceTypeExtension: FHIRPrimitive<FHIRURI> = "
         f"{swift_string(source_type_extension['url'])}",
         "    package static let conversionProvenanceProfile: FHIRPrimitive<Canonical> = "
@@ -1199,6 +1249,12 @@ def generate(catalog_directory: Path) -> str:
         f"{profile_reference(clinical_admission['profile'])}",
         "    package static let clinicalFHIRPayloadFormatCode = "
         f"{swift_string(clinical_admission['payloadFormat'])}",
+        "    package static let clinicalAttachmentProfile: FHIRPrimitive<Canonical> = "
+        f"{profile_reference(clinical_attachments['profile'])}",
+        "    package static let clinicalAttachmentPayloadFormatCode = "
+        f"{swift_string(clinical_attachments['payloadFormat'])}",
+        "    package static let clinicalAttachmentOutputRole = "
+        f"{swift_string(clinical_attachments['outputRole'])}",
         "    package static let admittedClinicalFHIRReleaseCodes: Set<String> = [",
     ])
     for release in admitted_clinical_releases:
@@ -1276,6 +1332,7 @@ def generate(catalog_directory: Path) -> str:
         "package struct DirectProfileClaim: Sendable {",
         "    package let profiles: [FHIRPrimitive<Canonical>]",
         "    package let requiredIdentifierRoles: [String]",
+        "    package let optionalIdentifierRoles: [String]",
         "}",
         "",
         "",
@@ -1363,8 +1420,25 @@ def generate(catalog_directory: Path) -> str:
         roles = ", ".join(
             swift_string(role) for role in claim.get("requiredIdentifierRoles", [])
         )
-        lines.append(f"            requiredIdentifierRoles: [{roles}]")
+        optional_roles = ", ".join(
+            swift_string(role) for role in claim.get("optionalIdentifierRoles", [])
+        )
+        lines.append(f"            requiredIdentifierRoles: [{roles}],")
+        lines.append(f"            optionalIdentifierRoles: [{optional_roles}]")
         lines.append("        ),")
+    never_primary_profiles = exchange_protocol["governedSourceIdentifier"]["validation"]["neverProfiles"]
+    if not isinstance(never_primary_profiles, list) or len(never_primary_profiles) != len(set(never_primary_profiles)):
+        raise ValueError("exchange-protocol.json must list each never-primary profile once")
+    lines.extend([
+        "    ]",
+        "",
+        "    /// The output profiles that are never a record's primary output, such as a clinical record's attachment",
+        "    /// documents: they never carry the governed source identifier, and they do not make the record's one source",
+        "    /// document a companion artifact.",
+        "    package static let neverPrimaryProfiles: [FHIRPrimitive<Canonical>] = [",
+    ])
+    for profile in never_primary_profiles:
+        lines.append(f"        {profile_reference(profile)},")
     lines.extend([
         "    ]",
         "",
@@ -1380,7 +1454,11 @@ def generate(catalog_directory: Path) -> str:
         roles = ", ".join(
             swift_string(role) for role in claim.get("requiredIdentifierRoles", [])
         )
-        lines.append(f"            requiredIdentifierRoles: [{roles}]")
+        optional_roles = ", ".join(
+            swift_string(role) for role in claim.get("optionalIdentifierRoles", [])
+        )
+        lines.append(f"            requiredIdentifierRoles: [{roles}],")
+        lines.append(f"            optionalIdentifierRoles: [{optional_roles}]")
         lines.append("        ),")
     lines.extend([
         "    ]",
@@ -1394,7 +1472,8 @@ def generate(catalog_directory: Path) -> str:
         lines.append(f"                {profile_reference(profile)},")
     lines.extend([
         "            ],",
-        "            requiredIdentifierRoles: []",
+        "            requiredIdentifierRoles: [],",
+        "            optionalIdentifierRoles: []",
         "        ),",
         "    ]",
         "",
@@ -1449,16 +1528,16 @@ def generate(catalog_directory: Path) -> str:
         "",
     ])
     lines.extend(producer_rule_lines(exchange_protocol))
-    lines.extend(study_context_lines(exchange_protocol))
+    lines.extend(context_snapshot_role_lines(exchange_protocol))
     lines.extend(opaque_identity_lines(exchange_protocol))
-    system_forms = identifier_system_forms(exchange_protocol)
     vectors = equality_vectors(exchange_protocol)
     lines.extend([
         "/// Frozen exchange-graph values generated from exchange-protocol.json.",
         "package enum ExchangeContract {",
         f"    package static let fullURLNamespace = {swift_string(exchange_protocol['entryIdentity']['fullUrl']['namespace'])}",
+        f"    package static let opaqueIdentitySystemForm = {swift_string(opaque_identity_system_form(exchange_protocol))}",
     ])
-    for name, value in {**system_forms, **vectors}.items():
+    for name, value in vectors.items():
         lines.append(f"    package static let {name} = {swift_string(value)}")
     lines.extend([
         "    package static let activeOutputResourceTypes: Set<String> = [",
