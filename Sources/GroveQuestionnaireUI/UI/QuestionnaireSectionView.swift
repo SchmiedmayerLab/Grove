@@ -88,7 +88,8 @@ struct QuestionnaireSectionView<Header: View>: View {
             .safeAreaPadding(.top, Self.cardGap / 2)
             .modifier(PageNaming(title: pageTitle, subtitle: pageSubtitle, inBar: progress.contains(.bar)))
             .modifier(PageProgressReporting(fraction: pageFraction))
-            .floatingActions { primaryAction }
+            // Under the keyboard: riding on it, Submit read as the end of the page while questions waited below the field.
+            .floatingActionsUnderKeyboard { primaryAction }
             .toolbar {
                 ToolbarItem(placement: QuestionnaireExitButton.placement) {
                     QuestionnaireExitButton(stakes: exitStakes, isProcessing: viewState == .processing) { outcome in
