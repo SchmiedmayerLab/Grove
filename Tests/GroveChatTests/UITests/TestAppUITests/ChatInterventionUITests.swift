@@ -171,7 +171,8 @@ final class ChatInterventionUITests: XCTestCase {
     }
 
     private func goBack() {
-        app.navigationBars.buttons["Chats"].tap()
+        // The back button has the title of the previous screen, or only says "Back", as of iOS 27.3.
+        app.navigationBars.buttons.matching(NSPredicate(format: "label IN {'Chats', 'Back'}")).firstMatch.tap()
         XCTAssert(app.buttons["Talk"].waitForExistence(timeout: 5))
     }
 
