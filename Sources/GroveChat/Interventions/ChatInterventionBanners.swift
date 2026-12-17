@@ -33,7 +33,9 @@ private struct ChatInterventionBanners: View {
                         }
                     }
                 }
-                .background(.bar)
+                .modifier(FloatingBackground())
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
@@ -90,6 +92,8 @@ private struct ChatInterventionNotice: View {
     let dismiss: @MainActor () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// As wide as the widest symbols, so that the texts of several notices line up.
+    @ScaledMetric(relativeTo: .subheadline) private var symbolWidth = 22.0
 
     var body: some View {
         Group {
@@ -118,6 +122,7 @@ private struct ChatInterventionNotice: View {
     private var symbol: some View {
         Image(systemName: intervention.systemImage)
             .foregroundStyle(intervention.urgency.color)
+            .frame(minWidth: symbolWidth)
             .accessibilityHidden(true)
     }
 
@@ -171,6 +176,24 @@ extension ChatIntervention.Urgency {
 }
 
 
+/// Sets banners apart from what scrolls behind them, the way the composer does at the other end of a chat.
+@available(iOS 18, macOS 15, watchOS 11, *)
+private struct FloatingBackground: ViewModifier {
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        if #available(iOS 26, macOS 26, watchOS 26, *) {
+            content
+                .clipShape(shape)
+                .glassEffect(.regular, in: shape)
+        } else {
+            content
+                .clipShape(shape)
+                .background(.regularMaterial, in: shape)
+        }
+    }
+}
+
+
 /// Holds its content to a height, where the content can scroll if it doesn't fit.
 @available(iOS 18, macOS 15, watchOS 11, *)
 private struct HeightLimit: Layout {
@@ -200,20 +223,41 @@ private struct ChatInterventionBannerInset: ViewModifier {
     var isIncluded: (ChatIntervention) -> Bool = { _ in true }
 
     @State private var height = CGFloat.infinity
+    /// How far the view is pulled down beyond its start.
+    @State private var overscroll: CGFloat = 0
+
+    private var banners: some View {
+        ChatInterventionBanners(
+            interventions: interventions,
+            chatID: chatID,
+            cardMessages: cardMessages,
+            isIncluded: isIncluded,
+            maximumHeight: height * Self.maximumHeightFraction
+        )
+        // A large navigation title moves down with the content, and would otherwise end up behind the banners.
+        .offset(y: overscroll)
+    }
 
     func body(content: Content) -> some View {
-        content
-            .safeAreaInset(edge: .top, spacing: 0) {
-                ChatInterventionBanners(
-                    interventions: interventions,
-                    chatID: chatID,
-                    cardMessages: cardMessages,
-                    isIncluded: isIncluded,
-                    maximumHeight: height * Self.maximumHeightFraction
-                )
+        Group {
+            let content = content.onScrollGeometryChange(for: CGFloat.self) { geometry in
+                max(0, -geometry.contentOffset.y - geometry.contentInsets.top)
+            } action: { _, newValue in
+                overscroll = newValue
             }
-            // Measured with the banners, whose height would otherwise change their own limit.
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            if #available(iOS 26, macOS 26, watchOS 26, *) {
+                // Blurs what scrolls behind the banners, like the navigation bar above them does.
+                content.safeAreaBar(edge: .top, spacing: 0) {
+                    banners
+                }
+            } else {
+                content.safeAreaInset(edge: .top, spacing: 0) {
+                    banners
+                }
+            }
+        }
+        // Measured with the banners, whose height would otherwise change their own limit.
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
     }
 }
 
@@ -320,6 +364,9 @@ extension View {
     ///
     /// A chat with the ``SwiftUICore/View/chatInterventions(_:chatID:)`` modifier already shows its banners. Use this one where help
     /// has to stay within reach after the participant left the chat, such as a home screen or a voice conversation.
+    ///
+    /// Apply it to the list or scroll view at the top of the screen, if there is one: the banners move along when it is pulled
+    /// down, so they never cover a large navigation title.
     ///
     /// ### Usage
     ///
