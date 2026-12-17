@@ -352,6 +352,27 @@ final class AccountSetupTests: XCTestCase { // swiftlint:disable:this type_body_
 
         XCTAssertEqual(app.staticTexts.matching(identifier: "This field cannot be empty.").count, 2)
     }
+
+#if os(iOS)
+    @MainActor
+    func testNameNextKeyMovesToLastName() throws {
+        let app = XCUIApplication()
+        app.launch(config: .allRequired)
+
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 2.0))
+        XCTAssertTrue(app.staticTexts["Grove Account"].waitForExistence(timeout: 5.0))
+
+        app.openAccountSetup()
+        app.openSignup()
+
+        try app.firstNameField.enter(value: "Leland", options: .disableKeyboardDismiss)
+        XCTAssertTrue(app.keyboards.buttons["Next:"].waitForExistence(timeout: 2.0))
+        app.keyboards.buttons["Next:"].tap()
+        app.typeText("Stanford")
+
+        XCTAssertEqual(app.lastNameField.value as? String, "Stanford")
+    }
+#endif
     
     
     @MainActor
