@@ -45,10 +45,13 @@ extension XCUIApplication {
 
         if let name {
             if let firstname = name.givenName {
-                try firstNameField.enter(value: firstname)
+                // the first-name field's Next key moves on to the last name instead of dismissing the keyboard
+                try firstNameField.enter(value: firstname, options: .disableKeyboardDismiss)
             }
             if let lastname = name.familyName {
                 try lastNameField.enter(value: lastname)
+            } else if name.givenName != nil {
+                dismissKeyboard()
             }
 
 #if os(visionOS)
