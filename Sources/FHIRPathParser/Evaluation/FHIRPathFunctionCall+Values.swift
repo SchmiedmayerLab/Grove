@@ -189,6 +189,8 @@ extension FHIRPathFunctionCall {
             }
             let range = NSRange(value.startIndex..., in: value)
             return [.boolean(regex.firstMatch(in: value, range: range) != nil)]
+        case "split":
+            return try evaluateSplit()
         case "join":
             return try evaluateJoin()
         default:
@@ -217,6 +219,98 @@ extension FHIRPathFunctionCall {
         // A Substring is a view. Charge its bytes before creating an owning String.
         try evaluator.activeRepeatBudget?.charge(slice.utf8.count)
         return [.string(String(slice))]
+    }
+
+    private func evaluateSplit() throws -> [FHIRPathValue] {
+        try requireParams(1...1)
+        let receiver = try input.singleton
+        let argument = try param(0).singleton
+        guard let receiver, let argument else {
+            return []
+        }
+        guard case .string(let value) = receiver, case .string(let separator) = argument else {
+            throw FHIRPathEvaluationError.typeMismatch("split() requires a string and a string separator")
+        }
+        // The argument can itself activate repeat. Charge the scan and each field before copying it.
+        let budget = evaluator.activeRepeatBudget
+        try budget?.charge(value.utf8.count)
+        try budget?.charge(separator.utf8.count)
+        let scalars = value.unicodeScalars
+        var fields: [FHIRPathValue] = []
+        // An empty separator splits nonempty text into Unicode scalars.
+        if separator.isEmpty && !value.isEmpty {
+            for scalar in scalars {
+                try budget?.charge()
+                try budget?.charge(scalar.utf8.count)
+                fields.append(.string(String(scalar)))
+            }
+            return fields
+        }
+
+        var start = scalars.startIndex
+        func appendField(endingAt end: String.Index) throws {
+            try budget?.charge()
+            try budget?.charge(value.utf8.distance(from: start, to: end))
+            fields.append(.string(String(scalars[start..<end])))
+        }
+
+        let delimiter = separator.unicodeScalars
+        if let single = delimiter.first, delimiter.count == 1 {
+            for index in scalars.indices {
+                try budget?.charge()
+                if scalars[index] == single {
+                    try appendField(endingAt: index)
+                    start = scalars.index(after: index)
+                }
+            }
+        } else if !value.isEmpty {
+            try scanSeparator(delimiter, in: scalars) { range in
+                try appendField(endingAt: range.lowerBound)
+                start = range.upperBound
+            }
+        }
+        try appendField(endingAt: scalars.endIndex)
+        return fields
+    }
+
+    /// Knuth-Morris-Pratt search for a multi-scalar separator. Each fallback reuses a matching prefix.
+    private func scanSeparator(
+        _ separator: String.UnicodeScalarView,
+        in scalars: String.UnicodeScalarView,
+        onMatch: (Range<String.Index>) throws -> Void
+    ) throws {
+        let budget = evaluator.activeRepeatBudget
+        try budget?.chargeProduct(2, separator.count)
+        let pattern = Array(separator)
+        var prefixes = [Int](repeating: 0, count: pattern.count)
+
+        func advance(_ length: Int, with scalar: Unicode.Scalar) throws -> Int {
+            var candidate = length
+            while true {
+                try budget?.charge()
+                if pattern[candidate] == scalar {
+                    return candidate + 1
+                }
+                guard candidate > 0 else {
+                    return 0
+                }
+                candidate = prefixes[candidate - 1]
+            }
+        }
+
+        for index in 1..<pattern.count {
+            prefixes[index] = try advance(prefixes[index - 1], with: pattern[index])
+        }
+        var matched = 0
+        for index in scalars.indices {
+            matched = try advance(matched, with: scalars[index])
+            if matched == pattern.count {
+                let end = scalars.index(after: index)
+                // Only walk back over complete, non-overlapping matches.
+                try onMatch(scalars.index(end, offsetBy: -matched)..<end)
+                matched = 0
+            }
+        }
     }
 
     private func evaluateJoin() throws -> [FHIRPathValue] {
