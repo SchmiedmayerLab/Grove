@@ -242,7 +242,33 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertEqual(sum(package["inClosure"] for package in report["packages"].values()), 23)
         self.assertTrue(all(row["snapshotPresent"] for row in report["snapshots"]))
         self.assertFalse(report["nativeAdmissionQualified"])
-        direct_inventory = {key: value for key, value in report.items() if key != "nestedStructuralRuleCoverage"}
+        self.assertEqual(generator.digest(coverage.encode()), "f62e225d8ac583317a1b66b502fc7f250f8f43daafad35441814063682ca392c")
+        bindings = report["requiredBindingCoverage"]
+        self.assertEqual(bindings["counts"]["mappedApplications"], 716)
+        self.assertEqual(bindings["counts"]["mappedRuleIDs"], 36)
+        self.assertEqual(bindings["counts"]["requiredApplications"], 2995)
+        self.assertEqual(bindings["counts"]["tableCount"], 30)
+        self.assertFalse(bindings["nativeAdmissionQualified"])
+        unchanged = {key: value for key, value in report.items() if key != "requiredBindingCoverage"}
+        self.assertEqual(generator.digest((generator.canonical_json(unchanged) + "\n").encode()),
+                         "222d6b73a5958b09360127a742776f136ad1aa2740b17b6b8e77ecd1a70e4bf1")
+        for table in bindings["tables"]:
+            self.assertTrue(table["codes"] and table["versions"])
+            self.assertEqual(len(table["codes"]), len(set(table["codes"])))
+            self.assertTrue(all(len(item["sha256"]) == 64 for item in [table["valueSet"], *table["codeSystems"]]))
+        absent = next(table for table in bindings["tables"] if table["valueSet"]["identity"][1].endswith("/data-absent-reason"))
+        self.assertEqual(absent["versions"], ["2.0.0", "4.0.1"])
+        self.assertEqual(len(absent["codes"]), 15)
+        self.assertIn("not-performed", absent["codes"])
+        # Every original required-binding rule application is mapped, explicitly unresolved, or prohibited.
+        for row, source in zip(bindings["profiles"], report["snapshots"]):
+            expected = [rule_id for rule_id in source["snapshotRules"] if report["rules"][rule_id]["kind"] == "binding"
+                        and report["rules"][rule_id]["value"]["strength"] == "required"]
+            actual = ([bindings["fields"][index]["ruleID"] for index in row["fieldIndexes"]]
+                      + [item["ruleID"] for item in row["unmapped"]] + row["inapplicable"])
+            self.assertEqual(row["identity"], source["identity"])
+            self.assertCountEqual(actual, expected)
+        direct_inventory = {key: value for key, value in unchanged.items() if key != "nestedStructuralRuleCoverage"}
         self.assertEqual(generator.digest((generator.canonical_json(direct_inventory) + "\n").encode()),
                          "053b726ec850f442cfc56fff0bfd1e868543c8515523aa48652812347d26305a")
         preceding_inventory = {key: value for key, value in direct_inventory.items() if key != "structuralRuleCoverage"}
@@ -416,8 +442,12 @@ class PinnedScalarTests(unittest.TestCase):
         checked = Path(__file__).parents[2] / "Sources/GroveFHIRContract/GeneratedProfileValidation.swift"
         panel = generator.blood_pressure_facts(self.index, self.roots, shuffled, self.heart)
         devices = generator.device_facts(self.index, self.roots)
+        checked_source, separator, _ = checked.read_text().partition("\nextension GeneratedProfileValidation {\n")
+        self.assertTrue(separator)
+        old_digest = next(line for line in checked_source.splitlines() if "coverageSHA256 =" in line)
+        checked_source = checked_source.replace(old_digest, f'    package static let coverageSHA256 = "{coverage}"')
         self.assertEqual(generator.swift(self.heart, coverage, other, displays, panel, devices, self.rule_coverage,
-                                         self.structural, self.report["rules"], self.nested), checked.read_text())
+                                         self.structural, self.report["rules"], self.nested), checked_source)
 
     def test_structural_descriptors_use_exact_profile_members_and_wire_cardinality(self):
         rules = self.report["rules"]
