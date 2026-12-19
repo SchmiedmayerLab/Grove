@@ -164,12 +164,15 @@ public struct ExchangeGraph: Sendable {
         }
         // The model checks read the decoded model's own encoding, not the stored bytes, and decide over what the
         // graph will hold; the bytes then must carry nothing more.
+        let encoding = try? Self.wireEncoding(of: decodedBundle)
+        let document = encoding?.tree.map { ValidationDocument(bundle: decodedBundle, tree: $0) }
+            ?? ValidationDocument(bundle: decodedBundle, jsonData: encoding?.json)
         do {
-            try Self.validate(kind: kind, bundle: decodedBundle, document: ValidationDocument(bundle: decodedBundle, jsonData: nil))
+            try Self.validate(kind: kind, bundle: decodedBundle, document: document)
         } catch {
             throw .invalid(error)
         }
-        try Self.validateKeptContent(of: jsonData, serialized: serialized, decoded: decodedBundle)
+        try Self.validateKeptContent(of: jsonData, serialized: serialized, modelJSON: encoding?.json, decoded: decodedBundle)
         return decodedBundle
     }
 
@@ -180,12 +183,14 @@ public struct ExchangeGraph: Sendable {
     private static func validateKeptContent(
         of jsonData: Data,
         serialized: Result<Any, any Error>,
+        modelJSON: Data?,
         decoded bundle: ModelsR4.Bundle
     ) throws(ReceivedJSONFailure) {
         guard let given = try? LosslessJSONValue(parsing: jsonData) else {
             throw .invalid(diagnostic(.mobileExchangeCanonicalJson, location: firstNonCanonicalResource(in: serialized) ?? "Bundle"))
         }
-        guard let kept = try? LosslessJSONValue(parsing: wireEncoder.encode(bundle)), given.isKept(as: kept) else {
+        guard let modelJSON = modelJSON ?? (try? wireEncoder.encode(bundle)),
+              let kept = try? LosslessJSONValue(parsing: modelJSON), given.isKept(as: kept) else {
             throw .model(.invalidEntries("Serialized Bundle carries content the model does not keep"))
         }
     }

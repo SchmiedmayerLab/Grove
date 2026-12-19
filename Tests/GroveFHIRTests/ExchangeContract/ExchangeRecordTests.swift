@@ -16,6 +16,39 @@ import Testing
 struct ExchangeRecordTests {
     private typealias Fixtures = ExchangeRecordFixtures
 
+    @Test("Received graph retention agrees with Foundation model encoding")
+    func receivedGraphEncodingRetention() throws {
+        let active = try Fixtures.record()
+        let precise = try Fixtures.record(value: #require(Decimal(string: "72.1234567890123456789")))
+        let retraction = try Fixtures.retraction()
+        let annotated = try Fixtures.json(of: active, changing: "Observation") { observation in
+            observation["note"] = [["text": "e\u{301} é 😀"]]
+            observation["_effectiveDateTime"] = [
+                "extension": [["url": "https://example.org/precision", "valueString": "fractional"]]
+            ]
+        }
+        let unretained = try Fixtures.json(of: active, changing: "Observation") { $0["unmodeled"] = true }
+        for bytes in [active.json, precise.json, retraction.json, annotated, unretained] {
+            let model = try JSONDecoder().decode(ModelsR4.Bundle.self, from: bytes)
+            let encoded = try ExchangeGraph.wireEncoding(of: model)
+            #expect(encoded.tree != nil)
+            let reference = try LosslessJSONValue(parsing: ExchangeGraph.wireEncoder.encode(model))
+            let candidate = try LosslessJSONValue(parsing: encoded.json)
+            let received = try LosslessJSONValue(parsing: bytes)
+            #expect(reference.isKept(as: candidate))
+            #expect(candidate.isKept(as: reference))
+            #expect(received.isKept(as: candidate) == received.isKept(as: reference))
+        }
+        for record in [active, precise, retraction] {
+            let graph = try ExchangeGraph(validating: record.json, kind: record.kind.graphKind)
+            #expect(graph.json == record.json)
+        }
+        #expect(try ExchangeGraph(validating: annotated, kind: .active).json == annotated)
+        #expect(throws: ExchangeGraphError.invalidEntries("Serialized Bundle carries content the model does not keep")) {
+            try ExchangeGraph(validating: unretained, kind: .active)
+        }
+    }
+
     @Test("A conversion Provenance repeats its record version, keyed as its entry")
     func recordVersionIsRepeated() throws {
         let record = try Fixtures.record()
