@@ -236,7 +236,8 @@ struct BloodPressureValidationTests {
         let remaining = result.diagnostics.filter {
             !["profile.device-coding-display", "profile.device-parent-coverage"].contains($0.code)
         }
-        #expect(remaining.map(\.code) == ["profile.graph-coverage"], "\(result.diagnostics)")
+        #expect(remaining.map(\.code) == ["profile.graph-coverage", "profile.provenance-assembler-target"], "\(result.diagnostics)")
+        #expect(remaining.contains { $0.code == "profile.provenance-assembler-target" && $0.location.hasSuffix(".resource.agent[0].who") })
         #expect(graph.json == record.json)
     }
 }

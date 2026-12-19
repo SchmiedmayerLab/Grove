@@ -188,7 +188,7 @@ struct ConversionProvenanceValidationTests {
 
     @Test
     func provenanceOrdersAllFractionDigits() throws {
-        let record = try Fixtures.record()
+        let record = try recordForChronology()
         let prefix = String(repeating: "0", count: 110)
         let ordered = try Fixtures.json(of: record, changing: "Provenance") { root in
             root.removeValue(forKey: "occurredDateTime")
@@ -212,7 +212,8 @@ struct ConversionProvenanceValidationTests {
         }
         let graph = try ExchangeGraph(validating: representable, kind: .active)
         let typedResult = WearableProfileValidator.validate(graph: graph)
-        #expect(typedResult.outcome == .indeterminate)
+        #expect(typedResult.outcome == .indeterminate, "\(typedResult.diagnostics)")
+        #expect(typedResult == WearableProfileValidator.validate(graphJSON: representable, kind: .active))
         #expect(!typedResult.diagnostics.contains {
             $0.code == "per-1" || $0.code == "profile.period-precision" || $0.code == "profile.graph-model-decode"
         })
@@ -283,5 +284,28 @@ struct ConversionProvenanceValidationTests {
             )
         }
         return try scope.sourceRecord(sourceType: "heart-rate", nativeRecordID: "record-1")
+    }
+}
+
+extension ConversionProvenanceValidationTests {
+    private func recordForChronology() throws -> ExchangeRecord {
+        // The shared assembler fixture omits the required vital-signs category. Keep that negative separate from chronology.
+        let assembler = try Fixtures.assembler()
+        var draft = try Fixtures.draft(assembler: assembler)
+        let incompleteRecord = try assembler.assemble(draft).record
+        let incomplete = WearableProfileValidator.validate(graphJSON: incompleteRecord.json, kind: .active)
+        #expect(incomplete.outcome == .invalid, "\(incomplete.diagnostics)")
+        #expect(incomplete.diagnostics.contains { $0.code == "profile.vital-sign-category" && $0.location.hasSuffix(".resource.category") })
+        guard case .observation(var observation) = draft.outputs[0].resource else {
+            throw ExchangeAssemblyError.noOutputs
+        }
+        observation.category = [
+            CodeableConcept(coding: [Coding(code: "vital-signs", system: "http://terminology.hl7.org/CodeSystem/observation-category")])
+        ]
+        draft.outputs[0].resource = .observation(observation)
+        let record = try assembler.assemble(draft).record
+        let unmodified = WearableProfileValidator.validate(graphJSON: record.json, kind: .active)
+        #expect(unmodified.outcome == .indeterminate, "\(unmodified.diagnostics)")
+        return record
     }
 }

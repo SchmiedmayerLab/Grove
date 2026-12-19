@@ -132,7 +132,18 @@ struct WearableProfileValidatorTests {
     @Test
     func requiredBindingAndUnsupportedFeatures() {
         let unknown = Self.healthKit.replacingOccurrences(of: "HKQuantityTypeIdentifierHeartRate", with: "other")
-        #expect(validate(unknown).outcome == .indeterminate)
+        let generated = validate(unknown)
+        #expect(generated.outcome == .invalid, "\(generated.diagnostics)")
+        #expect(generated.diagnostics.contains {
+            $0.code == "profile.generated-binding" && $0.reason.contains("rule 14823 failed")
+                && $0.location.hasSuffix(".valueCode")
+        })
+        // Complete terminology proves membership, not compatibility with the selected measurement.
+        let bodyMass = Self.healthKit.replacingOccurrences(of: "HKQuantityTypeIdentifierHeartRate", with: "HKQuantityTypeIdentifierBodyMass")
+        let unsupported = validate(bodyMass)
+        #expect(unsupported.outcome == .indeterminate, "\(unsupported.diagnostics)")
+        #expect(unsupported.diagnostics.contains { $0.code == "profile.required-terminology" })
+        #expect(!unsupported.diagnostics.contains { $0.reason.contains("rule 14823 failed") })
         let withEvidence = WearableProfileValidator.validate(
             observationJSON: Data(unknown.utf8),
             requiredCodeSets: [
@@ -140,6 +151,7 @@ struct WearableProfileValidatorTests {
             ]
         )
         #expect(withEvidence.outcome == .invalid)
+        #expect(withEvidence.diagnostics.contains { $0.code == "profile.required-binding" })
         let bodySite = Self.mobile.replacingOccurrences(
             of: #""status": "final","#,
             with: #""status": "final", "bodySite": {"coding":[{"system":"http://snomed.info/sct","code":"1234"}]},"#

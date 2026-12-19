@@ -360,6 +360,20 @@ extension WearableGraphReferenceTests {
         for ordered in [entries, Array(entries.reversed())] {
             try verifyTargetDeferral(entries: ordered, role: role, targetURL: targetURL, unresolved: mutation.hasPrefix("unresolved-"))
         }
+        if mutation == "output" {
+            let wrongUnit = try Fixtures.json(of: record(), changing: "Observation") { resource in
+                var quantity = resource["valueQuantity"] as? [String: Any] ?? [:]
+                quantity["code"] = "kg"
+                resource["valueQuantity"] = quantity
+            }
+            let rejected = WearableProfileValidator.validate(graphJSON: wrongUnit, kind: .active)
+            #expect(rejected.outcome == .invalid && rejected.diagnostics.map(\.code) == ["mobile-output.fixed-quantity-unit"])
+            #expect(rejected.diagnostics.first?.location == "Bundle.entry[0].resource.valueQuantity.code")
+            let graphError = #expect(throws: ExchangeGraphError.self) {
+                try ExchangeGraph(validating: wrongUnit, kind: .active) { _, _ in Issue.record("Inspected a rejected graph") }
+            }
+            #expect(graphError?.diagnostic == rejected.diagnostics.first)
+        }
     }
 
     private func mutatedTarget(role: String, unresolved: Bool) throws -> ([[String: Any]], String) {
@@ -391,10 +405,9 @@ extension WearableGraphReferenceTests {
                 versions.append(try #require(versions.first))
                 target["version"] = versions
             default:
-                // Wrong quantity code remains representable and the original reference remains exact.
-                var quantity = try #require(target["valueQuantity"] as? [String: Any])
-                quantity["code"] = "kg"
-                target["valueQuantity"] = quantity
+                // The graph enforces the fixed quantity unit before profile inspection. A missing
+                // vital-signs category leaves the exact reference and graph intact but fails the target profile.
+                target.removeValue(forKey: "category")
             }
         }
         entries[targetIndex]["resource"] = target
@@ -433,6 +446,9 @@ extension WearableGraphReferenceTests {
             !edgeCodes.contains($0.code) && $0.location.hasPrefix("Bundle.entry[\(original)].resource")
         })
         #expect(checked.json == input)
+        if role == "output", !unresolved {
+            #expect(result.diagnostics.contains { $0.code == "profile.vital-sign-category" && $0.location == "Bundle.entry[\(original)].resource.category" })
+        }
     }
 
     @Test
