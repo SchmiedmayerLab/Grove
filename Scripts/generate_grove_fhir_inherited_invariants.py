@@ -87,7 +87,7 @@ class Projection:
             self.core_cache[key] = core_definition(self.index, source, code)
         return self.core_cache[key]
 
-    def shape(self, source, code, original, elements, *, allow_period_extension=False):
+    def shape(self, source, code, original, elements, *, allow_typed_extension=False):
         if code == "BackboneElement":
             prefix = original["id"]
             child_elements = elements
@@ -103,7 +103,7 @@ class Projection:
                     and child["id"].count(".") == prefix.count(".") + 1):
                 field = child["id"].rsplit(".", 1)[-1]
                 member = self.member(source, field, child, child, child_elements, target=False,
-                                     allow_period_extension=allow_period_extension)
+                                     allow_typed_extension=allow_typed_extension)
                 if member is None:
                     return None
                 children.append(member)
@@ -111,7 +111,7 @@ class Projection:
             return None
         return self.intern(self.shapes, self.shape_ids, {"children": children})
 
-    def member(self, source, field, element, original, elements, *, target=False, allow_period_extension=False):
+    def member(self, source, field, element, original, elements, *, target=False, allow_typed_extension=False):
         choice = field.endswith("[x]")
         logical = field[:-3] if choice else field
         base_max = original.get("max")
@@ -135,9 +135,9 @@ class Projection:
             and original.get("slicing", {}).get("rules") == "open"
             and original["slicing"].get("discriminator") == [{"type": "value", "path": "url"}]
         )
-        # This aggregate is reached through an independently proved effectivePeriod choice.
-        period_extension = (
-            allow_period_extension and original["id"] == "Period.extension" and core_types == ["Extension"]
+        # These aggregates are reached through independently proved singleton typed choices.
+        typed_extension = (
+            allow_typed_extension and original["id"] in {"Period.extension", "Quantity.extension"} and core_types == ["Extension"]
             and base_max == "*" and original.get("base", {}).get("path") == "Element.extension"
             and original.get("slicing", {}).get("rules") == "open"
             and original["slicing"].get("discriminator") == [{"type": "value", "path": "url"}]
@@ -153,7 +153,7 @@ class Projection:
             names.extend([name, "_" + name])
             kind = wire_kind(code)
             if (code not in selected or kind is None or original.get("contentReference")
-                    or (original.get("slicing") and not (aggregate_extension_child or period_extension))):
+                    or (original.get("slicing") and not (aggregate_extension_child or typed_extension))):
                 continue
             scalar = code == "http://hl7.org/fhirpath/System.String"
             representation = "scalar" if scalar else "object" if kind == "object" else "primitive"
@@ -161,7 +161,7 @@ class Projection:
                 continue
             if target and scalar:
                 continue  # Backing Element.id is not a separately established Element occurrence.
-            child_shape = (self.shape(source, code, original, elements, allow_period_extension=allow_period_extension and code == "Period")
+            child_shape = (self.shape(source, code, original, elements, allow_typed_extension=allow_typed_extension and code in {"Period", "Quantity"})
                            if target and representation == "object" else None)
             if target and representation == "object" and child_shape is None:
                 continue
@@ -499,7 +499,7 @@ def effective_descendant_path(projection, index, source, elements, slice_id, cod
             return None
         target = i == len(parts) - 1
         member = projection.member(source, parts[i], current, original, original_elements, target=target,
-                                   allow_period_extension=True)
+                                   allow_typed_extension=True)
         if member is None or not projection.members[member]["arms"]:
             return None
         descriptors.append(member)
@@ -532,7 +532,7 @@ def append_effective_choice_fields(projection, index, report, profiles, snapshot
                 by_element[rule["element"]].append(identifier)
         parent = projection.member(identity[0], "effective[x]", root, original, original_elements)
         root_target = projection.member(identity[0], "effective[x]", root, original, original_elements, target=True,
-                                        allow_period_extension=True)
+                                        allow_typed_extension=True)
         if parent is None or root_target is None:
             continue
         if ({arm["typeCode"] for arm in projection.members[parent]["arms"]} != set(slices.values())
@@ -584,6 +584,202 @@ def append_effective_choice_fields(projection, index, report, profiles, snapshot
                     projection.reasons["ambiguousTarget"] -= len(checks)
                 else:
                     projection.reasons["sliceRootOrDepth"] -= len(checks)
+        profile["unmappedRuleIDs"] = sorted(unmapped)
+    return applications
+
+
+COMPONENT_PATH = "Observation.component"
+COMPONENT_CHILDREN = {"code", "value[x]", "dataAbsentReason", "interpretation", "extension", "referenceRange"}
+QUANTITY_CHILDREN = {"value", "comparator", "unit", "system", "code", "extension"}
+
+
+def component_slice_selectors(index, source, elements):
+    """Prove one complete unordered code-pattern partition on the original R4 component array."""
+    from generate_grove_fhir_profile_validation import scalar_pattern, structural_wire_shape
+
+    aggregate = elements.get(COMPONENT_PATH)
+    chain = core_chain(index, source, "Observation", ["component"])
+    code_chain = core_chain(index, source, "Observation", ["component", "code"])
+    if aggregate is None or chain is None or code_chain is None:
+        return None
+    original, original_elements = chain[0]
+    original_code, _ = code_chain[-1]
+    slicing = aggregate.get("slicing", {})
+    wire = {"field": "component", "repeating": True, "wireKind": "object"}
+    if (aggregate.get("path") != COMPONENT_PATH or aggregate.get("max") == "0"
+            or aggregate.get("type") != [{"code": "BackboneElement"}]
+            or aggregate.get("base") != original.get("base")
+            or structural_wire_shape(aggregate, original, "component") != wire
+            or any(aggregate.get(k) for k in ("contentReference", "modifierExtension", "sliceName", "sliceIsConstraining"))
+            or any(k.startswith(("fixed", "pattern")) for k in aggregate)
+            or set(slicing) - {"discriminator", "ordered", "rules", "description"}
+            or slicing.get("discriminator") != [{"type": "pattern", "path": "code"}]
+            or slicing.get("rules") not in {"open", "closed"} or slicing.get("ordered", False) is not False):
+        return None
+    prefix = COMPONENT_PATH + ":"
+    selectors = {}
+    seen = set()
+    for sibling in elements.values():
+        if not sibling["id"].startswith(prefix) or sibling["path"] != COMPONENT_PATH:
+            continue
+        name = sibling.get("sliceName")
+        if (not isinstance(name, str) or not name or any(c in name for c in "/:.")
+                or sibling["id"] != prefix + name or sibling.get("type") != [{"code": "BackboneElement"}]
+                or sibling.get("base") != aggregate.get("base")
+                or structural_wire_shape(sibling, original, "component") != wire
+                or any(sibling.get(k) for k in ("slicing", "contentReference", "modifierExtension", "sliceIsConstraining"))
+                or any(k.startswith(("fixed", "pattern")) for k in sibling)):
+            return None
+        code = elements.get(sibling["id"] + ".code", {})
+        if (code.get("path") != COMPONENT_PATH + ".code" or code.get("min") != 1 or code.get("max") != "1"
+                or code.get("type") != [{"code": "CodeableConcept"}]
+                or code.get("base") != original_code.get("base")
+                or structural_wire_shape(code, original_code, "code") != {"field": "code", "repeating": False, "wireKind": "object"}
+                or any(code.get(k) for k in ("slicing", "contentReference", "modifierExtension", "sliceName", "sliceIsConstraining"))
+                or any(k.startswith(sibling["id"] + ".code:") for k in elements)):
+            return None
+        try:
+            pattern = scalar_pattern(code)
+        except (TypeError, ValueError, KeyError):
+            return None
+        if (pattern is None or not all(isinstance(value, str) and value.isascii() and 0 < len(value) <= 256
+                                       for value in pattern.values())):
+            return None
+        pair = (pattern["system"], pattern["code"])
+        if pair in seen:
+            return None
+        seen.add(pair)
+        selectors[sibling["id"]] = pattern
+    if not selectors:
+        return None
+    return original, original_elements, selectors
+
+
+def component_descendant_path(projection, index, source, elements, occurrence_id, element_id, prohibited):
+    """Direct component children and direct children of an explicitly selected Quantity choice."""
+    relative = element_id[len(occurrence_id) + 1:].split(".")
+    if (not relative or relative[0] not in COMPONENT_CHILDREN or len(relative) > 2
+            or (len(relative) == 2 and (relative[0] != "value[x]" or relative[1] not in QUANTITY_CHILDREN))):
+        return None
+    descriptors = []
+    for i, name in enumerate(relative):
+        path = occurrence_id + "." + ".".join(relative[:i + 1])
+        current = elements.get(path)
+        if (path in prohibited or current is None or current.get("path") != COMPONENT_PATH + "." + ".".join(relative[:i + 1])
+                or any(current.get(k) for k in ("contentReference", "sliceName", "sliceIsConstraining", "modifierExtension"))
+                or (current.get("slicing") and (i != len(relative) - 1 or name != "extension"))):
+            return None
+        if i == 0:
+            chain = core_chain(index, source, "Observation", ["component", name])
+            if len(relative) == 2 and current.get("type") != [{"code": "Quantity"}]:
+                return None
+        else:
+            chain = core_chain(index, source, "Quantity", [name])
+        if chain is None:
+            return None
+        original, original_elements = chain[-1]
+        target = i == len(relative) - 1
+        member = projection.member(source, name, current, original, original_elements, target=target,
+                                   allow_typed_extension=True)
+        if member is None or not projection.members[member]["arms"]:
+            return None
+        descriptors.append(member)
+    return descriptors
+
+
+def append_component_occurrence_fields(projection, index, report, profiles, snapshots):
+    """Extend only an independently proved code-pattern component partition."""
+    rules = report["rules"]
+    bindings = report["requiredBindingCoverage"]
+    binding_profiles = {tuple(profile["identity"]): profile for profile in bindings["profiles"]}
+    applications = 0
+    for profile in profiles:
+        identity = tuple(profile["identity"])
+        row = snapshots[identity]
+        if row["type"] != "Observation":
+            continue
+        elements = rows(index.resources[(*identity, "StructureDefinition")])
+        proof = component_slice_selectors(index, identity[0], elements)
+        if proof is None:
+            continue
+        original, original_elements, selectors = proof
+        binding_selectors = {}
+        for binding_index in binding_profiles[identity]["fieldIndexes"]:
+            field = bindings["fields"][binding_index]
+            selector = field.get("componentSlice")
+            if selector is None:
+                continue
+            slice_id = COMPONENT_PATH + ":" + selector["name"]
+            pattern = selectors.get(slice_id)
+            if (pattern != {key: selector[key] for key in ("system", "code")}
+                    or slice_id in binding_selectors or field["ruleID"] not in row["snapshotRules"]
+                    or rules[field["ruleID"]]["element"] != slice_id + ".value[x]"):
+                raise ValueError(f"component binding selector disagrees with inherited proof: {identity} {slice_id}")
+            binding_selectors[slice_id] = binding_index
+        root = elements[COMPONENT_PATH]
+        prohibited = set(row["prohibitedElements"])
+        if COMPONENT_PATH in prohibited:
+            continue
+        unmapped = set(profile["unmappedRuleIDs"])
+        by_element = defaultdict(list)
+        for identifier in row["snapshotRules"]:
+            rule = rules[identifier]
+            if identifier in unmapped and rule["kind"] == "constraint" and rule["value"].get("key") in EXPRESSIONS:
+                by_element[rule["element"]].append(identifier)
+        parent = projection.member(identity[0], "component", root, original, original_elements)
+        root_target = projection.member(identity[0], "component", root, original, original_elements, target=True)
+        if parent is None or root_target is None:
+            continue
+        arms = projection.members[root_target]["arms"]
+        if len(arms) != 1 or arms[0]["typeCode"] != "BackboneElement" or arms[0]["shape"] is None:
+            continue
+        for element_id, identifiers in by_element.items():
+            if element_id in prohibited:
+                continue
+            occurrence_id = ".".join(element_id.split(".", 2)[:2])
+            if occurrence_id != COMPONENT_PATH and occurrence_id not in selectors:
+                continue
+            if occurrence_id in prohibited:
+                continue
+            if element_id == occurrence_id:
+                descriptors = [root_target]
+            else:
+                children = component_descendant_path(projection, index, identity[0], elements, occurrence_id, element_id, prohibited)
+                if children is None:
+                    continue
+                descriptors = [parent, *children]
+            checks = []
+            element = elements[element_id]
+            target = projection.members[descriptors[-1]]
+            for identifier in identifiers:
+                rule = rules[identifier]
+                value = rule["value"]
+                source, expression, predicate = EXPRESSIONS[value["key"]]
+                if (rule.get("path") != element["path"] or ("constraint", value) not in list(element_rules(element))
+                        or value.get("expression") != expression or value.get("severity") != "error"
+                        or value.get("source") not in {FHIR + source, FHIR + source + "|4.0.1"}):
+                    raise ValueError(f"inherited component invariant provenance disagreement: {identity} {element_id}")
+                if predicate == "extension" and [arm["typeCode"] for arm in target["arms"]] != ["Extension"]:
+                    continue
+                checks.append({"ruleID": identifier, "predicate": predicate})
+            if checks:
+                field = {"parents": descriptors[:-1], "target": descriptors[-1], "checks": checks,
+                         "componentOccurrence": {"element": occurrence_id}}
+                if occurrence_id in selectors:
+                    if occurrence_id in binding_selectors:
+                        pattern = {"bindingField": binding_selectors[occurrence_id]}
+                    else:
+                        pattern = selectors[occurrence_id]
+                    field["componentOccurrence"]["pattern"] = {**pattern, "shape": arms[0]["shape"]}
+                profile["fieldIndexes"].append(projection.intern(projection.fields, projection.field_ids, field))
+                unmapped -= {check["ruleID"] for check in checks}
+                applications += len(checks)
+                if occurrence_id != COMPONENT_PATH:
+                    projection.reasons["sliceRootOrDepth"] -= len(checks)
+                elif element_id == COMPONENT_PATH:
+                    projection.reasons["ambiguousTarget"] -= len(checks)
+                else:
+                    projection.reasons["ambiguousOrProhibitedAncestor"] -= len(checks)
         profile["unmappedRuleIDs"] = sorted(unmapped)
     return applications
 
@@ -674,12 +870,14 @@ def generated_inherited_invariants(index, report, direct, nested):
     url_slice_applications = append_url_slice_fields(projection, index, report, profiles, snapshots)
     identifier_slice_applications = append_identifier_slice_fields(projection, index, report, profiles, snapshots)
     effective_choice_applications = append_effective_choice_fields(projection, index, report, profiles, snapshots)
+    component_applications = append_component_occurrence_fields(projection, index, report, profiles, snapshots)
     return {"profiles": profiles, "members": projection.members, "shapes": projection.shapes,
             "fields": projection.fields, "excludedRuleCounts": dict(sorted(projection.reasons.items())),
             "urlSliceApplications": url_slice_applications,
             "identifierSliceApplications": identifier_slice_applications,
             "effectiveChoiceApplications": effective_choice_applications,
-            "scope": "Exact inherited ele-1 and ext-1 at proved unsliced paths, selected URL-discriminated Extension and type-pattern Identifier paths, and closed effective choice slices; other slices and references remain unresolved."}
+            "componentApplications": component_applications,
+            "scope": "Exact inherited ele-1 and ext-1 at proved unsliced paths, selected URL-discriminated Extension and type-pattern Identifier paths, closed effective choice slices, and code-pattern component paths; other slices and references remain unresolved."}
 
 
 def inherited_swift(coverage, rules, quote, array):
@@ -705,6 +903,12 @@ def inherited_swift(coverage, rules, quote, array):
             selector = f', identifierSliceBindingField: {field["identifierSliceBindingField"]}'
         if field.get("effectiveChoice", {}).get("type") is not None:
             selector += f', choiceType: {quote(field["effectiveChoice"]["type"])}'
+        pattern = field.get("componentOccurrence", {}).get("pattern")
+        if pattern is not None:
+            if "bindingField" in pattern:
+                selector += f', componentPattern: .binding(field: {pattern["bindingField"]}, shape: {pattern["shape"]})'
+            else:
+                selector += f', componentPattern: .literal(system: {quote(pattern["system"])}, code: {quote(pattern["code"])}, shape: {pattern["shape"]})'
         lines.append(f'        .init(parents: {field["parents"]}, target: {field["target"]}{selector}, checks: [')
         for check in field["checks"]:
             identifier = check["ruleID"]

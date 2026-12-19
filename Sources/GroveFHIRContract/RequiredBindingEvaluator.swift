@@ -318,11 +318,15 @@ extension RequiredBindingEvaluator {
         let valueChoice: InheritedInvariantEvaluator.Member
 
         /// Shared selection proof for binding and inherited component occurrences.
-        func selection(_ component: Object) -> Membership {
+        static func selection(_ component: Object, system: String, code: String) -> Membership {
             guard component["resourceType"] == nil, component["modifierExtension"] == nil, component["_code"] == nil else {
                 return .unresolved
             }
             return RequiredBindingEvaluator.literalConceptSelection(component["code"], system: system, code: code)
+        }
+
+        func selection(_ component: Object) -> Membership {
+            Self.selection(component, system: system, code: code)
         }
     }
 
