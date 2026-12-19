@@ -233,10 +233,11 @@ enum InheritedInvariantEvaluator {
         remaining: inout Int
     ) -> Evaluation {
         var result = Evaluation()
+        var identifierDiscriminators = IdentifierDiscriminators()
         let identifiers = OpaqueIdentifierInvariant.fields(for: canonicalIdentity)
         for index in profile.fields {
             let field = GeneratedProfileValidation.inheritedInvariantFields[index]
-            let located = locate(field, root: root, remaining: &remaining)
+            let located = locate(field, root: root, identifierDiscriminators: &identifierDiscriminators, remaining: &remaining)
             if let rules = identifiers[index] {
                 result.checkIdentifiers(located, rules: rules, profile: canonicalIdentity, root: root)
             }

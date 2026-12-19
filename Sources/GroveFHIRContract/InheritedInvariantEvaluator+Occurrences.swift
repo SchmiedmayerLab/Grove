@@ -32,12 +32,15 @@ extension InheritedInvariantEvaluator {
         _ root: [String: LosslessJSONValue], fields: [Int], opaque: [Int: [Int]], remaining: inout Int, into failures: inout [AdmissionFailure]
     ) {
         var parentCache = ParentCache()
+        var identifierDiscriminators = IdentifierDiscriminators()
         for index in fields {
             guard !Task.isCancelled else {
                 return
             }
             let field = GeneratedProfileValidation.inheritedInvariantFields[index]
-            let located = locate(field, root: root, remaining: &remaining, parentCache: &parentCache)
+            let located = locate(
+                field, root: root, identifierDiscriminators: &identifierDiscriminators, remaining: &remaining, parentCache: &parentCache
+            )
             if let rules = opaque[index] {
                 OpaqueIdentifierInvariant.collectFailures(located, rules: rules, root: root, into: &failures)
             }
@@ -115,14 +118,16 @@ extension InheritedInvariantEvaluator {
     }
 
     static func locate(
-        _ field: Field, root: [String: LosslessJSONValue], remaining: inout Int
+        _ field: Field, root: [String: LosslessJSONValue],
+        identifierDiscriminators: inout IdentifierDiscriminators, remaining: inout Int
     ) -> LocatedResult {
         var cache = ParentCache()
-        return locate(field, root: root, remaining: &remaining, parentCache: &cache)
+        return locate(field, root: root, identifierDiscriminators: &identifierDiscriminators, remaining: &remaining, parentCache: &cache)
     }
 
     static func locate(
-        _ field: Field, root: [String: LosslessJSONValue], remaining: inout Int, parentCache: inout ParentCache
+        _ field: Field, root: [String: LosslessJSONValue], identifierDiscriminators: inout IdentifierDiscriminators,
+        remaining: inout Int, parentCache: inout ParentCache
     ) -> LocatedResult {
         let root = Located(
             indices: .init(),
@@ -130,11 +135,16 @@ extension InheritedInvariantEvaluator {
         )
         var located: [Located] = []
         if field.parents.isEmpty {
-            guard appendStep(field, position: 0, parent: root, remaining: &remaining, into: &located) else {
+            guard appendStep(
+                field, position: 0, parent: root, identifierDiscriminators: &identifierDiscriminators,
+                remaining: &remaining, into: &located
+            ) else {
                 return .unresolved
             }
         } else {
-            guard case .known(let parents) = locateParents(field, root: root, remaining: &remaining, cache: &parentCache) else {
+            guard case .known(let parents) = locateParents(
+                field, root: root, identifierDiscriminators: &identifierDiscriminators, remaining: &remaining, cache: &parentCache
+            ) else {
                 return .unresolved
             }
             for parent in parents {
@@ -142,6 +152,7 @@ extension InheritedInvariantEvaluator {
                     field,
                     position: field.parents.count,
                     parent: parent,
+                    identifierDiscriminators: &identifierDiscriminators,
                     remaining: &remaining,
                     into: &located
                 ) else {
@@ -156,7 +167,8 @@ extension InheritedInvariantEvaluator {
     }
 
     private static func locateParents(
-        _ field: Field, root: Located, remaining: inout Int, cache: inout ParentCache
+        _ field: Field, root: Located, identifierDiscriminators: inout IdentifierDiscriminators,
+        remaining: inout Int, cache: inout ParentCache
     ) -> LocatedResult {
         let ordinary = field.identifierSliceBindingField == nil && !field.identifierExtensionSlice
             && field.componentPattern == nil && field.choiceType == nil && field.fixedCodingSlice == nil
@@ -166,7 +178,10 @@ extension InheritedInvariantEvaluator {
         }
         let before = remaining
         var located: [Located] = []
-        guard appendStep(field, position: 0, parent: root, remaining: &remaining, into: &located) else {
+        guard appendStep(
+            field, position: 0, parent: root, identifierDiscriminators: &identifierDiscriminators,
+            remaining: &remaining, into: &located
+        ) else {
             return .unresolved
         }
         for position in 1..<field.parents.count {
@@ -177,6 +192,7 @@ extension InheritedInvariantEvaluator {
                     field,
                     position: position,
                     parent: parent,
+                    identifierDiscriminators: &identifierDiscriminators,
                     remaining: &remaining,
                     into: &next
                 ) else {
@@ -195,7 +211,8 @@ extension InheritedInvariantEvaluator {
 
     // Apply the same selector at its original physical position for both parent and target reads.
     private static func appendStep(
-        _ field: Field, position: Int, parent: Located, remaining: inout Int, into located: inout [Located]
+        _ field: Field, position: Int, parent: Located, identifierDiscriminators: inout IdentifierDiscriminators,
+        remaining: inout Int, into located: inout [Located]
     ) -> Bool {
         let target = position == field.parents.count
         let index = target ? field.target : field.parents[position]
@@ -210,7 +227,10 @@ extension InheritedInvariantEvaluator {
             }
             selected = matching
         } else if position == 0 {
-            guard case .known(let matching) = selectFirstMember(occurrences, field: field, remaining: &remaining) else {
+            guard case .known(let matching) = selectFirstMember(
+                occurrences, field: field, memberIndex: index,
+                identifierDiscriminators: &identifierDiscriminators, remaining: &remaining
+            ) else {
                 return false
             }
             selected = matching

@@ -147,6 +147,7 @@ struct InheritedOccurrenceTraversalTests {
     // The original signed field traversal, using the original member selection above.
     // swiftlint:disable:next cyclomatic_complexity
     private func referenceLocate(_ field: Evaluator.Field, root: Object, remaining: inout Int) -> Evaluator.LocatedResult {
+        var identifierDiscriminators = Evaluator.IdentifierDiscriminators()
         let rootOccurrence = Evaluator.Occurrence(index: 0, members: root, hasValue: false, representation: .object, shape: nil, typeCode: nil)
         var located = [Evaluator.Located(indices: .init(), occurrence: rootOccurrence)]
         for (position, index) in (field.parents + [field.target]).enumerated() {
@@ -165,7 +166,10 @@ struct InheritedOccurrenceTraversalTests {
                     }
                     selected = matching
                 } else if position == 0 {
-                    guard case .known(let matching) = Evaluator.selectFirstMember(occurrences, field: field, remaining: &remaining) else {
+                    guard case .known(let matching) = Evaluator.selectFirstMember(
+                        occurrences, field: field, memberIndex: index,
+                        identifierDiscriminators: &identifierDiscriminators, remaining: &remaining
+                    ) else {
                         return .unresolved
                     }
                     selected = matching
@@ -201,10 +205,13 @@ struct InheritedOccurrenceTraversalTests {
         var before = budget
         var after = budget
         var cache = Evaluator.ParentCache()
+        var identifierDiscriminators = Evaluator.IdentifierDiscriminators()
         for index in fields {
             let field = GeneratedProfileValidation.inheritedInvariantFields[index]
             let expected = referenceLocate(field, root: root, remaining: &before)
-            let actual = Evaluator.locate(field, root: root, remaining: &after, parentCache: &cache)
+            let actual = Evaluator.locate(
+                field, root: root, identifierDiscriminators: &identifierDiscriminators, remaining: &after, parentCache: &cache
+            )
             #expect(evidence(expected) == evidence(actual))
             #expect(after == before)
             let expectedOutcomes = outcomes(expected, field: field, remaining: &before)
