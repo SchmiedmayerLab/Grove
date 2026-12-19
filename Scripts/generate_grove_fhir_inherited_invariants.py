@@ -1,0 +1,301 @@
+# This source file is part of the Grove open-source project
+#
+# SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+#
+# SPDX-License-Identifier: MIT
+
+"""Exact occurrence descriptors for the two common inherited R4 element invariants."""
+
+from collections import defaultdict
+
+from generate_grove_fhir_profile_validation import (
+    FHIR, STRUCTURAL_WIRE_KINDS, canonical_json, element_rules, required_imposed_profiles, rows,
+)
+
+EXPRESSIONS = {
+    "ele-1": ("Element", "hasValue() or (children().count() > id.count())", "element"),
+    "ext-1": ("Extension", "extension.exists() != value.exists()", "extension"),
+}
+CORE = "hl7.fhir.r4.core#4.0.1"
+PROVED_PRIMITIVES = {
+    "string", "markdown", "code", "id", "boolean", "integer", "unsignedInt", "positiveInt",
+    "decimal", "dateTime", "instant", "uri", "url", "canonical",
+}
+
+
+def core_definition(index, source, code):
+    candidates = index.resolve(source, FHIR + code + "|4.0.1")
+    if len(candidates) != 1 or candidates[0][0] != CORE:
+        return None
+    key = candidates[0]
+    resource = index.resources[key]
+    return (key, rows(resource)) if resource.get("snapshot", {}).get("element") else None
+
+
+def core_chain(index, source, resource_type, parts):
+    definition = core_definition(index, source, resource_type)
+    if definition is None:
+        return None
+    _, elements = definition
+    path = resource_type
+    previous = None
+    result = []
+    for field in parts:
+        current = elements.get(path + "." + field)
+        if current is None and previous is not None:
+            types = previous.get("type", [])
+            if len(types) != 1 or types[0]["code"] in {"BackboneElement", "Resource"}:
+                return None
+            definition = core_definition(index, source, types[0]["code"])
+            if definition is None:
+                return None
+            _, elements = definition
+            current = elements.get(types[0]["code"] + "." + field)
+        if current is None or current["id"] != current["path"] or current.get("contentReference"):
+            return None
+        result.append((current, elements))
+        previous, path = current, current["id"]
+    return result
+
+
+def wire_kind(code):
+    if code == "Extension":
+        return "object"
+    return next((kind for kind, codes in STRUCTURAL_WIRE_KINDS.items() if code in codes), None)
+
+
+class Projection:
+    def __init__(self, index):
+        self.index = index
+        self.members, self.shapes, self.fields = [], [], []
+        self.member_ids, self.shape_ids, self.field_ids = {}, {}, {}
+        self.reasons = defaultdict(int)
+        self.core_cache = {}
+        self.chain_cache = {}
+
+    @staticmethod
+    def intern(table, ids, value):
+        token = canonical_json(value)
+        if token not in ids:
+            ids[token] = len(table)
+            table.append(value)
+        return ids[token]
+
+    def definition(self, source, code):
+        key = (source, code)
+        if key not in self.core_cache:
+            self.core_cache[key] = core_definition(self.index, source, code)
+        return self.core_cache[key]
+
+    def shape(self, source, code, original, elements):
+        if code == "BackboneElement":
+            prefix = original["id"]
+            child_elements = elements
+        else:
+            definition = self.definition(source, code)
+            if definition is None:
+                return None
+            _, child_elements = definition
+            prefix = code
+        children = []
+        for child in child_elements.values():
+            if (child["id"] == child["path"] and child["id"].startswith(prefix + ".")
+                    and child["id"].count(".") == prefix.count(".") + 1):
+                field = child["id"].rsplit(".", 1)[-1]
+                member = self.member(source, field, child, child, child_elements, target=False)
+                if member is None:
+                    return None
+                children.append(member)
+        if not children:
+            return None
+        return self.intern(self.shapes, self.shape_ids, {"children": children})
+
+    def member(self, source, field, element, original, elements, *, target=False):
+        choice = field.endswith("[x]")
+        logical = field[:-3] if choice else field
+        base_max = original.get("max")
+        if base_max not in {"1", "*"} or original.get("sliceName"):
+            return None
+        # Pinned effective wire multiplicity, independent of a narrowed profile maximum.
+        if element is not original and (element.get("base", {}).get("max") != base_max
+                or element.get("base", {}).get("path", "").rsplit(".", 1)[-1] != field):
+            return None
+        core_types = [x["code"] for x in original.get("type", [])]
+        selected = [x["code"] for x in element.get("type", [])]
+        if len(set(core_types)) != len(core_types) or len(set(selected)) != len(selected):
+            return None
+        if not set(selected) <= set(core_types) or (not choice and len(core_types) > 1):
+            return None
+        # Core Extension.extension is an open URL-sliced aggregate. Its physical
+        # child occurrences establish extension.exists(), independently of slice membership.
+        aggregate_extension_child = (
+            not target and element is original and original["id"] == "Extension.extension"
+            and core_types == ["Extension"] and base_max == "*"
+            and original.get("slicing", {}).get("rules") == "open"
+            and original["slicing"].get("discriminator") == [{"type": "value", "path": "url"}]
+        )
+        names, arms = [], []
+        if not core_types and not choice:
+            names = [logical, "_" + logical]
+        for code in core_types:
+            name = logical + code[:1].upper() + code[1:] if choice else logical
+            if not name.isascii() or any(c not in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789" for c in name):
+                return None
+            names.extend([name, "_" + name])
+            kind = wire_kind(code)
+            if (code not in selected or kind is None or original.get("contentReference")
+                    or (original.get("slicing") and not aggregate_extension_child)):
+                continue
+            scalar = code == "http://hl7.org/fhirpath/System.String"
+            representation = "scalar" if scalar else "object" if kind == "object" else "primitive"
+            if representation == "primitive" and code not in PROVED_PRIMITIVES:
+                continue
+            if target and scalar:
+                continue  # Backing Element.id is not a separately established Element occurrence.
+            child_shape = self.shape(source, code, original, elements) if target and representation == "object" else None
+            if target and representation == "object" and child_shape is None:
+                continue
+            arms.append({"name": name, "wireKind": kind, "representation": representation, "shape": child_shape, "typeCode": code})
+        if target and not arms:
+            return None
+        return self.intern(self.members, self.member_ids, {
+            "logical": logical, "choice": choice, "repeating": base_max == "*",
+            "knownNames": names, "arms": arms,
+        })
+
+    def path(self, identity, resource_type, parts, elements):
+        key = (identity[0], resource_type, tuple(parts))
+        if key not in self.chain_cache:
+            self.chain_cache[key] = core_chain(self.index, *key)
+        chain = self.chain_cache[key]
+        if chain is None:
+            return None
+        descriptors = []
+        for i, (original, original_elements) in enumerate(chain):
+            path = ".".join([resource_type, *parts[:i + 1]])
+            member = self.member(identity[0], parts[i], elements[path], original, original_elements,
+                                 target=i == len(chain) - 1)
+            if member is None or not self.members[member]["arms"]:
+                return None
+            descriptors.append(member)
+        return descriptors
+
+
+def generated_inherited_invariants(index, report, direct, nested):
+    for key, (source, expression, _) in EXPRESSIONS.items():
+        definition = core_definition(index, CORE, source)
+        if definition is None:
+            raise ValueError(f"missing inherited invariant authority {source}")
+        _, elements = definition
+        constraint = [x for x in elements[source].get("constraint", []) if x["key"] == key]
+        if len(constraint) != 1 or constraint[0]["expression"] != expression or constraint[0]["severity"] != "error":
+            raise ValueError(f"unsupported inherited invariant authority {key}")
+
+    projection = Projection(index)
+    rules = report["rules"]
+    snapshots = {tuple(row["identity"]): row for row in report["snapshots"]}
+    nested_profiles = {tuple(row["identity"]): row for row in nested["profiles"]}
+    profiles = []
+    for direct_profile in direct["profiles"]:
+        identity = direct_profile["identity"]
+        row = snapshots[tuple(identity)]
+        elements = rows(index.resources[(*identity, "StructureDefinition")])
+        sliced = {identifier.split(":", 1)[0] for identifier in elements if ":" in identifier}
+        prohibited = set(row["prohibitedElements"])
+        by_element = defaultdict(list)
+        for identifier in row["snapshotRules"]:
+            rule = rules[identifier]
+            if rule["kind"] == "constraint" and rule["value"].get("key") in EXPRESSIONS:
+                by_element[rule["element"]].append(identifier)
+        field_indices = []
+        for element_id, identifiers in by_element.items():
+            element = elements[element_id]
+            parts = element["path"].split(".")
+            if len(parts) < 2 or len(parts) > 9 or element_id != element["path"] or parts[0] != row["type"]:
+                projection.reasons["sliceRootOrDepth"] += len(identifiers)
+                continue
+            path = [".".join(parts[:i]) for i in range(2, len(parts) + 1)]
+            ancestors = [elements.get(prefix) for prefix in path[:-1]]
+            if (element_id in prohibited or any(x in prohibited for x in path[:-1])
+                    or any(member is None or member["id"] != member["path"] or member.get("contentReference")
+                           or member.get("slicing") or member["id"] in sliced
+                           or "[" in member["id"].rsplit(".", 1)[-1] for member in ancestors)
+                    or any(part in {"contained", "modifierExtension", "implicitRules"} for part in parts[1:])):
+                projection.reasons["ambiguousOrProhibitedAncestor"] += len(identifiers)
+                continue
+            # The inherited invariant on an unsliced base Extension member applies to every
+            # physical occurrence. No slice-specific constraint or child of a sliced path is projected.
+            base_extension = element.get("type") == [{"code": "Extension"}] and parts[-1] == "extension"
+            if (element.get("contentReference") or ((element.get("slicing") or element_id in sliced) and not base_extension)):
+                projection.reasons["ambiguousTarget"] += len(identifiers)
+                continue
+            descriptors = projection.path(identity, row["type"], parts[1:], elements)
+            if descriptors is None:
+                projection.reasons["unprovedWirePath"] += len(identifiers)
+                continue
+            checks = []
+            for identifier in identifiers:
+                rule = rules[identifier]
+                value = rule["value"]
+                source, expression, predicate = EXPRESSIONS[value["key"]]
+                if (rule.get("path") != element["path"] or ("constraint", value) not in list(element_rules(element))
+                        or value.get("expression") != expression or value.get("severity") != "error"
+                        or value.get("source") not in {FHIR + source, FHIR + source + "|4.0.1"}):
+                    raise ValueError(f"inherited invariant provenance disagreement: {identity} {element_id}")
+                if predicate == "extension" and not base_extension:
+                    projection.reasons["unprovedExtensionTarget"] += 1
+                    continue
+                checks.append({"ruleID": identifier, "predicate": predicate})
+            if checks:
+                field_indices.append(projection.intern(projection.fields, projection.field_ids, {
+                    "parents": descriptors[:-1], "target": descriptors[-1], "checks": checks,
+                }))
+        previous = nested_profiles[tuple(identity)]
+        added = {check["ruleID"] for i in field_indices for check in projection.fields[i]["checks"]}
+        earlier_unmapped = set(previous["unmappedRuleIDs"])
+        if not added <= earlier_unmapped:
+            raise ValueError(f"overlapping or unowned inherited obligation: {identity}")
+        profiles.append({
+            "identity": identity, "fieldIndexes": field_indices,
+            "effectiveRuleCount": previous["effectiveRuleCount"],
+            "unmappedRuleIDs": sorted(earlier_unmapped - added),
+            "unresolvedReferenceIDs": previous["unresolvedReferenceIDs"],
+            "requiredImposedProfiles": previous["requiredImposedProfiles"],
+            "unresolvedProfileReferenceIDs": previous["unresolvedProfileReferenceIDs"],
+            "complete": False, "executionStatus": "unresolved",
+        })
+    return {"profiles": profiles, "members": projection.members, "shapes": projection.shapes,
+            "fields": projection.fields, "excludedRuleCounts": dict(sorted(projection.reasons.items())),
+            "scope": "Exact inherited ele-1 and ext-1 at proved unsliced resource member paths; reference and slice coverage remains unresolved."}
+
+
+def inherited_swift(coverage, rules, quote, array):
+    lines = ["", "    // Shared wire occurrence plans for inherited element invariants.",
+             "    static let inheritedInvariantMembers: [InheritedInvariantEvaluator.Member] = ["]
+    for member in coverage["members"]:
+        lines.append(f'        .init(logical: {quote(member["logical"])}, choice: {str(member["choice"]).lower()}, '
+                     f'knownNames: {array(member["knownNames"])}, arms: [')
+        for arm in member["arms"]:
+            shape = "nil" if arm["shape"] is None else str(arm["shape"])
+            lines.append(f'            .init(name: {quote(arm["name"])}, repeating: {str(member["repeating"]).lower()}, '
+                         f'wireKind: .{arm["wireKind"]}, representation: .{arm["representation"]}, '
+                         f'typeCode: {quote(arm["typeCode"])}, shape: {shape}),')
+        lines.append("        ]),")
+    lines.extend(["    ]", "", "    static let inheritedInvariantShapes: [InheritedInvariantEvaluator.Shape] = ["])
+    for shape in coverage["shapes"]:
+        known_names = sorted({name for member in shape["children"] for name in coverage["members"][member]["knownNames"]})
+        lines.append(f'        .init(children: {shape["children"]}, knownNames: {array(known_names)}),')
+    lines.extend(["    ]", "", "    static let inheritedInvariantFields: [InheritedInvariantEvaluator.Field] = ["])
+    for field in coverage["fields"]:
+        lines.append(f'        .init(parents: {field["parents"]}, target: {field["target"]}, checks: [')
+        for check in field["checks"]:
+            identifier = check["ruleID"]
+            predicate = "extensionXOR" if check["predicate"] == "extension" else check["predicate"]
+            lines.append(f'            .init(id: {identifier}, canonicalRule: {quote(canonical_json(rules[identifier]))}, predicate: .{predicate}),')
+        lines.append("        ]),")
+    lines.extend(["    ]", "", "    static let inheritedInvariantProfiles: [[String]: InheritedInvariantEvaluator.Profile] = ["])
+    for profile in coverage["profiles"]:
+        lines.append(f'        {array(profile["identity"])}: .init(fields: {profile["fieldIndexes"]}, '
+                     f'effectiveRuleCount: {profile["effectiveRuleCount"]}, unmappedRuleCount: {len(profile["unmappedRuleIDs"])}),')
+    lines.extend(["    ]"])
+    return lines
