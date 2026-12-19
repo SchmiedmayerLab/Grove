@@ -26,10 +26,6 @@ struct GuideEnableWhen99Tests {
     /// Following the guide for these on one side only would make a completed response fail its export, so both sides
     /// have to change together. A case that comes to agree has to leave the list, or the test fails.
     private static let openCases: Set<String> = [
-        // An integer against a decimal: compared by value here, undecidable in the guide.
-        "decimal-and-integer-inequality-is-indeterminate",
-        "decimal-and-integer-order-is-indeterminate",
-        "integer-and-decimal-equality-is-indeterminate",
         // Precision: a missing fraction of a second counts as zero here, and a date alone is ordered against an instant.
         "civil-date-time-and-instant-order-is-indeterminate",
         "date-and-date-time-are-not-interchangeable",

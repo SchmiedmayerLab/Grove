@@ -1,5 +1,5 @@
 {
-  "revision": "8d5aada9d0c443f0feb0a373639d0ef98ad90897",
+  "revision": "65f7c1563913853c028c5673fc835c88f3dcd600",
   "pairs": [
     {
       "id": "test_repeating_groups_evaluate_enablement_per_occurrence/1",
@@ -2326,7 +2326,7 @@
       "expected": true
     },
     {
-      "id": "integer-and-decimal-equality-is-indeterminate",
+      "id": "integer-equals-decimal-by-value",
       "sourceAnswer": {
         "valueInteger": 80
       },
@@ -2334,10 +2334,10 @@
       "conditionAnswer": {
         "answerDecimal": 80.0
       },
-      "expected": null
+      "expected": true
     },
     {
-      "id": "decimal-and-integer-inequality-is-indeterminate",
+      "id": "decimal-differs-from-integer-by-value",
       "sourceAnswer": {
         "valueDecimal": 80.5
       },
@@ -2345,10 +2345,10 @@
       "conditionAnswer": {
         "answerInteger": 80
       },
-      "expected": null
+      "expected": true
     },
     {
-      "id": "decimal-and-integer-order-is-indeterminate",
+      "id": "decimal-orders-with-integer-by-value",
       "sourceAnswer": {
         "valueDecimal": 80.5
       },
@@ -2356,7 +2356,7 @@
       "conditionAnswer": {
         "answerInteger": 80
       },
-      "expected": null
+      "expected": true
     },
     {
       "id": "integer-order",
