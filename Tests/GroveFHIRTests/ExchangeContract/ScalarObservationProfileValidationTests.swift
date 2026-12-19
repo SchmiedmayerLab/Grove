@@ -412,7 +412,11 @@ extension ScalarObservationProfileValidationTests {
         let graph = try ExchangeGraph(validating: record.json, kind: .active)
         let result = WearableProfileValidator.validate(graph: graph)
         #expect(result.outcome == .indeterminate)
-        #expect(result.diagnostics.map(\.code) == ["profile.graph-coverage"], "\(result.diagnostics)")
+        #expect(result.diagnostics.contains { $0.code == "profile.device-parent-coverage" && $0.location.hasSuffix(".parent") })
+        let remaining = result.diagnostics.filter {
+            !["profile.device-coding-display", "profile.device-parent-coverage"].contains($0.code)
+        }
+        #expect(remaining.map(\.code) == ["profile.graph-coverage"], "\(result.diagnostics)")
         #expect(graph.json == record.json)
     }
 }

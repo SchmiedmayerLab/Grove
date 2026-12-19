@@ -21,6 +21,8 @@ struct WearableGraphReferenceTests {
         let assembler = try Fixtures.assembler(subject: subject, studies: [Fixtures.enrollment()])
         var recording = RecordingDevice()
         recording.name = "Watch"
+        recording.hardwareVersion = "1"
+        recording.localIdentifier = "test-local"
         var draft = try Fixtures.draft(recordingDevice: recording, assembler: assembler)
         guard case .observation(var observation) = draft.outputs[0].resource else {
             throw ExchangeAssemblyError.noOutputs
@@ -49,7 +51,11 @@ struct WearableGraphReferenceTests {
         let result = WearableProfileValidator.validate(graph: graph)
         #expect(graph.json == record.json)
         #expect(result.outcome == .indeterminate)
-        #expect(result.diagnostics.map(\.code) == ["profile.graph-coverage"], "\(result.diagnostics)")
+        #expect(result.diagnostics.contains { $0.code == "profile.device-parent-coverage" && $0.location.hasSuffix(".parent") })
+        let remaining = result.diagnostics.filter {
+            !["profile.device-coding-display", "profile.device-parent-coverage"].contains($0.code)
+        }
+        #expect(remaining.map(\.code) == ["profile.graph-coverage"], "\(result.diagnostics)")
         #expect(!WearableProfileValidator.admissionQualified)
     }
 
@@ -103,7 +109,11 @@ struct WearableGraphReferenceTests {
             requiredCodeSets: ["http://hl7.org/fhir/ValueSet/timezones": [Data("Etc/UTC".utf8)]]
         )
         #expect(withEvidence.outcome == .indeterminate)
-        #expect(withEvidence.diagnostics.map(\.code) == ["profile.graph-coverage", "profile.timezone-offset"])
+        #expect(withEvidence.diagnostics.contains { $0.code == "profile.device-parent-coverage" && $0.location.hasSuffix(".parent") })
+        let remaining = withEvidence.diagnostics.filter {
+            !["profile.device-coding-display", "profile.device-parent-coverage"].contains($0.code)
+        }
+        #expect(remaining.map(\.code) == ["profile.graph-coverage", "profile.timezone-offset"])
         #expect(graph.json == bytes)
     }
 
@@ -144,5 +154,112 @@ struct WearableGraphReferenceTests {
         #expect(graph.json == bytes)
         #expect(result.outcome == .indeterminate)
         #expect(result.diagnostics.contains { $0.code == "profile.element-coverage" && $0.location.hasSuffix(".valueReference.display") })
+    }
+}
+
+extension WearableGraphReferenceTests {
+    @Test(arguments: ["missing-os", "duplicate-os", "hardware", "local", "local-value", "version-value", "version-type", "duplicate-token"])
+    func deviceProfileMutations(mutation: String) throws {
+        var root = try #require(JSONSerialization.jsonObject(with: record().json) as? [String: Any])
+        var entries = try #require(root["entry"] as? [[String: Any]])
+        let profile = mutation.hasSuffix("-os") ? "grove-host-device" : "grove-recording-device"
+        let index = try #require(deviceIndex(profile, in: entries))
+        var resource = try #require(entries[index]["resource"] as? [String: Any])
+        var expectedCode = "profile.device-slice"
+        switch mutation {
+        case "missing-os", "duplicate-os", "hardware", "version-value", "version-type":
+            var versions = try #require(resource["version"] as? [[String: Any]])
+            let code = mutation.hasSuffix("-os") ? "os-version" : "531974"
+            let version = try #require(versions.firstIndex {
+                (($0["type"] as? [String: Any])?["coding"] as? [[String: Any]])?.first?["code"] as? String == code
+            })
+            switch mutation {
+            case "missing-os": versions.remove(at: version)
+            case "version-value":
+                versions[version].removeValue(forKey: "value")
+                expectedCode = "profile.device-required"
+            case "version-type":
+                versions[version].removeValue(forKey: "type")
+                expectedCode = "profile.device-required"
+            default: versions.append(versions[version])
+            }
+            resource["version"] = versions
+        default:
+            var identifiers = try #require(resource["identifier"] as? [[String: Any]])
+            let local = try #require(identifiers.firstIndex { $0["value"] as? String == "test-local" })
+            if mutation == "local-value" {
+                identifiers[local].removeValue(forKey: "value")
+                expectedCode = "profile.device-required"
+            } else {
+                var duplicate = identifiers[local]
+                if mutation == "duplicate-token" {
+                    duplicate.removeValue(forKey: "type")
+                    expectedCode = "grove-identifier-token-1"
+                } else {
+                    duplicate["value"] = "different-local"
+                }
+                identifiers.append(duplicate)
+            }
+            resource["identifier"] = identifiers
+        }
+        entries[index]["resource"] = resource
+        root["entry"] = entries
+        let bytes = try JSONSerialization.data(withJSONObject: root)
+        let result = WearableProfileValidator.validate(graphJSON: bytes, kind: .active)
+        #expect(result.outcome == .invalid, "\(mutation) \(result.diagnostics)")
+        #expect(result.diagnostics.contains {
+            $0.code == expectedCode && $0.location.hasPrefix("Bundle.entry[\(index)].resource")
+        })
+    }
+
+    @Test
+    func applicationParentMustTargetHostDevice() throws {
+        var root = try #require(JSONSerialization.jsonObject(with: record().json) as? [String: Any])
+        var entries = try #require(root["entry"] as? [[String: Any]])
+        let application = try #require(deviceIndex("grove-application-device", in: entries))
+        let recording = try #require(deviceIndex("grove-recording-device", in: entries))
+        var resource = try #require(entries[application]["resource"] as? [String: Any])
+        var hardware = try #require(entries[recording]["resource"] as? [String: Any])
+        // Retain the original host edge through the recording Device so the graph remains connected.
+        hardware["parent"] = resource["parent"]
+        entries[recording]["resource"] = hardware
+        resource["parent"] = ["reference": try #require(entries[recording]["fullUrl"] as? String)]
+        entries[application]["resource"] = resource
+        root["entry"] = entries
+        let bytes = try JSONSerialization.data(withJSONObject: root)
+        let result = WearableProfileValidator.validate(graphJSON: bytes, kind: .active)
+        #expect(result.outcome == .invalid, "\(result.diagnostics)")
+        #expect(result.diagnostics.contains {
+            $0.code == "profile.device-parent-target" && $0.location == "Bundle.entry[\(application)].resource.parent"
+        })
+    }
+
+    @Test
+    func deviceOpenSliceAndUnverifiedDisplayRemainUnresolved() throws {
+        var root = try #require(JSONSerialization.jsonObject(with: record().json) as? [String: Any])
+        var entries = try #require(root["entry"] as? [[String: Any]])
+        let index = try #require(deviceIndex("grove-application-device", in: entries))
+        var device = try #require(entries[index]["resource"] as? [String: Any])
+        var versions = try #require(device["version"] as? [[String: Any]])
+        versions.append(["type": ["coding": [["system": "https://example.org/version", "code": "additional"]]], "value": "3"])
+        device["version"] = versions
+        device["extension"] = [["url": "https://example.org/extension", "valueString": "additional"]]
+        entries[index]["resource"] = device
+        root["entry"] = Array(entries.reversed())
+        let bytes = try JSONSerialization.data(withJSONObject: root)
+        let result = WearableProfileValidator.validate(graphJSON: bytes, kind: .active)
+        let location = "Bundle.entry[\(entries.count - index - 1)].resource"
+        #expect(result.outcome == .indeterminate, "\(result.diagnostics)")
+        for code in ["profile.device-open-slice", "profile.device-coding-display", "profile.device-element-coverage"] {
+            #expect(result.diagnostics.contains { $0.code == code && $0.location.hasPrefix(location) })
+        }
+    }
+
+    private func deviceIndex(_ profile: String, in entries: [[String: Any]]) -> Int? {
+        entries.firstIndex {
+            let resource = $0["resource"] as? [String: Any]
+            let meta = resource?["meta"] as? [String: Any]
+            return (meta?["profile"] as? [String])?.contains("https://grovealliance.org/fhir/mobile/StructureDefinition/" + profile) == true
+        }
     }
 }
