@@ -31,6 +31,22 @@ struct StrictJSONDocumentTests {
         }
     }
 
+    @Test(arguments: [#"{"name":"é😀"}"#, #"{"name":"\u00e9\uD83D\uDE00"}"#])
+    func acceptsUnicodeStringValues(_ json: String) throws {
+        try StrictJSONDocument.validate(Data(json.utf8))
+    }
+
+    @Test
+    func rejectsMalformedUTF8AndSurrogateEscapes() {
+        let malformedUTF8 = Data(Array(#"{"name":""#.utf8) + [0xC0, 0xAF] + Array(#""}"#.utf8))
+        #expect(throws: (any Error).self) {
+            try StrictJSONDocument.validate(malformedUTF8)
+        }
+        #expect(throws: (any Error).self) {
+            try StrictJSONDocument.validate(Data(#"{"name":"\uD800"}"#.utf8))
+        }
+    }
+
     @Test
     func fhirResourceValidationStillRejectsCanonicalAliases() throws {
         try FHIRJSONResourcePayload.validate(Data(#"{"resourceType":"Observation","é":1}"#.utf8))
