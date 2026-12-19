@@ -22,6 +22,8 @@ import ModelsR4
 struct MetadataRule: Sendable {
     /// The rule of a type whose content reads no metadata key of its own.
     static let noContentKeys = MetadataRule(contentFields: [])
+    /// The rule of a food correlation: every object it contains is a record of its own, which carries the object's metadata.
+    static let separateMembers = MetadataRule(contentFields: [], membersAreRecords: true)
 
     /// The keys the type's content carries when stated, each read where the content reads it: whether protection was
     /// used, a metadata component, an ECG's algorithm version.
@@ -30,11 +32,15 @@ struct MetadataRule: Sendable {
     /// its time zone and manual entry where the correlation states none. Only blood pressure's rule reads members; a
     /// food correlation's objects are records of their own.
     let readsMembers: Bool
+    /// Whether each of the correlation's members is converted to a record of its own, so that the correlation's record
+    /// withholds nothing of theirs.
+    let membersAreRecords: Bool
 
     /// The rule of a type whose content carries `contentFields`, reading its members' metadata when `readsMembers`.
-    init(contentFields: [HealthKitConversionError.MetadataField], readsMembers: Bool = false) {
+    init(contentFields: [HealthKitConversionError.MetadataField], readsMembers: Bool = false, membersAreRecords: Bool = false) {
         self.contentFields = contentFields
         self.readsMembers = readsMembers
+        self.membersAreRecords = membersAreRecords
     }
 }
 
@@ -199,8 +205,8 @@ struct HealthKitSampleMetadata: Sendable {
     nonisolated(unsafe) let values: [String: Any]
     /// The metadata of each member of the correlation, in no particular order; empty unless the rule reads members.
     nonisolated(unsafe) let memberValues: [[String: Any]]
-    /// The metadata of each object the sample contains that states some: a correlation's objects, a workout's events
-    /// and activities, and each activity's events. Only the withheld keys read it; a blood-pressure correlation's
+    /// The metadata of each object the sample contains that states some: a correlation's objects unless they are records
+    /// of their own, a workout's events and activities, and each activity's events. Only the withheld keys read it; a blood-pressure correlation's
     /// zone and manual entry read ``memberValues``.
     nonisolated(unsafe) let containedValues: [[String: Any]]
     /// Whether the record states manual entry: `HKMetadataKeyWasUserEntered` is explicitly `true` on the sample or,
@@ -220,7 +226,7 @@ struct HealthKitSampleMetadata: Sendable {
         values = sample.metadata ?? [:]
         let members = rule.readsMembers ? (sample as? HKCorrelation)?.objects : nil
         memberValues = members?.map { $0.metadata ?? [:] } ?? []
-        containedValues = Self.containedMetadata(of: sample)
+        containedValues = rule.membersAreRecords ? [] : Self.containedMetadata(of: sample)
         wasUserEntered = switch values[HKMetadataKeyWasUserEntered] {
         case let stated as Bool:
             stated

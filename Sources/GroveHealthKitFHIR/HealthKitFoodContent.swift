@@ -87,7 +87,7 @@ extension HealthKitAssembly {
             }
             return conversion
         }
-        let metadata = HealthKitSampleMetadata(correlation, rule: .noContentKeys)
+        let metadata = HealthKitSampleMetadata(correlation, rule: .separateMembers)
         let observation = try content.observation(correlation, metadata: metadata, members: nutrients.map(\.identifiers.primaryOutput))
         let parent = try graph(
             for: correlation, type: .food, metadata: metadata, outputs: [content.slot.draft(.observation(observation))], request: request
