@@ -312,7 +312,7 @@ extension RequiredBindingEvaluator {
 
         // Only a single literal Coding can prove one of the distinct generated patterns.
         // A concept containing translations or two role codes may satisfy multiple slices.
-        fileprivate func selection(_ identifier: Object) -> Membership {
+        func selection(_ identifier: Object) -> Membership {
             guard Set(identifier.keys).isSubset(of: ["id", "use", "_use", "type", "system", "value", "period", "assigner"]),
                   let type = identifier["type"]?.object,
                   Set(type.keys).isSubset(of: ["id", "coding", "text"]),

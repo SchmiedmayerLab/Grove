@@ -248,6 +248,25 @@ class ProfileGenerationTests(unittest.TestCase):
         inherited_inventory = {key: value for key, value in report.items() if key != "requiredBindingCoverage"}
         prior_inherited = deepcopy(inherited_inventory["inheritedInvariantCoverage"])
         fields = prior_inherited["fields"]
+        identifier_fields = {i for i, field in enumerate(fields) if "identifierSliceBindingField" in field}
+        self.assertEqual(identifier_fields, set(range(len(fields) - len(identifier_fields), len(fields))))
+        identifier_count = 0
+        for profile in prior_inherited["profiles"]:
+            removed = [index for index in profile["fieldIndexes"] if index in identifier_fields]
+            ids = [check["ruleID"] for index in removed for check in fields[index]["checks"]]
+            self.assertFalse(set(ids) & set(profile["unmappedRuleIDs"]))
+            profile["fieldIndexes"] = [index for index in profile["fieldIndexes"] if index not in identifier_fields]
+            profile["unmappedRuleIDs"] = sorted(profile["unmappedRuleIDs"] + ids)
+            identifier_count += len(ids)
+        self.assertEqual(identifier_count, prior_inherited.pop("identifierSliceApplications"))
+        self.assertEqual(identifier_count, 6412)
+        prior_inherited["fields"] = fields[:-len(identifier_fields)]
+        prior_inherited["excludedRuleCounts"]["sliceRootOrDepth"] += identifier_count
+        prior_inherited["scope"] = "Exact inherited ele-1 and ext-1 at proved unsliced paths and selected URL-discriminated Extension slices; other slices and references remain unresolved."
+        inherited_inventory["inheritedInvariantCoverage"] = prior_inherited
+        self.assertEqual(generator.digest((generator.canonical_json(inherited_inventory) + "\n").encode()),
+                         "b1e28cc0e48f58ecc68f02938a77ebcee61a3f2668c44c96ecff5369827d515f")
+        fields = prior_inherited["fields"]
         additions = {i for i, field in enumerate(fields) if "urlSlice" in field}
         self.assertEqual(additions, set(range(len(fields) - len(additions), len(fields))))
         count = 0
@@ -381,6 +400,8 @@ class PinnedScalarTests(unittest.TestCase):
         cls.rule_coverage = generator.heart_rate_rule_coverage(cls.index, cls.report, cls.heart)
         cls.structural = generator.structural_rule_coverage(cls.index, cls.report)
         cls.nested = generator.nested_structural_rule_coverage(cls.index, cls.report, cls.structural)
+        from generate_grove_fhir_required_bindings import binding_coverage
+        cls.report["requiredBindingCoverage"] = binding_coverage(cls.index, cls.report, archives, assets)
         from generate_grove_fhir_inherited_invariants import generated_inherited_invariants
         cls.inherited = generated_inherited_invariants(cls.index, cls.report, cls.structural, cls.nested)
 
@@ -635,7 +656,14 @@ class PinnedScalarTests(unittest.TestCase):
                 for check in field["checks"]:
                     rule = self.report["rules"][check["ruleID"]]
                     source, expression, predicate = EXPRESSIONS[rule["value"]["key"]]
-                    self.assertEqual(rule["element"], field.get("urlSlice", {}).get("element", path))
+                    expected_element = field.get("urlSlice", {}).get("element", path)
+                    if "identifierSliceBindingField" in field:
+                        binding = self.report["requiredBindingCoverage"]["fields"][field["identifierSliceBindingField"]]
+                        slice_id = self.report["rules"][binding["ruleID"]]["element"].removesuffix(".use")
+                        aggregate = row["type"] + ".identifier"
+                        self.assertTrue(path == aggregate or path.startswith(aggregate + "."))
+                        expected_element = slice_id + path[len(aggregate):]
+                    self.assertEqual(rule["element"], expected_element)
                     self.assertEqual(rule["path"], path)
                     self.assertEqual(rule["value"]["expression"], expression)
                     self.assertEqual(check["predicate"], predicate)
@@ -659,6 +687,57 @@ class PinnedScalarTests(unittest.TestCase):
         [choice] = [field for i, field in fields_by_id.items() if self.report["rules"][i]["element"] == "Observation.value[x]"]
         self.assertEqual([arm["name"] for arm in members[choice["target"]]["arms"]], ["valueQuantity"])
         self.assertIn("valueString", members[choice["target"]]["knownNames"])
+
+    def test_inherited_identifier_slices_reuse_exact_binding_selectors(self):
+        from generate_grove_fhir_inherited_invariants import prove_identifier_binding_selector
+        inherited = self.inherited
+        bindings = self.report["requiredBindingCoverage"]
+        binding_profiles = {tuple(profile["identity"]): profile for profile in bindings["profiles"]}
+        snapshots = {tuple(row["identity"]): row for row in self.report["snapshots"]}
+        count = 0
+        ids = set()
+        for profile in inherited["profiles"]:
+            for index in profile["fieldIndexes"]:
+                field = inherited["fields"][index]
+                selector_index = field.get("identifierSliceBindingField")
+                if selector_index is None:
+                    continue
+                identity = tuple(profile["identity"])
+                self.assertIn(selector_index, binding_profiles[identity]["fieldIndexes"])
+                self.assertIn("identifierSlice", bindings["fields"][selector_index])
+                self.assertEqual(len(field["checks"]), 1)
+                [check] = field["checks"]
+                self.assertEqual(check["predicate"], "element")
+                count += 1
+                ids.add(check["ruleID"])
+        self.assertEqual((count, len(ids)), (6412, 182))
+
+        [mobile] = [profile for profile in inherited["profiles"] if profile["identity"][1] == generator.MOBILE]
+        identity = tuple(mobile["identity"])
+        resource = self.index.resources[(*identity, "StructureDefinition")]
+        elements = generator.rows(resource)
+        row = snapshots[identity]
+        fields = [bindings["fields"][i] for i in binding_profiles[identity]["fieldIndexes"]]
+        [record] = [field for field in fields if field.get("identifierSlice", {}).get("name") == "sourceRecord"]
+        rules = self.report["rules"]
+        self.assertEqual(prove_identifier_binding_selector(self.index, row, elements, rules, record), "Observation.identifier:sourceRecord")
+        for mutation in ("wrongRoleCode", "foreignBindingRule", "wrongFieldKind"):
+            changed = deepcopy(record)
+            if mutation == "wrongRoleCode":
+                changed["identifierSlice"]["code"] = "wrong"
+            elif mutation == "foreignBindingRule":
+                changed["ruleID"] = next(field["ruleID"] for field in fields
+                                         if field.get("identifierSlice", {}).get("name") == "sourceOutput")
+            else:
+                changed["kind"] = "concept"
+            with self.subTest(mutation=mutation), self.assertRaisesRegex(ValueError, "identifier selector"):
+                prove_identifier_binding_selector(self.index, row, elements, rules, changed)
+
+        changed_elements = deepcopy(elements)
+        changed_elements["Observation.identifier:sourceOutput.type"]["patternCodeableConcept"] = deepcopy(
+            changed_elements["Observation.identifier:sourceRecord.type"]["patternCodeableConcept"])
+        with self.assertRaisesRegex(ValueError, "identifier selector wire proof disagreement"):
+            prove_identifier_binding_selector(self.index, row, changed_elements, rules, record)
 
     def test_inherited_extension_slice_proves_all_sibling_urls(self):
         from generate_grove_fhir_inherited_invariants import extension_slice_selectors
