@@ -72,6 +72,7 @@ extension ScalarObservationProfileValidation {
         let components = observation.component ?? []
         let writtenComponents = root["component"]?.array ?? []
         var motionCount = 0
+        var panelCounts: [String: Int] = [:]
         for (index, component) in components.enumerated() {
             let location = "Observation.component[\(index)]"
             if facts.constraintKeys.contains("vs-3") {
@@ -90,13 +91,15 @@ extension ScalarObservationProfileValidation {
                 }
             }
             if let absent = component.dataAbsentReason { validateAbsentReason(absent, location: location + ".dataAbsentReason") }
+            let panelComponent = validatePanelComponent(component, location: location, counts: &panelCounts)
             if adapter == .healthKit && Self.isMotionContext(component) {
                 motionCount += 1
                 validateMotionContext(component, location: location)
-            } else {
+            } else if !panelComponent {
                 pending("profile.component-coverage", location)
             }
         }
+        validatePanelCardinalities(panelCounts, componentCount: components.count)
         if adapter == .healthKit {
             validateMotionContextSlice(observation, count: motionCount)
         }
@@ -156,21 +159,20 @@ extension ScalarObservationProfileValidation {
     }
 
     private mutating func validateQuantity(_ observation: Observation, written: LosslessJSONValue?) {
+        guard facts.value.maximum != 0 else {
+            return // The lossless root shape checks the panel's forbidden value[x].
+        }
         if let value = observation.value {
-            if case .quantity(let quantity) = value, let contract = measurement.quantity {
+            if case .quantity(let quantity) = value, let contract = measurement.quantity,
+                let comparator = facts.quantityComparator, let unit = facts.quantityUnit,
+                let system = facts.quantitySystem, let code = facts.quantityCode {
                 require(
-                    facts.quantityComparator.admits(quantity.comparator == nil ? 0 : 1),
+                    comparator.admits(quantity.comparator == nil ? 0 : 1),
                     "profile.quantity-comparator",
                     "Observation.valueQuantity.comparator",
                     "The comparator is forbidden"
                 )
-                require(
-                    quantity.system?.value?.url.absoluteString.utf8.elementsEqual(facts.quantitySystem.utf8) == true
-                        && quantity.code?.value?.string.utf8.elementsEqual(facts.quantityCode.utf8) == true,
-                    "profile.quantity-unit",
-                    "Observation.valueQuantity",
-                    "The fixed UCUM system and unit code are required"
-                )
+                validateQuantityCoding(quantity, system: system, code: code, location: "Observation.valueQuantity")
                 if let decimal = quantity.value?.value?.decimal {
                     if let domain = contract.valueDomain {
                         // A rounded model value cannot establish a domain decision for the original number.
@@ -188,13 +190,23 @@ extension ScalarObservationProfileValidation {
                 } else {
                     pending("profile.quantity-value", "Observation.valueQuantity.value")
                 }
-                if quantity.unit?.value?.string == nil && (facts.quantityUnit.minimum > 0 || quantity.unit != nil) {
+                if quantity.unit?.value?.string == nil && (unit.minimum > 0 || quantity.unit != nil) {
                     pending("profile.quantity-unit-primitive", "Observation.valueQuantity.unit")
                 }
             } else {
                 fail("profile.value-choice", "Observation.value[x]", "Only Quantity is admitted")
             }
         }
+    }
+
+    mutating func validateQuantityCoding(_ quantity: Quantity, system: String, code: String, location: String) {
+        require(
+            quantity.system?.value?.url.absoluteString.utf8.elementsEqual(system.utf8) == true
+                && quantity.code?.value?.string.utf8.elementsEqual(code.utf8) == true,
+            "profile.quantity-unit",
+            location,
+            "The fixed UCUM system and unit code are required"
+        )
     }
 
     private mutating func validateAbsentReason(_ concept: CodeableConcept, location: String) {
@@ -229,7 +241,10 @@ extension ScalarObservationProfileValidation {
                 extensions,
                 url: Canonicals.healthKitSourceTypeExtension,
                 valueSet: facts.healthKitSourceType.valueSet,
-                known: facts.healthKitSourceCodes
+                known: facts.healthKitSourceCodes,
+                incompatible: facts.componentSlices.isEmpty ? [] :
+                    Self.heartRateFacts.healthKitHeartRateSourceCodes
+                    + GeneratedProfileValidation.scalarProfiles.values.flatMap(\.healthKitSourceCodes)
             )
         case .withings:
             guard let provider = facts.withingsProvider, let sourceType = facts.withingsSourceType else {
@@ -248,7 +263,11 @@ extension ScalarObservationProfileValidation {
                 extensions,
                 url: Canonicals.providerSourceTypeExtension,
                 valueSet: sourceType.valueSet,
-                known: facts.withingsSourceCodes
+                known: facts.withingsSourceCodes,
+                incompatible: facts.componentSlices.isEmpty ? [] :
+                    Self.heartRateFacts.withingsHeartRateSourceCodes
+                    + GeneratedProfileValidation.scalarProfiles.values.flatMap(\.withingsSourceCodes)
+                    + facts.withingsPanelMemberCodes
             )
         }
     }
@@ -258,7 +277,8 @@ extension ScalarObservationProfileValidation {
         url: FHIRPrimitive<FHIRURI>,
         valueSet: String,
         known: [String],
-        fixed: String? = nil
+        fixed: String? = nil,
+        incompatible: [String] = []
     ) {
         let matching = extensions.filter { $0.url == url }
         guard matching.count == 1, let ext = matching.first else {
@@ -280,6 +300,10 @@ extension ScalarObservationProfileValidation {
             )
         } else {
             let supportedSource = known.contains { $0.utf8.elementsEqual(code.utf8) }
+            if !supportedSource && incompatible.contains(where: { $0.utf8.elementsEqual(code.utf8) }) {
+                fail("profile.source-dispatch", "Observation.extension", "The pinned producer catalog excludes this source token for the panel")
+                return
+            }
             if let complete = requiredCodeSets[valueSet] {
                 require(
                     complete.contains(Data(code.utf8)),

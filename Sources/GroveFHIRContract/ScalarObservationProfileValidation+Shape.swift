@@ -10,6 +10,18 @@ import Foundation
 import ModelsR4
 
 extension ScalarObservationProfileValidation {
+    static func valueChoices(_ members: [String: LosslessJSONValue]) -> Set<String> {
+        Set(members.keys.compactMap { key in
+            if key.hasPrefix("value") {
+                return key
+            }
+            if key.hasPrefix("_value") {
+                return String(key.dropFirst())
+            }
+            return nil
+        })
+    }
+
     /// ModelsR4 decodes known fields. This separate check of the lossless source prevents an unimplemented optional
     /// field, primitive extension or nested datatype constraint from silently becoming a valid result.
     mutating func validateSimpleShape(_ root: [String: LosslessJSONValue], observation: Observation, adapter: Adapter) {
@@ -49,6 +61,7 @@ extension ScalarObservationProfileValidation {
         checkEffectiveTimezoneShape(root)
         checkAbsentShape(root["dataAbsentReason"], location: location + ".dataAbsentReason")
         if adapter == .healthKit { checkMotionComponentShapes(root, components: observation.component ?? []) }
+        if !facts.componentSlices.isEmpty { checkPanelComponentShapes(root, components: observation.component ?? []) }
         checkExtensionShapes(root["extension"], typed: observation.extension ?? [], adapter: adapter)
         if let kept = try? LosslessJSONValue(parsing: ExchangeGraph.wireEncoder.encode(observation)),
             LosslessJSONValue.object(root).isKept(as: kept) {
@@ -101,21 +114,35 @@ extension ScalarObservationProfileValidation {
             location + ".effective[x]",
             "Multiple effective choices are forbidden"
         )
-        let valueChoices = root.keys.filter { $0.hasPrefix("value") }
-        require(valueChoices.count <= 1, "profile.value-choice", location + ".value[x]", "Multiple value choices are forbidden")
-        if let quantity = root["valueQuantity"]?.object {
-            checkMembers(quantity, allowed: ["value", "system", "unit", "code"], location: location + ".valueQuantity")
-            let requiredMembers = [
-                ("value", facts.quantityValue.minimum), ("unit", facts.quantityUnit.minimum), ("system", 1), ("code", 1)
-            ]
-            for (member, minimum) in requiredMembers {
-                require(
-                    minimum == 0 || quantity[member] != nil || quantity["_" + member] != nil,
-                    "profile.quantity-required",
-                    location + ".valueQuantity." + member,
-                    "The imposed quantity requires this element"
-                )
-            }
+        let choices = Self.valueChoices(root)
+        require(choices.count <= 1, "profile.value-choice", location + ".value[x]", "Multiple value choices are forbidden")
+        if facts.value.maximum == 0 {
+            require(choices.isEmpty, "profile.panel-top-level-value", location + ".value[x]", "The panel forbids a top-level value")
+        }
+        if let quantity = root["valueQuantity"]?.object, let valueCard = facts.quantityValue, let unitCard = facts.quantityUnit {
+            checkQuantityMembers(
+                quantity,
+                allowed: ["value", "system", "unit", "code"],
+                required: [("value", valueCard.minimum), ("unit", unitCard.minimum), ("system", 1), ("code", 1)],
+                location: location + ".valueQuantity"
+            )
+        }
+    }
+
+    mutating func checkQuantityMembers(
+        _ quantity: [String: LosslessJSONValue],
+        allowed: Set<String>,
+        required: [(String, Int)],
+        location: String
+    ) {
+        checkMembers(quantity, allowed: allowed, location: location)
+        for (member, minimum) in required {
+            require(
+                minimum == 0 || quantity[member] != nil || quantity["_" + member] != nil,
+                "profile.quantity-required",
+                location + "." + member,
+                "The imposed quantity requires this element"
+            )
         }
     }
 
@@ -214,7 +241,7 @@ extension ScalarObservationProfileValidation {
         }
     }
 
-    private mutating func checkConcept(_ value: LosslessJSONValue?, expected: CodingContract?, location: String) {
+    mutating func checkConcept(_ value: LosslessJSONValue?, expected: CodingContract?, location: String) {
         guard let concept = value?.object, let expected else {
             return
         }
@@ -239,7 +266,7 @@ extension ScalarObservationProfileValidation {
         }
     }
 
-    private mutating func checkAbsentShape(_ value: LosslessJSONValue?, location: String) {
+    mutating func checkAbsentShape(_ value: LosslessJSONValue?, location: String) {
         guard let concept = value?.object else {
             return
         }

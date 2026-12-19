@@ -26,7 +26,7 @@ struct ScalarObservationProfileValidation {
     static let motionCode = CodingContract(system: heartRateFacts.healthKitMotionContext.system, code: heartRateFacts.healthKitMotionContext.code)
     let profile: ScalarObservationProfile
     var measurement: MeasurementContract { profile.measurement }
-    var facts: GeneratedProfileValidation.ScalarProfileFacts { profile.facts }
+    var facts: GeneratedProfileValidation.ObservationProfileFacts { profile.facts }
     let requiredCodeSets: [String: Set<Data>]
     let references: ExchangeGraph.ReferenceResolutionContext?
     private(set) var errors: [ProducerDiagnostic] = []
