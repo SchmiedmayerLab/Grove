@@ -48,12 +48,13 @@ struct LegacyIdentifierInventoryTests {
         (LegacyStorageKeyPrefix.bulkExportSessions, "edu.stanford.spezi.HealthKit.BulkExport"),
         (LegacyStorageKeyPrefix.accountDetailsCache, "edu.stanford.spezi.details-cache"),
         (LegacyStudyTaskIdentifiers.componentTaskPrefix, "edu.stanford.spezi.SpeziStudy.studyComponentTask."),
-        (LegacyStudyTaskIdentifiers.categoryPrefix, "edu.stanford.spezi.SpeziStudy.task.")
+        (LegacyStudyTaskIdentifiers.categoryPrefix, "edu.stanford.spezi.SpeziStudy.task."),
+        (LegacySceneStorageKey.accountStartupCheck, "edu.stanford.spezi-account.startup-account-check")
     ]
 
     @Test
     func everyVaultIdentifierStillCarriesItsShippedValue() {
-        #expect(Self.transitional.count == 27)
+        #expect(Self.transitional.count == 28)
         for entry in Self.transitional {
             #expect(entry.identifier == entry.shipped)
         }
