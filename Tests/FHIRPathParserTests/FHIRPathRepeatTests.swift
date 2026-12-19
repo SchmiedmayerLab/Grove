@@ -214,11 +214,11 @@ struct FHIRPathRepeatTests {
         }
     }
 
-    @Test(arguments: ["@2026-01-01 + %weeks", "@2026-01-01.repeat($this + %weeks)"])
+    @Test(arguments: ["@2026-01-01 + %weekCount", "@2026-01-01.repeat($this + %weekCount)"])
     func calendarWeekOverflowThrows(expression: String) throws {
         let weeks = FHIRPathValue.quantity(value: Decimal(Int.max / 4 + 1), unit: "week")
         do {
-            _ = try evaluate(expression, constants: ["weeks": [weeks]])
+            _ = try evaluate(expression, constants: ["weekCount": [weeks]])
             Issue.record("Expected checked conversion of weeks to days")
         } catch FHIRPathEvaluationError.typeMismatch(let message) {
             #expect(message == "Calendar week offset exceeds integer range")
