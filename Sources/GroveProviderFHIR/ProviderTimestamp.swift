@@ -59,6 +59,43 @@ public struct ProviderTimestamp: Sendable, Hashable, Comparable {
         self.nanoseconds = nanoseconds
     }
 
+    /// A Date supplied by a provider, represented at its source time zone with its full stored precision.
+    ///
+    /// Find the shortest whole or fractional second that round-trips the Date's binary64 reference seconds.
+    /// Parse each complete signed decimal candidate once to avoid rounding the fraction and sum separately.
+    /// FHIRModels supports at most nine fractional digits and whole-minute offsets.
+    static func dateTime(_ date: Date, offsetIn timeZone: TimeZone) throws -> DateTime {
+        let seconds = date.timeIntervalSinceReferenceDate
+        guard let integral = Int64(exactly: seconds.rounded(.towardZero)) else {
+            throw ValidationError.invalidTimestamp
+        }
+        let offset = timeZone.secondsFromGMT(for: date)
+        guard offset.isMultiple(of: 60), let fixedOffset = TimeZone(secondsFromGMT: offset) else {
+            throw ValidationError.invalidTimestamp
+        }
+        let fraction = abs(seconds - Double(integral))
+        let signedIntegral = (seconds < 0 ? "-" : "") + String(integral.magnitude)
+        var scale: Int64 = 1
+        for width in 0...9 {
+            let units = Int64((fraction * Double(scale)).rounded(.toNearestOrEven))
+            if units < scale {
+                let candidate = width == 0 ? signedIntegral : signedIntegral + "." + ExchangeInstant.padded(units, width: width)
+                if Double(candidate) == seconds {
+                    let wholeSecond = Date(timeIntervalSinceReferenceDate: seconds.rounded(.down))
+                    let whole = try ExchangeInstant.fhirDateTime(wholeSecond, offsetIn: fixedOffset)
+                    guard units != 0 else {
+                        return whole
+                    }
+                    let digits = ExchangeInstant.padded(seconds < 0 ? scale - units : units, width: width)
+                    let text = whole.description
+                    return try DateTime(String(text.prefix(19)) + "." + digits + String(text.dropFirst(19)))
+                }
+            }
+            scale *= 10
+        }
+        throw ValidationError.invalidTimestamp
+    }
+
     public static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.secondsSinceEpoch == rhs.secondsSinceEpoch && lhs.nanoseconds == rhs.nanoseconds
     }

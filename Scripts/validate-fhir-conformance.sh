@@ -10,22 +10,38 @@
 # Emits the selected Swift producer's R4 resources and validates them against the exact
 # adapter-inclusive grove-fhir package stack. No resources are uploaded.
 #
-# Usage: Scripts/validate-fhir-conformance.sh [healthkit|questionnaire|sensor|all]
+# Usage: Scripts/validate-fhir-conformance.sh [healthkit|questionnaire|sensor|all|profile-candidate]
+#
+# profile-candidate checks the exact Grove FHIR 0.10.0 snapshot candidate offline.
+# GROVE_PROFILE_GUIDE_EVIDENCE must contain the verified build provenance, release manifest, guide
+# archives and machine contract archive. GROVE_PROFILE_VALIDATOR_ASSETS must contain the matching
+# validator manifest, package archives and package cache. The generator checks their exact hashes.
+# The other modes check producer catalogs at their selected source revision and run the exact
+# snapshot check when the two evidence inputs are provided for the pinned revision.
 
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+COMPONENT="${1:-${GROVE_FHIR_COMPONENT:-healthkit}}"
+if [ "$COMPONENT" = "profile-candidate" ]; then
+    : "${GROVE_PROFILE_GUIDE_EVIDENCE:?profile-candidate requires the exact offline guide release evidence directory}"
+    : "${GROVE_PROFILE_VALIDATOR_ASSETS:?profile-candidate requires the matching offline validator manifest, archives and cache}"
+    exec python3 Scripts/generate-grove-fhir-swift-contract.py \
+        --profile-guide-evidence "$GROVE_PROFILE_GUIDE_EVIDENCE" \
+        --profile-validator-assets "$GROVE_PROFILE_VALIDATOR_ASSETS" \
+        --check
+fi
+
 ./Scripts/check-fhir-canonical-hygiene.sh
 
-COMPONENT="${1:-${GROVE_FHIR_COMPONENT:-healthkit}}"
 GUIDES="${GROVE_FHIR_GUIDES:-$(pwd)/.fhir/grove-fhir}"
 # Grove pins grove-fhir by commit. A release is pinned by its version and by the commit its tag named when pinned: a tag
 # can be moved, as grove-fhir's 0.6.0 was, and a moved tag would change the contract checked here without any change to
 # Grove. An unreleased contract is pinned by its commit alone, with an empty version.
 # .github/workflows/tests.yml defaults to the same ref.
 PINNED_GROVE_FHIR_VERSION=
-PINNED_GROVE_FHIR_COMMIT=aa185b756bc707fdaf3d202fa69f8061df9c2d6d
+PINNED_GROVE_FHIR_COMMIT=9979c5e1d9f2a67a05c8dcc78cf33e133f89171e
 GROVE_FHIR_REF="${GROVE_FHIR_REF:-${PINNED_GROVE_FHIR_VERSION:-$PINNED_GROVE_FHIR_COMMIT}}"
 GUIDE_SOURCE="${GROVE_FHIR_GUIDE_SOURCE:-}"
 
@@ -76,6 +92,15 @@ if [ -n "$PINNED_GROVE_FHIR_VERSION" ] && [ "$GROVE_FHIR_REF" = "$PINNED_GROVE_F
     exit 1
 fi
 echo "$ACTUAL_GROVE_FHIR_REF"
+if [ -n "${GROVE_PROFILE_GUIDE_EVIDENCE:-}" ] || [ -n "${GROVE_PROFILE_VALIDATOR_ASSETS:-}" ]; then
+    if [ "$ACTUAL_GROVE_FHIR_REF" != "$PINNED_GROVE_FHIR_COMMIT" ]; then
+        echo "error: snapshot candidate evidence requires grove-fhir commit $PINNED_GROVE_FHIR_COMMIT" >&2
+        exit 1
+    fi
+    "$0" profile-candidate
+elif [ "$ACTUAL_GROVE_FHIR_REF" = "$PINNED_GROVE_FHIR_COMMIT" ]; then
+    echo "Exact snapshot coverage verification requires the pinned offline evidence (profile-candidate)."
+fi
 python3 Scripts/generate-grove-fhir-swift-contract.py \
     --catalog-directory "$GUIDES/catalog" \
     --check

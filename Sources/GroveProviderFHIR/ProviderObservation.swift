@@ -31,15 +31,15 @@ enum ProviderObservation {
                     start: FHIRPrimitive(DateTime(interval.start.originalValue))
                 ))
             case .instant(let date):
-                return try .dateTime(FHIRPrimitive(ExchangeInstant.fhirDateTime(date, offsetIn: timeZone)))
+                return try .dateTime(FHIRPrimitive(ProviderTimestamp.dateTime(date, offsetIn: timeZone)))
             case let .interval(start, end):
                 guard start < end else {
                     throw ProviderConversionError.invalidInterval
                 }
                 return try .period(
                     Period(
-                        end: FHIRPrimitive(ExchangeInstant.fhirDateTime(end, offsetIn: timeZone)),
-                        start: FHIRPrimitive(ExchangeInstant.fhirDateTime(start, offsetIn: timeZone))
+                        end: FHIRPrimitive(ProviderTimestamp.dateTime(end, offsetIn: timeZone)),
+                        start: FHIRPrimitive(ProviderTimestamp.dateTime(start, offsetIn: timeZone))
                     )
                 )
             }

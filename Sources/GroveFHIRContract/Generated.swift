@@ -321,6 +321,13 @@ public enum Profile {
     // MARK: google-health
     public static let googleHealthDailyRestingHeartRate: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-daily-resting-heart-rate"
     public static let googleHealthObservation: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-observation"
+
+    // MARK: study
+    public static let groveStudyComponent: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-component"
+    public static let groveStudyProtocol: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-protocol"
+    public static let groveStudyQuestionnaireComponent: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-questionnaire-component"
+    public static let groveStudyQuestionnaireTask: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-questionnaire-task"
+    public static let groveStudyTask: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-task"
 }
 
 
@@ -7604,6 +7611,7 @@ public enum ProviderImplementationStatus: String, CaseIterable, Sendable {
 
 /// Provider envelope constants from the pinned adapter catalog.
 package enum ProviderContract {
+    package static let sourcePrecisionAdapters: Set<String> = ["google-health-api", "oura", "withings"]
     package static let adapterID = "providers"
     package static let providerExtension: FHIRPrimitive<FHIRURI> = "https://grovealliance.org/fhir/providers/StructureDefinition/provider"
     package static let sourceTypeExtension: FHIRPrimitive<FHIRURI> = "https://grovealliance.org/fhir/providers/StructureDefinition/provider-source-type"
