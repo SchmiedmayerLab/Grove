@@ -114,9 +114,13 @@ public struct ExchangeGraph: Sendable {
     }
 
     init(profileValidating json: Data, kind: Kind) throws(ReceivedJSONFailure) {
-        self.bundle = try Self.drainingTemporaries { () throws(ReceivedJSONFailure) in
-            try Self.decodeValidated(kind: kind, jsonData: json)
+        self = try Self.drainingTemporaries { () throws(ReceivedJSONFailure) in
+            try Self.decodeValidated(kind: kind, jsonData: json) { graph, _ in graph }
         }
+    }
+
+    private init(validated bundle: ModelsR4.Bundle, json: Data, kind: Kind) {
+        self.bundle = bundle
         self.kind = kind
         self.transportIdentifier = bundle.identifier.flatMap { try? BusinessIdentifier($0) }
         self.json = json
@@ -131,7 +135,9 @@ public struct ExchangeGraph: Sendable {
         return (json, tree)
     }
 
-    private static func decodeValidated(kind: Kind, jsonData: Data) throws(ReceivedJSONFailure) -> ModelsR4.Bundle {
+    private static func decodeValidated<Output>(
+        kind: Kind, jsonData: Data, returning: (ExchangeGraph, borrowing LosslessJSONValue) -> Output
+    ) throws(ReceivedJSONFailure) -> Output {
         do {
             var scanner = StrictJSONScanner(jsonData)
             try scanner.validate()
@@ -172,8 +178,8 @@ public struct ExchangeGraph: Sendable {
         } catch {
             throw .invalid(error)
         }
-        try Self.validateKeptContent(of: jsonData, serialized: serialized, modelJSON: encoding?.json, decoded: decodedBundle)
-        return decodedBundle
+        let original = try Self.validateKeptContent(of: jsonData, serialized: serialized, modelJSON: encoding?.json, decoded: decodedBundle)
+        return returning(Self(validated: decodedBundle, json: jsonData, kind: kind), original)
     }
 
     /// Whether the bytes state exactly what the decoded model encodes: the same members, elements and scalars. A number
@@ -185,7 +191,7 @@ public struct ExchangeGraph: Sendable {
         serialized: Result<Any, any Error>,
         modelJSON: Data?,
         decoded bundle: ModelsR4.Bundle
-    ) throws(ReceivedJSONFailure) {
+    ) throws(ReceivedJSONFailure) -> LosslessJSONValue {
         guard let given = try? LosslessJSONValue(parsing: jsonData) else {
             throw .invalid(diagnostic(.mobileExchangeCanonicalJson, location: firstNonCanonicalResource(in: serialized) ?? "Bundle"))
         }
@@ -193,6 +199,7 @@ public struct ExchangeGraph: Sendable {
               let kept = try? LosslessJSONValue(parsing: modelJSON), given.isKept(as: kept) else {
             throw .model(.invalidEntries("Serialized Bundle carries content the model does not keep"))
         }
+        return given
     }
 
     /// Where the first entry resource without a canonical reading sits, or `nil` when every one has one.
@@ -305,5 +312,29 @@ public struct ExchangeGraph: Sendable {
     /// Returns the one entry with this fullUrl, if present.
     public func entry(fullURL: FHIRPrimitive<FHIRURI>) -> BundleEntry? {
         bundle.entry?.first { $0.fullUrl == fullURL }
+    }
+}
+
+
+extension ExchangeGraph {
+    /// Inspects a checked received graph synchronously. The nonescaping evaluator reads the exact input
+    /// verified against the model. Its lossless tree is released when inspection returns.
+    public init(
+        validating json: Data,
+        kind: Kind,
+        inspectingProfiles inspect: (ExchangeGraph, () -> ProfileValidationResult) -> Void
+    ) throws(ExchangeGraphError) {
+        let checked: (graph: ExchangeGraph, original: LosslessJSONValue)
+        do {
+            checked = try Self.drainingTemporaries { () throws(ReceivedJSONFailure) in
+                try Self.decodeValidated(kind: kind, jsonData: json) { ($0, $1) }
+            }
+        } catch {
+            throw error.graphError
+        }
+        self = checked.graph
+        inspect(self) {
+            WearableProfileValidator.validate(graph: checked.graph, original: checked.original, requiredCodeSets: [:])
+        }
     }
 }

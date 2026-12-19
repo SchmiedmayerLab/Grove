@@ -37,6 +37,35 @@ struct WearableGraphReferenceTests {
     }
 
     @Test
+    func scopedInspectionPreservesReceivedBytesAndMatchesIndependentValidation() throws {
+        let encoded = String(decoding: try record().json, as: UTF8.self)
+        let exact = encoded.replacingOccurrences(of: #""value":72"#, with: #""value":72.0000"#)
+        try #require(exact != encoded)
+        let raw = Data((exact + " \n").utf8)
+        let expected = WearableProfileValidator.validate(graph: try ExchangeGraph(validating: raw, kind: .active))
+        var results: [ProfileValidationResult] = []
+        let graph = try ExchangeGraph(validating: raw, kind: .active) { checked, evaluate in
+            #expect(checked.json == raw)
+            results.append(evaluate())
+        }
+        #expect(results == [expected])
+        #expect(graph.json == raw)
+    }
+
+    @Test
+    func failedReceivedGraphNeverStartsInspection() throws {
+        let record = try record()
+        let droppedMember = try Fixtures.json(of: record, changing: "Observation") { $0["unmodeled"] = true }
+        for (bytes, kind) in [(droppedMember, ExchangeGraph.Kind.active), (record.json, .retraction), (Data("{}".utf8), .active)] {
+            let ordinary = #expect(throws: ExchangeGraphError.self) { try ExchangeGraph(validating: bytes, kind: kind) }
+            let inspected = #expect(throws: ExchangeGraphError.self) {
+                try ExchangeGraph(validating: bytes, kind: kind) { _, _ in Issue.record("Inspected a rejected graph") }
+            }
+            #expect(ordinary == inspected)
+        }
+    }
+
+    @Test
     func resolvesActualProducerEdgesWithoutQualifyingSupportProfiles() throws {
         let record = try record()
         let graph = try ExchangeGraph(validating: record.json, kind: .active)
@@ -79,6 +108,9 @@ struct WearableGraphReferenceTests {
         let result = WearableProfileValidator.validate(graphJSON: gateway, kind: .active)
         #expect(result.outcome == .invalid)
         #expect(result.diagnostics.contains { $0.code == "profile.gateway-application-target" })
+        _ = try ExchangeGraph(validating: gateway, kind: .active) { _, evaluate in
+            #expect(evaluate() == result)
+        }
 
         let device = try Fixtures.json(of: record, changing: "Observation") { $0["device"] = ["reference": host] }
         #expect(WearableProfileValidator.validate(graphJSON: device, kind: .active).outcome == .invalid)

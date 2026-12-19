@@ -86,7 +86,13 @@ public enum WearableProfileValidator {
     }
 
     package static func validate(graph: ExchangeGraph, requiredCodeSets: [String: Set<Data>]) -> ProfileValidationResult {
-        guard let bytes = try? LosslessJSONValue(parsing: graph.json), case .object(let root) = bytes,
+        validate(graph: graph, original: try? LosslessJSONValue(parsing: graph.json), requiredCodeSets: requiredCodeSets)
+    }
+
+    static func validate(
+        graph: ExchangeGraph, original: LosslessJSONValue?, requiredCodeSets: [String: Set<Data>]
+    ) -> ProfileValidationResult {
+        guard case .object(let root) = original,
               case .array(let rawEntries)? = root["entry"], let entries = graph.bundle.entry,
               entries.count == rawEntries.count
         else {
