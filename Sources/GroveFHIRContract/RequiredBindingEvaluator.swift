@@ -137,6 +137,7 @@ package enum RequiredBindingEvaluator {
         let ruleID: Int
         let identifierSlice: IdentifierSlice?
         let componentDataAbsentReason: Bool
+        let componentAbsencePartition: ComponentAbsencePartition?
         let componentSlice: ComponentSlice?
         let rootValueChoice: InheritedInvariantEvaluator.Member?
         let identifierAggregate: Bool
@@ -172,6 +173,7 @@ package enum RequiredBindingEvaluator {
             ruleID: Int,
             identifierSlice: IdentifierSlice? = nil,
             componentDataAbsentReason: Bool = false,
+            componentAbsencePartition: ComponentAbsencePartition? = nil,
             componentSlice: ComponentSlice? = nil,
             rootValueChoice: InheritedInvariantEvaluator.Member? = nil,
             identifierAggregate: Bool = false,
@@ -188,6 +190,7 @@ package enum RequiredBindingEvaluator {
             self.ruleID = ruleID
             self.identifierSlice = identifierSlice
             self.componentDataAbsentReason = componentDataAbsentReason
+            self.componentAbsencePartition = componentAbsencePartition
             self.componentSlice = componentSlice
             self.rootValueChoice = rootValueChoice
             self.identifierAggregate = identifierAggregate
@@ -235,7 +238,7 @@ package enum RequiredBindingEvaluator {
         let unmapped: [Int]
     }
 
-    fileprivate static func evaluate(_ value: LosslessJSONValue, index: Int, kind: Kind, table: Table, remaining: inout Int) -> Occurrence {
+    static func evaluate(_ value: LosslessJSONValue, index: Int, kind: Kind, table: Table, remaining: inout Int) -> Occurrence {
         switch kind {
         case .code:
             return .init(index: index, membership: table.primitive(value), matchingCodingIndices: [], unresolvedCodingIndices: [])
@@ -359,6 +362,9 @@ extension RequiredBindingEvaluator.Field {
                 return ([], true)
             }
             return identifiers.evidence(slice: identifierSlice)
+        }
+        if let componentAbsencePartition {
+            return componentAbsencePartition.evidence(in: root, table: table, remaining: &remaining)
         }
         if componentDataAbsentReason || componentSlice != nil {
             return componentEvidence(in: root, table: table, remaining: &remaining)

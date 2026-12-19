@@ -330,6 +330,67 @@ class RequiredBindingGenerationTests(unittest.TestCase):
             with self.assertRaises(bindings.Unproved):
                 prove(edited)
 
+    def test_sliced_component_absence_proves_all_named_slice_bindings_and_prohibitions(self):
+        root = "Observation.component"
+        path = root + ".dataAbsentReason"
+        binding = {"strength": "required", "valueSet": "http://hl7.org/fhir/ValueSet/data-absent-reason"}
+        parent = {"id": root, "path": root, "type": [{"code": "BackboneElement"}], "min": 0, "max": "*",
+                  "base": {"path": root, "min": 0, "max": "*"}}
+        leaf = {"id": path, "path": path, "type": [{"code": "CodeableConcept"}], "min": 0, "max": "1",
+                "base": {"path": path, "min": 0, "max": "1"}, "binding": binding}
+        code = {**leaf, "id": root + ".code", "path": root + ".code", "min": 1,
+                "base": {"path": root + ".code", "min": 1, "max": "1"}}
+        del code["binding"]
+        core = definition(base.FHIR + "Observation", parent, "4.0.1")
+        core["snapshot"]["element"] += [leaf, code]
+        sliced = {**parent, "slicing": {"rules": "open", "discriminator": [{"type": "pattern", "path": "code"}]}}
+        profile = definition(PROFILE, sliced)
+        profile["snapshot"]["element"] += [leaf]
+        for name, maximum in (("allowed", "1"), ("prohibited", "0")):
+            identifier = root + ":" + name
+            profile["snapshot"]["element"] += [
+                {**parent, "id": identifier, "sliceName": name, "max": "1"},
+                {**code, "id": identifier + ".code", "patternCodeableConcept": {"coding": [{"system": SYSTEM, "code": name}]}},
+                {**leaf, "id": identifier + ".dataAbsentReason", "max": maximum},
+            ]
+        index = base.ResourceIndex({GUIDE: package(bindings.CORE), bindings.CORE: package()})
+        index.add(bindings.CORE, core)
+        index.add(GUIDE, profile)
+        allowed = root + ":allowed.dataAbsentReason"
+        forbidden = root + ":prohibited.dataAbsentReason"
+        row = {"identity": [GUIDE, PROFILE, "1"], "kind": "resource", "type": "Observation", "prohibitedElements": [forbidden]}
+        fields = base.rows(profile)
+        def prove(edited, snapshot=row):
+            return bindings.sliced_component_absence_occurrence(index, snapshot, edited, edited[path])
+        self.assertEqual(prove(fields), {"open": True, "patterns": [
+            {"system": SYSTEM, "code": "allowed", "prohibited": False},
+            {"system": SYSTEM, "code": "prohibited", "prohibited": True},
+        ]})
+        closed = copy.deepcopy(fields)
+        closed[root]["slicing"]["rules"] = "closed"
+        self.assertFalse(prove(closed)["open"])
+        for target, update in (
+            (root, {"slicing": {**sliced["slicing"], "ordered": True}}),
+            (root + ":prohibited.code", {"patternCodeableConcept": fields[root + ":allowed.code"]["patternCodeableConcept"]}),
+            (root + ":allowed", {"max": "0"}),
+            (allowed, {"binding": {"strength": "required", "valueSet": VALUE_SET}}),
+            (allowed, {"type": [{"code": "Coding"}]}),
+            (allowed, {"base": {"path": path, "min": 0, "max": "*"}}),
+            (allowed, {"contentReference": "#other"}),
+            (forbidden, {"max": "1"}),
+            (allowed, {"max": "0"}),
+        ):
+            edited = copy.deepcopy(fields)
+            edited[target].update(update)
+            with self.subTest(target=target, update=update), self.assertRaises(bindings.Unproved):
+                prove(edited)
+        missing = copy.deepcopy(fields)
+        del missing[forbidden]
+        with self.assertRaises(bindings.Unproved):
+            prove(missing)
+        with self.assertRaises(bindings.Unproved):
+            prove(fields, {**row, "prohibitedElements": []})
+
     def test_motion_context_proves_complete_component_partition_and_choice(self):
         parent_id = "Observation.component"
         selected = parent_id + ":heartRateMotionContext"

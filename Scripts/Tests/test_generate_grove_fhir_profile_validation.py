@@ -304,10 +304,10 @@ class ProfileGenerationTests(unittest.TestCase):
         nested["excludedElementCounts"]["sliceOrUnsupportedDepth"] += restored_children
         nested["scope"] = "Positive minima and finite maxima at each exactly reached unsliced nested parent."
         self.assertEqual(generator.digest((generator.canonical_json(report) + "\n").encode()),
-                         "a1821e877d692845e5a900f0eff32a5db649f5e14cba0d4b4428b24e291c6981")
+                         "6c778b9f301553897fe49ea284780ce5ef2b380e935ef149950e2d9648b388b9")
         binding_inventory = {key: value for key, value in report.items() if key != "inheritedInvariantCoverage"}
         self.assertEqual(generator.digest((generator.canonical_json(binding_inventory) + "\n").encode()),
-                         "0dffe5343d0b1453cdf9204a7583e8ef87f09d649151e17e55ccd02ac8be213f")
+                         "98510ec3ced38c480bf9c805738f3f4600f7a450b79b1e700bf41e4adfb4fc36")
         inherited_inventory = {key: value for key, value in report.items() if key != "requiredBindingCoverage"}
         prior_inherited = deepcopy(inherited_inventory["inheritedInvariantCoverage"])
         fields = prior_inherited["fields"]
@@ -461,7 +461,7 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertEqual(generator.digest((generator.canonical_json(inherited_inventory) + "\n").encode()),
                          "2daff452896fe16aec52e23851163441aca286746ce98881edef08d2780d1af5")
         bindings = report["requiredBindingCoverage"]
-        self.assertEqual(bindings["counts"]["mappedApplications"], 2092)
+        self.assertEqual(bindings["counts"]["mappedApplications"], 2222)
         self.assertEqual(bindings["counts"]["mappedRuleIDs"], 112)
         self.assertEqual(bindings["counts"]["requiredApplications"], 2995)
         self.assertEqual(bindings["counts"]["tableCount"], 77)
@@ -474,9 +474,30 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertEqual(identifier_use["versions"], ["4.0.1"])
         component_bindings = [bindings["fields"][index]
                               for profile in bindings["profiles"] for index in profile["fieldIndexes"]
-                              if bindings["fields"][index].get("componentDataAbsentReason")]
+                              if bindings["fields"][index].get("componentDataAbsentReason")
+                              and not bindings["fields"][index].get("componentAbsencePartition")]
         self.assertEqual(len(component_bindings), 116)
         self.assertEqual({(field["ruleID"], field["table"]) for field in component_bindings}, {(1326, 17)})
+        partition_fields = {index for index, field in enumerate(bindings["fields"]) if field.get("componentAbsencePartition")}
+        self.assertEqual(partition_fields, set(range(112, 135)))
+        self.assertEqual(bindings["counts"]["fieldCount"], 135)
+        self.assertEqual(bindings["counts"]["unmappedApplications"], 387)
+        self.assertEqual({(bindings["fields"][index]["ruleID"], bindings["fields"][index]["table"])
+                          for index in partition_fields}, {(1326, 17)})
+        counts = {}
+        for profile in bindings["profiles"]:
+            selected = partition_fields.intersection(profile["fieldIndexes"])
+            if selected:
+                self.assertEqual(len(selected), 1)
+                package = profile["identity"][0]
+                counts[package] = counts.get(package, 0) + 1
+                self.assertFalse(any(item["ruleID"] == 1326 for item in profile["unmapped"]))
+        self.assertEqual(counts, {"org.grovealliance.fhir.healthkit#0.10.0": 116,
+                                  "org.grovealliance.fhir.sensorkit#0.10.0": 9,
+                                  "org.grovealliance.fhir.mobile#0.10.0": 5})
+        for index in partition_fields:
+            patterns = bindings["fields"][index]["componentAbsencePartition"]["patterns"]
+            self.assertEqual(len(patterns), len({(pattern["system"], pattern["code"]) for pattern in patterns}))
         motion_bindings = [bindings["fields"][index]
                            for profile in bindings["profiles"] for index in profile["fieldIndexes"]
                            if bindings["fields"][index].get("componentSlice")]
@@ -506,7 +527,7 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertEqual({field["ruleID"] for field in comparators}, {1147, 27693})
         self.assertEqual(len(providers), 3)
         self.assertEqual({field["ruleID"] for field in providers}, {1368})
-        source_types = bindings["fields"][-2:]
+        source_types = bindings["fields"][110:112]
         self.assertEqual([(field["ruleID"], field["table"]) for field in source_types], [(14823, 75), (19181, 76)])
         self.assertTrue(all(field["sourceTypeExtensionChoice"] and field["kind"] == "code" for field in source_types))
         self.assertEqual([len(table["codes"]) for table in bindings["tables"][-2:]], [221, 69])

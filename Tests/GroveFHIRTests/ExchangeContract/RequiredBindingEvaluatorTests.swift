@@ -318,6 +318,139 @@ struct RequiredBindingEvaluatorTests {
     }
 
     @Test
+    func slicedComponentAbsenceUsesOpenPartitionAndPhysicalIndices() throws {
+        let profile = [
+            "org.grovealliance.fhir.healthkit#0.10.0",
+            "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-high-heart-rate-notification",
+            "0.10.0"
+        ]
+        let motion = #"{"coding":[{"system":"https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-metadata-key","code":"HKMetadataKeyHeartRateMotionContext"}]}"#
+        let threshold = #"{"coding":[{"system":"https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-measurement","code":"high-heart-rate-threshold"}]}"#
+        let other = #"{"coding":[{"system":"https://example.org/other","code":"other"}]}"#
+        let member = #"{"coding":[{"system":"http://terminology.hl7.org/CodeSystem/data-absent-reason","code":"unknown","version":"2.0.0"}]}"#
+        let nonmember = #"{"coding":[{"system":"http://terminology.hl7.org/CodeSystem/data-absent-reason","code":"Unknown"}]}"#
+        let unknown = #"{"coding":[{"system":"http://terminology.hl7.org/CodeSystem/data-absent-reason","code":"unknown","version":"9"}]}"#
+        let result = try evidence("""
+            {"resourceType":"Observation","component":[
+              {"code":\(motion),"valueCodeableConcept":{"text":"motion"}},
+              {"code":\(threshold),"dataAbsentReason":\(member)},
+              {"code":\(other),"valueQuantity":{"value":1}},
+              {"code":\(other),"dataAbsentReason":\(nonmember)},
+              {"code":\(other),"dataAbsentReason":\(unknown)}
+            ]}
+            """, profile: profile)
+        let found = try finding("component.dataAbsentReason", in: result)
+        #expect(found.ruleID == 1326)
+        #expect(found.tableIndex == 17)
+        #expect(found.occurrences.map(\.index) == [1, 3, 4])
+        #expect(found.occurrences.map(\.membership) == [.member, .nonmember, .unresolved])
+        #expect(result.unresolvedRuleIDs.contains(1326))
+        #expect(!result.notApplicableRuleIDs.contains(1326))
+        #expect(result.outcome == .invalid)
+        let absent = try evidence("""
+            {"resourceType":"Observation","component":[{"code":\(motion)},{"code":\(threshold)},{"code":\(other)}]}
+            """, profile: profile)
+        #expect(absent.notApplicableRuleIDs.contains(1326))
+        #expect(!absent.unresolvedRuleIDs.contains(1326))
+        let prohibited = try evidence("""
+            {"resourceType":"Observation","component":[{"code":\(motion),"dataAbsentReason":\(member)},{"code":\(other),"dataAbsentReason":\(nonmember)}]}
+            """, profile: profile)
+        #expect(try finding("component.dataAbsentReason", in: prohibited).occurrences.map(\.index) == [1])
+        #expect(prohibited.unresolvedRuleIDs.contains(1326))
+        #expect(!prohibited.notApplicableRuleIDs.contains(1326))
+    }
+
+    @Test
+    func slicedComponentAbsenceDefersMalformedOpenRemainderAndKeepsValidSiblings() throws {
+        let profile = Self.ecg
+        let member = #"{"coding":[{"system":"http://terminology.hl7.org/CodeSystem/data-absent-reason","code":"unknown"}]}"#
+        for system in ["not a URI", "https://bad host", "/relative", "https://example.org/%ZZ", "urn:oid:1.2.3"] {
+            for reason in ["", ",\"dataAbsentReason\":\(member)"] {
+                let result = try evidence("""
+                    {"resourceType":"Observation","component":[
+                      {"code":{"coding":[{"system":"\(system)","code":"other"}]}\(reason)},
+                      {"code":{"coding":[{"system":"urn:iso:std:iso:11073:10101","code":"131329"}]}},
+                      {"code":{"coding":[{"system":"http://example.org/other","code":"other"}]},"dataAbsentReason":\(member)}
+                    ]}
+                    """, profile: profile)
+                let finding = try finding("component.dataAbsentReason", in: result)
+                #expect(finding.occurrences.map(\.index) == [2])
+                #expect(finding.occurrences.map(\.membership) == [.member])
+                #expect(result.unresolvedRuleIDs.contains(1326))
+                #expect(!result.notApplicableRuleIDs.contains(1326))
+            }
+        }
+        let iso = try evidence("""
+            {"resourceType":"Observation","component":[{"code":{"coding":[{"system":"urn:iso:std:iso:11073:10101","code":"131329"}]}}]}
+            """, profile: profile)
+        #expect(iso.notApplicableRuleIDs.contains(1326))
+        #expect(!iso.unresolvedRuleIDs.contains(1326))
+        let malformedOnly = try evidence(#"{"resourceType":"Observation","component":[{"code":{"coding":[{"system":"not a URI","code":"other"}]}}]}"#, profile: profile)
+        #expect(malformedOnly.unresolvedRuleIDs.contains(1326))
+        #expect(!malformedOnly.notApplicableRuleIDs.contains(1326))
+    }
+
+    @Test
+    func slicedComponentAbsenceDefersClosedUnmatchedAndAmbiguousSelectors() throws {
+        let profile = [
+            "org.grovealliance.fhir.sensorkit#0.10.0",
+            "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-accelerometer-observation",
+            "0.10.0"
+        ]
+        let system = "https://grovealliance.org/fhir/sensorkit/CodeSystem/sensorkit-concept"
+        let code = """
+            {"coding":[{"system":"\(system)","code":"sample-count"}]}
+            """
+        let absent = try evidence("""
+            {"resourceType":"Observation","component":[{"code":\(code)}]}
+            """, profile: profile)
+        #expect(absent.notApplicableRuleIDs.contains(1326))
+        #expect(!absent.unresolvedRuleIDs.contains(1326))
+        for members in [
+            #""code":{"coding":[{"system":"https://example.org/other","code":"other"}]}"#,
+            #""code":{"text":"unknown"}"#,
+            """
+            "code":{"coding":[{"system":"\(system)","code":"sample-count"},{"system":"\(system)","code":"batch-count"}]}
+            """,
+            """
+            "code":\(code),"dataAbsentReason":{"coding":[{"system":"http://terminology.hl7.org/CodeSystem/data-absent-reason","code":"unknown"}]}
+            """,
+            """
+            "code":\(code),"_dataAbsentReason":{"id":"unknown"}
+            """
+        ] {
+            let result = try evidence("""
+                {"resourceType":"Observation","component":[{\(members)}]}
+                """, profile: profile)
+            #expect(result.findings.allSatisfy { $0.ruleID != 1326 })
+            #expect(result.unresolvedRuleIDs.contains(1326))
+            #expect(!result.notApplicableRuleIDs.contains(1326))
+        }
+    }
+
+    @Test
+    func slicedComponentAbsenceUsesNamedMobileBloodPressureSlices() throws {
+        let profile = [
+            "org.grovealliance.fhir.mobile#0.10.0",
+            "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure",
+            "0.10.0"
+        ]
+        let result = try evidence("""
+            {"resourceType":"Observation","component":[
+              {"code":{"coding":[{"system":"http://loinc.org","code":"8480-6"}]},"dataAbsentReason":{"coding":[{"system":"http://terminology.hl7.org/CodeSystem/data-absent-reason","code":"not-performed"}]}},
+              {"code":{"coding":[{"system":"http://loinc.org","code":"8462-4"}]},"valueQuantity":{"value":76}}
+            ]}
+            """, profile: profile)
+        let found = try finding("component.dataAbsentReason", in: result)
+        #expect(found.ruleID == 1326)
+        #expect(found.tableIndex == 17)
+        #expect(found.occurrences.map(\.index) == [0])
+        #expect(found.occurrences.map(\.membership) == [.member])
+        #expect(!result.unresolvedRuleIDs.contains(1326))
+        #expect(!result.notApplicableRuleIDs.contains(1326))
+    }
+
+    @Test
     func motionContextBindsSelectedTypedValueAtPhysicalIndex() throws {
         let profile = [
             "org.grovealliance.fhir.healthkit#0.10.0",

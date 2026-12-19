@@ -322,6 +322,52 @@ def component_slice_selectors(index, snapshot, elements):
     return selectors
 
 
+def sliced_component_absence_occurrence(index, snapshot, elements, element):
+    """Prove the aggregate absence binding through an exact component partition."""
+    from generate_grove_fhir_inherited_invariants import component_slice_selectors as inherited_partition
+
+    resource = index.resources[(*snapshot["identity"], "StructureDefinition")]
+    root = "Observation.component"
+    path = root + ".dataAbsentReason"
+    require(snapshot["kind"] == "resource" and snapshot["type"] == "Observation"
+            and not resource.get("abstract") and resource.get("fhirVersion") == "4.0.1"
+            and all(item.isascii() for item in snapshot["identity"]), "notConcreteResource")
+    require(element.get("id") == element.get("path") == path
+            and element.get("binding") == {"strength": "required", "valueSet": "http://hl7.org/fhir/ValueSet/data-absent-reason"},
+            "nonDirectOrChoice")
+    proof = inherited_partition(index, snapshot["identity"][0], elements)
+    require(proof is not None, "unsupportedComponentSlicing")
+    _, _, selectors = proof
+    originals = base.core_structural_chain(index, snapshot["identity"][0], "Observation", ("component", "dataAbsentReason"))
+    require(originals is not None and originals[1].get("type") == [{"code": "CodeableConcept"}], "unresolvedCoreWireShape")
+    prohibited = set(snapshot["prohibitedElements"])
+
+    def prove_leaf(identifier, leaf):
+        require(leaf.get("id") == identifier and leaf.get("path") == path
+                and leaf.get("type") == [{"code": "CodeableConcept"}]
+                and leaf.get("base") == originals[1].get("base")
+                and base.structural_wire_shape(leaf, originals[1], "dataAbsentReason") ==
+                {"field": "dataAbsentReason", "repeating": False, "wireKind": "object"}
+                and base.structural_bounds(leaf, False) is not None
+                and leaf.get("max") in {"0", "1"}
+                and leaf.get("binding") == element["binding"]
+                and not any(leaf.get(key) for key in ("slicing", "sliceName", "sliceIsConstraining", "contentReference", "modifierExtension"))
+                and not any(key.startswith(identifier + ":") for key in elements), "unprovedSliceAbsenceBinding")
+        require((identifier in prohibited) == (leaf["max"] == "0"), "unprovedSliceAbsenceProhibition")
+
+    prove_leaf(path, element)
+    require(element["max"] == "1" and root not in prohibited, "nonDirectOrChoice")
+    patterns = []
+    for identifier, pattern in sorted(selectors.items()):
+        require(elements[identifier].get("max") != "0" and identifier not in prohibited
+                and base.structural_bounds(elements[identifier], True) is not None, "unprovedSliceAbsenceProhibition")
+        leaf_id = identifier + ".dataAbsentReason"
+        leaf = elements.get(leaf_id, {})
+        prove_leaf(leaf_id, leaf)
+        patterns.append({**pattern, "prohibited": leaf["max"] == "0"})
+    return {"open": elements[root]["slicing"]["rules"] == "open", "patterns": patterns}
+
+
 def typed_choice_names(original, logical, selected):
     """Known literal R4 choice fields, including primitive companions."""
     types = [item["code"] for item in original.get("type", [])]
@@ -703,7 +749,11 @@ def binding_coverage(index, report, archives, assets):
                     name, kind, repeating, identifier_slice = identifier_slice_occurrence(index, snapshot, elements, element)
                     occurrence["identifierSlice"] = identifier_slice
                 elif rule["element"] == "Observation.component.dataAbsentReason":
-                    name, kind, repeating = component_data_absent_occurrence(index, snapshot, elements, element)
+                    if elements.get("Observation.component", {}).get("slicing"):
+                        occurrence["componentAbsencePartition"] = sliced_component_absence_occurrence(index, snapshot, elements, element)
+                        name, kind, repeating = "dataAbsentReason", "concept", False
+                    else:
+                        name, kind, repeating = component_data_absent_occurrence(index, snapshot, elements, element)
                     occurrence["componentDataAbsentReason"] = True
                 elif rule["element"] == "Observation.component:heartRateMotionContext.value[x]":
                     name, kind, repeating, selector = motion_context_occurrence(index, snapshot, elements, element)
@@ -760,7 +810,7 @@ def binding_coverage(index, report, archives, assets):
             values.append(value)
         return identifiers[token]
     # Preserve direct mapping/table indices and append the new occurrence family.
-    memberships.sort(key=lambda row: ("sourceTypeExtensionChoice" in row[5], "providerExtension" in row[5], "quantityComparatorChoice" in row[5],
+    memberships.sort(key=lambda row: ("componentAbsencePartition" in row[5], "sourceTypeExtensionChoice" in row[5], "providerExtension" in row[5], "quantityComparatorChoice" in row[5],
                                       "identifierAggregate" in row[5], "rootValueChoice" in row[5], "componentSlice" in row[5],
                                       "componentDataAbsentReason" in row[5], bool(row[5])))
     for profile, rule_id, name, kind, repeating, occurrence, value_set, include, systems, implicit in memberships:
@@ -789,7 +839,7 @@ def binding_coverage(index, report, archives, assets):
                        "requiredApplications": mapped + unmapped + prohibited,
                        "mappedProfiles": sum(bool(profile["fieldIndexes"]) for profile in profiles),
                        "tableCount": len(tables), "fieldCount": len(fields), "unmappedReasons": dict(sorted(reasons.items()))},
-            "scope": "Required direct unsliced R4 code, Coding and CodeableConcept and literal Identifier.use slices and unsliced Observation.component.dataAbsentReason and selected motion-context value and unsliced singleton Observation value choices and proved aggregate Identifier.use, direct Quantity comparator and provider URL slice, selected source-type Extension profiles; closed single-system exact whole or explicit concept sets; applicable visible complete versions must agree.",
+            "scope": "Required direct unsliced R4 code, Coding and CodeableConcept and literal Identifier.use slices and proved Observation.component.dataAbsentReason (unsliced or exact sliced partition) and selected motion-context value and unsliced singleton Observation value choices and proved aggregate Identifier.use, direct Quantity comparator and provider URL slice, selected source-type Extension profiles; closed single-system exact whole or explicit concept sets; applicable visible complete versions must agree.",
             "fingerprint": "SHA-256 of canonical JSON of profile identity and original inventory rule.",
             "nativeAdmissionQualified": False}
 
@@ -849,6 +899,13 @@ def binding_swift(coverage, inventory_rules):
             lines.append(f'              identifierSlice: .init(name: {quote(selector["name"])}, system: {quote(selector["system"])}, code: {quote(selector["code"])}),')
         if field.get("componentDataAbsentReason"):
             lines.append("              componentDataAbsentReason: true,")
+        partition = field.get("componentAbsencePartition")
+        if partition:
+            lines.append(f'              componentAbsencePartition: .init(isOpen: {str(partition["open"]).lower()}, patterns: [')
+            for pattern in partition["patterns"]:
+                lines.append(f'                  .init(system: {quote(pattern["system"])}, code: {quote(pattern["code"])}, '
+                             f'prohibited: {str(pattern["prohibited"]).lower()}),')
+            lines.append("              ]),")
         selector = field.get("componentSlice")
         if selector:
             lines.extend([f'              componentSlice: .init(name: {quote(selector["name"])}, system: {quote(selector["system"])},',
