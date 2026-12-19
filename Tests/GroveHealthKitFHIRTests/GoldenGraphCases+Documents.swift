@@ -97,7 +97,7 @@ extension GoldenCase {
     /// `HKCDADocumentSample` has a public initializer, but no watchOS.
     static let clinicalDocuments: [GoldenCase] = [
         GoldenCase("clinical-document") {
-            let document = try HKCDADocumentSample(
+            let document = try HKCDADocumentSample.validated(
                 data: Data(clinicalDocumentXML.utf8),
                 start: GoldenFixtures.sampleStart,
                 end: GoldenFixtures.sampleStart.addingTimeInterval(1),

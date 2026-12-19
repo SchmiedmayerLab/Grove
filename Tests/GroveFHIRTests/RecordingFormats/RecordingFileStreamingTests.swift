@@ -57,6 +57,18 @@ struct RecordingFileStreamingTests {
     }
 
     @Test
+    func stagingDataKeepsItsExactBytesWithinTheLimit() throws {
+        let bytes = Data((0..<200_000).map { UInt8(truncatingIfNeeded: $0 &* 31) })
+        let file = try RecordingFile.stage(data: bytes, maximumByteCount: bytes.count)
+        var actual = Data()
+        try file.readChunks { actual.append($0) }
+        #expect(file.byteCount == bytes.count && actual == bytes && file.attachmentSHA1 == bytes.attachmentSHA1)
+        #expect(throws: RecordingFile.FileError.byteLimitExceeded) { try RecordingFile.stage(data: bytes, maximumByteCount: bytes.count - 1) }
+        #expect(throws: RecordingFile.FileError.emptySource) { try RecordingFile.stage(data: Data(), maximumByteCount: 1) }
+        #expect(throws: RecordingFile.FileError.invalidByteLimit) { try RecordingFile.stage(data: bytes, maximumByteCount: 0) }
+    }
+
+    @Test
     func damagedFramesAndCancellationNeverReturnADecodedSnapshot() async throws {
         let bytes = Data(repeating: 3, count: 131_073)
         let original = try await RecordingFile.stage(chunks: Self.stream([bytes]), maximumByteCount: bytes.count)

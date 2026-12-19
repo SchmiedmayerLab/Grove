@@ -49,7 +49,7 @@ enum AssemblyFixtures {
             return try exporter.assembly.documentGraph(
                 for: recording.sample,
                 plan: plan,
-                document: plan.recordingDocument().document(recording: recording),
+                document: plan.fileDocument().document(recording: recording),
                 request: request
             )
         case let .heartbeatSeries(series, _):
@@ -63,8 +63,8 @@ enum AssemblyFixtures {
             let recording = try #require(record.recording(content: plan)).get()
             return try exporter.assembly.convertWorkoutRoute(route, recording: recording, plan: plan, request: request)
         #if !os(watchOS)
-        case let .clinicalRecord(clinicalRecord, attachments):
-            return try exporter.assembly.convertClinicalRecord(clinicalRecord, attachments: attachments, plan: plan, request: request)
+        case let .clinicalRecord(resource, attachments):
+            return try exporter.assembly.convertClinicalRecord(resource, attachments: attachments, plan: plan, request: request)
         #endif
         }
     }
