@@ -143,7 +143,24 @@ package enum GeneratedProfileValidation {
         ]
     )
 
-    package struct ScalarProfileFacts: Hashable, Sendable {
+    package struct PanelComponentFacts: Hashable, Sendable {
+        package let id: String
+        package let code: CodingFact
+        package let cardinality: Cardinality
+        package let codeSlice: Cardinality
+        package let value: Cardinality
+        package let quantityValue: Cardinality
+        package let quantityComparator: Cardinality
+        package let quantityUnit: Cardinality
+        package let quantitySystemCardinality: Cardinality
+        package let quantityCodeCardinality: Cardinality
+        package let quantitySystem: String
+        package let quantityCode: String
+        package let quantityCodeValueSet: String
+        package let dataAbsentReason: Cardinality
+    }
+
+    package struct ObservationProfileFacts: Hashable, Sendable {
         package let measurementID: String
         package let mobileProfile: String
         package let imposedProfiles: [String]
@@ -161,12 +178,12 @@ package enum GeneratedProfileValidation {
         package let periodStart: Cardinality?
         package let periodEnd: Cardinality?
         package let value: Cardinality
-        package let quantityValue: Cardinality
-        package let quantityComparator: Cardinality
-        package let quantityUnit: Cardinality
-        package let quantityUnitMustSupport: Bool
-        package let quantitySystem: String
-        package let quantityCode: String
+        package let quantityValue: Cardinality?
+        package let quantityComparator: Cardinality?
+        package let quantityUnit: Cardinality?
+        package let quantityUnitMustSupport: Bool?
+        package let quantitySystem: String?
+        package let quantityCode: String?
         package let quantityCodeValueSet: String?
         package let minimumValue: Int?
         package let maximumValue: Int?
@@ -180,10 +197,13 @@ package enum GeneratedProfileValidation {
         package let withingsProvider: ExtensionFact?
         package let withingsSourceType: ExtensionFact?
         package let withingsSourceCodes: [String]
+        package let withingsPanelMemberCodes: [String]
+        package let componentCardinality: Cardinality?
+        package let componentSlices: [PanelComponentFacts]
     }
 
     /// Selected facts for ordinary Mobile scalar observations with supported adapter dispatch.
-    package static let scalarProfiles: [String: ScalarProfileFacts] = [
+    package static let scalarProfiles: [String: ObservationProfileFacts] = [
         "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-weight": .init(
             measurementID: "body-weight",
             mobileProfile: "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-weight",
@@ -220,7 +240,10 @@ package enum GeneratedProfileValidation {
             healthKitSourceCodes: ["HKQuantityTypeIdentifierBodyMass"],
             withingsProvider: heartRate.withingsProvider,
             withingsSourceType: heartRate.withingsSourceType,
-            withingsSourceCodes: ["withings/getmeas:1"]
+            withingsSourceCodes: ["withings/getmeas:1"],
+            withingsPanelMemberCodes: [],
+            componentCardinality: nil,
+            componentSlices: []
         ),
         "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate-variability-rmssd": .init(
             measurementID: "heart-rate-variability-rmssd",
@@ -258,7 +281,10 @@ package enum GeneratedProfileValidation {
             healthKitSourceCodes: ["HKQuantityTypeIdentifierHeartRateVariabilityRMSSD"],
             withingsProvider: nil,
             withingsSourceType: nil,
-            withingsSourceCodes: []
+            withingsSourceCodes: [],
+            withingsPanelMemberCodes: [],
+            componentCardinality: nil,
+            componentSlices: []
         ),
         "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate-variability-sdnn": .init(
             measurementID: "heart-rate-variability-sdnn",
@@ -296,7 +322,10 @@ package enum GeneratedProfileValidation {
             healthKitSourceCodes: ["HKQuantityTypeIdentifierHeartRateVariabilitySDNN"],
             withingsProvider: nil,
             withingsSourceType: nil,
-            withingsSourceCodes: []
+            withingsSourceCodes: [],
+            withingsPanelMemberCodes: [],
+            componentCardinality: nil,
+            componentSlices: []
         ),
         "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-oxygen-saturation": .init(
             measurementID: "oxygen-saturation",
@@ -334,7 +363,10 @@ package enum GeneratedProfileValidation {
             healthKitSourceCodes: ["HKQuantityTypeIdentifierOxygenSaturation"],
             withingsProvider: heartRate.withingsProvider,
             withingsSourceType: heartRate.withingsSourceType,
-            withingsSourceCodes: ["withings/getmeas:54"]
+            withingsSourceCodes: ["withings/getmeas:54"],
+            withingsPanelMemberCodes: [],
+            componentCardinality: nil,
+            componentSlices: []
         ),
         "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-step-count": .init(
             measurementID: "step-count",
@@ -372,9 +404,87 @@ package enum GeneratedProfileValidation {
             healthKitSourceCodes: ["HKQuantityTypeIdentifierStepCount"],
             withingsProvider: heartRate.withingsProvider,
             withingsSourceType: heartRate.withingsSourceType,
-            withingsSourceCodes: ["withings/getactivity:steps"]
+            withingsSourceCodes: ["withings/getactivity:steps"],
+            withingsPanelMemberCodes: [],
+            componentCardinality: nil,
+            componentSlices: []
         ),
     ]
+
+    package static let bloodPressure = ObservationProfileFacts(
+        measurementID: "blood-pressure",
+        mobileProfile: "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure",
+        imposedProfiles: ["http://hl7.org/fhir/StructureDefinition/bp"],
+        inheritedProfiles: ["http://hl7.org/fhir/StructureDefinition/vitalsigns"],
+        code: .init(system: "http://loinc.org", code: "85354-9"),
+        category: .init(system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "vital-signs"),
+        codeValueSet: nil,
+        categoryCardinality: .init(minimum: 1, maximum: nil),
+        categorySlice: .init(minimum: 1, maximum: 1),
+        codeSlice: .init(minimum: 1, maximum: 1),
+        status: .init(minimum: 1, maximum: 1),
+        subject: .init(minimum: 1, maximum: 1),
+        effective: .init(minimum: 1, maximum: 1),
+        effectiveTypes: [.dateTime],
+        periodStart: nil,
+        periodEnd: nil,
+        value: .init(minimum: 0, maximum: 0),
+        quantityValue: nil,
+        quantityComparator: nil,
+        quantityUnit: nil,
+        quantityUnitMustSupport: nil,
+        quantitySystem: nil,
+        quantityCode: nil,
+        quantityCodeValueSet: nil,
+        minimumValue: nil,
+        maximumValue: nil,
+        integerOnly: false,
+        dataAbsentReason: .init(minimum: 0, maximum: 1),
+        sourceRecord: .init(minimum: 1, maximum: 1),
+        sourceOutput: .init(minimum: 1, maximum: 1),
+        constraintKeys: ["vs-1", "vs-2", "vs-3"],
+        healthKitSourceType: heartRate.healthKitSourceType,
+        healthKitSourceCodes: ["HKCorrelationTypeIdentifierBloodPressure"],
+        withingsProvider: heartRate.withingsProvider,
+        withingsSourceType: heartRate.withingsSourceType,
+        withingsSourceCodes: ["withings/getmeas:9+10"],
+        withingsPanelMemberCodes: ["withings/getmeas:10", "withings/getmeas:9"],
+        componentCardinality: .init(minimum: 2, maximum: nil),
+        componentSlices: [
+            .init(
+                id: "systolic",
+                code: .init(system: "http://loinc.org", code: "8480-6"),
+                cardinality: .init(minimum: 1, maximum: 1),
+                codeSlice: .init(minimum: 1, maximum: 1),
+                value: .init(minimum: 0, maximum: 1),
+                quantityValue: .init(minimum: 1, maximum: 1),
+                quantityComparator: .init(minimum: 0, maximum: 1),
+                quantityUnit: .init(minimum: 1, maximum: 1),
+                quantitySystemCardinality: .init(minimum: 1, maximum: 1),
+                quantityCodeCardinality: .init(minimum: 1, maximum: 1),
+                quantitySystem: "http://unitsofmeasure.org",
+                quantityCode: "mm[Hg]",
+                quantityCodeValueSet: "http://hl7.org/fhir/ValueSet/ucum-vitals-common|4.0.1",
+                dataAbsentReason: .init(minimum: 0, maximum: 1)
+            ),
+            .init(
+                id: "diastolic",
+                code: .init(system: "http://loinc.org", code: "8462-4"),
+                cardinality: .init(minimum: 1, maximum: 1),
+                codeSlice: .init(minimum: 1, maximum: 1),
+                value: .init(minimum: 0, maximum: 1),
+                quantityValue: .init(minimum: 1, maximum: 1),
+                quantityComparator: .init(minimum: 0, maximum: 1),
+                quantityUnit: .init(minimum: 1, maximum: 1),
+                quantitySystemCardinality: .init(minimum: 1, maximum: 1),
+                quantityCodeCardinality: .init(minimum: 1, maximum: 1),
+                quantitySystem: "http://unitsofmeasure.org",
+                quantityCode: "mm[Hg]",
+                quantityCodeValueSet: "http://hl7.org/fhir/ValueSet/ucum-vitals-common|4.0.1",
+                dataAbsentReason: .init(minimum: 0, maximum: 1)
+            )
+        ]
+    )
 
     package static let recordingMethodSystem = "https://grovealliance.org/fhir/mobile/CodeSystem/grove-recording-method"
     private static let recordingMethodDisplays: [[UInt8]: String] = [

@@ -9,7 +9,7 @@
 import Foundation
 import ModelsR4
 
-/// The producer measurement contract and the independently resolved snapshot facts for one ordinary scalar.
+/// The producer measurement contract and the independently resolved snapshot facts for one ordinary measurement.
 struct ScalarObservationProfile: Sendable {
     static let supported: [String: ScalarObservationProfile] = {
         var result: [String: ScalarObservationProfile] = [:]
@@ -19,12 +19,19 @@ struct ScalarObservationProfile: Sendable {
             MeasurementCatalog.oxygenSaturation,
             MeasurementCatalog.stepCount,
             MeasurementCatalog.heartRateVariabilityRmssd,
-            MeasurementCatalog.heartRateVariabilitySdnn
+            MeasurementCatalog.heartRateVariabilitySdnn,
+            MeasurementCatalog.bloodPressure
         ] {
-            guard let canonical = measurement.profile.value?.url.absoluteString,
-                  let facts = canonical == GeneratedProfileValidation.heartRate.mobileProfile
-                    ? heartRateFacts : GeneratedProfileValidation.scalarProfiles[canonical],
-                  matches(measurement, facts: facts) else {
+            guard let canonical = measurement.profile.value?.url.absoluteString else { continue }
+            let selected: GeneratedProfileValidation.ObservationProfileFacts?
+            if canonical == GeneratedProfileValidation.heartRate.mobileProfile {
+                selected = heartRateFacts
+            } else if canonical == GeneratedProfileValidation.bloodPressure.mobileProfile {
+                selected = GeneratedProfileValidation.bloodPressure
+            } else {
+                selected = GeneratedProfileValidation.scalarProfiles[canonical]
+            }
+            guard let facts = selected, matches(measurement, facts: facts) else {
                 continue
             }
             result[canonical] = ScalarObservationProfile(measurement: measurement, facts: facts)
@@ -33,7 +40,7 @@ struct ScalarObservationProfile: Sendable {
     }()
 
     /// The original heart-rate snapshot facts predate the shared scalar representation.
-    private static var heartRateFacts: GeneratedProfileValidation.ScalarProfileFacts {
+    private static var heartRateFacts: GeneratedProfileValidation.ObservationProfileFacts {
         let heart = GeneratedProfileValidation.heartRate
         return .init(
             measurementID: MeasurementCatalog.heartRate.id,
@@ -71,24 +78,33 @@ struct ScalarObservationProfile: Sendable {
             healthKitSourceCodes: heart.healthKitHeartRateSourceCodes,
             withingsProvider: heart.withingsProvider,
             withingsSourceType: heart.withingsSourceType,
-            withingsSourceCodes: heart.withingsHeartRateSourceCodes
+            withingsSourceCodes: heart.withingsHeartRateSourceCodes,
+            withingsPanelMemberCodes: [],
+            componentCardinality: nil,
+            componentSlices: []
         )
     }
 
     let measurement: MeasurementContract
-    let facts: GeneratedProfileValidation.ScalarProfileFacts
+    let facts: GeneratedProfileValidation.ObservationProfileFacts
 
     var isHeartRate: Bool { measurement.id == MeasurementCatalog.heartRate.id }
 
-    private static func matches(_ measurement: MeasurementContract, facts: GeneratedProfileValidation.ScalarProfileFacts) -> Bool {
-        guard let quantity = measurement.quantity,
-              measurement.id == facts.measurementID,
+    private static func matches(_ measurement: MeasurementContract, facts: GeneratedProfileValidation.ObservationProfileFacts) -> Bool {
+        guard measurement.id == facts.measurementID,
               measurement.requiredCodings.isEmpty,
               measurement.profile.value?.url.absoluteString == facts.mobileProfile,
               measurement.code.system == facts.code.system, measurement.code.code == facts.code.code,
               measurement.category?.system == facts.category?.system, measurement.category?.code == facts.category?.code,
-              quantity.system == facts.quantitySystem, quantity.code == facts.quantityCode,
               Set(facts.effectiveTypes) == effectiveTypes(measurement.effective) else {
+            return false
+        }
+        guard let quantity = measurement.quantity else {
+            return matchesPanel(measurement, facts: facts)
+        }
+        guard facts.componentSlices.isEmpty, measurement.components.isEmpty,
+              facts.quantityValue != nil, facts.quantityUnit != nil, facts.quantityComparator != nil,
+              quantity.system == facts.quantitySystem, quantity.code == facts.quantityCode else {
             return false
         }
         guard let domain = quantity.valueDomain else {
@@ -97,6 +113,21 @@ struct ScalarObservationProfile: Sendable {
         return domain.minimum.inclusive && facts.minimumValue.map { Decimal($0) } == domain.minimum.value
             && (domain.maximum?.inclusive ?? true) && facts.maximumValue.map { Decimal($0) } == domain.maximum?.value
             && domain.integerOnly == facts.integerOnly
+    }
+
+    private static func matchesPanel(_ measurement: MeasurementContract, facts: GeneratedProfileValidation.ObservationProfileFacts) -> Bool {
+        guard facts.value.maximum == 0, facts.componentCardinality != nil, !facts.componentSlices.isEmpty,
+              facts.componentSlices.count == measurement.components.count,
+              Set(facts.componentSlices.map(\.id)) == Set(measurement.components.map(\.id)) else {
+            return false
+        }
+        return facts.componentSlices.allSatisfy { slice in
+            measurement.components.contains { component in
+                component.id == slice.id && component.system == slice.code.system && component.code == slice.code.code
+                    && component.quantity?.system == slice.quantitySystem && component.quantity?.code == slice.quantityCode
+                    && component.quantity?.valueDomain == nil && component.resultCodes.isEmpty && component.extensionValues.isEmpty
+            }
+        }
     }
 
     private static func effectiveTypes(_ type: MeasurementEffective) -> Set<GeneratedProfileValidation.EffectiveType> {

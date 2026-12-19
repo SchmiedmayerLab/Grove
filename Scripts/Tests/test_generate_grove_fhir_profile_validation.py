@@ -381,7 +381,9 @@ class PinnedScalarTests(unittest.TestCase):
         displays = generator.recording_method_displays(self.index, self.roots)
         coverage = "40fdbf72d92c76abdd7071b186897ec333d8a64490036dbf2966eb6387dfee2f"
         checked = Path(__file__).parents[2] / "Sources/GroveFHIRContract/GeneratedProfileValidation.swift"
-        self.assertEqual(generator.swift(self.heart, coverage, other, displays, generator.device_facts(self.index, self.roots)), checked.read_text())
+        panel = generator.blood_pressure_facts(self.index, self.roots, shuffled, self.heart)
+        devices = generator.device_facts(self.index, self.roots)
+        self.assertEqual(generator.swift(self.heart, coverage, other, displays, panel, devices), checked.read_text())
 
     def test_device_facts_use_pinned_open_slices_and_required_terminology(self):
         devices = generator.device_facts(self.index, self.roots)
@@ -438,6 +440,67 @@ class PinnedScalarTests(unittest.TestCase):
         row["elements"][0]["status"] = "deferred"
         with self.assertRaisesRegex(ValueError, "source catalog"):
             generator.scalar_facts(self.index, self.roots, measurement, changed, self.heart)
+
+    def test_blood_pressure_panel_intersection_and_grouped_source(self):
+        panel = generator.blood_pressure_facts(self.index, self.roots, self.catalogs, self.heart)
+        self.assertEqual(panel["imposedProfiles"], [generator.FHIR + "bp"])
+        self.assertEqual(panel["inheritedProfiles"], [generator.VITAL_SIGNS])
+        self.assertEqual(panel["code"], {"system": "http://loinc.org", "code": "85354-9"})
+        self.assertEqual(panel["codeSlice"], [1, 1])
+        self.assertEqual(panel["categorySlice"], [1, 1])
+        self.assertEqual(panel["categoryCardinality"], [1, None])
+        self.assertEqual(panel["effectiveTypes"], ["dateTime"])
+        self.assertEqual(panel["value"], [0, 0])
+        self.assertIsNone(panel["quantityValue"])
+        self.assertIsNone(panel["quantityUnit"])
+        self.assertEqual(panel["componentCardinality"], [2, None])
+        self.assertIn("vs-3", panel["constraintKeys"])
+        self.assertEqual(panel["healthKitSourceCodes"], ["HKCorrelationTypeIdentifierBloodPressure"])
+        self.assertEqual(panel["withingsSourceCodes"], ["withings/getmeas:9+10"])
+        self.assertEqual(panel["withingsPanelMemberCodes"], ["withings/getmeas:10", "withings/getmeas:9"])
+        components = {c["id"]: c for c in panel["componentSlices"]}
+        self.assertEqual(set(components), {"systolic", "diastolic"})
+        for name, code in (("systolic", "8480-6"), ("diastolic", "8462-4")):
+            item = components[name]
+            self.assertEqual(item["code"], {"system": "http://loinc.org", "code": code})
+            self.assertEqual(item["cardinality"], [1, 1])
+            self.assertEqual(item["codeSlice"], [1, 1])
+            self.assertEqual(item["value"], [0, 1])
+            self.assertEqual(item["quantitySystem"], "http://unitsofmeasure.org")
+            self.assertEqual(item["quantityCode"], "mm[Hg]")
+            self.assertEqual(item["quantityCodeValueSet"], "http://hl7.org/fhir/ValueSet/ucum-vitals-common|4.0.1")
+            for field in ("quantityValue", "quantityUnit", "quantitySystemCardinality", "quantityCodeCardinality"):
+                self.assertEqual(item[field], [1, 1], field)
+            self.assertEqual(item["quantityComparator"], [0, 1])
+            self.assertEqual(item["dataAbsentReason"], [0, 1])
+
+        changed = deepcopy(self.catalogs)
+        provider = next(p for p in changed[3]["providers"] if p["id"] == "withings")
+        provider["groupedMappings"][0]["members"].pop()
+        with self.assertRaisesRegex(ValueError, "grouped panel source lineage"):
+            generator.blood_pressure_facts(self.index, self.roots, changed, self.heart)
+        swapped = deepcopy(self.catalogs)
+        provider = next(p for p in swapped[3]["providers"] if p["id"] == "withings")
+        for row in provider["sourceTypes"]:
+            if row["token"] in ("getmeas:9", "getmeas:10"):
+                for element in row["elements"]:
+                    if element.get("groupedMapping") == "getmeas:9+10":
+                        element["component"] = "systolic" if row["token"] == "getmeas:9" else "diastolic"
+        with self.assertRaisesRegex(ValueError, "grouped panel source lineage"):
+            generator.blood_pressure_facts(self.index, self.roots, swapped, self.heart)
+
+        [unit_set] = self.index.resolve("hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/ValueSet/ucum-vitals-common|4.0.1", "ValueSet")
+        without_mmhg = deepcopy(self.index.resources[unit_set])
+        [include] = without_mmhg["compose"]["include"]
+        include["concept"] = [concept for concept in include["concept"] if concept["code"] != "mm[Hg]"]
+        with patch.dict(self.index.resources, {unit_set: without_mmhg}), self.assertRaisesRegex(ValueError, "outside imposed binding"):
+            generator.blood_pressure_facts(self.index, self.roots, self.catalogs, self.heart)
+
+        key = self.index.one("org.grovealliance.fhir.mobile#0.10.0", generator.FHIR + "bp")
+        resource = deepcopy(self.index.resources[key])
+        generator.rows(resource)["Observation.component"]["slicing"]["rules"] = "closed"
+        with patch.dict(self.index.resources, {key: resource}), self.assertRaisesRegex(ValueError, "component slicing"):
+            generator.blood_pressure_facts(self.index, self.roots, self.catalogs, self.heart)
 
     def test_hrv_refuses_unverified_withings_alias_and_missing_required_coding(self):
         rmssd = next(m for m in self.catalogs[0]["measurements"] if m["id"] == "heart-rate-variability-rmssd")

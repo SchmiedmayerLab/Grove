@@ -32,7 +32,7 @@ FACT_TERMINOLOGY = {
     "http://hl7.org/fhir/ValueSet/device-nametype", "http://hl7.org/fhir/device-nametype",
     RECORDING_METHOD_SYSTEM, GROVE + "mobile/ValueSet/grove-recording-method",
     GROVE + "mobile/CodeSystem/grove-mobile-measurement", GROVE + "mobile/ValueSet/grove-mobile-measurement",
-    "http://hl7.org/fhir/ValueSet/ucum-bodyweight",
+    "http://hl7.org/fhir/ValueSet/ucum-bodyweight", "http://hl7.org/fhir/ValueSet/ucum-vitals-common",
     "http://hl7.org/fhir/ValueSet/observation-status", "http://hl7.org/fhir/observation-status",
     *(GROVE + f"{guide}/{kind}/{name}" for guide, name in (
         ("healthkit", "healthkit-source-type"), ("healthkit", "healthkit-heart-rate-motion-context"),
@@ -474,24 +474,49 @@ def producer_catalogs(evidence, provenance):
     return catalog, claims, healthkit_catalog, providers_catalog
 
 
+def grouped_panel_codes(provider, measurement_id, component_ids):
+    [group] = [row for row in provider["groupedMappings"]
+               if row["status"] == "supported" and row.get("measurementIds") == [measurement_id]]
+    matching = [(row, element) for row in provider["sourceTypes"] for element in row.get("elements", [])
+                if measurement_id in element.get("measurementIds", []) and element["status"] == "supported"]
+    expected_pairs = {("getmeas:9", "diastolic"), ("getmeas:10", "systolic")}
+    if (measurement_id != "blood-pressure" or set(component_ids) != {component for _, component in expected_pairs}
+            or len(matching) != len(component_ids) or len(group["members"]) != len(component_ids)
+            or len(set(group["members"])) != len(component_ids)
+            or set(group["members"]) != {row["token"] for row, _ in matching}
+            or {(row["token"], element.get("component")) for row, element in matching} != expected_pairs
+            or any(row["status"] != "supported" or element["measurementIds"] != [measurement_id]
+                   or element.get("groupedMapping") != group["token"] for row, element in matching)
+            or group["outputRole"] != "blood-pressure-panel" or group["outputDiscriminator"] != "single"):
+        raise ValueError("Withings grouped panel source lineage disagrees with the component catalog")
+    return ["withings/" + group["token"]], sorted("withings/" + token for token in group["members"])
+
+
 def adapter_codes(index, measurement_id, healthkit_catalog, providers_catalog,
-                  healthkit_source, healthkit_binding, withings_source, withings_binding, *, withings_expected=True):
+                  healthkit_source, healthkit_binding, withings_source, withings_binding, *,
+                  withings_expected=True, grouped_components=()):
     healthkit_codes = sorted(row["sourceTypeIdentifier"] for row in healthkit_catalog["rows"]
                             if row["status"] == "supported" and measurement_id in row.get("measurementIDs", []))
     [provider] = [row for row in providers_catalog["providers"] if row["id"] == "withings"]
     if provider["observationProfile"] != WITHINGS:
         raise ValueError("unexpected Withings adapter profile")
-    withings_codes = sorted("withings/" + row["token"] for row in provider.get("sourceTypes", []) + provider.get("groupedMappings", [])
-                           if row["status"] == "supported" and any(
-                               measurement_id in item.get("measurementIds", []) and item["status"] == "supported"
-                               for item in row.get("elements", [])))
+    member_codes = []
+    if grouped_components:
+        withings_codes, member_codes = grouped_panel_codes(provider, measurement_id, grouped_components)
+        if not set(member_codes) <= set(complete_binding_codes(index, withings_source, withings_binding)):
+            raise ValueError("grouped panel member codes disagree with required source binding")
+    else:
+        withings_codes = sorted("withings/" + row["token"] for row in provider.get("sourceTypes", []) + provider.get("groupedMappings", [])
+                               if row["status"] == "supported" and any(
+                                   measurement_id in item.get("measurementIds", []) and item["status"] == "supported"
+                                   for item in row.get("elements", [])))
     if not healthkit_codes or bool(withings_codes) != withings_expected:
         raise ValueError(f"source catalog adapter support disagrees for {measurement_id}")
     for source, codes, binding in ((healthkit_source, healthkit_codes, healthkit_binding),
                                    (withings_source, withings_codes, withings_binding)):
         if codes and (len(codes) != len(set(codes)) or not set(codes) <= set(complete_binding_codes(index, source, binding))):
             raise ValueError(f"source catalog codes disagree with required binding: {binding}")
-    return healthkit_codes, withings_codes
+    return healthkit_codes, withings_codes, member_codes
 
 
 def heart_rate_facts(index, roots, catalogs):
@@ -544,7 +569,7 @@ def heart_rate_facts(index, roots, catalogs):
         raise ValueError("heart-rate measurement catalog and snapshots disagree")
     hk_extension = profile_extension(index, healthkit_key[0], h["Observation.extension:healthKitSourceType"])
     withings_extension = profile_extension(index, withings_key[0], w["Observation.extension:providerSourceType"])
-    healthkit_codes, withings_codes = adapter_codes(
+    healthkit_codes, withings_codes, _ = adapter_codes(
         index, "heart-rate", healthkit_catalog, providers_catalog, healthkit_key[0],
         hk_extension["valueSet"], withings_key[0], withings_extension["valueSet"])
     motion_binding = h["Observation.component:heartRateMotionContext.value[x]"]["binding"]["valueSet"]
@@ -647,17 +672,87 @@ def scalar_domain(measurement, elements):
     return low, high, integral, rules
 
 
-def scalar_facts(index, roots, measurement, catalogs, adapters):
+def blood_pressure_components(index, source, measurement, m, r):
+    mobile_slicing = m["Observation.component"]["slicing"]
+    imposed_slicing = r["Observation.component"]["slicing"]
+    if (mobile_slicing != {"discriminator": [{"type": "pattern", "path": "code"}], "rules": "open"}
+            or imposed_slicing != {"discriminator": [{"type": "value", "path": "code.coding.code"},
+                                                     {"type": "value", "path": "code.coding.system"}],
+                                   "ordered": False, "rules": "open"}):
+        raise ValueError("unsupported blood-pressure component slicing")
+    ids = {"systolic": "SystolicBP", "diastolic": "DiastolicBP"}
+    if ({c["id"] for c in measurement["components"]} != set(ids) or len(measurement["components"]) != len(ids)
+            or {row["sliceName"] for row in m.values() if row["id"].startswith("Observation.component:")
+                and "sliceName" in row and "." not in row["id"].split(":", 1)[1]} != set(ids)
+            or {row["sliceName"] for row in r.values() if row["id"].startswith("Observation.component:")
+                and "sliceName" in row and "." not in row["id"].split(":", 1)[1]} != set(ids.values())):
+        raise ValueError("blood-pressure named component inventory disagrees")
+    result = []
+    for component in measurement["components"]:
+        name = component["id"]
+        mobile = "Observation.component:" + name
+        imposed = "Observation.component:" + ids[name]
+        [code_slice] = [row for row in r.values() if row["id"].startswith(imposed + ".code.coding:") and "sliceName" in row]
+        component_code = scalar_pattern(m[mobile + ".code"])
+        if (component_code != {k: component[k] for k in ("system", "code")}
+                or component_code != {"system": r[code_slice["id"] + ".system"]["fixedUri"],
+                                      "code": r[code_slice["id"] + ".code"]["fixedCode"]}
+                or r[imposed + ".code.coding"]["slicing"] != {
+                    "discriminator": [{"type": "value", "path": "code"}, {"type": "value", "path": "system"}],
+                    "ordered": False, "rules": "open"}):
+            raise ValueError("blood-pressure named coding slice disagrees")
+        mq, rq = mobile + ".value[x]", imposed + ".value[x]"
+        if [t["code"] for t in m[mq]["type"]] != ["Quantity"] or [t["code"] for t in r[rq]["type"]] != ["Quantity"]:
+            raise ValueError("blood-pressure named component is no longer a Quantity")
+        quantity = component["quantity"]
+        system, unit_code = m[mq + ".system"]["fixedUri"], m[mq + ".code"]["fixedCode"]
+        if ((system, unit_code) != (quantity["system"], quantity["code"])
+                or (system, unit_code) != (r[rq + ".system"]["fixedUri"], r[rq + ".code"]["fixedCode"])
+                or quantity.get("valueDomain") or any(
+                    field in dictionary[q + ".value"] for field in ("minValueDecimal", "maxValueDecimal")
+                    for dictionary, q in ((m, mq), (r, rq)))):
+            raise ValueError("blood-pressure named quantity disagrees with the contract")
+        binding = r[rq]["binding"]
+        canonical = binding["valueSet"]
+        if binding["strength"] != "required" or canonical != "http://hl7.org/fhir/ValueSet/ucum-vitals-common|4.0.1":
+            raise ValueError("blood-pressure named quantity binding changed")
+        [value_set] = index.resolve(source, canonical, "ValueSet")
+        compose = index.resources[value_set]["compose"]
+        [include] = compose["include"]
+        if (set(compose) != {"include"} or set(include) != {"system", "concept"} or include["system"] != system
+                or unit_code not in {concept["code"] for concept in include["concept"]}):
+            raise ValueError("fixed blood-pressure UCUM code outside imposed binding")
+        if not any(c["key"] == "vs-3" and c["expression"] == "value.exists() or dataAbsentReason.exists()" and c["severity"] == "error"
+                   for c in r[imposed].get("constraint", [])):
+            raise ValueError("blood-pressure named result invariant changed")
+        def quantity_card(field):
+            return combined_card(m[mq + "." + field], r[rq + "." + field])
+        result.append({
+            "id": name, "code": component_code, "cardinality": combined_card(m[mobile], r[imposed]),
+            "codeSlice": card(code_slice), "value": combined_card(m[mq], r[rq]),
+            "quantityValue": quantity_card("value"), "quantityComparator": quantity_card("comparator"),
+            "quantityUnit": quantity_card("unit"), "quantitySystemCardinality": quantity_card("system"),
+            "quantityCodeCardinality": quantity_card("code"), "quantitySystem": system, "quantityCode": unit_code,
+            "quantityCodeValueSet": canonical, "dataAbsentReason": combined_card(m[mobile + ".dataAbsentReason"], r[imposed + ".dataAbsentReason"]),
+        })
+    if not any(c["key"] == "vs-3" and c["expression"] == "value.exists() or dataAbsentReason.exists()" and c["severity"] == "error"
+               for c in r["Observation.component"].get("constraint", [])):
+        raise ValueError("open blood-pressure component result invariant changed")
+    return result
+
+
+def scalar_facts(index, roots, measurement, catalogs, adapters, *, panel=False):
     catalog, claims, hk_catalog, providers = catalogs
     name = measurement["id"]
     profile = catalog["canonicalRoot"] + "/" + measurement["profile"]
     key, resource = guide_profile(index, roots, profile)
     m = rows(resource)
-    standard = SCALAR_STANDARDS[name]
-    if (measurement["valueKind"] != "quantity" or measurement["standardProfile"] != standard
+    standard = FHIR + "bp" if panel else SCALAR_STANDARDS[name]
+    if (measurement["valueKind"] != ("components" if panel else "quantity") or measurement["standardProfile"] != standard
             or imposed(resource) != ([standard] if standard else [])
             or resource["baseDefinition"] != GROVE + "mobile/StructureDefinition/grove-mobile-observation"
-            or [t["code"] for t in m["Observation.value[x]"]["type"]] != ["Quantity"]
+            or (not panel and [t["code"] for t in m["Observation.value[x]"]["type"]] != ["Quantity"])
+            or (panel and (name != "blood-pressure" or measurement["quantity"] is not None or card(m["Observation.value[x]"]) != [0, 0]))
             or measurement.get("requiredCodings")
             or any("sliceName" in row and row["id"].startswith(("Observation.code.coding:", "Observation.category:"))
                    for row in m.values())):
@@ -665,16 +760,16 @@ def scalar_facts(index, roots, measurement, catalogs, adapters):
     code = scalar_pattern(m["Observation.code"])
     category = scalar_pattern(m["Observation.category"])
     quantity = measurement["quantity"]
-    system = m["Observation.value[x].system"]["fixedUri"]
-    unit_code = m["Observation.value[x].code"]["fixedCode"]
+    system = m["Observation.value[x].system"]["fixedUri"] if not panel else None
+    unit_code = m["Observation.value[x].code"]["fixedCode"] if not panel else None
     effective = [t["code"] for t in m["Observation.effective[x]"]["type"]]
     expected_effective = {"dateTime": ["dateTime"], "Period": ["Period"], "dateTime-or-Period": ["dateTime", "Period"]}
     if (code != {k: measurement["code"][k] for k in ("system", "code")}
             or category != ({k: measurement["category"][k] for k in ("system", "code")} if "category" in measurement else None)
-            or (system, unit_code) != (quantity["system"], quantity["code"])
+            or (not panel and (system, unit_code) != (quantity["system"], quantity["code"]))
             or effective != expected_effective.get(measurement["effective"])):
         raise ValueError(f"measurement catalog disagrees with snapshot: {name}")
-    low, high, integral, rules = scalar_domain(measurement, m)
+    low, high, integral, rules = (None, None, False, {}) if panel else scalar_domain(measurement, m)
     if name == "step-count":
         rules.update({"grove-step-count-period-1": "effective.ofType(Period).end > effective.ofType(Period).start",
                       "grove-step-count-result-1": "value.exists() or dataAbsentReason.exists()"})
@@ -686,6 +781,7 @@ def scalar_facts(index, roots, measurement, catalogs, adapters):
     r = {}
     category_slice = code_slice = unit_binding = None
     inherited = []
+    components = []
     if standard:
         standard_key = index.one(key[0], standard)
         imposed_resource = index.resources[standard_key]
@@ -701,25 +797,32 @@ def scalar_facts(index, roots, measurement, catalogs, adapters):
             if mobile_coding != {"system": r[prefix + ".system"]["fixedUri"], "code": r[prefix + ".code"]["fixedCode"]}:
                 raise ValueError(f"imposed coding disagrees: {standard}")
         constraint_keys.update(c["key"] for e in r.values() for c in e.get("constraint", []) if c["key"].startswith("vs-"))
-        q = "Observation.value[x]:valueQuantity."
-        if ([t["code"] for t in r["Observation.value[x]"]["type"]] != ["Quantity"]
-                or not set(effective) <= {t["code"] for t in r["Observation.effective[x]"]["type"]}
-                or system != r[q + "system"]["fixedUri"]):
-            raise ValueError(f"imposed effective or Quantity type disagrees: {standard}")
-        r4_code = r[q + "code"]
-        if "fixedCode" in r4_code:
-            if unit_code != r4_code["fixedCode"]:
-                raise ValueError("imposed fixed UCUM code disagrees")
+        if not set(effective) <= {t["code"] for t in r["Observation.effective[x]"]["type"]}:
+            raise ValueError(f"imposed effective choice disagrees: {standard}")
+        if panel:
+            if card(r["Observation.value[x]:valueQuantity"]) != [0, 0]:
+                raise ValueError("imposed blood-pressure root Quantity is no longer forbidden")
+            components = blood_pressure_components(index, standard_key[0], measurement, m, r)
         else:
-            binding = r4_code["binding"]
-            unit_binding = binding["valueSet"]
-            [vs] = index.resolve(standard_key[0], unit_binding, "ValueSet")
-            compose = index.resources[vs]["compose"]
-            [include] = compose["include"]
-            if (binding["strength"] != "required" or set(compose) != {"include"}
-                    or set(include) != {"system", "concept"} or include["system"] != system
-                    or unit_code not in {c["code"] for c in include["concept"]}):
-                raise ValueError("fixed Mobile UCUM code outside imposed binding")
+            q = "Observation.value[x]:valueQuantity."
+            if ([t["code"] for t in r["Observation.value[x]"]["type"]] != ["Quantity"]
+                    or not set(effective) <= {t["code"] for t in r["Observation.effective[x]"]["type"]}
+                    or system != r[q + "system"]["fixedUri"]):
+                raise ValueError(f"imposed effective or Quantity type disagrees: {standard}")
+            r4_code = r[q + "code"]
+            if "fixedCode" in r4_code:
+                if unit_code != r4_code["fixedCode"]:
+                    raise ValueError("imposed fixed UCUM code disagrees")
+            else:
+                binding = r4_code["binding"]
+                unit_binding = binding["valueSet"]
+                [vs] = index.resolve(standard_key[0], unit_binding, "ValueSet")
+                compose = index.resources[vs]["compose"]
+                [include] = compose["include"]
+                if (binding["strength"] != "required" or set(compose) != {"include"}
+                        or set(include) != {"system", "concept"} or include["system"] != system
+                        or unit_code not in {c["code"] for c in include["concept"]}):
+                    raise ValueError("fixed Mobile UCUM code outside imposed binding")
 
     def effective_card(path):
         element = "Observation." + path
@@ -728,15 +831,16 @@ def scalar_facts(index, roots, measurement, catalogs, adapters):
 
     hk_key, _ = guide_profile(index, roots, HEALTHKIT)
     w_key, _ = guide_profile(index, roots, WITHINGS)
-    withings_expected = name in SCALAR_WITHINGS
+    withings_expected = panel or name in SCALAR_WITHINGS
     if (measurement["coverage"].get("healthkit") != "supported"
             or measurement["coverage"].get("withings") != ("supported" if withings_expected else "unmodeled")
             or HEALTHKIT not in claims["adapterProfiles"]
             or (withings_expected and WITHINGS not in claims["adapterProfiles"])):
         raise ValueError(f"unsupported adapter mapping: {name}")
-    hk_codes, w_codes = adapter_codes(index, name, hk_catalog, providers, hk_key[0],
+    hk_codes, w_codes, member_codes = adapter_codes(index, name, hk_catalog, providers, hk_key[0],
                                        adapters["healthKitSourceType"]["valueSet"], w_key[0],
-                                       adapters["withingsSourceType"]["valueSet"], withings_expected=withings_expected)
+                                       adapters["withingsSourceType"]["valueSet"], withings_expected=withings_expected,
+                                       grouped_components=[c["id"] for c in components])
     if any(row["profiles"] != [profile] or row.get("measurementIDs") != [name]
            for row in hk_catalog["rows"] if row["sourceTypeIdentifier"] in hk_codes):
         raise ValueError(f"ambiguous HealthKit adapter mapping: {name}")
@@ -747,8 +851,8 @@ def scalar_facts(index, roots, measurement, catalogs, adapters):
         if (index.resources[value_set]["compose"] != {"include": [{"system": code["system"]}]}
                 or code["code"] not in complete_binding_codes(index, key[0], code_binding["valueSet"])):
             raise ValueError(f"primary coding is outside the required measurement binding: {name}")
-    mobile_unit = m["Observation.value[x].unit"]
-    if mobile_unit.get("mustSupport", False) != quantity.get("unitMustSupport", False):
+    mobile_unit = None if panel else m["Observation.value[x].unit"]
+    if mobile_unit is not None and mobile_unit.get("mustSupport", False) != quantity.get("unitMustSupport", False):
         raise ValueError(f"quantity unit support disagrees: {name}")
     return {
         "measurementID": name, "mobileProfile": profile, "imposedProfiles": imposed(resource),
@@ -759,9 +863,11 @@ def scalar_facts(index, roots, measurement, catalogs, adapters):
         "effective": effective_card("effective[x]"), "effectiveTypes": effective,
         "periodStart": card(m[period + "start"]) if "Period" in effective else None,
         "periodEnd": card(m[period + "end"]) if "Period" in effective else None,
-        "value": effective_card("value[x]"), "quantityValue": effective_card("value[x].value"),
-        "quantityComparator": effective_card("value[x].comparator"), "quantityUnit": effective_card("value[x].unit"),
-        "quantityUnitMustSupport": mobile_unit.get("mustSupport", False) or (bool(r) and r[q + "unit"].get("mustSupport", False)),
+        "value": effective_card("value[x]"), "quantityValue": None if panel else effective_card("value[x].value"),
+        "quantityComparator": None if panel else effective_card("value[x].comparator"),
+        "quantityUnit": None if panel else effective_card("value[x].unit"),
+        "quantityUnitMustSupport": None if panel else (mobile_unit.get("mustSupport", False) or
+                                                        (bool(r) and r[q + "unit"].get("mustSupport", False))),
         "quantitySystem": system, "quantityCode": unit_code, "quantityCodeValueSet": unit_binding,
         "minimumValue": low, "maximumValue": high, "integerOnly": integral,
         "dataAbsentReason": effective_card("dataAbsentReason"),
@@ -771,7 +877,15 @@ def scalar_facts(index, roots, measurement, catalogs, adapters):
         "withingsProvider": adapters["withingsProvider"] if withings_expected else None,
         "withingsSourceType": adapters["withingsSourceType"] if withings_expected else None,
         "withingsSourceCodes": w_codes,
+        "withingsPanelMemberCodes": member_codes,
+        "componentCardinality": effective_card("component") if panel else None,
+        "componentSlices": components,
     }
+
+
+def blood_pressure_facts(index, roots, catalogs, adapters):
+    [measurement] = [row for row in catalogs[0]["measurements"] if row["id"] == "blood-pressure"]
+    return scalar_facts(index, roots, measurement, catalogs, adapters, panel=True)
 
 
 def scalar_profiles(index, roots, catalogs, adapters):
@@ -892,7 +1006,7 @@ def device_swift(devices, quote, array, render):
     return lines + ["    ]"]
 
 
-def swift(facts, coverage_sha256, scalars, displays, devices):
+def swift(facts, coverage_sha256, scalars, displays, panel, devices):
     def quote(value):
         return json.dumps(value, ensure_ascii=False)
     def array(values):
@@ -994,20 +1108,29 @@ def swift(facts, coverage_sha256, scalars, displays, devices):
         expression = str(value).lower() if isinstance(value, bool) else render(key, value)
         comma = "," if key != list(facts)[-1] else ""
         lines.append(f"        {key}: {expression}{comma}")
-    lines.extend(["    )", "", "    package struct ScalarProfileFacts: Hashable, Sendable {"])
+    lines.extend(["    )", "", "    package struct PanelComponentFacts: Hashable, Sendable {"])
+    for key, value in panel["componentSlices"][0].items():
+        kind = "CodingFact" if isinstance(value, dict) else ("Cardinality" if isinstance(value, list) else "String")
+        lines.append(f"        package let {key}: {kind}")
+    lines.extend(["    }", "", "    package struct ObservationProfileFacts: Hashable, Sendable {"])
     optional_types = {
         "category": "CodingFact", "categorySlice": "Cardinality", "codeSlice": "Cardinality",
         "periodStart": "Cardinality", "periodEnd": "Cardinality", "quantityCodeValueSet": "String",
         "minimumValue": "Int", "maximumValue": "Int", "codeValueSet": "String",
         "withingsProvider": "ExtensionFact", "withingsSourceType": "ExtensionFact",
+        "quantityValue": "Cardinality", "quantityComparator": "Cardinality", "quantityUnit": "Cardinality",
+        "quantityUnitMustSupport": "Bool", "quantitySystem": "String", "quantityCode": "String",
+        "componentCardinality": "Cardinality",
     }
-    string_arrays = {"constraintKeys", "healthKitSourceCodes", "withingsSourceCodes", "imposedProfiles", "inheritedProfiles"}
+    string_arrays = {"constraintKeys", "healthKitSourceCodes", "withingsSourceCodes", "withingsPanelMemberCodes", "imposedProfiles", "inheritedProfiles"}
     adapter_extensions = {"healthKitSourceType", "withingsSourceType", "withingsProvider"}
     for key, value in scalars[0].items():
         if key in optional_types:
             kind = optional_types[key] + "?"
         elif key in adapter_extensions:
             kind = "ExtensionFact"
+        elif key == "componentSlices":
+            kind = "[PanelComponentFacts]"
         elif key in string_arrays:
             kind = "[String]"
         elif key == "effectiveTypes":
@@ -1020,10 +1143,10 @@ def swift(facts, coverage_sha256, scalars, displays, devices):
             kind = "Bool" if isinstance(value, bool) else "String"
         lines.append(f"        package let {key}: {kind}")
     lines.extend(["    }", "", "    /// Selected facts for ordinary Mobile scalar observations with supported adapter dispatch.",
-                  "    package static let scalarProfiles: [String: ScalarProfileFacts] = ["])
-    for scalar in scalars:
-        lines.append("        " + quote(scalar["mobileProfile"]) + ": .init(")
-        for key, value in scalar.items():
+                  "    package static let scalarProfiles: [String: ObservationProfileFacts] = ["])
+
+    def append_profile_fields(profile, indent):
+        for key, value in profile.items():
             if value is None:
                 expression = "nil"
             elif isinstance(value, bool):
@@ -1032,12 +1155,28 @@ def swift(facts, coverage_sha256, scalars, displays, devices):
                 expression = "heartRate." + key
             elif key in string_arrays:
                 expression = array(value)
+            elif key == "componentSlices":
+                if not value:
+                    expression = "[]"
+                else:
+                    components = []
+                    for component in value:
+                        members = ",\n".join(indent + "        " + field + ": " + render(field, member)
+                                                for field, member in component.items())
+                        components.append(indent + "    .init(\n" + members + "\n" + indent + "    )")
+                    expression = "[\n" + ",\n".join(components) + "\n" + indent + "]"
             else:
                 expression = render(key, value)
-            comma = "" if key == list(scalar)[-1] else ","
-            lines.append(f"            {key}: {expression}{comma}")
+            comma = "" if key == list(profile)[-1] else ","
+            lines.append(f"{indent}{key}: {expression}{comma}")
+
+    for scalar in scalars:
+        lines.append("        " + quote(scalar["mobileProfile"]) + ": .init(")
+        append_profile_fields(scalar, "            ")
         lines.append("        ),")
-    lines.extend(["    ]", "", f"    package static let recordingMethodSystem = {quote(RECORDING_METHOD_SYSTEM)}",
+    lines.extend(["    ]", "", "    package static let bloodPressure = ObservationProfileFacts("])
+    append_profile_fields(panel, "        ")
+    lines.extend(["    )", "", f"    package static let recordingMethodSystem = {quote(RECORDING_METHOD_SYSTEM)}",
                   "    private static let recordingMethodDisplays: [[UInt8]: String] = ["])
     for code, display in displays.items():
         lines.append(f"        Array({quote(code)}.utf8): {quote(display)},")
@@ -1053,7 +1192,9 @@ def generate(evidence, assets):
     catalogs = producer_catalogs(evidence, provenance)
     facts = heart_rate_facts(index, roots, catalogs)
     scalars = scalar_profiles(index, roots, catalogs, facts)
+    panel = blood_pressure_facts(index, roots, catalogs, facts)
     coverage = inventory(index, roots, packages, closure, facts)
     coverage_json = canonical_json(coverage) + "\n"
     displays = recording_method_displays(index, roots)
-    return swift(facts, digest(coverage_json.encode()), scalars, displays, device_facts(index, roots)), coverage_json
+    devices = device_facts(index, roots)
+    return swift(facts, digest(coverage_json.encode()), scalars, displays, panel, devices), coverage_json
