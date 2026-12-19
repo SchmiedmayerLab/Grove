@@ -60,7 +60,9 @@ class TestAppUITests: XCTestCase {
         XCTAssert(discoverRevision2Button.wait(for: \.isHittable, toEqual: true, timeout: 5))
         discoverRevision2Button.tap()
         XCTAssert(app.staticTexts["Study Revision, 1"].waitForExistence(timeout: 5))
-        XCTAssert(app.staticTexts["Social Support"].waitForExistence(timeout: 1))
+        app.swipeUp()
+        XCTAssert(app.staticTexts["Social Support"].waitForExistence(timeout: 5))
+        app.swipeDown()
 
         // Adopt revision 2: removes the questionnaire; completed informational work stays completed.
         let adoptRevision2Button = app.buttons["Adopt study revision 2"]
