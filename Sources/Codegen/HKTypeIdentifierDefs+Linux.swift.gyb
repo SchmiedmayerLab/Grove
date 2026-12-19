@@ -60,7 +60,11 @@ extension SampleTypeIdentifierDefinition {
             parentStruct: "${typename}",
             IdentifierConstDef(
                 identifierName: "${type.identifier}",
+                % if is_availability_restricted(type.availability, Availability(iOS='18', macOS='15', watchOS='11', visionOS='2')):
+                rawValue: "${typename}${type.identifier[0].upper()}${type.identifier[1:]}",
+                % else:
                 rawValue: ${typename}.${type.identifier}.rawValue,
+                % end
                 docComment: "${type.doc}"
             )
         ),

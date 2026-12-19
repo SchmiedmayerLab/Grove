@@ -1159,7 +1159,7 @@ extension SampleTypeIdentifierDefinition {
             parentStruct: "HKCategoryTypeIdentifier",
             IdentifierConstDef(
                 identifierName: "hypertensionEvent",
-                rawValue: HKCategoryTypeIdentifier.hypertensionEvent.rawValue,
+                rawValue: "HKCategoryTypeIdentifierHypertensionEvent",
                 docComment: "A category sample type for hypertension events."
             )
         ),
