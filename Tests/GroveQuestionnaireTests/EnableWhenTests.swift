@@ -1115,8 +1115,11 @@ struct EnableWhenTests {
             ("after-ten-in-karachi", "2024-03-05T10:00:00+05:00", .greaterThan, true),
             ("before-eleven-in-karachi", "2024-03-05T11:00:00+05:00", .lessThan, true),
             ("at-the-instant-in-utc", "2024-03-05T05:30:00Z", .equal, true),
-            ("before-a-fraction-later", "2024-03-05T05:30:00.5Z", .lessThan, true),
-            ("not-a-fraction-later", "2024-03-05T05:30:00.5Z", .equal, false)
+            ("before-a-second-later", "2024-03-05T05:30:01.5Z", .lessThan, true),
+            // The answer names the whole second, so a time within that second has no order relative to it.
+            ("not-before-a-fraction-later", "2024-03-05T05:30:00.5Z", .lessThan, false),
+            ("not-a-fraction-later", "2024-03-05T05:30:00.5Z", .equal, false),
+            ("not-other-than-a-fraction-later", "2024-03-05T05:30:00.5Z", .notEqual, false)
         ]
         var items = try cases.map { entry in
             var target = item(entry.id, .boolean, when: [condition("seen", entry.operation, try dateTime(entry.condition))])

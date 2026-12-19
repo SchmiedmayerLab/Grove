@@ -28,20 +28,15 @@ package struct RecordedQuantityUnit: Hashable, Sendable {
         self.text = text ?? code
     }
 
-    /// FHIR compares strings by their characters as written, without Unicode normalization.
-    private static func isSameText(_ left: String?, _ right: String?) -> Bool {
-        left.map { Array($0.utf8) } == right.map { Array($0.utf8) }
-    }
-
     /// Whether equal values in this unit and in `other` are equal quantities, as the Questionnaire Exchange guide decides.
     ///
     /// Units are not converted. Coded units are the same when code and system are, whatever their text. Units without
     /// a code are the same when their text is, also when both have none. A coded unit is never the same as an uncoded one.
     package func isSame(as other: Self) -> Bool {
         if isCoded, other.isCoded {
-            return system == other.system && Self.isSameText(code, other.code)
+            return system == other.system && FHIRComparison.isSameText(code, other.code)
         }
-        return system == nil && other.system == nil && Self.isSameText(text, other.text)
+        return system == nil && other.system == nil && FHIRComparison.isSameText(text, other.text)
     }
 
     /// Whether a quantity in this unit is less than, equal to or greater than one in `other`. Only quantities in the

@@ -408,6 +408,58 @@ struct PairEnableWhenTests {
         )
     ]
 
+    /// Times compare at the precision they state, as the Questionnaire Exchange guide decides it: a fraction of a second
+    /// that one of them leaves out, trailing zeros included, leaves the order within that second open.
+    @Test(arguments: [
+        ("valueTime", "12:00:00", "<", "12:00:00.001", nil),
+        ("valueTime", "12:00:00", "=", "12:00:00.0", nil),
+        ("valueTime", "12:00:00.1", "=", "12:00:00.10", nil),
+        ("valueTime", "12:00:00.000", "<", "12:00:00.001", true),
+        ("valueTime", "12:00:00.25", "=", "12:00:00.25", true),
+        ("valueTime", "12:00:00.9", "<", "12:00:01", true),
+        ("valueDateTime", "2026-08-29T16:00:00Z", "!=", "2026-08-29T16:00:00.000Z", nil),
+        ("valueDateTime", "2026-08-29T18:00:00.5+02:00", "=", "2026-08-29T16:00:00.5Z", true)
+    ] as [(String, String, String, String, Bool?)]) // swiftlint:disable:this discouraged_optional_boolean
+    func timesCompareAtTheirPrecision(
+        type: String,
+        answer: String,
+        operation: String,
+        condition: String,
+        holds: Bool? // swiftlint:disable:this discouraged_optional_boolean
+    ) throws {
+        let answer = try #require(PairCondition(key: type, value: answer))
+        let expected = try #require(PairCondition(key: type.replacingOccurrences(of: "value", with: "answer"), value: condition))
+        #expect(PairCondition.test(operation, expected: expected, answers: [answer]) == holds)
+    }
+
+    /// A date question's form compares the same way, from the components the export writes.
+    @Test(arguments: [
+        (500_000_000, QuestionnaireItemOperator.equal, true), (500_000_000, .lessThan, false),
+        (250_000_000, .lessThan, true), (nil, .lessThan, false), (nil, .notEqual, false)
+    ] as [(Int?, QuestionnaireItemOperator, Bool)])
+    func theFormComparesTimesAtTheirPrecision(nanosecond: Int?, operation: QuestionnaireItemOperator, holds: Bool) throws {
+        let comparison: GroveQuestionnaire.Questionnaire.Condition.ComparisonOperator = switch operation {
+        case .equal: .equal
+        case .notEqual: .notEqual
+        default: .lessThan
+        }
+        let halfPastSeven = DateComponents(hour: 7, minute: 30, second: 0, nanosecond: 500_000_000)
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "wake", title: "", kind: .dateTime(.init(style: .timeOnly))),
+                    .init(id: "note", title: "", kind: .boolean, enabledCondition: .responseValueComparison(
+                        taskId: "wake", operator: comparison, value: .date(halfPastSeven)
+                    ))
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["wake"] = .init(value: .date(DateComponents(hour: 7, minute: 30, second: 0, nanosecond: nanosecond)))
+        #expect(responses.shouldEnable(task: try #require(questionnaire.task(withId: "note"))) == holds)
+    }
+
     struct UnitCase: Sendable, CustomTestStringConvertible {
         let answer: [String: String]
         let operation: String

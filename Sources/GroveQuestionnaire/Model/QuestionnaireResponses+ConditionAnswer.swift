@@ -155,9 +155,12 @@ enum ConditionAnswer {
     ) -> ComparisonResult? {
         switch style {
         case .timeOnly:
-            let answer = [answer.hour ?? 0, answer.minute ?? 0, answer.second ?? 0, answer.nanosecond ?? 0]
-            let value = [value.hour ?? 0, value.minute ?? 0, value.second ?? 0, value.nanosecond ?? 0]
-            return answer == value ? .orderedSame : answer.lexicographicallyPrecedes(value) ? .orderedAscending : .orderedDescending
+            let answerTime = [answer.hour ?? 0, answer.minute ?? 0, answer.second ?? 0]
+            let valueTime = [value.hour ?? 0, value.minute ?? 0, value.second ?? 0]
+            guard answerTime == valueTime else {
+                return answerTime.lexicographicallyPrecedes(valueTime) ? .orderedAscending : .orderedDescending
+            }
+            return FHIRComparison.order(ofFraction: answer.fractionDigits, value.fractionDigits)
         case .dateOnly:
             // Dates compare as far as both state them; when they agree that far and one is more precise,
             // the order is unknown, as in FHIR (`2024-03-05` neither equals nor follows `2024`).
@@ -178,10 +181,12 @@ enum ConditionAnswer {
             // A component without a time zone is in the current one, as the exported answer is; a condition
             // imported from FHIR keeps the offset it was given in.
             let calendar = Calendar.dateAnswers(in: .current)
-            guard let answer = calendar.date(from: answer), let value = calendar.date(from: value) else {
+            guard let answerSecond = calendar.date(from: answer.wholeSecond), let valueSecond = calendar.date(from: value.wholeSecond) else {
                 return nil
             }
-            return compare(answer, value)
+            return answerSecond == valueSecond
+                ? FHIRComparison.order(ofFraction: answer.fractionDigits, value.fractionDigits)
+                : compare(answerSecond, valueSecond)
         }
     }
 
@@ -258,5 +263,25 @@ extension [ConditionAnswer] {
         case .greaterThanOrEqual:
             return ordered([.orderedDescending, .orderedSame])
         }
+    }
+}
+
+
+extension DateComponents {
+    /// The digits after the decimal point of the second, as the export writes them: none for a whole second.
+    fileprivate var fractionDigits: String {
+        guard let nanosecond, nanosecond > 0 else {
+            return ""
+        }
+        let digits = String(nanosecond)
+        let padded = String(repeating: "0", count: max(0, 9 - digits.count)) + digits
+        return String(padded.reversed().drop { $0 == "0" }.reversed())
+    }
+
+    /// The components without the fraction of their second.
+    fileprivate var wholeSecond: Self {
+        var components = self
+        components.nanosecond = nil
+        return components
     }
 }
