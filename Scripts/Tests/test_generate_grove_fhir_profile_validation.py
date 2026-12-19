@@ -4,6 +4,7 @@
 #
 # SPDX-License-Identifier: MIT
 
+from copy import deepcopy
 import json
 import os
 import subprocess
@@ -11,6 +12,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 import generate_grove_fhir_profile_validation as generator
@@ -214,6 +216,19 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertEqual(generator.complete_binding_codes(index, CORE, value_set["url"]),
                          ["amended", "corrected", "final"])
 
+    def test_scalar_domain_refuses_unknown_bounds_and_coding_shapes(self):
+        measurement = {"id": "step-count", "quantity": {"valueDomain": {
+            "integerOnly": True, "minimum": {"value": 0, "inclusive": True}}}}
+        elements = {"Observation.value[x].value": {"type": [{"code": "decimal"}], "minValueDecimal": 0}}
+        low, high, integral, rules = generator.scalar_domain(measurement, elements)
+        self.assertEqual((low, high, integral), (0, None, True))
+        self.assertIn("(value.ofType(Quantity).value mod 1) = 0", rules["grove-mobile-step-count-value-domain-1"])
+        measurement["quantity"]["valueDomain"]["minimum"]["inclusive"] = False
+        with self.assertRaisesRegex(ValueError, "domain disagrees"):
+            generator.scalar_domain(measurement, elements)
+        with self.assertRaisesRegex(ValueError, "coding pattern"):
+            generator.scalar_pattern({"id": "Observation.category", "fixedCodeableConcept": {"text": "activity"}})
+
     @unittest.skipUnless(os.getenv("GROVE_PROFILE_GUIDE_EVIDENCE") and os.getenv("GROVE_PROFILE_VALIDATOR_ASSETS"),
                          "exact offline package evidence is not configured")
     def test_pinned_package_generation_matches_checked_in_swift(self):
@@ -227,6 +242,7 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertEqual(sum(package["inClosure"] for package in report["packages"].values()), 23)
         self.assertTrue(all(row["snapshotPresent"] for row in report["snapshots"]))
         self.assertFalse(report["nativeAdmissionQualified"])
+        self.assertEqual(generator.digest(coverage.encode()), "40fdbf72d92c76abdd7071b186897ec333d8a64490036dbf2966eb6387dfee2f")
         facts = report["heartRateFacts"]
         self.assertEqual(facts["imposedProfiles"], [generator.HEART_RATE])
         self.assertEqual(facts["inheritedProfiles"], [generator.VITAL_SIGNS])
@@ -262,6 +278,116 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertEqual(facts["withingsProvider"]["fixedCode"], "withings")
         self.assertFalse(any(ref["resolution"] != "resolved" for ref in report["references"]
                              if ref["relation"] in {"base", "imposed"}))
+
+
+@unittest.skipUnless(os.getenv("GROVE_PROFILE_GUIDE_EVIDENCE") and os.getenv("GROVE_PROFILE_VALIDATOR_ASSETS"),
+                     "exact offline package evidence is not configured")
+class PinnedScalarTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        evidence = Path(os.environ["GROVE_PROFILE_GUIDE_EVIDENCE"])
+        assets = Path(os.environ["GROVE_PROFILE_VALIDATOR_ASSETS"])
+        packages, archives, cls.roots, closure, provenance = generator.load_packages(evidence, assets)
+        cls.index = generator.load_resources(packages, archives, closure, assets)
+        cls.catalogs = generator.producer_catalogs(evidence, provenance)
+        cls.heart = generator.heart_rate_facts(cls.index, cls.roots, cls.catalogs)
+
+    def test_mobile_and_imposed_quantity_shapes_and_source_dispatch(self):
+        facts = generator.scalar_profiles(self.index, self.roots, self.catalogs, self.heart)
+        by_name = {item["measurementID"]: item for item in facts}
+        expected = {
+            "body-weight": ("29463-7", "kg", "BodyMass", "getmeas:1"),
+            "oxygen-saturation": ("2708-6", "%", "OxygenSaturation", "getmeas:54"),
+            "step-count": ("step-count-total", "{steps}", "StepCount", "getactivity:steps"),
+        }
+        self.assertEqual(by_name.keys(), expected.keys())
+        for name, (code, unit, hk, provider) in expected.items():
+            item = by_name[name]
+            with self.subTest(name=name):
+                _, profile = generator.guide_profile(self.index, self.roots, item["mobileProfile"])
+                elements = {e["id"]: e for e in profile["snapshot"]["element"]}
+                self.assertEqual(item["effectiveTypes"], [t["code"] for t in elements["Observation.effective[x]"]["type"]])
+                self.assertEqual(item["code"]["code"], code)
+                self.assertEqual(item["quantityCode"], unit)
+                self.assertEqual(item["quantitySystem"], "http://unitsofmeasure.org")
+                self.assertEqual(item["healthKitSourceCodes"], ["HKQuantityTypeIdentifier" + hk])
+                self.assertEqual(item["withingsSourceCodes"], ["withings/" + provider])
+                self.assertEqual(item["quantityValue"], [1, 1])
+                self.assertEqual(item["quantityComparator"], [0, 0])
+                self.assertEqual(item["value"], [0, 1])
+                self.assertEqual(item["withingsProvider"]["fixedCode"], "withings")
+        weight, oxygen, steps = (by_name[k] for k in expected)
+        for item, imposed in [(weight, "bodyweight"), (oxygen, "oxygensat")]:
+            self.assertEqual(item["imposedProfiles"], [generator.FHIR + imposed])
+            self.assertEqual(item["inheritedProfiles"], [generator.VITAL_SIGNS])
+            self.assertEqual(item["category"]["code"], "vital-signs")
+            self.assertEqual(item["categorySlice"], [1, 1])
+            self.assertEqual(item["codeSlice"], [1, 1])
+            self.assertEqual(item["quantityUnit"], [1, 1])
+            self.assertEqual(item["effectiveTypes"], ["dateTime"])
+            self.assertIsNone(item["periodStart"])
+            self.assertTrue({"vs-1", "vs-2", "vs-3"} <= set(item["constraintKeys"]))
+        self.assertTrue(weight["quantityCodeValueSet"].endswith("/ucum-bodyweight|4.0.1"))
+        self.assertIsNone(weight["minimumValue"])
+        self.assertEqual((oxygen["minimumValue"], oxygen["maximumValue"], oxygen["integerOnly"]), (0, 100, False))
+        self.assertEqual((steps["minimumValue"], steps["maximumValue"], steps["integerOnly"]), (0, None, True))
+        self.assertIsNone(steps["category"])
+        self.assertEqual(steps["categoryCardinality"], [0, None])
+        self.assertIsNone(steps["codeSlice"])
+        self.assertEqual(steps["imposedProfiles"], [])
+        self.assertEqual(steps["quantityUnit"], [0, 1])
+        self.assertTrue(steps["quantityUnitMustSupport"])
+        self.assertEqual(steps["effectiveTypes"], ["Period"])
+        self.assertEqual(steps["periodStart"], steps["periodEnd"])
+        self.assertEqual(steps["periodEnd"], [1, 1])
+        self.assertEqual(set(steps["constraintKeys"]), {
+            "grove-mobile-step-count-value-domain-1", "grove-step-count-result-1", "grove-step-count-period-1"})
+
+        # Shuffling catalogs cannot change the Swift bytes or the original rule inventory digest.
+        shuffled = deepcopy(self.catalogs)
+        shuffled[0]["measurements"].reverse()
+        shuffled[2]["rows"].reverse()
+        other = generator.scalar_profiles(self.index, self.roots, shuffled, self.heart)
+        displays = generator.recording_method_displays(self.index, self.roots)
+        coverage = "40fdbf72d92c76abdd7071b186897ec333d8a64490036dbf2966eb6387dfee2f"
+        checked = Path(__file__).parents[2] / "Sources/GroveFHIRContract/GeneratedProfileValidation.swift"
+        self.assertEqual(generator.swift(self.heart, coverage, other, displays), checked.read_text())
+
+    def test_unknown_choice_constraint_and_adapter_status_fail_generation(self):
+        measurement = next(m for m in self.catalogs[0]["measurements"] if m["id"] == "step-count")
+        canonical = self.catalogs[0]["canonicalRoot"] + "/" + measurement["profile"]
+        key, real = generator.guide_profile(self.index, self.roots, canonical)
+        for field in ("effective", "rule"):
+            changed = deepcopy(real)
+            elements = generator.rows(changed)
+            if field == "effective":
+                elements["Observation.effective[x]"]["type"].append({"code": "Timing"})
+            else:
+                rule = next(c for c in elements["Observation"]["constraint"] if c["key"] == "grove-step-count-period-1")
+                rule["expression"] = "true"
+            with self.subTest(field=field), patch.dict(self.index.resources, {key: changed}), self.assertRaises(ValueError):
+                generator.scalar_facts(self.index, self.roots, measurement, self.catalogs, self.heart)
+        changed = deepcopy(self.catalogs)
+        provider = next(p for p in changed[3]["providers"] if p["id"] == "withings")
+        row = next(r for r in provider["sourceTypes"] if r["token"] == "getactivity:steps")
+        row["elements"][0]["status"] = "deferred"
+        with self.assertRaisesRegex(ValueError, "source catalog"):
+            generator.scalar_facts(self.index, self.roots, measurement, changed, self.heart)
+
+    def test_recording_method_preferred_displays_require_complete_unique_system(self):
+        source = "org.grovealliance.fhir.mobile#0.10.0"
+        [key] = self.index.resolve(source, generator.RECORDING_METHOD_SYSTEM, "CodeSystem")
+        system = self.index.resources[key]
+        expected = {c["code"]: c["display"] for c in system["concept"]}
+        self.assertEqual(generator.recording_method_displays(self.index, self.roots), expected)
+        self.assertIn("manual-entry", expected)
+        for change in [{"content": "fragment"}, {"count": 4}, {"concept": [*system["concept"], system["concept"][0]]},
+                       {"concept": [{"code": "manual-entry", "designation": [{"value": "other"}]}]}]:
+            with patch.dict(self.index.resources, {key: {**system, **change}}), self.assertRaises(ValueError):
+                generator.recording_method_displays(self.index, self.roots)
+        conflicting = dict(self.index.fingerprints[key], alternative="different content")
+        with patch.dict(self.index.fingerprints, {key: conflicting}), self.assertRaises(ValueError):
+            generator.recording_method_displays(self.index, self.roots)
 
 
 if __name__ == "__main__":
