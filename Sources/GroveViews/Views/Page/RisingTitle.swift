@@ -85,22 +85,7 @@ private struct AcceptsRisingTitleModifier: ViewModifier {
             .toolbarTitleDisplayMode(.inline)
             #endif
             #if os(iOS) || os(visionOS)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    if let title, titleIsUnderBar {
-                        VStack(spacing: 0) {
-                            Text(title)
-                                .font(.headline)
-                            if let subtitle {
-                                Text(subtitle)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .transition(.opacity.combined(with: .offset(y: 8)))
-                    }
-                }
-            }
+            .modifier(RisingNavigationBarTitle(title: titleIsUnderBar ? title : nil, subtitle: subtitle))
             #endif
     }
 
@@ -113,6 +98,55 @@ private struct AcceptsRisingTitleModifier: ViewModifier {
         }
     }
 }
+
+
+#if os(iOS) || os(visionOS)
+@available(iOS 18, *)
+private struct RisingNavigationBarTitle: ViewModifier {
+    let title: String?
+    let subtitle: String?
+
+    private var legacyTitle: some ToolbarContent {
+        ToolbarItem(placement: .principal) {
+            if let title {
+                VStack(spacing: 0) {
+                    Text(title)
+                        .font(.headline)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .transition(.opacity.combined(with: .offset(y: 8)))
+            }
+        }
+    }
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if #available(iOS 26, *) {
+            // The background supplies the native title while the header is offscreen.
+            // Keeping the scroll view outside the conditional preserves its position.
+            content.background {
+                if let title {
+                    let source = Color.clear.navigationTitle(title)
+                    if let subtitle {
+                        source.navigationSubtitle(subtitle)
+                    } else {
+                        source
+                    }
+                }
+            }
+        } else {
+            content.toolbar { legacyTitle }
+        }
+        #else
+        content.toolbar { legacyTitle }
+        #endif
+    }
+}
+#endif
 
 
 /// What the navigation bar shows once the page's own title has scrolled under it.
@@ -138,8 +172,7 @@ extension View {
     /// Shows a rising title in the navigation bar once the page has scrolled past it.
     ///
     /// Apply it to the scroll view, list or form of a page that holds a title that ``risesIntoNavigationBar(_:subtitle:)``.
-    /// The bar stays visible and inline so every page of a flow sets its title at the same height, and the principal
-    /// item fades in as the page's own title leaves.
+    /// The bar stays visible and inline as the page’s heading moves into it.
     public func acceptsRisingTitle() -> some View {
         modifier(AcceptsRisingTitleModifier())
     }
