@@ -260,12 +260,30 @@ extension FHIRPathFunctionCall {
             default:
                 return []
             }
+        case "truncate":
+            try requireParams(0...0)
+            return try evaluateTruncate()
         case "round":
             return try evaluateRound()
         case "sum", "min", "max", "avg":
             return try evaluateAggregate()
         default:
             return try evaluateEnvironment()
+        }
+    }
+
+    private func evaluateTruncate() throws -> [FHIRPathValue] {
+        switch try input.singleton {
+        case nil:
+            return []
+        case .integer(let value):
+            return Int32(exactly: value).map { [.integer(Int($0))] } ?? []
+        case .decimal(let value) where value.isFinite:
+            var whole = FHIRPathEvaluator.truncatedTowardZero(value)
+            // Parse the integral decimal directly so the range check never goes through Double.
+            return Int32(NSDecimalString(&whole, nil)).map { [.integer(Int($0))] } ?? []
+        default:
+            throw FHIRPathEvaluationError.typeMismatch("truncate() requires an Integer or finite Decimal")
         }
     }
 
