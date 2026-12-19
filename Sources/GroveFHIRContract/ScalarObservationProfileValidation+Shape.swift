@@ -9,7 +9,7 @@
 import Foundation
 import ModelsR4
 
-extension HeartRateProfileValidation {
+extension ScalarObservationProfileValidation {
     /// ModelsR4 decodes known fields. This separate check of the lossless source prevents an unimplemented optional
     /// field, primitive extension or nested datatype constraint from silently becoming a valid result.
     mutating func validateSimpleShape(_ root: [String: LosslessJSONValue], observation: Observation, adapter: Adapter) {
@@ -30,7 +30,7 @@ extension HeartRateProfileValidation {
         if let meta = root["meta"]?.object { checkMembers(meta, allowed: ["profile"], location: location + ".meta") }
         if let status = root["status"]?.string {
             require(
-                Self.facts.statusCodes.contains(status),
+                Self.heartRateFacts.statusCodes.contains(status),
                 "profile.status-binding",
                 location + ".status",
                 "The status must be in the required R4 value set"
@@ -41,27 +41,39 @@ extension HeartRateProfileValidation {
         for (index, value) in (root["identifier"]?.array ?? []).enumerated() {
             checkIdentifier(value, location: location + ".identifier[\(index)]", requiresRole: true)
         }
-        checkConcept(
-            root["code"],
-            expected: CodingContract(system: Self.measurement.code.system, code: Self.measurement.code.code, display: "Heart rate"),
-            location: location + ".code"
-        )
-        for (index, value) in (root["category"]?.array ?? []).enumerated() {
-            checkConcept(value, expected: Self.measurement.category, location: location + ".category[\(index)]")
-        }
+        checkMeasurementShape(root)
         checkSubjectAndResultShape(root)
         if let device = observation.device {
             checkReferenceShape(root["device"], reference: device, expected: .device, location: location + ".device")
         }
         checkEffectiveTimezoneShape(root)
         checkAbsentShape(root["dataAbsentReason"], location: location + ".dataAbsentReason")
-        if adapter == .healthKit { checkMotionComponentShapes(root) }
+        if adapter == .healthKit { checkMotionComponentShapes(root, components: observation.component ?? []) }
         checkExtensionShapes(root["extension"], typed: observation.extension ?? [], adapter: adapter)
         if let kept = try? LosslessJSONValue(parsing: ExchangeGraph.wireEncoder.encode(observation)),
             LosslessJSONValue.object(root).isKept(as: kept) {
             return
         }
         pending("profile.model-content", location)
+    }
+
+    private mutating func checkMeasurementShape(_ root: [String: LosslessJSONValue]) {
+        let location = "Observation"
+        checkConcept(
+            root["code"],
+            expected: CodingContract(
+                system: measurement.code.system, code: measurement.code.code, display: profile.isHeartRate ? "Heart rate" : measurement.code.display
+            ),
+            location: location + ".code"
+        )
+        for (index, value) in (root["category"]?.array ?? []).enumerated() {
+            let path = location + ".category[\(index)]"
+            if let category = measurement.category {
+                checkConcept(value, expected: category, location: path)
+            } else {
+                pending("profile.category-coverage", path)
+            }
+        }
     }
 
     private mutating func checkSubjectAndResultShape(_ root: [String: LosslessJSONValue]) {
@@ -81,15 +93,7 @@ extension HeartRateProfileValidation {
                 )
             }
         }
-        if let period = root["effectivePeriod"]?.object {
-            checkMembers(period, allowed: ["start", "end", "_start", "_end"], location: location + ".effectivePeriod")
-            require(
-                period["start"] != nil || period["_start"] != nil,
-                "profile.period-start",
-                location + ".effectivePeriod.start",
-                "Mobile requires the period start"
-            )
-        }
+        checkPeriodShape(root["effectivePeriod"])
         let effectiveChoices = ["effectiveDateTime", "effectivePeriod", "effectiveTiming", "effectiveInstant"]
         require(
             effectiveChoices.filter { root[$0] != nil }.count <= 1,
@@ -102,7 +106,7 @@ extension HeartRateProfileValidation {
         if let quantity = root["valueQuantity"]?.object {
             checkMembers(quantity, allowed: ["value", "system", "unit", "code"], location: location + ".valueQuantity")
             let requiredMembers = [
-                ("value", Self.facts.quantityValue.minimum), ("unit", Self.facts.quantityUnit.minimum), ("system", 1), ("code", 1)
+                ("value", facts.quantityValue.minimum), ("unit", facts.quantityUnit.minimum), ("system", 1), ("code", 1)
             ]
             for (member, minimum) in requiredMembers {
                 require(
@@ -115,17 +119,40 @@ extension HeartRateProfileValidation {
         }
     }
 
-    private mutating func checkMotionComponentShapes(_ root: [String: LosslessJSONValue]) {
+    private mutating func checkPeriodShape(_ value: LosslessJSONValue?) {
         let location = "Observation"
-        for (index, value) in (root["component"]?.array ?? []).enumerated() {
-            let path = location + ".component[\(index)]"
-            guard let component = value.object else { continue }
+        if let period = value?.object {
+            checkMembers(period, allowed: ["start", "end", "_start", "_end"], location: location + ".effectivePeriod")
+            require(
+                facts.periodStart?.minimum != 1 || period["start"] != nil || period["_start"] != nil,
+                "profile.period-start",
+                location + ".effectivePeriod.start",
+                "Mobile requires the period start"
+            )
+            require(
+                facts.periodEnd?.minimum != 1 || period["end"] != nil || period["_end"] != nil,
+                "profile.period-end",
+                location + ".effectivePeriod.end",
+                "The profile requires the period end"
+            )
+        }
+    }
+
+    private mutating func checkMotionComponentShapes(_ root: [String: LosslessJSONValue], components: [ObservationComponent]) {
+        let written = root["component"]?.array ?? []
+        for (index, component) in components.enumerated() where Self.isMotionContext(component) {
+            let path = "Observation.component[\(index)]"
+            guard written.indices.contains(index), let component = written[index].object else {
+                pending("profile.model-content", path)
+                continue
+            }
             checkMembers(component, allowed: ["code", "valueCodeableConcept"], location: path)
             checkConcept(component["code"], expected: Self.motionCode, location: path + ".code")
             if let concept = component["valueCodeableConcept"]?.object {
                 checkMembers(concept, allowed: ["coding"], location: path + ".valueCodeableConcept")
                 for coding in concept["coding"]?.array ?? [] {
-                    guard let code = coding.object?["code"]?.string, Self.facts.healthKitMotionContextCodes.contains(code) else {
+                    guard let code = coding.object?["code"]?.string,
+                          Self.heartRateFacts.healthKitMotionContextCodes.contains(where: { $0.utf8.elementsEqual(code.utf8) }) else {
                         pending("profile.additional-terminology", path + ".valueCodeableConcept")
                         continue
                     }
@@ -202,10 +229,11 @@ extension HeartRateProfileValidation {
             return
         }
         checkMembers(coding, allowed: ["system", "code", "display"], location: location)
-        if coding["system"]?.string != expected.system || coding["code"]?.string != expected.code {
+        if coding["system"]?.string?.utf8.elementsEqual(expected.system.utf8) != true
+            || coding["code"]?.string?.utf8.elementsEqual(expected.code.utf8) != true {
             pending("profile.additional-terminology", location)
         }
-        if let display = coding["display"]?.string, display != expected.display {
+        if let display = coding["display"]?.string, expected.display?.utf8.elementsEqual(display.utf8) != true {
             // The exact pinned terminology edition must establish additional designations.
             pending("profile.coding-display", location + ".display")
         }
@@ -298,24 +326,10 @@ extension HeartRateProfileValidation {
         checkMembers(members, allowed: ["url", "valueCoding"], location: location)
         require(members["extension"] == nil, "profile.extension-nested", location, "Recording method forbids child extensions")
         if let coding = members["valueCoding"], let code = coding.object?["code"]?.string {
-            let system = Canonicals.recordingMethodCodeSystem.value?.url.absoluteString ?? ""
-            // Complete codes and preferred displays in the pinned mobile CodeSystem-grove-recording-method.
-            // Replace this package-specific evidence with generated terminology facts when the closure is repinned.
-            guard Self.facts.packages.contains(where: {
-                $0.identity == "org.grovealliance.fhir.mobile#0.10.0"
-                    && $0.sha256 == "de43dcd9b91134401e254b03b1b3a63f144e4b45e4efd5b94fe5174dbd4608bf"
-            }) else {
-                pending("profile.required-terminology", location + ".valueCoding")
-                return
-            }
-            let displays = [
-                "manual-entry": "Manual entry",
-                "actively-recorded": "Actively recorded",
-                "automatically-recorded": "Automatically recorded"
-            ]
-            let display = displays.first { $0.key.utf8.elementsEqual(code.utf8) }?.value
+            let system = GeneratedProfileValidation.recordingMethodSystem
+            let display = GeneratedProfileValidation.recordingMethodPreferredDisplay(for: code)
             require(
-                coding.object?["system"]?.string == system && display != nil,
+                coding.object?["system"]?.string?.utf8.elementsEqual(system.utf8) == true && display != nil,
                 "profile.recording-method-binding",
                 location,
                 "The recording-method Coding is bound to its declared code system"

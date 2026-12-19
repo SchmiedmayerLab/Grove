@@ -177,12 +177,12 @@ package enum GeneratedProfileValidation {
         package let constraintKeys: [String]
         package let healthKitSourceType: ExtensionFact
         package let healthKitSourceCodes: [String]
-        package let withingsProvider: ExtensionFact
-        package let withingsSourceType: ExtensionFact
+        package let withingsProvider: ExtensionFact?
+        package let withingsSourceType: ExtensionFact?
         package let withingsSourceCodes: [String]
     }
 
-    /// Selected facts for ordinary Mobile scalar observations with HealthKit or Withings dispatch.
+    /// Selected facts for ordinary Mobile scalar observations with supported adapter dispatch.
     package static let scalarProfiles: [String: ScalarProfileFacts] = [
         "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-weight": .init(
             measurementID: "body-weight",
@@ -221,6 +221,82 @@ package enum GeneratedProfileValidation {
             withingsProvider: heartRate.withingsProvider,
             withingsSourceType: heartRate.withingsSourceType,
             withingsSourceCodes: ["withings/getmeas:1"]
+        ),
+        "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate-variability-rmssd": .init(
+            measurementID: "heart-rate-variability-rmssd",
+            mobileProfile: "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate-variability-rmssd",
+            imposedProfiles: [],
+            inheritedProfiles: [],
+            code: .init(system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-mobile-measurement", code: "heart-rate-variability-rmssd"),
+            category: nil,
+            codeValueSet: "https://grovealliance.org/fhir/mobile/ValueSet/grove-mobile-measurement",
+            categoryCardinality: .init(minimum: 0, maximum: nil),
+            categorySlice: nil,
+            codeSlice: nil,
+            status: .init(minimum: 1, maximum: 1),
+            subject: .init(minimum: 1, maximum: 1),
+            effective: .init(minimum: 1, maximum: 1),
+            effectiveTypes: [.dateTime, .period],
+            periodStart: .init(minimum: 1, maximum: 1),
+            periodEnd: .init(minimum: 0, maximum: 1),
+            value: .init(minimum: 0, maximum: 1),
+            quantityValue: .init(minimum: 1, maximum: 1),
+            quantityComparator: .init(minimum: 0, maximum: 0),
+            quantityUnit: .init(minimum: 0, maximum: 1),
+            quantityUnitMustSupport: false,
+            quantitySystem: "http://unitsofmeasure.org",
+            quantityCode: "ms",
+            quantityCodeValueSet: nil,
+            minimumValue: nil,
+            maximumValue: nil,
+            integerOnly: false,
+            dataAbsentReason: .init(minimum: 0, maximum: 1),
+            sourceRecord: .init(minimum: 1, maximum: 1),
+            sourceOutput: .init(minimum: 1, maximum: 1),
+            constraintKeys: [],
+            healthKitSourceType: heartRate.healthKitSourceType,
+            healthKitSourceCodes: ["HKQuantityTypeIdentifierHeartRateVariabilityRMSSD"],
+            withingsProvider: nil,
+            withingsSourceType: nil,
+            withingsSourceCodes: []
+        ),
+        "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate-variability-sdnn": .init(
+            measurementID: "heart-rate-variability-sdnn",
+            mobileProfile: "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate-variability-sdnn",
+            imposedProfiles: [],
+            inheritedProfiles: [],
+            code: .init(system: "http://loinc.org", code: "112429-6"),
+            category: nil,
+            codeValueSet: nil,
+            categoryCardinality: .init(minimum: 0, maximum: nil),
+            categorySlice: nil,
+            codeSlice: nil,
+            status: .init(minimum: 1, maximum: 1),
+            subject: .init(minimum: 1, maximum: 1),
+            effective: .init(minimum: 1, maximum: 1),
+            effectiveTypes: [.dateTime],
+            periodStart: nil,
+            periodEnd: nil,
+            value: .init(minimum: 0, maximum: 1),
+            quantityValue: .init(minimum: 1, maximum: 1),
+            quantityComparator: .init(minimum: 0, maximum: 0),
+            quantityUnit: .init(minimum: 0, maximum: 1),
+            quantityUnitMustSupport: false,
+            quantitySystem: "http://unitsofmeasure.org",
+            quantityCode: "ms",
+            quantityCodeValueSet: nil,
+            minimumValue: nil,
+            maximumValue: nil,
+            integerOnly: false,
+            dataAbsentReason: .init(minimum: 0, maximum: 1),
+            sourceRecord: .init(minimum: 1, maximum: 1),
+            sourceOutput: .init(minimum: 1, maximum: 1),
+            constraintKeys: [],
+            healthKitSourceType: heartRate.healthKitSourceType,
+            healthKitSourceCodes: ["HKQuantityTypeIdentifierHeartRateVariabilitySDNN"],
+            withingsProvider: nil,
+            withingsSourceType: nil,
+            withingsSourceCodes: []
         ),
         "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-oxygen-saturation": .init(
             measurementID: "oxygen-saturation",

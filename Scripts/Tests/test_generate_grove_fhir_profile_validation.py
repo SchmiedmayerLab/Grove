@@ -297,6 +297,8 @@ class PinnedScalarTests(unittest.TestCase):
         by_name = {item["measurementID"]: item for item in facts}
         expected = {
             "body-weight": ("29463-7", "kg", "BodyMass", "getmeas:1"),
+            "heart-rate-variability-rmssd": ("heart-rate-variability-rmssd", "ms", "HeartRateVariabilityRMSSD", None),
+            "heart-rate-variability-sdnn": ("112429-6", "ms", "HeartRateVariabilitySDNN", None),
             "oxygen-saturation": ("2708-6", "%", "OxygenSaturation", "getmeas:54"),
             "step-count": ("step-count-total", "{steps}", "StepCount", "getactivity:steps"),
         }
@@ -311,12 +313,40 @@ class PinnedScalarTests(unittest.TestCase):
                 self.assertEqual(item["quantityCode"], unit)
                 self.assertEqual(item["quantitySystem"], "http://unitsofmeasure.org")
                 self.assertEqual(item["healthKitSourceCodes"], ["HKQuantityTypeIdentifier" + hk])
-                self.assertEqual(item["withingsSourceCodes"], ["withings/" + provider])
+                self.assertEqual(item["withingsSourceCodes"], ["withings/" + provider] if provider else [])
+                if provider:
+                    self.assertEqual(item["withingsProvider"]["fixedCode"], "withings")
+                    self.assertIsNotNone(item["withingsSourceType"])
+                else:
+                    self.assertIsNone(item["withingsProvider"])
+                    self.assertIsNone(item["withingsSourceType"])
                 self.assertEqual(item["quantityValue"], [1, 1])
                 self.assertEqual(item["quantityComparator"], [0, 0])
                 self.assertEqual(item["value"], [0, 1])
-                self.assertEqual(item["withingsProvider"]["fixedCode"], "withings")
-        weight, oxygen, steps = (by_name[k] for k in expected)
+        weight, oxygen, steps = (by_name[k] for k in ("body-weight", "oxygen-saturation", "step-count"))
+        rmssd, sdnn = (by_name[k] for k in ("heart-rate-variability-rmssd", "heart-rate-variability-sdnn"))
+        for item in (rmssd, sdnn):
+            self.assertEqual(item["imposedProfiles"], [])
+            self.assertEqual(item["inheritedProfiles"], [])
+            self.assertEqual(item["constraintKeys"], [])
+            self.assertIsNone(item["category"])
+            self.assertEqual(item["categoryCardinality"], [0, None])
+            self.assertIsNone(item["categorySlice"])
+            self.assertIsNone(item["codeSlice"])
+            self.assertEqual(item["quantityUnit"], [0, 1])
+            self.assertFalse(item["quantityUnitMustSupport"])
+            self.assertIsNone(item["quantityCodeValueSet"])
+            self.assertEqual((item["minimumValue"], item["maximumValue"], item["integerOnly"]), (None, None, False))
+        self.assertEqual(rmssd["code"]["system"], generator.GROVE + "mobile/CodeSystem/grove-mobile-measurement")
+        self.assertEqual(rmssd["codeValueSet"], generator.GROVE + "mobile/ValueSet/grove-mobile-measurement")
+        self.assertEqual(rmssd["effectiveTypes"], ["dateTime", "Period"])
+        self.assertEqual(rmssd["periodStart"], [1, 1])
+        self.assertEqual(rmssd["periodEnd"], [0, 1])
+        self.assertEqual(sdnn["code"]["system"], "http://loinc.org")
+        self.assertIsNone(sdnn["codeValueSet"])
+        self.assertEqual(sdnn["effectiveTypes"], ["dateTime"])
+        self.assertIsNone(sdnn["periodStart"])
+        self.assertIsNone(sdnn["periodEnd"])
         for item, imposed in [(weight, "bodyweight"), (oxygen, "oxygensat")]:
             self.assertEqual(item["imposedProfiles"], [generator.FHIR + imposed])
             self.assertEqual(item["inheritedProfiles"], [generator.VITAL_SIGNS])
@@ -373,6 +403,40 @@ class PinnedScalarTests(unittest.TestCase):
         row["elements"][0]["status"] = "deferred"
         with self.assertRaisesRegex(ValueError, "source catalog"):
             generator.scalar_facts(self.index, self.roots, measurement, changed, self.heart)
+
+    def test_hrv_refuses_unverified_withings_alias_and_missing_required_coding(self):
+        rmssd = next(m for m in self.catalogs[0]["measurements"] if m["id"] == "heart-rate-variability-rmssd")
+        sdnn = next(m for m in self.catalogs[0]["measurements"] if m["id"] == "heart-rate-variability-sdnn")
+        for measurement in (rmssd, sdnn):
+            changed = deepcopy(measurement)
+            changed["coverage"]["withings"] = "supported"
+            with self.assertRaisesRegex(ValueError, "unsupported adapter mapping"):
+                generator.scalar_facts(self.index, self.roots, changed, self.catalogs, self.heart)
+            changed = deepcopy(measurement)
+            changed["requiredCodings"] = [{"system": "http://loinc.org", "code": "8867-4"}]
+            with self.assertRaisesRegex(ValueError, "unsupported scalar profile shape"):
+                generator.scalar_facts(self.index, self.roots, changed, self.catalogs, self.heart)
+
+        changed = deepcopy(self.catalogs)
+        provider = next(p for p in changed[3]["providers"] if p["id"] == "withings")
+        row = next(r for r in provider["sourceTypes"] if r["token"] == "getmeas:11")
+        next(e for e in row["elements"] if e["status"] == "supported")["measurementIds"].append(rmssd["id"])
+        with self.assertRaisesRegex(ValueError, "source catalog adapter support"):
+            generator.scalar_facts(self.index, self.roots, rmssd, changed, self.heart)
+
+        changed = deepcopy(self.catalogs)
+        row = next(r for r in changed[2]["rows"] if r["sourceTypeIdentifier"] == "HKQuantityTypeIdentifierHeartRateVariabilityRMSSD")
+        row["measurementIDs"].append(sdnn["id"])
+        row["profiles"].append(changed[0]["canonicalRoot"] + "/" + sdnn["profile"])
+        with self.assertRaisesRegex(ValueError, "ambiguous HealthKit adapter mapping"):
+            generator.scalar_facts(self.index, self.roots, rmssd, changed, self.heart)
+
+        source = "org.grovealliance.fhir.mobile#0.10.0"
+        [key] = self.index.resolve(source, generator.GROVE + "mobile/CodeSystem/grove-mobile-measurement", "CodeSystem")
+        system = deepcopy(self.index.resources[key])
+        system["concept"] = [c for c in system["concept"] if c["code"] != rmssd["code"]["code"]]
+        with patch.dict(self.index.resources, {key: system}), self.assertRaisesRegex(ValueError, "primary coding is outside"):
+            generator.scalar_facts(self.index, self.roots, rmssd, self.catalogs, self.heart)
 
     def test_recording_method_preferred_displays_require_complete_unique_system(self):
         source = "org.grovealliance.fhir.mobile#0.10.0"
