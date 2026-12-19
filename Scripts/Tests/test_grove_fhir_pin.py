@@ -26,6 +26,21 @@ class GroveFHIRPinTests(unittest.TestCase):
         self.assertRegex(pinned("PINNED_GROVE_FHIR_VERSION"), r"^(?:\d+\.\d+\.\d+)?$")
         self.assertRegex(pinned("PINNED_GROVE_FHIR_COMMIT"), r"^[0-9a-f]{40}$")
 
+    def test_snapshot_candidate_and_producer_catalog_share_the_pinned_revision(self):
+        generator = (ROOT / "Scripts/generate_grove_fhir_profile_validation.py").read_text()
+        profile = (ROOT / "Sources/GroveFHIRContract/GeneratedProfileValidation.swift").read_text()
+        catalog = (ROOT / "Sources/GroveFHIRContract/Generated.swift").read_text()
+        revision = re.search(r'^REVISION = "([0-9a-f]{40})"$', generator, re.MULTILINE)
+        version = re.search(r'^VERSION = "([^"]+)"$', generator, re.MULTILINE)
+        self.assertIsNotNone(revision)
+        self.assertIsNotNone(version)
+        self.assertEqual(pinned("PINNED_GROVE_FHIR_COMMIT"), revision.group(1))
+        self.assertIn(f'package static let guideRevision = "{revision.group(1)}"', profile)
+        self.assertIn(f'package static let guideVersion = "{version.group(1)}"', profile)
+        sensor = (ROOT / "Sources/GroveSensorKitFHIR/SensorKitGenerated.swift").read_text()
+        self.assertIn(f'version: "{version.group(1)}"', sensor)
+        self.assertIn('sourcePrecisionAdapters: Set<String> = ["google-health-api", "oura", "withings"]', catalog)
+
     def test_the_workflow_defaults_to_the_pinned_ref(self):
         # A workflow default the script pins no commit for would skip the moved-tag check.
         input_defaults = re.findall(r"^\s+grove_fhir_ref:\n(?:\s+\w+:.*\n)*?\s+default: (\S+)$", WORKFLOW, re.MULTILINE)

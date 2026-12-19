@@ -1760,6 +1760,19 @@ def generate(catalog_directory: Path) -> str:
         "",
         "",
     ])
+    canonicalization = measurement_catalog.get("effectiveCanonicalization")
+    precision = canonicalization.get("sourcePrecisionOverrides") if isinstance(canonicalization, dict) else None
+    if not isinstance(precision, dict):
+        raise ValueError("measurement catalog requires provider sourcePrecisionOverrides")
+    source_precision_adapters = precision.get("adapters")
+    provider_ids = {row["id"] for row in providers_catalog["providers"]}
+    if (precision.get("precision") != "source" or precision.get("rounding") != "none"
+            or not isinstance(source_precision_adapters, list)
+            or not all(isinstance(adapter, str) for adapter in source_precision_adapters)
+            or set(source_precision_adapters) != provider_ids
+            or len(source_precision_adapters) != len(provider_ids)
+            or not isinstance(precision.get("rule"), str) or not precision["rule"]):
+        raise ValueError("provider effective timestamps must preserve the source precision of every provider")
     provider_statuses = providers_catalog["statusVocabulary"]
     lines.extend([
         "/// The statuses of the pinned provider catalog's source rows and elements.",
@@ -1774,6 +1787,8 @@ def generate(catalog_directory: Path) -> str:
         "",
         "/// Provider envelope constants from the pinned adapter catalog.",
         "package enum ProviderContract {",
+        "    package static let sourcePrecisionAdapters: Set<String> = ["
+        + ", ".join(swift_string(adapter) for adapter in sorted(source_precision_adapters)) + "]",
         f"    package static let adapterID = {swift_string(providers_catalog['identity']['adapterId'])}",
         f"    package static let providerExtension: FHIRPrimitive<FHIRURI> = {swift_string(providers_catalog['providerExtension']['url'])}",
         f"    package static let sourceTypeExtension: FHIRPrimitive<FHIRURI> = {swift_string(providers_catalog['sourceTypeExtension']['url'])}",

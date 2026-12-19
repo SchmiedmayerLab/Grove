@@ -41,7 +41,7 @@ SENSOR_ECG = "https://grovealliance.org/fhir/sensor/StructureDefinition/grove-se
 
 class GenerateGroveFHIRSwiftContractTests(unittest.TestCase):
     def catalogs(self) -> dict[str, dict]:
-        base = {"fhirVersion": "4.0.1", "version": "0.6.0"}
+        base = {"fhirVersion": "4.0.1", "version": "0.10.0"}
         return {
             "package-graph.json": {
                 **base,
@@ -69,6 +69,14 @@ class GenerateGroveFHIRSwiftContractTests(unittest.TestCase):
             },
             "measurement-catalog.json": {
                 **base,
+                "effectiveCanonicalization": {
+                    "sourcePrecisionOverrides": {
+                        "adapters": ["google-health-api", "oura", "withings"],
+                        "precision": "source",
+                        "rounding": "none",
+                        "rule": "Preserve exact provider instants and offsets.",
+                    },
+                },
                 "statusVocabulary": ["supported", "deferred"],
                 "measurements": [copy.deepcopy(HEART_RATE)],
             },
@@ -755,6 +763,31 @@ class GenerateGroveFHIRSwiftContractTests(unittest.TestCase):
                     self.generate(catalogs)
                 with self.assertRaisesRegex(ValueError, f"different versions: .*'{name}': '999.0.0'"):
                     self.generate_healthkit(catalogs)
+
+    def test_provider_source_precision_override_is_generated_and_checked(self):
+        catalogs = self.catalogs()
+        adapters = ["google-health-api", "oura", "withings"]
+        override = {"adapters": adapters, "precision": "source", "rounding": "none", "rule": "Preserve source instants."}
+        catalogs["measurement-catalog.json"]["effectiveCanonicalization"] = {"sourcePrecisionOverrides": override}
+        generated = self.generate(catalogs)
+        self.assertIn('package static let sourcePrecisionAdapters: Set<String> = '
+                      '["google-health-api", "oura", "withings"]', generated)
+        for change in ({"rounding": "half-even"}, {"precision": "millisecond"}, {"adapters": adapters[:-1]}):
+            catalogs["measurement-catalog.json"]["effectiveCanonicalization"]["sourcePrecisionOverrides"] = {**override, **change}
+            with self.assertRaisesRegex(ValueError, "provider effective timestamps must preserve"):
+                self.generate(catalogs)
+
+    def test_provider_source_precision_override_is_mandatory(self):
+        for canonicalization in ({}, {"sourcePrecisionOverrides": None}, None):
+            with self.subTest(canonicalization=canonicalization):
+                catalogs = self.catalogs()
+                catalogs["measurement-catalog.json"]["effectiveCanonicalization"] = canonicalization
+                with self.assertRaisesRegex(ValueError, "requires provider sourcePrecisionOverrides"):
+                    self.generate(catalogs)
+        catalogs = self.catalogs()
+        del catalogs["measurement-catalog.json"]["effectiveCanonicalization"]
+        with self.assertRaisesRegex(ValueError, "requires provider sourcePrecisionOverrides"):
+            self.generate(catalogs)
 
     def test_generates_every_registered_rule_with_its_reason_and_severity(self):
         generated = self.generate(self.catalogs())

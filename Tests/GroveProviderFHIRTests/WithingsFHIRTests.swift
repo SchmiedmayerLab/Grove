@@ -86,10 +86,109 @@ struct WithingsFHIRTests {
         #expect(pressure.issued == nil)
     }
 
+    @Test("Withings heart rate and summary periods keep fractional source dates and their offset")
+    func preservesFractionalSourceDates() throws {
+        let utcContext = try Self.context()
+        let zone = try #require(TimeZone(secondsFromGMT: -7 * 3_600))
+        let context = ProviderConversionContext(
+            producer: utcContext.producer, scope: utcContext.scope, instant: utcContext.instant, sourceTimeZone: zone
+        )
+        let start = Self.date.addingTimeInterval(0.123456)
+        let end = Self.date.addingTimeInterval(60.987654)
+        let group = WithingsMeasureGroup(id: "fractional", date: start, measures: [
+            .init(type: 11, value: 72, unit: 0)
+        ])
+        let result = try #require(try ProviderFHIRConverter.convert(group, context: context).first?.record)
+        let bundle = try JSONDecoder().decode(ModelsR4.Bundle.self, from: result.json)
+        let observation = try #require(bundle.entry?.compactMap { $0.resource?.get() as? Observation }.first)
+        guard case .dateTime(let point) = observation.effective else {
+            Issue.record("Withings heart rate must retain its source date-time")
+            return
+        }
+        #expect(point.value?.description == "2027-01-15T01:00:00.123456-07:00")
+        let correction = WithingsMeasureGroup(id: group.id, date: start.addingTimeInterval(0.000001), measures: group.measures)
+        let corrected = try #require(try ProviderFHIRConverter.convert(correction, context: context).first?.record)
+        #expect(result.sourceRecord == corrected.sourceRecord)
+        #expect(result.version != corrected.version)
+        var sleep = WithingsSummary.Sleep()
+        sleep.averageHeartRate = 60
+        let summary = WithingsSummary.sleep(id: "fractional-period", interval: DateInterval(start: start, end: end), values: sleep)
+        let summaryRecord = try #require(try ProviderFHIRConverter.convert(summary, context: context).first?.record)
+        let summaryBundle = try JSONDecoder().decode(ModelsR4.Bundle.self, from: summaryRecord.json)
+        let average = try #require(summaryBundle.entry?.compactMap { $0.resource?.get() as? Observation }.first)
+        guard case .period(let period) = average.effective else {
+            Issue.record("Withings sleep average must retain its source period")
+            return
+        }
+        #expect(period.start?.value?.description == "2027-01-15T01:00:00.123456-07:00")
+        #expect(period.end?.value?.description == "2027-01-15T01:01:00.987654-07:00")
+    }
+
+    @Test("Withings periods retain both signed fractional endpoints and source identity")
+    func preciseReferenceInterval() throws {
+        let context = try Self.context()
+        let start = Date(timeIntervalSinceReferenceDate: -1.14)
+        let end = Date(timeIntervalSinceReferenceDate: 1.14)
+        var sleep = WithingsSummary.Sleep()
+        sleep.averageHeartRate = 60
+        func record(_ interval: DateInterval) throws -> ExchangeRecord {
+            let summary = WithingsSummary.sleep(id: "signed-interval", interval: interval, values: sleep)
+            return try #require(try ProviderFHIRConverter.convert(summary, context: context).first?.record)
+        }
+        let first = try record(DateInterval(start: start, end: end))
+        let corrected = try record(DateInterval(start: start, end: Date(timeIntervalSinceReferenceDate: 1.140001)))
+        #expect(first.sourceRecord == corrected.sourceRecord)
+        #expect(first.version != corrected.version)
+        let bundle = try JSONDecoder().decode(ModelsR4.Bundle.self, from: first.json)
+        let observation = try #require(bundle.entry?.compactMap { $0.resource?.get() as? Observation }.first)
+        guard case .period(let period) = observation.effective else {
+            Issue.record("Withings sleep average must retain its source period")
+            return
+        }
+        #expect(period.start?.value?.description == "2000-12-31T23:59:58.86Z")
+        #expect(period.end?.value?.description == "2001-01-01T00:00:01.14Z")
+        let reference = Date(timeIntervalSinceReferenceDate: 0)
+        let invalidStart = Date(timeIntervalSinceReferenceDate: -1.1400000000000001)
+        let invalidEnd = Date(timeIntervalSinceReferenceDate: 1.1400000000000001)
+        #expect(throws: ProviderTimestamp.ValidationError.invalidTimestamp) {
+            try record(DateInterval(start: invalidStart, end: reference))
+        }
+        #expect(throws: ProviderTimestamp.ValidationError.invalidTimestamp) {
+            try record(DateInterval(start: reference, end: invalidEnd))
+        }
+    }
+
+    @Test("Withings period endpoints use their independent daylight-saving offsets")
+    func daylightSavingPeriod() throws {
+        let utcContext = try Self.context()
+        let zone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let context = ProviderConversionContext(
+            producer: utcContext.producer, scope: utcContext.scope, instant: utcContext.instant, sourceTimeZone: zone
+        )
+        let formatter = ISO8601DateFormatter()
+        let start = try #require(formatter.date(from: "2026-11-01T08:30:00Z")).addingTimeInterval(0.125)
+        let end = try #require(formatter.date(from: "2026-11-01T09:30:00Z")).addingTimeInterval(0.375)
+        var sleep = WithingsSummary.Sleep()
+        sleep.averageHeartRate = 60
+        let summary = WithingsSummary.sleep(id: "dst", interval: DateInterval(start: start, end: end), values: sleep)
+        let record = try #require(try ProviderFHIRConverter.convert(summary, context: context).first?.record)
+        let bundle = try JSONDecoder().decode(ModelsR4.Bundle.self, from: record.json)
+        let observation = try #require(bundle.entry?.compactMap { $0.resource?.get() as? Observation }.first)
+        guard case .period(let period) = observation.effective else {
+            Issue.record("Withings sleep average must retain its source period")
+            return
+        }
+        #expect(period.start?.value?.description == "2026-11-01T01:30:00.125-07:00")
+        #expect(period.end?.value?.description == "2026-11-01T01:30:00.375-08:00")
+    }
+
     @Test("An unpaired pressure, ambiguous type, and undocumented AF value never produce a fabricated measurement")
     func missingOrConflictingEvidence() throws {
         let context = try Self.context()
-        let unpaired = try ProviderFHIRConverter.convert(WithingsMeasureGroup(id: "one", date: Self.date, measures: [.init(type: 9, value: 80, unit: 0)]), context: context)
+        let unpaired = try ProviderFHIRConverter.convert(
+            WithingsMeasureGroup(id: "one", date: Self.date, measures: [.init(type: 9, value: 80, unit: 0)]),
+            context: context
+        )
         #expect(unpaired.first?.record == nil)
         #expect(unpaired.first?.omissions.first?.reason == .missingRequiredEvidence)
         #expect(throws: ProviderConversionError.conflictingMeasurement(1)) {
