@@ -1,0 +1,208 @@
+# This source file is part of the Grove open-source project
+#
+# SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+# SPDX-License-Identifier: MIT
+
+"""Mutation controls for the exact required-binding projection."""
+
+import copy
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).parents[1]))
+import generate_grove_fhir_profile_validation as base
+import generate_grove_fhir_required_bindings as bindings
+
+GUIDE = "example.guide#1"
+OTHER = "example.other#1"
+PROFILE = "https://example.org/Profile"
+VALUE_SET = "https://example.org/ValueSet"
+SYSTEM = "https://example.org/CodeSystem"
+
+
+def package(*dependencies):
+    return {"dependencies": list(dependencies), "sha256": "test"}
+
+
+def definition(url, element, version="1", base_definition=None):
+    resource = {"resourceType": "StructureDefinition", "url": url, "version": version, "type": "Observation",
+                "kind": "resource", "abstract": False, "fhirVersion": "4.0.1", "snapshot": {"element": [element]}}
+    if base_definition:
+        resource["baseDefinition"] = base_definition
+    return resource
+
+
+def resources(kind="code", repeating=False, include=None, code_system=None, version="1"):
+    wire = "*" if repeating else "1"
+    core = {"id": "Observation.status", "path": "Observation.status", "min": 0, "max": wire,
+            "type": [{"code": kind}], "base": {"path": "Observation.status", "min": 0, "max": wire}}
+    element = {**copy.deepcopy(core), "max": "1", "binding": {"strength": "required", "valueSet": VALUE_SET + "|1"}}
+    profile = definition(PROFILE, element, base_definition=base.FHIR + "Observation|4.0.1")
+    vs = {"resourceType": "ValueSet", "url": VALUE_SET, "version": "1", "status": "draft",
+          "compose": {"include": [include or {"system": SYSTEM}]}}
+    cs = {"resourceType": "CodeSystem", "url": SYSTEM, "version": version, "status": "draft", "content": "complete",
+          "caseSensitive": True, "concept": [{"code": "alpha", "concept": [{"code": "beta"}]}, {"code": "é"}]}
+    if code_system:
+        cs.update(code_system)
+    return definition(base.FHIR + "Observation", core, "4.0.1"), profile, vs, cs
+
+
+def projection(core, profile, value_set, system, extra=(), *, mutate_report=None, terminology_package=GUIDE):
+    packages = {GUIDE: package(bindings.CORE, OTHER), bindings.CORE: package(), OTHER: package()}
+    index = base.ResourceIndex(packages)
+    for pkg, resource in ((bindings.CORE, core), (GUIDE, profile), (terminology_package, value_set), (terminology_package, system), *extra):
+        index.add(pkg, resource)
+    report = base.inventory(index, [GUIDE], packages, set(packages), {})
+    if mutate_report:
+        mutate_report(report)
+    coverage = bindings.binding_coverage(index, report, {}, Path("unused"))
+    selected = next(row for row in coverage["profiles"] if row["identity"][1] == PROFILE)
+    return selected, coverage, report
+
+
+class RequiredBindingGenerationTests(unittest.TestCase):
+    def test_direct_wire_types_use_original_multiplicity_and_exact_shared_id(self):
+        for kind, generated_kind in bindings.TYPES.items():
+            with self.subTest(kind=kind):
+                profile, coverage, inventory = projection(*resources(kind, repeating=True))
+                [field_index] = profile["fieldIndexes"]
+                field = coverage["fields"][field_index]
+                self.assertEqual(field["kind"], generated_kind)
+                self.assertTrue(field["repeating"])
+                rule = inventory["rules"][field["ruleID"]]
+                self.assertEqual((rule["element"], rule["kind"], rule["value"]["strength"]), ("Observation.status", "binding", "required"))
+                table = coverage["tables"][field["table"]]
+                self.assertEqual(table["codes"], ["alpha", "beta", "é"])
+                self.assertEqual(table["versions"], ["1"])
+                self.assertEqual(table["valueSet"]["identity"], [GUIDE, VALUE_SET, "1"])
+                self.assertEqual(table["codeSystems"][0]["identity"], [GUIDE, SYSTEM, "1"])
+                self.assertFalse(profile["complete"])
+                self.assertFalse(coverage["nativeAdmissionQualified"])
+
+    def test_explicit_subset_requires_exact_code_system_membership(self):
+        core, profile, value_set, cs = resources("Coding", include={"system": SYSTEM, "version": "1", "concept": [{"code": "beta"}]})
+        selected, coverage, _ = projection(core, profile, value_set, cs)
+        self.assertEqual(coverage["tables"][0]["codes"], ["beta"])
+        self.assertTrue(selected["fieldIndexes"])
+        for bad in ("missing", "Beta", "e\u0301"):
+            mutated = copy.deepcopy(value_set)
+            mutated["compose"]["include"][0]["concept"][0]["code"] = bad
+            row, _, _ = projection(core, profile, mutated, cs)
+            self.assertEqual(row["unmapped"][0]["reason"], "unprovedExplicitConcept")
+
+    def test_unversioned_visible_versions_must_agree_and_explicit_versions_are_exact(self):
+        core, profile, value_set, cs = resources("CodeableConcept")
+        another = {**copy.deepcopy(cs), "version": "2"}
+        row, coverage, _ = projection(core, profile, value_set, cs, [(OTHER, another)], terminology_package=bindings.CORE)
+        self.assertEqual(coverage["tables"][0]["versions"], ["1", "2"])
+        self.assertTrue(coverage["tables"][0]["allowsImplicitVersion"])
+        another["concept"].append({"code": "extra"})
+        row, _, _ = projection(core, profile, value_set, cs, [(OTHER, another)], terminology_package=bindings.CORE)
+        self.assertEqual(row["unmapped"][0]["reason"], "differentSystemVersionMembership")
+        specified = copy.deepcopy(value_set)
+        specified["compose"]["include"][0]["version"] = "1"
+        row, coverage, _ = projection(core, profile, specified, cs, [(OTHER, another)], terminology_package=bindings.CORE)
+        self.assertEqual(coverage["tables"][0]["versions"], ["1"])
+        self.assertFalse(coverage["tables"][0]["allowsImplicitVersion"])
+        specified["compose"]["include"][0]["version"] = "3"
+        row, _, _ = projection(core, profile, specified, cs, [(OTHER, another)], terminology_package=bindings.CORE)
+        self.assertFalse(row["fieldIndexes"])
+
+    def test_conflicting_reachable_same_version_cannot_be_proved(self):
+        core, profile, value_set, cs = resources()
+        changed = copy.deepcopy(cs)
+        changed["concept"].append({"code": "different"})
+        row, _, _ = projection(core, profile, value_set, cs, [(OTHER, changed)])
+        self.assertFalse(row["fieldIndexes"])
+        self.assertEqual(row["unmapped"][0]["reason"], "unresolvedTerminologyDefinition")
+
+    def test_excludes_other_compose_semantics_and_nonlocal_systems(self):
+        core, profile, vs, cs = resources()
+        for compose in (
+            {"include": [{"system": SYSTEM, "filter": [{"property": "concept", "op": "is-a", "value": "alpha"}]}]},
+            {"include": [{"valueSet": ["https://example.org/Other"]}]},
+            {"include": [{"system": SYSTEM}, {"system": SYSTEM}]},
+            {"include": [{"system": SYSTEM}], "exclude": [{"system": SYSTEM}]},
+            {"include": [{"system": SYSTEM}], "inactive": False},
+            {"include": [{"system": "http://unitsofmeasure.org"}]},
+            {"include": [{"system": "http://snomed.info/sct"}]},
+            {"include": [{"system": "http://loinc.org"}]},
+        ):
+            with self.subTest(compose=compose):
+                row, _, _ = projection(core, profile, {**vs, "compose": compose}, cs)
+                self.assertFalse(row["fieldIndexes"])
+                self.assertTrue(row["unmapped"])
+
+    def test_incomplete_case_insensitive_or_semantically_modified_systems_defer(self):
+        core, profile, vs, cs = resources()
+        mutations = (
+            {"content": "fragment"}, {"caseSensitive": False}, {"version": ""},
+            {"supplements": "https://example.org/Other"}, {"count": 12}, {"compositional": True}, {"versionNeeded": True},
+            {"concept": [{"code": "alpha", "property": [{"code": "notSelectable", "valueBoolean": True}]}]},
+            {"modifierExtension": [{"url": "https://example.org/unknown", "valueBoolean": True}]},
+            {"extension": [{"url": "https://example.org/unknown", "valueBoolean": True}]},
+        )
+        for mutation in mutations:
+            with self.subTest(mutation=mutation):
+                row, _, _ = projection(core, profile, vs, {**cs, **mutation})
+                self.assertFalse(row["fieldIndexes"])
+                self.assertTrue(row["unmapped"])
+        altered = copy.deepcopy(cs)
+        altered["concept"].append({"code": "alpha"})
+        with self.assertRaisesRegex(ValueError, "duplicate code"):
+            projection(core, profile, vs, altered)
+
+    def test_not_a_direct_or_effective_binding_is_not_mapped(self):
+        core, profile, vs, cs = resources("Coding")
+        for mutation in ({"slicing": {"rules": "open"}}, {"sliceName": "slice"}, {"contentReference": "#Observation.status"},
+                         {"id": "Observation.status:unknown"}, {"id": "Observation.value[x]", "path": "Observation.value[x]"},
+                         {"base": {"path": "Observation.status", "max": "*"}}, {"type": [{"code": "Coding", "profile": [PROFILE]}]}):
+            altered = copy.deepcopy(profile)
+            altered["snapshot"]["element"][0].update(mutation)
+            row, _, _ = projection(core, altered, vs, cs)
+            self.assertFalse(row["fieldIndexes"])
+            self.assertTrue(row["unmapped"])
+        altered = copy.deepcopy(profile)
+        altered["snapshot"]["element"][0]["max"] = "0"
+        row, coverage, _ = projection(core, altered, vs, cs)
+        self.assertEqual(len(row["inapplicable"]), 1)
+        self.assertFalse(row["fieldIndexes"])
+        self.assertEqual(coverage["counts"]["prohibitedApplications"], 1)
+
+    def test_inventory_mismatch_is_a_generation_error(self):
+        def mutate(report):
+            [rule] = [rule for rule in report["rules"] if rule["kind"] == "binding"]
+            rule["value"] = {**rule["value"], "valueSet": VALUE_SET + "|9"}
+        with self.assertRaisesRegex(ValueError, "binding inventory disagreement"):
+            projection(*resources(), mutate_report=mutate)
+
+    def test_hydrated_existing_body_cannot_change_under_an_old_fingerprint(self):
+        _, _, _, system = resources()
+        index = base.ResourceIndex({GUIDE: package()})
+        index.add(GUIDE, system)
+        key = (GUIDE, SYSTEM, "1", "CodeSystem")
+        index.resources[key]["concept"][0]["code"] = "changed"
+        with self.assertRaisesRegex(ValueError, "disagrees with verified inventory"):
+            bindings.hydrate(index, {}, Path("unused"), [key])
+
+    def test_extensible_binding_is_not_a_required_obligation(self):
+        core, profile, vs, cs = resources("CodeableConcept")
+        profile["snapshot"]["element"][0]["binding"]["strength"] = "extensible"
+        row, coverage, _ = projection(core, profile, vs, cs)
+        self.assertFalse(row["fieldIndexes"])
+        self.assertFalse(row["unmapped"])
+        self.assertEqual(coverage["counts"]["requiredApplications"], 0)
+
+    def test_reachable_supplement_blocks_uninterpreted_membership(self):
+        core, profile, value_set, system = resources()
+        supplement = {**copy.deepcopy(system), "url": "https://example.org/Supplement", "content": "supplement",
+                      "supplements": SYSTEM + "|1"}
+        row, _, _ = projection(core, profile, value_set, system, [(OTHER, supplement)])
+        self.assertEqual(row["unmapped"][0]["reason"], "reachableCodeSystemSupplement")
+
+    def test_non_r4_profile_remains_unmapped(self):
+        core, profile, value_set, system = resources()
+        profile["fhirVersion"] = "5.0.0"
+        row, _, _ = projection(core, profile, value_set, system)
+        self.assertEqual(row["unmapped"][0]["reason"], "unsupportedProfileIdentity")

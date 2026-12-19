@@ -151,6 +151,7 @@ class ResourceIndex:
         self.resources = {}
         self.fingerprints = {}
         self.distances = {}
+        self.terminology_members = {}
 
     def add(self, package, resource, fingerprints=None):
         key = (package, resource["url"], resource.get("version", ""), resource["resourceType"])
@@ -241,8 +242,11 @@ def load_resources(packages, archives, closure, assets, *, additional_terminolog
                 if kind not in {"StructureDefinition", "ValueSet", "CodeSystem"} or not resource.get("url"):
                     continue
                 fingerprints = resource_fingerprints(resource)
-                if kind != "StructureDefinition" and resource["url"] not in retained_terminology:
-                    resource = {k: resource[k] for k in ("resourceType", "url", "version") if k in resource}
+                if kind != "StructureDefinition":
+                    key = (package, resource["url"], resource.get("version", ""), kind)
+                    index.terminology_members.setdefault(key, member.name)
+                    if resource["url"] not in retained_terminology:
+                        resource = {k: resource[k] for k in ("resourceType", "url", "version", "supplements") if k in resource}
                 index.add(package, resource, fingerprints)
     return index
 
@@ -844,6 +848,11 @@ def complete_binding_codes(index, source, canonical):
     system = index.resources[system_key]
     if system["content"] != "complete" or system["caseSensitive"] is not True:
         raise ValueError(f"{canonical} code system is not complete and case-sensitive")
+    return complete_system_codes(system, canonical)
+
+
+def complete_system_codes(system, canonical):
+    """Flatten a complete code system after the caller proves its binding semantics."""
     pending = list(system["concept"])
     codes = []
     while pending:
@@ -1616,11 +1625,15 @@ def generate_from_packages(packages, archives, roots, closure, assets, catalogs,
     coverage["structuralRuleCoverage"] = structural_coverage
     nested_coverage = nested_structural_rule_coverage(index, coverage, structural_coverage)
     coverage["nestedStructuralRuleCoverage"] = nested_coverage
+    from generate_grove_fhir_required_bindings import binding_coverage, binding_swift
+    required_bindings = binding_coverage(index, coverage, archives, assets)
+    coverage["requiredBindingCoverage"] = required_bindings
     coverage_json = canonical_json(coverage) + "\n"
     displays = recording_method_displays(index, roots)
     devices = device_facts(index, roots)
-    return swift(facts, digest(coverage_json.encode()), scalars, displays, panel, devices, rule_coverage,
-                 structural_coverage, coverage["rules"], nested_coverage, source_sha), coverage_json
+    generated = swift(facts, digest(coverage_json.encode()), scalars, displays, panel, devices, rule_coverage,
+                 structural_coverage, coverage["rules"], nested_coverage, source_sha)
+    return generated + binding_swift(required_bindings, coverage["rules"]), coverage_json
 
 
 def generate(evidence, assets):
