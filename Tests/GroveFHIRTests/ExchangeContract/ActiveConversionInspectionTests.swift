@@ -86,6 +86,41 @@ struct ActiveConversionInspectionTests {
         #expect(deferred.diagnostics.map(\.code) == ["profile.unsupported-claim"])
     }
 
+    @Test(
+        .enabled(if: ProcessInfo.processInfo.environment["GROVE_ACTIVE_CONVERSION_CORPUS_DIR"] != nil),
+        arguments: [2, 3]
+    )
+    func originalEntryModifierContextDefersOnlyAffectedConversion(modifiedIndex: Int) throws {
+        let directory = try #require(ProcessInfo.processInfo.environment["GROVE_ACTIVE_CONVERSION_CORPUS_DIR"])
+        let bytes = try Data(contentsOf: URL(fileURLWithPath: directory).appendingPathComponent("exchange-bundle.json"))
+        let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        try #require(digest == "62678f09d8288cbbbabf2f976750dd3dccf627fb6403ec96ec68ec66be918c12")
+        let baseline = try ExchangeGraph.inspectReceivedActiveConversionProfiles(json: bytes)
+        let affected = "Bundle.entry[3].resource"
+        let unaffected = "Bundle.entry[6].resource"
+        #expect(baseline.outcome == .indeterminate)
+        for location in [affected, unaffected] {
+            #expect(baseline.diagnostics.contains { $0.location == location + ".target[0]" && $0.code == "profile.conversion-target-pending" })
+        }
+        var bundle = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        var entries = try #require(bundle["entry"] as? [[String: Any]])
+        entries[modifiedIndex]["modifierExtension"] = [["url": "https://example.invalid/unknown", "valueBoolean": true]]
+        bundle["entry"] = entries
+        let changed = try JSONSerialization.data(withJSONObject: bundle)
+        _ = try ExchangeGraph(validating: changed, kind: .active)
+        let deferred = try ExchangeGraph.inspectReceivedActiveConversionProfiles(json: changed)
+        #expect(deferred.outcome == .indeterminate)
+        #expect(deferred.diagnostics.filter { $0.location.hasPrefix(unaffected) } ==
+                baseline.diagnostics.filter { $0.location.hasPrefix(unaffected) })
+        let findings = deferred.diagnostics.filter { $0.location.hasPrefix(affected) }
+        #expect(!findings.contains { $0.code == "profile.conversion-target-pending" || $0.code == "profile.conversion-target-type" })
+        if modifiedIndex == 3 {
+            #expect(findings.map(\.code) == ["profile.unsupported-claim"])
+        } else {
+            #expect(findings.contains { $0.location == affected + ".target[0]" && $0.code == "profile.reference-target" })
+        }
+    }
+
     @Test
     func indexedMobileTargetRemainsUnproved() throws {
         let record = try ExchangeRecordFixtures.record()

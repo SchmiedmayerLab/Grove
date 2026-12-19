@@ -8,6 +8,7 @@ import json
 
 from generate_opaque_identifier_plans import canonical, plans
 from generate_grove_fhir_observation_presence import inventory_applications
+from generate_grove_fhir_snapshot_disposition import disposition_index, disposition_swift, profile_disposition
 
 FAMILIES = {
     "structural": "structuralRuleCoverage",
@@ -43,6 +44,7 @@ def snapshot_applications(coverage, opaque_projection, presence_projection, sele
         raise ValueError("duplicate presence application")
     unique([tuple(snapshot["identity"]) for snapshot in coverage["snapshots"]])
     snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
+    dispositions = disposition_index(coverage)
     for identity, typed in selected:
         snapshot = unique(snapshots[tuple(identity)]["snapshotRules"])
         owner = {"typed": unique([row["ruleID"] for row in typed.values()])}
@@ -91,6 +93,11 @@ def snapshot_applications(coverage, opaque_projection, presence_projection, sele
             if len(static_rows) != len(STATIC_KEYS) or {coverage["rules"][identifier]["value"]["key"] for identifier in static_rows} != STATIC_KEYS:
                 raise ValueError("static plan inventory changed")
             owner["staticInvariant"] = unique(static_rows)
+        disposition = dispositions[tuple(identity)]
+        if disposition != profile_disposition(snapshots[tuple(identity)], coverage["rules"]):
+            raise ValueError("unproved snapshot rule disposition")
+        owner["annotations"] = unique(disposition["annotations"])
+        owner["actorPolicy"] = unique(disposition["actorPolicy"])
         mapped = unique([identifier for group in owner.values() for identifier in group])
         if not mapped <= snapshot:
             raise ValueError("mapped rule outside heart-rate snapshot")
@@ -157,6 +164,8 @@ def application_rows(rows):
 
 
 def admission_swift(coverage, coverage_sha256, opaque_projection, presence_projection):
-    lines = ["", "extension GeneratedProfileValidation {", f"    static let heartRateAdmissionCoverageSHA256 = {json.dumps(coverage_sha256)}", "    static let heartRateAdmissionApplications: [HeartRateAdmission.Application] = ["]
+    lines = ["", "extension GeneratedProfileValidation {", f"    static let heartRateAdmissionCoverageSHA256 = {json.dumps(coverage_sha256)}"]
+    lines += disposition_swift(coverage)
+    lines += ["    static let heartRateAdmissionApplications: [HeartRateAdmission.Application] = ["]
     lines += application_rows(applications(coverage, opaque_projection, presence_projection))
     return "\n".join(lines + ["    ]", "}", ""])

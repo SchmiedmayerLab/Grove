@@ -50,7 +50,9 @@ def retraction_projection(index, roots, coverage, protocol, opaque, presence):
                 "retraction exact snapshot or imposed scope changed")
         application, = profile_applications(coverage, [list(identity)], kind, opaque, presence)
         owners = application[2]
-        mapped = set.union(*(ids for name, ids in owners.items() if name != "unresolved"))
+        # The attribution catalog carries only predicates that can produce findings.
+        # Source annotations and pending actor policy remain in the Application ledger.
+        mapped = set.union(*(ids for name, ids in owners.items() if name not in {"unresolved", "annotations", "actorPolicy"}))
         graph = {}
         for key, expected in GRAPH_RULES[kind].items():
             matches = [i for i in snapshot["snapshotRules"] if rules[i]["kind"] == "constraint"

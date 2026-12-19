@@ -122,6 +122,11 @@ enum ProfileAdmissionEvaluator {
         let rules: [Int]
     }
 
+    struct RuleDisposition: Equatable, Sendable {
+        let annotations: [Int]
+        let actorPolicy: [Int]
+    }
+
     struct Application: Sendable {
         let identity: [String]
         let effectiveCount: Int
@@ -133,6 +138,10 @@ enum ProfileAdmissionEvaluator {
         let opaque: [Int]
         let presence: [Int]
         let staticInvariant: [Int]
+        /// Source annotations are recorded independently of validation outcomes.
+        let annotations: [Int]
+        /// Must Support obligations require purpose-specific producer/consumer evidence.
+        let actorPolicy: [Int]
         let unresolved: [Int]
         let typedFallback: [Int]
         let sourceTypes: [SourceTypeSelection]
@@ -272,7 +281,9 @@ extension ProfileAdmissionEvaluator {
         let bindingIDs = binding.fields.map { GeneratedProfileValidation.requiredBindingFields[$0].ruleID }
         let staticIDs = identity == GeneratedStaticMobileObservationInvariants.profile
             ? GeneratedStaticMobileObservationInvariants.rules.map(\.id) : []
-        guard let sourceTypes = sourceTypeSelections(for: identity, resourceType: resourceType),
+        guard let disposition = GeneratedProfileValidation.snapshotRuleDispositions[identity],
+              disposition == RuleDisposition(annotations: application.annotations, actorPolicy: application.actorPolicy),
+              let sourceTypes = sourceTypeSelections(for: identity, resourceType: resourceType),
               validOpaque(application, canonical: structural.canonicalIdentity, fields: inherited.fields) else {
             return false
         }
@@ -281,7 +292,8 @@ extension ProfileAdmissionEvaluator {
         let presenceOverlap = Set(application.typedPresenceOverlap)
         let presenceRules = StaticObservationPresenceEvaluator.application(for: identity)?.rules ?? []
         let all = application.typed + application.structural + application.nested + application.inherited + application.binding
-            + application.staticInvariant + application.opaque + application.presence + application.unresolved
+            + application.staticInvariant + application.opaque + application.presence + application.annotations
+            + application.actorPolicy + application.unresolved
         return all.count == application.effectiveCount && Set(all).count == all.count
             && Set(directIDs).count == directIDs.count && Set(bindingIDs).count == bindingIDs.count
             && application.typedFallback.count == fallback.count

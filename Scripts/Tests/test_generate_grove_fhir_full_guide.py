@@ -204,32 +204,54 @@ class FullGuideTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 full.rebind_bundle_catalog(text + "changed", self.sha)
 
-    def test_static_output_uses_same_coverage_for_both_plan_families(self):
+    def test_static_output_uses_same_coverage_and_compiler_for_all_plan_families(self):
         path = Path(__file__).resolve().parents[1] / "generate-grove-fhir-static-invariants.py"
         scope = runpy.run_path(str(path))
         with patch.dict(scope["render_all"].__globals__, {"render": lambda *args: "wearable"}), \
-                patch("generate_grove_fhir_domain_containment.render_domain_containment", return_value="domain") as domain:
+                patch("generate_grove_fhir_domain_containment.render_domain_containment", return_value="domain") as domain, \
+                patch("generate_grove_fhir_audiogram_plan.audiogram_swift", return_value="\naudiogram") as audiogram:
             result = scope["render_all"](self.raw, self.archives[full.CORE], self.archives[full.MOBILE], Path("compiler"))
-            self.assertEqual(result, "wearable\ndomain")
+            self.assertEqual(result, "wearable\ndomain\naudiogram")
             domain.assert_called_once_with(self.raw, self.archives[full.CORE], Path("packages"), Path("compiler"), profiles.REVISION)
+            audiogram.assert_called_once_with(self.coverage, Path("compiler"))
 
     def test_static_payload_gate_rejects_stale_inventory_or_bytes_without_compiler(self):
+        from generate_grove_fhir_audiogram_plan import PROFILE, KEY, RULE
         script = Path(__file__).resolve().parents[1] / "generate-grove-fhir-static-invariants.py"
         function = runpy.run_path(str(script))["verify_static_pins"]
-        payloads = [f"plan-{i}".encode() for i in range(11)]
+        payloads = [f"plan-{i}".encode() for i in range(12)]
         hashes = [profiles.digest(payload) for payload in payloads]
         text = (f'    static let coverageSHA256 = "{self.sha}"\n' * 2) + "".join(
             f'.init(sha256: "{pin}", base64: """\n{base64.b64encode(payload).decode()}\n"""),\n'
-            for pin, payload in zip(hashes, payloads, strict=True)
+            for pin, payload in zip(hashes[:11], payloads[:11], strict=True)
+        )
+        audiogram = (
+            f'enum GeneratedAudiogramInvariant {{\n    static let coverageSHA256 = "{self.sha}"\n'
+            f'    static let profile = {json.dumps(PROFILE)}\n    static let key = "{KEY}"\n'
+            f'    static let rule = {RULE}\n    static let planSHA256 = "{hashes[11]}"\n'
+            f'    static let planBase64 = """\n{base64.b64encode(payloads[11]).decode()}\n"""\n}}\n'
         )
         with patch.dict(function.__globals__, {"PLAN_DIGESTS": dict(enumerate(hashes[:4]))}), \
                 patch("generate_grove_fhir_observation_presence.RULES", [(pin,) for pin in hashes[4:8]]), \
-                patch("generate_grove_fhir_domain_containment.EXPRESSIONS", [(pin,) for pin in hashes[8:]]):
-            function(text, self.sha)
+                patch("generate_grove_fhir_domain_containment.EXPRESSIONS", [(pin,) for pin in hashes[8:11]]), \
+                patch("generate_grove_fhir_audiogram_plan.PLAN", hashes[11]):
+            function(text + audiogram, self.sha)
             with self.assertRaisesRegex(ValueError, "inventory pin"):
-                function(text, "0" * 64)
+                function(text + audiogram, "0" * 64)
             with self.assertRaisesRegex(ValueError, "payload"):
-                function(text.replace(base64.b64encode(payloads[0]).decode(), base64.b64encode(b"changed").decode()), self.sha)
+                function(text.replace(base64.b64encode(payloads[0]).decode(), base64.b64encode(b"changed").decode()) + audiogram, self.sha)
+            for changed in (
+                "",
+                audiogram + audiogram,
+                audiogram.replace(f"rule = {RULE}", "rule = 1"),
+                audiogram.replace(KEY, "foreign"),
+                audiogram.replace(PROFILE[1], "foreign"),
+                audiogram.replace(hashes[11], "0" * 64),
+                audiogram.replace(base64.b64encode(payloads[11]).decode(), base64.b64encode(b"changed").decode()),
+                audiogram.replace(self.sha, "0" * 64),
+            ):
+                with self.assertRaises(ValueError):
+                    function(text + changed, self.sha)
 
     def test_profile_cli_checks_all_generated_members_and_preserves_files_on_failure(self):
         script = Path(__file__).resolve().parents[1] / "generate-grove-fhir-swift-contract.py"

@@ -1735,6 +1735,9 @@ def generate_from_index(index, archives, roots, closure, assets, catalog_files, 
     scalars = scalar_profiles(index, roots, catalogs, facts)
     panel = blood_pressure_facts(index, roots, catalogs, facts)
     coverage = inventory(index, roots, packages, closure, facts, source_sha)
+    from generate_grove_fhir_snapshot_disposition import dispositions, require_authority
+    require_authority(index)
+    coverage["snapshotRuleDispositions"] = dispositions(coverage)
     rule_coverage = heart_rate_rule_coverage(index, coverage, facts)
     coverage["heartRateRuleCoverage"] = rule_coverage
     structural_coverage = structural_rule_coverage(index, coverage)

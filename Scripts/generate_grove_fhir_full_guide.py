@@ -126,9 +126,11 @@ def verify_append_only(prior_raw, current_raw):
     require(digest(prior_raw) == PRIOR_COVERAGE, "unexpected prior wearable coverage")
     old, new = json.loads(prior_raw), json.loads(current_raw)
     require(current_raw == (canonical_json(new) + "\n").encode(), "noncanonical unified coverage")
-    changing = {"requiredBindingCoverage", "inheritedInvariantCoverage"}
+    changing = {"requiredBindingCoverage", "inheritedInvariantCoverage", "snapshotRuleDispositions"}
     require({k: v for k, v in old.items() if k not in changing} ==
             {k: v for k, v in new.items() if k not in changing}, "existing source or structural inventory changed")
+    from generate_grove_fhir_snapshot_disposition import dispositions
+    require(new.get("snapshotRuleDispositions") == dispositions(old), "snapshot metadata disposition changed or missing")
     bindings = check_extension(old, new, "requiredBindingCoverage", ("fields", "tables"), "unmapped")
     inherited = check_extension(old, new, "inheritedInvariantCoverage", ("members", "shapes", "fields"), "unmappedRuleIDs")
     from generate_grove_fhir_required_bindings import PLAN_ACTION_CODE_BINDINGS

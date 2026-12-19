@@ -54,7 +54,10 @@ struct ObservationProfileInspectionTests {
         #expect(control.result.outcome == .indeterminate)
         let duplicate = try ObservationProfileInspection.inspect(negative)
         #expect(duplicate.direct == control.direct)
-        #expect(duplicate.result.outcome == .indeterminate)
+        #expect(duplicate.result.outcome == .invalid)
+        let panel = duplicate.result.diagnostics.filter { $0.code == "healthkit-audiogram-panel-1" }
+        #expect(panel.count == 1 && panel.first?.location == "Observation" && panel.first?.reason.contains("rule 3350 failed") == true)
+        #expect(!control.result.diagnostics.contains { $0.code == "healthkit-audiogram-panel-1" })
         let notPaired = try ObservationProfileInspection.inspect(unpaired)
         #expect(notPaired.direct.isEmpty && notPaired.result.outcome == .indeterminate)
         let bloodPressure = try ObservationProfileInspection.inspect(pair)

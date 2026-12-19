@@ -176,7 +176,12 @@ package enum ObservationProfileInspection {
         let summary = try ProfileAdmissionEvaluator.evaluateCheckedRootThrowing(
             root, plan: plan, skipping: [], remaining: &remaining
         )
-        let findings = summary.diagnostics(after: [])
+        var findings = summary.diagnostics(after: [])
+        if identities.contains(GeneratedAudiogramInvariant.profile),
+           GeneratedAudiogramInvariant.coverageSHA256 == GeneratedProfileValidation.coverageSHA256,
+           let failure = try AudiogramPanelInvariant.failure(root, remaining: &remaining) {
+            findings.append(failure)
+        }
         try _Concurrency.Task<Never, Never>.checkCancellation()
         var seen: Set<ProducerDiagnostic> = []
         return Evidence(direct: identities, imposed: imposed, inherited: inherited, result: .init(

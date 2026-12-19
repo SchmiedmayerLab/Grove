@@ -315,13 +315,19 @@ extension GraphTargetProfileProofs {
               let written = originalResource(at: index) else {
             return nil
         }
+        guard StructuralRuleEvaluator.modifierContextIsKnown(rawEntries[index]) else {
+            return .init(errors: [], unresolved: [
+                WearableProfileValidator.diagnostic("profile.unsupported-claim", "Provenance", "Original entry modifier context is unsupported")
+            ])
+        }
         let aligned = written.object?["target"]?.array?.count == provenance.target.count
         return try ActiveConversionInspection.inspect(written) { position, literal in
             guard aligned, provenance.target.indices.contains(position),
                   let typed = provenance.target[position].reference?.value?.string, typed.utf8.elementsEqual(literal.utf8),
                   let target = self.references.entryIndex(for: literal), let resource = self.originalResource(at: target)?.object,
                   let url = self.rawEntries[target].object?["fullUrl"]?.string, url.utf8.elementsEqual(literal.utf8),
-                  !StructuralRuleEvaluator.hasUnprovedModifierContext(resource), let kind = resource["resourceType"]?.string else {
+                  StructuralRuleEvaluator.modifierContextIsKnown(self.rawEntries[target]),
+                  let kind = resource["resourceType"]?.string else {
                 return nil
             }
             if let meta = resource["meta"] {
