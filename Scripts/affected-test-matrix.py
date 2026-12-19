@@ -104,6 +104,7 @@ UI_TEST_PROJECTS_PATH = "Tests/UITestProjects.toml"
 INFRASTRUCTURE_PATHS = {
     # value: whether the shared change can also affect the FHIR conformance job
     ".github/workflows/tests.yml": True,
+    "Scripts/detect-changed-files.sh": True,
     "Scripts/run-package-tests.sh": False,
 }
 
