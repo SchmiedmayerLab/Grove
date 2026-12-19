@@ -150,6 +150,49 @@ struct RequiredBindingEvaluatorTests {
     }
 
     @Test
+    func identifierUseUsesExactSliceAndOriginalArrayIndex() throws {
+        let result = try evidence("""
+            {"resourceType":"Observation","identifier":[
+              {"type":{"coding":[{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-output"}]},"use":"usual"},
+              {"type":{"coding":[{"system":"urn:foreign","code":"source-record"}]},"use":"wrong"},
+              {"type":{"coding":[{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-record","display":"Record"}]},"use":"official"},
+              {"type":{"coding":[{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-record"}]},"use":"Official"}
+            ]}
+            """)
+        let record = try finding("identifier:sourceRecord.use", in: result)
+        #expect(record.ruleID == 806)
+        #expect(record.fingerprint == "fbb0e55d8a3d9d7347f9e3038c4c9f99cfde7ddad83f882cda4d835284ab73a7")
+        #expect(record.occurrences.map(\.index) == [2, 3])
+        #expect(record.occurrences.map(\.membership) == [.member, .nonmember])
+        #expect(try finding("identifier:sourceOutput.use", in: result).occurrences.map(\.index) == [0])
+        #expect(result.outcome == .invalid)
+    }
+
+    @Test
+    func identifierUseAmbiguousAndUnprovedOccurrencesDefer() throws {
+        let result = try evidence("""
+            {"resourceType":"Observation","identifier":[
+              {"type":{"coding":[
+                {"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-record"},
+                {"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-output"}
+              ]},"use":"wrong"},
+              {"type":{"coding":[{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-record","_code":{"extension":[{"url":"urn:x"}]}}]},"use":"wrong"},
+              {"type":{"coding":[{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-record"}]},"use":"wrong","_use":{"extension":[{"url":"urn:x"}]}},
+              {"type":{"coding":[{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-record"}]},"use":"temp"}
+            ]}
+            """)
+        let record = try finding("identifier:sourceRecord.use", in: result)
+        #expect(record.occurrences.map(\.index) == [2, 3])
+        #expect(record.occurrences.map(\.membership) == [.unresolved, .member])
+        #expect(result.unresolvedRuleIDs.contains(806))
+        #expect(result.unresolvedRuleIDs.contains(859))
+        #expect(result.outcome == .indeterminate)
+        let malformed = try evidence(#"{"resourceType":"Observation","identifier":{}}"#)
+        #expect(malformed.findings.allSatisfy { !$0.field.hasPrefix("identifier:") })
+        #expect(malformed.unresolvedRuleIDs.contains(806))
+    }
+
+    @Test
     func unmatchedProfileAndUnboundedOccurrencesDefer() throws {
         let array = Array(repeating: LosslessJSONValue.string("Patient"), count: 4097)
         let written = LosslessJSONValue.object(["resourceType": .string("Questionnaire"), "subjectType": .array(array)])

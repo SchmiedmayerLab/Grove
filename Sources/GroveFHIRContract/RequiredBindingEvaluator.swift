@@ -22,6 +22,7 @@ package struct RequiredBindingProfileEvidence: Sendable, Equatable {
     }
 
     package struct Occurrence: Sendable, Equatable {
+        /// Zero-based field occurrence, or original identifier array index for a selected Identifier.use slice.
         package let index: Int
         package let membership: Membership
         /// A required CodeableConcept binding needs at least one member Coding per occurrence.
@@ -52,7 +53,7 @@ package struct RequiredBindingProfileEvidence: Sendable, Equatable {
 /// The caller selects an applicable profile. Other constraints and unsupported binding occurrences remain unresolved.
 package enum RequiredBindingEvaluator {
     typealias Membership = RequiredBindingProfileEvidence.Membership
-    private typealias Occurrence = RequiredBindingProfileEvidence.Occurrence
+    fileprivate typealias Occurrence = RequiredBindingProfileEvidence.Occurrence
     typealias Object = [String: LosslessJSONValue]
 
     enum Kind: Sendable {
@@ -72,13 +73,13 @@ package enum RequiredBindingEvaluator {
             self.codes = Set(codes.map { Data($0.utf8) })
         }
 
-        private static func validCode(_ code: String) -> Bool {
+        fileprivate static func validCode(_ code: String) -> Bool {
             let bytes = code.utf8
             return !bytes.isEmpty && bytes.count <= 256 && bytes.first != 32 && bytes.last != 32
                 && bytes.allSatisfy { $0 >= 32 && $0 != 127 } && !code.contains("  ")
         }
 
-        private static func literalCoding(_ object: Object) -> Bool {
+        fileprivate static func literalCoding(_ object: Object) -> Bool {
             guard Set(object.keys).isSubset(of: ["id", "system", "version", "code", "display", "userSelected"]) else {
                 return false
             }
@@ -130,15 +131,25 @@ package enum RequiredBindingEvaluator {
         let repeating: Bool
         let table: Int
         let ruleID: Int
+        let identifierSlice: IdentifierSlice?
         let canonicalRule: String
 
-        init(name: String, kind: Kind, repeating: Bool, table: Int, ruleID: Int, canonicalRule: String) {
+        init(
+            name: String,
+            kind: Kind,
+            repeating: Bool,
+            table: Int,
+            ruleID: Int,
+            identifierSlice: IdentifierSlice? = nil,
+            canonicalRule: String
+        ) {
             self.name = name
             self.metadataName = "_" + name
             self.kind = kind
             self.repeating = repeating
             self.table = table
             self.ruleID = ruleID
+            self.identifierSlice = identifierSlice
             self.canonicalRule = canonicalRule
         }
 
@@ -165,6 +176,21 @@ package enum RequiredBindingEvaluator {
             }
             remaining -= values.count
             return values
+        }
+
+        fileprivate func evidence(
+            in root: Object, table: Table, remaining: inout Int
+        ) -> (values: [Occurrence], unresolved: Bool) {
+            if let identifierSlice {
+                return identifierSlice.occurrences(in: root, table: table, remaining: &remaining)
+            }
+            guard let values = occurrences(in: root, remaining: &remaining) else {
+                return ([], true)
+            }
+            let results = values.enumerated().map { position, value in
+                RequiredBindingEvaluator.evaluate(value, index: position, kind: kind, table: table, remaining: &remaining)
+            }
+            return (results, false)
         }
 
         fileprivate func fingerprint(canonicalProfile: String) -> String {
@@ -199,23 +225,21 @@ package enum RequiredBindingEvaluator {
         var remaining = 4096
         for index in profile.fields {
             let field = GeneratedProfileValidation.requiredBindingFields[index]
-            guard let values = field.occurrences(in: root, remaining: &remaining) else {
+            let table = GeneratedProfileValidation.requiredBindingTables[field.table]
+            let selected = field.evidence(in: root, table: table, remaining: &remaining)
+            guard !selected.values.isEmpty else {
                 unresolved.append(field.ruleID)
                 continue
             }
-            let table = GeneratedProfileValidation.requiredBindingTables[field.table]
-            let occurrences = values.enumerated().map { position, value in
-                evaluate(value, index: position, kind: field.kind, table: table, remaining: &remaining)
-            }
-            if occurrences.contains(where: { $0.membership == .unresolved }) {
+            if selected.unresolved || selected.values.contains(where: { $0.membership == .unresolved }) {
                 unresolved.append(field.ruleID)
             }
             findings.append(.init(
                 ruleID: field.ruleID,
                 fingerprint: field.fingerprint(canonicalProfile: canonicalProfile),
-                field: field.name,
+                field: field.identifierSlice.map { "identifier:\($0.name).use" } ?? field.name,
                 tableIndex: field.table,
-                occurrences: occurrences
+                occurrences: selected.values
             ))
         }
         return .init(
@@ -264,5 +288,64 @@ package enum RequiredBindingEvaluator {
         }
         let membership: Membership = !matches.isEmpty ? .member : unknown.isEmpty ? .nonmember : .unresolved
         return .init(index: index, membership: membership, matchingCodingIndices: matches, unresolvedCodingIndices: unknown)
+    }
+}
+
+extension RequiredBindingEvaluator {
+    struct IdentifierSlice: Sendable {
+        let name: String
+        let system: String
+        let code: String
+
+        // Only a single literal Coding can prove one of the distinct generated patterns.
+        // A concept containing translations or two role codes may satisfy multiple slices.
+        fileprivate func selection(_ identifier: Object) -> Membership {
+            guard Set(identifier.keys).isSubset(of: ["id", "use", "_use", "type", "system", "value", "period", "assigner"]),
+                  let type = identifier["type"]?.object,
+                  Set(type.keys).isSubset(of: ["id", "coding", "text"]),
+                  type["id"] == nil || type["id"]?.string?.isEmpty == false,
+                  type["text"] == nil || type["text"]?.string?.isEmpty == false,
+                  let codings = type["coding"]?.array, codings.count == 1,
+                  let coding = codings[0].object, Table.literalCoding(coding),
+                  let writtenSystem = coding["system"]?.string, !writtenSystem.isEmpty, writtenSystem.utf8.count <= 1024,
+                  let writtenCode = coding["code"]?.string, Table.validCode(writtenCode) else {
+                return .unresolved
+            }
+            return writtenSystem.utf8.elementsEqual(system.utf8) && writtenCode.utf8.elementsEqual(code.utf8) ? .member : .nonmember
+        }
+
+        fileprivate func occurrences(
+            in root: Object, table: Table, remaining: inout Int
+        ) -> (values: [Occurrence], unresolved: Bool) {
+            let member = StructuralRuleEvaluator.Member(name: "identifier", repeating: true, wireKind: .object)
+            guard case .known(let identifiers) = member.occurrences(in: root, remaining: &remaining) else {
+                return ([], true)
+            }
+            var values: [Occurrence] = []
+            var unresolved = false
+            for (index, value) in identifiers.enumerated() {
+                guard let identifier = value.object else {
+                    unresolved = true
+                    continue
+                }
+                switch selection(identifier) {
+                case .unresolved:
+                    unresolved = true
+                    continue
+                case .nonmember:
+                    continue
+                case .member:
+                    break
+                }
+                let membership: Membership
+                if identifier["_use"] == nil, let use = identifier["use"] {
+                    membership = table.primitive(use)
+                } else {
+                    membership = .unresolved
+                }
+                values.append(.init(index: index, membership: membership, matchingCodingIndices: [], unresolvedCodingIndices: []))
+            }
+            return (values, unresolved || values.isEmpty)
+        }
     }
 }

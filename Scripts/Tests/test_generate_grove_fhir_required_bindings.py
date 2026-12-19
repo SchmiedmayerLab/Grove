@@ -201,6 +201,67 @@ class RequiredBindingGenerationTests(unittest.TestCase):
         row, _, _ = projection(core, profile, value_set, system, [(OTHER, supplement)])
         self.assertEqual(row["unmapped"][0]["reason"], "reachableCodeSystemSupplement")
 
+    def test_identifier_slice_proves_core_shape_and_all_sibling_patterns(self):
+        identifier_use = "http://hl7.org/fhir/ValueSet/identifier-use|4.0.1"
+        root = "Observation.identifier"
+
+        def member(identifier, path, datatype, base_path, *, maximum="1", minimum=0, **extra):
+            return {"id": identifier, "path": path, "type": [{"code": datatype}], "min": minimum,
+                    "max": maximum, "base": {"path": base_path, "min": 0, "max": "*" if datatype == "Identifier" else "1"}, **extra}
+
+        core_parent = member(root, root, "Identifier", root, maximum="*")
+        root_element = {**core_parent, "slicing": {"rules": "open", "discriminator": [{"type": "pattern", "path": "type"}]}}
+        core_use = member("Identifier.use", "Identifier.use", "code", "Identifier.use",
+                          binding={"strength": "required", "valueSet": identifier_use})
+        core_type = member("Identifier.type", "Identifier.type", "CodeableConcept", "Identifier.type")
+        core_observation = definition(base.FHIR + "Observation", core_parent, "4.0.1")
+        core_identifier = definition(base.FHIR + "Identifier", core_use, "4.0.1")
+        core_identifier.update(type="Identifier", kind="complex-type")
+        core_identifier["snapshot"]["element"].append(core_type)
+        data = [root_element]
+        for name, code in (("sourceRecord", "source-record"), ("sourceOutput", "source-output")):
+            slice_id = root + ":" + name
+            data += [member(slice_id, root, "Identifier", root, sliceName=name),
+                     member(slice_id + ".type", root + ".type", "CodeableConcept", "Identifier.type", minimum=1,
+                            patternCodeableConcept={"coding": [{"system": SYSTEM, "code": code}]}),
+                     member(slice_id + ".use", root + ".use", "code", "Identifier.use", binding=core_use["binding"])]
+        profile = definition(PROFILE, root_element)
+        profile["snapshot"]["element"] = data
+        index = base.ResourceIndex({GUIDE: package(bindings.CORE), bindings.CORE: package()})
+        index.add(bindings.CORE, core_observation)
+        index.add(bindings.CORE, core_identifier)
+        index.add(GUIDE, profile)
+        row = {"identity": [GUIDE, PROFILE, "1"], "kind": "resource", "type": "Observation"}
+        use = root + ":sourceRecord.use"
+
+        def prove(elements):
+            return bindings.identifier_slice_occurrence(index, row, elements, elements[use])
+
+        elements = base.rows(profile)
+        self.assertEqual(prove(elements), ("use", "code", False, {"name": "sourceRecord", "system": SYSTEM, "code": "source-record"}))
+        siblings = root + ":sourceOutput.type"
+        mutations = (
+            (root, {"slicing": {"rules": "open", "discriminator": [{"type": "value", "path": "system"}]}}),
+            (root, {"slicing": {**root_element["slicing"], "ordered": True}}),
+            (siblings, {"patternCodeableConcept": {"coding": [{"system": SYSTEM, "code": "source-record"}]}}),
+            (siblings, {"patternCodeableConcept": {"coding": [{"system": SYSTEM, "code": "source-output", "version": "1"}]}}),
+            (siblings, {"patternCodeableConcept": {"coding": [{"system": SYSTEM, "code": "source-output"}], "text": "other"}}),
+            (siblings, {"min": 0}),
+            (root + ":sourceOutput", {"slicing": {"rules": "open"}}),
+            (use, {"base": {"path": "Identifier.use", "max": "*"}}),
+            (use, {"binding": {"strength": "required", "valueSet": VALUE_SET}}),
+        )
+        for target, mutation in mutations:
+            with self.subTest(target=target, mutation=mutation):
+                edited = copy.deepcopy(elements)
+                edited[target].update(mutation)
+                with self.assertRaises(bindings.Unproved):
+                    prove(edited)
+        missing = copy.deepcopy(elements)
+        del missing[siblings]
+        with self.assertRaises(bindings.Unproved):
+            prove(missing)
+
     def test_non_r4_profile_remains_unmapped(self):
         core, profile, value_set, system = resources()
         profile["fhirVersion"] = "5.0.0"
