@@ -34,12 +34,14 @@ struct InheritedInvariantEvaluatorTests {
     }
 
     private func rule(
-        _ path: [String], predicate: InheritedInvariantEvaluator.Predicate, profile: [String]
+        _ path: [String], predicate: InheritedInvariantEvaluator.Predicate, profile: [String], sliceURL: String? = nil
     ) throws -> Int {
         let definition = try #require(GeneratedProfileValidation.inheritedInvariantProfiles[profile])
         let fields = definition.fields.map { GeneratedProfileValidation.inheritedInvariantFields[$0] }
         let members = GeneratedProfileValidation.inheritedInvariantMembers
-        let field = try #require(fields.first { ($0.parents + [$0.target]).map { members[$0].logical } == path })
+        let field = try #require(fields.first {
+            $0.sliceURL == sliceURL && ($0.parents + [$0.target]).map { members[$0].logical } == path
+        })
         return try #require(field.checks.first { $0.predicate == predicate }).id
     }
 
@@ -143,6 +145,52 @@ struct InheritedInvariantEvaluatorTests {
         #expect(!missing.invariantFindings.contains { $0.rule.id == id })
     }
 
+    @Test
+    func extensionURLSliceKeepsPhysicalIndicesAndRefusesUncertainAttribution() throws {
+        let url = "http://hl7.org/fhir/StructureDefinition/questionnaire-hidden"
+        let ruleID = try rule(["item", "extension"], predicate: .extensionXOR, profile: questionnaire, sliceURL: url)
+        let result = try evaluate(
+            #"""
+            {"resourceType":"Questionnaire","item":[
+              {"linkId":"a","extension":[{"url":"https://example.org/other","valueCode":"yes"},
+                {"url":"http://hl7.org/fhir/StructureDefinition/questionnaire-hidden","valueBoolean":true}]},
+              {"linkId":"b","extension":[{"url":"http://hl7.org/fhir/StructureDefinition/questionnaire-hidden"}]},
+              {"linkId":"c","extension":[{"url":"http://hl7.org/fhir/StructureDefinition/Questionnaire-hidden","valueBoolean":true}]}
+            ]}
+            """#,
+            profile: questionnaire
+        )
+        let findings = result.invariantFindings.filter { $0.rule.id == ruleID }
+        #expect(findings.map(\.occurrenceIndices) == [[0, 1], [1, 0]])
+        #expect(findings.map(\.passed) == [true, false])
+        #expect(Set(findings.map(\.rule.fingerprint)).count == 1)
+
+        let absent = try evaluate(
+            #"""
+            {"resourceType":"Questionnaire","item":[{"linkId":"a","extension":[{"url":"https://example.org/other","valueCode":"yes"}]}]}
+            """#,
+            profile: questionnaire
+        )
+        #expect(absent.notApplicableRuleIDs.contains(ruleID))
+        #expect(!absent.invariantFindings.contains { $0.rule.id == ruleID })
+
+        for ambiguous in [
+            #"{"valueCode":"yes"}"#,
+            #"{"url":"https://"}"#,
+            #"{"url":"https://."}"#,
+            #"{"url":"https://example.org/other","_url":{"id":"annotation"}}"#,
+            #"{"url":"https://example.org/%"}"#
+        ] {
+            let text = """
+                {"resourceType":"Questionnaire","item":[{"linkId":"a","extension":[
+                {"url":"\(url)","valueBoolean":true},\(ambiguous)]}]}
+                """
+            let deferred = try evaluate(text, profile: questionnaire)
+            #expect(deferred.unresolvedRuleIDs.contains(ruleID))
+            #expect(!deferred.invariantFindings.contains { $0.rule.id == ruleID })
+        }
+    }
+
     @Test(.enabled(
         if: FileManager.default.fileExists(
             atPath: groveFHIRRoot.appendingPathComponent("questionnaire/fixtures/validator/valid/questionnaire.json").path
@@ -160,6 +208,15 @@ struct InheritedInvariantEvaluatorTests {
         let extensionRule = try rule(["extension"], predicate: .extensionXOR, profile: questionnaire)
         #expect(evidence.invariantFindings.first { $0.rule.id == title }?.passed == true)
         #expect(evidence.invariantFindings.first { $0.rule.id == extensionRule }?.passed == true)
+        let algorithm = try rule(
+            ["extension"],
+            predicate: .extensionXOR,
+            profile: questionnaire,
+            sliceURL: "http://hl7.org/fhir/StructureDefinition/artifact-versionAlgorithm"
+        )
+        let algorithmFindings = evidence.invariantFindings.filter { $0.rule.id == algorithm }
+        #expect(algorithmFindings.map(\.occurrenceIndices) == [[0]])
+        #expect(algorithmFindings.map(\.passed) == [true])
         #expect(!evidence.complete)
     }
 }
