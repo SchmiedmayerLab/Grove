@@ -15,31 +15,31 @@ private let asciiDigits: [Character] = ["0", "1", "2", "3", "4", "5", "6", "7", 
 /// Parser for ISO8601 DateTime literals as used in FHIRPath.
 /// Implemented in conformance with the `DATE`, `DATETIME`, and `TIME` rules
 /// [in the FHIRPath grammar](https://hl7.org/fhirpath/N1/grammar.html)
-struct DateTimeLiteralParser<Input: StringProtocol>: ~Copyable {
-    enum ParseError: Error {
+package struct DateTimeLiteralParser<Input: StringProtocol>: ~Copyable {
+    package enum ParseError: Error {
         case unexpectedToken(expected: [Character], found: Character?)
         case invalidInput(reason: String)
         case unsupportedLiteral
     }
     
     /// A `Date` as defined by FHIRPath.
-    struct Date: Equatable {
+    package struct Date: Equatable {
         var year: Int
         var month: Int?
         var day: Int?
         
-        var components: DateComponents {
+        package var components: DateComponents {
             DateComponents(year: year, month: month, day: day)
         }
     }
     
     /// A `Time` as defined by FHIRPath.
-    struct Time: Equatable {
+    package struct Time: Equatable {
         var hour: Int
         var minute: Int?
         var second: Int?
         
-        var components: DateComponents {
+        package var components: DateComponents {
             DateComponents(hour: hour, minute: minute, second: second)
         }
         
@@ -57,11 +57,11 @@ struct DateTimeLiteralParser<Input: StringProtocol>: ~Copyable {
     }
     
     /// A `DateTime` as defined by FHIRPath.
-    struct DateTime: Equatable {
+    package struct DateTime: Equatable {
         var date: Date
-        var time: Time?
+        package var time: Time?
         
-        var components: DateComponents {
+        package var components: DateComponents {
             DateComponents(
                 year: date.year,
                 month: date.month,
@@ -73,7 +73,7 @@ struct DateTimeLiteralParser<Input: StringProtocol>: ~Copyable {
         }
     }
     
-    enum Result: Equatable {
+    package enum Result: Equatable {
         case date(Date)
         case time(Time)
         case dateTime(DateTime)
@@ -155,7 +155,7 @@ extension DateTimeLiteralParser {
     /// - Returns: A tuple of a `Date` object representing the parse result, and the `TimeZone`
     ///     in which the date should be interpreted, if specified.
     /// - Throws: if the input cannot be parsed, e.g. because it is in an invalid format.
-    static func parse(_ input: Input) throws(ParseError) -> (Result, TimeZone?) {
+    package static func parse(_ input: Input) throws(ParseError) -> (Result, TimeZone?) {
         let parser = Self(input: input, position: input.startIndex)
         return try parser.run()
     }
