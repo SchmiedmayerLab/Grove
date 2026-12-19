@@ -124,8 +124,8 @@ struct DeviceProfileValidation {
             }
             if let concept = members["type"] {
                 let selected = memberships[index]
-                let display = selected.count == 1 ? selected.first?.preferredDisplay : nil
-                checkConcept(concept, at: at + ".type", preferredDisplay: display)
+                let slice = selected.count == 1 ? selected.first : nil
+                checkConcept(concept, at: at + ".type", preferredDisplay: slice?.preferredDisplay, preferredVersion: slice?.preferredVersion)
             }
         }
     }
@@ -220,7 +220,12 @@ struct DeviceProfileValidation {
         type?.object?["coding"]?.array ?? []
     }
 
-    private mutating func checkConcept(_ value: LosslessJSONValue, at: String, preferredDisplay: String? = nil) {
+    private mutating func checkConcept(
+        _ value: LosslessJSONValue,
+        at: String,
+        preferredDisplay: String? = nil,
+        preferredVersion: String? = nil
+    ) {
         guard let concept = value.object else {
             fail("profile.device-shape", at, "Expected CodeableConcept")
             return
@@ -237,12 +242,12 @@ struct DeviceProfileValidation {
                 fail("profile.device-shape", location, "Expected Coding")
                 continue
             }
-            let single = entries.count == 1 && preferredDisplay != nil
+            let single = entries.count == 1 && preferredDisplay != nil && preferredVersion != nil
             let fields: Set<String> = single ? ["system", "code", "display", "version"] : ["system", "code", "display"]
             checkMembers(coding, allowed: fields, at: location)
             for key in fields.sorted() { checkPrimitive(coding, key, required: false, at: location) }
-            // Only a uniquely pinned Grove slice can supply an implicit edition.
-            let edition = coding["version"] == nil || exact(coding["version"]?.string, GeneratedProfileValidation.guideVersion)
+            // An absent version allows the scoped display check. It states no sender edition.
+            let edition = coding["version"] == nil || preferredVersion.map { exact(coding["version"]?.string, $0) } == true
             if single && !edition { deferCheck("profile.device-terminology", location + ".version") }
             if let display = coding["display"]?.string,
                !single || !edition || !exact(preferredDisplay, display) || coding.keys.contains(where: { !fields.contains($0) }) {

@@ -11,12 +11,12 @@
 
 /// Snapshot-derived facts for first-stage wearable profile validation. They do not establish rule execution or admission qualification.
 package enum GeneratedProfileValidation {
-    package static let guideRevision = "f6dd37f9a191a2579798bbaff6404097947562d4"
+    package static let guideRevision = "66a22f1f567b31d8dce43b14ddd4713c34cea135"
     package static let guideVersion = "0.10.0"
     package static let fhirVersion = "4.0.1"
-    package static let buildProvenanceSHA256 = "d651f44f28633a65ad4934e6ac1c62b03f2d808e1f17ca820364d7a7e3c144ca"
-    package static let sourceEvidenceSHA256 = "f541cf14158752317ef88528ed41521a9a20b52d9c450a859b91efb82718f7af"
-    package static let coverageSHA256 = "ab572efa05748a9f5ed0ccb5489e48d6d33787b5059caf46f4dc0443b4043a0d"
+    package static let buildProvenanceSHA256 = "817129cce3595c8ed916a995efe4a4007e44d35bdb3cbe582c5f639249e34680"
+    package static let sourceEvidenceSHA256 = "e8b44ce5303143d29835f4eb3398e9115bc2594167a17dbaba4a713590becb11"
+    package static let coverageSHA256 = "4332229810baafeda3359aeb05653a21d6d9ce41d5b836321a18b1e4f655a05a"
     package static let nativeAdmissionQualified = false
 
     package struct Cardinality: Hashable, Sendable {
@@ -134,12 +134,12 @@ package enum GeneratedProfileValidation {
             .init(identity: "hl7.fhir.r4.core#4.0.1", sha256: "ebd7731df7d36b5b7d39d5fb6c9d77b44bb7fe5742f1a2e87f164738c3289d44"),
             .init(identity: "hl7.fhir.uv.extensions.r4#5.4.0", sha256: "e93eb1ece7d14e6b3dfaa7af5ac510577957cb5fd2b61ef95cdcfbbdca81c96d"),
             .init(identity: "hl7.terminology.r4#7.5.0", sha256: "1da3004587602c3f5120061abc2309fef1f96668a477a9964354fa9af6fa6e60"),
-            .init(identity: "org.grovealliance.fhir.clinical-records#0.10.0", sha256: "c484dd0e35de7b9293ba1aadc44a56f733406acea2e90303a4104afce5328d2e"),
-            .init(identity: "org.grovealliance.fhir.healthkit#0.10.0", sha256: "d7093b0d06c7ebbc5a20a98d7759689c13365c8d97959ed01049c9ac2e29b999"),
-            .init(identity: "org.grovealliance.fhir.mobile#0.10.0", sha256: "f04786e161ec9f24e1736ac422991bcb12216b494e96732512811beaa807dcf5"),
-            .init(identity: "org.grovealliance.fhir.providers#0.10.0", sha256: "2661f065d725fbc56716a9e3bf8fb584a0578879270332c5bba2253376f95326"),
-            .init(identity: "org.grovealliance.fhir.sensor#0.10.0", sha256: "9691d6f5cecbfa3c089062eaefafd5ae5675d4a4111a18c8dd39ef17df96dd6b"),
-            .init(identity: "org.grovealliance.fhir.withings#0.10.0", sha256: "a98b5564480ec75d62a64aa5594452f93d45b572419a1e97a0505cd21d606e18"),
+            .init(identity: "org.grovealliance.fhir.clinical-records#0.10.0", sha256: "4c8aa61b94d532b44d795121d4fe5020f94124a2118b9a9ae0fca11c418c6733"),
+            .init(identity: "org.grovealliance.fhir.healthkit#0.10.0", sha256: "ab64c5c73237996fb4244c026fb9de27a0264d73e07a788c552d9cd6cac6bab3"),
+            .init(identity: "org.grovealliance.fhir.mobile#0.10.0", sha256: "d408e48d906a398f3c558ac52970de90e36c6ad157b335193d59a865cf2064b0"),
+            .init(identity: "org.grovealliance.fhir.providers#0.10.0", sha256: "2b66312ee2f06704738d4140af69c8dc8047008032b580b8b8c7671003171902"),
+            .init(identity: "org.grovealliance.fhir.sensor#0.10.0", sha256: "39948926650518ae147ffcc76059a10c92d3834bf51ce81d3fccfd821fc7b17e"),
+            .init(identity: "org.grovealliance.fhir.withings#0.10.0", sha256: "590d294da20f70e4913208fabcf1090bce1552f5fe9d5265ad0b1a68f6052957"),
         ]
     )
 
@@ -11587,6 +11587,7 @@ package enum GeneratedProfileValidation {
         package let code: String
         package let fixedSystem: String?
         package let preferredDisplay: String?
+        package let preferredVersion: String?
     }
 
     package struct DeviceFacts: Sendable {
@@ -11621,14 +11622,14 @@ package enum GeneratedProfileValidation {
             ],
             slices: [
                 "identifier": [
-                    .init(name: "applicationSnapshot", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role", code: "device-snapshot", fixedSystem: nil, preferredDisplay: nil),
+                    .init(name: "applicationSnapshot", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role", code: "device-snapshot", fixedSystem: nil, preferredDisplay: nil, preferredVersion: nil),
                 ],
                 "deviceName": [
-                    .init(name: "applicationName", cardinality: .init(minimum: 1, maximum: 1), system: nil, code: "user-friendly-name", fixedSystem: nil, preferredDisplay: nil),
+                    .init(name: "applicationName", cardinality: .init(minimum: 1, maximum: 1), system: nil, code: "user-friendly-name", fixedSystem: nil, preferredDisplay: nil, preferredVersion: nil),
                 ],
                 "version": [
-                    .init(name: "applicationVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531975", fixedSystem: nil, preferredDisplay: nil),
-                    .init(name: "applicationBuild", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "build", fixedSystem: nil, preferredDisplay: nil),
+                    .init(name: "applicationVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531975", fixedSystem: nil, preferredDisplay: "MDC_ID_PROD_SPEC_SW", preferredVersion: "2024-12-05"),
+                    .init(name: "applicationBuild", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "build", fixedSystem: nil, preferredDisplay: nil, preferredVersion: nil),
                 ],
             ],
             parent: "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device"
@@ -11655,13 +11656,13 @@ package enum GeneratedProfileValidation {
             ],
             slices: [
                 "identifier": [
-                    .init(name: "snapshot", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role", code: "device-snapshot", fixedSystem: nil, preferredDisplay: nil),
+                    .init(name: "snapshot", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role", code: "device-snapshot", fixedSystem: nil, preferredDisplay: nil, preferredVersion: nil),
                 ],
                 "deviceName": [],
                 "version": [
-                    .init(name: "operatingSystemVersion", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-version", fixedSystem: nil, preferredDisplay: "Operating system version"),
-                    .init(name: "operatingSystemName", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-name", fixedSystem: nil, preferredDisplay: nil),
-                    .init(name: "operatingSystemBuild", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-build", fixedSystem: nil, preferredDisplay: nil),
+                    .init(name: "operatingSystemVersion", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-version", fixedSystem: nil, preferredDisplay: "Operating system version", preferredVersion: "0.10.0"),
+                    .init(name: "operatingSystemName", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-name", fixedSystem: nil, preferredDisplay: nil, preferredVersion: nil),
+                    .init(name: "operatingSystemBuild", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-build", fixedSystem: nil, preferredDisplay: nil, preferredVersion: nil),
                 ],
             ],
             parent: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1"
@@ -11688,18 +11689,18 @@ package enum GeneratedProfileValidation {
             ],
             slices: [
                 "identifier": [
-                    .init(name: "physicalUnit", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role", code: "recording-device", fixedSystem: nil, preferredDisplay: nil),
-                    .init(name: "snapshot", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role", code: "device-snapshot", fixedSystem: nil, preferredDisplay: nil),
-                    .init(name: "localIdentifier", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-device-identifier-type", code: "device-local-identifier", fixedSystem: nil, preferredDisplay: nil),
+                    .init(name: "physicalUnit", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role", code: "recording-device", fixedSystem: nil, preferredDisplay: nil, preferredVersion: nil),
+                    .init(name: "snapshot", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role", code: "device-snapshot", fixedSystem: nil, preferredDisplay: nil, preferredVersion: nil),
+                    .init(name: "localIdentifier", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-device-identifier-type", code: "device-local-identifier", fixedSystem: nil, preferredDisplay: nil, preferredVersion: nil),
                 ],
                 "deviceName": [],
                 "version": [
-                    .init(name: "hardwareVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531974", fixedSystem: nil, preferredDisplay: nil),
-                    .init(name: "firmwareVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531976", fixedSystem: nil, preferredDisplay: nil),
-                    .init(name: "softwareVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531975", fixedSystem: nil, preferredDisplay: nil),
-                    .init(name: "operatingSystemName", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-name", fixedSystem: nil, preferredDisplay: nil),
-                    .init(name: "operatingSystemVersion", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-version", fixedSystem: nil, preferredDisplay: "Operating system version"),
-                    .init(name: "operatingSystemBuild", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-build", fixedSystem: nil, preferredDisplay: nil),
+                    .init(name: "hardwareVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531974", fixedSystem: nil, preferredDisplay: "MDC_ID_PROD_SPEC_HW", preferredVersion: "2024-12-05"),
+                    .init(name: "firmwareVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531976", fixedSystem: nil, preferredDisplay: "MDC_ID_PROD_SPEC_FW", preferredVersion: "2024-12-05"),
+                    .init(name: "softwareVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531975", fixedSystem: nil, preferredDisplay: "MDC_ID_PROD_SPEC_SW", preferredVersion: "2024-12-05"),
+                    .init(name: "operatingSystemName", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-name", fixedSystem: nil, preferredDisplay: nil, preferredVersion: nil),
+                    .init(name: "operatingSystemVersion", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-version", fixedSystem: nil, preferredDisplay: "Operating system version", preferredVersion: "0.10.0"),
+                    .init(name: "operatingSystemBuild", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-build", fixedSystem: nil, preferredDisplay: nil, preferredVersion: nil),
                 ],
             ],
             parent: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1"
@@ -11726,15 +11727,15 @@ package enum GeneratedProfileValidation {
             ],
             slices: [
                 "identifier": [
-                    .init(name: "applicationSnapshot", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role", code: "device-snapshot", fixedSystem: nil, preferredDisplay: nil),
-                    .init(name: "appleBundleId", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-identifier-type", code: "apple-bundle-id", fixedSystem: "https://grovealliance.org/fhir/healthkit/NamingSystem/apple-bundle-id", preferredDisplay: nil),
+                    .init(name: "applicationSnapshot", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role", code: "device-snapshot", fixedSystem: nil, preferredDisplay: nil, preferredVersion: nil),
+                    .init(name: "appleBundleId", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-identifier-type", code: "apple-bundle-id", fixedSystem: "https://grovealliance.org/fhir/healthkit/NamingSystem/apple-bundle-id", preferredDisplay: nil, preferredVersion: nil),
                 ],
                 "deviceName": [
-                    .init(name: "applicationName", cardinality: .init(minimum: 1, maximum: 1), system: nil, code: "user-friendly-name", fixedSystem: nil, preferredDisplay: nil),
+                    .init(name: "applicationName", cardinality: .init(minimum: 1, maximum: 1), system: nil, code: "user-friendly-name", fixedSystem: nil, preferredDisplay: nil, preferredVersion: nil),
                 ],
                 "version": [
-                    .init(name: "applicationVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531975", fixedSystem: nil, preferredDisplay: nil),
-                    .init(name: "applicationBuild", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "build", fixedSystem: nil, preferredDisplay: nil),
+                    .init(name: "applicationVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531975", fixedSystem: nil, preferredDisplay: "MDC_ID_PROD_SPEC_SW", preferredVersion: "2024-12-05"),
+                    .init(name: "applicationBuild", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "build", fixedSystem: nil, preferredDisplay: nil, preferredVersion: nil),
                 ],
             ],
             parent: "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device"
@@ -14132,5 +14133,106 @@ extension GeneratedProfileValidation {
                     .init(name: "valueQuantity", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: nil),
                     .init(name: "valueCodeableConcept", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
                 ])),
+    ]
+}
+
+extension GeneratedProfileValidation {
+    static let heartRateAdmissionCoverageSHA256 = "4332229810baafeda3359aeb05653a21d6d9ce41d5b836321a18b1e4f655a05a"
+    static let heartRateAdmissionApplications: [HeartRateAdmission.Application] = [
+        .init(
+            identity: ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate", "0.10.0"],
+            effectiveCount: 725,
+            typed: [958, 963, 964, 17031],
+            structural: [640, 645, 657, 662, 977, 978, 984, 985, 995, 1114, 1180, 1198, 1205, 1212, 1217],
+            nested: [791, 792, 796, 810, 816, 817, 819, 823, 829, 834, 839, 844, 845, 849, 863, 869, 870, 872, 876, 882, 887, 892, 897, 902, 916, 922, 923, 925, 929, 935, 940, 945, 1228, 1248, 1255, 1261, 1277, 1299, 1318, 1319, 1330],
+            inherited: [643, 655, 660, 669, 670, 677, 678, 685, 686, 693, 694, 722, 723, 736, 747, 748, 755, 762, 767, 773, 779, 784, 789, 799, 800, 807, 814, 821, 826, 832, 837, 842, 852, 853, 860, 867, 874, 879, 885, 890, 895, 905, 906, 913, 920, 927, 932, 938, 943, 948, 953, 959, 968, 975, 982, 988, 993, 998, 1005, 1015, 1016, 1023, 1033, 1034, 1041, 1042, 1053, 1064, 1065, 1072, 1073, 1083, 1093, 1094, 1101, 1102, 1112, 1118, 1124, 1134, 1135, 1141, 1155, 1162, 1169, 1178, 1185, 1190, 1196, 1203, 1210, 1215, 1221, 1231, 1232, 1245, 1252, 1259, 1265, 1275, 1280, 1286, 1292, 1302, 1303, 1316, 1321, 1328, 1334],
+            binding: [754, 806, 859, 912, 1176, 1326],
+            opaque: [827, 880, 933],
+            presence: [625, 627, 1222, 1246, 1253],
+            staticInvariant: [626, 632, 633, 634],
+            unresolved: [620, 621, 622, 623, 624, 628, 629, 630, 631, 635, 636, 637, 638, 639, 641, 642, 644, 646, 647, 648, 649, 650, 651, 652, 653, 654, 656, 658, 659, 661, 663, 664, 665, 666, 667, 668, 671, 672, 673, 674, 675, 676, 679, 680, 681, 682, 683, 684, 687, 688, 689, 690, 691, 692, 695, 696, 697, 698, 699, 700, 701, 702, 703, 704, 705, 706, 707, 708, 709, 710, 711, 712, 713, 714, 715, 716, 717, 718, 719, 720, 721, 724, 725, 726, 727, 728, 729, 730, 731, 732, 733, 734, 735, 737, 738, 739, 740, 741, 742, 743, 744, 745, 746, 749, 750, 751, 752, 753, 756, 757, 758, 759, 760, 761, 763, 764, 765, 766, 768, 769, 770, 771, 772, 774, 775, 776, 777, 778, 780, 781, 782, 783, 785, 786, 787, 788, 790, 793, 794, 795, 797, 798, 801, 802, 803, 804, 805, 808, 809, 811, 812, 813, 815, 818, 820, 822, 824, 825, 828, 830, 831, 833, 835, 836, 838, 840, 841, 843, 846, 847, 848, 850, 851, 854, 855, 856, 857, 858, 861, 862, 864, 865, 866, 868, 871, 873, 875, 877, 878, 881, 883, 884, 886, 888, 889, 891, 893, 894, 896, 898, 899, 900, 901, 903, 904, 907, 908, 909, 910, 911, 914, 915, 917, 918, 919, 921, 924, 926, 928, 930, 931, 934, 936, 937, 939, 941, 942, 944, 946, 947, 949, 950, 951, 952, 954, 955, 956, 957, 960, 961, 962, 965, 966, 967, 969, 970, 971, 972, 973, 976, 979, 981, 983, 986, 987, 989, 990, 991, 992, 994, 996, 997, 999, 1000, 1001, 1002, 1003, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1017, 1018, 1019, 1020, 1021, 1022, 1024, 1025, 1026, 1027, 1028, 1029, 1030, 1031, 1032, 1035, 1036, 1037, 1038, 1039, 1040, 1043, 1044, 1045, 1046, 1047, 1048, 1049, 1050, 1051, 1052, 1054, 1055, 1056, 1058, 1059, 1060, 1061, 1062, 1063, 1066, 1067, 1068, 1069, 1070, 1071, 1074, 1075, 1076, 1077, 1078, 1079, 1080, 1081, 1082, 1084, 1085, 1086, 1087, 1088, 1089, 1090, 1091, 1092, 1095, 1096, 1097, 1098, 1099, 1100, 1103, 1104, 1105, 1106, 1107, 1108, 1109, 1110, 1111, 1113, 1115, 1116, 1117, 1119, 1120, 1121, 1122, 1123, 1125, 1126, 1127, 1128, 1129, 1130, 1131, 1132, 1133, 1136, 1137, 1138, 1139, 1140, 1142, 1143, 1144, 1145, 1146, 1147, 1148, 1149, 1150, 1151, 1152, 1153, 1154, 1156, 1157, 1158, 1159, 1160, 1161, 1163, 1164, 1165, 1166, 1167, 1168, 1170, 1171, 1172, 1173, 1174, 1175, 1177, 1179, 1181, 1182, 1183, 1184, 1186, 1187, 1188, 1189, 1191, 1192, 1193, 1194, 1195, 1197, 1199, 1200, 1201, 1202, 1204, 1207, 1209, 1211, 1213, 1214, 1216, 1218, 1219, 1220, 1223, 1224, 1225, 1226, 1227, 1229, 1230, 1233, 1234, 1235, 1236, 1237, 1238, 1239, 1240, 1241, 1242, 1243, 1244, 1247, 1249, 1250, 1251, 1254, 1256, 1257, 1258, 1260, 1262, 1263, 1264, 1266, 1267, 1268, 1269, 1270, 1271, 1272, 1273, 1274, 1276, 1278, 1279, 1281, 1282, 1283, 1284, 1285, 1287, 1288, 1289, 1290, 1291, 1293, 1294, 1295, 1296, 1297, 1298, 1300, 1301, 1304, 1305, 1306, 1307, 1308, 1309, 1310, 1311, 1312, 1313, 1314, 1315, 1317, 1320, 1322, 1323, 1324, 1325, 1327, 1329, 1331, 1332, 1333, 1335, 1336, 1337, 1338, 1339, 1340, 1341, 1342, 1343, 1382, 1383, 1384, 1387, 16375, 17030],
+            typedFallback: [958, 963, 964],
+            sourceTypes: [],
+            choiceApplicability: [],
+            identifierSliceBindings: [40, 41, 42],
+            opaqueFields: [.init(field: 803, rules: [827]), .init(field: 810, rules: [880]), .init(field: 817, rules: [933])],
+            typedPresenceOverlap: [625, 627]
+        ),
+        .init(
+            identity: ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/heartrate", "4.0.1"],
+            effectiveCount: 498,
+            typed: [963, 964, 27144, 27145, 27843, 27844, 27858, 27869],
+            structural: [640, 645, 657, 662, 977, 978, 984, 985, 995, 1114, 1180, 1198, 1205, 1212, 1217],
+            nested: [1228, 1248, 1255, 1261, 1277, 1299, 1318, 1319, 1330, 13126, 13186],
+            inherited: [643, 655, 660, 669, 670, 736, 948, 953, 959, 968, 975, 982, 988, 993, 998, 1112, 1118, 1124, 1178, 1185, 1190, 1196, 1203, 1210, 1215, 1221, 1231, 1232, 1245, 1252, 1259, 1265, 1275, 1280, 1286, 1292, 1302, 1303, 1316, 1321, 1328, 1334, 13129, 13130, 13136, 13183, 27148, 27158, 27159, 27165, 27175, 27176, 27182, 27189, 27194, 27201, 27207, 27212, 27270, 27680, 27681, 27687, 27694, 27701, 27709, 27717, 27841, 27850, 27851, 27857, 27863, 27868, 27874, 27880],
+            binding: [27693],
+            opaque: [],
+            presence: [625],
+            staticInvariant: [],
+            unresolved: [620, 621, 622, 623, 624, 626, 636, 637, 638, 639, 641, 644, 646, 647, 648, 649, 650, 651, 652, 653, 656, 658, 659, 661, 663, 664, 665, 666, 667, 668, 671, 672, 673, 675, 729, 730, 731, 732, 733, 734, 735, 737, 738, 742, 949, 950, 951, 954, 955, 956, 960, 961, 962, 965, 966, 969, 970, 972, 973, 976, 979, 981, 983, 986, 987, 989, 990, 991, 994, 996, 999, 1000, 1001, 1002, 1113, 1115, 1117, 1119, 1120, 1121, 1125, 1126, 1127, 1128, 1129, 1179, 1181, 1182, 1183, 1186, 1187, 1188, 1189, 1191, 1192, 1193, 1194, 1197, 1199, 1201, 1204, 1209, 1211, 1213, 1216, 1218, 1223, 1224, 1225, 1226, 1227, 1229, 1230, 1233, 1234, 1235, 1236, 1237, 1238, 1239, 1240, 1241, 1242, 1243, 1244, 1247, 1249, 1251, 1254, 1256, 1260, 1262, 1263, 1266, 1267, 1268, 1269, 1270, 1271, 1272, 1273, 1274, 1276, 1278, 1279, 1281, 1282, 1283, 1287, 1288, 1289, 1293, 1294, 1295, 1296, 1297, 1298, 1300, 1301, 1304, 1305, 1306, 1307, 1308, 1309, 1310, 1311, 1312, 1313, 1314, 1317, 1320, 1322, 1323, 1324, 1325, 1329, 1331, 1332, 1335, 1336, 1337, 1338, 1339, 1341, 1342, 1343, 1383, 1387, 13060, 13125, 13127, 13128, 13131, 13132, 13133, 13134, 13135, 13137, 13141, 13184, 13185, 13187, 13188, 17110, 21134, 21202, 25955, 26053, 26534, 26537, 26538, 26539, 26540, 26541, 26542, 26546, 26547, 26548, 26551, 26552, 26553, 26554, 26555, 26556, 26557, 26558, 26559, 26560, 26561, 26562, 26566, 26567, 26568, 27146, 27147, 27149, 27150, 27151, 27152, 27153, 27154, 27155, 27156, 27157, 27160, 27161, 27162, 27163, 27164, 27166, 27167, 27168, 27169, 27170, 27171, 27172, 27173, 27174, 27177, 27178, 27179, 27180, 27181, 27183, 27184, 27185, 27186, 27187, 27188, 27190, 27191, 27192, 27193, 27195, 27196, 27197, 27198, 27199, 27200, 27202, 27203, 27204, 27205, 27206, 27208, 27209, 27210, 27211, 27213, 27214, 27215, 27216, 27217, 27218, 27219, 27220, 27265, 27266, 27267, 27268, 27269, 27271, 27273, 27274, 27275, 27276, 27277, 27278, 27281, 27282, 27283, 27284, 27285, 27675, 27676, 27677, 27678, 27679, 27682, 27683, 27684, 27685, 27686, 27688, 27689, 27690, 27691, 27692, 27695, 27696, 27697, 27698, 27699, 27700, 27702, 27703, 27704, 27705, 27706, 27707, 27708, 27710, 27711, 27712, 27713, 27714, 27715, 27718, 27719, 27720, 27721, 27722, 27723, 27840, 27842, 27845, 27846, 27847, 27848, 27849, 27852, 27853, 27854, 27855, 27856, 27859, 27860, 27861, 27862, 27864, 27865, 27866, 27867, 27870, 27871, 27872, 27873, 27875, 27876, 27877, 27878, 27879, 27881, 27882, 27883, 27884, 27885],
+            typedFallback: [963, 964, 27145],
+            sourceTypes: [],
+            choiceApplicability: [27282],
+            identifierSliceBindings: [],
+            opaqueFields: [],
+            typedPresenceOverlap: [625]
+        ),
+        .init(
+            identity: ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/vitalsigns", "4.0.1"],
+            effectiveCount: 376,
+            typed: [963, 964, 27145, 29857],
+            structural: [640, 645, 657, 662, 977, 978, 984, 985, 995, 1114, 1180, 1198, 1205, 1212, 1217],
+            nested: [1228, 1248, 1255, 1261, 1277, 1299, 1318, 1319, 1330],
+            inherited: [643, 655, 660, 669, 670, 736, 948, 953, 959, 968, 975, 982, 988, 993, 998, 1112, 1118, 1124, 1178, 1185, 1190, 1196, 1203, 1210, 1215, 1221, 1231, 1232, 1245, 1252, 1259, 1265, 1275, 1280, 1286, 1292, 1302, 1303, 1316, 1321, 1328, 1334, 27148, 27158, 27159, 27165, 27175, 27176, 27182, 27189, 27194, 27201, 27207, 27212],
+            binding: [],
+            opaque: [],
+            presence: [625],
+            staticInvariant: [],
+            unresolved: [620, 621, 622, 623, 624, 626, 636, 637, 638, 639, 641, 644, 646, 647, 648, 649, 650, 651, 652, 653, 656, 658, 659, 661, 663, 664, 665, 666, 667, 668, 671, 672, 673, 675, 729, 730, 731, 732, 733, 734, 735, 737, 738, 742, 949, 950, 951, 954, 955, 956, 960, 961, 962, 965, 966, 969, 970, 972, 973, 976, 979, 981, 983, 986, 987, 989, 990, 991, 994, 996, 999, 1000, 1001, 1002, 1113, 1115, 1117, 1119, 1120, 1121, 1125, 1126, 1127, 1128, 1179, 1181, 1182, 1183, 1186, 1187, 1188, 1189, 1191, 1192, 1193, 1194, 1197, 1199, 1201, 1204, 1209, 1211, 1213, 1216, 1218, 1223, 1224, 1225, 1226, 1227, 1229, 1230, 1233, 1234, 1235, 1236, 1237, 1238, 1239, 1240, 1241, 1242, 1243, 1244, 1247, 1249, 1251, 1254, 1256, 1260, 1262, 1263, 1266, 1267, 1268, 1269, 1270, 1271, 1272, 1273, 1274, 1276, 1278, 1279, 1281, 1282, 1283, 1287, 1288, 1289, 1293, 1294, 1295, 1296, 1297, 1298, 1300, 1301, 1304, 1305, 1306, 1307, 1308, 1309, 1310, 1311, 1312, 1313, 1314, 1317, 1320, 1322, 1323, 1324, 1325, 1329, 1331, 1332, 1335, 1336, 1337, 1338, 1339, 1341, 1342, 1343, 1383, 1386, 1387, 13060, 21134, 21202, 25955, 26053, 26534, 26537, 26538, 26539, 26540, 26541, 26542, 26546, 26547, 26548, 26551, 26552, 26553, 26554, 26555, 26556, 26557, 26558, 26559, 26560, 26561, 26562, 26566, 26567, 26568, 27146, 27147, 27149, 27150, 27151, 27152, 27153, 27154, 27155, 27156, 27157, 27160, 27161, 27162, 27163, 27164, 27166, 27167, 27168, 27169, 27170, 27171, 27172, 27173, 27174, 27177, 27178, 27179, 27180, 27181, 27183, 27184, 27185, 27186, 27187, 27188, 27190, 27191, 27192, 27193, 27195, 27196, 27197, 27198, 27199, 27200, 27202, 27203, 27204, 27205, 27206, 27208, 27209, 27210, 27211, 27213, 27214, 27215, 27216, 27217, 27218, 27265, 27266, 27267, 27276, 27277, 27278, 27281, 27282, 27283, 27284, 27285, 27723, 29856],
+            typedFallback: [963, 964, 27145],
+            sourceTypes: [],
+            choiceApplicability: [27282],
+            identifierSliceBindings: [],
+            opaqueFields: [],
+            typedPresenceOverlap: [625]
+        ),
+        .init(
+            identity: ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-observation", "0.10.0"],
+            effectiveCount: 757,
+            typed: [958, 963, 964],
+            structural: [640, 645, 657, 662, 977, 978, 984, 985, 995, 1180, 1198, 1205, 1212, 1217, 1385],
+            nested: [791, 792, 796, 810, 816, 817, 819, 823, 829, 834, 839, 844, 845, 849, 863, 869, 870, 872, 876, 882, 887, 892, 897, 902, 916, 922, 923, 925, 929, 935, 940, 945, 1228, 1248, 1255, 1261, 1277, 2646, 2651, 2665, 2671, 2672, 2674, 2679, 2684, 2689, 2694],
+            inherited: [643, 655, 660, 669, 670, 677, 678, 685, 686, 693, 694, 722, 723, 736, 789, 799, 800, 807, 814, 821, 826, 832, 837, 842, 852, 853, 860, 867, 874, 879, 885, 890, 895, 905, 906, 913, 920, 927, 932, 938, 943, 948, 953, 959, 968, 975, 982, 988, 993, 998, 1005, 1015, 1016, 1023, 1033, 1034, 1041, 1042, 1053, 1064, 1065, 1072, 1073, 1083, 1093, 1094, 1101, 1102, 1118, 1124, 1178, 1185, 1190, 1196, 1203, 1210, 1215, 1221, 1231, 1232, 1245, 1252, 1259, 1265, 1275, 1280, 1286, 1292, 1302, 1303, 1316, 1321, 1328, 1334, 2630, 2631, 2637, 2638, 2644, 2654, 2655, 2662, 2669, 2676, 2682, 2687, 2692, 2701, 2711, 2712, 2725, 2732, 2746],
+            binding: [806, 859, 912, 1176, 1326, 2661, 2731],
+            opaque: [827, 880, 933],
+            presence: [625, 627, 1222, 1246, 1253],
+            staticInvariant: [],
+            unresolved: [620, 621, 622, 623, 624, 626, 628, 629, 630, 631, 632, 633, 634, 635, 636, 637, 638, 639, 641, 642, 644, 646, 647, 648, 649, 650, 651, 652, 653, 654, 656, 658, 659, 661, 663, 664, 665, 666, 667, 668, 671, 672, 674, 675, 676, 679, 680, 681, 682, 683, 684, 687, 688, 689, 690, 691, 692, 695, 696, 697, 698, 699, 700, 701, 702, 703, 704, 705, 706, 707, 708, 709, 710, 711, 712, 713, 714, 715, 716, 717, 718, 719, 720, 721, 724, 725, 726, 727, 728, 729, 730, 731, 732, 733, 734, 735, 737, 738, 739, 740, 741, 742, 790, 793, 794, 795, 797, 798, 801, 802, 803, 804, 805, 808, 809, 811, 812, 813, 815, 818, 820, 822, 824, 825, 828, 830, 831, 833, 835, 836, 838, 840, 841, 843, 846, 847, 848, 850, 851, 854, 855, 856, 857, 858, 861, 862, 864, 865, 866, 868, 871, 873, 875, 877, 878, 881, 883, 884, 886, 888, 889, 891, 893, 894, 896, 898, 899, 900, 901, 903, 904, 907, 908, 909, 910, 911, 914, 915, 917, 918, 919, 921, 924, 926, 928, 930, 931, 934, 936, 937, 939, 941, 942, 944, 946, 947, 949, 950, 951, 952, 954, 955, 956, 957, 960, 961, 962, 965, 966, 967, 969, 970, 971, 972, 973, 976, 979, 981, 983, 986, 987, 989, 990, 991, 992, 994, 996, 997, 999, 1000, 1001, 1002, 1003, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1017, 1018, 1019, 1020, 1021, 1022, 1024, 1025, 1026, 1027, 1028, 1029, 1030, 1031, 1032, 1035, 1036, 1037, 1038, 1039, 1040, 1043, 1044, 1045, 1046, 1047, 1048, 1049, 1050, 1051, 1052, 1054, 1055, 1056, 1058, 1059, 1060, 1061, 1062, 1063, 1066, 1067, 1068, 1069, 1070, 1071, 1074, 1075, 1076, 1077, 1078, 1079, 1080, 1081, 1082, 1084, 1085, 1086, 1087, 1088, 1089, 1090, 1091, 1092, 1095, 1096, 1097, 1098, 1099, 1100, 1103, 1104, 1105, 1106, 1107, 1108, 1109, 1110, 1111, 1112, 1113, 1115, 1116, 1117, 1119, 1120, 1121, 1122, 1123, 1125, 1126, 1127, 1128, 1177, 1179, 1181, 1182, 1183, 1184, 1186, 1187, 1188, 1189, 1191, 1192, 1193, 1194, 1195, 1197, 1199, 1200, 1201, 1202, 1204, 1207, 1209, 1211, 1213, 1214, 1216, 1218, 1219, 1220, 1223, 1224, 1225, 1226, 1227, 1229, 1230, 1233, 1234, 1235, 1236, 1237, 1238, 1239, 1240, 1241, 1242, 1243, 1244, 1247, 1249, 1250, 1251, 1254, 1256, 1257, 1258, 1260, 1262, 1263, 1264, 1266, 1267, 1268, 1269, 1270, 1271, 1272, 1273, 1274, 1276, 1278, 1279, 1281, 1282, 1283, 1284, 1285, 1287, 1288, 1289, 1290, 1291, 1293, 1294, 1295, 1296, 1297, 1298, 1299, 1300, 1301, 1304, 1305, 1306, 1307, 1308, 1309, 1310, 1311, 1312, 1313, 1314, 1315, 1317, 1318, 1319, 1320, 1322, 1323, 1324, 1325, 1327, 1329, 1330, 1331, 1332, 1333, 1335, 1336, 1337, 1338, 1339, 1340, 1341, 1342, 1343, 1382, 1383, 1384, 1386, 1387, 1405, 2626, 2627, 2628, 2629, 2632, 2633, 2634, 2635, 2636, 2639, 2640, 2641, 2642, 2643, 2645, 2647, 2648, 2649, 2650, 2652, 2653, 2656, 2657, 2658, 2659, 2660, 2663, 2664, 2666, 2667, 2668, 2670, 2673, 2675, 2677, 2678, 2680, 2681, 2683, 2685, 2686, 2688, 2690, 2691, 2693, 2695, 2696, 2700, 2702, 2703, 2704, 2705, 2706, 2707, 2708, 2709, 2710, 2713, 2714, 2715, 2716, 2717, 2718, 2719, 2720, 2721, 2722, 2723, 2724, 2726, 2727, 2728, 2729, 2730, 2733, 2734, 2735, 2736, 2737, 2738, 2739, 2740, 2741, 2742, 2743, 2744, 2745, 2747, 2748, 2749, 2750, 2751, 2752, 2753, 2754, 2755],
+            typedFallback: [958, 963, 964],
+            sourceTypes: [.init(identity: ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type", "0.10.0"], url: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type", fieldIndex: 110, ruleID: 14823)],
+            choiceApplicability: [],
+            identifierSliceBindings: [40, 41, 42, 45],
+            opaqueFields: [.init(field: 803, rules: [827]), .init(field: 810, rules: [880]), .init(field: 817, rules: [933])],
+            typedPresenceOverlap: [625, 627]
+        ),
+        .init(
+            identity: ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-observation", "0.10.0"],
+            effectiveCount: 713,
+            typed: [958, 963, 964],
+            structural: [640, 645, 657, 662, 977, 978, 984, 985, 995, 1180, 1198, 1205, 1212, 1217, 1385],
+            nested: [791, 792, 796, 810, 816, 817, 819, 823, 829, 834, 839, 844, 845, 849, 863, 869, 870, 872, 876, 882, 887, 892, 897, 902, 916, 922, 923, 925, 929, 935, 940, 945, 1228, 1248, 1255, 1261, 1277, 1299, 1318, 1319, 1330],
+            inherited: [643, 655, 660, 669, 670, 677, 678, 685, 686, 693, 694, 722, 723, 736, 747, 748, 755, 762, 767, 773, 779, 784, 789, 799, 800, 807, 814, 821, 826, 832, 837, 842, 852, 853, 860, 867, 874, 879, 885, 890, 895, 905, 906, 913, 920, 927, 932, 938, 943, 948, 953, 959, 968, 975, 982, 988, 993, 998, 1005, 1015, 1016, 1023, 1033, 1034, 1041, 1042, 1053, 1064, 1065, 1072, 1073, 1083, 1093, 1094, 1101, 1102, 1118, 1124, 1178, 1185, 1190, 1196, 1203, 1210, 1215, 1221, 1231, 1232, 1245, 1252, 1259, 1265, 1275, 1280, 1286, 1292, 1302, 1303, 1316, 1321, 1328, 1334, 1345, 1346, 1375, 1376],
+            binding: [754, 806, 859, 912, 1176, 1326, 1368],
+            opaque: [827, 880, 933],
+            presence: [625, 627, 1222, 1246, 1253],
+            staticInvariant: [],
+            unresolved: [620, 621, 622, 623, 624, 626, 628, 629, 630, 631, 632, 633, 634, 635, 636, 637, 638, 639, 641, 642, 644, 646, 647, 648, 649, 650, 651, 652, 653, 654, 656, 658, 659, 661, 663, 664, 665, 666, 667, 668, 671, 672, 674, 675, 676, 679, 680, 681, 682, 683, 684, 687, 688, 689, 690, 691, 692, 695, 696, 697, 698, 699, 700, 701, 702, 703, 704, 705, 706, 707, 708, 709, 710, 711, 712, 713, 714, 715, 716, 717, 718, 719, 720, 721, 724, 725, 726, 727, 728, 729, 730, 731, 732, 733, 734, 735, 737, 738, 739, 740, 741, 742, 743, 744, 745, 746, 749, 750, 751, 752, 753, 756, 757, 758, 759, 760, 761, 763, 764, 765, 766, 768, 769, 770, 771, 772, 774, 775, 776, 777, 778, 780, 781, 782, 783, 785, 786, 787, 788, 790, 793, 794, 795, 797, 798, 801, 802, 803, 804, 805, 808, 809, 811, 812, 813, 815, 818, 820, 822, 824, 825, 828, 830, 831, 833, 835, 836, 838, 840, 841, 843, 846, 847, 848, 850, 851, 854, 855, 856, 857, 858, 861, 862, 864, 865, 866, 868, 871, 873, 875, 877, 878, 881, 883, 884, 886, 888, 889, 891, 893, 894, 896, 898, 899, 900, 901, 903, 904, 907, 908, 909, 910, 911, 914, 915, 917, 918, 919, 921, 924, 926, 928, 930, 931, 934, 936, 937, 939, 941, 942, 944, 946, 947, 949, 950, 951, 952, 954, 955, 956, 957, 960, 961, 962, 965, 966, 967, 969, 970, 971, 972, 973, 976, 979, 981, 983, 986, 987, 989, 990, 991, 992, 994, 996, 997, 999, 1000, 1001, 1002, 1003, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1017, 1018, 1019, 1020, 1021, 1022, 1024, 1025, 1026, 1027, 1028, 1029, 1030, 1031, 1032, 1035, 1036, 1037, 1038, 1039, 1040, 1043, 1044, 1045, 1046, 1047, 1048, 1049, 1050, 1051, 1052, 1054, 1055, 1056, 1058, 1059, 1060, 1061, 1062, 1063, 1066, 1067, 1068, 1069, 1070, 1071, 1074, 1075, 1076, 1077, 1078, 1079, 1080, 1081, 1082, 1084, 1085, 1086, 1087, 1088, 1089, 1090, 1091, 1092, 1095, 1096, 1097, 1098, 1099, 1100, 1103, 1104, 1105, 1106, 1107, 1108, 1109, 1110, 1111, 1112, 1113, 1115, 1116, 1117, 1119, 1120, 1121, 1122, 1123, 1125, 1126, 1127, 1128, 1177, 1179, 1181, 1182, 1183, 1184, 1186, 1187, 1188, 1189, 1191, 1192, 1193, 1194, 1195, 1197, 1199, 1200, 1201, 1202, 1204, 1207, 1209, 1211, 1213, 1214, 1216, 1218, 1219, 1220, 1223, 1224, 1225, 1226, 1227, 1229, 1230, 1233, 1234, 1235, 1236, 1237, 1238, 1239, 1240, 1241, 1242, 1243, 1244, 1247, 1249, 1250, 1251, 1254, 1256, 1257, 1258, 1260, 1262, 1263, 1264, 1266, 1267, 1268, 1269, 1270, 1271, 1272, 1273, 1274, 1276, 1278, 1279, 1281, 1282, 1283, 1284, 1285, 1287, 1288, 1289, 1290, 1291, 1293, 1294, 1295, 1296, 1297, 1298, 1300, 1301, 1304, 1305, 1306, 1307, 1308, 1309, 1310, 1311, 1312, 1313, 1314, 1315, 1317, 1320, 1322, 1323, 1324, 1325, 1327, 1329, 1331, 1332, 1333, 1335, 1336, 1337, 1338, 1339, 1340, 1341, 1342, 1343, 1344, 1347, 1348, 1349, 1350, 1351, 1352, 1353, 1354, 1355, 1356, 1357, 1358, 1359, 1360, 1361, 1362, 1363, 1364, 1365, 1366, 1367, 1369, 1371, 1372, 1373, 1374, 1377, 1378, 1379, 1380, 1381, 1382, 1383, 1384, 1386, 1387, 25947],
+            typedFallback: [958, 963, 964],
+            sourceTypes: [.init(identity: ["org.grovealliance.fhir.providers#0.10.0", "https://grovealliance.org/fhir/providers/StructureDefinition/provider-source-type", "0.10.0"], url: "https://grovealliance.org/fhir/providers/StructureDefinition/provider-source-type", fieldIndex: 111, ruleID: 19181)],
+            choiceApplicability: [],
+            identifierSliceBindings: [40, 41, 42],
+            opaqueFields: [.init(field: 803, rules: [827]), .init(field: 810, rules: [880]), .init(field: 817, rules: [933])],
+            typedPresenceOverlap: [625, 627]
+        ),
     ]
 }

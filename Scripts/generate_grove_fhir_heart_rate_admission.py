@@ -1,0 +1,129 @@
+# This source file is part of the Grove open-source project
+# SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+# SPDX-License-Identifier: MIT
+
+"""Partition exact heart-rate snapshot obligations for the native rejection bridge."""
+
+import json
+
+from generate_opaque_identifier_plans import canonical, plans
+from generate_grove_fhir_observation_presence import inventory_applications
+
+FAMILIES = {
+    "structural": "structuralRuleCoverage",
+    "nested": "nestedStructuralRuleCoverage",
+    "inherited": "inheritedInvariantCoverage",
+    "binding": "requiredBindingCoverage",
+}
+STATIC_KEYS = {"grove-mobile-code-system-1", "grove-mobile-body-site-1", "grove-mobile-method-1", "obs-7"}
+STATUS_CHECKS = {"statusMinimum", "statusMaximum", "statusBinding"}
+
+
+def unique(values):
+    result = set(values)
+    if len(result) != len(values):
+        raise ValueError("duplicate heart-rate rule application")
+    return result
+
+
+def projections(coverage, core_path, mobile_path):
+    """Use the exact same verified projection functions as the two generated sidecars."""
+    return plans(coverage), inventory_applications(coverage, core_path, mobile_path)
+
+
+def applications(coverage, opaque_projection, presence_projection):
+    assignments, groups, opaque_rules = opaque_projection
+    group_fields = {index: group for group, index in groups.items()}
+    presence_rows, presence_applications, _, _ = presence_projection
+    presence_ids = unique([identifier for identifier, _ in presence_rows])
+    root_absence, = [identifier for identifier, row in presence_rows if row["value"]["key"] == "obs-6"]
+    presence_by_profile = {tuple(identity): (presence_ids if layout[0] else {root_absence}) for identity, layout in presence_applications}
+    if len(presence_by_profile) != len(presence_applications):
+        raise ValueError("duplicate presence application")
+    unique([tuple(snapshot["identity"]) for snapshot in coverage["snapshots"]])
+    snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
+    facts = coverage["heartRateFacts"]
+    mobile = facts["mobileProfile"]
+    expected = unique([mobile, *facts["imposedProfiles"], *facts["inheritedProfiles"], facts["healthKitProfile"], facts["withingsProfile"]])
+    if unique([typed["identity"][1] for typed in coverage["heartRateRuleCoverage"]]) != expected:
+        raise ValueError("heart-rate profile application closure changed")
+    for typed in coverage["heartRateRuleCoverage"]:
+        identity = typed["identity"]
+        snapshot = unique(snapshots[tuple(identity)]["snapshotRules"])
+        owner = {"typed": unique([row["ruleID"] for row in typed["mapped"].values()])}
+        if not STATUS_CHECKS <= typed["mapped"].keys():
+            raise ValueError("missing typed status mapping")
+        fallback = {row["ruleID"] for key, row in typed["mapped"].items() if key in STATUS_CHECKS}
+        observed_overlap = set()
+        identifier_slices = []
+        for family, key in FAMILIES.items():
+            data = coverage[key]
+            profile, = (p for p in data["profiles"] if p["identity"] == identity)
+            fields = [data["fields"][index] for index in profile["fieldIndexes"]]
+            if family == "nested":
+                identifier_slices = profile.get("identifierSliceBindings", [])
+                if unique(identifier_slices) != {field["identifierSliceBindingField"] for field in fields if "identifierSliceBindingField" in field}:
+                    raise ValueError("named Identifier partition mapping changed")
+            mapped = unique([check["ruleID"] for field in fields for check in field.get("checks", [field])])
+            overlap = mapped & owner["typed"]
+            if overlap - fallback or (family not in ("structural", "binding") and overlap):
+                raise ValueError("unexpected typed overlap")
+            observed_overlap |= overlap
+            owner[family] = mapped - overlap
+        if fallback != observed_overlap:
+            raise ValueError("status fallback changed")
+        opaque = [(index, list(ids)) for index, ids in group_fields[assignments[canonical(identity)]]] if canonical(identity) in assignments else []
+        owner["opaque"] = unique([identifier for _, ids in opaque for identifier in ids])
+        inherited_profile, = (p for p in coverage["inheritedInvariantCoverage"]["profiles"] if p["identity"] == identity)
+        if not unique([index for index, _ in opaque]) <= set(inherited_profile["fieldIndexes"]):
+            raise ValueError("opaque field outside inherited application")
+        if not owner["opaque"] <= opaque_rules.keys():
+            raise ValueError("unproved opaque rule")
+        owner["presence"] = presence_by_profile.get(tuple(identity), set())
+        if not owner["presence"]:
+            raise ValueError("missing presence profile application")
+        presence_overlap = owner["typed"] & owner["presence"]
+        expected_overlap = {row["ruleID"] for key, row in typed["mapped"].items() if key in {"obs6", "mobileResult"}}
+        if presence_overlap != expected_overlap:
+            raise ValueError("unexpected typed/presence overlap")
+        # The exact static plan owns these rules. The typed checks remain independent diagnostics.
+        owner["typed"] -= presence_overlap
+        owner["staticInvariant"] = set()
+        if identity[1] == mobile:
+            static_rows = [identifier for identifier in snapshot if coverage["rules"][identifier]["kind"] == "constraint"
+                           and coverage["rules"][identifier]["value"]["key"] in STATIC_KEYS
+                           and coverage["rules"][identifier]["value"]["severity"] == "error"]
+            if len(static_rows) != len(STATIC_KEYS) or {coverage["rules"][identifier]["value"]["key"] for identifier in static_rows} != STATIC_KEYS:
+                raise ValueError("static plan inventory changed")
+            owner["staticInvariant"] = unique(static_rows)
+        mapped = unique([identifier for group in owner.values() for identifier in group])
+        if not mapped <= snapshot:
+            raise ValueError("mapped rule outside heart-rate snapshot")
+        owner["unresolved"] = snapshot - mapped
+        bindings = coverage["requiredBindingCoverage"]
+        source_types = sorted([{
+            "identity": host["extensionIdentity"], "url": host["url"], "fieldIndex": host["fieldIndex"],
+            "ruleID": bindings["fields"][host["fieldIndex"]]["ruleID"],
+        } for host in bindings["selectedSourceTypeExtensions"]["selected"] if host["identity"] == identity], key=lambda row: row["ruleID"])
+        unique([row["ruleID"] for row in source_types])
+        choice = unique([row["ruleID"] for row in bindings["ucumComponentApplicability"] if row["identity"] == identity])
+        if not choice <= owner["unresolved"]:
+            raise ValueError("applicability alone cannot discharge a binding")
+        yield identity, len(snapshot), owner, fallback, source_types, choice, identifier_slices, opaque, presence_overlap
+
+
+def admission_swift(coverage, coverage_sha256, opaque_projection, presence_projection):
+    lines = ["", "extension GeneratedProfileValidation {", f"    static let heartRateAdmissionCoverageSHA256 = {json.dumps(coverage_sha256)}", "    static let heartRateAdmissionApplications: [HeartRateAdmission.Application] = ["]
+    for identity, count, owner, fallback, source_types, choice, identifier_slices, opaque, presence_overlap in applications(coverage, opaque_projection, presence_projection):
+        lines += ["        .init(", f"            identity: {json.dumps(identity)},", f"            effectiveCount: {count},"]
+        for family, identifiers in owner.items():
+            lines.append(f"            {family}: {json.dumps(sorted(identifiers))},")
+        source_rows = ", ".join(f".init(identity: {json.dumps(row['identity'])}, url: {json.dumps(row['url'])}, "
+                                f"fieldIndex: {row['fieldIndex']}, ruleID: {row['ruleID']})" for row in source_types)
+        lines += [f"            typedFallback: {json.dumps(sorted(fallback))},",
+                  f"            sourceTypes: [{source_rows}],",
+                  f"            choiceApplicability: {json.dumps(sorted(choice))},",
+                  f"            identifierSliceBindings: {json.dumps(identifier_slices)},",
+                  f"            opaqueFields: [{', '.join(f'.init(field: {index}, rules: {json.dumps(ids)})' for index, ids in opaque)}],",
+                  f"            typedPresenceOverlap: {json.dumps(sorted(presence_overlap))}", "        ),"]
+    return "\n".join(lines + ["    ]", "}", ""])

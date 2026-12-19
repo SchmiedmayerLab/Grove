@@ -223,8 +223,90 @@ extension DeviceProfileValidationTests {
         })
     }
 
+    @Test(arguments: ["531974", "531975", "531976"], [false, true])
+    func scopedMDCDisplay(code: String, explicitEdition: Bool) throws {
+        let slices = try #require(GeneratedProfileValidation.devices[Self.recording]?.slices["version"])
+        let slice = try #require(slices.first { $0.code == code })
+        var coding = [
+            "system": try #require(slice.system), "code": code, "display": try #require(slice.preferredDisplay)
+        ]
+        if explicitEdition { coding["version"] = "2024-12-05" }
+        var device = applicationDevice()
+        device["meta"] = ["profile": [Self.recording]]
+        device["version"] = [["type": ["coding": [coding]], "value": "device-release"]]
+        let bytes = try JSONSerialization.data(withJSONObject: device)
+        let written = try LosslessJSONValue(parsing: bytes)
+        let before = written.canonicalBytes()
+        let result = DeviceProfileValidation.validate(written, references: nil)
+        #expect(result.outcome == .valid, "\(result.diagnostics)")
+        #expect(written.canonicalBytes() == before)
+        let storedCoding = written.object?["version"]?.array?.first?.object?["type"]?.object?["coding"]?.array?.first?.object
+        #expect(storedCoding?["version"]?.string == (explicitEdition ? "2024-12-05" : nil))
+    }
+
+    @Test(arguments: ["unsupported-edition", "guide-release", "wrong-display", "extra-coding", "wrong-scope", "unknown-code"])
+    func unsupportedMDCDeviceEvidenceDefers(mutation: String) throws {
+        let slices = try #require(GeneratedProfileValidation.devices[Self.recording]?.slices["version"])
+        let slice = try #require(slices.first { $0.code == "531974" })
+        var coding = [
+            "system": try #require(slice.system), "code": slice.code, "display": try #require(slice.preferredDisplay)
+        ]
+        var device = applicationDevice()
+        device["meta"] = ["profile": [mutation == "wrong-scope" ? Self.application : Self.recording]]
+        switch mutation {
+        case "unsupported-edition": coding["version"] = "1990-01-01"
+        case "guide-release": coding["version"] = "2.0.1"
+        case "wrong-display": coding["display"] = "Wrong"
+        case "unknown-code": coding["code"] = "131329"
+        default: break
+        }
+        let codings = mutation == "extra-coding" ? [coding, coding] : [coding]
+        device["version"] = [["type": ["coding": codings], "value": "1"]]
+        #expect(try validate(device).outcome == .indeterminate)
+    }
+
+    @Test
+    func producerUsesGeneratedEditionForDeviceVersionTypes() throws {
+        var recording = RecordingDevice()
+        recording.hardwareVersion = "2"
+        recording.firmwareVersion = "3"
+        recording.softwareVersion = "4"
+        recording.systemVersion = "unchanged"
+        let body = ExchangeGraphAssembler.recordingDevice(recording, localIdentifierSystem: try IdentifierSystem("https://example.org/local"))
+        let versions = try #require(body.version)
+        let expected = ["531974": "2", "531975": "4", "531976": "3"]
+        #expect(versions.count == 4)
+        #expect(Set(versions.compactMap { $0.type?.coding?.first?.code?.value?.string }) == Set(expected.keys).union(["os-version"]))
+        for entry in versions {
+            let coding = try #require(entry.type?.coding?.first)
+            let code = try #require(coding.code?.value?.string)
+            if let value = expected[code] {
+                let slice = try #require(GeneratedProfileValidation.devices[Self.recording]?.slices["version"]?.first { $0.code == code })
+                #expect(coding.system == Canonicals.mdc)
+                #expect(coding.version?.value?.string == "2024-12-05")
+                #expect(coding.display?.value?.string == slice.preferredDisplay)
+                #expect(entry.value.value?.string == value)
+            } else {
+                #expect(code == "os-version")
+                #expect(coding.version == nil)
+                #expect(entry.value.value?.string == "unchanged")
+            }
+        }
+        for profile in [Profile.groveApplicationDevice, Profile.healthkitApplicationDevice] {
+            let application = ExchangeGraphAssembler.applicationDevice(name: "App", version: "2.0", build: "3", profile: profile)
+            let versions = try #require(application.version)
+            #expect(versions.count == 2)
+            let coding = try #require(versions[0].type?.coding?.first)
+            #expect(coding.system == Canonicals.mdc)
+            #expect(coding.code?.value?.string == "531975")
+            #expect(coding.version?.value?.string == "2024-12-05")
+            #expect(versions[0].value.value?.string == "2.0")
+            #expect(versions[1].type?.coding?.first?.version == nil)
+        }
+    }
+
     @Test(arguments: ["531974", "531975", "531976"])
-    func absentISOEditionCannotVerifyDesignation(code: String) throws {
+    func unverifiedMDCDisplayStillDefers(code: String) throws {
         var device = applicationDevice()
         device["meta"] = ["profile": [Self.recording]]
         let coding = ["system": "urn:iso:std:iso:11073:10101", "code": code, "display": "Unverified"]
@@ -316,12 +398,11 @@ extension DeviceProfileValidationTests {
         }
         #expect(source.nameBindings.map(\.ruleID) == [3056, 3091])
         #expect(source.nameBindings.map(\.index) == [0, 0])
-        #expect(!source.establishes(profile: Self.application))
-        #expect(source.result.outcome == .indeterminate)
-        #expect(source.result.diagnostics.contains {
-            $0.code == "profile.device-coding-display" && $0.location == "Device.version[0].type.coding[0].display"
-        })
-        #expect(source.result.diagnostics.map(\.code) == ["profile.device-coding-display"])
+        #expect(source.establishes(profile: Self.application))
+        #expect(source.result.outcome == .valid)
+        #expect(source.result.diagnostics.isEmpty)
+        let coding = application.object?["version"]?.array?.first?.object?["type"]?.object?["coding"]?.array?.first?.object
+        #expect(coding?["version"] == nil)
         #expect(graph.json == bytes)
     }
 }

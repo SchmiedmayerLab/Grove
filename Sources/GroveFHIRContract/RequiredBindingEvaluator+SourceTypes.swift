@@ -88,7 +88,7 @@ extension RequiredBindingEvaluator {
         guard hostIdentity.allSatisfy({ $0.utf8.allSatisfy { $0 < 128 } }),
               let host = GeneratedProfileValidation.requiredBindingSourceTypeHosts[hostIdentity],
               let root = written.object, root["resourceType"]?.string?.utf8.elementsEqual(host.resourceType.utf8) == true,
-              root["modifierExtension"] == nil, root["implicitRules"] == nil else {
+              !StructuralRuleEvaluator.hasUnprovedModifierContext(root) else {
             return nil
         }
         var remaining = 4096
@@ -120,6 +120,29 @@ extension RequiredBindingEvaluator {
             selected.append(.init(hostIdentity: hostIdentity, url: plan.url, evidence: evidence))
         }
         return .init(extensions: selected)
+    }
+
+    static func collectSourceTypeFailures(
+        _ root: Object, plans: [Int], remaining: inout Int, into failures: inout [AdmissionFailure]
+    ) {
+        for index in plans {
+            guard !Task.isCancelled else {
+                return
+            }
+            let plan = GeneratedProfileValidation.requiredBindingSourceTypePlans[index]
+            let field = GeneratedProfileValidation.requiredBindingFields[plan.fieldIndex]
+            guard let choice = field.sourceTypeExtensionChoice else {
+                continue
+            }
+            let table = GeneratedProfileValidation.requiredBindingTables[field.table]
+            _ = ProviderExtension(url: plan.url, valueChoice: choice).inspect(
+                in: root, table: table, remaining: &remaining, requiresValue: true
+            ) { occurrence in
+                if occurrence.membership == .nonmember {
+                    failures.append(.init(ruleID: field.ruleID, location: "Observation.extension[\(occurrence.index)].valueCode", kind: .binding))
+                }
+            }
+        }
     }
 
     static func componentApplicability(

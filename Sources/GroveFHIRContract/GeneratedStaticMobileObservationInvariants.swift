@@ -10,7 +10,7 @@
 // swiftlint:disable all
 
 enum GeneratedStaticMobileObservationInvariants {
-    static let coverageSHA256 = "ab572efa05748a9f5ed0ccb5489e48d6d33787b5059caf46f4dc0443b4043a0d"
+    static let coverageSHA256 = "4332229810baafeda3359aeb05653a21d6d9ce41d5b836321a18b1e4f655a05a"
     static let profile = ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate","0.10.0"]
     static let canonicalProfile = "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate\",\"0.10.0\"]"
     static let obs7ValueMember = 477
@@ -121,5 +121,362 @@ enum GeneratedStaticMobileObservationInvariants {
             fX19fX19fX19fSwidmVyc2lvbiI6Mn0=
             """
         ),
+    ]
+}
+
+enum GeneratedStaticObservationPresenceInvariants {
+    static let rangeMember = 275
+    static let lowMember = 277
+    static let highMember = 278
+    static let textMember = 31
+    static let comparatorMember = 80
+    static let extensionValueMember = 15
+    static let absentMember = 266
+    static let hasMember = 280
+    enum Context: Equatable, Sendable {
+        case rootAbsence, rootResult, range, low, high
+    }
+    struct Rule: Sendable {
+        let id: Int
+        let canonicalRule: String
+        let plan: Int
+        let context: Context
+    }
+    struct Plan: Sendable {
+        let sha256: String
+        let base64: String
+    }
+    struct Layout: Sendable {
+        let mobile: Bool
+        let value: Int?
+        let absent: Int?
+        let hasMember: Int?
+        let component: Int?
+        let componentValue: Int?
+        let componentAbsent: Int?
+    }
+    static let rules: [Rule] = [
+        .init(id: 625, canonicalRule: "{\"element\":\"Observation\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation\",\"value\":{\"expression\":\"dataAbsentReason.empty() or value.empty()\",\"human\":\"dataAbsentReason SHALL only be present if Observation.value[x] is not present\",\"key\":\"obs-6\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Observation\",\"xpath\":\"not(exists(f:dataAbsentReason)) or (not(exists(*[starts-with(local-name(.), 'value')])))\"}}", plan: 0, context: .rootAbsence),
+        .init(id: 627, canonicalRule: "{\"element\":\"Observation\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation\",\"value\":{\"expression\":\"value.exists() or component.where(value.exists() or dataAbsentReason.exists()).exists() or hasMember.exists() or dataAbsentReason.exists()\",\"human\":\"A mobile Observation has a value, one or more components or members, or a reason why the result is absent.\",\"key\":\"grove-mobile-result-1\",\"severity\":\"error\",\"source\":\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-observation\"}}", plan: 1, context: .rootResult),
+        .init(id: 1222, canonicalRule: "{\"element\":\"Observation.referenceRange\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.referenceRange\",\"value\":{\"expression\":\"low.exists() or high.exists() or text.exists()\",\"human\":\"Must have at least a low or a high or text\",\"key\":\"obs-3\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Observation\",\"xpath\":\"(exists(f:low) or exists(f:high)or exists(f:text))\"}}", plan: 2, context: .range),
+        .init(id: 1246, canonicalRule: "{\"element\":\"Observation.referenceRange.low\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.referenceRange.low\",\"value\":{\"expression\":\"comparator.empty()\",\"human\":\"The comparator is not used on a SimpleQuantity\",\"key\":\"sqty-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/SimpleQuantity\"}}", plan: 3, context: .low),
+        .init(id: 1253, canonicalRule: "{\"element\":\"Observation.referenceRange.high\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.referenceRange.high\",\"value\":{\"expression\":\"comparator.empty()\",\"human\":\"The comparator is not used on a SimpleQuantity\",\"key\":\"sqty-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/SimpleQuantity\"}}", plan: 3, context: .high),
+    ]
+    static let plans: [Plan] = [
+        .init(sha256: "9505690b7f7b64a08233949472cf6b1c777c9ace3411aedc33517ca8019745f0", base64: """
+            eyJyb290Ijp7ImJpbmFyeSI6eyJsaHMiOnsiaW52b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsiZnVuY3Rpb24iOnsiYXJndW1lbnRz
+            IjpbXSwiYmFyZUlkZW50aWZpZXIiOnRydWUsIm5hbWUiOiJlbXB0eSJ9fSwicmVjZWl2ZXIiOnsiaW52b2NhdGlvbiI6eyJvcGVy
+            YXRpb24iOnsibWVtYmVyIjp7Il8wIjoiZGF0YUFic2VudFJlYXNvbiJ9fX19fX0sIm9wZXJhdGlvbiI6Im9yIiwicmhzIjp7Imlu
+            dm9jYXRpb24iOnsib3BlcmF0aW9uIjp7ImZ1bmN0aW9uIjp7ImFyZ3VtZW50cyI6W10sImJhcmVJZGVudGlmaWVyIjp0cnVlLCJu
+            YW1lIjoiZW1wdHkifX0sInJlY2VpdmVyIjp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7Im1lbWJlciI6eyJfMCI6InZhbHVl
+            In19fX19fX19LCJ2ZXJzaW9uIjoyfQ==
+            """),
+        .init(sha256: "ef96e4e94aa79805a5c0fbeef5207492e2f0a08141f2648d69c85b1fa5902eb5", base64: """
+            eyJyb290Ijp7ImJpbmFyeSI6eyJsaHMiOnsiYmluYXJ5Ijp7ImxocyI6eyJiaW5hcnkiOnsibGhzIjp7Imludm9jYXRpb24iOnsi
+            b3BlcmF0aW9uIjp7ImZ1bmN0aW9uIjp7ImFyZ3VtZW50cyI6W10sImJhcmVJZGVudGlmaWVyIjp0cnVlLCJuYW1lIjoiZXhpc3Rz
+            In19LCJyZWNlaXZlciI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJtZW1iZXIiOnsiXzAiOiJ2YWx1ZSJ9fX19fX0sIm9w
+            ZXJhdGlvbiI6Im9yIiwicmhzIjp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7ImZ1bmN0aW9uIjp7ImFyZ3VtZW50cyI6W10s
+            ImJhcmVJZGVudGlmaWVyIjp0cnVlLCJuYW1lIjoiZXhpc3RzIn19LCJyZWNlaXZlciI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlv
+            biI6eyJmdW5jdGlvbiI6eyJhcmd1bWVudHMiOlt7ImJpbmFyeSI6eyJsaHMiOnsiaW52b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsi
+            ZnVuY3Rpb24iOnsiYXJndW1lbnRzIjpbXSwiYmFyZUlkZW50aWZpZXIiOnRydWUsIm5hbWUiOiJleGlzdHMifX0sInJlY2VpdmVy
+            Ijp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7Im1lbWJlciI6eyJfMCI6InZhbHVlIn19fX19fSwib3BlcmF0aW9uIjoib3Ii
+            LCJyaHMiOnsiaW52b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsiZnVuY3Rpb24iOnsiYXJndW1lbnRzIjpbXSwiYmFyZUlkZW50aWZp
+            ZXIiOnRydWUsIm5hbWUiOiJleGlzdHMifX0sInJlY2VpdmVyIjp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7Im1lbWJlciI6
+            eyJfMCI6ImRhdGFBYnNlbnRSZWFzb24ifX19fX19fX1dLCJiYXJlSWRlbnRpZmllciI6dHJ1ZSwibmFtZSI6IndoZXJlIn19LCJy
+            ZWNlaXZlciI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJtZW1iZXIiOnsiXzAiOiJjb21wb25lbnQifX19fX19fX19fSwi
+            b3BlcmF0aW9uIjoib3IiLCJyaHMiOnsiaW52b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsiZnVuY3Rpb24iOnsiYXJndW1lbnRzIjpb
+            XSwiYmFyZUlkZW50aWZpZXIiOnRydWUsIm5hbWUiOiJleGlzdHMifX0sInJlY2VpdmVyIjp7Imludm9jYXRpb24iOnsib3BlcmF0
+            aW9uIjp7Im1lbWJlciI6eyJfMCI6Imhhc01lbWJlciJ9fX19fX19fSwib3BlcmF0aW9uIjoib3IiLCJyaHMiOnsiaW52b2NhdGlv
+            biI6eyJvcGVyYXRpb24iOnsiZnVuY3Rpb24iOnsiYXJndW1lbnRzIjpbXSwiYmFyZUlkZW50aWZpZXIiOnRydWUsIm5hbWUiOiJl
+            eGlzdHMifX0sInJlY2VpdmVyIjp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7Im1lbWJlciI6eyJfMCI6ImRhdGFBYnNlbnRS
+            ZWFzb24ifX19fX19fX0sInZlcnNpb24iOjJ9
+            """),
+        .init(sha256: "2670b0f6c7a82205f0b0fe6ce91914870ea6db03282a0cfe67eafac35cbfb826", base64: """
+            eyJyb290Ijp7ImJpbmFyeSI6eyJsaHMiOnsiYmluYXJ5Ijp7ImxocyI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJmdW5j
+            dGlvbiI6eyJhcmd1bWVudHMiOltdLCJiYXJlSWRlbnRpZmllciI6dHJ1ZSwibmFtZSI6ImV4aXN0cyJ9fSwicmVjZWl2ZXIiOnsi
+            aW52b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsibWVtYmVyIjp7Il8wIjoibG93In19fX19fSwib3BlcmF0aW9uIjoib3IiLCJyaHMi
+            OnsiaW52b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsiZnVuY3Rpb24iOnsiYXJndW1lbnRzIjpbXSwiYmFyZUlkZW50aWZpZXIiOnRy
+            dWUsIm5hbWUiOiJleGlzdHMifX0sInJlY2VpdmVyIjp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7Im1lbWJlciI6eyJfMCI6
+            ImhpZ2gifX19fX19fX0sIm9wZXJhdGlvbiI6Im9yIiwicmhzIjp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7ImZ1bmN0aW9u
+            Ijp7ImFyZ3VtZW50cyI6W10sImJhcmVJZGVudGlmaWVyIjp0cnVlLCJuYW1lIjoiZXhpc3RzIn19LCJyZWNlaXZlciI6eyJpbnZv
+            Y2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJtZW1iZXIiOnsiXzAiOiJ0ZXh0In19fX19fX19LCJ2ZXJzaW9uIjoyfQ==
+            """),
+        .init(sha256: "ae73f338e060c4899b2c0491aa4cc9db8439bd3f2e9b2c8af24ca1c04734c9e9", base64: """
+            eyJyb290Ijp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7ImZ1bmN0aW9uIjp7ImFyZ3VtZW50cyI6W10sImJhcmVJZGVudGlm
+            aWVyIjp0cnVlLCJuYW1lIjoiZW1wdHkifX0sInJlY2VpdmVyIjp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7Im1lbWJlciI6
+            eyJfMCI6ImNvbXBhcmF0b3IifX19fX19LCJ2ZXJzaW9uIjoyfQ==
+            """),
+    ]
+    static let layouts: [Layout] = [
+        .init(mobile: false, value: 500, absent: 266, hasMember: nil, component: nil, componentValue: nil, componentAbsent: nil),
+        .init(mobile: false, value: nil, absent: 266, hasMember: nil, component: nil, componentValue: nil, componentAbsent: nil),
+        .init(mobile: false, value: 265, absent: 266, hasMember: nil, component: nil, componentValue: nil, componentAbsent: nil),
+        .init(mobile: true, value: 477, absent: 266, hasMember: 280, component: 286, componentValue: 265, componentAbsent: 266),
+        .init(mobile: true, value: 265, absent: 266, hasMember: 280, component: 286, componentValue: 265, componentAbsent: 266),
+        .init(mobile: true, value: 479, absent: 266, hasMember: 280, component: 286, componentValue: 265, componentAbsent: 266),
+        .init(mobile: true, value: nil, absent: 266, hasMember: 280, component: 286, componentValue: 265, componentAbsent: 266),
+        .init(mobile: true, value: 480, absent: 266, hasMember: 280, component: 286, componentValue: 265, componentAbsent: 266),
+        .init(mobile: true, value: 477, absent: nil, hasMember: 280, component: 286, componentValue: 265, componentAbsent: 266),
+        .init(mobile: true, value: nil, absent: nil, hasMember: 280, component: 286, componentValue: 265, componentAbsent: 266),
+        .init(mobile: true, value: nil, absent: nil, hasMember: 280, component: 286, componentValue: nil, componentAbsent: nil),
+        .init(mobile: true, value: 479, absent: nil, hasMember: 280, component: 286, componentValue: 265, componentAbsent: 266),
+    ]
+    static let profiles: [[String]: Int] = [
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/bodyheight","4.0.1"]: 0,
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/bodytemp","4.0.1"]: 0,
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/bodyweight","4.0.1"]: 0,
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/bp","4.0.1"]: 1,
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/heartrate","4.0.1"]: 0,
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/oxygensat","4.0.1"]: 0,
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/resprate","4.0.1"]: 0,
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/vitalsigns","4.0.1"]: 2,
+        ["org.grovealliance.fhir.google-health#0.10.0","https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-daily-resting-heart-rate","0.10.0"]: 3,
+        ["org.grovealliance.fhir.google-health#0.10.0","https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-observation","0.10.0"]: 4,
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-basal-metabolic-rate","0.10.0"]: 3,
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-capillary-blood-glucose","0.10.0"]: 3,
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-energy-from-fat","0.10.0"]: 3,
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-fat-trans","0.10.0"]: 3,
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-fat-unsaturated","0.10.0"]: 3,
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-folic-acid","0.10.0"]: 3,
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-elevation-gained","0.10.0"]: 3,
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-interstitial-glucose","0.10.0"]: 3,
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-menstruation-period","0.10.0"]: 5,
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-observation","0.10.0"]: 4,
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-serum-plasma-glucose","0.10.0"]: 3,
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-step-cadence","0.10.0"]: 3,
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-total-energy","0.10.0"]: 3,
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-whole-blood-glucose","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-exercise-time","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-move-time","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-stand-hour","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-stand-time","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-atrial-fibrillation-burden","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-panel","0.10.0"]: 6,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-biological-sex","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bladder-incontinence","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bleeding-after-menopause","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bleeding-after-pregnancy","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bleeding-during-pregnancy","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-blood-alcohol-content","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-blood-type","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-contraceptive-use","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-cycling-functional-threshold-power","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-date-of-birth","0.10.0"]: 7,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-ecg-average-heart-rate-observation","0.10.0"]: 8,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-ecg-observation","0.10.0"]: 9,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-environmental-audio-exposure","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-environmental-audio-exposure-notification","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-environmental-sound-reduction","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-fitzpatrick-skin-type","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-food-correlation","0.10.0"]: 6,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-forced-expiratory-volume-1","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-forced-vital-capacity","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-gad7-assessment","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-handwashing-session","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-headphone-audio-exposure","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-headphone-audio-exposure-notification","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-heart-rate-recovery-one-minute","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-high-heart-rate-notification","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-hypertension-notification","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-infrequent-menstrual-cycles","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-inhaler-usage","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-insulin-delivery","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-irregular-heart-rhythm-notification","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-irregular-menstrual-cycles","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-lactation-status","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-low-cardio-fitness-notification","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-low-heart-rate-notification","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-menopausal-state","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-number-of-alcoholic-beverages","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-number-of-times-fallen","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-observation","0.10.0"]: 4,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-peak-expiratory-flow-rate","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-peripheral-perfusion-index","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-persistent-intermenstrual-bleeding","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-phq9-assessment","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-physical-effort","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-pregnancy-status","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-pregnancy-test-result","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-progesterone-test-result","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-prolonged-menstrual-periods","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-running-ground-contact-time","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-running-stride-length","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-running-vertical-oscillation","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-six-minute-walk-test-distance","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-sleep-apnea-notification","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-sleeping-breathing-disturbances","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-stair-ascent-speed","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-stair-descent-speed","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-state-of-mind","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-swimming-stroke-count","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-abdominal-cramps","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-acne","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-appetite-changes","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-bloating","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-breast-pain","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-chest-tightness-or-pain","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-chills","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-constipation","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-coughing","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-diarrhea","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-dizziness","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-dry-skin","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-fainting","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-fatigue","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-fever","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-generalized-body-ache","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-hair-loss","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-headache","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-heartburn","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-hot-flashes","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-loss-of-smell","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-loss-of-taste","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-lower-back-pain","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-memory-lapse","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-mood-changes","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-nausea","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-night-sweats","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-pelvic-pain","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-rapid-pounding-or-fluttering-heartbeat","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-runny-nose","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-shortness-of-breath","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-sinus-congestion","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-skipped-heartbeat","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-sleep-changes","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-sore-throat","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-vomiting","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-wheezing","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-time-in-daylight","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-toothbrushing-session","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-underwater-depth","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-uv-exposure","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-vaginal-dryness","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-waist-circumference","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-asymmetry","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-double-support","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-heart-rate-average","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-speed","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-steadiness","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-steadiness-notification","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-step-length","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-water-temperature","0.10.0"]: 3,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-wheelchair-use","0.10.0"]: 5,
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-workout-effort-score","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-active-energy","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-basal-body-temperature","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-basal-energy","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-glucose-unspecified-specimen","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure","0.10.0"]: 6,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-fat-percentage","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-height","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-temperature","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-water-mass","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-weight","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-bone-mass","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-cervical-mucus-quality","0.10.0"]: 5,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-cycling-cadence","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-deep-sleep-duration","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-biotin","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-caffeine","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-calcium","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-carbohydrates","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-chloride","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-cholesterol","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-chromium","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-copper","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-energy","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-monounsaturated","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-polyunsaturated","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-saturated","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-total","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fiber","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-folate","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-iodine","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-iron","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-magnesium","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-manganese","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-molybdenum","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-niacin","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-pantothenic-acid","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-phosphorus","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-potassium","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-protein","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-riboflavin","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-selenium","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-sodium","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-sugar","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-thiamin","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-a","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-b12","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-b6","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-c","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-d","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-e","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-k","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-zinc","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-distance","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-electrodermal-activity","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-flights-climbed","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-fluid-intake","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate-variability-rmssd","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate-variability-sdnn","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-intermenstrual-bleeding","0.10.0"]: 5,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-lean-body-mass","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-light-sleep-duration","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-menstruation-flow","0.10.0"]: 5,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-mindfulness-session","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-ovulation-test-result","0.10.0"]: 5,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-oxygen-saturation","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-oxygen-saturation-daily-average","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-power","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-rem-sleep-duration","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-respiratory-rate","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-respiratory-rate-average","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-resting-heart-rate","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sexual-activity","0.10.0"]: 5,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-skin-temperature","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-awake-duration","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-duration","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-heart-rate","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-stage","0.10.0"]: 5,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-speed","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-step-count","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-vo2-max","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-wheelchair-push-count","0.10.0"]: 3,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-workout","0.10.0"]: 5,
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-workout-segment","0.10.0"]: 5,
+        ["org.grovealliance.fhir.oura#0.10.0","https://grovealliance.org/fhir/oura/StructureDefinition/oura-cardiovascular-age","0.10.0"]: 3,
+        ["org.grovealliance.fhir.oura#0.10.0","https://grovealliance.org/fhir/oura/StructureDefinition/oura-observation","0.10.0"]: 4,
+        ["org.grovealliance.fhir.oura#0.10.0","https://grovealliance.org/fhir/oura/StructureDefinition/oura-readiness-score","0.10.0"]: 3,
+        ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-ecg-observation","0.10.0"]: 10,
+        ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-sampled-data-observation","0.10.0"]: 9,
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-accelerometer-observation","0.10.0"]: 9,
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-device-usage-observation","0.10.0"]: 8,
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-ecg-observation","0.10.0"]: 10,
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-keyboard-metrics-observation","0.10.0"]: 8,
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-messages-usage-observation","0.10.0"]: 9,
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-observation","0.10.0"]: 4,
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-on-wrist-observation","0.10.0"]: 11,
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-phone-usage-observation","0.10.0"]: 8,
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-ppg-observation","0.10.0"]: 9,
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-sleep-session-observation","0.10.0"]: 8,
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-visit-observation","0.10.0"]: 9,
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-wrist-temperature-observation","0.10.0"]: 9,
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-atrial-fibrillation-notification-ecg","0.10.0"]: 5,
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-atrial-fibrillation-notification-ppg","0.10.0"]: 5,
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-body-fat-mass","0.10.0"]: 3,
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-corrected-qt-interval","0.10.0"]: 3,
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-extracellular-water-mass","0.10.0"]: 3,
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-intracellular-water-mass","0.10.0"]: 3,
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-muscle-mass","0.10.0"]: 3,
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-nerve-health-score","0.10.0"]: 3,
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-observation","0.10.0"]: 4,
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-pr-interval","0.10.0"]: 3,
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-pulse-wave-velocity","0.10.0"]: 3,
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-qrs-duration","0.10.0"]: 3,
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-qt-interval","0.10.0"]: 3,
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-vascular-age","0.10.0"]: 3,
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-visceral-fat-index","0.10.0"]: 3,
     ]
 }

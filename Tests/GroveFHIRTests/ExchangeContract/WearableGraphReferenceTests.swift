@@ -266,6 +266,11 @@ extension WearableGraphReferenceTests {
         let index = try #require(deviceIndex("grove-application-device", in: entries))
         var device = try #require(entries[index]["resource"] as? [String: Any])
         var versions = try #require(device["version"] as? [[String: Any]])
+        var type = try #require(versions[0]["type"] as? [String: Any])
+        var codings = try #require(type["coding"] as? [[String: Any]])
+        codings[0]["display"] = "Unverified software display"
+        type["coding"] = codings
+        versions[0]["type"] = type
         versions.append(["type": ["coding": [["system": "https://example.org/version", "code": "additional"]]], "value": "3"])
         device["version"] = versions
         device["extension"] = [["url": "https://example.org/extension", "valueString": "additional"]]

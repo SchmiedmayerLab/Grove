@@ -13,6 +13,18 @@ extension RequiredBindingEvaluator {
         func evidence(
             in root: Object, table: Table, remaining: inout Int, requiresValue: Bool = false
         ) -> (values: [Occurrence], unresolved: Bool) {
+            var values: [Occurrence] = []
+            let unresolved = inspect(in: root, table: table, remaining: &remaining, requiresValue: requiresValue) { values.append($0) }
+            return (values, unresolved)
+        }
+
+        func inspect(
+            in root: Object,
+            table: Table,
+            remaining: inout Int,
+            requiresValue: Bool = false,
+            record: (Occurrence) -> Void
+        ) -> Bool {
             let extensions = InheritedInvariantEvaluator.Member(
                 logical: "extension",
                 choice: false,
@@ -20,13 +32,18 @@ extension RequiredBindingEvaluator {
                 arms: [.init(name: "extension", repeating: true, wireKind: .object, representation: .object, typeCode: "Extension", shape: nil)]
             )
             guard case .known(let occurrences) = extensions.read(root, remaining: &remaining) else {
-                return ([], true)
+                return true
             }
-            let located = occurrences.map { InheritedInvariantEvaluator.Located(indices: [$0.index], occurrence: $0) }
+            var located: [InheritedInvariantEvaluator.Located] = []
+            for occurrence in occurrences {
+                guard let path = AdmissionOccurrencePath().appending(occurrence.index) else {
+                    return true
+                }
+                located.append(.init(indices: path, occurrence: occurrence))
+            }
             guard case .known(let selected) = InheritedInvariantEvaluator.selectURLSlice(located, url: url) else {
-                return ([], true)
+                return true
             }
-            var values: [Occurrence] = []
             var unresolved = false
             for occurrence in selected {
                 let members = occurrence.occurrence.members
@@ -43,38 +60,39 @@ extension RequiredBindingEvaluator {
                     unresolved = true
                     continue
                 }
-                values.append(.init(
+                record(.init(
                     index: occurrence.occurrence.index,
                     membership: table.primitive(code),
                     matchingCodingIndices: [],
                     unresolvedCodingIndices: []
                 ))
             }
-            return (values, unresolved)
+            return unresolved
         }
     }
 
-    static func quantityComparatorEvidence(
-        in root: Object, choice: InheritedInvariantEvaluator.Member, table: Table, remaining: inout Int
-    ) -> (values: [Occurrence], unresolved: Bool) {
+    static func inspectQuantityComparator(
+        in root: Object, choice: InheritedInvariantEvaluator.Member, table: Table, remaining: inout Int, record: (Occurrence) -> Void
+    ) -> Bool {
         guard case .known(let quantities) = choice.read(root, remaining: &remaining) else {
-            return ([], true)
+            return true
         }
         if quantities.isEmpty {
-            return ([], false)
+            return false
         }
         guard quantities.count == 1, let quantity = quantities.first, quantity.representation == .object,
               quantity.members["_comparator"] == nil else {
-            return ([], true)
+            return true
         }
         guard let code = quantity.members["comparator"] else {
-            return ([], false)
+            return false
         }
         guard remaining > 0 else {
-            return ([], true)
+            return true
         }
         remaining -= 1
         let occurrence = Occurrence(index: quantity.index, membership: table.primitive(code), matchingCodingIndices: [], unresolvedCodingIndices: [])
-        return ([occurrence], false)
+        record(occurrence)
+        return false
     }
 }

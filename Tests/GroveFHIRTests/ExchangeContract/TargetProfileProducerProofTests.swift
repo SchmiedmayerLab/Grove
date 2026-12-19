@@ -78,11 +78,11 @@ struct TargetProfileProducerProofTests {
         #expect(stable.json == bytes)
         #expect(result.outcome == .indeterminate, "\(result.diagnostics)")
         #expect(result.diagnostics.contains { $0.code == "profile.graph-coverage" })
-        // The current pinned terminology closure cannot certify the ISO software display.
-        #expect(result.diagnostics.contains {
+        // The original versionless application Coding has an exact display in the scoped Device catalog.
+        #expect(!result.diagnostics.contains {
             $0.code == "profile.device-coding-display" && $0.location.hasPrefix("Bundle.entry[\(applicationIndex)].resource")
         })
-        #expect(result.diagnostics.contains {
+        #expect(!result.diagnostics.contains {
             $0.code == "profile.provenance-assembler-target" && $0.location.hasPrefix("Bundle.entry[\(provenanceIndex)].resource.agent")
         })
         #expect(!result.diagnostics.contains { $0.code == "profile.device-parent-coverage" })
@@ -113,7 +113,7 @@ struct TargetProfileProducerProofTests {
         #expect(conversion.profile?.findings.map(\.rule.id) == [1478, 1479, 1694, 1770])
         #expect(conversion.profile?.findings.allSatisfy { $0.status == .verified } == true)
         #expect(conversion.targets.contains {
-            $0.entryIndex == applicationIndex && $0.status == .unresolved && $0.location.hasPrefix("Provenance.agent")
+            $0.entryIndex == applicationIndex && $0.status == .verified && $0.location.hasPrefix("Provenance.agent")
         })
         #expect(conversion.targets.contains {
             $0.entryIndex == observationIndex && $0.status == (recording ? .unresolved : .verified)

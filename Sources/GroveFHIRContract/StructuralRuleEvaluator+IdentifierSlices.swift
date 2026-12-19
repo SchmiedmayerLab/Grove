@@ -57,7 +57,10 @@ extension StructuralRuleEvaluator {
                     return .unresolved
                 }
                 if let binding = matches.first {
-                    partition[binding, default: []].append(.init(members: object, indices: [index]))
+                    guard let path = AdmissionOccurrencePath().appending(index) else {
+                        return .unresolved
+                    }
+                    partition[binding, default: []].append(.init(members: object, indices: path))
                 }
             }
             return .known(partition)
@@ -92,28 +95,35 @@ extension StructuralRuleEvaluator {
         }
 
         private static func evaluatePattern(
-            _ identity: ProfileRuleIdentity,
+            _ rule: Rule,
             values: [LosslessJSONValue],
             pattern: RequiredBindingEvaluator.IdentifierSlice,
-            parentIndices: [Int],
+            parents: AdmissionOccurrencePath,
             remaining: inout Int
-        ) -> StructuralProfileEvidence.Finding? {
+        ) -> FieldOutcome? {
             guard values.count == 1, let concept = values.first?.object,
                   case .known(let matches) = matchingRoles(concept, patterns: [(0, pattern)], remaining: &remaining) else {
                 return nil
             }
             let passed = matches.contains(0)
-            return .init(
-                rule: identity,
-                passed: passed,
-                occurrenceCount: 1,
-                parentIndices: parentIndices,
-                failedOccurrenceIndices: passed ? [] : [0]
-            )
+            return .init(rule: rule, passed: passed, occurrenceCount: 1, parents: parents, failures: passed ? [] : [0])
+        }
+
+        private static func evaluateBounds(_ field: Field, parents: [ParentOccurrence], detailed: Bool) -> NestedResolution {
+            // A bound applies to the complete selected collection, including zero matches.
+            var findings: [FieldOutcome] = []
+            for rule in field.checks {
+                guard var outcome = StructuralRuleEvaluator.evaluateBound(rule, count: parents.count, literalShape: true) else {
+                    return .unresolved
+                }
+                if detailed { outcome.selectedOccurrenceIndices = parents.map { $0.indices[0] } }
+                if detailed || !outcome.passed { findings.append(outcome) }
+            }
+            return .findings(findings)
         }
 
         func evaluate(
-            _ field: Field, binding: Int, canonicalProfile: String, remaining: inout Int
+            _ field: Field, binding: Int, detailed: Bool, remaining: inout Int
         ) -> NestedResolution {
             guard case .known(let selected) = selected,
                   let parents = selected[binding],
@@ -121,43 +131,25 @@ extension StructuralRuleEvaluator {
                 return .unresolved
             }
             if field.parents.isEmpty {
-                // A slice bound applies to the complete selected collection, including zero matches.
-                let values = parents.map { LosslessJSONValue.object($0.members) }
-                let findings = field.checks.compactMap {
-                    StructuralRuleEvaluator.evaluate(
-                        $0.predicate,
-                        identity: $0.identity(canonicalProfile: canonicalProfile),
-                        occurrences: values,
-                        literalShape: true,
-                        selectedOccurrenceIndices: parents.compactMap { $0.indices.first }
-                    )
-                }
-                return findings.count == field.checks.count ? .findings(findings) : .unresolved
+                return Self.evaluateBounds(field, parents: parents, detailed: detailed)
             }
+            var findings: [FieldOutcome] = []
             guard !parents.isEmpty else {
                 return .notApplicable
             }
-            var findings: [StructuralProfileEvidence.Finding] = []
             for parent in parents {
                 guard case .known(let values) = field.member.occurrences(in: parent.members, remaining: &remaining),
                       values.allSatisfy(field.wireKind.matches) else {
                     return .unresolved
                 }
                 for rule in field.checks {
-                    let identity = rule.identity(canonicalProfile: canonicalProfile)
                     let outcome = rule.predicate == .identifierRolePattern
-                        ? Self.evaluatePattern(identity, values: values, pattern: pattern, parentIndices: parent.indices, remaining: &remaining)
-                        : StructuralRuleEvaluator.evaluate(
-                            rule.predicate,
-                            identity: identity,
-                            occurrences: values,
-                            literalShape: true,
-                            parentIndices: parent.indices
-                        )
-                    guard let finding = outcome else {
+                        ? Self.evaluatePattern(rule, values: values, pattern: pattern, parents: parent.indices, remaining: &remaining)
+                        : StructuralRuleEvaluator.evaluate(rule, occurrences: values, literalShape: true, parents: parent.indices)
+                    guard let outcome else {
                         return .unresolved
                     }
-                    findings.append(finding)
+                    if detailed || !outcome.passed { findings.append(outcome) }
                 }
             }
             return .findings(findings)

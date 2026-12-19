@@ -125,23 +125,24 @@ struct ConformanceFixtureTests {
         }
         let result = WearableProfileValidator.validate(graphJSON: bytes, kind: .active)
         let displays = result.diagnostics.filter { $0.code == "profile.device-coding-display" }
-        var unresolved: [String] = []
+        var mdcVersionCount = 0
         var hostCount = 0
-        for (index, entry) in (resource.entry ?? []).enumerated() {
+        for entry in resource.entry ?? [] {
             guard case .device(let device) = entry.resource else { continue }
             if device.meta?.profile?.contains(Profile.groveHostDevice) == true {
                 hostCount += 1
                 #expect(device.version?.first?.type?.coding?.first?.code?.value?.string == "os-version")
                 #expect(device.version?.first?.type?.coding?.first?.display?.value?.string == "Operating system version")
             }
-            for (version, item) in (device.version ?? []).enumerated() where item.type?.coding?.first?.system == Canonicals.mdc {
-                unresolved.append("Bundle.entry[\(index)].resource.version[\(version)].type.coding[0].display")
+            for item in device.version ?? [] where item.type?.coding?.first?.system == Canonicals.mdc {
+                mdcVersionCount += 1
+                #expect(item.type?.coding?.first?.version?.value?.string == "2024-12-05")
             }
         }
         #expect(hostCount == 1)
-        #expect(unresolved.count == 4)
+        #expect(mdcVersionCount == 4)
         #expect(result.outcome == .indeterminate)
-        #expect(displays.map(\.location).sorted() == unresolved.sorted())
+        #expect(displays.isEmpty)
     }
 
     @Test

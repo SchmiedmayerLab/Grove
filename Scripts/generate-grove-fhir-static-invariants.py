@@ -16,8 +16,9 @@ import tarfile
 import textwrap
 
 from generate_grove_fhir_profile_validation import canonical_json
+from generate_grove_fhir_observation_presence import render_presence
 
-REVISION = "f6dd37f9a191a2579798bbaff6404097947562d4"
+REVISION = "66a22f1f567b31d8dce43b14ddd4713c34cea135"
 CORE = "hl7.fhir.r4.core#4.0.1"
 MOBILE = "org.grovealliance.fhir.mobile#0.10.0"
 SOURCE = "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-observation"
@@ -47,7 +48,7 @@ PLAN_DIGESTS = {
 }
 PACKAGE_DIGESTS = {
     CORE: "ebd7731df7d36b5b7d39d5fb6c9d77b44bb7fe5742f1a2e87f164738c3289d44",
-    MOBILE: "f04786e161ec9f24e1736ac422991bcb12216b494e96732512811beaa807dcf5",
+    MOBILE: "d408e48d906a398f3c558ac52970de90e36c6ad157b335193d59a865cf2064b0",
 }
 
 
@@ -227,7 +228,7 @@ def render(coverage, core_path, mobile_path, compiler):
         lines += ["        .init(", f"            field: {quote(field)}, id: {identifier},", f"            canonicalRule: {quote(quote(row))},",
                   f"            expressionSHA256: {quote(digest(source))},", f"            planSHA256: {quote(digest(plan))},",
                   '            planBase64: """', *["            " + line for line in textwrap.wrap(encoded, 100)], '            """', "        ),"]
-    return "\n".join(lines + ["    ]", "}", ""])
+    return "\n".join(lines + ["    ]", "}", ""]) + "\n" + render_presence(inventory, core_path, mobile_path, compiler)
 
 
 def main():

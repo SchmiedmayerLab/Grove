@@ -24,8 +24,8 @@ import Testing
 struct BloodPressureGuideExampleTests {
     @Test(arguments: [
         ("mobile", "GroveMobileBloodPressureExample", "8ddd8db452e9d14926866b32edec89ddbfe1e156a4bf65a84b54c6165e2b613f"),
-        ("healthkit", "HealthKitBloodPressureObservationExample", "8043732ca6762d45d364a1a74970f595a6326eeb3b5bd6aac989836ad35c0323"),
-        ("withings", "WithingsBloodPressureExample", "d50b5c32ed8c6f02c7ef51480d3edf22e0e36ead088f86dd065fbdf6c17623ec")
+        ("healthkit", "HealthKitBloodPressureObservationExample", "fd14283a1e7c22d3b001db1e4ea761a939da62f5b2a672c2a8380b86995b48ea"),
+        ("withings", "WithingsBloodPressureExample", "1cfd4c73513461cfddb12d721a02e10ebeb95121b2000122aee0f746d139d5e8")
     ])
     func exactGuideExampleAndMissingNamedUnit(adapter: String, id: String, sha: String) throws {
         let assets = try #require(ProcessInfo.processInfo.environment["GROVE_PROFILE_VALIDATOR_ASSETS"])

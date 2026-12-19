@@ -26,10 +26,10 @@ SOURCE_TYPE_BINDINGS = {
     "https://grovealliance.org/fhir/providers/StructureDefinition/provider-source-type":
         "https://grovealliance.org/fhir/providers/ValueSet/provider-source-type",
 }
-# Exact verified f6dd37f9 HealthKit source-type body. The signed inventory and FSH
+# Exact verified 66a22f1f HealthKit source-type body. The signed inventory and FSH
 # declare documentation as a link only and account for every one of its 221 codes.
 HEALTHKIT_DOCUMENTATION_SYSTEM = "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-source-type"
-HEALTHKIT_DOCUMENTATION_FINGERPRINT = "21e0afda1734c03c0eb9ca1ae6e8122cd055f5bc6d353cf3084e1bd37fb3d7a3"
+HEALTHKIT_DOCUMENTATION_FINGERPRINT = "9de2949fc789737a331e24a45e9c1034a36587853654ed8f48a4ccd99c3c5d98"
 
 
 class Unproved(ValueError):

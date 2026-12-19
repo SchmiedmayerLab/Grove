@@ -84,16 +84,18 @@ public enum WearableProfileValidator {
             guard let observation = try? JSONDecoder().decode(Observation.self, from: observationJSON) else {
                 // A model limitation (for example an unusually precise decimal) cannot establish FHIR invalidity.
                 // Required base elements and the closed status binding are independently decidable from the original JSON.
+                var errors: [ProducerDiagnostic] = []
+                var pending: [ProducerDiagnostic] = []
                 if members["code"] == nil || (members["status"] == nil && members["_status"] == nil) {
-                    return invalid("profile.observation-required", "Observation", "R4 requires both code and status")
+                    errors.append(diagnostic("profile.observation-required", "Observation", "R4 requires both code and status"))
+                } else if let status = members["status"]?.string, !GeneratedProfileValidation.heartRate.statusCodes.contains(status) {
+                    errors.append(diagnostic("profile.status-binding", "Observation.status", "The status must be in the required R4 value set"))
+                } else {
+                    errors = writtenPeriodDiagnostics(members, active: false)
+                    pending = [diagnostic("profile.model-decode", "Observation", "Profile is outside native coverage")]
                 }
-                if let status = members["status"]?.string, !GeneratedProfileValidation.heartRate.statusCodes.contains(status) {
-                    return invalid("profile.status-binding", "Observation.status", "The status must be in the required R4 value set")
-                }
-                return ProfileValidationResult(
-                    errors: writtenPeriodDiagnostics(members, active: false),
-                    unresolved: [diagnostic("profile.model-decode", "Observation", "Profile is outside native coverage")]
-                )
+                errors += writtenHeartRateDiagnostics(written, existing: errors)
+                return ProfileValidationResult(errors: errors, unresolved: pending)
             }
             return validate(
                 observation,
@@ -221,7 +223,8 @@ public enum WearableProfileValidator {
                 let result = DeviceProfileValidation.validate(written, references: nil)
                 if result.outcome == .invalid { errors += indexed(result, at: index) } else { pending += indexed(result, at: index) }
             } else {
-                let findings = writtenPeriodDiagnostics(resource, active: kind == .active)
+                var findings = writtenPeriodDiagnostics(resource, active: kind == .active)
+                findings += writtenHeartRateDiagnostics(written, existing: findings)
                 errors += indexed(ProfileValidationResult(errors: findings, unresolved: []), at: index)
             }
         }
@@ -270,14 +273,22 @@ public enum WearableProfileValidator {
         var validation = ScalarObservationProfileValidation(
             profile: profile, requiredCodeSets: requiredCodeSets, references: references, targetProofs: targetProofs
         )
-        if evidenceBytes != nil, profile.isHeartRate, root["modifierExtension"] == nil, root["implicitRules"] == nil {
-            validation.ruleEvidence = .init()
+        if profile.isHeartRate, !StructuralRuleEvaluator.hasUnprovedModifierContext(root) {
+            validation.ruleEvidence = .init(detailed: evidenceBytes != nil)
         }
         validation.validate(observation, root: root, adapter: adapter)
         if let evidenceBytes, let recordHeartRateEvidence, let recorder = validation.ruleEvidence {
             recordHeartRateEvidence(recorder.result(original: evidenceBytes, adapter: adapter))
         }
-        return ProfileValidationResult(errors: validation.errors, unresolved: validation.unresolved)
+        var errors = validation.errors
+        if profile.isHeartRate {
+            var remaining = 4096
+            let admission = HeartRateAdmission.evaluate(
+                written: written, adapter: adapter, typed: validation.ruleEvidence?.admissionChecks, remaining: &remaining
+            )
+            errors += admission.diagnostics(after: errors)
+        }
+        return ProfileValidationResult(errors: errors, unresolved: validation.unresolved)
     }
 
     static func diagnostic(_ code: String, _ location: String, _ reason: String) -> ProducerDiagnostic {
@@ -290,5 +301,15 @@ public enum WearableProfileValidator {
 
     private static func invalid(_ code: String, _ location: String, _ reason: String) -> ProfileValidationResult {
         ProfileValidationResult(errors: [diagnostic(code, location, reason)], unresolved: [])
+    }
+}
+
+extension WearableProfileValidator {
+    private static func writtenHeartRateDiagnostics(_ written: LosslessJSONValue, existing: [ProducerDiagnostic]) -> [ProducerDiagnostic] {
+        guard let root = written.object, let (profile, adapter) = ScalarObservationProfileValidation.claim(in: root), profile.isHeartRate else {
+            return []
+        }
+        var remaining = 4096
+        return HeartRateAdmission.evaluate(written: written, adapter: adapter, typed: nil, remaining: &remaining).diagnostics(after: existing)
     }
 }

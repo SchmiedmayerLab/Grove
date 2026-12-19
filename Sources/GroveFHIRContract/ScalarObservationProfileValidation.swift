@@ -92,10 +92,11 @@ struct ScalarObservationProfileValidation {
         let primary = CodingContract(system: facts.code.system, code: facts.code.code)
         let primaryCount = code.filter { Self.matches($0, primary) }.count
         ruleEvidence?.recordPrimary(
-            typedMatches: code.indices.filter { Self.matches(code[$0], primary) },
             written: root["code"],
             typedCount: code.count,
-            primary: primary
+            typedPrimaryCount: primaryCount,
+            primary: primary,
+            typedMatches: { Self.matches(code[$0], primary) }
         )
         require(
             facts.codeSlice?.admits(primaryCount) ?? (primaryCount > 0),
@@ -134,7 +135,9 @@ struct ScalarObservationProfileValidation {
 
     private mutating func validateBodySiteAndMethod(_ observation: Observation) {
         for (concept, key) in [(observation.bodySite, "bodySite"), (observation.method, "method")] {
-            guard let concept else { continue }
+            guard let concept else {
+                continue
+            }
             let codings = concept.coding ?? []
             require(
                 !codings.isEmpty

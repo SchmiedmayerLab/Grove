@@ -36,12 +36,13 @@ extension RequiredBindingEvaluator {
             return isOpen ? .allowed : .unresolved
         }
 
-        func evidence(in root: Object, table: Table, remaining: inout Int) -> (values: [Occurrence], unresolved: Bool) {
+        func inspect(
+            in root: Object, table: Table, remaining: inout Int, detailed: Bool, record: (Occurrence) -> Void
+        ) -> Bool {
             let member = StructuralRuleEvaluator.Member(name: "component", repeating: true, wireKind: .object)
             guard case .known(let components) = member.occurrences(in: root, remaining: &remaining) else {
-                return ([], true)
+                return true
             }
-            var results: [Occurrence] = []
             var unresolved = false
             for (index, value) in components.enumerated() {
                 guard member.wireKind.matches(value), let component = value.object, component["modifierExtension"] == nil,
@@ -59,13 +60,15 @@ extension RequiredBindingEvaluator {
                         continue
                     }
                     guard remaining > 0 else {
-                        return (results, true)
+                        return true
                     }
                     remaining -= 1
-                    results.append(RequiredBindingEvaluator.evaluate(concept, index: index, kind: .concept, table: table, remaining: &remaining))
+                    record(RequiredBindingEvaluator.evaluate(
+                        concept, index: index, kind: .concept, table: table, remaining: &remaining, detailed: detailed
+                    ))
                 }
             }
-            return (results, unresolved)
+            return unresolved
         }
     }
 }

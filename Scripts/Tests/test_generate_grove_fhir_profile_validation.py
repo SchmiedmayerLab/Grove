@@ -304,10 +304,10 @@ class ProfileGenerationTests(unittest.TestCase):
         nested["excludedElementCounts"]["sliceOrUnsupportedDepth"] += restored_children
         nested["scope"] = "Positive minima and finite maxima at each exactly reached unsliced nested parent."
         self.assertEqual(generator.digest((generator.canonical_json(report) + "\n").encode()),
-                         "6c778b9f301553897fe49ea284780ce5ef2b380e935ef149950e2d9648b388b9")
+                         "4703ff536afe02718d8fb83dd24cbde324876da4e6adae5ebe666d9cb8d05773")
         binding_inventory = {key: value for key, value in report.items() if key != "inheritedInvariantCoverage"}
         self.assertEqual(generator.digest((generator.canonical_json(binding_inventory) + "\n").encode()),
-                         "98510ec3ced38c480bf9c805738f3f4600f7a450b79b1e700bf41e4adfb4fc36")
+                         "6ba11ab7e42a0e3d57e5503f7198d9f7f9297f5762ea665018c745925979c6ae")
         inherited_inventory = {key: value for key, value in report.items() if key != "requiredBindingCoverage"}
         prior_inherited = deepcopy(inherited_inventory["inheritedInvariantCoverage"])
         fields = prior_inherited["fields"]
@@ -334,7 +334,7 @@ class ProfileGenerationTests(unittest.TestCase):
         prior_inherited["scope"] = "Exact inherited ele-1 and ext-1 at proved unsliced paths, selected URL-discriminated Extension and type-pattern Identifier paths and collections, closed effective choice slices, and code-pattern component paths; other slices and references remain unresolved."
         inherited_inventory["inheritedInvariantCoverage"] = prior_inherited
         self.assertEqual(generator.digest((generator.canonical_json(inherited_inventory) + "\n").encode()),
-                         "055b62afcd058a2811878762175a6d8240d50e7a71fe23af9e758dd9b4f3e55c")
+                         "10f981da3ca0f01cdaaf46ee445a55b288775f2c198b987e184e7076b3de2985")
         fields = prior_inherited["fields"]
         collection_fields = {i for i, field in enumerate(fields) if "identifierCollection" in field}
         self.assertEqual(collection_fields, set(range(len(fields) - len(collection_fields), len(fields))))
@@ -365,7 +365,7 @@ class ProfileGenerationTests(unittest.TestCase):
         prior_inherited["scope"] = "Exact inherited ele-1 and ext-1 at proved unsliced paths, selected URL-discriminated Extension and type-pattern Identifier paths, closed effective choice slices, and code-pattern component paths; other slices and references remain unresolved."
         inherited_inventory["inheritedInvariantCoverage"] = prior_inherited
         self.assertEqual(generator.digest((generator.canonical_json(inherited_inventory) + "\n").encode()),
-                         "766726574e1edf4b8f01333ace7cc82e0c5165dc3cc2482c96cf36058daf0d05")
+                         "f7333b5ffea5f8bfcef75088ee9f8ab364375d40188a86602eb5671a75584983")
         fields = prior_inherited["fields"]
         component_fields = {i for i, field in enumerate(fields) if "componentOccurrence" in field}
         self.assertEqual(component_fields, set(range(len(fields) - len(component_fields), len(fields))))
@@ -396,7 +396,7 @@ class ProfileGenerationTests(unittest.TestCase):
         prior_inherited["scope"] = "Exact inherited ele-1 and ext-1 at proved unsliced paths, selected URL-discriminated Extension and type-pattern Identifier paths, and closed effective choice slices; other slices and references remain unresolved."
         inherited_inventory["inheritedInvariantCoverage"] = prior_inherited
         self.assertEqual(generator.digest((generator.canonical_json(inherited_inventory) + "\n").encode()),
-                         "2069f610b552788e9b3929aa12289aee5020cc3180b4b10e159a87d80632b4a5")
+                         "7009d7a5e78162df58d138fc21f360b84788e86f1b09ca8fc3dbdbea042d82b8")
         fields = prior_inherited["fields"]
         effective_fields = {i for i, field in enumerate(fields) if "effectiveChoice" in field}
         self.assertEqual(effective_fields, set(range(len(fields) - len(effective_fields), len(fields))))
@@ -421,7 +421,7 @@ class ProfileGenerationTests(unittest.TestCase):
         prior_inherited["scope"] = "Exact inherited ele-1 and ext-1 at proved unsliced paths and selected URL-discriminated Extension or type-pattern Identifier slices; other slices and references remain unresolved."
         inherited_inventory["inheritedInvariantCoverage"] = prior_inherited
         self.assertEqual(generator.digest((generator.canonical_json(inherited_inventory) + "\n").encode()),
-                         "7a2feb75beebd09dac63f737ef21c05a4d5f61135ba25c3e3fd8913fe73e1ae6")
+                         "3841784c20a3ca217914ac77b75b6f30ceb0394034af9e712b110e7861a00b6a")
         fields = prior_inherited["fields"]
         identifier_fields = {i for i, field in enumerate(fields) if "identifierSliceBindingField" in field}
         self.assertEqual(identifier_fields, set(range(len(fields) - len(identifier_fields), len(fields))))
@@ -440,7 +440,7 @@ class ProfileGenerationTests(unittest.TestCase):
         prior_inherited["scope"] = "Exact inherited ele-1 and ext-1 at proved unsliced paths and selected URL-discriminated Extension slices; other slices and references remain unresolved."
         inherited_inventory["inheritedInvariantCoverage"] = prior_inherited
         self.assertEqual(generator.digest((generator.canonical_json(inherited_inventory) + "\n").encode()),
-                         "fc254f84434cca42398f44f1d8e6674850112598ab6ab74d8ebd2bb749d14d76")
+                         "5bb96ffd2645c9eae004ec23245c82a8cae6c617a8ba2f74525380dad77b6481")
         fields = prior_inherited["fields"]
         additions = {i for i, field in enumerate(fields) if "urlSlice" in field}
         self.assertEqual(additions, set(range(len(fields) - len(additions), len(fields))))
@@ -459,7 +459,7 @@ class ProfileGenerationTests(unittest.TestCase):
         prior_inherited["scope"] = "Exact inherited ele-1 and ext-1 at proved unsliced resource member paths; reference and slice coverage remains unresolved."
         inherited_inventory["inheritedInvariantCoverage"] = prior_inherited
         self.assertEqual(generator.digest((generator.canonical_json(inherited_inventory) + "\n").encode()),
-                         "2daff452896fe16aec52e23851163441aca286746ce98881edef08d2780d1af5")
+                         "ab00976d43fd3dc43ea2544898ab55f0989f92f2da510d208a7a20fb59b4dc52")
         bindings = report["requiredBindingCoverage"]
         self.assertEqual(bindings["counts"]["mappedApplications"], 2222)
         self.assertEqual(bindings["counts"]["mappedRuleIDs"], 112)
@@ -550,7 +550,7 @@ class ProfileGenerationTests(unittest.TestCase):
             self.assertIn(27282, [item["ruleID"] for item in owner["unmapped"]])
         unchanged = {key: value for key, value in binding_inventory.items() if key != "requiredBindingCoverage"}
         self.assertEqual(generator.digest((generator.canonical_json(unchanged) + "\n").encode()),
-                         "49d23619f55d1af3cdb5f800fbb1f6768df5c047f1402ff0567f8da0c4660766")
+                         "4719ee607e4ee7f1b057648d6411399101c1b8d528c305a543b31a11341e8758")
         for table in bindings["tables"]:
             self.assertTrue(table["codes"] and table["versions"])
             self.assertEqual(len(table["codes"]), len(set(table["codes"])))
@@ -569,13 +569,13 @@ class ProfileGenerationTests(unittest.TestCase):
             self.assertCountEqual(actual, expected)
         direct_inventory = {key: value for key, value in unchanged.items() if key != "nestedStructuralRuleCoverage"}
         self.assertEqual(generator.digest((generator.canonical_json(direct_inventory) + "\n").encode()),
-                         "6d410ba21e8076b57e625dace224ca733d0acfe671fc6fb0414ffdd96ce67b0f")
+                         "9cbc374a50c0f7539bdfc30c82339a7da13647c44e8c4b0a9b63a7567e3dcdcc")
         preceding_inventory = {key: value for key, value in direct_inventory.items() if key != "structuralRuleCoverage"}
         self.assertEqual(generator.digest((generator.canonical_json(preceding_inventory) + "\n").encode()),
-                         "f145e30035c1a5f7345775bff76e2059245be6bb11376e2ffc940d2248502351")
+                         "6e6a66fac37bcc1eb396ffc0fabca3896ea5c54ef7399dffcea9f9ac07e9480e")
         base_inventory = {key: value for key, value in preceding_inventory.items() if key != "heartRateRuleCoverage"}
         self.assertEqual(generator.digest((generator.canonical_json(base_inventory) + "\n").encode()),
-                         "99f6634e8e460e469177002b883a75868628c403be30898c44a65b54ad4ec776")
+                         "90dd61032fb10656dba6e5e29c734a059b527b98be74f1d9ec119577f5131c77")
         self.assertEqual(len(report["rules"]), 29859)
         self.assertEqual(len(report["snapshots"]), 449)
         self.assertTrue(all(rule["executionStatus"] == "unresolved" for rule in report["rules"]))
@@ -631,6 +631,77 @@ class ProfileGenerationTests(unittest.TestCase):
                              if ref["relation"] in {"base", "imposed"}))
 
 
+class DeviceVersionCatalogTests(unittest.TestCase):
+    def catalog(self):
+        mobile = generator.GROVE + "mobile/StructureDefinition/"
+        concepts = {code: {"display": "Synthetic " + code, "status": "verified"}
+                    for code in ("531974", "531975", "531976")}
+        projection = [[generator.MDC_SYSTEM, code, item["display"]] for code, item in concepts.items()]
+        return {
+            "schemaVersion": 0, "system": generator.MDC_SYSTEM, "concepts": concepts,
+            "deviceVersion": {
+                "r4Path": "Device.version.type.coding", "edition": "synthetic-edition", "language": "en",
+                "producerRequiresVersion": True, "versionlessDisplayCheck": "exact-match-only",
+                "profiles": {
+                    mobile + "grove-recording-device": {"role": "recording-device", "slices": {
+                        "hardwareVersion": "531974", "softwareVersion": "531975", "firmwareVersion": "531976"}},
+                    mobile + "grove-application-device": {"role": "application", "slices": {"applicationVersion": "531975"}},
+                    generator.GROVE + "healthkit/StructureDefinition/healthkit-application-device": {
+                        "role": "application", "slices": {"applicationVersion": "531975"}},
+                },
+                "source": {"version": "different-guide-version",
+                           "projectionSHA256": generator.digest(generator.canonical_json(projection).encode())},
+            },
+        }
+
+    def test_catalog_reads_the_terminology_edition_only_for_scoped_slices(self):
+        facts = generator.device_version_catalog(json.dumps(self.catalog()).encode())
+        self.assertEqual(sum(len(slices) for slices in facts.values()), 5)
+        for slices in facts.values():
+            for value in slices.values():
+                self.assertEqual(value["preferredVersion"], "synthetic-edition")
+                self.assertEqual(value["preferredDisplay"], "Synthetic " + value["code"])
+
+    def test_catalog_requires_the_r4_path_key(self):
+        for keep_r4 in (False, True):
+            with self.subTest(keep_r4=keep_r4):
+                catalog = self.catalog()
+                contract = catalog["deviceVersion"]
+                contract["path"] = contract["r4Path"]
+                if not keep_r4:
+                    del contract["r4Path"]
+                with self.assertRaisesRegex(ValueError, "unsupported Device version terminology contract"):
+                    generator.device_version_catalog(json.dumps(catalog).encode())
+
+    def test_catalog_refuses_duplicate_member(self):
+        raw = json.dumps(self.catalog()).replace('"schemaVersion": 0', '"schemaVersion": 1, "schemaVersion": 0')
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            generator.device_version_catalog(raw.encode())
+
+    def test_catalog_refuses_scope_or_projection_changes(self):
+        for change in ("profile", "role", "code", "display", "status", "projection", "policy"):
+            with self.subTest(change=change):
+                catalog = self.catalog()
+                contract = catalog["deviceVersion"]
+                scope = next(iter(contract["profiles"].values()))
+                if change == "profile":
+                    contract["profiles"].pop(next(iter(contract["profiles"])))
+                elif change == "role":
+                    scope["role"] = "host"
+                elif change == "code":
+                    scope["slices"]["hardwareVersion"] = "131329"
+                elif change == "display":
+                    catalog["concepts"]["531974"]["display"] = "Wrong"
+                elif change == "status":
+                    catalog["concepts"]["531974"]["status"] = "unverified"
+                elif change == "projection":
+                    contract["source"]["projectionSHA256"] = "0" * 64
+                else:
+                    contract["versionlessDisplayCheck"] = "any"
+                with self.assertRaises(ValueError):
+                    generator.device_version_catalog(json.dumps(catalog).encode())
+
+
 @unittest.skipUnless(os.getenv("GROVE_PROFILE_SOURCE_EVIDENCE") and os.getenv("GROVE_PROFILE_VALIDATOR_ASSETS"),
                      "exact offline package evidence is not configured")
 class PinnedScalarTests(unittest.TestCase):
@@ -641,6 +712,7 @@ class PinnedScalarTests(unittest.TestCase):
         source, packages, archives, cls.roots, closure, _ = generator.verify_public_source(evidence, assets)
         cls.index = generator.load_resources(packages, archives, closure, assets)
         cls.catalogs = generator.catalogs_from_files(source.machine)
+        cls.device_versions = generator.device_version_catalog(source.machine[generator.MDC_CATALOG])
         cls.heart = generator.heart_rate_facts(cls.index, cls.roots, cls.catalogs)
         cls.report = generator.inventory(cls.index, cls.roots, packages, closure, cls.heart, generator.SOURCE_EVIDENCE_SHA)
         cls.rule_coverage = generator.heart_rate_rule_coverage(cls.index, cls.report, cls.heart)
@@ -746,7 +818,7 @@ class PinnedScalarTests(unittest.TestCase):
         }) + "\n").encode())
         checked = Path(__file__).parents[2] / "Sources/GroveFHIRContract/GeneratedProfileValidation.swift"
         panel = generator.blood_pressure_facts(self.index, self.roots, shuffled, self.heart)
-        devices = generator.device_facts(self.index, self.roots)
+        devices = generator.device_facts(self.index, self.roots, self.device_versions)
         checked_source, separator, _ = checked.read_text().partition("\nextension GeneratedProfileValidation {\n")
         self.assertTrue(separator)
         old_digest = next(line for line in checked_source.splitlines() if "coverageSHA256 =" in line)
@@ -1377,7 +1449,7 @@ class PinnedScalarTests(unittest.TestCase):
 
 
     def test_device_facts_use_pinned_open_slices_and_required_terminology(self):
-        devices = generator.device_facts(self.index, self.roots)
+        devices = generator.device_facts(self.index, self.roots, self.device_versions)
         by_name = {key.rsplit("/", 1)[1]: value for key, value in devices.items()}
         application = by_name["grove-application-device"]
         healthkit = by_name["healthkit-application-device"]
@@ -1404,8 +1476,14 @@ class PinnedScalarTests(unittest.TestCase):
                          {"531974", "531975", "531976", "os-version", "os-name", "os-build"})
         for profile in devices.values():
             for item in profile["slices"]["version"]:
-                expected = "Operating system version" if item["code"] == "os-version" else None
-                self.assertEqual(item.get("preferredDisplay"), expected)
+                terminology = self.device_versions.get(profile["identity"][1], {}).get(item["name"])
+                if terminology:
+                    self.assertEqual(item["preferredDisplay"], terminology["preferredDisplay"])
+                    self.assertEqual(item["preferredVersion"], "2024-12-05")
+                else:
+                    expected = "Operating system version" if item["code"] == "os-version" else None
+                    self.assertEqual(item.get("preferredDisplay"), expected)
+                    self.assertEqual(item.get("preferredVersion"), generator.VERSION if expected else None)
         self.assertEqual(recording["cardinality"]["version.type"], [1, 1])
         self.assertEqual({s["code"] for s in recording["slices"]["identifier"]},
                          {"device-snapshot", "recording-device", "device-local-identifier"})
@@ -1413,7 +1491,7 @@ class PinnedScalarTests(unittest.TestCase):
         changed = deepcopy(original)
         generator.rows(changed)["Device.version"]["slicing"]["rules"] = "closed"
         with patch.dict(self.index.resources, {key: changed}), self.assertRaisesRegex(ValueError, "Device slicing"):
-            generator.device_facts(self.index, self.roots)
+            generator.device_facts(self.index, self.roots, self.device_versions)
 
     def test_unknown_choice_constraint_and_adapter_status_fail_generation(self):
         measurement = next(m for m in self.catalogs[0]["measurements"] if m["id"] == "step-count")

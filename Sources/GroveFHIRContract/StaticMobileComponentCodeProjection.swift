@@ -14,7 +14,7 @@ enum StaticMobileComponentCodeProjection {
     private typealias Generated = GeneratedStaticMobileObservationInvariants
 
     static func project(_ root: [String: LosslessJSONValue], remaining: inout Int) throws -> FHIRPathNode {
-        let values = try read(Generated.obs7ValueMember, root, remaining: &remaining)
+        let values = try StaticObservationPresenceProjection.read(Generated.obs7ValueMember, root, remaining: &remaining)
         // The expression reads only the presence of the selected Quantity arm.
         guard let value = values.first else {
             return .object([:])
@@ -22,7 +22,7 @@ enum StaticMobileComponentCodeProjection {
         guard value.members["implicitRules"] == nil else {
             throw FHIRPathEvaluationError.unsupported("Unproved obs-7 value shape")
         }
-        let components = try read(Generated.obs7ComponentMember, root, remaining: &remaining)
+        let components = try StaticObservationPresenceProjection.read(Generated.obs7ComponentMember, root, remaining: &remaining)
         var projected: [String: FHIRPathNode] = ["valueQuantity": .object([:])]
         guard !components.isEmpty else {
             return .object(projected)
@@ -47,24 +47,13 @@ enum StaticMobileComponentCodeProjection {
         return .object(projected)
     }
 
-    private static func read(
-        _ index: Int, _ object: [String: LosslessJSONValue], remaining: inout Int
-    ) throws -> [InheritedInvariantEvaluator.Occurrence] {
-        try Task.checkCancellation()
-        let member = GeneratedProfileValidation.inheritedInvariantMembers[index]
-        guard case .known(let values) = member.read(object, remaining: &remaining) else {
-            throw FHIRPathEvaluationError.unsupported("Unproved obs-7 occurrence")
-        }
-        return values
-    }
-
     private static func codings(_ parent: [String: LosslessJSONValue], remaining: inout Int) throws -> [FHIRPathNode] {
         guard parent["implicitRules"] == nil,
-              let concept = try read(Generated.obs7CodeMember, parent, remaining: &remaining).first,
+              let concept = try StaticObservationPresenceProjection.read(Generated.obs7CodeMember, parent, remaining: &remaining).first,
               concept.members["implicitRules"] == nil else {
             throw FHIRPathEvaluationError.unsupported("Unproved obs-7 CodeableConcept")
         }
-        return try read(Generated.obs7CodingMember, concept.members, remaining: &remaining).map { coding in
+        return try StaticObservationPresenceProjection.read(Generated.obs7CodingMember, concept.members, remaining: &remaining).map { coding in
             try Task.checkCancellation()
             return try literalCoding(coding.members, remaining: &remaining)
         }

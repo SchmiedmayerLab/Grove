@@ -47,8 +47,7 @@ extension RequiredBindingEvaluator {
             Set(object.keys).isSubset(of: ["id", "use", "_use", "type", "system", "value", "period", "assigner"])
         }
 
-        func evidence(slice: IdentifierSlice?) -> (values: [Occurrence], unresolved: Bool) {
-            var results: [Occurrence] = []
+        func inspect(slice: IdentifierSlice?, record: (Occurrence) -> Void) -> Bool {
             var unknown = unresolved
             for entry in entries {
                 guard let identifier = entry.identifier else {
@@ -67,10 +66,10 @@ extension RequiredBindingEvaluator {
                     }
                 }
                 if let use = entry.use {
-                    results.append(use)
+                    record(use)
                 }
             }
-            return (results, unknown)
+            return unknown
         }
     }
 }
