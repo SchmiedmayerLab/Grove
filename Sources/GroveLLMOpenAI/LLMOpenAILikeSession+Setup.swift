@@ -7,9 +7,6 @@
 //
 
 import Foundation
-#if canImport(FoundationNetworking)
-import FoundationNetworking
-#endif
 import GeneratedOpenAIClient
 import GroveLLM
 import OpenAPIRuntime
@@ -56,18 +53,14 @@ extension LLMOpenAILikeSession {
     ///
     /// - Returns: `true` if the client could be initialized, `false` otherwise.
     private func initializeClient() -> Bool {
-        // Initialize the OpenAI model
+        let transport = platform.configuration.transport ?? URLSessionTransport(configuration: .init(session: platform.urlSession))
         self.openAiClient = Client(
             serverURL: self.platform.configuration.serverUrl,
-            transport: {
-                let session = URLSession.shared
-                session.configuration.timeoutIntervalForRequest = platform.configuration.timeout
-                return RetryMiddleware.Transport(URLSessionTransport(configuration: .init(session: session)))
-            }(),
+            transport: RetryMiddleware.Transport(transport),
             middlewares: [
                 // Injects the bearer auth token for account verification into request headers
                 BearerAuthMiddleware(
-                    authToken: schema.parameters.overwritingAuthToken ?? platform.configuration.authToken,
+                    authToken: platform.authToken(for: schema),
                     keychainStorage: keychainStorage
                 ),
                 // Retry policy for failed requests
@@ -92,7 +85,7 @@ extension LLMOpenAILikeSession {
             }
             return true
         } catch let error as ClientError {
-            Self.logger.error("GroveLLMOpenAI: Model access check - Connectivity Issues with the OpenAI API: \(error)")
+            Self.logger.error("GroveLLMOpenAI: Model access check failed due to a connectivity error.")
             await finishGenerationWithError(LLMOpenAIError.connectivityIssues(error), on: continuation)
         } catch {
             Self.logger.error("GroveLLMOpenAI: Model access check - unknown error occurred")

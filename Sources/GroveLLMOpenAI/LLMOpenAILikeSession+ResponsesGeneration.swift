@@ -37,9 +37,7 @@ extension LLMOpenAILikeSession {
         /// Groups every context entity produced by this single user → LLM interaction.
         let interactionId = LLMInteractionId()
 
-        await MainActor.run {
-            self.state = .generating
-        }
+        await MainActor.run { self.state = .generating }
 
         while true {
             guard !continuationObserver.isCancelled else {
@@ -60,7 +58,7 @@ extension LLMOpenAILikeSession {
                 await finishGenerationWithError(error.llmError, on: continuationObserver)
                 return
             } catch {
-                Self.logger.error("GroveLLMOpenAI: Unknown Generation error occurred - \(error)")
+                Self.logger.error("GroveLLMOpenAI: Unexpected error during generation.")
                 await cleanUpInterruptedStreaming(interactionId: interactionId)
                 await finishGenerationWithError(LLMOpenAIError.generationError, on: continuationObserver)
                 return
@@ -72,6 +70,11 @@ extension LLMOpenAILikeSession {
                 break
             }
 
+            guard platform.configuration.responseStorage != .disabled else {
+                await cleanUpInterruptedStreaming(interactionId: interactionId)
+                await finishGenerationWithError(LLMOpenAIError.invalidRequest, on: continuationObserver)
+                return
+            }
             guard await runToolCalls(functionCalls, with: continuationObserver, interactionId: interactionId) else {
                 if continuationObserver.isCancelled {
                     continuationObserver.finish(throwing: CancellationError())
@@ -82,9 +85,7 @@ extension LLMOpenAILikeSession {
             }
         }
 
-        await MainActor.run {
-            self.state = .ready
-        }
+        await MainActor.run { self.state = .ready }
     }
 
     /// Produces a single response, streamed where the server manages it.
@@ -111,9 +112,7 @@ extension LLMOpenAILikeSession {
                   Self.isWorthRetryingWithoutStreaming(error.llmError) else {
                 throw error
             }
-            Self.logger.warning(
-                "GroveLLMOpenAI: Streaming the response failed (\(error.llmError.localizedDescription)); retrying without streaming."
-            )
+            Self.logger.warning("GroveLLMOpenAI: Streaming the response failed. Retrying without streaming.")
             await cleanUpInterruptedStreaming(interactionId: interactionId)
             try Task.checkCancellation()
             return try await fetchResponseWithoutStreaming(with: continuationObserver, interactionId: interactionId)
@@ -132,16 +131,10 @@ extension LLMOpenAILikeSession {
         do {
             let query = try await openAIResponsesQuery()
             let response = try await openAiClient.request(for: continuationObserver) { try await $0.createResponse(query) }
-            if case let .undocumented(statusCode: statusCode, payload) = response {
+            if case let .undocumented(statusCode: statusCode, _) = response {
                 let llmError = handleErrorCode(statusCode)
-                #if DEBUG
-                if let body = payload.body, case let .known(length) = body.length {
-                    let buffer = try await Data(collecting: body, upTo: Int(length))
-                    let text = String(data: buffer, encoding: .utf8) ?? "<non-UTF8 body>"
-                    Self.logger.warning("GroveLLMOpenAI: Undocumented response body:\n\(text)")
-                }
-                #endif
-                throw ResponsesGenerationError(llmError: llmError)
+                // A redirect is a terminal HTTP failure for this endpoint.
+                throw ResponsesGenerationError(llmError: llmError, preventsFallback: (300..<400).contains(statusCode))
             }
 
             let body = try response.ok.body
@@ -166,7 +159,7 @@ extension LLMOpenAILikeSession {
                     continue
                 }
                 guard let eventType = ResponseStreamEventType(rawValue: rawType) else {
-                    Self.logger.debug("GroveLLMOpenAI: Encountered unhandled event: \(rawType)")
+                    Self.logger.debug("GroveLLMOpenAI: Encountered an unhandled event.")
                     continue
                 }
 
@@ -237,7 +230,7 @@ extension LLMOpenAILikeSession {
                     guard let callId = item["call_id"] as? String,
                           let name = item["name"] as? String,
                           let arguments = item["arguments"] as? String else {
-                        Self.logger.warning("GroveLLMOpenAI: Incomplete function_call output item: \(item)")
+                        Self.logger.warning("GroveLLMOpenAI: Incomplete function_call output item.")
                         continue
                     }
                     functionCalls.append(.init(name: name, id: callId, arguments: arguments))
@@ -273,7 +266,7 @@ extension LLMOpenAILikeSession {
                         // request rejected for the missing outputs, so the next one replays the context instead.
                         functionCalls.removeAll()
                         abandonServerSideConversation()
-                    } else if let responseId = response?["id"] as? String {
+                    } else if platform.configuration.responseStorage != .disabled, let responseId = response?["id"] as? String {
                         // The server now holds everything this request carried; only re-send what comes after it.
                         self.responsesConversation.withLock { state in
                             state.commitPendingContext(responseId: responseId)
@@ -282,9 +275,7 @@ extension LLMOpenAILikeSession {
                     }
                     break events
                 case .responseFailed, .error:
-                    let error = (payload["response"] as? [String: Any])?["error"] as? [String: Any]
-                    let message = error?["message"] as? String ?? payload["message"] as? String ?? "Unknown error"
-                    Self.logger.error("GroveLLMOpenAI: Response failed: \(message)")
+                    Self.logger.error("GroveLLMOpenAI: Response failed.")
                     throw ResponsesGenerationError(
                         llmError: LLMOpenAIError.generationError,
                         hasProducedOutput: hasProducedOutput,
@@ -320,7 +311,7 @@ extension LLMOpenAILikeSession {
         } catch let error as ResponsesGenerationError {
             throw error
         } catch let error as ClientError {
-            Self.logger.error("GroveLLMOpenAI: Connectivity Issues with the OpenAI API: \(error)")
+            Self.logger.error("GroveLLMOpenAI: Connectivity error while streaming the response.")
             throw ResponsesGenerationError(
                 llmError: LLMOpenAIError.connectivityIssues(error),
                 hasProducedOutput: hasProducedOutput,
@@ -330,7 +321,7 @@ extension LLMOpenAILikeSession {
         } catch let error as LLMOpenAIError {
             // Passed through as-is: schema extraction already wraps its own failures, so re-wrapping here would
             // relabel every other request-building error as a function-call problem.
-            Self.logger.error("GroveLLMOpenAI: \(error.localizedDescription)")
+            Self.logger.error("GroveLLMOpenAI: Responses generation failed.")
             throw ResponsesGenerationError(
                 llmError: error,
                 hasProducedOutput: hasProducedOutput,
@@ -340,7 +331,7 @@ extension LLMOpenAILikeSession {
             // Anything else — a body that decoded as JSON because the server answered a streamed request without
             // streaming, a connection that died before the first event — still has to arrive as a
             // `ResponsesGenerationError`, or the caller cannot tell that the unstreamed retry is worth attempting.
-            Self.logger.error("GroveLLMOpenAI: Streaming the response failed - \(error)")
+            Self.logger.error("GroveLLMOpenAI: Streaming the response failed.")
             throw ResponsesGenerationError(
                 llmError: LLMOpenAIError.generationError,
                 hasProducedOutput: hasProducedOutput,
