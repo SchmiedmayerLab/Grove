@@ -181,6 +181,125 @@ class Projection:
         return descriptors
 
 
+def fixed_extension_url(element, core_url):
+    """Only the original mandatory R4 Extension.url wire member with one fixed URI."""
+    if (element is None or element.get("min") != 1 or element.get("max") != "1"
+            or element.get("type") != core_url.get("type") or element.get("contentReference")
+            or element.get("slicing") or element.get("base", {}).get("path") != "Extension.url"
+            or set(k for k in element if k.startswith(("fixed", "pattern"))) != {"fixedUri"}):
+        return None
+    value = element["fixedUri"]
+    if not isinstance(value, str) or not value.startswith(("http://", "https://")) or not value.isascii():
+        return None
+    if len(value) > 4096 or any(ord(c) < 33 or ord(c) > 126 for c in value):
+        return None
+    return value
+
+
+def extension_slice_selectors(index, source, aggregate, elements):
+    """Prove every sibling of one unordered URL-discriminated Extension collection."""
+    slicing = aggregate.get("slicing", {})
+    if (slicing.get("discriminator") != [{"type": "value", "path": "url"}]
+            or slicing.get("ordered", False) is not False or slicing.get("rules") not in {"open", "closed"}
+            or aggregate.get("type") != [{"code": "Extension"}] or aggregate.get("max") == "0"
+            or any(k.startswith(("fixed", "pattern")) for k in aggregate)):
+        return {}
+    definition = core_definition(index, source, "Extension")
+    if definition is None:
+        return {}
+    core_key, core = definition
+    core_url = core["Extension.url"]
+    prefix = aggregate["id"] + ":"
+    siblings = [e for e in elements.values() if e["id"].startswith(prefix) and e["path"] == aggregate["path"]]
+    selectors = {}
+    used = set()
+    for sibling in siblings:
+        name = sibling.get("sliceName")
+        if (not isinstance(name, str) or not name or any(c in name for c in "/:.")
+                or sibling["id"] != prefix + name or sibling.get("slicing") or sibling.get("contentReference")
+                or sibling.get("base") != aggregate.get("base")
+                or any(k.startswith(("fixed", "pattern")) for k in sibling)):
+            return {}
+        types = sibling.get("type", [])
+        if (len(types) != 1 or types[0].get("code") != "Extension" or set(types[0]) != {"code", "profile"}
+                or len(types[0]["profile"]) != 1):
+            return {}
+        candidates = index.resolve(source, types[0]["profile"][0])
+        if len(candidates) != 1:
+            return {}
+        key = candidates[0]
+        profile = index.resources[key]
+        if (profile.get("type") != "Extension" or profile.get("kind") != "complex-type"
+                or profile.get("derivation") != "constraint" or profile.get("abstract") is True
+                or profile.get("baseDefinition") not in {FHIR + "Extension", FHIR + "Extension|4.0.1"}
+                or index.resolve(key[0], profile["baseDefinition"]) != [core_key]
+                or not profile.get("snapshot", {}).get("element")):
+            return {}
+        profile_elements = rows(profile)
+        root = profile_elements.get("Extension")
+        if root is None or root.get("path") != "Extension" or any(k.startswith(("fixed", "pattern")) for k in root):
+            return {}
+        url = fixed_extension_url(profile_elements.get("Extension.url"), core_url)
+        if url is None or url != profile.get("url") or url in used:
+            return {}
+        local_url = elements.get(sibling["id"] + ".url")
+        if local_url is not None and fixed_extension_url(local_url, core_url) != url:
+            return {}
+        used.add(url)
+        selectors[sibling["id"]] = {"url": url, "profile": list(key[:3]), "element": sibling["id"]}
+    return selectors
+
+
+def append_url_slice_fields(projection, index, report, profiles, snapshots):
+    """Extend only existing proved aggregate paths, retaining their descriptor and field indices."""
+    rules = report["rules"]
+    applications = 0
+    for profile in profiles:
+        identity = tuple(profile["identity"])
+        row = snapshots[identity]
+        elements = rows(index.resources[(*identity, "StructureDefinition")])
+        prohibited = set(row["prohibitedElements"])
+        unmapped = set(profile["unmappedRuleIDs"])
+        by_element = defaultdict(list)
+        for identifier in row["snapshotRules"]:
+            rule = rules[identifier]
+            if identifier in unmapped and rule["kind"] == "constraint" and rule["value"].get("key") in EXPRESSIONS:
+                by_element[rule["element"]].append(identifier)
+        new_fields = []
+        for field_index in profile["fieldIndexes"]:
+            field = projection.fields[field_index]
+            member = projection.members[field["target"]]
+            if (member["logical"] != "extension" or not member["repeating"]
+                    or [arm["typeCode"] for arm in member["arms"]] != ["Extension"]):
+                continue
+            aggregate_id = rules[field["checks"][0]["ruleID"]]["element"]
+            aggregate = elements[aggregate_id]
+            for slice_id, selector in extension_slice_selectors(index, identity[0], aggregate, elements).items():
+                if slice_id in prohibited:
+                    continue
+                element = elements[slice_id]
+                checks = []
+                for identifier in by_element[slice_id]:
+                    rule = rules[identifier]
+                    value = rule["value"]
+                    source, expression, predicate = EXPRESSIONS[value["key"]]
+                    if (rule.get("path") != element["path"] or ("constraint", value) not in list(element_rules(element))
+                            or value.get("expression") != expression or value.get("severity") != "error"
+                            or value.get("source") not in {FHIR + source, FHIR + source + "|4.0.1"}):
+                        raise ValueError(f"inherited slice invariant provenance disagreement: {identity} {slice_id}")
+                    checks.append({"ruleID": identifier, "predicate": predicate})
+                if checks:
+                    new_fields.append(projection.intern(projection.fields, projection.field_ids, {
+                        "parents": field["parents"], "target": field["target"], "checks": checks, "urlSlice": selector,
+                    }))
+                    unmapped -= {check["ruleID"] for check in checks}
+                    applications += len(checks)
+        profile["fieldIndexes"].extend(new_fields)
+        profile["unmappedRuleIDs"] = sorted(unmapped)
+    projection.reasons["sliceRootOrDepth"] -= applications
+    return applications
+
+
 def generated_inherited_invariants(index, report, direct, nested):
     for key, (source, expression, _) in EXPRESSIONS.items():
         definition = core_definition(index, CORE, source)
@@ -264,9 +383,11 @@ def generated_inherited_invariants(index, report, direct, nested):
             "unresolvedProfileReferenceIDs": previous["unresolvedProfileReferenceIDs"],
             "complete": False, "executionStatus": "unresolved",
         })
+    url_slice_applications = append_url_slice_fields(projection, index, report, profiles, snapshots)
     return {"profiles": profiles, "members": projection.members, "shapes": projection.shapes,
             "fields": projection.fields, "excludedRuleCounts": dict(sorted(projection.reasons.items())),
-            "scope": "Exact inherited ele-1 and ext-1 at proved unsliced resource member paths; reference and slice coverage remains unresolved."}
+            "urlSliceApplications": url_slice_applications,
+            "scope": "Exact inherited ele-1 and ext-1 at proved unsliced paths and selected URL-discriminated Extension slices; other slices and references remain unresolved."}
 
 
 def inherited_swift(coverage, rules, quote, array):
@@ -287,7 +408,8 @@ def inherited_swift(coverage, rules, quote, array):
         lines.append(f'        .init(children: {shape["children"]}, knownNames: {array(known_names)}),')
     lines.extend(["    ]", "", "    static let inheritedInvariantFields: [InheritedInvariantEvaluator.Field] = ["])
     for field in coverage["fields"]:
-        lines.append(f'        .init(parents: {field["parents"]}, target: {field["target"]}, checks: [')
+        selector = f', sliceURL: {quote(field["urlSlice"]["url"])}' if "urlSlice" in field else ""
+        lines.append(f'        .init(parents: {field["parents"]}, target: {field["target"]}{selector}, checks: [')
         for check in field["checks"]:
             identifier = check["ruleID"]
             predicate = "extensionXOR" if check["predicate"] == "extension" else check["predicate"]

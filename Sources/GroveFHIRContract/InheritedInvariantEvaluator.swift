@@ -129,7 +129,15 @@ enum InheritedInvariantEvaluator {
     struct Field: Sendable {
         let parents: [Int]
         let target: Int
+        let sliceURL: String?
         let checks: [Rule]
+
+        init(parents: [Int], target: Int, sliceURL: String? = nil, checks: [Rule]) {
+            self.parents = parents
+            self.target = target
+            self.sliceURL = sliceURL
+            self.checks = checks
+        }
     }
 
     struct Profile: Sendable {
@@ -228,7 +236,47 @@ enum InheritedInvariantEvaluator {
             located = next
             if located.isEmpty { break }
         }
+        if let sliceURL = field.sliceURL {
+            return selectURLSlice(located, url: sliceURL)
+        }
         return .known(located)
+    }
+
+    /// All physical occurrences must have an unambiguous literal discriminator.
+    private static func selectURLSlice(_ located: [Located], url: String) -> LocatedResult {
+        var selected: [Located] = []
+        for occurrence in located {
+            let members = occurrence.occurrence.members
+            guard occurrence.occurrence.representation == .object, members["_url"] == nil,
+                  let written = members["url"]?.string, literalAbsoluteURL(written) else {
+                return .unresolved
+            }
+            if written.utf8.elementsEqual(url.utf8) {
+                selected.append(occurrence)
+            }
+        }
+        return .known(selected)
+    }
+
+    private static func literalAbsoluteURL(_ text: String) -> Bool {
+        guard text.utf8.prefix(4097).count <= 4096,
+              text.utf8.allSatisfy({ asciiAlphanumeric($0) || "-._~:/?#@!$&'()*+,;=".utf8.contains($0) }),
+              text.utf8.filter({ $0 == 35 }).count <= 1,
+              text.hasPrefix("https://") || text.hasPrefix("http://") else {
+            return false
+        }
+        let host = text.dropFirst(text.hasPrefix("https://") ? 8 : 7).prefix { !"/?#".contains($0) }
+        return !host.isEmpty && host.split(separator: ".", omittingEmptySubsequences: false).allSatisfy { label in
+            guard let first = label.utf8.first, let last = label.utf8.last else {
+                return false
+            }
+            return asciiAlphanumeric(first) && asciiAlphanumeric(last)
+                && label.utf8.allSatisfy { asciiAlphanumeric($0) || $0 == 45 }
+        }
+    }
+
+    private static func asciiAlphanumeric(_ byte: UInt8) -> Bool {
+        (65...90).contains(byte) || (97...122).contains(byte) || (48...57).contains(byte)
     }
 }
 

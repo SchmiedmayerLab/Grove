@@ -246,6 +246,24 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertEqual(generator.digest((generator.canonical_json(binding_inventory) + "\n").encode()),
                          "b84172dcfdf9908b05a6ea97df3c6133e6613e1815abe16a27ab1609a0548c85")
         inherited_inventory = {key: value for key, value in report.items() if key != "requiredBindingCoverage"}
+        prior_inherited = deepcopy(inherited_inventory["inheritedInvariantCoverage"])
+        fields = prior_inherited["fields"]
+        additions = {i for i, field in enumerate(fields) if "urlSlice" in field}
+        self.assertEqual(additions, set(range(len(fields) - len(additions), len(fields))))
+        count = 0
+        for profile in prior_inherited["profiles"]:
+            removed = [index for index in profile["fieldIndexes"] if index in additions]
+            ids = [check["ruleID"] for index in removed for check in fields[index]["checks"]]
+            self.assertFalse(set(ids) & set(profile["unmappedRuleIDs"]))
+            profile["fieldIndexes"] = [index for index in profile["fieldIndexes"] if index not in additions]
+            profile["unmappedRuleIDs"] = sorted(profile["unmappedRuleIDs"] + ids)
+            count += len(ids)
+        self.assertEqual(count, prior_inherited.pop("urlSliceApplications"))
+        self.assertEqual(count, 2824)
+        prior_inherited["fields"] = fields[:-len(additions)]
+        prior_inherited["excludedRuleCounts"]["sliceRootOrDepth"] += count
+        prior_inherited["scope"] = "Exact inherited ele-1 and ext-1 at proved unsliced resource member paths; reference and slice coverage remains unresolved."
+        inherited_inventory["inheritedInvariantCoverage"] = prior_inherited
         self.assertEqual(generator.digest((generator.canonical_json(inherited_inventory) + "\n").encode()),
                          "3f275f1e7c2e71bef23244ab35277dea7bba0967b23897f176f084211b3fbaed")
         bindings = report["requiredBindingCoverage"]
@@ -617,7 +635,7 @@ class PinnedScalarTests(unittest.TestCase):
                 for check in field["checks"]:
                     rule = self.report["rules"][check["ruleID"]]
                     source, expression, predicate = EXPRESSIONS[rule["value"]["key"]]
-                    self.assertEqual(rule["element"], path)
+                    self.assertEqual(rule["element"], field.get("urlSlice", {}).get("element", path))
                     self.assertEqual(rule["path"], path)
                     self.assertEqual(rule["value"]["expression"], expression)
                     self.assertEqual(check["predicate"], predicate)
@@ -641,6 +659,55 @@ class PinnedScalarTests(unittest.TestCase):
         [choice] = [field for i, field in fields_by_id.items() if self.report["rules"][i]["element"] == "Observation.value[x]"]
         self.assertEqual([arm["name"] for arm in members[choice["target"]]["arms"]], ["valueQuantity"])
         self.assertIn("valueString", members[choice["target"]]["knownNames"])
+
+    def test_inherited_extension_slice_proves_all_sibling_urls(self):
+        from generate_grove_fhir_inherited_invariants import extension_slice_selectors
+        [mobile] = [p for p in self.inherited["profiles"] if p["identity"][1] == generator.MOBILE]
+        resource = self.index.resources[(*mobile["identity"], "StructureDefinition")]
+        elements = generator.rows(resource)
+        aggregate = elements["Observation.extension"]
+        selectors = extension_slice_selectors(self.index, mobile["identity"][0], aggregate, elements)
+        self.assertEqual(set(selectors), {
+            "Observation.extension:writerRecordVersion", "Observation.extension:recordingMethod",
+            "Observation.extension:gatewayDevice", "Observation.extension:researchStudy",
+        })
+        writer = selectors["Observation.extension:writerRecordVersion"]
+        self.assertEqual(writer["url"], generator.GROVE + "mobile/StructureDefinition/grove-writer-record-version")
+        self.assertEqual(writer["profile"][1], writer["url"])
+        for mutation in ("wrongDiscriminator", "duplicateURL", "unknownProfile", "reslice", "localURL", "rootPattern"):
+            changed = deepcopy(elements)
+            if mutation == "wrongDiscriminator":
+                changed["Observation.extension"]["slicing"]["discriminator"][0]["path"] = "value"
+            elif mutation == "duplicateURL":
+                changed["Observation.extension:recordingMethod"]["type"] = deepcopy(
+                    changed["Observation.extension:writerRecordVersion"]["type"])
+            elif mutation == "unknownProfile":
+                changed["Observation.extension:recordingMethod"]["type"][0]["profile"] = ["https://example.org/unknown"]
+            elif mutation == "reslice":
+                e = changed["Observation.extension:recordingMethod"]
+                e["slicing"] = {"discriminator": [{"type": "value", "path": "url"}], "rules": "open"}
+            elif mutation == "localURL":
+                changed["Observation.extension:gatewayDevice.url"]["fixedUri"] = "https://example.org/other"
+            else:
+                changed["Observation.extension:gatewayDevice"]["patternExtension"] = {"url": "https://example.org/other"}
+            with self.subTest(mutation=mutation):
+                self.assertEqual(extension_slice_selectors(
+                    self.index, mobile["identity"][0], changed["Observation.extension"], changed), {})
+        target = self.index.resources[(*writer["profile"], "StructureDefinition")]
+        url_element = generator.rows(target)["Extension.url"]
+        original = deepcopy(url_element)
+        try:
+            url_element["patternUri"] = "https://example.org/conflict"
+            self.assertEqual(extension_slice_selectors(self.index, mobile["identity"][0], aggregate, elements), {})
+        finally:
+            url_element.clear()
+            url_element.update(original)
+        original_base = target["baseDefinition"]
+        try:
+            target["baseDefinition"] = "http://hl7.org/fhir/StructureDefinition/Element"
+            self.assertEqual(extension_slice_selectors(self.index, mobile["identity"][0], aggregate, elements), {})
+        finally:
+            target["baseDefinition"] = original_base
 
     def test_inherited_invariant_refuses_stale_expression_and_slice_ancestor(self):
         from generate_grove_fhir_inherited_invariants import generated_inherited_invariants
