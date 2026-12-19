@@ -186,10 +186,61 @@ struct RequiredBindingEvaluatorTests {
         #expect(record.occurrences.map(\.membership) == [.unresolved, .member])
         #expect(result.unresolvedRuleIDs.contains(806))
         #expect(result.unresolvedRuleIDs.contains(859))
-        #expect(result.outcome == .indeterminate)
+        // Ambiguous slice selection cannot hide a nonmember of the aggregate binding.
+        let aggregate = try finding("identifier.use", in: result)
+        #expect(aggregate.occurrences.map(\.index) == [0, 1, 2, 3])
+        #expect(aggregate.occurrences.map(\.membership) == [.nonmember, .nonmember, .unresolved, .member])
+        #expect(result.outcome == .invalid)
         let malformed = try evidence(#"{"resourceType":"Observation","identifier":{}}"#)
         #expect(malformed.findings.allSatisfy { !$0.field.hasPrefix("identifier:") })
         #expect(malformed.unresolvedRuleIDs.contains(806))
+    }
+
+    @Test
+    func aggregateIdentifierUseIncludesOpenSliceAndProvesAbsence() throws {
+        let result = try evidence("""
+            {"resourceType":"Observation","identifier":[
+              {"type":{"coding":[{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-record"}]},"use":"usual"},
+              {"type":{"coding":[{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-output"}]},"value":"without-use"},
+              {"type":{"coding":[{"system":"urn:other","code":"unmatched"}]},"use":"invalid"},
+              {"type":{"coding":[{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-record"}]},"_use":{"extension":[{"url":"urn:x"}]}}
+            ]}
+            """)
+        let aggregate = try finding("identifier.use", in: result)
+        #expect(aggregate.ruleID == 754)
+        #expect(aggregate.fingerprint == "0a338db1513fb31213f29116ad7c57366b0b647528c011224d3336336888342d")
+        #expect(aggregate.tableIndex == 30)
+        #expect(aggregate.occurrences.map(\.index) == [0, 2, 3])
+        #expect(aggregate.occurrences.map(\.membership) == [.member, .nonmember, .unresolved])
+        #expect(try finding("identifier:sourceRecord.use", in: result).occurrences.map(\.index) == [0, 3])
+        #expect(result.notApplicableRuleIDs.contains(859))
+        #expect(result.notApplicableRuleIDs.contains(912))
+        #expect(result.unresolvedRuleIDs.contains(754))
+        #expect(result.outcome == .invalid)
+    }
+
+    @Test
+    func identifierAbsenceRequiresCompleteLiteralOccurrenceProof() throws {
+        let absent = try evidence("""
+            {"resourceType":"Observation","identifier":[
+              {"type":{"coding":[{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-record"}]},"value":"one"}
+            ]}
+            """)
+        for id in [754, 806, 859, 912] {
+            #expect(absent.notApplicableRuleIDs.contains(id))
+            #expect(!absent.unresolvedRuleIDs.contains(id))
+        }
+        let ambiguous = try evidence("""
+            {"resourceType":"Observation","identifier":[
+              {"type":{"coding":[{"system":"urn:foreign","code":"one"},{"system":"urn:foreign","code":"two"}]},"value":"one"}
+            ]}
+            """)
+        #expect(ambiguous.notApplicableRuleIDs.contains(754))
+        #expect(!ambiguous.notApplicableRuleIDs.contains(806))
+        #expect(ambiguous.unresolvedRuleIDs.contains(806))
+        let malformed = try evidence(#"{"resourceType":"Observation","identifier":[null]}"#)
+        #expect(!malformed.notApplicableRuleIDs.contains(754))
+        #expect(malformed.unresolvedRuleIDs.contains(754))
     }
 
     @Test
@@ -371,6 +422,66 @@ struct RequiredBindingEvaluatorTests {
             #expect(result.findings.allSatisfy { $0.field != "valueCodeableConcept" })
             #expect(result.unresolvedRuleIDs.contains(12901))
             #expect(result.outcome == .indeterminate)
+        }
+    }
+
+    @Test
+    func quantityComparatorBindingAccountsForAbsentAndWrittenComparator() throws {
+        let profile = ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/heartrate", "4.0.1"]
+        let absent = try evidence(#"{"resourceType":"Observation","valueQuantity":{"value":72}}"#, profile: profile)
+        #expect(absent.notApplicableRuleIDs.contains(27693))
+        let present = try evidence(#"{"resourceType":"Observation","valueQuantity":{"value":72,"comparator":"<="}}"#, profile: profile)
+        let found = try finding("valueQuantity.comparator", in: present)
+        #expect(found.ruleID == 27693)
+        #expect(found.tableIndex == 73)
+        #expect(found.occurrences.map(\.membership) == [.member])
+        let negative = try evidence(#"{"resourceType":"Observation","valueQuantity":{"value":72,"comparator":"="}}"#, profile: profile)
+        #expect(try finding("valueQuantity.comparator", in: negative).occurrences.map(\.membership) == [.nonmember])
+        for malformed in [
+            #"{"resourceType":"Observation","valueCodeableConcept":{"text":"other"}}"#,
+            #"{"resourceType":"Observation","valueQuantity":{"value":72},"valueString":"other"}"#,
+            #"{"resourceType":"Observation","valueQuantity":{"value":72,"_comparator":{"extension":[{"url":"urn:x"}]}}}"#
+        ] {
+            let unresolved = try evidence(malformed, profile: profile)
+            #expect(unresolved.unresolvedRuleIDs.contains(27693))
+            #expect(!unresolved.notApplicableRuleIDs.contains(27693))
+        }
+    }
+
+    @Test
+    func providerBindingUsesExactURLAndPrimitiveChoice() throws {
+        let profile = [
+            "org.grovealliance.fhir.withings#0.10.0",
+            "https://grovealliance.org/fhir/withings/StructureDefinition/withings-observation",
+            "0.10.0"
+        ]
+        let provider = "https://grovealliance.org/fhir/providers/StructureDefinition/provider"
+        let source = "https://grovealliance.org/fhir/providers/StructureDefinition/provider-source-type"
+        let accepted = try evidence("""
+            {"resourceType":"Observation","extension":[
+              {"url":"\(source)","valueCode":"withings/getmeas:11"},
+              {"url":"\(provider)","valueCode":"withings"}
+            ]}
+            """, profile: profile)
+        let found = try finding("extension:provider.valueCode", in: accepted)
+        #expect(found.ruleID == 1368)
+        #expect(found.tableIndex == 74)
+        #expect(found.occurrences.map(\.index) == [1])
+        #expect(found.occurrences.map(\.membership) == [.member])
+        let invalid = try evidence("""
+            {"resourceType":"Observation","extension":[{"url":"\(provider)","valueCode":"Withings"}]}
+            """, profile: profile)
+        #expect(try finding("extension:provider.valueCode", in: invalid).occurrences.map(\.membership) == [.nonmember])
+        for members in [
+            #""valueString":"withings""#,
+            #""valueCode":"withings","valueString":"other""#,
+            #""valueCode":"withings","_valueCode":{"extension":[{"url":"urn:x"}]}"#
+        ] {
+            let unknown = try evidence("""
+                {"resourceType":"Observation","extension":[{"url":"\(provider)",\(members)}]}
+                """, profile: profile)
+            #expect(unknown.unresolvedRuleIDs.contains(1368))
+            #expect(!unknown.notApplicableRuleIDs.contains(1368))
         }
     }
 

@@ -136,6 +136,7 @@ enum InheritedInvariantEvaluator {
         let identifierExtensionSlice: Bool
         let choiceType: String?
         let componentPattern: ComponentPattern?
+        let fixedCodingSlice: FixedCodingSlice?
         let checks: [Rule]
 
         init(
@@ -146,6 +147,7 @@ enum InheritedInvariantEvaluator {
             identifierExtensionSlice: Bool = false,
             choiceType: String? = nil,
             componentPattern: ComponentPattern? = nil,
+            fixedCodingSlice: FixedCodingSlice? = nil,
             checks: [Rule]
         ) {
             self.parents = parents
@@ -155,6 +157,7 @@ enum InheritedInvariantEvaluator {
             self.identifierExtensionSlice = identifierExtensionSlice
             self.choiceType = choiceType
             self.componentPattern = componentPattern
+            self.fixedCodingSlice = fixedCodingSlice
             self.checks = checks
         }
     }
@@ -252,7 +255,12 @@ enum InheritedInvariantEvaluator {
                     return .unresolved
                 }
                 let selected: [Occurrence]
-                if position == 0 {
+                if let selector = field.fixedCodingSlice, position == selector.position {
+                    guard case .known(let matching) = selectFixedCodingSlice(occurrences, selector: selector, remaining: &remaining) else {
+                        return .unresolved
+                    }
+                    selected = matching
+                } else if position == 0 {
                     guard case .known(let matching) = selectFirstMember(occurrences, field: field, remaining: &remaining) else {
                         return .unresolved
                     }

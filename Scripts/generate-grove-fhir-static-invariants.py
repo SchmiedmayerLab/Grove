@@ -37,11 +37,13 @@ EXPRESSIONS = {
         "(system.startsWith('https://grovealliance.org/fhir/') and system.contains('/CodeSystem/'))))",
     ),
 }
+OBS7 = "value.empty() or component.code.where(coding.intersect(%resource.code.coding).exists()).empty()"
 # Format-2 digests independently retained from the signed expression-plan inventory.
 PLAN_DIGESTS = {
     "code": "ebc1a24834f16dc1798d57089efb53593fab95f0fdb15160c00d2d78c791a278",
     "bodySite": "dead1d9cd82b29d29c4318f59a62216b2b31848ab2999fc22426be2b6befe80c",
     "method": "77e4787e835e67d9ffdb3968d23d90866bdbd10a7cdd0a1c8cad5e40e17b3c9c",
+    "component": "70bb8358c46314097d4f34c3a93f4b2a40892185c1dc6cca40bd0b5204b1d027",
 }
 PACKAGE_DIGESTS = {
     CORE: "ebd7731df7d36b5b7d39d5fb6c9d77b44bb7fe5742f1a2e87f164738c3289d44",
@@ -89,6 +91,58 @@ def constraint(elements, key):
     return found[0]
 
 
+def obs7_members(inventory, profile, observation, source, selected):
+    # Prove the physical paths before binding the inventory's reusable occurrence readers.
+    for elements in (observation, source, selected):
+        wire(elements, "Observation.component", "BackboneElement", "*")
+        wire(elements, "Observation.component.code", "CodeableConcept", "1")
+        wire(elements, "Observation.code", "CodeableConcept", "1")
+    base_value = element(observation, "Observation.value[x]")
+    require(base_value["max"] == "1", "obs-7 base choice changed")
+    known = []
+    for type_ in base_value["type"]:
+        name = type_["code"]
+        name = "value" + name[0].upper() + name[1:]
+        known.extend((name, "_" + name))
+    wire(selected, "Observation.value[x]", "Quantity", "1")
+    inherited = inventory["inheritedInvariantCoverage"]
+    members = inherited["members"]
+    fields = [inherited["fields"][index] for index in profile["fieldIndexes"]]
+
+    def descriptor(path):
+        matches = {
+            f["target"] for f in fields
+            if [members[i]["logical"] for i in f["parents"] + [f["target"]]] == path
+            and set(f) == {"parents", "target", "checks"}
+        }
+        require(len(matches) == 1, f"unproved obs-7 field path {path}")
+        return matches.pop()
+
+    def check(index, logical, name, type_code, repeating, known_names):
+        m = members[index]
+        require(m["logical"] == logical and m["repeating"] == repeating
+                and m["choice"] == (logical != name) and m["knownNames"] == known_names
+                and len(m["arms"]) == 1, f"unproved obs-7 member {logical}")
+        arm = m["arms"][0]
+        require(arm["name"] == name and arm["typeCode"] == type_code
+                and arm["representation"] == arm["wireKind"] == "object",
+                f"unproved obs-7 arm {logical}")
+
+    value = descriptor(["value"])
+    component = descriptor(["component"])
+    code = descriptor(["code"])
+    require(code == descriptor(["component", "code"]), "obs-7 component code path changed")
+    check(value, "value", "valueQuantity", "Quantity", False, known)
+    check(component, "component", "component", "BackboneElement", True, ["component", "_component"])
+    check(code, "code", "code", "CodeableConcept", False, ["code", "_code"])
+    shape = inherited["shapes"][members[code]["arms"][0]["shape"]]
+    candidates = [index for index in shape["children"] if members[index]["logical"] == "coding"]
+    require(len(candidates) == 1, "unproved obs-7 coding path")
+    coding = candidates[0]
+    check(coding, "coding", "coding", "Coding", True, ["coding", "_coding"])
+    return value, component, code, coding
+
+
 def inventory_rules(inventory, core, mobile):
     require(inventory["guideRevision"] == REVISION and inventory["nativeAdmissionQualified"] is False,
             "guide identity or qualification changed")
@@ -116,13 +170,26 @@ def inventory_rules(inventory, core, mobile):
         matches = [i for i in snapshots[0]["snapshotRules"] if inventory["rules"][i] == row]
         require(len(matches) == 1 and matches[0] in inherited[0]["unmappedRuleIDs"], "inventory rule is absent or already mapped")
         result.append((field, expression, matches[0], row))
-    return result
+    # The R4 root rule is inherited unchanged in both guide snapshots.
+    rule = constraint(selected, "obs-7")
+    base_rule = constraint(observation, "obs-7")
+    require(rule == constraint(source, "obs-7") == (base_rule | {"source": r4 + "Observation"})
+            and rule["expression"] == OBS7, "obs-7 expression or source changed")
+    wire(coding, "Coding.code", "code", "1")
+    wire(coding, "Coding.display", "string", "1")
+    row = {"element": "Observation", "path": "Observation", "kind": "constraint",
+           "executionStatus": "unresolved", "value": rule}
+    matches = [i for i in snapshots[0]["snapshotRules"] if inventory["rules"][i] == row]
+    require(len(matches) == 1 and matches[0] in inherited[0]["unmappedRuleIDs"],
+            "obs-7 inventory rule is absent or already mapped")
+    result.append(("component", OBS7, matches[0], row))
+    return result, obs7_members(inventory, inherited[0], observation, source, selected)
 
 
 def render(coverage, core_path, mobile_path, compiler):
     inventory = json.loads(coverage)
     with package(core_path, CORE, inventory) as core, package(mobile_path, MOBILE, inventory) as mobile:
-        rules = inventory_rules(inventory, core, mobile)
+        rules, (value, component, code, coding) = inventory_rules(inventory, core, mobile)
     quote = canonical_json
     header = """//
 // This source file is part of the Grove open-source project
@@ -140,13 +207,20 @@ def render(coverage, core_path, mobile_path, compiler):
         f"    static let coverageSHA256 = {quote(digest(coverage))}",
         f"    static let profile = {quote(PROFILE)}",
         f"    static let canonicalProfile = {quote(quote(PROFILE))}",
+        f"    static let obs7ValueMember = {value}",
+        f"    static let obs7ComponentMember = {component}",
+        f"    static let obs7CodeMember = {code}",
+        f"    static let obs7CodingMember = {coding}",
         "    struct Rule: Sendable {", "        let field: String", "        let id: Int", "        let canonicalRule: String",
         "        let expressionSHA256: String", "        let planSHA256: String", "        let planBase64: String", "    }", "",
         "    static let rules: [Rule] = [",
     ]
     for field, expression, identifier, row in rules:
         source = expression.encode()
-        plan = subprocess.run([str(compiler.resolve())], input=source, stdout=subprocess.PIPE, check=True, timeout=20).stdout
+        command = [str(compiler.resolve())]
+        if field == "component":
+            command.append("--allow-resource")
+        plan = subprocess.run(command, input=source, stdout=subprocess.PIPE, check=True, timeout=20).stdout
         require(0 < len(plan) <= 524_288 and json.loads(plan)["version"] == 2
                 and digest(plan) == PLAN_DIGESTS[field], "compiled plan identity changed")
         encoded = base64.b64encode(plan).decode()

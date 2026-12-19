@@ -43,6 +43,8 @@ package struct RequiredBindingProfileEvidence: Sendable, Equatable {
     package let inventorySHA256: String
     package let findings: [Finding]
     package let unresolvedRuleIDs: [Int]
+    /// Mapped obligations with a fully proved absence of applicable literal occurrences.
+    package let notApplicableRuleIDs: [Int]
     package var complete: Bool { false }
     package var outcome: ProfileValidationResult.Outcome {
         findings.contains { $0.occurrences.contains { $0.membership == .nonmember } } ? .invalid : .indeterminate
@@ -53,7 +55,7 @@ package struct RequiredBindingProfileEvidence: Sendable, Equatable {
 /// The caller selects an applicable profile. Other constraints and unsupported binding occurrences remain unresolved.
 package enum RequiredBindingEvaluator {
     typealias Membership = RequiredBindingProfileEvidence.Membership
-    fileprivate typealias Occurrence = RequiredBindingProfileEvidence.Occurrence
+    typealias Occurrence = RequiredBindingProfileEvidence.Occurrence
     typealias Object = [String: LosslessJSONValue]
 
     enum Kind: Sendable {
@@ -135,6 +137,9 @@ package enum RequiredBindingEvaluator {
         let componentDataAbsentReason: Bool
         let componentSlice: ComponentSlice?
         let rootValueChoice: InheritedInvariantEvaluator.Member?
+        let identifierAggregate: Bool
+        let quantityComparatorChoice: InheritedInvariantEvaluator.Member?
+        let providerExtension: ProviderExtension?
         let canonicalRule: String
 
         fileprivate var diagnosticPath: String {
@@ -143,6 +148,15 @@ package enum RequiredBindingEvaluator {
             }
             if let componentSlice {
                 return "component:\(componentSlice.name).\(name)"
+            }
+            if identifierAggregate {
+                return "identifier.use"
+            }
+            if quantityComparatorChoice != nil {
+                return "valueQuantity.comparator"
+            }
+            if providerExtension != nil {
+                return "extension:provider.valueCode"
             }
             return componentDataAbsentReason ? "component.dataAbsentReason" : name
         }
@@ -157,6 +171,9 @@ package enum RequiredBindingEvaluator {
             componentDataAbsentReason: Bool = false,
             componentSlice: ComponentSlice? = nil,
             rootValueChoice: InheritedInvariantEvaluator.Member? = nil,
+            identifierAggregate: Bool = false,
+            quantityComparatorChoice: InheritedInvariantEvaluator.Member? = nil,
+            providerExtension: ProviderExtension? = nil,
             canonicalRule: String
         ) {
             self.name = name
@@ -169,6 +186,9 @@ package enum RequiredBindingEvaluator {
             self.componentDataAbsentReason = componentDataAbsentReason
             self.componentSlice = componentSlice
             self.rootValueChoice = rootValueChoice
+            self.identifierAggregate = identifierAggregate
+            self.quantityComparatorChoice = quantityComparatorChoice
+            self.providerExtension = providerExtension
             self.canonicalRule = canonicalRule
         }
 
@@ -195,27 +215,6 @@ package enum RequiredBindingEvaluator {
             }
             remaining -= values.count
             return values
-        }
-
-        fileprivate func evidence(
-            in root: Object, table: Table, remaining: inout Int
-        ) -> (values: [Occurrence], unresolved: Bool) {
-            if let identifierSlice {
-                return identifierSlice.occurrences(in: root, table: table, remaining: &remaining)
-            }
-            if componentDataAbsentReason || componentSlice != nil {
-                return componentEvidence(in: root, table: table, remaining: &remaining)
-            }
-            if let rootValueChoice {
-                return choiceEvidence(in: root, choice: rootValueChoice, table: table, remaining: &remaining)
-            }
-            guard let values = occurrences(in: root, remaining: &remaining) else {
-                return ([], true)
-            }
-            let results = values.enumerated().map { position, value in
-                RequiredBindingEvaluator.evaluate(value, index: position, kind: kind, table: table, remaining: &remaining)
-            }
-            return (results, false)
         }
 
         fileprivate func fingerprint(canonicalProfile: String) -> String {
@@ -247,13 +246,19 @@ package enum RequiredBindingEvaluator {
         let canonicalProfile = String(decoding: canonicalIdentity, as: UTF8.self)
         var findings: [RequiredBindingProfileEvidence.Finding] = []
         var unresolved = profile.unmapped
+        var notApplicable: [Int] = []
+        var identifiers: IdentifierUseCollection?
         var remaining = 4096
         for index in profile.fields {
             let field = GeneratedProfileValidation.requiredBindingFields[index]
             let table = GeneratedProfileValidation.requiredBindingTables[field.table]
-            let selected = field.evidence(in: root, table: table, remaining: &remaining)
+            let selected = field.evidence(in: root, table: table, remaining: &remaining, identifiers: &identifiers)
             guard !selected.values.isEmpty else {
-                unresolved.append(field.ruleID)
+                if selected.unresolved {
+                    unresolved.append(field.ruleID)
+                } else {
+                    notApplicable.append(field.ruleID)
+                }
                 continue
             }
             if selected.unresolved || selected.values.contains(where: { $0.membership == .unresolved }) {
@@ -271,7 +276,8 @@ package enum RequiredBindingEvaluator {
             identity: profileIdentity,
             inventorySHA256: GeneratedProfileValidation.coverageSHA256,
             findings: findings,
-            unresolvedRuleIDs: unresolved.sorted()
+            unresolvedRuleIDs: unresolved.sorted(),
+            notApplicableRuleIDs: notApplicable.sorted()
         )
     }
 
@@ -344,54 +350,27 @@ extension RequiredBindingEvaluator {
         // Only a single literal Coding can prove one of the distinct generated patterns.
         // A concept containing translations or two role codes may satisfy multiple slices.
         func selection(_ identifier: Object) -> Membership {
-            guard Set(identifier.keys).isSubset(of: ["id", "use", "_use", "type", "system", "value", "period", "assigner"]) else {
+            guard IdentifierUseCollection.literalIdentifier(identifier) else {
                 return .unresolved
             }
             return RequiredBindingEvaluator.literalConceptSelection(identifier["type"], system: system, code: code)
         }
-
-        fileprivate func occurrences(
-            in root: Object, table: Table, remaining: inout Int
-        ) -> (values: [Occurrence], unresolved: Bool) {
-            let member = StructuralRuleEvaluator.Member(name: "identifier", repeating: true, wireKind: .object)
-            guard case .known(let identifiers) = member.occurrences(in: root, remaining: &remaining) else {
-                return ([], true)
-            }
-            var values: [Occurrence] = []
-            var unresolved = false
-            for (index, value) in identifiers.enumerated() {
-                guard let identifier = value.object else {
-                    unresolved = true
-                    continue
-                }
-                switch selection(identifier) {
-                case .unresolved:
-                    unresolved = true
-                    continue
-                case .nonmember:
-                    continue
-                case .member:
-                    break
-                }
-                let membership: Membership
-                if identifier["_use"] == nil, let use = identifier["use"] {
-                    membership = table.primitive(use)
-                } else {
-                    membership = .unresolved
-                }
-                values.append(.init(index: index, membership: membership, matchingCodingIndices: [], unresolvedCodingIndices: []))
-            }
-            return (values, unresolved || values.isEmpty)
-        }
     }
     // Exact single Coding pattern used by both Identifier and component selectors.
-    private static func literalConceptSelection(_ value: LosslessJSONValue?, system: String, code: String) -> Membership {
+    static func literalConceptSelection(_ value: LosslessJSONValue?, system: String, code: String) -> Membership {
         guard let concept = value?.object,
               Set(concept.keys).isSubset(of: ["id", "coding", "text"]),
               concept["id"] == nil || concept["id"]?.string?.isEmpty == false,
               concept["text"] == nil || concept["text"]?.string?.isEmpty == false,
               let codings = concept["coding"]?.array, codings.count == 1,
-              let coding = codings[0].object, Table.literalCoding(coding),
+              let coding = codings[0].object else {
+            return .unresolved
+        }
+        return literalCodingSelection(coding, system: system, code: code)
+    }
+
+    static func literalCodingSelection(_ coding: [String: LosslessJSONValue], system: String, code: String) -> Membership {
+        guard Table.literalCoding(coding),
               let writtenSystem = coding["system"]?.string, !writtenSystem.isEmpty, writtenSystem.utf8.count <= 1024,
               let writtenCode = coding["code"]?.string, Table.validCode(writtenCode) else {
             return .unresolved
@@ -409,6 +388,44 @@ extension RequiredBindingEvaluator.Field {
             return nil
         }
         return .object(occurrence.members)
+    }
+
+    fileprivate func evidence(
+        in root: RequiredBindingEvaluator.Object,
+        table: RequiredBindingEvaluator.Table,
+        remaining: inout Int,
+        identifiers: inout RequiredBindingEvaluator.IdentifierUseCollection?
+    ) -> (values: [RequiredBindingEvaluator.Occurrence], unresolved: Bool) {
+        if identifierAggregate || identifierSlice != nil {
+            if identifiers == nil {
+                identifiers = RequiredBindingEvaluator.IdentifierUseCollection(in: root, table: table, tableIndex: self.table, remaining: &remaining)
+            }
+            guard let identifiers, identifiers.tableIndex == self.table else {
+                return ([], true)
+            }
+            return identifiers.evidence(slice: identifierSlice)
+        }
+        if componentDataAbsentReason || componentSlice != nil {
+            return componentEvidence(in: root, table: table, remaining: &remaining)
+        }
+        if let rootValueChoice {
+            return choiceEvidence(in: root, choice: rootValueChoice, table: table, remaining: &remaining)
+        }
+        if let quantityComparatorChoice {
+            return RequiredBindingEvaluator.quantityComparatorEvidence(
+                in: root, choice: quantityComparatorChoice, table: table, remaining: &remaining
+            )
+        }
+        if let providerExtension {
+            return providerExtension.evidence(in: root, table: table, remaining: &remaining)
+        }
+        guard let values = occurrences(in: root, remaining: &remaining) else {
+            return ([], true)
+        }
+        let results = values.enumerated().map { position, value in
+            RequiredBindingEvaluator.evaluate(value, index: position, kind: kind, table: table, remaining: &remaining)
+        }
+        return (results, false)
     }
 
     fileprivate func choiceEvidence(

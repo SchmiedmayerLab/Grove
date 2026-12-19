@@ -10,9 +10,13 @@
 // swiftlint:disable all
 
 enum GeneratedStaticMobileObservationInvariants {
-    static let coverageSHA256 = "3e55f2fb62f265c0a70f7261a276737d9ed6181ac24562a2ddd82cffb2e759e8"
+    static let coverageSHA256 = "1f2d24826e78383d73e170c87bea82c613e8b6692942fc62394f4db2a02ff1b6"
     static let profile = ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate","0.10.0"]
     static let canonicalProfile = "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate\",\"0.10.0\"]"
+    static let obs7ValueMember = 477
+    static let obs7ComponentMember = 286
+    static let obs7CodeMember = 67
+    static let obs7CodingMember = 30
     struct Rule: Sendable {
         let field: String
         let id: Int
@@ -93,6 +97,28 @@ enum GeneratedStaticMobileObservationInvariants {
             eyJtZW1iZXIiOnsiXzAiOiJjb2RpbmcifX19fX19fX1dLCJiYXJlSWRlbnRpZmllciI6dHJ1ZSwibmFtZSI6ImFsbCJ9fSwicmVj
             ZWl2ZXIiOnsiaW52b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsibWVtYmVyIjp7Il8wIjoibWV0aG9kIn19fX19fSwidmVyc2lvbiI6
             Mn0=
+            """
+        ),
+        .init(
+            field: "component", id: 626,
+            canonicalRule: "{\"element\":\"Observation\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation\",\"value\":{\"expression\":\"value.empty() or component.code.where(coding.intersect(%resource.code.coding).exists()).empty()\",\"human\":\"If Observation.code is the same as an Observation.component.code then the value element associated with the code SHALL NOT be present\",\"key\":\"obs-7\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Observation\",\"xpath\":\"not(f:*[starts-with(local-name(.), 'value')] and (for $coding in f:code/f:coding return f:component/f:code/f:coding[f:code/@value=$coding/f:code/@value] [f:system/@value=$coding/f:system/@value]))\"}}",
+            expressionSHA256: "f3b320179cbde0282ccefe7f0df7d43751340ba91f323bc492645509c7ade183",
+            planSHA256: "70bb8358c46314097d4f34c3a93f4b2a40892185c1dc6cca40bd0b5204b1d027",
+            planBase64: """
+            eyJyb290Ijp7ImJpbmFyeSI6eyJsaHMiOnsiaW52b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsiZnVuY3Rpb24iOnsiYXJndW1lbnRz
+            IjpbXSwiYmFyZUlkZW50aWZpZXIiOnRydWUsIm5hbWUiOiJlbXB0eSJ9fSwicmVjZWl2ZXIiOnsiaW52b2NhdGlvbiI6eyJvcGVy
+            YXRpb24iOnsibWVtYmVyIjp7Il8wIjoidmFsdWUifX19fX19LCJvcGVyYXRpb24iOiJvciIsInJocyI6eyJpbnZvY2F0aW9uIjp7
+            Im9wZXJhdGlvbiI6eyJmdW5jdGlvbiI6eyJhcmd1bWVudHMiOltdLCJiYXJlSWRlbnRpZmllciI6dHJ1ZSwibmFtZSI6ImVtcHR5
+            In19LCJyZWNlaXZlciI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJmdW5jdGlvbiI6eyJhcmd1bWVudHMiOlt7Imludm9j
+            YXRpb24iOnsib3BlcmF0aW9uIjp7ImZ1bmN0aW9uIjp7ImFyZ3VtZW50cyI6W10sImJhcmVJZGVudGlmaWVyIjp0cnVlLCJuYW1l
+            IjoiZXhpc3RzIn19LCJyZWNlaXZlciI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJmdW5jdGlvbiI6eyJhcmd1bWVudHMi
+            Olt7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7Im1lbWJlciI6eyJfMCI6ImNvZGluZyJ9fSwicmVjZWl2ZXIiOnsiaW52b2Nh
+            dGlvbiI6eyJvcGVyYXRpb24iOnsibWVtYmVyIjp7Il8wIjoiY29kZSJ9fSwicmVjZWl2ZXIiOnsiY29uc3RhbnQiOnsiXzAiOiJy
+            ZXNvdXJjZSJ9fX19fX1dLCJiYXJlSWRlbnRpZmllciI6dHJ1ZSwibmFtZSI6ImludGVyc2VjdCJ9fSwicmVjZWl2ZXIiOnsiaW52
+            b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsibWVtYmVyIjp7Il8wIjoiY29kaW5nIn19fX19fX19XSwiYmFyZUlkZW50aWZpZXIiOnRy
+            dWUsIm5hbWUiOiJ3aGVyZSJ9fSwicmVjZWl2ZXIiOnsiaW52b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsibWVtYmVyIjp7Il8wIjoi
+            Y29kZSJ9fSwicmVjZWl2ZXIiOnsiaW52b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsibWVtYmVyIjp7Il8wIjoiY29tcG9uZW50In19
+            fX19fX19fX19fSwidmVyc2lvbiI6Mn0=
             """
         ),
     ]

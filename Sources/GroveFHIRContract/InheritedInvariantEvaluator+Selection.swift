@@ -34,6 +34,74 @@ extension InheritedInvariantEvaluator {
         }
     }
 
+    /// Exact literal value discriminators; categories with multiple Codings remain unresolved.
+    struct FixedCodingSlice: Sendable {
+        let system: String
+        let code: String
+        let position: Int
+        let codingExtension: Int
+        let conceptExtension: Int?
+
+        private func removeExtension(
+            _ members: inout [String: LosslessJSONValue], extensionIndex: Int, remaining: inout Int
+        ) -> Bool {
+            let member = GeneratedProfileValidation.inheritedInvariantMembers[extensionIndex]
+            guard member.logical == "extension", member.arms.count == 1,
+                  member.arms.first?.typeCode == "Extension",
+                  case .known = member.read(members, remaining: &remaining, allowEmptyObject: true) else {
+                return false
+            }
+            members.removeValue(forKey: "extension")
+            return true
+        }
+
+        /// Reuse the conservative absolute HTTP(S) URI proof used by URL slices.
+        /// Other system representations have no proved literal discriminator here.
+        private func hasLiteralSystem(_ coding: [String: LosslessJSONValue]) -> Bool {
+            guard let written = coding["system"]?.string else {
+                return false
+            }
+            return InheritedInvariantEvaluator.literalAbsoluteURL(written)
+        }
+
+        func selection(_ members: [String: LosslessJSONValue], remaining: inout Int) -> RequiredBindingEvaluator.Membership {
+            var checked = members
+            if let conceptExtension {
+                guard removeExtension(&checked, extensionIndex: conceptExtension, remaining: &remaining),
+                      let codings = checked["coding"]?.array, codings.count == 1, var coding = codings[0].object,
+                      hasLiteralSystem(coding),
+                      removeExtension(&coding, extensionIndex: codingExtension, remaining: &remaining) else {
+                    return .unresolved
+                }
+                checked["coding"] = .array([.object(coding)])
+                return RequiredBindingEvaluator.literalConceptSelection(.object(checked), system: system, code: code)
+            }
+            guard hasLiteralSystem(checked),
+                  removeExtension(&checked, extensionIndex: codingExtension, remaining: &remaining) else {
+                return .unresolved
+            }
+            return RequiredBindingEvaluator.literalCodingSelection(checked, system: system, code: code)
+        }
+    }
+
+    static func selectFixedCodingSlice(_ occurrences: [Occurrence], selector: FixedCodingSlice, remaining: inout Int) -> ReadResult {
+        var selected: [Occurrence] = []
+        for occurrence in occurrences {
+            guard occurrence.representation == .object else {
+                return .unresolved
+            }
+            switch selector.selection(occurrence.members, remaining: &remaining) {
+            case .member:
+                selected.append(occurrence)
+            case .nonmember:
+                continue
+            case .unresolved:
+                return .unresolved
+            }
+        }
+        return .known(selected)
+    }
+
     static func selectFirstMember(_ occurrences: [Occurrence], field: Field, remaining: inout Int) -> ReadResult {
         if let bindingIndex = field.identifierSliceBindingField {
             guard let selector = GeneratedProfileValidation.requiredBindingFields[bindingIndex].identifierSlice else {

@@ -16,6 +16,10 @@ enum StaticPlanCompiler {
         guard #available(iOS 18, macOS 15, watchOS 11, *) else {
             throw FHIRPathEvaluationError.unsupported("Static FHIRPath plans require the current evaluator")
         }
+        let arguments = Array(CommandLine.arguments.dropFirst())
+        guard arguments.isEmpty || arguments == ["--allow-resource"] else {
+            throw FHIRPathEvaluationError.malformedExpression("Invalid static compiler arguments")
+        }
         var source = Data()
         while source.count <= 65_536,
               let chunk = try FileHandle.standardInput.read(upToCount: 65_537 - source.count), !chunk.isEmpty {
@@ -25,7 +29,7 @@ enum StaticPlanCompiler {
             throw FHIRPathEvaluationError.malformedExpression("Invalid static expression source")
         }
         let plan = try FHIRPathExpression.parse(expression).plan
-        try plan.validateSupportedSyntax(allowedConstants: [])
+        try plan.validateSupportedSyntax(allowedConstants: arguments.isEmpty ? [] : ["resource"])
         try FileHandle.standardOutput.write(contentsOf: plan.encoded())
     }
 }

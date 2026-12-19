@@ -11,7 +11,7 @@ import Foundation
 import Synchronization
 
 
-/// Executes exact, generated root invariants over the proved Coding.system projection.
+/// Executes exact, generated root invariants over proved observation projections.
 enum StaticMobileInvariantEvaluator {
     private static let coding = InheritedInvariantEvaluator.Arm(
         name: "coding", repeating: true, wireKind: .object, representation: .object, typeCode: "Coding", shape: nil
@@ -56,7 +56,9 @@ enum StaticMobileInvariantEvaluator {
             guard let data = Data(base64Encoded: rule.planBase64, options: .ignoreUnknownCharacters) else {
                 throw FHIRPathEvaluationError.malformedExpression("Invalid generated invariant plan")
             }
-            let plan = try FHIRPathExpressionPlan.decodeVerified(data, expectedSHA256: rule.planSHA256, allowedConstants: [])
+            let plan = try FHIRPathExpressionPlan.decodeVerified(
+                data, expectedSHA256: rule.planSHA256, allowedConstants: rule.field == "component" ? ["resource"] : []
+            )
             cache[rule.id] = plan
             return plan
         }
@@ -67,13 +69,19 @@ enum StaticMobileInvariantEvaluator {
         _ rule: GeneratedStaticMobileObservationInvariants.Rule, root: [String: LosslessJSONValue], remaining: inout Int
     ) throws -> Bool {
         try Task.checkCancellation()
-        guard let projected = project(rule.field, root: root, remaining: &remaining),
+        let projected = rule.field == "component"
+            ? try StaticMobileComponentCodeProjection.project(root, remaining: &remaining)
+            : project(rule.field, root: root, remaining: &remaining)
+        guard let projected,
               let utc = TimeZone(secondsFromGMT: 0) else {
             throw FHIRPathEvaluationError.unsupported("Unproved invariant projection")
         }
-        // The verified expressions have no temporal functions or environment constants.
+        // The only environment constant is the original root of the obs-7 projection.
         let clock = FHIRPathClock(instant: Date(timeIntervalSince1970: 0), timeZone: utc)
-        let context = FHIRPathEvaluationContext(focus: [.object(projected)], clock: clock)
+        let focus = FHIRPathValue.object(projected)
+        let context = FHIRPathEvaluationContext(
+            focus: [focus], constants: rule.field == "component" ? ["resource": [focus]] : [:], clock: clock
+        )
         let results = try plan(rule).evaluate(context: context)
         try Task.checkCancellation()
         guard case .boolean(let passed)? = results.first, results.count == 1 else {

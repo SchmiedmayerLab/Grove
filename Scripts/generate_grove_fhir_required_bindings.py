@@ -185,6 +185,46 @@ def identifier_slice_occurrence(index, snapshot, elements, element):
     return "use", "code", False, {"name": slice_id[len(root) + 1:], "system": system, "code": code}
 
 
+def identifier_aggregate_occurrence(index, snapshot, elements, element):
+    """The aggregate required use binding applies to the complete physical Identifier collection."""
+    resource_type = snapshot["type"]
+    root = resource_type + ".identifier"
+    resource = index.resources[(*snapshot["identity"], "StructureDefinition")]
+    require(snapshot["kind"] == "resource" and not resource.get("abstract"), "notConcreteResource")
+    require(resource.get("fhirVersion") == "4.0.1" and all(value.isascii() for value in snapshot["identity"]),
+            "unsupportedProfileIdentity")
+    require(element.get("id") == element.get("path") == root + ".use"
+            and element.get("type") == [{"code": "code"}]
+            and element.get("binding", {}).get("valueSet") == "http://hl7.org/fhir/ValueSet/identifier-use|4.0.1"
+            and not any(element.get(key) for key in ("slicing", "sliceName", "sliceIsConstraining", "contentReference", "modifierExtension"))
+            and not any(name.startswith(root + ".use:") for name in elements), "nonDirectOrChoice")
+    parent = elements.get(root, {})
+    core = base.core_structural_chain(index, snapshot["identity"][0], resource_type, ("identifier", "use"))
+    require(core is not None and parent.get("id") == parent.get("path") == root
+            and parent.get("type") == core[0].get("type") == [{"code": "Identifier"}]
+            and core[1].get("type") == [{"code": "code"}]
+            and core[1].get("binding", {}).get("strength") == "required"
+            and core[1].get("binding", {}).get("valueSet") == "http://hl7.org/fhir/ValueSet/identifier-use|4.0.1"
+            and base.structural_wire_shape(parent, core[0], "identifier") ==
+            {"field": "identifier", "repeating": True, "wireKind": "object"}
+            and base.structural_wire_shape(element, core[1], "use") ==
+            {"field": "use", "repeating": False, "wireKind": "string"}
+            and base.structural_bounds(parent, True) is not None
+            and base.structural_bounds(element, False) is not None
+            and not parent.get("modifierExtension") and not parent.get("contentReference"), "nonDirectOrChoice")
+    # Reuse the exact signed slice proof for every active sibling. No aggregate
+    # mapping is emitted if any active sibling changes the required binding.
+    active = [name for name, sibling in elements.items() if name.startswith(root + ":")
+              and "." not in name[len(root) + 1:] and sibling.get("max") != "0"]
+    require(bool(active), "nonDirectOrChoice")
+    for name in active:
+        use = elements.get(name + ".use", {})
+        require(use.get("binding") == element.get("binding") and use.get("max") != "0",
+                "inconsistentAggregateIdentifierBinding")
+        identifier_slice_occurrence(index, snapshot, elements, use)
+    return "use", "code", False
+
+
 def component_data_absent_occurrence(index, snapshot, elements, element):
     """Prove one unsliced R4 Observation.component.dataAbsentReason occurrence."""
     resource = index.resources[(*snapshot["identity"], "StructureDefinition")]
@@ -272,14 +312,18 @@ def component_slice_selectors(index, snapshot, elements):
     return selectors
 
 
-def concept_choice_names(original, logical):
+def typed_choice_names(original, logical, selected):
     """Known literal R4 choice fields, including primitive companions."""
     types = [item["code"] for item in original.get("type", [])]
-    require("CodeableConcept" in types and len(types) == len(set(types))
+    require(selected in types and len(types) == len(set(types))
             and all(code.isascii() and code.isalnum() for code in types), "unsupportedComponentChoice")
     names = [logical + code[:1].upper() + code[1:] for code in types]
     require(len(names) == len(set(names)), "unsupportedComponentChoice")
     return sorted(names + ["_" + name for name in names])
+
+
+def concept_choice_names(original, logical):
+    return typed_choice_names(original, logical, "CodeableConcept")
 
 
 def motion_context_occurrence(index, snapshot, elements, element):
@@ -328,6 +372,85 @@ def root_value_choice_occurrence(index, snapshot, elements, element):
             and element.get("max") != "0" and base.structural_bounds(element, False) is not None,
             "unresolvedCoreWireShape")
     return "valueCodeableConcept", "concept", False, concept_choice_names(original[0], "value")
+
+
+def quantity_comparator_occurrence(index, snapshot, elements, element):
+    """Prove the direct singleton Quantity arm, including the exact R4 closed Quantity slice."""
+    source = snapshot["identity"][0]
+    resource = index.resources[(*snapshot["identity"], "StructureDefinition")]
+    require(snapshot["kind"] == "resource" and not resource.get("abstract"), "notConcreteResource")
+    require(snapshot["type"] == "Observation" and resource.get("fhirVersion") == "4.0.1"
+            and all(value.isascii() for value in snapshot["identity"]), "unsupportedProfileIdentity")
+    path = "Observation.value[x]"
+    root = elements.get(path, {})
+    chain = base.core_structural_chain(index, source, "Observation", ("value[x]",))
+    quantity = base.core_structural_chain(index, source, "Quantity", ("comparator",))
+    require(chain is not None and quantity is not None and chain[0].get("max") == "1"
+            and root.get("id") == root.get("path") == path
+            and root.get("type") == [{"code": "Quantity"}] and root.get("base") == chain[0].get("base")
+            and root.get("max") == "1"
+            and not any(root.get(key) for key in ("sliceName", "contentReference", "modifierExtension", "sliceIsConstraining")),
+            "unresolvedQuantityChoice")
+    parent_id = element["id"].rsplit(".", 1)[0]
+    if parent_id == path + ":valueQuantity":
+        sibling = elements.get(parent_id, {})
+        slicing = root.get("slicing", {})
+        require(set(slicing) <= {"discriminator", "ordered", "rules", "description"}
+                and slicing.get("discriminator") == [{"type": "type", "path": "$this"}]
+                and slicing.get("rules") == "closed" and slicing.get("ordered", False) is False
+                and sibling.get("sliceName") == "valueQuantity" and sibling.get("path") == path
+                and sibling.get("type") == root.get("type") and sibling.get("base") == root.get("base")
+                and sibling.get("max") == "1"
+                and not any(sibling.get(key) for key in ("slicing", "contentReference", "modifierExtension", "sliceIsConstraining"))
+                and {name for name in elements if name.startswith(path + ":") and "." not in name[len(path) + 1:]} == {parent_id},
+                "unresolvedQuantityChoice")
+    else:
+        require(parent_id == path and not root.get("slicing") and not any(name.startswith(path + ":") for name in elements),
+                "unresolvedQuantityChoice")
+    require(element.get("path") == path + ".comparator" and element.get("type") == [{"code": "code"}]
+            and element.get("binding", {}).get("valueSet") == "http://hl7.org/fhir/ValueSet/quantity-comparator|4.0.1"
+            and quantity[0].get("binding", {}).get("valueSet") == element["binding"]["valueSet"]
+            and element.get("max") != "0" and base.structural_bounds(element, False) is not None
+            and base.structural_wire_shape(element, quantity[0], "comparator") ==
+            {"field": "comparator", "repeating": False, "wireKind": "string"}
+            and not any(element.get(k) for k in ("slicing", "sliceName", "contentReference", "modifierExtension", "sliceIsConstraining"))
+            and not any(name.startswith(element["id"] + ":") for name in elements), "unresolvedQuantityComparator")
+    return "comparator", "code", False, typed_choice_names(chain[0], "value", "Quantity")
+
+
+def provider_extension_occurrence(index, snapshot, elements, element):
+    """Reuse the exact inherited URL-slice proof for the required provider code."""
+    from generate_grove_fhir_inherited_invariants import extension_slice_selectors
+
+    resource = index.resources[(*snapshot["identity"], "StructureDefinition")]
+    require(snapshot["kind"] == "resource" and not resource.get("abstract"), "notConcreteResource")
+    require(snapshot["type"] == "Observation" and resource.get("fhirVersion") == "4.0.1"
+            and all(value.isascii() for value in snapshot["identity"]), "unsupportedProfileIdentity")
+    parent_id = "Observation.extension:provider"
+    path = "Observation.extension.value[x]"
+    url = "https://grovealliance.org/fhir/providers/StructureDefinition/provider"
+    value_set = "https://grovealliance.org/fhir/providers/ValueSet/provider"
+    aggregate = elements.get("Observation.extension", {})
+    parent = elements.get(parent_id, {})
+    selectors = extension_slice_selectors(index, snapshot["identity"][0], aggregate, elements)
+    selector = selectors.get(parent_id, {})
+    require(selector.get("url") == url and parent.get("max") == "1"
+            and aggregate.get("base", {}).get("max") == "*" and parent.get("base") == aggregate.get("base")
+            and element.get("id") == parent_id + ".value[x]" and element.get("path") == path
+            and element.get("type") == [{"code": "code"}] and element.get("max") == "1"
+            and element.get("binding", {}).get("valueSet") == value_set
+            and element.get("base", {}).get("path") == "Extension.value[x]" and element["base"].get("max") == "1"
+            and not any(element.get(key) for key in ("slicing", "sliceName", "contentReference", "modifierExtension", "sliceIsConstraining"))
+            and not any(key.startswith(element["id"] + ":") for key in elements), "unresolvedProviderExtension")
+    definition = index.resources[(*selector["profile"], "StructureDefinition")]
+    extension = base.rows(definition).get("Extension.value[x]", {})
+    original = base.core_structural_chain(index, selector["profile"][0], "Extension", ("value[x]",))
+    require(original is not None and original[0].get("max") == "1"
+            and extension.get("type") == element.get("type") and extension.get("binding") == element.get("binding")
+            and extension.get("base") == element.get("base") and extension.get("max") == "1"
+            and not any(extension.get(key) for key in ("slicing", "contentReference", "modifierExtension")),
+            "unresolvedProviderExtension")
+    return "valueCode", "code", False, {"url": url, "knownNames": typed_choice_names(original[0], "value", "code")}
 
 
 def compose(value_set):
@@ -453,6 +576,15 @@ def binding_coverage(index, report, archives, assets):
                 elif rule["element"] == "Observation.value[x]":
                     name, kind, repeating, choice = root_value_choice_occurrence(index, snapshot, elements, element)
                     occurrence["rootValueChoice"] = choice
+                elif rule["element"] == snapshot["type"] + ".identifier.use":
+                    name, kind, repeating = identifier_aggregate_occurrence(index, snapshot, elements, element)
+                    occurrence["identifierAggregate"] = True
+                elif rule["element"] in {"Observation.value[x].comparator", "Observation.value[x]:valueQuantity.comparator"}:
+                    name, kind, repeating, choice = quantity_comparator_occurrence(index, snapshot, elements, element)
+                    occurrence["quantityComparatorChoice"] = choice
+                elif rule["element"] == "Observation.extension:provider.value[x]":
+                    name, kind, repeating, provider = provider_extension_occurrence(index, snapshot, elements, element)
+                    occurrence["providerExtension"] = provider
                 else:
                     name, kind, repeating = direct_occurrence(index, snapshot, elements, element)
                 binding = rule["value"]
@@ -490,7 +622,8 @@ def binding_coverage(index, report, archives, assets):
             values.append(value)
         return identifiers[token]
     # Preserve direct mapping/table indices and append the new occurrence family.
-    memberships.sort(key=lambda row: ("rootValueChoice" in row[5], "componentSlice" in row[5],
+    memberships.sort(key=lambda row: ("providerExtension" in row[5], "quantityComparatorChoice" in row[5],
+                                      "identifierAggregate" in row[5], "rootValueChoice" in row[5], "componentSlice" in row[5],
                                       "componentDataAbsentReason" in row[5], bool(row[5])))
     for profile, rule_id, name, kind, repeating, occurrence, value_set, include, systems, implicit in memberships:
         try:
@@ -516,7 +649,7 @@ def binding_coverage(index, report, archives, assets):
                        "requiredApplications": mapped + unmapped + prohibited,
                        "mappedProfiles": sum(bool(profile["fieldIndexes"]) for profile in profiles),
                        "tableCount": len(tables), "fieldCount": len(fields), "unmappedReasons": dict(sorted(reasons.items()))},
-            "scope": "Required direct unsliced R4 code, Coding and CodeableConcept and literal Identifier.use slices and unsliced Observation.component.dataAbsentReason and selected motion-context value and unsliced singleton Observation value choices; closed single-system exact whole or explicit concept sets; applicable visible complete versions must agree.",
+            "scope": "Required direct unsliced R4 code, Coding and CodeableConcept and literal Identifier.use slices and unsliced Observation.component.dataAbsentReason and selected motion-context value and unsliced singleton Observation value choices and proved aggregate Identifier.use, direct Quantity comparator and provider URL slice; closed single-system exact whole or explicit concept sets; applicable visible complete versions must agree.",
             "fingerprint": "SHA-256 of canonical JSON of profile identity and original inventory rule.",
             "nativeAdmissionQualified": False}
 
@@ -545,6 +678,17 @@ def binding_swift(coverage, inventory_rules):
                       '            .init(name: "valueCodeableConcept", repeating: false, wireKind: .object, '
                       'representation: .object, typeCode: "CodeableConcept", shape: nil)',
                       '        ])', ""])
+    comparator_choices = {tuple(field["quantityComparatorChoice"]) for field in coverage["fields"]
+                          if "quantityComparatorChoice" in field}
+    if comparator_choices:
+        require(len(comparator_choices) == 1, "inconsistentQuantityComparatorChoice")
+        [names] = comparator_choices
+        lines.extend(['    static let requiredBindingQuantityChoice = InheritedInvariantEvaluator.Member(',
+                      '        logical: "value", choice: true,',
+                      f'        knownNames: {array(names)}, arms: [',
+                      '            .init(name: "valueQuantity", repeating: false, wireKind: .object, '
+                      'representation: .object, typeCode: "Quantity", shape: nil)',
+                      '        ])', ""])
     lines.append("    static let requiredBindingFields: [RequiredBindingEvaluator.Field] = [")
     for field in coverage["fields"]:
         lines.extend([f'        .init(name: {quote(field["name"])}, kind: .{field["kind"]}, repeating: {str(field["repeating"]).lower()},',
@@ -564,6 +708,18 @@ def binding_swift(coverage, inventory_rules):
                           '                      ])),'])
         if field.get("rootValueChoice"):
             lines.append("              rootValueChoice: requiredBindingRootValueChoice,")
+        if field.get("identifierAggregate"):
+            lines.append("              identifierAggregate: true,")
+        if field.get("quantityComparatorChoice"):
+            lines.append("              quantityComparatorChoice: requiredBindingQuantityChoice,")
+        provider = field.get("providerExtension")
+        if provider:
+            lines.extend([f'              providerExtension: .init(url: {quote(provider["url"])}, valueChoice: .init(',
+                          '                  logical: "value", choice: true,',
+                          f'                  knownNames: {array(provider["knownNames"])}, arms: [',
+                          '                      .init(name: "valueCode", repeating: false, wireKind: .string, '
+                          'representation: .primitive, typeCode: "code", shape: nil)',
+                          '                  ])),'])
         lines.append(f'              canonicalRule: {quote(base.canonical_json(inventory_rules[field["ruleID"]]))}),')
     profile_shapes, shape_ids, applications = [], {}, []
     for profile in coverage["profiles"]:

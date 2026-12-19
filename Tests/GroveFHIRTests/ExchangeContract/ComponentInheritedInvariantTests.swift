@@ -121,7 +121,7 @@ struct ComponentInheritedInvariantTests {
         let motionBytes = try Data(contentsOf: root.appendingPathComponent("Observation-HealthKitHeartRateObservationExample.json"))
         let panelBytes = try Data(contentsOf: root.appendingPathComponent("Observation-HealthkitAudiogramPanelExample.json"))
         #expect(SHA256.hash(data: motionBytes).map { String(format: "%02x", $0) }.joined()
-            == "ae0b925f99aa49b4c133bbb9b2fa81a0fd864e9e7398d744f1ecb5548d0c52a3")
+            == "a2643a2ac364411a8a8710488bc50ccf4dcfc19bc96c404d939d7654bd737846")
         #expect(SHA256.hash(data: panelBytes).map { String(format: "%02x", $0) }.joined()
             == "16f8923df6992d982f136fca28916c26d961607e794463908eb1aded19ba0e3a")
         let motion = try #require(StructuralRuleEvaluator.evaluate(LosslessJSONValue(parsing: motionBytes), profileIdentity: healthKit))
