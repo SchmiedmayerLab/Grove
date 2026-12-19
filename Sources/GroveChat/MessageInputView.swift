@@ -35,6 +35,7 @@ struct MessageInputView: View {
 
     @State var speechRecognizer = SpeechRecognizer()
     @State var message: String = ""
+    @State var field = ComposerField()
     /// A passage of an earlier message the participant is asking about, staged until the message goes.
     @State var quotation: String?
     @State var attachments: [Attachment] = []
@@ -181,6 +182,7 @@ struct MessageInputView: View {
             .accessibilityLabel(Text("MESSAGE_INPUT_TEXTFIELD", bundle: .module))
             .frame(maxWidth: .infinity, alignment: .leading)
             .focused($textFieldIsFocused)
+            .composerField(field)
             .onSubmit(send)
             .modifier(QuotationPickup(quotation: $quotation, isFocused: $textFieldIsFocused))
         }
