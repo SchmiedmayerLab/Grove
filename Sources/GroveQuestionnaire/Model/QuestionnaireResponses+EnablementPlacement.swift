@@ -39,6 +39,33 @@ struct EnablementPlacement {
         let parent: Int?
     }
 
+    /// What decides the enablement of an occurrence.
+    struct Plan {
+        /// The conditions of the occurrence's groups, then its own; `nil` for one that depends on itself.
+        let conditions: [Questionnaire.Condition?]
+        /// The occurrences whose enablement has to be evaluated first.
+        let dependencies: [Int]
+    }
+
+    /// The plans made so far, by occurrence. A form asks about every task on every render, so each plan is made once
+    /// and shared by the copies of the placement.
+    final class Plans {
+        private var plans: [Plan?]
+
+        init(count: Int) {
+            plans = Array(repeating: nil, count: count)
+        }
+
+        func plan(of index: Int, orMake make: () -> Plan) -> Plan {
+            if let plan = plans[index] {
+                return plan
+            }
+            let plan = make()
+            plans[index] = plan
+            return plan
+        }
+    }
+
     private struct Level {
         let tasks: [Questionnaire.Task]
         var next = 0
@@ -50,15 +77,17 @@ struct EnablementPlacement {
         let path: [QuestionnaireResponses.ResponsePathComponent]? // swiftlint:disable:this discouraged_optional_collection
     }
 
-    private(set) var occurrences: [Occurrence] = []
+    let occurrences: [Occurrence]
     /// The occurrences conditions can read, by task id, in document order. The container of an unselected option, in
     /// which a condition can still be evaluated, is not part of the response, so its occurrences are not readable.
     private(set) var readable: [Questionnaire.Task.ID: [Int]] = [:]
     /// The occurrences in the observed container, by task id.
     private(set) var observed: [Questionnaire.Task.ID: Int] = [:]
+    let plans: Plans
 
     /// Places the occurrences of `root`'s tasks, depth first, with an explicit stack.
     init(of root: QuestionnaireResponses, observing path: QuestionnaireResponses.ResponsesPath) {
+        var occurrences: [Occurrence] = []
         let tasks = root.questionnaire.sections.flatMap(\.tasks)
         var levels = [Level(tasks: tasks, container: root, scope: root, parent: nil, isReadable: true, path: Array(path))]
         while let level = levels.last {
@@ -83,6 +112,8 @@ struct EnablementPlacement {
             }
             levels += Self.followUpLevels(of: task, at: index, in: level)
         }
+        self.occurrences = occurrences
+        plans = Plans(count: occurrences.count)
     }
 
     /// The levels that hold the follow-up tasks of `task`, the occurrence `index` in `level`, in the order the

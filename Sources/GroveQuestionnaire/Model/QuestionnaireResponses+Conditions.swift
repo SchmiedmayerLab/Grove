@@ -62,6 +62,14 @@ private struct EnablementGraph {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension EnablementGraph {
+    private static func and(_ lhs: Bool?, _ rhs: Bool?) -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+        lhs == false || rhs == false ? false : lhs == nil || rhs == nil ? nil : true
+    }
+
+    private static func or(_ lhs: Bool?, _ rhs: Bool?) -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+        lhs == true || rhs == true ? true : lhs == nil || rhs == nil ? nil : false
+    }
+
     /// The outcome of a ``Questionnaire/Condition/responseValueComparison(taskId:operator:value:)`` on `source`.
     private static func compare(
         _ source: Source,
@@ -120,19 +128,21 @@ extension EnablementGraph {
         return false
     }
 
-    /// The conditions of the occurrence: those of its groups, then its own; `nil` for one that depends on itself.
-    private func conditions(of index: Int) -> [Questionnaire.Condition?] {
-        let task = placement.occurrences[index].task
-        let nodes = task.groupPath.map { ConditionDependencies.Node.group($0.id) } + [.task(task.id)]
-        return zip(nodes, root.simplifiedConditions(of: task)).map { cyclic.contains($0) ? nil : $1 }
+    private func plan(of index: Int) -> EnablementPlacement.Plan {
+        placement.plans.plan(of: index) {
+            let task = placement.occurrences[index].task
+            let nodes = task.groupPath.map { ConditionDependencies.Node.group($0.id) } + [.task(task.id)]
+            let conditions = zip(nodes, root.simplifiedConditions(of: task)).map { cyclic.contains($0) ? nil : $1 }
+            return .init(conditions: conditions, dependencies: dependencies(of: index, through: conditions))
+        }
     }
 
     /// The occurrences the enablement of `index` depends on.
     ///
     /// A comparison that cannot be evaluated is `nil` whatever its source's enablement, so, as in the cycles,
     /// it adds no dependency.
-    private func dependencies(of index: Int) -> [Int] {
-        let sources = conditions(of: index).compactMap(\.self).flatMap { condition in
+    private func dependencies(of index: Int, through conditions: [Questionnaire.Condition?]) -> [Int] {
+        let sources = conditions.compactMap(\.self).flatMap { condition in
             ConditionDependencies.references(in: condition) { taskId, comparison in
                 source(of: taskId, from: index).map { ConditionDependencies.isEvaluable(comparison, on: placement.occurrences[$0].task) } ?? false
             }
@@ -157,7 +167,7 @@ extension EnablementGraph {
             // An occurrence already being expanded would form a cycle; its enablement reads as unknown.
             let pending = expanded.contains(current)
                 ? []
-                : dependencies(of: current).filter { states[$0] == nil && !expanded.contains($0) }
+                : plan(of: current).dependencies.filter { states[$0] == nil && !expanded.contains($0) }
             guard pending.isEmpty else {
                 expanded.insert(current)
                 stack += pending
@@ -172,11 +182,12 @@ extension EnablementGraph {
 
     /// The enablement of `index`, from that of its dependencies.
     private func state(of index: Int) -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
-        let enclosing = placement.occurrences[index].parent.map { states[$0].flatMap(\.self) } ?? true
-        let outcomes = [enclosing] + conditions(of: index).map { condition in
-            condition.flatMap { outcome(of: $0, at: index) }
+        // Evaluates every condition, also when an earlier one decides, so that each failing expression is recorded.
+        var state = placement.occurrences[index].parent.map { states[$0].flatMap(\.self) } ?? true
+        for condition in plan(of: index).conditions {
+            state = Self.and(state, condition.flatMap { outcome(of: $0, at: index) })
         }
-        return outcomes.contains(false) ? false : outcomes.contains(nil) ? nil : true
+        return state
     }
 
     /// What a condition of the occurrence `index` reads for `taskId`.
@@ -203,11 +214,17 @@ extension EnablementGraph {
         case .not(let inner):
             return outcome(of: inner, at: index).map(!)
         case .any(let conditions):
-            let outcomes = conditions.map { outcome(of: $0, at: index) }
-            return outcomes.contains(true) ? true : outcomes.contains(nil) ? nil : false
+            var result: Bool? = false // swiftlint:disable:this discouraged_optional_boolean
+            for condition in conditions {
+                result = Self.or(result, outcome(of: condition, at: index))
+            }
+            return result
         case .all(let conditions):
-            let outcomes = conditions.map { outcome(of: $0, at: index) }
-            return outcomes.contains(false) ? false : outcomes.contains(nil) ? nil : true
+            var result: Bool? = true // swiftlint:disable:this discouraged_optional_boolean
+            for condition in conditions {
+                result = Self.and(result, outcome(of: condition, at: index))
+            }
+            return result
         case .expression(let expression):
             return expressionOutcome(expression, at: index)
         case .hasResponse(let taskId):
@@ -256,7 +273,7 @@ extension EnablementGraph {
         if let parent = placement.occurrences[index].parent {
             parts.append((states[parent].flatMap(\.self), settled[parent] ?? false))
         }
-        for condition in conditions(of: index) {
+        for condition in plan(of: index).conditions {
             // A condition that cannot be evaluated stays so.
             parts.append(condition.map { (outcome(of: $0, at: index), isSettled($0, at: index)) } ?? (nil, true))
         }
