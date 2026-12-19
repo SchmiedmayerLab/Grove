@@ -65,19 +65,24 @@ extension ModelsR4.QuestionnaireItem {
         case .integer(let integer):
             return .integer(FHIRPrimitive(FHIRInteger(Int32(clamping: integer))))
         case .decimal(let decimal):
-            return .decimal(decimal.asFHIRDecimalPrimitive())
+            return .decimal(FHIRPrimitive(FHIRDecimal(decimal)))
         case .string(let string):
             return .string(string.asFHIRStringPrimitive())
         case let .quantity(quantity, unitCode):
             return .quantity(context.quantity(quantity, unitCode: unitCode, forTaskWithId: taskId))
         case .date(let components):
-            return try enableWhenAnswer(forDate: components)
+            return try enableWhenAnswer(forDate: components, isDateTime: context.recordsDateTime(inTaskWithId: taskId))
         case .SCMCOption(let optionId):
             return enableWhenAnswer(forOption: optionId)
         }
     }
 
-    private static func enableWhenAnswer(forDate components: DateComponents) throws -> QuestionnaireItemEnableWhen.AnswerX {
+    /// `isDateTime` states whether the question's answers are FHIR `dateTime`s: a condition on them is one too, also
+    /// when it names only a date.
+    private static func enableWhenAnswer(
+        forDate components: DateComponents,
+        isDateTime: Bool
+    ) throws -> QuestionnaireItemEnableWhen.AnswerX {
         if components.year == nil {
             return .time(FHIRPrimitive(FHIRTime(
                 hour: UInt8(clamping: components.hour ?? 0),
@@ -88,11 +93,12 @@ extension ModelsR4.QuestionnaireItem {
         if components.hour != nil {
             throw ExportError("dateTime enableWhen conditions are not exportable yet; compare on a date instead")
         }
-        return .date(FHIRPrimitive(FHIRDate(
+        let date = FHIRDate(
             year: components.year ?? 0,
             month: components.month.map { UInt8(clamping: $0) },
             day: components.day.map { UInt8(clamping: $0) }
-        )))
+        )
+        return isDateTime ? .dateTime(FHIRPrimitive(DateTime(date: date))) : .date(FHIRPrimitive(date))
     }
 
     /// Option tokens are `system|code` (or a bare code).
