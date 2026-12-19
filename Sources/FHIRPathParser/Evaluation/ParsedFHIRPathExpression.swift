@@ -7,6 +7,7 @@
 //
 
 import Antlr4
+import FHIRPathRuntime
 import Foundation
 
 
@@ -41,18 +42,21 @@ private let fhirPathParsingLock = NSLock()
 public final class ParsedFHIRPathExpression: @unchecked Sendable {
     // Only read once parsed: ANTLR looks token text up on each ask and caches nothing on the tree.
     let tree: FHIRPathParser.ExpressionContext
+    /// Portable expression input for the shared evaluator and generated plans.
+    public let plan: FHIRPathExpressionPlan
     // periphery:ignore - strong lifetime anchor for ANTLR's weakly referenced token sources
     private let retainedSources: [AnyObject]
 
-    fileprivate init(tree: FHIRPathParser.ExpressionContext, retainedSources: [AnyObject]) {
+    fileprivate init(tree: FHIRPathParser.ExpressionContext, plan: FHIRPathExpressionPlan, retainedSources: [AnyObject]) {
         self.tree = tree
+        self.plan = plan
         self.retainedSources = retainedSources
     }
 
     /// Evaluates the expression against the given context.
     @available(iOS 18, macOS 15, watchOS 11, *)
     public func evaluate(context: FHIRPathEvaluationContext) throws -> [FHIRPathValue] {
-        try FHIRPathEvaluator(context: context).evaluate(tree, focus: context.focus)
+        try plan.evaluate(context: context)
     }
 
     /// Evaluates the expression and applies FHIRPath singleton boolean conversion:
@@ -60,7 +64,7 @@ public final class ParsedFHIRPathExpression: @unchecked Sendable {
     /// ``FHIRPathBoolean/true`` for any other singleton.
     @available(iOS 18, macOS 15, watchOS 11, *)
     public func evaluateBoolean(context: FHIRPathEvaluationContext) throws -> FHIRPathBoolean {
-        try FHIRPathEvaluator.singletonBoolean(of: evaluate(context: context))
+        try plan.evaluateBoolean(context: context)
     }
 }
 
@@ -68,24 +72,48 @@ public final class ParsedFHIRPathExpression: @unchecked Sendable {
 extension FHIRPathExpression {
     /// Parses a FHIRPath expression, throwing on syntax errors.
     public static func parse(_ expression: String) throws -> ParsedFHIRPathExpression {
+        try Task.checkCancellation()
+        guard expression.utf8.prefix(FHIRPathPlanLimits.sourceBytes + 1).count <= FHIRPathPlanLimits.sourceBytes else {
+            throw FHIRPathPlanLimits.exceeded("source byte")
+        }
         fhirPathParsingLock.lock()
         defer {
             fhirPathParsingLock.unlock()
         }
+        try Task.checkCancellation()
         let stream = ANTLRInputStream(expression)
         let lexer = FHIRPathLexer(stream)
         let errors = SyntaxErrorCollector()
         lexer.removeErrorListeners()
         lexer.addErrorListener(errors)
-        let tokenStream = CommonTokenStream(lexer)
-        let parser = try FHIRPathParser(tokenStream)
-        parser.removeErrorListeners()
-        parser.addErrorListener(errors)
-        let tree = try parser.expression()
+        // Lex completely under the token and recursion limits before entering the grammar.
+        let tokens = try FHIRPathParseLimits.tokenize(lexer)
         if let message = errors.firstMessage {
             throw FHIRPathEvaluationError.syntaxError(message)
         }
-        return ParsedFHIRPathExpression(tree: tree, retainedSources: [stream, lexer, tokenStream, parser])
+        try Task.checkCancellation()
+        let tokenSource = ListTokenSource(tokens)
+        let tokenStream = CommonTokenStream(tokenSource)
+        let parser = try FHIRPathParser(tokenStream)
+        parser.removeErrorListeners()
+        parser.addErrorListener(errors)
+        parser.setErrorHandler(BailErrorStrategy())
+        let tree: FHIRPathParser.ExpressionContext
+        do {
+            tree = try parser.expression()
+        } catch ANTLRException.parseCancellation {
+            throw FHIRPathEvaluationError.syntaxError(errors.firstMessage ?? "invalid expression")
+        }
+        try Task.checkCancellation()
+        if let message = errors.firstMessage {
+            throw FHIRPathEvaluationError.syntaxError(message)
+        }
+        guard try tokenStream.LA(1) == FHIRPathParser.Tokens.EOF.rawValue else {
+            throw FHIRPathEvaluationError.syntaxError("unexpected token after expression")
+        }
+        let plan = try FHIRPathExpressionPlan(root: FHIRPathPlanLowering.lower(tree))
+        try Task.checkCancellation()
+        return ParsedFHIRPathExpression(tree: tree, plan: plan, retainedSources: [stream, lexer, tokenSource, tokenStream, parser])
     }
 
     /// Evaluates a FHIRPath expression against the given context.

@@ -25,6 +25,9 @@ extension FHIRPathFunctionCall {
             guard let value = try input.singleton else {
                 return []
             }
+            if case .quantity(_, let unit) = value {
+                try evaluator.activeRepeatBudget?.charge(unit.utf8.count)
+            }
             return [.string(FHIRPathEvaluator.stringify(value))]
         default:
             return try evaluateUtility()
@@ -66,6 +69,7 @@ extension FHIRPathFunctionCall {
         case .boolean(let value):
             return [.boolean(value)]
         case .string(let string):
+            try evaluator.activeRepeatBudget?.chargeProduct(string.utf8.count, FHIRPathRepeatBudget.caseMappingExpansion)
             switch string.lowercased() {
             case "true", "t", "yes", "1":
                 return [.boolean(true)]
@@ -120,11 +124,11 @@ extension FHIRPathFunctionCall {
             }
             return [.integer(value.count)]
         case "upper":
-            return try mapString { $0.uppercased() }
+            return try mapString(maximumExpansion: FHIRPathRepeatBudget.caseMappingExpansion) { $0.uppercased() }
         case "lower":
-            return try mapString { $0.lowercased() }
+            return try mapString(maximumExpansion: FHIRPathRepeatBudget.caseMappingExpansion) { $0.lowercased() }
         case "trim":
-            return try mapString { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            return try mapString(maximumExpansion: 1) { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         case "startsWith", "endsWith", "contains", "indexOf":
             return try evaluateStringSearch()
         default:
@@ -132,10 +136,11 @@ extension FHIRPathFunctionCall {
         }
     }
 
-    private func mapString(_ transform: (String) -> String) throws -> [FHIRPathValue] {
+    private func mapString(maximumExpansion: Int, _ transform: (String) -> String) throws -> [FHIRPathValue] {
         guard case .string(let value)? = try input.singleton else {
             return []
         }
+        try evaluator.activeRepeatBudget?.chargeProduct(value.utf8.count, maximumExpansion)
         return [.string(transform(value))]
     }
 
@@ -171,6 +176,9 @@ extension FHIRPathFunctionCall {
                   case .string(let substitution)? = try param(1).singleton else {
                 return []
             }
+            if let budget = evaluator.activeRepeatBudget {
+                try budget.chargeReplacement(value, pattern: pattern, substitution: substitution)
+            }
             return [.string(value.replacingOccurrences(of: pattern, with: substitution))]
         case "matches":
             try requireParams(1...1)
@@ -181,6 +189,8 @@ extension FHIRPathFunctionCall {
             }
             let range = NSRange(value.startIndex..., in: value)
             return [.boolean(regex.firstMatch(in: value, range: range) != nil)]
+        case "split":
+            return try evaluateSplit()
         case "join":
             return try evaluateJoin()
         default:
@@ -196,14 +206,111 @@ extension FHIRPathFunctionCall {
             return []
         }
         let from = value.index(value.startIndex, offsetBy: start)
+        let slice: Substring
         if params.count == 2 {
             guard case .integer(let length)? = try param(1).singleton, length >= 0 else {
                 return []
             }
             let to = value.index(from, offsetBy: length, limitedBy: value.endIndex) ?? value.endIndex
-            return [.string(String(value[from..<to]))]
+            slice = value[from..<to]
+        } else {
+            slice = value[from...]
         }
-        return [.string(String(value[from...]))]
+        // A Substring is a view. Charge its bytes before creating an owning String.
+        try evaluator.activeRepeatBudget?.charge(slice.utf8.count)
+        return [.string(String(slice))]
+    }
+
+    private func evaluateSplit() throws -> [FHIRPathValue] {
+        try requireParams(1...1)
+        let receiver = try input.singleton
+        let argument = try param(0).singleton
+        guard let receiver, let argument else {
+            return []
+        }
+        guard case .string(let value) = receiver, case .string(let separator) = argument else {
+            throw FHIRPathEvaluationError.typeMismatch("split() requires a string and a string separator")
+        }
+        // The argument can itself activate repeat. Charge the scan and each field before copying it.
+        let budget = evaluator.activeRepeatBudget
+        try budget?.charge(value.utf8.count)
+        try budget?.charge(separator.utf8.count)
+        let scalars = value.unicodeScalars
+        var fields: [FHIRPathValue] = []
+        // An empty separator splits nonempty text into Unicode scalars.
+        if separator.isEmpty && !value.isEmpty {
+            for scalar in scalars {
+                try budget?.charge()
+                try budget?.charge(scalar.utf8.count)
+                fields.append(.string(String(scalar)))
+            }
+            return fields
+        }
+
+        var start = scalars.startIndex
+        func appendField(endingAt end: String.Index) throws {
+            try budget?.charge()
+            try budget?.charge(value.utf8.distance(from: start, to: end))
+            fields.append(.string(String(scalars[start..<end])))
+        }
+
+        let delimiter = separator.unicodeScalars
+        if let single = delimiter.first, delimiter.count == 1 {
+            for index in scalars.indices {
+                try budget?.charge()
+                if scalars[index] == single {
+                    try appendField(endingAt: index)
+                    start = scalars.index(after: index)
+                }
+            }
+        } else if !value.isEmpty {
+            try scanSeparator(delimiter, in: scalars) { range in
+                try appendField(endingAt: range.lowerBound)
+                start = range.upperBound
+            }
+        }
+        try appendField(endingAt: scalars.endIndex)
+        return fields
+    }
+
+    /// Knuth-Morris-Pratt search for a multi-scalar separator. Each fallback reuses a matching prefix.
+    private func scanSeparator(
+        _ separator: String.UnicodeScalarView,
+        in scalars: String.UnicodeScalarView,
+        onMatch: (Range<String.Index>) throws -> Void
+    ) throws {
+        let budget = evaluator.activeRepeatBudget
+        try budget?.chargeProduct(2, separator.count)
+        let pattern = Array(separator)
+        var prefixes = [Int](repeating: 0, count: pattern.count)
+
+        func advance(_ length: Int, with scalar: Unicode.Scalar) throws -> Int {
+            var candidate = length
+            while true {
+                try budget?.charge()
+                if pattern[candidate] == scalar {
+                    return candidate + 1
+                }
+                guard candidate > 0 else {
+                    return 0
+                }
+                candidate = prefixes[candidate - 1]
+            }
+        }
+
+        for index in 1..<pattern.count {
+            prefixes[index] = try advance(prefixes[index - 1], with: pattern[index])
+        }
+        var matched = 0
+        for index in scalars.indices {
+            matched = try advance(matched, with: scalars[index])
+            if matched == pattern.count {
+                let end = scalars.index(after: index)
+                // Only walk back over complete, non-overlapping matches.
+                try onMatch(scalars.index(end, offsetBy: -matched)..<end)
+                matched = 0
+            }
+        }
     }
 
     private func evaluateJoin() throws -> [FHIRPathValue] {
@@ -216,7 +323,16 @@ extension FHIRPathFunctionCall {
         } else {
             separator = ""
         }
+        if let budget = evaluator.activeRepeatBudget {
+            try budget.charge(input.count)
+        }
         let strings = input.compactMap(\.stringValue)
+        if let budget = evaluator.activeRepeatBudget {
+            try budget.chargeProduct(Swift.max(0, strings.count - 1), separator.utf8.count)
+            for string in strings {
+                try budget.charge(string.utf8.count)
+            }
+        }
         return [.string(strings.joined(separator: separator))]
     }
 
@@ -227,6 +343,9 @@ extension FHIRPathFunctionCall {
         case "abs":
             switch try input.singleton {
             case .integer(let value):
+                if evaluator.repeatBudget.isActive, value == Int.min {
+                    throw FHIRPathEvaluationError.typeMismatch("Integer overflow during repeat-bounded evaluation")
+                }
                 return [.integer(Swift.abs(value))]
             case .decimal(let value):
                 return [.decimal(Swift.abs(value))]
@@ -235,12 +354,30 @@ extension FHIRPathFunctionCall {
             default:
                 return []
             }
+        case "truncate":
+            try requireParams(0...0)
+            return try evaluateTruncate()
         case "round":
             return try evaluateRound()
         case "sum", "min", "max", "avg":
             return try evaluateAggregate()
         default:
             return try evaluateEnvironment()
+        }
+    }
+
+    private func evaluateTruncate() throws -> [FHIRPathValue] {
+        switch try input.singleton {
+        case nil:
+            return []
+        case .integer(let value):
+            return Int32(exactly: value).map { [.integer(Int($0))] } ?? []
+        case .decimal(let value) where value.isFinite:
+            var whole = FHIRPathEvaluator.truncatedTowardZero(value)
+            // Parse the integral decimal directly so the range check never goes through Double.
+            return Int32(NSDecimalString(&whole, nil)).map { [.integer(Int($0))] } ?? []
+        default:
+            throw FHIRPathEvaluationError.typeMismatch("truncate() requires an Integer or finite Decimal")
         }
     }
 

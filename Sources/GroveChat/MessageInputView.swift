@@ -37,6 +37,7 @@ struct MessageInputView: View {
 
     @State var speechRecognizer = SpeechRecognizer()
     @State var message: String = ""
+    @State var field = ComposerField()
     /// A passage of an earlier message the participant is asking about, staged until the message goes.
     @State var quotation: String?
     @State var attachments: [Attachment] = []
@@ -71,11 +72,6 @@ struct MessageInputView: View {
 
     var isGenerating: Bool {
         generation?.isGenerating == true
-    }
-
-    /// Whether there is anything to send; mid-answer it is queued rather than sent.
-    var canSend: Bool {
-        !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty || quotation != nil
     }
 
     var body: some View {
@@ -184,6 +180,7 @@ struct MessageInputView: View {
             .accessibilityLabel(Text("MESSAGE_INPUT_TEXTFIELD", bundle: .module))
             .frame(maxWidth: .infinity, alignment: .leading)
             .focused($textFieldIsFocused)
+            .composerField(field)
             .onSubmit(send)
             .modifier(QuotationPickup(quotation: $quotation, isFocused: $textFieldIsFocused))
         }
@@ -313,6 +310,11 @@ struct MessageInputView: View {
 
 @available(iOS 26, macOS 26, visionOS 26, *)
 extension MessageInputView {
+    /// Whether there is anything to send; mid-answer it is queued rather than sent.
+    var canSend: Bool {
+        !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty || quotation != nil
+    }
+
     /// Leaves room for typing while Attach, Stop and Send are visible together.
     static func minimumColumnWidth(textWidth: CGFloat) -> CGFloat {
         3 * (controlSize + controlSpacing) + 4 * horizontalInset + textWidth

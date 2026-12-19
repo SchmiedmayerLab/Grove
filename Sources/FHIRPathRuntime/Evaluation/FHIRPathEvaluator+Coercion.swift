@@ -28,25 +28,31 @@ extension FHIRPathEvaluator {
     }
 
     static func matchesType(_ value: FHIRPathValue, name: String) throws -> Bool {
+        let type = try supportedTypeName(name)
+        return type == "Quantity" ? value.quantityValue != nil : value.systemTypeName == type
+    }
+
+    /// Known system types for the current evaluator. Declared FHIR datatype support is separate.
+    static func supportedTypeName(_ name: String) throws -> String {
         let bare = name.hasPrefix("System.") ? String(name.dropFirst("System.".count)) : name
         // FHIR spells its primitive types lowercase, FHIRPath's system types capitalized.
         switch bare {
         case "Boolean", "boolean":
-            return value.systemTypeName == "Boolean"
+            return "Boolean"
         case "Integer", "integer":
-            return value.systemTypeName == "Integer"
+            return "Integer"
         case "Decimal", "decimal":
-            return value.systemTypeName == "Decimal"
+            return "Decimal"
         case "String", "string":
-            return value.systemTypeName == "String"
+            return "String"
         case "Date", "date":
-            return value.systemTypeName == "Date"
+            return "Date"
         case "DateTime", "dateTime":
-            return value.systemTypeName == "DateTime"
+            return "DateTime"
         case "Time", "time":
-            return value.systemTypeName == "Time"
+            return "Time"
         case "Quantity":
-            return value.quantityValue != nil
+            return "Quantity"
         default:
             throw FHIRPathEvaluationError.unsupported("type '\(name)' in is/as/ofType")
         }
@@ -104,7 +110,11 @@ extension FHIRPathEvaluator {
         case "month", "months", "mo":
             delta.month = count
         case "week", "weeks", "wk":
-            delta.day = count * 7
+            let days = count.multipliedReportingOverflow(by: 7)
+            guard !days.overflow else {
+                throw FHIRPathEvaluationError.typeMismatch("Calendar week offset exceeds integer range")
+            }
+            delta.day = days.partialValue
         case "day", "days", "d":
             delta.day = count
         case "hour", "hours", "h":
