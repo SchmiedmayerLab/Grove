@@ -110,21 +110,35 @@ struct HealthKitECGContent: Sendable {
         averageHeartRateUnit = try heartRate.binding().unit
     }
 
-    /// An ECG's correlated symptoms in the order the waveform references them, by type and then lowercase UUID: as
-    /// many as its symptoms status says (some when present, none otherwise), each of a type the claim admits, each
-    /// sample once. Each symptom's value is checked when it converts as its own graph.
+    /// An ECG's correlated symptom samples in the order the waveform references them, by type and then lowercase UUID:
+    /// none unless its symptoms status is present, each of a type the claim admits, each sample once. Each symptom's
+    /// value is checked when it converts as its own graph.
+    ///
+    /// A present status needs its symptom samples or the explicit ``HealthKitFHIRExporter/Record/ElectrocardiogramSymptoms/unreadable``
+    /// state, so a caller that never fetched the symptoms is refused as `symptomsRequired`; unreadable symptoms of
+    /// another status are refused as `unexpectedSymptoms`.
     static func validatedSymptoms(
-        _ symptoms: [HKCategorySample],
+        _ correlated: HealthKitFHIRExporter.Record.ElectrocardiogramSymptoms,
         status: HKElectrocardiogram.SymptomsStatus
     ) throws(HealthKitConversionError) -> [HKCategorySample] {
         guard HealthKitElectrocardiogramClaim.symptomsStatusCodes[status] != nil else {
             throw .ecgEvidence(.unsupportedSymptomsStatus(status.rawValue))
         }
-        guard status != .present || !symptoms.isEmpty else {
-            throw .ecgEvidence(.symptomsRequired)
+        let symptoms: [HKCategorySample]
+        switch correlated {
+        case .unreadable:
+            guard status == .present else {
+                throw .ecgEvidence(.unexpectedSymptoms)
+            }
+            return []
+        case .samples(let samples):
+            symptoms = samples
         }
         guard status == .present || symptoms.isEmpty else {
             throw .ecgEvidence(.unexpectedSymptoms)
+        }
+        guard status != .present || !symptoms.isEmpty else {
+            throw .ecgEvidence(.symptomsRequired)
         }
         var seen: Set<UUID> = []
         for symptom in symptoms {
@@ -161,13 +175,23 @@ struct HealthKitECGContent: Sendable {
     /// The waveform's draft, then the average heart rate's when the ECG states one. The waveform references each
     /// symptom by its output identifier; the average heart rate states the waveform's effective Period. The assembly
     /// states the ECG's entry method on both, as on every output of one record.
-    func outputs(_ evidence: Evidence, symptoms: [RoledIdentifier]) throws -> [ExchangeOutputDraft] {
+    func outputs(
+        _ evidence: Evidence,
+        symptoms: [RoledIdentifier],
+        unreadableSymptoms: Bool
+    ) throws -> [ExchangeOutputDraft] {
         let ecg = evidence.electrocardiogram
         guard ecg.endDate >= ecg.startDate else {
             throw HealthKitConversionError.ecgEvidence(.invalidSourcePeriod)
         }
         let effective = try evidence.effectivePeriod()
-        let drafts = [waveformSlot.draft(.observation(try waveformObservation(evidence, effective: effective, symptoms: symptoms)))]
+        let waveform = try waveformObservation(
+            evidence,
+            effective: effective,
+            symptoms: symptoms,
+            unreadableSymptoms: unreadableSymptoms
+        )
+        let drafts = [waveformSlot.draft(.observation(waveform))]
         guard let beatsPerMinute = ecg.averageHeartRate?.doubleValue(for: averageHeartRateUnit) else {
             return drafts
         }
@@ -184,11 +208,13 @@ struct HealthKitECGContent: Sendable {
 
     /// The waveform Observation: the voltages as SampledData over the effective Period, the symptoms status and the
     /// ECG's own period as extensions, the classification as interpretation, the algorithm version as method, and
-    /// each symptom as an identifier-only member.
+    /// each symptom as an identifier-only member, or, when the symptoms of a present ECG are unreadable, one member that
+    /// states only that its symptoms are unknown.
     private func waveformObservation(
         _ evidence: Evidence,
         effective: Period,
-        symptoms: [RoledIdentifier]
+        symptoms: [RoledIdentifier],
+        unreadableSymptoms: Bool
     ) throws(HealthKitConversionError) -> Observation {
         let ecg = evidence.electrocardiogram
         guard let status = HealthKitElectrocardiogramClaim.symptomsStatusCodes[ecg.symptomsStatus] else {
@@ -218,8 +244,14 @@ struct HealthKitECGContent: Sendable {
             period: FHIRPrimitive(FHIRDecimal(evidence.waveform.period))
         )
         observation.component = [ObservationComponent(code: lead, value: .sampledData(voltages))]
-        observation.hasMember = symptoms.isEmpty ? nil : symptoms.map { symptom in
-            Reference(identifier: symptom.fhirIdentifier, type: FHIRPrimitive(FHIRURI(stringLiteral: ResourceType.observation.rawValue)))
+        observation.hasMember = if !symptoms.isEmpty {
+            symptoms.map { symptom in
+                Reference(identifier: symptom.fhirIdentifier, type: FHIRPrimitive(FHIRURI(stringLiteral: ResourceType.observation.rawValue)))
+            }
+        } else if unreadableSymptoms {
+            [Reference(dataAbsent: HealthKitElectrocardiogramClaim.unreadableSymptomsReason)]
+        } else {
+            nil
         }
         return observation
     }
