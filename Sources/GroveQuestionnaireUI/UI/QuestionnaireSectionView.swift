@@ -38,6 +38,7 @@ struct QuestionnaireSectionView<Header: View>: View {
     @Environment(QuestionnaireResponses.self) private var responses
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.questionnaireLanguage) var language
+    @Environment(\.locale) var locale
 
     private let header: Header
     let context: Context

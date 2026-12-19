@@ -11,7 +11,8 @@ import Foundation
 import Testing
 
 
-/// The Yes and No choices follow the language the questions render in, or else the locale of the questionnaire sheet.
+/// Grove's own words among the questions follow the language the questions render in, or else the locale of the
+/// questionnaire sheet.
 @Suite
 @MainActor
 struct BooleanChoiceLocaleTests {
@@ -28,5 +29,14 @@ struct BooleanChoiceLocaleTests {
         let sheetLocale = Locale(identifier: "de_DE")
         #expect(TaskView.booleanChoiceTitle(true, language: language, sheetLocale: sheetLocale) == yesTitle)
         #expect(TaskView.booleanChoiceTitle(false, language: language, sheetLocale: sheetLocale) == noTitle)
+    }
+
+    @Test(arguments: [
+        ("en", "Other", "Follow-Up: Fever"), ("es", "Otro", "Seguimiento: Fever"), (nil, "Sonstiges", "Folgefrage: Fever")
+    ])
+    func otherAndFollowUpFollowTheLanguageOfTheQuestions(language: String?, other: String, followUp: String) {
+        let sheetLocale = Locale(identifier: "de_DE")
+        #expect(TaskView.otherChoiceTitle(language: language, sheetLocale: sheetLocale) == other)
+        #expect(PageNaming.followUpTitle(for: "Fever", language: language, sheetLocale: sheetLocale) == followUp)
     }
 }
