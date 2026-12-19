@@ -42,11 +42,19 @@ import class UIKit.UIApplication
 /// ### Study Enrollment
 /// - ``enroll(in:enrollmentDate:)``
 /// - ``unenroll(from:)``
-/// - ``informAboutStudies(_:)``
 /// - ``enrollment(withId:)-(StudyEnrollment.ID)``
 /// - ``enrollment(withId:)-(PersistentIdentifier)``
 /// - ``StudyEnrollment``
 /// - ``StudyEnrollmentError``
+///
+/// ### Revision Discovery and Adoption
+/// - ``informAboutStudies(_:)``
+/// - ``adoptionEligibility(for:)``
+/// - ``adoptStudyRevision(_:)``
+/// - ``informAboutStudiesAndAdopt(_:)``
+/// - ``StudyRevisionOffer``
+/// - ``StudyRevisionAdoptionEligibility``
+/// - ``StudyRevisionAdoptionError``
 ///
 /// ### Instance Properties
 /// - ``preferredLocale``
@@ -518,6 +526,16 @@ extension StudyManager {
                 $0.id.starts(with: prefix) && !activeTaskIds.contains($0.id)
             })) ?? []
             for orphanedTask in orphanedTasks {
+                // Preserve completed outcomes from components removed in a newer revision.
+                if taskHasRecordedOutcomes(orphanedTask) {
+                    logger.notice(
+                        """
+                        Keeping orphaned Task with completed outcomes for study \
+                        '\(study.metadata.title[.enUS] ?? "")' (\(study.id)): \(orphanedTask)
+                        """
+                    )
+                    continue
+                }
                 logger.notice("Deleting orphaned Task for study '\(study.metadata.title[.enUS] ?? "")' (\(study.id)): \(orphanedTask)")
                 try scheduler.deleteAllVersions(of: orphanedTask)
             }
@@ -600,6 +618,18 @@ extension StudyManager {
     private func taskId(for schedule: StudyDefinition.ComponentSchedule, in studyBundle: StudyBundle) -> String {
         "\(taskIdPrefix(for: studyBundle)).\(schedule.componentId).\(schedule.id)"
     }
+
+    /// Whether any version in the task chain has recorded outcomes that must survive revision adoption.
+    private func taskHasRecordedOutcomes(_ task: Task) -> Bool {
+        var current: Task? = task.firstVersion
+        while let version = current {
+            if !version.outcomes.isEmpty {
+                return true
+            }
+            current = version.nextVersion
+        }
+        return false
+    }
     
     // MARK: Study Enrollment
     
@@ -607,7 +637,8 @@ extension StudyManager {
     ///
     /// Once the device is enrolled into a study at revision `X`, subsequent ``enroll(in:enrollmentDate:)`` calls for the same study, with revision `Y`, will:
     /// - if `X = Y`: have no effect;
-    /// - if `X < Y`: update the study enrollment, as if ``informAboutStudies(_:)`` was called with the new study revision;
+    /// - if `X < Y`: leave the enrollment on revision `X` unchanged. Discover the newer revision with
+    ///   ``informAboutStudies(_:)`` and commit it with ``adoptStudyRevision(_:)`` (or ``informAboutStudiesAndAdopt(_:)``);
     /// - if `X > Y`: throw an error.
     ///
     /// - parameter studyBundle: The `StudyBundle` to enroll into.
@@ -630,10 +661,14 @@ extension StudyManager {
                     logger.notice("Ignoring enrollment request bc we're already enrolled, at this revision.")
                     return
                 } else if enrollment.studyRevision < study.studyRevision {
-                    // if we have only one enrollment, and it is for an older version of the study,
-                    // we treat the enroll call as a study definition update
-                    logger.notice("Already enrolled in older version of the study; fwd'ing to -informAboutStudies.")
-                    try await informAboutStudies(CollectionOfOne(studyBundle))
+                    // A newer revision is available, but enroll must not auto-adopt: discovery and
+                    // adoption stay under app control so consent can run first when needed.
+                    logger.notice(
+                        """
+                        Already enrolled in older version of the study; leaving enrollment unchanged. \
+                        Discover and adopt the newer revision explicitly.
+                        """
+                    )
                     return
                 } else {
                     // enrollment.studyRevision > study.studyRevision
@@ -851,20 +886,103 @@ extension StudyManager {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension StudyManager {
-    /// Informs the Study Manager about current study definitions.
+    /// Discovers newer study revisions without adopting them.
     ///
-    /// Ths study manager will use these definitions to determine whether it needs to update any of the study participation contexts ic currently manages.
-    public func informAboutStudies(_ studyBundles: some Collection<StudyBundle>) async throws {
+    /// Passing a newer `StudyBundle` does **not** change the enrollment, reschedule tasks, or
+    /// reconfigure HealthKit collection. The enrollment keeps running the currently adopted revision
+    /// until the app calls ``adoptStudyRevision(_:)`` (or ``informAboutStudiesAndAdopt(_:)``).
+    ///
+    /// - Parameter studyBundles: Study packages currently known to the app.
+    /// - Returns: Offers for enrollments that could adopt a strictly newer revision.
+    @discardableResult
+    public func informAboutStudies(_ studyBundles: some Collection<StudyBundle>) throws -> [StudyRevisionOffer] {
+        var offers: [StudyRevisionOffer] = []
         for studyBundle in studyBundles {
             let studyId = studyBundle.studyDefinition.id
             let studyRevision = studyBundle.studyDefinition.studyRevision
-            for enrollment in try modelContext.fetch(FetchDescriptor(predicate: #Predicate<StudyEnrollment> {
+            let enrollments = try modelContext.fetch(FetchDescriptor(predicate: #Predicate<StudyEnrollment> {
                 $0.studyId == studyId && $0.studyRevision < studyRevision
-            })) {
-                try enrollment.updateStudyBundle(studyBundle)
-                try registerStudyTasksWithScheduler(for: CollectionOfOne(enrollment))
-                try await setupStudyBackgroundComponents(for: CollectionOfOne(enrollment))
+            }))
+            for enrollment in enrollments {
+                offers.append(
+                    StudyRevisionOffer(
+                        enrollmentId: enrollment.id,
+                        studyId: studyId,
+                        currentRevision: enrollment.studyRevision,
+                        offeredRevision: studyRevision,
+                        studyBundle: studyBundle
+                    )
+                )
             }
+        }
+        return offers
+    }
+
+
+    /// Reports whether an offer can be adopted and whether consent is recommended first.
+    ///
+    /// GroveStudy never presents consent UI. When this returns ``StudyRevisionAdoptionEligibility/consentRecommended``,
+    /// the app should obtain consent before calling ``adoptStudyRevision(_:)``.
+    public func adoptionEligibility(for offer: StudyRevisionOffer) -> StudyRevisionAdoptionEligibility {
+        guard let enrollment = enrollment(withId: offer.enrollmentId),
+              enrollment.studyId == offer.studyId,
+              enrollment.studyRevision == offer.currentRevision,
+              offer.offeredRevision > offer.currentRevision,
+              offer.studyBundle.studyDefinition.id == offer.studyId,
+              offer.studyBundle.studyDefinition.studyRevision == offer.offeredRevision else {
+            // Stale or mismatched offers are still "ready" only after validation in adopt;
+            // eligibility compares consent material when the enrollment is still current.
+            return .readyToAdopt
+        }
+
+        let currentConsent = enrollment.studyBundle?.studyDefinition.metadata.consentFileRef
+        let offeredConsent = offer.studyBundle.studyDefinition.metadata.consentFileRef
+        if offeredConsent != nil, offeredConsent != currentConsent {
+            return .consentRecommended
+        }
+        return .readyToAdopt
+    }
+
+
+    /// Commits a previously discovered study revision.
+    ///
+    /// Adoption replaces the enrollment's on-disk study package, re-registers scheduler tasks, and
+    /// refreshes background HealthKit collection. Completed outcomes from the previously adopted
+    /// revision are retained, including completions for components removed by the new revision.
+    @MainActor
+    public func adoptStudyRevision(_ offer: StudyRevisionOffer) async throws {
+        guard let enrollment = enrollment(withId: offer.enrollmentId) else {
+            throw StudyRevisionAdoptionError.enrollmentNotFound
+        }
+        guard enrollment.studyId == offer.studyId,
+              offer.studyBundle.studyDefinition.id == offer.studyId else {
+            throw StudyRevisionAdoptionError.studyMismatch
+        }
+        guard enrollment.studyRevision == offer.currentRevision else {
+            throw StudyRevisionAdoptionError.staleOffer
+        }
+        guard offer.offeredRevision > enrollment.studyRevision,
+              offer.studyBundle.studyDefinition.studyRevision == offer.offeredRevision else {
+            throw StudyRevisionAdoptionError.notANewerRevision
+        }
+
+        try enrollment.updateStudyBundle(offer.studyBundle)
+        try registerStudyTasksWithScheduler(for: CollectionOfOne(enrollment))
+        try await setupStudyBackgroundComponents(for: CollectionOfOne(enrollment))
+    }
+
+
+    /// Discovers newer revisions and adopts each offer in one call.
+    ///
+    /// Use this when the app does not need a consent step between discovery and adoption.
+    /// Offers that report ``StudyRevisionAdoptionEligibility/consentRecommended`` are still adopted;
+    /// apps that must gate on consent should call ``informAboutStudies(_:)``, ``adoptionEligibility(for:)``,
+    /// and ``adoptStudyRevision(_:)`` separately.
+    @MainActor
+    public func informAboutStudiesAndAdopt(_ studyBundles: some Collection<StudyBundle>) async throws {
+        let offers = try informAboutStudies(studyBundles)
+        for offer in offers {
+            try await adoptStudyRevision(offer)
         }
     }
 }
