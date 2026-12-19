@@ -80,7 +80,7 @@ public struct SensorKitPreparedStructuredFile: Sendable {
         sourceRecordID: SensorKitSourceRecordID, title: String, sidecarPath: String, admission: RecordingPayloadAdmission
     ) throws -> SensorKitRecord {
         let native = try SensorKitNativeRecording(
-            title: title, format: .nativeRecording, payload: .file(path: sidecarPath, contents: file), admission: admission
+            title: title, format: .nativeRecordingJSON, payload: .file(path: sidecarPath, contents: file), admission: admission
         ) { _ in }
         return try makeRecord(sourceRecordID, native)
     }

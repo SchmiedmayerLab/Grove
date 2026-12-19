@@ -57,7 +57,7 @@ struct SensorKitECGRetryEvidenceTests {
         var evidence = Data()
         try file.readRetryEvidenceChunks { evidence.append($0) }
         #expect(evidence == data.retryEvidence)
-        try RegisteredRecordingFormat.nativeRecording.validatePayload(file.file, maximumByteCount: file.file.byteCount)
+        try RegisteredRecordingFormat.nativeRecordingJSON.validatePayload(file.file, maximumByteCount: file.file.byteCount)
         #expect(throws: RecordingFile.FileError.byteLimitExceeded) {
             try SensorKitPreparedStructuredFile(electrocardiogram: sample, maximumByteCount: file.file.byteCount - 1)
         }
