@@ -1,0 +1,216 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+#if canImport(CryptoKit)
+import CryptoKit
+#else
+import Crypto
+#endif
+import Foundation
+import ModelsR4
+import Testing
+
+@testable import GroveFHIRContract
+
+struct ConversionProvenanceValidationTests {
+    private typealias Fixtures = ExchangeRecordFixtures
+
+    /// Isolate the profile checks using the graph's already resolved target entries.
+    private func validate(_ change: (inout [String: Any]) -> Void = { _ in }) throws -> ProfileValidationResult {
+        let record = try Fixtures.record()
+        let graph = try ExchangeGraph(validating: record.json, kind: .active)
+        let entries = try #require(graph.bundle.entry)
+        var raw = try #require(Fixtures.resources(of: record).first { $0["resourceType"] as? String == "Provenance" })
+        change(&raw)
+        let bytes = try JSONSerialization.data(withJSONObject: raw)
+        let provenance = try JSONDecoder().decode(Provenance.self, from: bytes)
+        return ConversionProvenanceValidation.validate(
+            provenance,
+            written: try LosslessJSONValue(parsing: bytes),
+            references: ExchangeGraph.ReferenceResolutionContext(entries: entries)
+        )
+    }
+
+    @Test
+    func ordinaryMobileConversionUsesExactRolesAndGraphTargets() throws {
+        let result = try validate()
+        #expect(result.outcome == .valid, "\(result.diagnostics)")
+        #expect(!WearableProfileValidator.admissionQualified)
+    }
+
+    @Test(arguments: ["source", "quotation", "derivation"])
+    func exactSourceEntityRole(role: String) throws {
+        let result = try validate { root in
+            var entities = root["entity"] as? [[String: Any]] ?? []
+            entities[0]["role"] = role
+            root["entity"] = entities
+        }
+        #expect(result.outcome == (role == "source" ? .valid : .invalid))
+        if role != "source" {
+            #expect(result.diagnostics.contains { $0.code == "profile.source-entity-role" })
+        }
+    }
+
+    @Test
+    func recordVersionAndActivityRequireExactShapes() throws {
+        let nested = try validate { root in
+            var extensions = root["extension"] as? [[String: Any]] ?? []
+            extensions[0]["extension"] = [["url": "nested", "valueString": "extra"]]
+            root["extension"] = extensions
+        }
+        #expect(nested.outcome == .invalid)
+        #expect(nested.diagnostics.contains { $0.code == "profile.record-version-nesting" })
+
+        let wrongActivity = try validate {
+            $0["activity"] = ["coding": [["system": GeneratedProvenanceValidation.activity.system, "code": "Transform"]]]
+        }
+        #expect(wrongActivity.outcome == .invalid)
+        #expect(wrongActivity.diagnostics.contains { $0.code == "profile.provenance-pattern" })
+    }
+
+    @Test
+    func alternateDisplaysAndExtensionsDefer() throws {
+        let result = try validate {
+            $0["activity"] = [
+                "coding": [
+                    ["system": GeneratedProvenanceValidation.activity.system, "code": "transform", "display": "Different display"]
+                ]
+            ]
+            $0["policy"] = ["https://example.org/policy"]
+        }
+        #expect(result.outcome == .indeterminate)
+        #expect(result.diagnostics.contains { $0.code == "profile.terminology-display" })
+        #expect(result.diagnostics.contains { $0.location == "Provenance.policy" })
+    }
+
+    @Test(arguments: [false, true])
+    func ordinaryAdapterConversionMatchesItsActualObservation(withings: Bool) throws {
+        let fixture = try Fixtures.assembler()
+        let scope = fixture.envelope.scope
+        let appleIdentifier: @Sendable (ApplicationDevice) -> Identifier? = { application in
+            application.appleBundleIdentifier
+        }
+        let adapter = ExchangeAdapterContract(
+            adapterID: withings ? "withings" : "healthkit",
+            provenanceProfile: withings ? Profile.providersConversionProvenance : Profile.healthkitConversionProvenance,
+            applicationDeviceProfile: withings ? Profile.groveApplicationDevice : Profile.healthkitApplicationDevice,
+            applicationIdentifier: withings ? nil : appleIdentifier
+        )
+        let assembler = ExchangeGraphAssembler(envelope: ExchangeEnvelope(
+            scope: ExchangeEnvelope.Scope(
+                adapter: adapter,
+                identityScope: scope.identityScope,
+                subject: scope.subject,
+                repositoryScope: scope.repositoryScope
+            ),
+            facts: fixture.envelope.facts
+        ))
+        let json = withings ? WearableProfileValidatorTests.withings : WearableProfileValidatorTests.healthKit
+        var observation = try JSONDecoder().decode(Observation.self, from: Data(json.utf8))
+        observation.identifier = nil
+        observation.subject = nil
+        observation.id = nil
+        let draft = ExchangeRecordDraft(
+            instant: Fixtures.instant,
+            sourceRecord: try assembler.envelope.scope.sourceRecord(sourceType: "heart-rate", nativeRecordID: "record-1"),
+            outputs: [ExchangeOutputDraft(role: "primary", resource: .observation(observation))]
+        )
+        let record = try assembler.assemble(draft).record
+        let graph = try ExchangeGraph(validating: record.json, kind: .active)
+        let result = WearableProfileValidator.validate(graph: graph)
+        #expect(graph.json == record.json)
+        #expect(result.outcome == .indeterminate)
+        #expect(result.diagnostics.contains { $0.code == "profile.device-parent-coverage" && $0.location.hasSuffix(".parent") })
+        let remaining = result.diagnostics.filter {
+            !["profile.device-coding-display", "profile.device-parent-coverage"].contains($0.code)
+        }
+        #expect(remaining.map(\.code) == ["profile.graph-coverage"], "\(result.diagnostics)")
+    }
+
+    @Test
+    func targetProfileClaimIsCheckedOnResolvedResource() throws {
+        let result = try validate {
+            $0["meta"] = ["profile": ["https://grovealliance.org/fhir/providers/StructureDefinition/providers-conversion-provenance"]]
+        }
+        #expect(result.outcome == .indeterminate)
+        #expect(result.diagnostics.contains { $0.code == "profile.provenance-target-coverage" })
+    }
+
+    @Test(arguments: [
+        ("2026-01-01T08:00:00.0002Z", "2026-01-01T08:00:00.0001Z", false),
+        ("2026-01-01T08:00:00.0001Z", "2026-01-01T09:00:00.0002+01:00", true),
+        ("2026-01-01T08:00:00.100Z", "2026-01-01T09:00:00.1+01:00", true),
+        ("2026-01-01T08:00:00.00000000000000000000000000000000002Z",
+         "2026-01-01T08:00:00.00000000000000000000000000000000001Z", false)
+    ])
+    func comparesExactFractionalDigits(start: String, end: String, ordered: Bool) throws {
+        let start = try #require(ExactProvenanceTime(start))
+        let end = try #require(ExactProvenanceTime(end))
+        #expect((start <= end) == ordered)
+    }
+
+    @Test
+    func occurredPeriodIsCheckedThroughGraphEntryPoint() throws {
+        let record = try Fixtures.record()
+        let bytes = try Fixtures.json(of: record, changing: "Provenance") { root in
+            root.removeValue(forKey: "occurredDateTime")
+            root["occurredPeriod"] = ["start": "2026-01-01T08:00:00.0002Z", "end": "2026-01-01T08:00:00.0001Z"]
+        }
+        let result = WearableProfileValidator.validate(graphJSON: bytes, kind: .active)
+        #expect(result.outcome == .invalid)
+        #expect(result.diagnostics.contains {
+            $0.code == "per-1" && $0.location.hasSuffix(".resource.occurredPeriod")
+        })
+    }
+
+    @Test(.enabled(
+        if: ProcessInfo.processInfo.environment["GROVE_PROVENANCE_PRODUCER_BUNDLE"] != nil
+            || ProcessInfo.processInfo.environment["GROVE_PROVENANCE_PRODUCER_REQUIRED"] == "1",
+        "Requires the exact retained Withings producer Bundle"
+    ))
+    func retainedWithingsProducerWhenProvided() throws {
+        let path = try #require(ProcessInfo.processInfo.environment["GROVE_PROVENANCE_PRODUCER_BUNDLE"])
+        let bytes = try Data(contentsOf: URL(fileURLWithPath: path))
+        let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        try #require(digest == "a85c4ecae1a32297c276be02563c9e5cefdfa2a338b13e00c03a9ad59a39a529")
+        let graph = try ExchangeGraph(validating: bytes, kind: .active)
+        let entries = try #require(graph.bundle.entry)
+        let observations = entries.compactMap { entry -> Observation? in
+            if case .observation(let observation)? = entry.resource {
+                return observation
+            }
+            return nil
+        }
+        try #require(observations.count == 1)
+        #expect(observations[0].meta?.profile == [Profile.groveMobileHeartRate, Profile.withingsObservation])
+        let provenances = entries.compactMap { entry -> Provenance? in
+            if case .provenance(let provenance)? = entry.resource {
+                return provenance
+            }
+            return nil
+        }
+        try #require(provenances.count == 1)
+        let provenance = provenances[0]
+        #expect(provenance.meta?.profile == [Profile.providersConversionProvenance])
+        let source = try #require(provenance.entity?.first?.what.identifier)
+        #expect(source.system?.value?.url.absoluteString == "https://study.example.org/identity/NamingSystem/grove-provider-record-v0/provider-test/1")
+        #expect(source.value?.value?.string == "v0:provider-test:1:FZrQ8dnrLZ9PyYG2JDMw4h87O6yCJRTQ3Gm5MzJYHso")
+        let observationSources = try #require(observations[0].identifier)
+        let matches = observationSources.compactMap { try? RoledIdentifier($0) }.filter { $0.role == .sourceRecord }
+        let sourceIdentity = try RoledIdentifier(source)
+        #expect(matches == [sourceIdentity])
+        let result = WearableProfileValidator.validate(graph: graph)
+        #expect(graph.json == bytes)
+        #expect(result.outcome == .indeterminate)
+        #expect(result.diagnostics.contains { $0.code == "profile.device-parent-coverage" && $0.location.hasSuffix(".parent") })
+        let remaining = result.diagnostics.filter {
+            !["profile.device-coding-display", "profile.device-parent-coverage"].contains($0.code)
+        }
+        #expect(remaining.map(\.code) == ["profile.graph-coverage"], "\(result.diagnostics)")
+    }
+}
