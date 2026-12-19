@@ -32,6 +32,40 @@ struct ZstdStreamCompressorTests {
         return output
     }
 
+    @Test("A window limit keeps a highly compressed frame within the reader's window")
+    func windowLimitKeepsTheFrameReadable() throws {
+        let window = 8 * 1024 * 1024
+        let input = Data(repeating: 0x71, count: window + 1024 * 1024)
+        func compress(maximumWindowByteCount: Int?) throws -> Data {
+            var compressor = try Zstd.StreamCompressor(
+                sourceByteCount: input.count,
+                maximumCompressedByteCount: input.count,
+                options: .init(level: .maxRegular),
+                maximumWindowByteCount: maximumWindowByteCount
+            )
+            var output = Data()
+            try compressor.write(input) { output.append($0) }
+            try compressor.finish { output.append($0) }
+            return output
+        }
+        func decompress(_ frame: Data) throws {
+            var decompressor = try Zstd.StreamDecompressor(
+                compressedByteCount: frame.count, decompressedByteCount: input.count, maximumWindowByteCount: window
+            )
+            var output = Data(capacity: input.count)
+            try decompressor.write(frame) { output.append($0) }
+            try decompressor.finish()
+            #expect(output == input)
+        }
+        #expect(throws: Zstd.StreamError.self) { try decompress(compress(maximumWindowByteCount: nil)) }
+        try decompress(compress(maximumWindowByteCount: window))
+        for limit in [0, 1, Int.max] {
+            #expect(throws: Zstd.StreamError.invalidWindowLimit) {
+                _ = try Zstd.StreamCompressor(sourceByteCount: 1, maximumCompressedByteCount: 1, maximumWindowByteCount: limit)
+            }
+        }
+    }
+
     @Test
     func emptyAndBytewiseInputRoundTrip() throws {
         for input in [Data(), Data("timestamp,value,device\n1,72,Watch\n".utf8)] {

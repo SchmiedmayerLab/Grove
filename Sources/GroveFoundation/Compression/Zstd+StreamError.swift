@@ -41,6 +41,19 @@ extension Zstd {
     /// The largest chunk a stream delivers to its consumer.
     static let streamChunkByteCount = 64 * 1024
 
+    /// The logarithm of the largest power of two within `byteCount`, refused outside the range Zstandard supports.
+    static func windowLog(within byteCount: Int, bounds: ZSTD_bounds) throws(StreamError) -> Int32 {
+        try checkStream(bounds.error)
+        guard byteCount > 0 else {
+            throw .invalidWindowLimit
+        }
+        let windowLog = Int32(Int.bitWidth - byteCount.leadingZeroBitCount - 1)
+        guard (bounds.lowerBound...bounds.upperBound).contains(windowLog) else {
+            throw .invalidWindowLimit
+        }
+        return windowLog
+    }
+
     static func checkStream(_ result: Int) throws(StreamError) {
         guard ZSTD_isError(result) != 0 else {
             return

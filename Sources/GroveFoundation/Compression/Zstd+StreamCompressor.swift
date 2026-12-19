@@ -35,19 +35,29 @@ extension Zstd {
         ///   - maximumCompressedByteCount: The most compressed bytes the frame may take. A larger frame fails with
         ///     ``StreamError/outputLimitExceeded`` before the exceeding chunk reaches the consumer.
         ///   - options: The compression options.
+        ///   - maximumWindowByteCount: The largest history window a decoder may need for the frame. The compressor uses the
+        ///     largest power of two within it, also where the level alone would use a smaller window. `nil` leaves the
+        ///     window to the level; from level 20 on, that can exceed the 8 MiB a ``StreamDecompressor`` is often given.
         public init(
             sourceByteCount: Int,
             maximumCompressedByteCount: Int,
-            options: CompressionOptions = .init()
+            options: CompressionOptions = .init(),
+            maximumWindowByteCount: Int? = nil
         ) throws(StreamError) {
             guard sourceByteCount >= 0, maximumCompressedByteCount >= 0 else {
                 throw .invalidByteCount
+            }
+            let windowLog = try maximumWindowByteCount.map { byteCount throws(StreamError) in
+                try Zstd.windowLog(within: byteCount, bounds: ZSTD_cParam_getBounds(ZSTD_c_windowLog))
             }
             guard let context = ZSTD_createCCtx() else {
                 throw .notEnoughMemory
             }
             do {
                 try Zstd.checkStream(ZSTD_CCtx_setParameter(context, ZSTD_c_compressionLevel, options.level.rawValue))
+                if let windowLog {
+                    try Zstd.checkStream(ZSTD_CCtx_setParameter(context, ZSTD_c_windowLog, windowLog))
+                }
                 try Zstd.checkStream(ZSTD_CCtx_setPledgedSrcSize(context, UInt64(sourceByteCount)))
             } catch {
                 ZSTD_freeCCtx(context)
