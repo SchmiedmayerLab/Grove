@@ -248,6 +248,37 @@ class ProfileGenerationTests(unittest.TestCase):
         inherited_inventory = {key: value for key, value in report.items() if key != "requiredBindingCoverage"}
         prior_inherited = deepcopy(inherited_inventory["inheritedInvariantCoverage"])
         fields = prior_inherited["fields"]
+        component_fields = {i for i, field in enumerate(fields) if "componentOccurrence" in field}
+        self.assertEqual(component_fields, set(range(len(fields) - len(component_fields), len(fields))))
+        component_count = 0
+        root_count = 0
+        aggregate_count = 0
+        for profile in prior_inherited["profiles"]:
+            removed = [index for index in profile["fieldIndexes"] if index in component_fields]
+            ids = [check["ruleID"] for index in removed for check in fields[index]["checks"]]
+            self.assertFalse(set(ids) & set(profile["unmappedRuleIDs"]))
+            profile["fieldIndexes"] = [index for index in profile["fieldIndexes"] if index not in component_fields]
+            profile["unmappedRuleIDs"] = sorted(profile["unmappedRuleIDs"] + ids)
+            component_count += len(ids)
+            for index in removed:
+                field = fields[index]
+                if "pattern" not in field["componentOccurrence"]:
+                    aggregate_count += len(field["checks"])
+                    if not field["parents"]:
+                        root_count += len(field["checks"])
+        self.assertEqual(component_count, prior_inherited.pop("componentApplications"))
+        self.assertEqual((component_count, aggregate_count, root_count), (2625, 910, 130))
+        prior_inherited["fields"] = fields[:-len(component_fields)]
+        prior_inherited["members"] = prior_inherited["members"][:499]
+        prior_inherited["shapes"] = prior_inherited["shapes"][:57]
+        prior_inherited["excludedRuleCounts"]["ambiguousTarget"] += root_count
+        prior_inherited["excludedRuleCounts"]["ambiguousOrProhibitedAncestor"] += aggregate_count - root_count
+        prior_inherited["excludedRuleCounts"]["sliceRootOrDepth"] += component_count - aggregate_count
+        prior_inherited["scope"] = "Exact inherited ele-1 and ext-1 at proved unsliced paths, selected URL-discriminated Extension and type-pattern Identifier paths, and closed effective choice slices; other slices and references remain unresolved."
+        inherited_inventory["inheritedInvariantCoverage"] = prior_inherited
+        self.assertEqual(generator.digest((generator.canonical_json(inherited_inventory) + "\n").encode()),
+                         "009fec5a950fb45ee3e1090ba539b0d4854e31e347401130acb2aad1d5367986")
+        fields = prior_inherited["fields"]
         effective_fields = {i for i, field in enumerate(fields) if "effectiveChoice" in field}
         self.assertEqual(effective_fields, set(range(len(fields) - len(effective_fields), len(fields))))
         effective_count = 0
@@ -699,6 +730,10 @@ class PinnedScalarTests(unittest.TestCase):
                         aggregate = "Observation.effective[x]"
                         self.assertTrue(path == aggregate or path.startswith(aggregate + "."))
                         expected_element = field["effectiveChoice"]["element"] + path[len(aggregate):]
+                    if "componentOccurrence" in field:
+                        aggregate = "Observation.component"
+                        self.assertTrue(path == aggregate or path.startswith(aggregate + "."))
+                        expected_element = field["componentOccurrence"]["element"] + path[len(aggregate):]
                     self.assertEqual(rule["element"], expected_element)
                     self.assertEqual(rule["path"], path)
                     self.assertEqual(rule["value"]["expression"], expression)
@@ -723,6 +758,64 @@ class PinnedScalarTests(unittest.TestCase):
         [choice] = [field for i, field in fields_by_id.items() if self.report["rules"][i]["element"] == "Observation.value[x]"]
         self.assertEqual([arm["name"] for arm in members[choice["target"]]["arms"]], ["valueQuantity"])
         self.assertIn("valueString", members[choice["target"]]["knownNames"])
+
+    def test_component_occurrences_require_distinct_literal_code_patterns(self):
+        from generate_grove_fhir_inherited_invariants import component_slice_selectors
+        row = next(row for row in self.report["snapshots"] if row["identity"][1].endswith("/healthkit-audiogram-panel"))
+        elements = generator.rows(self.index.resources[(*row["identity"], "StructureDefinition")])
+        proof = component_slice_selectors(self.index, row["identity"][0], elements)
+        self.assertIsNotNone(proof)
+        self.assertEqual(len(proof[2]), 23)
+        self.assertEqual(proof[2]["Observation.component:left-250"], {"system": "http://loinc.org", "code": "91375-6"})
+        self.assertEqual(proof[2]["Observation.component:right-250"], {"system": "http://loinc.org", "code": "91374-9"})
+        for mutation in ("wrongDiscriminator", "duplicatePattern", "multipleCoding", "metadataPattern", "reslice", "wrongWire", "foreignBase"):
+            changed = deepcopy(elements)
+            root = changed["Observation.component"]
+            code = changed["Observation.component:left-250.code"]
+            if mutation == "wrongDiscriminator":
+                root["slicing"]["discriminator"] = [{"type": "value", "path": "code"}]
+            elif mutation == "duplicatePattern":
+                code["patternCodeableConcept"] = deepcopy(changed["Observation.component:right-250.code"]["patternCodeableConcept"])
+            elif mutation == "multipleCoding":
+                code["patternCodeableConcept"]["coding"].append({"system": "http://loinc.org", "code": "other"})
+            elif mutation == "metadataPattern":
+                code["patternCodeableConcept"]["coding"][0]["display"] = "Other"
+            elif mutation == "reslice":
+                changed["Observation.component:left-250"]["sliceName"] = "left-250/other"
+            elif mutation == "wrongWire":
+                code["max"] = "*"
+            else:
+                code["base"]["path"] = "Other.code"
+            with self.subTest(mutation=mutation):
+                self.assertIsNone(component_slice_selectors(self.index, row["identity"][0], changed))
+        count = 0
+        rule_ids = set()
+        reused = 0
+        reused_profiles = set()
+        reused_fields = set()
+        bindings = self.report["requiredBindingCoverage"]
+        by_profile = {tuple(p["identity"]): p for p in bindings["profiles"]}
+        for profile in self.inherited["profiles"]:
+            for i in profile["fieldIndexes"]:
+                field = self.inherited["fields"][i]
+                if "componentOccurrence" not in field:
+                    continue
+                count += len(field["checks"])
+                rule_ids.update(check["ruleID"] for check in field["checks"])
+                pattern = field["componentOccurrence"].get("pattern", {})
+                if "bindingField" in pattern:
+                    identity = tuple(profile["identity"])
+                    self.assertIn(pattern["bindingField"], by_profile[identity]["fieldIndexes"])
+                    binding = bindings["fields"][pattern["bindingField"]]
+                    self.assertEqual(pattern["bindingField"], 63)
+                    self.assertEqual(set(pattern), {"bindingField", "shape"})
+                    self.assertEqual(binding["componentSlice"]["name"], "heartRateMotionContext")
+                    self.assertEqual(binding["ruleID"], 2731)
+                    reused += len(field["checks"])
+                    reused_profiles.add(identity)
+                    reused_fields.add(i)
+        self.assertEqual((count, len(rule_ids)), (2625, 978))
+        self.assertEqual((reused, len(reused_profiles), len(reused_fields)), (696, 116, 5))
 
     def test_effective_choice_proves_closed_datatype_partition_and_narrows_optional_siblings(self):
         from generate_grove_fhir_inherited_invariants import effective_choice_slices

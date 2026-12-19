@@ -7,6 +7,73 @@
 //
 
 extension InheritedInvariantEvaluator {
+    enum ComponentPattern: Sendable {
+        case literal(system: String, code: String, shape: Int)
+        case binding(field: Int, shape: Int)
+
+        var shape: Int {
+            switch self {
+            case let .literal(_, _, shape), let .binding(_, shape): shape
+            }
+        }
+
+        var code: String? {
+            switch self {
+            case .literal(_, let code, _): code
+            case .binding(let field, _): GeneratedProfileValidation.requiredBindingFields[field].componentSlice?.code
+            }
+        }
+
+        func selection(_ component: [String: LosslessJSONValue]) -> RequiredBindingEvaluator.Membership {
+            switch self {
+            case let .literal(system, code, _):
+                RequiredBindingEvaluator.ComponentSlice.selection(component, system: system, code: code)
+            case .binding(let field, _):
+                GeneratedProfileValidation.requiredBindingFields[field].componentSlice?.selection(component) ?? .unresolved
+            }
+        }
+    }
+
+    static func selectFirstMember(_ occurrences: [Occurrence], field: Field) -> ReadResult {
+        if let bindingIndex = field.identifierSliceBindingField {
+            guard let selector = GeneratedProfileValidation.requiredBindingFields[bindingIndex].identifierSlice else {
+                return .unresolved
+            }
+            return selectIdentifierSlice(occurrences, selector: selector)
+        }
+        if let pattern = field.componentPattern {
+            return selectComponentSlice(occurrences, pattern: pattern)
+        }
+        if let choiceType = field.choiceType {
+            guard occurrences.allSatisfy({ $0.typeCode != nil }) else {
+                return .unresolved
+            }
+            return .known(occurrences.filter { $0.typeCode == choiceType })
+        }
+        return .known(occurrences)
+    }
+
+    static func selectComponentSlice(_ occurrences: [Occurrence], pattern: ComponentPattern) -> ReadResult {
+        let names = GeneratedProfileValidation.inheritedInvariantShapes[pattern.shape].knownNames
+        var selected: [Occurrence] = []
+        for occurrence in occurrences {
+            let members = occurrence.members
+            guard occurrence.representation == .object, members.count <= 512,
+                  members.keys.allSatisfy(names.contains), members["_modifierExtension"] == nil else {
+                return .unresolved
+            }
+            switch pattern.selection(members) {
+            case .member:
+                selected.append(occurrence)
+            case .nonmember:
+                continue
+            case .unresolved:
+                return .unresolved
+            }
+        }
+        return .known(selected)
+    }
+
     static func selectIdentifierSlice(
         _ occurrences: [Occurrence], selector: RequiredBindingEvaluator.IdentifierSlice
     ) -> ReadResult {

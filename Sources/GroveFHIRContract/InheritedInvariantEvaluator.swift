@@ -134,6 +134,7 @@ enum InheritedInvariantEvaluator {
         let sliceURL: String?
         let identifierSliceBindingField: Int?
         let choiceType: String?
+        let componentPattern: ComponentPattern?
         let checks: [Rule]
 
         init(
@@ -142,6 +143,7 @@ enum InheritedInvariantEvaluator {
             sliceURL: String? = nil,
             identifierSliceBindingField: Int? = nil,
             choiceType: String? = nil,
+            componentPattern: ComponentPattern? = nil,
             checks: [Rule]
         ) {
             self.parents = parents
@@ -149,6 +151,7 @@ enum InheritedInvariantEvaluator {
             self.sliceURL = sliceURL
             self.identifierSliceBindingField = identifierSliceBindingField
             self.choiceType = choiceType
+            self.componentPattern = componentPattern
             self.checks = checks
         }
     }
@@ -246,17 +249,11 @@ enum InheritedInvariantEvaluator {
                     return .unresolved
                 }
                 let selected: [Occurrence]
-                if position == 0, let bindingIndex = field.identifierSliceBindingField {
-                    guard let selector = GeneratedProfileValidation.requiredBindingFields[bindingIndex].identifierSlice,
-                          case .known(let matching) = selectIdentifierSlice(occurrences, selector: selector) else {
+                if position == 0 {
+                    guard case .known(let matching) = selectFirstMember(occurrences, field: field) else {
                         return .unresolved
                     }
                     selected = matching
-                } else if position == 0, let choiceType = field.choiceType {
-                    guard occurrences.allSatisfy({ $0.typeCode != nil }) else {
-                        return .unresolved
-                    }
-                    selected = occurrences.filter { $0.typeCode == choiceType }
                 } else {
                     selected = occurrences
                 }
