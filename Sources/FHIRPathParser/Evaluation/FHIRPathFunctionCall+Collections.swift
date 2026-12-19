@@ -6,7 +6,6 @@
 // SPDX-License-Identifier: MIT
 //
 
-import Antlr4
 import Foundation
 
 
@@ -176,7 +175,9 @@ extension FHIRPathFunctionCall {
             }
         case "ofType":
             try requireParams(1...1)
-            let typeName = params[0].getText()
+            guard case .typeArgument(let typeName) = params[0] else {
+                throw FHIRPathEvaluationError.malformedExpression("ofType() requires a type argument")
+            }
             return try input.filter { try FHIRPathEvaluator.matchesType($0, name: typeName) }
         default:
             return try evaluateSubsetting()
