@@ -15,7 +15,7 @@ enum GeneratedProvenanceValidation {
         let code: String
         let display: String
     }
-    static let guideRevision = "9979c5e1d9f2a67a05c8dcc78cf33e133f89171e"
+    static let guideRevision = "f6dd37f9a191a2579798bbaff6404097947562d4"
     static let recordVersionURL = "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-record-version"
     static let entityRole = "source"
     static let entityRoleCodes = ["derivation", "quotation", "removal", "revision", "source"]

@@ -135,16 +135,25 @@ class ProfileGenerationTests(unittest.TestCase):
         root = Path(__file__).parents[2]
         script = root / "Scripts/validate-fhir-conformance.sh"
         env = {key: value for key, value in os.environ.items()
-               if key not in {"GROVE_PROFILE_GUIDE_EVIDENCE", "GROVE_PROFILE_VALIDATOR_ASSETS"}}
+               if key not in {"GROVE_PROFILE_GUIDE_EVIDENCE", "GROVE_PROFILE_SOURCE_EVIDENCE", "GROVE_PROFILE_VALIDATOR_ASSETS"}}
         result = subprocess.run(["bash", str(script), "profile-candidate"], env=env, cwd=root,
                                 capture_output=True, text=True)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("GROVE_PROFILE_GUIDE_EVIDENCE", result.stderr)
-        env["GROVE_PROFILE_GUIDE_EVIDENCE"] = str(root)
+        self.assertIn("GROVE_PROFILE_SOURCE_EVIDENCE", result.stderr)
+        env["GROVE_PROFILE_SOURCE_EVIDENCE"] = str(root)
         result = subprocess.run(["bash", str(script), "profile-candidate"], env=env, cwd=root,
                                 capture_output=True, text=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("GROVE_PROFILE_VALIDATOR_ASSETS", result.stderr)
+        env["GROVE_PROFILE_GUIDE_EVIDENCE"] = str(root)
+        result = subprocess.run(["bash", str(script), "profile-candidate"], env=env, cwd=root,
+                                capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("exactly one evidence input", result.stderr)
+
+    def test_source_pin_refuses_legacy_evidence(self):
+        with self.assertRaisesRegex(ValueError, "requires public source evidence"):
+            generator.load_packages(Path("/unused"), Path("/unused"))
 
     def test_inventory_distinguishes_base_imposed_conditional_and_unresolved(self):
         packages = {GUIDE: package(CORE), CORE: package()}
@@ -229,14 +238,16 @@ class ProfileGenerationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "coding pattern"):
             generator.scalar_pattern({"id": "Observation.category", "fixedCodeableConcept": {"text": "activity"}})
 
-    @unittest.skipUnless(os.getenv("GROVE_PROFILE_GUIDE_EVIDENCE") and os.getenv("GROVE_PROFILE_VALIDATOR_ASSETS"),
+    @unittest.skipUnless(os.getenv("GROVE_PROFILE_SOURCE_EVIDENCE") and os.getenv("GROVE_PROFILE_VALIDATOR_ASSETS"),
                          "exact offline package evidence is not configured")
     def test_pinned_package_generation_matches_checked_in_swift(self):
-        evidence = Path(os.environ["GROVE_PROFILE_GUIDE_EVIDENCE"])
+        evidence = Path(os.environ["GROVE_PROFILE_SOURCE_EVIDENCE"])
         assets = Path(os.environ["GROVE_PROFILE_VALIDATOR_ASSETS"])
-        swift, coverage = generator.generate(evidence, assets)
+        swift, coverage, timezone_swift, provenance_swift = generator.generate_source(evidence, assets)
         checked_in = Path(__file__).parents[2] / "Sources/GroveFHIRContract/GeneratedProfileValidation.swift"
         self.assertEqual(swift, checked_in.read_text())
+        self.assertEqual(timezone_swift, checked_in.with_name("GeneratedTimezoneRules.swift").read_text())
+        self.assertEqual(provenance_swift, checked_in.with_name("GeneratedProvenanceValidation.swift").read_text())
         report = json.loads(coverage)
         self.assertEqual(len(report["guideProfiles"]), 316)
         self.assertEqual(sum(package["inClosure"] for package in report["packages"].values()), 23)
@@ -244,7 +255,7 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertFalse(report["nativeAdmissionQualified"])
         binding_inventory = {key: value for key, value in report.items() if key != "inheritedInvariantCoverage"}
         self.assertEqual(generator.digest((generator.canonical_json(binding_inventory) + "\n").encode()),
-                         "e4c101bd4d5fd143501a34229d454335c62ab4f70f68831caebbcbc8024acde2")
+                         "db2a03e4e7c22554dbb78960e693ee95f63c78ef4530ad5474b610c172a49c88")
         inherited_inventory = {key: value for key, value in report.items() if key != "requiredBindingCoverage"}
         prior_inherited = deepcopy(inherited_inventory["inheritedInvariantCoverage"])
         fields = prior_inherited["fields"]
@@ -277,7 +288,7 @@ class ProfileGenerationTests(unittest.TestCase):
         prior_inherited["scope"] = "Exact inherited ele-1 and ext-1 at proved unsliced paths, selected URL-discriminated Extension and type-pattern Identifier paths, closed effective choice slices, and code-pattern component paths; other slices and references remain unresolved."
         inherited_inventory["inheritedInvariantCoverage"] = prior_inherited
         self.assertEqual(generator.digest((generator.canonical_json(inherited_inventory) + "\n").encode()),
-                         "c104b50199f27a8ff27cf046903530e5cb728baf835c7953ac0a9c84122cbed0")
+                         "766726574e1edf4b8f01333ace7cc82e0c5165dc3cc2482c96cf36058daf0d05")
         fields = prior_inherited["fields"]
         component_fields = {i for i, field in enumerate(fields) if "componentOccurrence" in field}
         self.assertEqual(component_fields, set(range(len(fields) - len(component_fields), len(fields))))
@@ -308,7 +319,7 @@ class ProfileGenerationTests(unittest.TestCase):
         prior_inherited["scope"] = "Exact inherited ele-1 and ext-1 at proved unsliced paths, selected URL-discriminated Extension and type-pattern Identifier paths, and closed effective choice slices; other slices and references remain unresolved."
         inherited_inventory["inheritedInvariantCoverage"] = prior_inherited
         self.assertEqual(generator.digest((generator.canonical_json(inherited_inventory) + "\n").encode()),
-                         "009fec5a950fb45ee3e1090ba539b0d4854e31e347401130acb2aad1d5367986")
+                         "2069f610b552788e9b3929aa12289aee5020cc3180b4b10e159a87d80632b4a5")
         fields = prior_inherited["fields"]
         effective_fields = {i for i, field in enumerate(fields) if "effectiveChoice" in field}
         self.assertEqual(effective_fields, set(range(len(fields) - len(effective_fields), len(fields))))
@@ -333,7 +344,7 @@ class ProfileGenerationTests(unittest.TestCase):
         prior_inherited["scope"] = "Exact inherited ele-1 and ext-1 at proved unsliced paths and selected URL-discriminated Extension or type-pattern Identifier slices; other slices and references remain unresolved."
         inherited_inventory["inheritedInvariantCoverage"] = prior_inherited
         self.assertEqual(generator.digest((generator.canonical_json(inherited_inventory) + "\n").encode()),
-                         "9fbe766d236b9e36a085045e9021315c86be364a75e29f6d407f8a6db4037b74")
+                         "7a2feb75beebd09dac63f737ef21c05a4d5f61135ba25c3e3fd8913fe73e1ae6")
         fields = prior_inherited["fields"]
         identifier_fields = {i for i, field in enumerate(fields) if "identifierSliceBindingField" in field}
         self.assertEqual(identifier_fields, set(range(len(fields) - len(identifier_fields), len(fields))))
@@ -352,7 +363,7 @@ class ProfileGenerationTests(unittest.TestCase):
         prior_inherited["scope"] = "Exact inherited ele-1 and ext-1 at proved unsliced paths and selected URL-discriminated Extension slices; other slices and references remain unresolved."
         inherited_inventory["inheritedInvariantCoverage"] = prior_inherited
         self.assertEqual(generator.digest((generator.canonical_json(inherited_inventory) + "\n").encode()),
-                         "b1e28cc0e48f58ecc68f02938a77ebcee61a3f2668c44c96ecff5369827d515f")
+                         "fc254f84434cca42398f44f1d8e6674850112598ab6ab74d8ebd2bb749d14d76")
         fields = prior_inherited["fields"]
         additions = {i for i, field in enumerate(fields) if "urlSlice" in field}
         self.assertEqual(additions, set(range(len(fields) - len(additions), len(fields))))
@@ -371,7 +382,7 @@ class ProfileGenerationTests(unittest.TestCase):
         prior_inherited["scope"] = "Exact inherited ele-1 and ext-1 at proved unsliced resource member paths; reference and slice coverage remains unresolved."
         inherited_inventory["inheritedInvariantCoverage"] = prior_inherited
         self.assertEqual(generator.digest((generator.canonical_json(inherited_inventory) + "\n").encode()),
-                         "3f275f1e7c2e71bef23244ab35277dea7bba0967b23897f176f084211b3fbaed")
+                         "2daff452896fe16aec52e23851163441aca286746ce98881edef08d2780d1af5")
         bindings = report["requiredBindingCoverage"]
         self.assertEqual(bindings["counts"]["mappedApplications"], 1941)
         self.assertEqual(bindings["counts"]["mappedRuleIDs"], 105)
@@ -405,7 +416,7 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertTrue(all(field["name"] == "valueCodeableConcept" and field["kind"] == "concept" for field in choices))
         unchanged = {key: value for key, value in binding_inventory.items() if key != "requiredBindingCoverage"}
         self.assertEqual(generator.digest((generator.canonical_json(unchanged) + "\n").encode()),
-                         "222d6b73a5958b09360127a742776f136ad1aa2740b17b6b8e77ecd1a70e4bf1")
+                         "49d23619f55d1af3cdb5f800fbb1f6768df5c047f1402ff0567f8da0c4660766")
         for table in bindings["tables"]:
             self.assertTrue(table["codes"] and table["versions"])
             self.assertEqual(len(table["codes"]), len(set(table["codes"])))
@@ -424,13 +435,13 @@ class ProfileGenerationTests(unittest.TestCase):
             self.assertCountEqual(actual, expected)
         direct_inventory = {key: value for key, value in unchanged.items() if key != "nestedStructuralRuleCoverage"}
         self.assertEqual(generator.digest((generator.canonical_json(direct_inventory) + "\n").encode()),
-                         "053b726ec850f442cfc56fff0bfd1e868543c8515523aa48652812347d26305a")
+                         "6d410ba21e8076b57e625dace224ca733d0acfe671fc6fb0414ffdd96ce67b0f")
         preceding_inventory = {key: value for key, value in direct_inventory.items() if key != "structuralRuleCoverage"}
         self.assertEqual(generator.digest((generator.canonical_json(preceding_inventory) + "\n").encode()),
-                         "e7f82a41389d01b671d00532bb9ddf4ff040fdb5807c0319d0baf09bcdfc12fe")
+                         "f145e30035c1a5f7345775bff76e2059245be6bb11376e2ffc940d2248502351")
         base_inventory = {key: value for key, value in preceding_inventory.items() if key != "heartRateRuleCoverage"}
         self.assertEqual(generator.digest((generator.canonical_json(base_inventory) + "\n").encode()),
-                         "40fdbf72d92c76abdd7071b186897ec333d8a64490036dbf2966eb6387dfee2f")
+                         "99f6634e8e460e469177002b883a75868628c403be30898c44a65b54ad4ec776")
         self.assertEqual(len(report["rules"]), 29859)
         self.assertEqual(len(report["snapshots"]), 449)
         self.assertTrue(all(rule["executionStatus"] == "unresolved" for rule in report["rules"]))
@@ -486,18 +497,18 @@ class ProfileGenerationTests(unittest.TestCase):
                              if ref["relation"] in {"base", "imposed"}))
 
 
-@unittest.skipUnless(os.getenv("GROVE_PROFILE_GUIDE_EVIDENCE") and os.getenv("GROVE_PROFILE_VALIDATOR_ASSETS"),
+@unittest.skipUnless(os.getenv("GROVE_PROFILE_SOURCE_EVIDENCE") and os.getenv("GROVE_PROFILE_VALIDATOR_ASSETS"),
                      "exact offline package evidence is not configured")
 class PinnedScalarTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        evidence = Path(os.environ["GROVE_PROFILE_GUIDE_EVIDENCE"])
+        evidence = Path(os.environ["GROVE_PROFILE_SOURCE_EVIDENCE"])
         assets = Path(os.environ["GROVE_PROFILE_VALIDATOR_ASSETS"])
-        packages, archives, cls.roots, closure, provenance = generator.load_packages(evidence, assets)
+        source, packages, archives, cls.roots, closure, _ = generator.verify_public_source(evidence, assets)
         cls.index = generator.load_resources(packages, archives, closure, assets)
-        cls.catalogs = generator.producer_catalogs(evidence, provenance)
+        cls.catalogs = generator.catalogs_from_files(source.machine)
         cls.heart = generator.heart_rate_facts(cls.index, cls.roots, cls.catalogs)
-        cls.report = generator.inventory(cls.index, cls.roots, packages, closure, cls.heart)
+        cls.report = generator.inventory(cls.index, cls.roots, packages, closure, cls.heart, generator.SOURCE_EVIDENCE_SHA)
         cls.rule_coverage = generator.heart_rate_rule_coverage(cls.index, cls.report, cls.heart)
         cls.structural = generator.structural_rule_coverage(cls.index, cls.report)
         cls.nested = generator.nested_structural_rule_coverage(cls.index, cls.report, cls.structural)
@@ -605,7 +616,8 @@ class PinnedScalarTests(unittest.TestCase):
         old_digest = next(line for line in checked_source.splitlines() if "coverageSHA256 =" in line)
         checked_source = checked_source.replace(old_digest, f'    package static let coverageSHA256 = "{coverage}"')
         self.assertEqual(generator.swift(self.heart, coverage, other, displays, panel, devices, self.rule_coverage,
-                                         self.structural, self.report["rules"], self.nested, self.inherited), checked_source)
+                                         self.structural, self.report["rules"], self.nested, self.inherited,
+                                         generator.SOURCE_EVIDENCE_SHA), checked_source)
 
     def test_structural_descriptors_use_exact_profile_members_and_wire_cardinality(self):
         rules = self.report["rules"]

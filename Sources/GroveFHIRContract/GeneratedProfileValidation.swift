@@ -11,12 +11,12 @@
 
 /// Snapshot-derived facts for first-stage wearable profile validation. They do not establish rule execution or admission qualification.
 package enum GeneratedProfileValidation {
-    package static let guideRevision = "9979c5e1d9f2a67a05c8dcc78cf33e133f89171e"
+    package static let guideRevision = "f6dd37f9a191a2579798bbaff6404097947562d4"
     package static let guideVersion = "0.10.0"
     package static let fhirVersion = "4.0.1"
-    package static let buildProvenanceSHA256 = "45eb7767ff735e02892bf786d7e529a6a1669ce8cd7e3ad0b416fd139eb2a29d"
-    package static let validatorManifestSHA256 = "79ef47010577b80262c03b0e8d96ae3d62d1eb88967ef441598dc56d33539495"
-    package static let coverageSHA256 = "2debef015f64c0f02797e9a957fd436bb1146a897f65809409aea41c9b5ebf2e"
+    package static let buildProvenanceSHA256 = "d651f44f28633a65ad4934e6ac1c62b03f2d808e1f17ca820364d7a7e3c144ca"
+    package static let sourceEvidenceSHA256 = "f541cf14158752317ef88528ed41521a9a20b52d9c450a859b91efb82718f7af"
+    package static let coverageSHA256 = "3e55f2fb62f265c0a70f7261a276737d9ed6181ac24562a2ddd82cffb2e759e8"
     package static let nativeAdmissionQualified = false
 
     package struct Cardinality: Hashable, Sendable {
@@ -134,12 +134,12 @@ package enum GeneratedProfileValidation {
             .init(identity: "hl7.fhir.r4.core#4.0.1", sha256: "ebd7731df7d36b5b7d39d5fb6c9d77b44bb7fe5742f1a2e87f164738c3289d44"),
             .init(identity: "hl7.fhir.uv.extensions.r4#5.4.0", sha256: "e93eb1ece7d14e6b3dfaa7af5ac510577957cb5fd2b61ef95cdcfbbdca81c96d"),
             .init(identity: "hl7.terminology.r4#7.5.0", sha256: "1da3004587602c3f5120061abc2309fef1f96668a477a9964354fa9af6fa6e60"),
-            .init(identity: "org.grovealliance.fhir.clinical-records#0.10.0", sha256: "4a160282b878dbe3384c9f3568feb3b1d01666538ea1d9686e5af719ef212c5e"),
-            .init(identity: "org.grovealliance.fhir.healthkit#0.10.0", sha256: "ab14dde71da18fa9ee31e341df9256190ca50f25781b7d626b6a14504929f459"),
-            .init(identity: "org.grovealliance.fhir.mobile#0.10.0", sha256: "de43dcd9b91134401e254b03b1b3a63f144e4b45e4efd5b94fe5174dbd4608bf"),
-            .init(identity: "org.grovealliance.fhir.providers#0.10.0", sha256: "04f970d2853be8905098658e227c3fe1a2340f60e8aaad3d9e5d58668f676398"),
-            .init(identity: "org.grovealliance.fhir.sensor#0.10.0", sha256: "0a8ee4b16a78c6c8c0e273926e04ca66f3ded454796923913e3a02bcebeeb2f4"),
-            .init(identity: "org.grovealliance.fhir.withings#0.10.0", sha256: "3acb7accc0c6bd71873307f174976540dc50cff7b71d7f1fd72a8fab4d5bff5c"),
+            .init(identity: "org.grovealliance.fhir.clinical-records#0.10.0", sha256: "c484dd0e35de7b9293ba1aadc44a56f733406acea2e90303a4104afce5328d2e"),
+            .init(identity: "org.grovealliance.fhir.healthkit#0.10.0", sha256: "d7093b0d06c7ebbc5a20a98d7759689c13365c8d97959ed01049c9ac2e29b999"),
+            .init(identity: "org.grovealliance.fhir.mobile#0.10.0", sha256: "f04786e161ec9f24e1736ac422991bcb12216b494e96732512811beaa807dcf5"),
+            .init(identity: "org.grovealliance.fhir.providers#0.10.0", sha256: "2661f065d725fbc56716a9e3bf8fb584a0578879270332c5bba2253376f95326"),
+            .init(identity: "org.grovealliance.fhir.sensor#0.10.0", sha256: "9691d6f5cecbfa3c089062eaefafd5ae5675d4a4111a18c8dd39ef17df96dd6b"),
+            .init(identity: "org.grovealliance.fhir.withings#0.10.0", sha256: "a98b5564480ec75d62a64aa5594452f93d45b572419a1e97a0505cd21d606e18"),
         ]
     )
 
