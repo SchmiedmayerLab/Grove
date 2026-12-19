@@ -198,11 +198,26 @@ struct ConversionProvenanceValidationTests {
                 "end": "2026-01-01T09:00:00.\(prefix)2+01:00"
             ]
         }
-        let graph = try ExchangeGraph(validating: ordered, kind: .active)
-        let result = WearableProfileValidator.validate(graph: graph)
-        #expect(result.outcome == .indeterminate)
+        // The original graph cannot be decoded by the pinned FMCore scanner at this precision.
+        let result = WearableProfileValidator.validate(graphJSON: ordered, kind: .active)
+        #expect(result.outcome == .indeterminate, "\(result.diagnostics)")
+        #expect(result.diagnostics.contains { $0.code == "profile.graph-model-decode" })
         #expect(!result.diagnostics.contains { $0.code == "per-1" || $0.code == "profile.period-precision" })
-        #expect(graph.json == ordered)
+
+        let representable = try Fixtures.json(of: record, changing: "Provenance") { root in
+            root.removeValue(forKey: "occurredDateTime")
+            root["occurredPeriod"] = [
+                "start": "2026-01-01T08:00:00.0001Z",
+                "end": "2026-01-01T09:00:00.0002+01:00"
+            ]
+        }
+        let graph = try ExchangeGraph(validating: representable, kind: .active)
+        let typedResult = WearableProfileValidator.validate(graph: graph)
+        #expect(typedResult.outcome == .indeterminate)
+        #expect(!typedResult.diagnostics.contains {
+            $0.code == "per-1" || $0.code == "profile.period-precision" || $0.code == "profile.graph-model-decode"
+        })
+        #expect(graph.json == representable)
 
         let reversed = try Fixtures.json(of: record, changing: "Provenance") { root in
             root.removeValue(forKey: "occurredDateTime")

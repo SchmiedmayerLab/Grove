@@ -121,8 +121,21 @@ struct WrittenFHIRInstantTests {
                 .replacingOccurrences(of: "2026-08-19T10:30:01.251-07:00", with: end)
             return WearableProfileValidator.validate(observationJSON: Data(json.utf8))
         }
-        for result in [heartRate(first, second), heartRate(first, equal), steps(first, second)] {
+        // Short fractions exercise the typed model path as well as the written chronology.
+        let shortFirst = "2026-08-19T10:30:00.0001-07:00"
+        let shortSecond = "2026-08-19T17:30:00.0002Z"
+        let shortEqual = "2026-08-19T17:30:00.000100Z"
+        for result in [heartRate(shortFirst, shortSecond), heartRate(shortFirst, shortEqual), steps(shortFirst, shortSecond)] {
             #expect(result.outcome == .valid, "\(result.diagnostics)")
+        }
+        // The pinned FMCore scanner cannot decode a 111-digit fraction. Written chronology
+        // remains decidable, but the unavailable typed model requires official validation.
+        for result in [heartRate(first, second), heartRate(first, equal), steps(first, second)] {
+            #expect(result.outcome == .indeterminate, "\(result.diagnostics)")
+            #expect(result.diagnostics.contains { $0.code == "profile.model-decode" })
+            #expect(!result.diagnostics.contains {
+                $0.code == "per-1" || $0.code == "profile.period-precision" || $0.code == "grove-step-count-period-1"
+            })
         }
         #expect(heartRate(second, first).diagnostics.contains { $0.code == "per-1" })
         #expect(steps(second, first).diagnostics.contains { $0.code == "per-1" })
