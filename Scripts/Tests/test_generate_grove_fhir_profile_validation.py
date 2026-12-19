@@ -381,7 +381,42 @@ class PinnedScalarTests(unittest.TestCase):
         displays = generator.recording_method_displays(self.index, self.roots)
         coverage = "40fdbf72d92c76abdd7071b186897ec333d8a64490036dbf2966eb6387dfee2f"
         checked = Path(__file__).parents[2] / "Sources/GroveFHIRContract/GeneratedProfileValidation.swift"
-        self.assertEqual(generator.swift(self.heart, coverage, other, displays), checked.read_text())
+        self.assertEqual(generator.swift(self.heart, coverage, other, displays, generator.device_facts(self.index, self.roots)), checked.read_text())
+
+    def test_device_facts_use_pinned_open_slices_and_required_terminology(self):
+        devices = generator.device_facts(self.index, self.roots)
+        by_name = {key.rsplit("/", 1)[1]: value for key, value in devices.items()}
+        application = by_name["grove-application-device"]
+        healthkit = by_name["healthkit-application-device"]
+        host = by_name["grove-host-device"]
+        recording = by_name["grove-recording-device"]
+        self.assertEqual(len(devices), 4)
+        for profile in devices.values():
+            self.assertEqual(profile["cardinality"]["identifier.system"], [1, 1])
+            self.assertEqual(profile["cardinality"]["identifier.value"], [1, 1])
+            self.assertEqual(profile["bindings"]["status"], ["active", "entered-in-error", "inactive", "unknown"])
+            self.assertIn("user-friendly-name", profile["bindings"]["deviceName.type"])
+            self.assertNotIn("Active", profile["bindings"]["status"])
+        self.assertEqual(application["parent"], generator.GROVE + "mobile/StructureDefinition/grove-host-device")
+        self.assertEqual(healthkit["parent"], application["parent"])
+        self.assertEqual(application["slices"]["deviceName"], [{
+            "name": "applicationName", "cardinality": [1, 1], "code": "user-friendly-name"}])
+        self.assertEqual(healthkit["slices"]["deviceName"], application["slices"]["deviceName"])
+        self.assertEqual({s["code"] for s in healthkit["slices"]["identifier"]}, {"device-snapshot", "apple-bundle-id"})
+        apple = next(s for s in healthkit["slices"]["identifier"] if s["code"] == "apple-bundle-id")
+        self.assertEqual(apple["fixedSystem"], generator.GROVE + "healthkit/NamingSystem/apple-bundle-id")
+        self.assertEqual({s["code"]: s["cardinality"] for s in host["slices"]["version"]},
+                         {"os-version": [1, 1], "os-name": [0, 1], "os-build": [0, 1]})
+        self.assertEqual({s["code"] for s in recording["slices"]["version"]},
+                         {"531974", "531975", "531976", "os-version", "os-name", "os-build"})
+        self.assertEqual(recording["cardinality"]["version.type"], [1, 1])
+        self.assertEqual({s["code"] for s in recording["slices"]["identifier"]},
+                         {"device-snapshot", "recording-device", "device-local-identifier"})
+        key, original = generator.guide_profile(self.index, self.roots, application["parent"])
+        changed = deepcopy(original)
+        generator.rows(changed)["Device.version"]["slicing"]["rules"] = "closed"
+        with patch.dict(self.index.resources, {key: changed}), self.assertRaisesRegex(ValueError, "Device slicing"):
+            generator.device_facts(self.index, self.roots)
 
     def test_unknown_choice_constraint_and_adapter_status_fail_generation(self):
         measurement = next(m for m in self.catalogs[0]["measurements"] if m["id"] == "step-count")

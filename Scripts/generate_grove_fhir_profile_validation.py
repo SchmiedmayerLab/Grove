@@ -28,6 +28,8 @@ VITAL_SIGNS = FHIR + "vitalsigns"
 # Retain terminology bodies only for the bindings inspected by the native fact generator.
 RECORDING_METHOD_SYSTEM = GROVE + "mobile/CodeSystem/grove-recording-method"
 FACT_TERMINOLOGY = {
+    "http://hl7.org/fhir/ValueSet/device-status", "http://hl7.org/fhir/device-status",
+    "http://hl7.org/fhir/ValueSet/device-nametype", "http://hl7.org/fhir/device-nametype",
     RECORDING_METHOD_SYSTEM, GROVE + "mobile/ValueSet/grove-recording-method",
     GROVE + "mobile/CodeSystem/grove-mobile-measurement", GROVE + "mobile/ValueSet/grove-mobile-measurement",
     "http://hl7.org/fhir/ValueSet/ucum-bodyweight",
@@ -806,7 +808,91 @@ def recording_method_displays(index, roots):
     return dict(sorted(displays.items()))
 
 
-def swift(facts, coverage_sha256, scalars, displays):
+def device_facts(index, roots):
+    profiles = [
+        GROVE + "mobile/StructureDefinition/" + name
+        for name in ("grove-application-device", "grove-host-device", "grove-recording-device")
+    ] + [GROVE + "healthkit/StructureDefinition/healthkit-application-device"]
+    result = {}
+    for profile in profiles:
+        source, definition = guide_profile(index, roots, profile)
+        elements = rows(definition)
+        fields = ["identifier", "identifier.system", "identifier.value", "status", "deviceName",
+                  "deviceName.name", "deviceName.type", "version", "version.type", "version.value", "parent"]
+        inherited = rows(index.resources[index.one(source[0], definition["baseDefinition"])])
+        cardinality = {field: card(elements.get("Device." + field) or inherited["Device." + field])
+                       for field in fields}
+        bindings = {}
+        for field in ("status", "deviceName.type"):
+            binding = elements["Device." + field]["binding"]
+            if binding["strength"] != "required":
+                raise ValueError(f"Device {field} binding is no longer required")
+            bindings[field] = complete_binding_codes(index, source[0], binding["valueSet"])
+        slices = {}
+        for field, discriminator in (("identifier", "pattern"), ("deviceName", "value"), ("version", "pattern")):
+            base = "Device." + field
+            selected = []
+            sliced = [e for name, e in elements.items() if name.startswith(base + ":") and "." not in name[len(base):]]
+            if sliced and elements[base]["slicing"] != {
+                "discriminator": [{"type": discriminator, "path": "type"}], "rules": "open"
+            }:
+                raise ValueError(f"unsupported Device slicing: {profile} {field}")
+            for element in sliced:
+                type_row = elements[element["id"] + ".type"]
+                if discriminator == "value":
+                    pattern = {"code": type_row["patternCode"]}
+                else:
+                    pattern = coding(type_row)
+                    if type_row["patternCodeableConcept"] != {"coding": [pattern]}:
+                        raise ValueError(f"unsupported Device coding pattern: {element['id']}")
+                if field == "identifier":
+                    pattern["fixedSystem"] = elements[element["id"] + ".system"].get("fixedUri")
+                selected.append({"name": element["sliceName"], "cardinality": card(element), **pattern})
+            slices[field] = selected
+        [parent] = elements["Device.parent"]["type"]
+        [target] = parent["targetProfile"]
+        if parent["code"] != "Reference":
+            raise ValueError(f"unsupported Device parent: {profile}")
+        result[profile] = {"cardinality": cardinality, "bindings": bindings, "slices": slices, "parent": target}
+    return result
+
+
+def device_swift(devices, quote, array, render):
+    lines = [
+        "", "    package struct DeviceSlice: Sendable {",
+        "        package let name: String", "        package let cardinality: Cardinality",
+        "        package let system: String?", "        package let code: String",
+        "        package let fixedSystem: String?", "    }", "",
+        "    package struct DeviceFacts: Sendable {",
+        "        package let cardinality: [String: Cardinality]", "        package let bindings: [String: [String]]",
+        "        package let slices: [String: [DeviceSlice]]", "        package let parent: String", "    }", "",
+        "    package static let devices: [String: DeviceFacts] = [",
+    ]
+    for profile, facts in devices.items():
+        lines += [f"        {quote(profile)}: .init(", "            cardinality: ["]
+        for field, cardinality in facts["cardinality"].items():
+            lines.append(f"                {quote(field)}: {render('card', cardinality)},")
+        lines += ["            ],", "            bindings: ["]
+        for field, codes in facts["bindings"].items():
+            lines.append(f"                {quote(field)}: {array(codes)},")
+        lines += ["            ],", "            slices: ["]
+        for field, slices in facts["slices"].items():
+            if not slices:
+                lines.append(f"                {quote(field)}: [],")
+                continue
+            lines.append(f"                {quote(field)}: [")
+            for item in slices:
+                system = quote(item["system"]) if "system" in item else "nil"
+                card = render("card", item["cardinality"])
+                fixed_system = quote(item["fixedSystem"]) if item.get("fixedSystem") else "nil"
+                lines.append(f"                    .init(name: {quote(item['name'])}, cardinality: {card}, "
+                             f"system: {system}, code: {quote(item['code'])}, fixedSystem: {fixed_system}),")
+            lines.append("                ],")
+        lines += ["            ],", f"            parent: {quote(facts['parent'])}", "        ),"]
+    return lines + ["    ]"]
+
+
+def swift(facts, coverage_sha256, scalars, displays, devices):
     def quote(value):
         return json.dumps(value, ensure_ascii=False)
     def array(values):
@@ -956,7 +1042,8 @@ def swift(facts, coverage_sha256, scalars, displays):
     for code, display in displays.items():
         lines.append(f"        Array({quote(code)}.utf8): {quote(display)},")
     lines.extend(["    ]", "", "    package static func recordingMethodPreferredDisplay(for code: String) -> String? {",
-                  "        recordingMethodDisplays[Array(code.utf8)]", "    }", "}", ""])
+                  "        recordingMethodDisplays[Array(code.utf8)]", "    }"])
+    lines.extend(device_swift(devices, quote, array, render) + ["}", ""])
     return "\n".join(lines)
 
 
@@ -969,4 +1056,4 @@ def generate(evidence, assets):
     coverage = inventory(index, roots, packages, closure, facts)
     coverage_json = canonical_json(coverage) + "\n"
     displays = recording_method_displays(index, roots)
-    return swift(facts, digest(coverage_json.encode()), scalars, displays), coverage_json
+    return swift(facts, digest(coverage_json.encode()), scalars, displays, device_facts(index, roots)), coverage_json

@@ -76,7 +76,7 @@ public enum WearableProfileValidator {
             case .parserLimit:
                 return unresolved("profile.json-limit", "Bundle")
             case .model:
-                return unresolved("profile.graph-model-decode", "Bundle")
+                return modelFailure(graphJSON)
             }
         }
     }
@@ -98,18 +98,45 @@ public enum WearableProfileValidator {
         ]
         let references = ExchangeGraph.ReferenceResolutionContext(entries: entries)
         for (index, entry) in entries.enumerated() {
-            guard case .observation(let observation)? = entry.resource, case .object(let rawEntry) = rawEntries[index],
-                let written = rawEntry["resource"]
-            else { continue }
-            let result = validate(observation, written: written, requiredCodeSets: requiredCodeSets, references: references)
-            let findings = result.diagnostics.map {
-                let suffix = $0.location == "Observation" ? "" : "." + String($0.location.dropFirst("Observation.".count))
-                return diagnostic($0.code, "Bundle.entry[\(index)].resource" + suffix, $0.reason)
+            guard case .object(let rawEntry) = rawEntries[index], let written = rawEntry["resource"] else { continue }
+            let result: ProfileValidationResult
+            switch entry.resource {
+            case .observation(let observation):
+                result = validate(observation, written: written, requiredCodeSets: requiredCodeSets, references: references)
+            case .device:
+                result = DeviceProfileValidation.validate(written, references: references)
+            default:
+                continue
             }
+            let findings = indexed(result, at: index)
             if result.outcome == .invalid { errors += findings } else if result.outcome == .indeterminate { pending += findings }
         }
         return ProfileValidationResult(errors: errors, unresolved: pending)
     }
+    private static func indexed(_ result: ProfileValidationResult, at index: Int) -> [ProducerDiagnostic] {
+        result.diagnostics.map { finding in
+            let suffix = finding.location.firstIndex(of: ".").map { String(finding.location[$0...]) } ?? ""
+            return diagnostic(finding.code, "Bundle.entry[\(index)].resource" + suffix, finding.reason)
+        }
+    }
+
+    /// Required Device members can prevent ModelsR4 decoding. Inspect only independently decidable facts;
+    /// the unavailable graph verdict always remains unresolved.
+    private static func modelFailure(_ json: Data) -> ProfileValidationResult {
+        let fallback = diagnostic("profile.graph-model-decode", "Bundle", "The graph model could not be established")
+        guard let root = try? LosslessJSONValue(parsing: json), let entries = root.object?["entry"]?.array else {
+            return ProfileValidationResult(errors: [], unresolved: [fallback])
+        }
+        var errors: [ProducerDiagnostic] = []
+        var pending = [fallback]
+        for (index, entry) in entries.enumerated() {
+            guard let written = entry.object?["resource"], written.object?["resourceType"]?.string == "Device" else { continue }
+            let result = DeviceProfileValidation.validate(written, references: nil)
+            if result.outcome == .invalid { errors += indexed(result, at: index) } else { pending += indexed(result, at: index) }
+        }
+        return ProfileValidationResult(errors: errors, unresolved: pending)
+    }
+
     /// A record's canonical Bundle is processed through the same graph validation path.
     public static func validate(record: ExchangeRecord) -> ProfileValidationResult {
         validate(graphJSON: record.json, kind: record.kind.graphKind)
