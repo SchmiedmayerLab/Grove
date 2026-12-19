@@ -6,6 +6,11 @@
 // SPDX-License-Identifier: MIT
 //
 
+#if canImport(CryptoKit)
+import CryptoKit
+#else
+import Crypto
+#endif
 import Foundation
 import ModelsR4
 import Testing
@@ -164,5 +169,159 @@ struct DeviceProfileValidationTests {
         let entry: [String: Any] = ["fullUrl": Self.parentURL, "resource": parent]
         let decoded = try JSONDecoder().decode(BundleEntry.self, from: JSONSerialization.data(withJSONObject: entry))
         return ExchangeGraph.ReferenceResolutionContext(entries: [decoded])
+    }
+}
+
+
+extension DeviceProfileValidationTests {
+    private static var operatingSystem: [String: String] {
+        [
+            "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type",
+            "code": "os-version",
+            "display": "Operating system version"
+        ]
+    }
+
+    private func hostDevice(_ codings: [[String: String]]) -> [String: Any] {
+        var device = applicationDevice()
+        device["meta"] = ["profile": [Self.host]]
+        device["version"] = [["type": ["coding": codings], "value": "1"]]
+        return device
+    }
+
+    private func hostEvidence(_ codings: [[String: String]]) throws -> DeviceProfileValidation.Evidence {
+        let written = try LosslessJSONValue(parsing: JSONSerialization.data(withJSONObject: hostDevice(codings)))
+        return DeviceProfileValidation.evaluate(written, references: nil)
+    }
+
+    @Test(arguments: [false, true])
+    func pinnedHostDisplay(explicit: Bool) throws {
+        var coding = Self.operatingSystem
+        if explicit { coding["version"] = "0.10.0" }
+        let evidence = try hostEvidence([coding])
+        #expect(evidence.establishes(profile: Self.host))
+        #expect(!evidence.establishes(profile: Self.application))
+        #expect(evidence.nameBindings.map(\.ruleID) == [3056])
+        #expect(evidence.nameBindings.map(\.index) == [0])
+    }
+
+    @Test(arguments: ["wrong", "unknown-edition", "ambiguous", "additional", "duplicate"])
+    func uncertainDisplayCannotEstablishTarget(mutation: String) throws {
+        var codings = [Self.operatingSystem]
+        switch mutation {
+        case "wrong": codings[0]["display"] = "Operating System version"
+        case "unknown-edition": codings[0]["version"] = "0.11.0"
+        case "ambiguous": codings.append(["system": try #require(codings[0]["system"]), "code": "os-name"])
+        case "additional": codings.append(["system": "https://example.org", "code": "additional"])
+        default: codings.append(Self.operatingSystem)
+        }
+        let evidence = try hostEvidence(codings)
+        #expect(evidence.result.outcome == .indeterminate)
+        #expect(!evidence.establishes(profile: Self.host))
+        #expect(evidence.result.diagnostics.contains {
+            $0.code == "profile.device-coding-display" && $0.location == "Device.version[0].type.coding[0].display"
+        })
+    }
+
+    @Test(arguments: ["531974", "531975", "531976"])
+    func absentISOEditionCannotVerifyDesignation(code: String) throws {
+        var device = applicationDevice()
+        device["meta"] = ["profile": [Self.recording]]
+        let coding = ["system": "urn:iso:std:iso:11073:10101", "code": code, "display": "Unverified"]
+        device["version"] = [["type": ["coding": [coding]], "value": "1"]]
+        let result = try validate(device)
+        #expect(result.outcome == .indeterminate)
+        #expect(result.diagnostics.map(\.code) == ["profile.device-coding-display"])
+    }
+
+    @Test
+    func nameEvidenceUsesOriginalIndicesAndRequiresOneClaim() throws {
+        var device = applicationDevice()
+        device["deviceName"] = [["type": "wrong", "name": "Other"], ["type": "user-friendly-name", "name": "App"]]
+        let written = try LosslessJSONValue(parsing: JSONSerialization.data(withJSONObject: device))
+        let invalid = DeviceProfileValidation.evaluate(written, references: nil)
+        #expect(invalid.result.outcome == .invalid)
+        #expect(!invalid.establishes(profile: Self.application))
+        #expect(invalid.nameBindings.map(\.index) == [1, 1])
+        device["meta"] = ["profile": [Self.application, Self.host]]
+        let multiple = try LosslessJSONValue(parsing: JSONSerialization.data(withJSONObject: device))
+        let ambiguous = DeviceProfileValidation.evaluate(multiple, references: nil)
+        #expect(ambiguous.identity.isEmpty)
+        #expect(ambiguous.nameBindings.isEmpty)
+        #expect(!ambiguous.establishes(profile: Self.application))
+    }
+
+    @Test
+    func onlyValidatedHostCanResolveParent() throws {
+        var application = applicationDevice()
+        application["parent"] = ["reference": Self.parentURL]
+        let context = try referenceContext(parent: hostDevice([Self.operatingSystem]))
+        let written = try LosslessJSONValue(parsing: JSONSerialization.data(withJSONObject: application))
+        let source = DeviceProfileValidation.evaluate(written, references: context)
+        let host = try hostEvidence([Self.operatingSystem])
+        var unknown = Self.operatingSystem
+        unknown["version"] = "unrecognized"
+        let unresolved = try hostEvidence([unknown])
+        let invalid = try hostEvidence([])
+        #expect(source.result.outcome == .indeterminate)
+        for evidence in [invalid, unresolved] {
+            let checked = DeviceProfileValidation.evaluate(written, references: context) { _, profile in
+                evidence.establishes(profile: profile)
+            }
+            #expect(checked.result == source.result)
+        }
+        let resolved = DeviceProfileValidation.evaluate(written, references: context) { literal, profile in
+            literal == Self.parentURL && host.establishes(profile: profile)
+        }
+        #expect(resolved.establishes(profile: Self.application))
+    }
+
+    @Test
+    func additionalParentContentCannotBeWaived() throws {
+        var device = applicationDevice()
+        device["parent"] = ["reference": Self.parentURL, "identifier": ["value": "unverified"]] as [String: Any]
+        let written = try LosslessJSONValue(parsing: JSONSerialization.data(withJSONObject: device))
+        let context = try referenceContext(parent: hostDevice([Self.operatingSystem]))
+        let evidence = DeviceProfileValidation.evaluate(written, references: context) { _, _ in
+            Issue.record("Only a literal Host reference can use the target lookup")
+            return true
+        }
+        #expect(evidence.result.outcome == .indeterminate)
+        #expect(evidence.result.diagnostics.contains { $0.location == "Device.parent.identifier" })
+    }
+
+    @Test(.enabled(
+        if: ProcessInfo.processInfo.environment["GROVE_DEVICE_WITHINGS_BUNDLE"] != nil,
+        "Requires the public Withings heart-rate Bundle"
+    ))
+    func publicWithingsDeviceOccurrences() throws {
+        let path = try #require(ProcessInfo.processInfo.environment["GROVE_DEVICE_WITHINGS_BUNDLE"])
+        let bytes = try Data(contentsOf: URL(fileURLWithPath: path))
+        try #require(bytes.count == 7244)
+        let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        try #require(digest == "18ff702ba0a1909a9a2de0e8767e77afbe00886c08ecf079314de22ef3b1e51d")
+        let graph = try ExchangeGraph(validating: bytes, kind: .active)
+        let references = ExchangeGraph.ReferenceResolutionContext(entries: try #require(graph.bundle.entry))
+        let written = try LosslessJSONValue(parsing: bytes)
+        guard case .object(let bundle) = written, case .array(let entries)? = bundle["entry"], entries.count > 2,
+              case .object(let hostEntry) = entries[1], let host = hostEntry["resource"], case .string(let url)? = hostEntry["fullUrl"],
+              case .object(let appEntry) = entries[2], let application = appEntry["resource"] else {
+            Issue.record("Expected the public Bundle's Host and Application entries")
+            return
+        }
+        let target = DeviceProfileValidation.evaluate(host, references: references)
+        #expect(target.establishes(profile: Self.host))
+        let source = DeviceProfileValidation.evaluate(application, references: references) { literal, profile in
+            literal.utf8.elementsEqual(url.utf8) && target.establishes(profile: profile)
+        }
+        #expect(source.nameBindings.map(\.ruleID) == [3056, 3091])
+        #expect(source.nameBindings.map(\.index) == [0, 0])
+        #expect(!source.establishes(profile: Self.application))
+        #expect(source.result.outcome == .indeterminate)
+        #expect(source.result.diagnostics.contains {
+            $0.code == "profile.device-coding-display" && $0.location == "Device.version[0].type.coding[0].display"
+        })
+        #expect(source.result.diagnostics.map(\.code) == ["profile.device-coding-display"])
+        #expect(graph.json == bytes)
     }
 }

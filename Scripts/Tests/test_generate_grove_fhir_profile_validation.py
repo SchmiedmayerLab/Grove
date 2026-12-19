@@ -42,6 +42,27 @@ def definition(url, elements=(), base=None, imposed=(), version="4.0.1"):
 
 
 class ProfileGenerationTests(unittest.TestCase):
+    def test_device_os_display_requires_one_complete_pinned_edition(self):
+        source = "org.grovealliance.fhir.mobile#" + generator.VERSION
+        index = generator.ResourceIndex({source: package()})
+        system = {"resourceType": "CodeSystem", "url": generator.VERSION_SYSTEM, "version": generator.VERSION,
+                  "caseSensitive": True, "content": "complete", "count": 1,
+                  "concept": [{"code": "os-version", "display": "Source display"}]}
+        index.add(source, system)
+        self.assertEqual(generator.device_os_display(index, source), "Source display")
+        for change in ({"content": "not-present"}, {"count": 2}, {"caseSensitive": False},
+                       {"concept": [{"code": "os-version"}]}):
+            with patch.dict(system, change), self.assertRaises(ValueError):
+                generator.device_os_display(index, source)
+        for version in ("", "0.11.0"):
+            other = generator.ResourceIndex({source: package()})
+            other.add(source, {**system, "version": version})
+            with self.assertRaises(ValueError):
+                generator.device_os_display(other, source)
+            other.add(source, system)
+            with self.assertRaises(ValueError):
+                generator.device_os_display(other, source)
+
     def test_package_dependency_resolution_preserves_versions_and_reports_ties(self):
         packages = {GUIDE: package(CORE, OTHER), CORE: package(), OTHER: package()}
         index = generator.ResourceIndex(packages)
@@ -1169,6 +1190,10 @@ class PinnedScalarTests(unittest.TestCase):
                          {"os-version": [1, 1], "os-name": [0, 1], "os-build": [0, 1]})
         self.assertEqual({s["code"] for s in recording["slices"]["version"]},
                          {"531974", "531975", "531976", "os-version", "os-name", "os-build"})
+        for profile in devices.values():
+            for item in profile["slices"]["version"]:
+                expected = "Operating system version" if item["code"] == "os-version" else None
+                self.assertEqual(item.get("preferredDisplay"), expected)
         self.assertEqual(recording["cardinality"]["version.type"], [1, 1])
         self.assertEqual({s["code"] for s in recording["slices"]["identifier"]},
                          {"device-snapshot", "recording-device", "device-local-identifier"})

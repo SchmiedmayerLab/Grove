@@ -11232,9 +11232,12 @@ package enum GeneratedProfileValidation {
         package let system: String?
         package let code: String
         package let fixedSystem: String?
+        package let preferredDisplay: String?
     }
 
     package struct DeviceFacts: Sendable {
+        package let identity: [String]
+        package let nameRules: [String: Int]
         package let cardinality: [String: Cardinality]
         package let bindings: [String: [String]]
         package let slices: [String: [DeviceSlice]]
@@ -11243,6 +11246,8 @@ package enum GeneratedProfileValidation {
 
     package static let devices: [String: DeviceFacts] = [
         "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-application-device": .init(
+            identity: ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-application-device", "0.10.0"],
+            nameRules: ["deviceName": 3056, "deviceName:applicationName": 3091],
             cardinality: [
                 "identifier": .init(minimum: 1, maximum: nil),
                 "identifier.system": .init(minimum: 1, maximum: 1),
@@ -11262,19 +11267,21 @@ package enum GeneratedProfileValidation {
             ],
             slices: [
                 "identifier": [
-                    .init(name: "applicationSnapshot", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role", code: "device-snapshot", fixedSystem: nil),
+                    .init(name: "applicationSnapshot", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role", code: "device-snapshot", fixedSystem: nil, preferredDisplay: nil),
                 ],
                 "deviceName": [
-                    .init(name: "applicationName", cardinality: .init(minimum: 1, maximum: 1), system: nil, code: "user-friendly-name", fixedSystem: nil),
+                    .init(name: "applicationName", cardinality: .init(minimum: 1, maximum: 1), system: nil, code: "user-friendly-name", fixedSystem: nil, preferredDisplay: nil),
                 ],
                 "version": [
-                    .init(name: "applicationVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531975", fixedSystem: nil),
-                    .init(name: "applicationBuild", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "build", fixedSystem: nil),
+                    .init(name: "applicationVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531975", fixedSystem: nil, preferredDisplay: nil),
+                    .init(name: "applicationBuild", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "build", fixedSystem: nil, preferredDisplay: nil),
                 ],
             ],
             parent: "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device"
         ),
         "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device": .init(
+            identity: ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device", "0.10.0"],
+            nameRules: ["deviceName": 3056],
             cardinality: [
                 "identifier": .init(minimum: 1, maximum: nil),
                 "identifier.system": .init(minimum: 1, maximum: 1),
@@ -11294,18 +11301,20 @@ package enum GeneratedProfileValidation {
             ],
             slices: [
                 "identifier": [
-                    .init(name: "snapshot", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role", code: "device-snapshot", fixedSystem: nil),
+                    .init(name: "snapshot", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role", code: "device-snapshot", fixedSystem: nil, preferredDisplay: nil),
                 ],
                 "deviceName": [],
                 "version": [
-                    .init(name: "operatingSystemVersion", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-version", fixedSystem: nil),
-                    .init(name: "operatingSystemName", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-name", fixedSystem: nil),
-                    .init(name: "operatingSystemBuild", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-build", fixedSystem: nil),
+                    .init(name: "operatingSystemVersion", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-version", fixedSystem: nil, preferredDisplay: "Operating system version"),
+                    .init(name: "operatingSystemName", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-name", fixedSystem: nil, preferredDisplay: nil),
+                    .init(name: "operatingSystemBuild", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-build", fixedSystem: nil, preferredDisplay: nil),
                 ],
             ],
             parent: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1"
         ),
         "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-recording-device": .init(
+            identity: ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-recording-device", "0.10.0"],
+            nameRules: ["deviceName": 3056],
             cardinality: [
                 "identifier": .init(minimum: 1, maximum: nil),
                 "identifier.system": .init(minimum: 1, maximum: 1),
@@ -11325,23 +11334,25 @@ package enum GeneratedProfileValidation {
             ],
             slices: [
                 "identifier": [
-                    .init(name: "physicalUnit", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role", code: "recording-device", fixedSystem: nil),
-                    .init(name: "snapshot", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role", code: "device-snapshot", fixedSystem: nil),
-                    .init(name: "localIdentifier", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-device-identifier-type", code: "device-local-identifier", fixedSystem: nil),
+                    .init(name: "physicalUnit", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role", code: "recording-device", fixedSystem: nil, preferredDisplay: nil),
+                    .init(name: "snapshot", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role", code: "device-snapshot", fixedSystem: nil, preferredDisplay: nil),
+                    .init(name: "localIdentifier", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-device-identifier-type", code: "device-local-identifier", fixedSystem: nil, preferredDisplay: nil),
                 ],
                 "deviceName": [],
                 "version": [
-                    .init(name: "hardwareVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531974", fixedSystem: nil),
-                    .init(name: "firmwareVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531976", fixedSystem: nil),
-                    .init(name: "softwareVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531975", fixedSystem: nil),
-                    .init(name: "operatingSystemName", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-name", fixedSystem: nil),
-                    .init(name: "operatingSystemVersion", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-version", fixedSystem: nil),
-                    .init(name: "operatingSystemBuild", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-build", fixedSystem: nil),
+                    .init(name: "hardwareVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531974", fixedSystem: nil, preferredDisplay: nil),
+                    .init(name: "firmwareVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531976", fixedSystem: nil, preferredDisplay: nil),
+                    .init(name: "softwareVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531975", fixedSystem: nil, preferredDisplay: nil),
+                    .init(name: "operatingSystemName", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-name", fixedSystem: nil, preferredDisplay: nil),
+                    .init(name: "operatingSystemVersion", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-version", fixedSystem: nil, preferredDisplay: "Operating system version"),
+                    .init(name: "operatingSystemBuild", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-build", fixedSystem: nil, preferredDisplay: nil),
                 ],
             ],
             parent: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1"
         ),
         "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-application-device": .init(
+            identity: ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-application-device", "0.10.0"],
+            nameRules: ["deviceName": 3056, "deviceName:applicationName": 3091],
             cardinality: [
                 "identifier": .init(minimum: 2, maximum: nil),
                 "identifier.system": .init(minimum: 1, maximum: 1),
@@ -11361,15 +11372,15 @@ package enum GeneratedProfileValidation {
             ],
             slices: [
                 "identifier": [
-                    .init(name: "applicationSnapshot", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role", code: "device-snapshot", fixedSystem: nil),
-                    .init(name: "appleBundleId", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-identifier-type", code: "apple-bundle-id", fixedSystem: "https://grovealliance.org/fhir/healthkit/NamingSystem/apple-bundle-id"),
+                    .init(name: "applicationSnapshot", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role", code: "device-snapshot", fixedSystem: nil, preferredDisplay: nil),
+                    .init(name: "appleBundleId", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-identifier-type", code: "apple-bundle-id", fixedSystem: "https://grovealliance.org/fhir/healthkit/NamingSystem/apple-bundle-id", preferredDisplay: nil),
                 ],
                 "deviceName": [
-                    .init(name: "applicationName", cardinality: .init(minimum: 1, maximum: 1), system: nil, code: "user-friendly-name", fixedSystem: nil),
+                    .init(name: "applicationName", cardinality: .init(minimum: 1, maximum: 1), system: nil, code: "user-friendly-name", fixedSystem: nil, preferredDisplay: nil),
                 ],
                 "version": [
-                    .init(name: "applicationVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531975", fixedSystem: nil),
-                    .init(name: "applicationBuild", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "build", fixedSystem: nil),
+                    .init(name: "applicationVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531975", fixedSystem: nil, preferredDisplay: nil),
+                    .init(name: "applicationBuild", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "build", fixedSystem: nil, preferredDisplay: nil),
                 ],
             ],
             parent: "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device"

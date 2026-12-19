@@ -29,7 +29,9 @@ HEART_RATE = FHIR + "heartrate"
 VITAL_SIGNS = FHIR + "vitalsigns"
 # Retain terminology bodies only for the bindings inspected by the native fact generator.
 RECORDING_METHOD_SYSTEM = GROVE + "mobile/CodeSystem/grove-recording-method"
+VERSION_SYSTEM = GROVE + "mobile/CodeSystem/grove-application-version-type"
 FACT_TERMINOLOGY = {
+    VERSION_SYSTEM,
     "http://hl7.org/fhir/ValueSet/device-status", "http://hl7.org/fhir/device-status",
     "http://hl7.org/fhir/ValueSet/device-nametype", "http://hl7.org/fhir/device-nametype",
     RECORDING_METHOD_SYSTEM, GROVE + "mobile/ValueSet/grove-recording-method",
@@ -1338,6 +1340,21 @@ def recording_method_displays(index, roots):
     return dict(sorted(displays.items()))
 
 
+def device_os_display(index, source):
+    [key] = index.available(source, VERSION_SYSTEM, "CodeSystem")
+    system = index.resources[key]
+    if (index.resolve(source, VERSION_SYSTEM, "CodeSystem") != [key]
+            or key[0] != "org.grovealliance.fhir.mobile#" + VERSION or key[2] != VERSION
+            or system.get("caseSensitive") is not True or system.get("content") != "complete"
+            or system.get("count") != len(complete_system_codes(system, VERSION_SYSTEM))):
+        raise ValueError("unverified Device version terminology")
+    [concept] = [item for item in system["concept"] if item["code"] == "os-version"]
+    display = concept.get("display")
+    if not isinstance(display, str) or not display:
+        raise ValueError("missing Device OS display")
+    return display
+
+
 def device_facts(index, roots):
     profiles = [
         GROVE + "mobile/StructureDefinition/" + name
@@ -1377,29 +1394,42 @@ def device_facts(index, roots):
                         raise ValueError(f"unsupported Device coding pattern: {element['id']}")
                 if field == "identifier":
                     pattern["fixedSystem"] = elements[element["id"] + ".system"].get("fixedUri")
+                if field == "version" and pattern == {"system": VERSION_SYSTEM, "code": "os-version"}:
+                    pattern["preferredDisplay"] = device_os_display(index, source[0])
                 selected.append({"name": element["sliceName"], "cardinality": card(element), **pattern})
             slices[field] = selected
         [parent] = elements["Device.parent"]["type"]
         [target] = parent["targetProfile"]
         if parent["code"] != "Reference":
             raise ValueError(f"unsupported Device parent: {profile}")
-        result[profile] = {"cardinality": cardinality, "bindings": bindings, "slices": slices, "parent": target}
+        name_rules = {}
+        for name in ["deviceName"] + ["deviceName:" + item["name"] for item in slices["deviceName"]]:
+            row = elements["Device." + name + ".type"]
+            if row["binding"] != elements["Device.deviceName.type"]["binding"]:
+                raise ValueError("Device name slice binding differs from the base binding")
+            name_rules[name] = {"element": row["id"], "path": row["path"], "kind": "binding",
+                                "value": row["binding"], "executionStatus": "unresolved"}
+        result[profile] = {"identity": list(source[:3]), "nameRules": name_rules, "cardinality": cardinality,
+                           "bindings": bindings, "slices": slices, "parent": target}
     return result
 
 
-def device_swift(devices, quote, array, render):
+def device_swift(devices, quote, array, render, inventory_rules):
     lines = [
         "", "    package struct DeviceSlice: Sendable {",
         "        package let name: String", "        package let cardinality: Cardinality",
         "        package let system: String?", "        package let code: String",
-        "        package let fixedSystem: String?", "    }", "",
+        "        package let fixedSystem: String?", "        package let preferredDisplay: String?", "    }", "",
         "    package struct DeviceFacts: Sendable {",
+        "        package let identity: [String]", "        package let nameRules: [String: Int]",
         "        package let cardinality: [String: Cardinality]", "        package let bindings: [String: [String]]",
         "        package let slices: [String: [DeviceSlice]]", "        package let parent: String", "    }", "",
         "    package static let devices: [String: DeviceFacts] = [",
     ]
     for profile, facts in devices.items():
-        lines += [f"        {quote(profile)}: .init(", "            cardinality: ["]
+        rules = ", ".join(f"{quote(name)}: {inventory_rules.index(rule)}" for name, rule in facts["nameRules"].items())
+        lines += [f"        {quote(profile)}: .init(", f"            identity: {array(facts['identity'])},",
+                  f"            nameRules: [{rules}],", "            cardinality: ["]
         for field, cardinality in facts["cardinality"].items():
             lines.append(f"                {quote(field)}: {render('card', cardinality)},")
         lines += ["            ],", "            bindings: ["]
@@ -1415,8 +1445,9 @@ def device_swift(devices, quote, array, render):
                 system = quote(item["system"]) if "system" in item else "nil"
                 card = render("card", item["cardinality"])
                 fixed_system = quote(item["fixedSystem"]) if item.get("fixedSystem") else "nil"
+                display = quote(item["preferredDisplay"]) if "preferredDisplay" in item else "nil"
                 lines.append(f"                    .init(name: {quote(item['name'])}, cardinality: {card}, "
-                             f"system: {system}, code: {quote(item['code'])}, fixedSystem: {fixed_system}),")
+                             f"system: {system}, code: {quote(item['code'])}, fixedSystem: {fixed_system}, preferredDisplay: {display}),")
             lines.append("                ],")
         lines += ["            ],", f"            parent: {quote(facts['parent'])}", "        ),"]
     return lines + ["    ]"]
@@ -1611,7 +1642,7 @@ def swift(facts, coverage_sha256, scalars, displays, panel, devices, rule_covera
     lines.extend(structural_swift(nested_coverage, inventory_rules, quote, array, nested=True))
     from generate_grove_fhir_inherited_invariants import inherited_swift
     lines.extend(inherited_swift(inherited_coverage, inventory_rules, quote, array))
-    lines.extend(device_swift(devices, quote, array, render) + ["}", ""])
+    lines.extend(device_swift(devices, quote, array, render, inventory_rules) + ["}", ""])
     return "\n".join(lines)
 
 
