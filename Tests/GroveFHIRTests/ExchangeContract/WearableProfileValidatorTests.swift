@@ -287,23 +287,19 @@ extension WearableProfileValidatorTests {
     }
 
     @Test
-    func timezoneNeedsCompleteExactBindingAndOffsetEvidence() {
+    func timezoneUsesPinnedExactBindingAndOffsetEvidence() {
         let extensionJSON = #"{"url":"http://hl7.org/fhir/StructureDefinition/timezone","valueCode":"America/Los_Angeles"}"#
         let metadata = "{\"extension\":[\(extensionJSON)]}"
         let text = Self.mobile.replacingOccurrences(of: #""status": "final","#, with: "\"_effectiveDateTime\":\(metadata), \"status\": \"final\",")
-        let unresolved = validate(text)
-        #expect(unresolved.outcome == .indeterminate)
-        #expect(unresolved.diagnostics.contains { $0.code == "profile.required-terminology" })
-        // Exercise the complete-set evidence interface with a synthetic set; this does not supply the real IANA expansion.
+        #expect(validate(text).outcome == .valid)
+        #expect(validate(text.replacingOccurrences(of: "America/Los_Angeles", with: "US/Pacific")).outcome == .valid)
         let evidence = ["http://hl7.org/fhir/ValueSet/timezones": Set([Data("America/Los_Angeles".utf8)])]
         func checked(_ input: String) -> ProfileValidationResult {
             WearableProfileValidator.validate(observationJSON: Data(input.utf8), requiredCodeSets: evidence)
         }
-        let membershipOnly = checked(text)
-        #expect(membershipOnly.outcome == .indeterminate, "\(membershipOnly.diagnostics)")
-        #expect(membershipOnly.diagnostics.map(\.code) == ["profile.timezone-offset"])
+        #expect(checked(text).outcome == .valid)
         let wrongOffset = checked(text.replacingOccurrences(of: "251-07:00", with: "251-06:00"))
-        #expect(wrongOffset.outcome == .indeterminate, "\(wrongOffset.diagnostics)")
+        #expect(wrongOffset.outcome == .invalid)
         #expect(wrongOffset.diagnostics.map(\.code) == ["profile.timezone-offset"])
         #expect(checked(text.replacingOccurrences(of: "America/Los_Angeles", with: "america/Los_Angeles")).outcome == .invalid)
         #expect(checked(text.replacingOccurrences(of: "valueCode", with: "valueString")).outcome == .invalid)
@@ -316,17 +312,62 @@ extension WearableProfileValidatorTests {
                 "\"_start\":\(metadata),\"_end\":\(metadata)}"
         )
         .replacingOccurrences(of: "\"_effectiveDateTime\":\(metadata), ", with: "")
-        // Change one endpoint at a time, keeping the start strictly before the end.
-        for input in [
-            period,
-            period.replacingOccurrences(of: "10:30:00.251-07:00", with: "10:30:00.251-06:00"),
-            period.replacingOccurrences(of: "10:30:01.251-07:00", with: "10:30:01.251-08:00")
+        #expect(checked(period).outcome == .valid)
+        for (input, endpoint) in [
+            (period.replacingOccurrences(of: "10:30:00.251-07:00", with: "10:30:00.251-06:00"), "_start"),
+            (period.replacingOccurrences(of: "10:30:01.251-07:00", with: "10:30:01.251-08:00"), "_end")
         ] {
-            let periodResult = checked(input)
-            #expect(periodResult.outcome == .indeterminate, "\(periodResult.diagnostics)")
-            #expect(periodResult.diagnostics.map(\.code) == ["profile.timezone-offset", "profile.timezone-offset"])
-            #expect(periodResult.diagnostics.contains { $0.location == "Observation.effectivePeriod._start.extension[0]" })
-            #expect(periodResult.diagnostics.contains { $0.location == "Observation.effectivePeriod._end.extension[0]" })
+            let result = checked(input)
+            #expect(result.outcome == .invalid)
+            #expect(result.diagnostics.map(\.code) == ["profile.timezone-offset"])
+            #expect(result.diagnostics.map(\.location) == ["Observation.effectivePeriod.\(endpoint).extension[0]"])
+        }
+    }
+
+    @Test(arguments: [
+        ("America/Los_Angeles", "2026-03-08T01:59:59.999999-08:00", true),
+        ("America/Los_Angeles", "2026-03-08T02:30:00-08:00", false),
+        ("America/Los_Angeles", "2026-11-01T01:30:00-07:00", true),
+        ("America/Los_Angeles", "2026-11-01T01:30:00-08:00", true),
+        ("Europe/Paris", "1911-03-10T23:50:38.999999Z", false),
+        ("Europe/Paris", "1911-03-10T23:50:39Z", true),
+        ("America/Los_Angeles", "2050-07-15T12:00:00-07:00", true)
+    ])
+    func timezoneUsesWrittenInstantAtBoundaries(zone: String, timestamp: String, valid: Bool) {
+        let metadata = """
+        {"extension":[{"url":"http://hl7.org/fhir/StructureDefinition/timezone","valueCode":"\(zone)"}]}
+        """
+        let input = Self.mobile
+            .replacingOccurrences(of: #""status": "final","#, with: "\"_effectiveDateTime\":\(metadata), \"status\": \"final\",")
+            .replacingOccurrences(of: "2026-08-19T10:30:00.251-07:00", with: timestamp)
+        let result = validate(input)
+        #expect(result.outcome == (valid ? .valid : .invalid), "\(result.diagnostics)")
+        if !valid {
+            #expect(result.diagnostics.contains { $0.code == "profile.timezone-offset" })
+        }
+    }
+
+    @Test
+    func writtenTemporalFloorAndUnsupportedRange() {
+        let fraction = String(repeating: "9", count: 110)
+        if case let .exact(instant) = WrittenFHIRInstant.parse("1969-12-31T23:59:59.\(fraction)Z") {
+            #expect(instant.utcSecond == -1)
+            #expect(instant.offsetMinutes == 0)
+        } else {
+            Issue.record("Expected exact written UTC second")
+        }
+        if case let .exact(instant) = WrittenFHIRInstant.parse("0001-01-01T00:00:00+14:00") {
+            #expect(PinnedTimezoneRules.agreement(
+                zone: "Pacific/Kiritimati", utcSecond: instant.utcSecond, writtenOffsetMinutes: instant.offsetMinutes
+            ) == .indeterminate)
+        } else {
+            Issue.record("Expected exact written instant outside the supported UTC range")
+        }
+        guard case .unavailable = WrittenFHIRInstant.parse("2026-01-01T00:00:00Z\n"),
+              case .unavailable = WrittenFHIRInstant.parse("2016-12-31T23:59:60Z"),
+              case .invalidDate = WrittenFHIRInstant.parse("2026-02-30T00:00:00Z") else {
+            Issue.record("Malformed or unsupported written timestamps must not establish offset evidence")
+            return
         }
     }
 

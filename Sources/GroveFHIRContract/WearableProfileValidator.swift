@@ -53,7 +53,10 @@ public enum WearableProfileValidator {
                 if let status = members["status"]?.string, !GeneratedProfileValidation.heartRate.statusCodes.contains(status) {
                     return invalid("profile.status-binding", "Observation.status", "The status must be in the required R4 value set")
                 }
-                return unresolved("profile.model-decode", "Observation")
+                return ProfileValidationResult(
+                    errors: writtenPeriodDiagnostics(members, active: false),
+                    unresolved: [diagnostic("profile.model-decode", "Observation", "Profile is outside native coverage")]
+                )
             }
             return validate(observation, written: written, requiredCodeSets: requiredCodeSets)
         } catch let error as StrictJSONScanner.ScanError where error == .nestingLimit || error == .nonFiniteNumber {
@@ -76,7 +79,7 @@ public enum WearableProfileValidator {
             case .parserLimit:
                 return unresolved("profile.json-limit", "Bundle")
             case .model:
-                return modelFailure(graphJSON)
+                return modelFailure(graphJSON, kind: kind)
             }
         }
     }
@@ -128,9 +131,9 @@ public enum WearableProfileValidator {
         }
     }
 
-    /// Required Device members can prevent ModelsR4 decoding. Inspect only independently decidable facts;
-    /// the unavailable graph verdict always remains unresolved.
-    private static func modelFailure(_ json: Data) -> ProfileValidationResult {
+    /// A model decode failure can still leave independently decidable written profile obligations.
+    /// The unavailable graph verdict always remains unresolved.
+    private static func modelFailure(_ json: Data, kind: ExchangeGraph.Kind) -> ProfileValidationResult {
         let fallback = diagnostic("profile.graph-model-decode", "Bundle", "The graph model could not be established")
         guard let root = try? LosslessJSONValue(parsing: json), let entries = root.object?["entry"]?.array else {
             return ProfileValidationResult(errors: [], unresolved: [fallback])
@@ -138,11 +141,35 @@ public enum WearableProfileValidator {
         var errors: [ProducerDiagnostic] = []
         var pending = [fallback]
         for (index, entry) in entries.enumerated() {
-            guard let written = entry.object?["resource"], written.object?["resourceType"]?.string == "Device" else { continue }
-            let result = DeviceProfileValidation.validate(written, references: nil)
-            if result.outcome == .invalid { errors += indexed(result, at: index) } else { pending += indexed(result, at: index) }
+            guard let written = entry.object?["resource"], let resource = written.object else { continue }
+            if resource["resourceType"]?.string == "Device" {
+                let result = DeviceProfileValidation.validate(written, references: nil)
+                if result.outcome == .invalid { errors += indexed(result, at: index) } else { pending += indexed(result, at: index) }
+            } else {
+                let findings = writtenPeriodDiagnostics(resource, active: kind == .active)
+                errors += indexed(ProfileValidationResult(errors: findings, unresolved: []), at: index)
+            }
         }
         return ProfileValidationResult(errors: errors, unresolved: pending)
+    }
+
+    /// The signed source-period policy applies even when a full bound cannot be represented by ModelsR4.
+    private static func writtenPeriodDiagnostics(_ root: [String: LosslessJSONValue], active: Bool) -> [ProducerDiagnostic] {
+        guard let claims = root["meta"]?.object?["profile"]?.array,
+              claims.allSatisfy({ $0.string?.utf8.allSatisfy { $0 < 128 } == true }) else {
+            return []
+        }
+        if root["resourceType"]?.string == "Observation", let (profile, _) = ScalarObservationProfileValidation.claim(in: root) {
+            return WrittenFHIRPeriod(root["effectivePeriod"]).diagnostics(
+                strict: profile.facts.constraintKeys.contains("grove-step-count-period-1"),
+                location: "Observation.effectivePeriod"
+            )
+        }
+        if active, root["resourceType"]?.string == "Provenance", claims.count == 1, let claim = claims.first?.string,
+           GeneratedProvenanceValidation.observationTargets.keys.contains(claim) {
+            return WrittenFHIRPeriod(root["occurredPeriod"]).diagnostics(strict: false, location: "Provenance.occurredPeriod")
+        }
+        return []
     }
 
     /// A record's canonical Bundle is processed through the same graph validation path.

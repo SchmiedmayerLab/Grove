@@ -24,7 +24,13 @@ extension ScalarObservationProfileValidation {
 
     /// ModelsR4 decodes known fields. This separate check of the lossless source prevents an unimplemented optional
     /// field, primitive extension or nested datatype constraint from silently becoming a valid result.
-    mutating func validateSimpleShape(_ root: [String: LosslessJSONValue], observation: Observation, adapter: Adapter) {
+    mutating func validateSimpleShape(
+        _ root: [String: LosslessJSONValue],
+        observation: Observation,
+        adapter: Adapter,
+        dateTime: WrittenFHIRInstant.ParseResult,
+        period: WrittenFHIRPeriod
+    ) {
         let location = "Observation"
         let supported: Set<String> = [
             "resourceType", "id", "meta", "identifier", "status", "category", "code", "subject", "effectiveDateTime", "effectivePeriod",
@@ -58,7 +64,7 @@ extension ScalarObservationProfileValidation {
         if let device = observation.device {
             checkReferenceShape(root["device"], reference: device, expected: .device, location: location + ".device")
         }
-        checkEffectiveTimezoneShape(root)
+        checkEffectiveTimezoneShape(root, dateTime: dateTime, period: period)
         checkAbsentShape(root["dataAbsentReason"], location: location + ".dataAbsentReason")
         if adapter == .healthKit { checkMotionComponentShapes(root, components: observation.component ?? []) }
         if !facts.componentSlices.isEmpty { checkPanelComponentShapes(root, components: observation.component ?? []) }

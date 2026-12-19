@@ -263,31 +263,32 @@ struct ConversionProvenanceValidation {
 
 extension ConversionProvenanceValidation {
     private mutating func checkTimes(_ root: Object) {
-        _ = timestamp(root["recorded"], at: "Provenance.recorded")
+        timestamp(WrittenFHIRInstant.parse(root["recorded"]?.string), at: "Provenance.recorded")
         let choices = ["occurredDateTime", "occurredPeriod"].filter { root[$0] != nil }
         if choices.count != 1 {
             deferCheck("profile.provenance-occurred-choice", "Provenance.occurred[x]")
         }
         if let dateTime = root["occurredDateTime"] {
-            _ = timestamp(dateTime, at: "Provenance.occurredDateTime")
+            timestamp(WrittenFHIRInstant.parse(dateTime.string), at: "Provenance.occurredDateTime")
         }
         if let period = root["occurredPeriod"]?.object {
             let path = "Provenance.occurredPeriod"
             members(period, allowed: ["start", "end"], at: path)
-            let start = period["start"].flatMap { timestamp($0, at: path + ".start") }
-            let end = period["end"].flatMap { timestamp($0, at: path + ".end") }
-            if let start, let end {
-                require(start <= end, "per-1", path, "The end must be at or after the start")
-            }
+            let written = WrittenFHIRPeriod(root["occurredPeriod"])
+            if period["start"] != nil { timestamp(written.start, at: path + ".start") }
+            if period["end"] != nil { timestamp(written.end, at: path + ".end") }
+            errors += written.diagnostics(strict: false, location: path)
         }
     }
 
-    private mutating func timestamp(_ value: LosslessJSONValue?, at path: String) -> ExactProvenanceTime? {
-        guard let text = value?.string, let time = ExactProvenanceTime(text) else {
+    private mutating func timestamp(_ parsed: WrittenFHIRInstant.ParseResult, at path: String) {
+        switch parsed {
+        case .exact:
+            break
+        case .invalidDate:
+            require(false, "profile.time-lexical", path, "Invalid Gregorian date")
+        case .unavailable:
             deferCheck("profile.time-precision", path)
-            return nil
         }
-        require(time.validDate, "profile.time-lexical", path, "Invalid Gregorian date")
-        return time.validDate ? time : nil
     }
 }

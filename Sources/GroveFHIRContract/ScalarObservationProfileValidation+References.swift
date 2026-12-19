@@ -99,15 +99,21 @@ extension ScalarObservationProfileValidation {
         )
     }
 
-    mutating func checkEffectiveTimezoneShape(_ root: [String: LosslessJSONValue]) {
-        checkTimezoneMetadata(root["_effectiveDateTime"], location: "Observation._effectiveDateTime")
-        if let period = root["effectivePeriod"]?.object {
-            checkTimezoneMetadata(period["_start"], location: "Observation.effectivePeriod._start")
-            checkTimezoneMetadata(period["_end"], location: "Observation.effectivePeriod._end")
+    mutating func checkEffectiveTimezoneShape(
+        _ root: [String: LosslessJSONValue],
+        dateTime: WrittenFHIRInstant.ParseResult,
+        period: WrittenFHIRPeriod
+    ) {
+        checkTimezoneMetadata(root["_effectiveDateTime"], timestamp: dateTime, location: "Observation._effectiveDateTime")
+        if let members = root["effectivePeriod"]?.object {
+            checkTimezoneMetadata(members["_start"], timestamp: period.start, location: "Observation.effectivePeriod._start")
+            checkTimezoneMetadata(members["_end"], timestamp: period.end, location: "Observation.effectivePeriod._end")
         }
     }
 
-    private mutating func checkTimezoneMetadata(_ written: LosslessJSONValue?, location: String) {
+    private mutating func checkTimezoneMetadata(
+        _ written: LosslessJSONValue?, timestamp: WrittenFHIRInstant.ParseResult, location: String
+    ) {
         guard let written else {
             return
         }
@@ -130,11 +136,13 @@ extension ScalarObservationProfileValidation {
                 pending("profile.extension-coverage", path)
                 continue
             }
-            checkTimezoneExtension(extensionMembers, location: path)
+            checkTimezoneExtension(extensionMembers, timestamp: timestamp, location: path)
         }
     }
 
-    private mutating func checkTimezoneExtension(_ members: [String: LosslessJSONValue], location: String) {
+    private mutating func checkTimezoneExtension(
+        _ members: [String: LosslessJSONValue], timestamp: WrittenFHIRInstant.ParseResult, location: String
+    ) {
         checkMembers(members, allowed: ["url", "valueCode"], location: location)
         require(members["extension"] == nil, "profile.extension-nested", location, "Timezone forbids child extensions")
         let choices = Set(members.keys.filter { $0.hasPrefix("value") || $0.hasPrefix("_value") }.map {
@@ -145,19 +153,35 @@ extension ScalarObservationProfileValidation {
             pending("profile.extension-primitive", location)
             return
         }
-        // Timezone 5.4.0 requires agreement with the temporal primitive's offset.
-        // Code membership supplies no offset rule evidence for that instant.
-        pending("profile.timezone-offset", location)
-        // The pinned ValueSet composes IANA codes. The host's timezone database is not the pinned expansion.
-        guard let complete = requiredCodeSets["http://hl7.org/fhir/ValueSet/timezones"] else {
-            pending("profile.required-terminology", location + ".valueCode")
+        guard choices == ["valueCode"], members["extension"] == nil else {
             return
         }
-        require(
-            complete.contains(Data(code.utf8)),
-            "profile.required-binding",
-            location + ".valueCode",
-            "The timezone code is outside the supplied complete required value set"
-        )
+        let membership = PinnedTimezoneRules.membership(zone: code)
+        let complete = requiredCodeSets["http://hl7.org/fhir/ValueSet/timezones"]
+        if membership == .unknown || complete?.contains(Data(code.utf8)) == false {
+            fail("profile.required-binding", location + ".valueCode", "The timezone code is outside the exact required value set")
+            return
+        }
+        if membership == .indeterminate {
+            pending("profile.required-terminology", location + ".valueCode")
+            pending("profile.timezone-offset", location)
+            return
+        }
+        // The original JSON supplies the represented instant and offset. No rounded model or host zone lookup is used.
+        guard case let .exact(instant) = timestamp else {
+            pending("profile.timezone-offset", location)
+            return
+        }
+        switch PinnedTimezoneRules.agreement(zone: code, utcSecond: instant.utcSecond, writtenOffsetMinutes: instant.offsetMinutes) {
+        case .matches:
+            break
+        case .mismatch(let expectedSeconds):
+            let reason = expectedSeconds.isMultiple(of: 60)
+                ? "The represented offset disagrees with the pinned IANA timezone"
+                : "The historical IANA offset cannot be represented in whole FHIR minutes"
+            fail("profile.timezone-offset", location, reason)
+        case .unknownZone, .indeterminate:
+            pending("profile.timezone-offset", location)
+        }
     }
 }
