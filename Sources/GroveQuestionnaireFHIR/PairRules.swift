@@ -111,7 +111,7 @@ enum PairRules {
         }
     }
 
-    private static func object(_ resource: some Encodable) throws -> FHIRJSONObject {
+    static func object(_ resource: some Encodable) throws -> FHIRJSONObject {
         let data = try JSONEncoder().encode(resource)
         guard let object = try JSONSerialization.jsonObject(with: data) as? FHIRJSONObject else {
             throw ContractError.invalidQuestionnaireCanonical("non-object FHIR JSON")

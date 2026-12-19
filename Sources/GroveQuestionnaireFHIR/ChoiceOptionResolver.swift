@@ -37,8 +37,9 @@ enum ChoiceOptionResolver {
                 $0.fhirCoding?.system == system && $0.fhirCoding?.code == code
             }
         }
-        // A coding without a system is the option without a system, or otherwise a code-only input.
-        return try options.first { $0.id == code } ?? codeOnly(code, in: options)
+        // A coding without a system is the option without a system, or otherwise a code-only input. The id alone
+        // doesn't decide: an option with that id may carry another code.
+        return try options.first { $0.fhirCoding == nil && $0.answerValue == nil && $0.id == code } ?? codeOnly(code, in: options)
     }
 
     /// Resolves a native option token. A token containing `|` is already qualified and

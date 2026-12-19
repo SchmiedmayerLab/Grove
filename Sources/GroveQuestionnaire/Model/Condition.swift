@@ -131,22 +131,49 @@ extension Questionnaire {
             case integer(Int)
             /// A decimal, compared numerically with integer and decimal responses.
             ///
-            /// It keeps the digits it was given, such as a FHIR `answerDecimal`, so that a
-            /// comparison never depends on binary floating-point rounding. A float literal such as
-            /// `.decimal(36.52)` passes through `Double` and carries its binary expansion
-            /// (`36.52000000000000512`); write `Decimal(string: "36.52")`, or use the `NumberQuestion` operators.
+            /// It keeps the digits it was given, such as a FHIR `answerDecimal` or the literal in
+            /// `.decimal(36.52)`, so that a comparison never depends on binary floating-point rounding.
             case decimal(Decimal)
             case string(String)
             case date(DateComponents)
-            /// A quantity, compared against quantity responses in the unit `unitCode`; units are not converted,
-            /// and a `nil` `unitCode` compares only with responses without a unit.
-            case quantity(value: Decimal, unitCode: String?)
+            /// A quantity, compared against quantity responses in the same unit, as a FHIR `answerQuantity`.
+            ///
+            /// Units are not converted. A `code` without a `system` takes the system the question gives it, and
+            /// without one counts as unit text, since FHIR records a unit code only together with its system.
+            ///
+            /// The ordered operators need a code and a system: they compare with responses in the same coded unit,
+            /// and a response in any other unit, or a value with only `unit` text, leaves the comparison open.
+            /// `equal` and `notEqual` always decide: coded units are the same when code and system are, and units
+            /// without a code when their text is.
+            case quantity(value: Decimal, system: URL? = nil, code: String? = nil, unit: String? = nil)
             /// A choice option, identified by its ``Questionnaire/Task/Kind-swift.struct/ChoiceConfig/Option/id``.
             ///
             /// For options created from FHIR codings, the id is the `system|code` token
             /// (or the bare code when the coding has no system), so matching honors the
             /// coding's system per FHIR enableWhen semantics.
             case SCMCOption(id: String)
+
+            /// A decimal with the digits `value` is written with: `.decimal(36.52)` equals an answer of 36.52.
+            public static func decimal(_ value: some Numeric & LosslessStringConvertible) -> Self {
+                .decimal(digits(of: value))
+            }
+
+            /// A quantity whose value has the digits `value` is written with.
+            public static func quantity(
+                value: some Numeric & LosslessStringConvertible,
+                system: URL? = nil,
+                code: String? = nil,
+                unit: String? = nil
+            ) -> Self {
+                .quantity(value: digits(of: value), system: system, code: code, unit: unit)
+            }
+
+            private static func digits(of value: some Numeric & LosslessStringConvertible) -> Decimal {
+                guard let decimal = Decimal(shortestDigitsOf: value) else {
+                    preconditionFailure("A condition compares with a finite value within the range of Decimal, not \(value).")
+                }
+                return decimal
+            }
         }
         
         /// The lack of a condition.

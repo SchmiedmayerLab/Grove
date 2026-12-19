@@ -193,13 +193,42 @@ extension GroveQuestionnaire.Questionnaire {
         ).first?.value, styleSensitive.value?.bool == true {
             warnings.append("The questionnaire declares itself style-sensitive; this renderer does not apply rendering-style/xhtml.")
         }
-        warnings += systemlessCodingWarnings(in: other.item ?? [])
+        warnings += identityWarnings(in: other.item ?? [])
+        warnings += try conditionWarnings(of: other)
+        return warnings
+    }
+
+    /// Reports every enableWhen condition without an outcome, such as one that compares a date question with a code:
+    /// an item that depends on it alone stays hidden, whatever the participant answers.
+    private static func conditionWarnings(of other: ModelsR4.Questionnaire) throws(ConversionError) -> [String] {
+        let definitions: [FHIRJSONObject]
+        do {
+            definitions = try (other.item ?? []).map { try PairRules.object($0) }
+        } catch {
+            throw .other("The enableWhen conditions cannot be read: \(error)")
+        }
+        let rules = PairEnableWhenRules(definitions: definitions)
+        var warnings: [String] = []
+        var pending = definitions
+        while !pending.isEmpty {
+            let item = pending.removeFirst()
+            let conditions = item["enableWhen"] as? [FHIRJSONObject] ?? []
+            for (condition, rule) in zip(conditions, rules.rules(of: item) ?? []) where rule == nil {
+                let question = condition["question"] as? String ?? "?"
+                warnings.append(
+                    "The enableWhen condition on item '\(item["linkId"] as? String ?? "?")' has no outcome for any answer "
+                        + "to question '\(question)', so it never applies."
+                )
+            }
+            pending = (item["item"] as? [FHIRJSONObject] ?? []) + pending
+        }
         return warnings
     }
 
     /// A coding without a system matches only an answer coding without a system, so every enableWhen
-    /// `answerCoding` and every `answerOption` coding without one is reported.
-    private static func systemlessCodingWarnings(in items: [ModelsR4.QuestionnaireItem]) -> [String] {
+    /// `answerCoding` and every `answerOption` coding without one is reported. A quantity without a unit code has no
+    /// order, so an ordered comparison with one, which never applies, is reported too.
+    private static func identityWarnings(in items: [ModelsR4.QuestionnaireItem]) -> [String] {
         items.flatMap { item in
             let linkId = item.linkId.value?.string ?? "?"
             var warnings: [String] = []
@@ -208,6 +237,11 @@ extension GroveQuestionnaire.Questionnaire {
                     let code = coding.code?.value?.string ?? "?"
                     warnings.append("The enableWhen coding '\(code)' on item '\(linkId)' has no system, so it matches only answers without a system.")
                 }
+                let ordered: [QuestionnaireItemOperator] = [.greaterThan, .lessThan, .greaterThanOrEqual, .lessThanOrEqual]
+                if case .quantity(let quantity) = condition.answer, quantity.code?.value == nil,
+                   let comparison = condition.operator.value, ordered.contains(comparison) {
+                    warnings.append("The enableWhen quantity on item '\(linkId)' has no unit code, so '\(comparison.rawValue)' never applies.")
+                }
             }
             for option in item.answerOption ?? [] {
                 if case .coding(let coding) = option.value, coding.system?.value == nil {
@@ -215,7 +249,7 @@ extension GroveQuestionnaire.Questionnaire {
                     warnings.append("The answer option '\(code)' on item '\(linkId)' has no system, so only enableWhen codings without a system match it.")
                 }
             }
-            return warnings + systemlessCodingWarnings(in: item.item ?? [])
+            return warnings + identityWarnings(in: item.item ?? [])
         }
     }
 
@@ -852,7 +886,8 @@ extension ModelsR4.QuestionnaireItem {
                         let components = DateComponents(
                             hour: numericCast(time.hour),
                             minute: numericCast(time.minute),
-                            second: Int(time.second.doubleValue)
+                            second: time.wholeSeconds,
+                            nanosecond: time.nanoseconds
                         )
                         options.append(.init(id: "time|\(time.description)", title: title(.init(time.description)), answerValue: .time(components)))
                     case .reference:
@@ -1188,13 +1223,19 @@ extension ModelsR4.QuestionnaireItemInitial.ValueX {
                 day: dateTime.date.day.map(numericCast),
                 hour: (dateTime.time?.hour).map(numericCast),
                 minute: (dateTime.time?.minute).map(numericCast),
-                second: (dateTime.time?.second.doubleValue).map(Int.init)
+                second: dateTime.time?.wholeSeconds,
+                nanosecond: dateTime.time?.nanoseconds
             ))
         case .time(let value):
             guard let time = value.value else {
                 return nil
             }
-            return .date(DateComponents(hour: numericCast(time.hour), minute: numericCast(time.minute), second: Int(time.second.doubleValue)))
+            return .date(DateComponents(
+                hour: numericCast(time.hour),
+                minute: numericCast(time.minute),
+                second: time.wholeSeconds,
+                nanosecond: time.nanoseconds
+            ))
         default:
             return nil
         }
@@ -1406,10 +1447,13 @@ extension ModelsR4.QuestionnaireItemEnableWhen.AnswerX {
         case .integer(let value):
             return .integer(Int(try Self.unwrap(value.value?.integer)))
         case .quantity(let quantity):
-            // Same-unit magnitude comparison; unit conversion is out of scope, so a
-            // condition whose unit differs from the question's simply never matches.
-            let value = try Self.unwrap(quantity.value?.value?.decimal)
-            return .quantity(value: value, unitCode: quantity.code?.value?.string ?? quantity.unit?.value?.string)
+            // The unit identity as written; units are not converted.
+            return .quantity(
+                value: try Self.unwrap(quantity.value?.value?.decimal),
+                system: quantity.system?.value?.url,
+                code: quantity.code?.value?.string,
+                unit: quantity.unit?.value?.string
+            )
         case .reference(let value):
             throw .other("Unsupported comparison value '\(value)'")
         case .string(let value):
@@ -1436,7 +1480,8 @@ extension ModelsR4.QuestionnaireItemEnableWhen.AnswerX {
             return DateComponents(
                 hour: numericCast(time.hour),
                 minute: numericCast(time.minute),
-                second: Int(time.second.doubleValue)
+                second: time.wholeSeconds,
+                nanosecond: time.nanoseconds
             )
         case .dateTime(let value):
             guard let value = value.value else {
@@ -1450,7 +1495,8 @@ extension ModelsR4.QuestionnaireItemEnableWhen.AnswerX {
                 day: (value.date.day).map(numericCast),
                 hour: (value.time?.hour).map(numericCast),
                 minute: (value.time?.minute).map(numericCast),
-                second: (value.time?.second.doubleValue).map(Int.init)
+                second: value.time?.wholeSeconds,
+                nanosecond: value.time?.nanoseconds
             )
         default:
             return nil
