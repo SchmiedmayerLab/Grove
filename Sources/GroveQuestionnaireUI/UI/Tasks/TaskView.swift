@@ -271,13 +271,13 @@ struct TaskView: View {
     @ViewBuilder private var yesNoRows: some View {
         SimpleChoiceRow(
             id: "true",
-            title: Self.booleanChoiceTitle(true, locale: locale),
+            title: Self.booleanChoiceTitle(true, language: language, sheetLocale: locale),
             subtitle: "",
             isSelected: selection(of: true)
         )
         SimpleChoiceRow(
             id: "false",
-            title: Self.booleanChoiceTitle(false, locale: locale),
+            title: Self.booleanChoiceTitle(false, language: language, sheetLocale: locale),
             subtitle: "",
             isSelected: selection(of: false),
             isSeparated: true
@@ -327,9 +327,13 @@ struct TaskView: View {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension TaskView {
-    /// The title of a Yes or No choice in the locale of the questionnaire sheet, which may differ from the process locale.
-    static func booleanChoiceTitle(_ answer: Bool, locale: Locale) -> String {
-        if answer {
+    /// The title of a Yes or No choice, in the language the questions render in.
+    ///
+    /// That is not always the sheet's: a questionnaire that doesn't offer the sheet's language renders in its base
+    /// language. Without a rendering language, the title follows the sheet, which may differ from the process locale.
+    static func booleanChoiceTitle(_ answer: Bool, language: String?, sheetLocale: Locale) -> String {
+        let locale = language.map { Locale(identifier: $0) } ?? sheetLocale
+        return if answer {
             LocalizedStringResource("Yes", bundle: .atURL(from: .module)).localizedString(for: locale)
         } else {
             LocalizedStringResource("No", bundle: .atURL(from: .module)).localizedString(for: locale)
