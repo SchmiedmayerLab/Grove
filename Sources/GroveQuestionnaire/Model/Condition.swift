@@ -131,10 +131,8 @@ extension Questionnaire {
             case integer(Int)
             /// A decimal, compared numerically with integer and decimal responses.
             ///
-            /// It keeps the digits it was given, such as a FHIR `answerDecimal`, so that a
-            /// comparison never depends on binary floating-point rounding. A float literal such as
-            /// `.decimal(36.52)` passes through `Double` and carries its binary expansion
-            /// (`36.52000000000000512`); write `Decimal(string: "36.52")`, or use the `NumberQuestion` operators.
+            /// It keeps the digits it was given, such as a FHIR `answerDecimal` or the literal in
+            /// `.decimal(36.52)`, so that a comparison never depends on binary floating-point rounding.
             case decimal(Decimal)
             case string(String)
             case date(DateComponents)
@@ -154,6 +152,28 @@ extension Questionnaire {
             /// (or the bare code when the coding has no system), so matching honors the
             /// coding's system per FHIR enableWhen semantics.
             case SCMCOption(id: String)
+
+            /// A decimal with the digits `value` is written with: `.decimal(36.52)` equals an answer of 36.52.
+            public static func decimal(_ value: some Numeric & LosslessStringConvertible) -> Self {
+                .decimal(digits(of: value))
+            }
+
+            /// A quantity whose value has the digits `value` is written with.
+            public static func quantity(
+                value: some Numeric & LosslessStringConvertible,
+                system: URL? = nil,
+                code: String? = nil,
+                unit: String? = nil
+            ) -> Self {
+                .quantity(value: digits(of: value), system: system, code: code, unit: unit)
+            }
+
+            private static func digits(of value: some Numeric & LosslessStringConvertible) -> Decimal {
+                guard let decimal = Decimal(shortestDigitsOf: value) else {
+                    preconditionFailure("A condition compares with a finite value within the range of Decimal, not \(value).")
+                }
+                return decimal
+            }
         }
         
         /// The lack of a condition.

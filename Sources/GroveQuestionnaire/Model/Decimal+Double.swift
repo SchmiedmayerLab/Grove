@@ -17,9 +17,8 @@ extension Decimal {
     /// `Decimal(value)` instead expands the binary value, so `36.52` becomes `36.52000000000000512`.
     ///
     /// `nil` for a value that is not finite or lies outside the range of `Decimal`.
-    package init?(shortestDigitsOf value: Double) {
-        guard value.isFinite,
-              let decimal = Decimal(string: String(value), locale: Locale(identifier: "en_US_POSIX")) else {
+    package init?(shortestDigitsOf value: some Numeric & LosslessStringConvertible) {
+        guard let decimal = Decimal(string: String(value), locale: Locale(identifier: "en_US_POSIX")), decimal.isFinite else {
             return nil
         }
         self = decimal

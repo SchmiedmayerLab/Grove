@@ -194,6 +194,34 @@ extension GroveQuestionnaire.Questionnaire {
             warnings.append("The questionnaire declares itself style-sensitive; this renderer does not apply rendering-style/xhtml.")
         }
         warnings += identityWarnings(in: other.item ?? [])
+        warnings += try conditionWarnings(of: other)
+        return warnings
+    }
+
+    /// Reports every enableWhen condition without an outcome, such as one that compares a date question with a code:
+    /// an item that depends on it alone stays hidden, whatever the participant answers.
+    private static func conditionWarnings(of other: ModelsR4.Questionnaire) throws(ConversionError) -> [String] {
+        let definitions: [FHIRJSONObject]
+        do {
+            definitions = try (other.item ?? []).map { try PairRules.object($0) }
+        } catch {
+            throw .other("The enableWhen conditions cannot be read: \(error)")
+        }
+        let rules = PairEnableWhenRules(definitions: definitions)
+        var warnings: [String] = []
+        var pending = definitions
+        while !pending.isEmpty {
+            let item = pending.removeFirst()
+            let conditions = item["enableWhen"] as? [FHIRJSONObject] ?? []
+            for (condition, rule) in zip(conditions, rules.rules(of: item) ?? []) where rule == nil {
+                let question = condition["question"] as? String ?? "?"
+                warnings.append(
+                    "The enableWhen condition on item '\(item["linkId"] as? String ?? "?")' has no outcome for any answer "
+                        + "to question '\(question)', so it never applies."
+                )
+            }
+            pending = (item["item"] as? [FHIRJSONObject] ?? []) + pending
+        }
         return warnings
     }
 

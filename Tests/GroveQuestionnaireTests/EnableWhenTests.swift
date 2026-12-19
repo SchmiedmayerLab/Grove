@@ -215,6 +215,21 @@ struct EnableWhenTests {
         #expect(try enabled("gated", in: responses))
     }
 
+    /// A number written in a condition keeps its digits, as a literal and as a variable.
+    @Test
+    func conditionNumbersKeepTheirDigits() throws {
+        typealias Value = GroveQuestionnaire.Questionnaire.Condition.Value
+        let exact = try #require(Decimal(string: "36.52", locale: Locale(identifier: "en_US_POSIX")))
+        let variable = 36.52
+        #expect(Value.decimal(36.52) == .decimal(exact))
+        #expect(Value.decimal(variable) == .decimal(exact))
+        #expect(Value.decimal(3) == .decimal(Decimal(3)))
+        #expect(Value.quantity(value: 36.52, code: "Cel") == .quantity(value: exact, code: "Cel"))
+        #expect(Decimal(shortestDigitsOf: Double.nan) == nil)
+        #expect(Decimal(shortestDigitsOf: Double.infinity) == nil)
+        #expect(Decimal(shortestDigitsOf: Double.greatestFiniteMagnitude) == nil)
+    }
+
     // MARK: Inequality and codings
 
     /// `!=` holds when no answer equals the value, so also without an answer; with several answers, one equal
@@ -270,6 +285,49 @@ struct EnableWhenTests {
         #expect(warnings.contains { $0.contains("answer option 'red' on item 'color'") })
         #expect(warnings.contains { $0.contains("enableWhen coding 'red' on item 'without-system'") })
         #expect(warnings.contains { $0.contains("enableWhen coding 'red' on item 'not-red-without-system'") })
+    }
+
+    /// A condition that no answer can decide hides its item for good, so the import reports it.
+    @Test
+    func conditionsWithoutAnOutcomeAreReported() throws {
+        let code = QuestionnaireItemEnableWhen.AnswerX.coding(Coding(code: "red", system: FHIRPrimitive(FHIRURI(stringLiteral: Self.colors))))
+        var group = item("group", .group)
+        group.item = [item("nested", .display, when: [condition("born", .notEqual, code)])]
+        let questionnaire = try questionnaire([
+            item("born", .date),
+            item("name", .string),
+            item("by-code", .display, when: [condition("born", .equal, code)]),
+            item("after-a-name", .display, when: [condition("name", .greaterThan, .string("M"))]),
+            item("by-date", .display, when: [condition("born", .greaterThan, .date(FHIRPrimitive(try FHIRDate("2000"))))]),
+            item("by-name", .display, when: [condition("name", .equal, .string("M"))]),
+            item("answered", .display, when: [condition("born", .exists, .boolean(true))]),
+            group
+        ])
+        let warnings = questionnaire.metadata.administrationWarnings.filter { $0.contains("has no outcome") }
+        #expect(warnings.count == 3)
+        for (linkId, question) in [("by-code", "born"), ("after-a-name", "name"), ("nested", "born")] {
+            #expect(warnings.contains { $0.contains("on item '\(linkId)'") && $0.contains("question '\(question)'") })
+        }
+    }
+
+    /// An option's id doesn't stand for another option's code: a code without a system that two options carry, or
+    /// that one option carries and another has as its id, is ambiguous.
+    @Test
+    func aCodeWithoutASystemIsNotTakenFromAnotherOptionsId() throws {
+        typealias Option = GroveQuestionnaire.Questionnaire.Task.Kind.ChoiceConfig.Option
+        let system = try #require(URL(string: Self.colors))
+        let other = try #require(URL(string: "http://example.org/other"))
+        let misleading = [
+            Option(id: "red", title: "Blue", fhirCoding: .init(system: system, code: "blue")),
+            Option(id: "1", title: "Red", fhirCoding: .init(system: other, code: "red"))
+        ]
+        #expect(throws: ChoiceOptionResolver.ResolutionError.ambiguousCode(code: "red", optionIDs: ["1", "red"])) {
+            _ = try ChoiceOptionResolver.coding(system: nil, code: "red", in: misleading)
+        }
+        let plain = [Option(id: "\(Self.colors)|red", title: "Red", fhirCoding: .init(system: system, code: "red")), Option(id: "red", title: "Red")]
+        #expect(try ChoiceOptionResolver.coding(system: nil, code: "red", in: plain)?.id == "red")
+        // The form's own tokens are ids.
+        #expect(try ChoiceOptionResolver.token("red", in: misleading)?.id == "red")
     }
 
     // MARK: Follow-up occurrences
