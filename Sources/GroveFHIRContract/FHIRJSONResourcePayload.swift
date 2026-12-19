@@ -64,7 +64,9 @@ public enum StrictJSONDocument {
     /// Canonically equivalent names, such as `currentKeyID` spelled with the Kelvin sign, count as duplicates by
     /// default. `JSONDecoder` and Swift dictionaries treat them as one name and keep only one of the values.
     ///
-    /// - parameter rejectCanonicalAliases: Pass `false` only if every consumer compares member names byte by byte.
+    /// - Parameters:
+    ///   - data: The UTF-8 bytes of one JSON object or array.
+    ///   - rejectCanonicalAliases: Pass `false` only if every consumer compares member names byte by byte.
     public static func validate(_ data: Data, rejectCanonicalAliases: Bool = true) throws {
         var scanner = StrictJSONScanner(data)
         try scanner.validate(rejectCanonicalAliases: rejectCanonicalAliases)
