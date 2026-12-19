@@ -225,7 +225,7 @@ struct FHIRDateExportTests {
             }
             return responses
         }
-        for (day, text) in [(3, "Shown"), (1, nil)] {
+        for (day, text) in [(3, "Shown"), (2, nil), (1, nil)] {
             for source in [questionnaire, imported] {
                 let responses = responses(to: source, seenOn: day, note: text)
                 #expect(responses.shouldEnable(task: try Self.task("note", in: source)) == (text != nil))

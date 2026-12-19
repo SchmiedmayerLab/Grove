@@ -159,10 +159,8 @@ enum ConditionAnswer {
             }
             return answer.prefix(common).lexicographicallyPrecedes(value.prefix(common)) ? .orderedAscending : .orderedDescending
         case .dateAndTime where value.hour == nil:
-            // A condition without a time compares with the answer's date; on the same day, the answer's time
-            // leaves the order open.
-            let order = compare(answer, value, style: .dateOnly)
-            return order == .orderedSame && answer.hour != nil ? nil : order
+            // A condition without a time compares with the answer's date, so any time on that day equals it.
+            return compare(answer, value, style: .dateOnly)
         case .dateAndTime:
             let calendar = Calendar.dateAnswers(in: .current)
             guard let answer = calendar.date(from: answer), let value = calendar.date(from: value) else {

@@ -403,8 +403,8 @@ struct PairEnableWhenTests {
                 "visit": .string("2024-03-01"), "wake": .string("07:30:00"),
                 "temperature": .quantity(101, code: "[degF]")
             ],
-            disabled: ["early-riser"],
-            notEvaluated: ["early", "after-visit", "fever"]
+            disabled: ["early-riser", "after-visit"],
+            notEvaluated: ["early", "fever"]
         )
     ]
 

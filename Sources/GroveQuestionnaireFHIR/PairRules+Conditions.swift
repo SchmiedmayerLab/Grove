@@ -121,6 +121,8 @@ struct PairTemporal: Equatable {
     }
 
     /// The order of two values; values that agree down to the coarser precision of the two have no order.
+    ///
+    /// A date without a time compares with the day the other value states, so any time on that day equals it.
     func compare(to other: Self) -> ComparisonResult? {
         if let seconds, let otherSeconds = other.seconds {
             return seconds == otherSeconds ? PairCondition.order(fraction, other.fraction) : PairCondition.order(seconds, otherSeconds)
@@ -128,7 +130,7 @@ struct PairTemporal: Equatable {
         for (left, right) in zip(date, other.date) where left != right {
             return PairCondition.order(left, right)
         }
-        return date.count == other.date.count && seconds == nil && other.seconds == nil ? .orderedSame : nil
+        return date.count == other.date.count ? .orderedSame : nil
     }
 }
 

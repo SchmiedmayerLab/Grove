@@ -155,9 +155,10 @@ struct EnableWhenTests {
             item("seen", .dateTime),
             item("seen-after-2024", .display, when: [condition("seen", .greaterThan, .dateTime(FHIRPrimitive(DateTime("2024"))))]),
             item("seen-after-2023", .display, when: [condition("seen", .greaterThan, .dateTime(FHIRPrimitive(DateTime("2023"))))]),
-            // A date-time answer on the day of a date without a time has no order relative to it.
+            // A date-time answer equals the day it is on.
             item("seen-on-the-day", .display, when: [condition("seen", .greaterThanOrEqual, .dateTime(FHIRPrimitive(DateTime("2024-03-05"))))]),
             item("seen-not-on-the-day", .display, when: [condition("seen", .notEqual, .dateTime(FHIRPrimitive(DateTime("2024-03-05"))))]),
+            item("seen-after-the-day", .display, when: [condition("seen", .greaterThan, .dateTime(FHIRPrimitive(DateTime("2024-03-05"))))]),
             item("seen-after-the-day-before", .display, when: [
                 condition("seen", .greaterThan, .dateTime(FHIRPrimitive(DateTime("2024-03-04"))))
             ])
@@ -171,8 +172,9 @@ struct EnableWhenTests {
         responses.responses["seen"] = .init(value: .date(DateComponents(year: 2024, month: 3, day: 5, hour: 10, minute: 0)))
         #expect(try !enabled("seen-after-2024", in: responses))
         #expect(try enabled("seen-after-2023", in: responses))
-        #expect(try !enabled("seen-on-the-day", in: responses))
+        #expect(try enabled("seen-on-the-day", in: responses))
         #expect(try !enabled("seen-not-on-the-day", in: responses))
+        #expect(try !enabled("seen-after-the-day", in: responses))
         #expect(try enabled("seen-after-the-day-before", in: responses))
     }
 
