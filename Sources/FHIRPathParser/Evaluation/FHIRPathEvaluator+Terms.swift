@@ -12,10 +12,10 @@ import Foundation
 extension FHIRPathExpressionPlan {
     static func unquote(_ text: String) -> String {
         var result = text
-        if (result.hasPrefix("'") && result.hasSuffix("'") && result.count >= 2)
-            || (result.hasPrefix("`") && result.hasSuffix("`") && result.count >= 2)
-            || (result.hasPrefix("\"") && result.hasSuffix("\"") && result.count >= 2) {
-            result = String(result.dropFirst().dropLast())
+        // A leading combining mark can share a grapheme cluster with the opening quote.
+        let scalars = text.unicodeScalars
+        if let quote = scalars.first, quote == scalars.last, quote == "'" || quote == "`" || quote == "\"", text.utf8.count >= 2 {
+            result = String(scalars.dropFirst().dropLast())
         }
         guard result.contains("\\") else {
             return result
