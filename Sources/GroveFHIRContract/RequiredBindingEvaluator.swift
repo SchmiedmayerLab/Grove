@@ -326,6 +326,7 @@ extension RequiredBindingEvaluator {
     static func literalCodingSelection(_ coding: [String: LosslessJSONValue], system: String, code: String) -> Membership {
         guard Table.literalCoding(coding),
               let writtenSystem = coding["system"]?.string, !writtenSystem.isEmpty, writtenSystem.utf8.count <= 1024,
+              InheritedInvariantEvaluator.literalAbsoluteURL(writtenSystem) || writtenSystem.utf8.elementsEqual("urn:iso:std:iso:11073:10101".utf8),
               let writtenCode = coding["code"]?.string, Table.validCode(writtenCode) else {
             return .unresolved
         }

@@ -154,7 +154,7 @@ struct RequiredBindingEvaluatorTests {
         let result = try evidence("""
             {"resourceType":"Observation","identifier":[
               {"type":{"coding":[{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-output"}]},"use":"usual"},
-              {"type":{"coding":[{"system":"urn:foreign","code":"source-record"}]},"use":"wrong"},
+              {"type":{"coding":[{"system":"https://example.org/foreign","code":"source-record"}]},"use":"wrong"},
               {"type":{"coding":[{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-record","display":"Record"}]},"use":"official"},
               {"type":{"coding":[{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-record"}]},"use":"Official"}
             ]}
@@ -202,7 +202,7 @@ struct RequiredBindingEvaluatorTests {
             {"resourceType":"Observation","identifier":[
               {"type":{"coding":[{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-record"}]},"use":"usual"},
               {"type":{"coding":[{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-output"}]},"value":"without-use"},
-              {"type":{"coding":[{"system":"urn:other","code":"unmatched"}]},"use":"invalid"},
+              {"type":{"coding":[{"system":"https://example.org/other","code":"unmatched"}]},"use":"invalid"},
               {"type":{"coding":[{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-record"}]},"_use":{"extension":[{"url":"urn:x"}]}}
             ]}
             """)
@@ -329,7 +329,7 @@ struct RequiredBindingEvaluatorTests {
         let role = #"{"coding":[{"system":"\#(metadata)","code":"HKMetadataKeyHeartRateMotionContext"}]}"#
         let result = try evidence("""
             {"resourceType":"Observation","component":[
-              {"code":{"coding":[{"system":"urn:other","code":"HKMetadataKeyHeartRateMotionContext"}]},"valueCodeableConcept":{"text":"ignored"}},
+              {"code":{"coding":[{"system":"https://example.org/other","code":"HKMetadataKeyHeartRateMotionContext"}]},"valueCodeableConcept":{"text":"ignored"}},
               {"code":\(role),"valueCodeableConcept":{"coding":[{"system":"urn:translation","code":"active"},{"system":"\(motion)","code":"active","version":"0.10.0"}]}},
               {"code":\(role),"valueCodeableConcept":{"coding":[{"system":"\(motion)","code":"Active"}]}},
               {"code":\(role),"valueCodeableConcept":{"text":"bad"},"valueQuantity":{"value":1}},
