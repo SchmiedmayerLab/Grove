@@ -1882,7 +1882,14 @@ def generate(catalog_directory: Path) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--catalog-directory", type=Path, required=True)
+    parser.add_argument("--catalog-directory", type=Path)
+    parser.add_argument("--profile-guide-evidence", type=Path)
+    parser.add_argument("--profile-validator-assets", type=Path)
+    parser.add_argument(
+        "--profile-validation-output", type=Path,
+        default=Path("Sources/GroveFHIRContract/GeneratedProfileValidation.swift"),
+    )
+    parser.add_argument("--profile-coverage-output", type=Path)
     parser.add_argument(
         "--output",
         type=Path,
@@ -1895,17 +1902,32 @@ def main() -> int:
     )
     parser.add_argument("--check", action="store_true")
     arguments = parser.parse_args()
-    outputs = {
-        arguments.output: generate(arguments.catalog_directory),
-        arguments.healthkit_output: generate_healthkit(arguments.catalog_directory),
-    }
+    profile_mode = arguments.profile_guide_evidence or arguments.profile_validator_assets or arguments.profile_coverage_output
+    if arguments.catalog_directory and profile_mode:
+        parser.error("catalog and candidate profile generation use separate guide revisions; run each mode separately")
+    outputs = {}
+    if arguments.catalog_directory:
+        outputs.update({
+            arguments.output: generate(arguments.catalog_directory),
+            arguments.healthkit_output: generate_healthkit(arguments.catalog_directory),
+        })
+    if profile_mode:
+        if not arguments.profile_guide_evidence or not arguments.profile_validator_assets:
+            parser.error("profile generation requires both --profile-guide-evidence and --profile-validator-assets")
+        from generate_grove_fhir_profile_validation import generate as generate_profiles
+        profile_swift, coverage = generate_profiles(arguments.profile_guide_evidence, arguments.profile_validator_assets)
+        outputs[arguments.profile_validation_output] = profile_swift
+        if arguments.profile_coverage_output:
+            outputs[arguments.profile_coverage_output] = coverage
+    if not outputs:
+        parser.error("provide --catalog-directory or the profile package evidence")
     if arguments.check:
         stale = [
             path for path, generated in outputs.items()
             if (path.read_text(encoding="utf-8") if path.exists() else "") != generated
         ]
         for path in stale:
-            print(f"error: {path} is not synchronized with the grove-fhir catalogs", file=sys.stderr)
+            print(f"error: {path} is not synchronized with the grove-fhir inputs", file=sys.stderr)
         return 1 if stale else 0
     for path, generated in outputs.items():
         path.parent.mkdir(parents=True, exist_ok=True)

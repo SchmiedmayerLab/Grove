@@ -10,15 +10,31 @@
 # Emits the selected Swift producer's R4 resources and validates them against the exact
 # adapter-inclusive grove-fhir package stack. No resources are uploaded.
 #
-# Usage: Scripts/validate-fhir-conformance.sh [healthkit|questionnaire|sensor|all]
+# Usage: Scripts/validate-fhir-conformance.sh [healthkit|questionnaire|sensor|all|profile-candidate]
+#
+# profile-candidate checks the separately pinned Grove FHIR 0.10.0 snapshot candidate offline.
+# GROVE_PROFILE_GUIDE_EVIDENCE must contain the verified build provenance, release manifest, guide
+# archives and machine contract archive. GROVE_PROFILE_VALIDATOR_ASSETS must contain the matching
+# validator manifest, package archives and package cache. The generator checks their exact hashes.
+# This offline check uses the public package closure. The other modes continue using the
+# repository's catalog pin and their existing package provisioning.
 
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+COMPONENT="${1:-${GROVE_FHIR_COMPONENT:-healthkit}}"
+if [ "$COMPONENT" = "profile-candidate" ]; then
+    : "${GROVE_PROFILE_GUIDE_EVIDENCE:?profile-candidate requires the exact offline guide release evidence directory}"
+    : "${GROVE_PROFILE_VALIDATOR_ASSETS:?profile-candidate requires the matching offline validator manifest, archives and cache}"
+    exec python3 Scripts/generate-grove-fhir-swift-contract.py \
+        --profile-guide-evidence "$GROVE_PROFILE_GUIDE_EVIDENCE" \
+        --profile-validator-assets "$GROVE_PROFILE_VALIDATOR_ASSETS" \
+        --check
+fi
+
 ./Scripts/check-fhir-canonical-hygiene.sh
 
-COMPONENT="${1:-${GROVE_FHIR_COMPONENT:-healthkit}}"
 GUIDES="${GROVE_FHIR_GUIDES:-$(pwd)/.fhir/grove-fhir}"
 # Grove pins grove-fhir by commit. A release is pinned by its version and by the commit its tag named when pinned: a tag
 # can be moved, as grove-fhir's 0.6.0 was, and a moved tag would change the contract checked here without any change to
