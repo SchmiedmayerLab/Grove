@@ -346,19 +346,18 @@ extension FHIRPathEvaluator {
         case "/":
             return rhs == 0 ? [] : [.decimal(lhs / rhs)]
         case "div":
-            return rhs == 0 ? [] : [.decimal(Self.truncatedQuotient(of: lhs, by: rhs))]
+            return rhs == 0 ? [] : [.decimal(Self.truncatedTowardZero(lhs / rhs))]
         case "mod":
-            return rhs == 0 ? [] : [.decimal(lhs - Self.truncatedQuotient(of: lhs, by: rhs) * rhs)]
+            return rhs == 0 ? [] : [.decimal(lhs - Self.truncatedTowardZero(lhs / rhs) * rhs)]
         default:
             throw FHIRPathEvaluationError.unsupported("operator '\(operatorText)'")
         }
     }
 
-    /// The quotient truncated toward zero, as FHIRPath's `div` and `mod` define them.
-    private static func truncatedQuotient(of lhs: Decimal, by rhs: Decimal) -> Decimal {
-        var quotient = lhs / rhs
+    static func truncatedTowardZero(_ value: Decimal) -> Decimal {
+        var operand = value
         var truncated = Decimal()
-        NSDecimalRound(&truncated, &quotient, 0, quotient < 0 ? .up : .down)
+        NSDecimalRound(&truncated, &operand, 0, value < 0 ? .up : .down)
         return truncated
     }
 
