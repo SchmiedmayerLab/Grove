@@ -26,8 +26,6 @@ struct GuideEnableWhen99Tests {
     /// Following the guide for these on one side only would make a completed response fail its export, so both sides
     /// have to change together. A case that comes to agree has to leave the list, or the test fails.
     private static let openCases: Set<String> = [
-        // A date alone against a date with a time: ordered by the calendar days as written here, undecidable in the guide.
-        "civil-date-time-and-instant-order-is-indeterminate",
         // Fractions beyond 28 significant digits, which the guide's validator rounds away and Grove compares in full.
         "date-time-fraction-rounds-at-guide-decimal-precision",
         "time-rounding-keeps-an-exact-halfway-tie-even",

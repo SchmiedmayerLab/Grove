@@ -491,6 +491,11 @@ struct PairEnableWhenTests {
         func selected(_ codes: String...) -> QuestionnaireResponses.Response.Value {
             .choice(.init(selectedOptions: Set(codes.map { "\(colors)|\($0)" })))
         }
+        func time(day: Int, hour: Int, minute: Int) -> QuestionnaireResponses.Response.Value {
+            .date(DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute, second: 0))
+        }
+        let onset = Task(id: "source", title: "Source", kind: .dateTime(.init(style: .dateAndTime)), isOptional: true)
+        let afterSecond = compare(.greaterThan, .date(DateComponents(year: 2026, month: 12, day: 2)))
         let age = NumberQuestion.integer("source", "Source")
         return [
             .init(name: "integer >= 18, met", source: number(.integer), answer: .number(20), condition: age >= 18, isShown: true),
@@ -501,7 +506,9 @@ struct PairEnableWhenTests {
             .init(name: "choice != code without system", source: choice(), answer: selected("a"), condition: compare(.notEqual, .SCMCOption(id: "a")), isShown: true),
             .init(name: "choice !=, not answered", source: choice(), answer: nil, condition: compare(.notEqual, .SCMCOption(id: "\(colors)|a")), isShown: true),
             .init(name: "integer !=, not answered", source: number(.integer), answer: nil, condition: compare(.notEqual, .integer(3)), isShown: true),
-            .init(name: "several != one of them", source: choice(several: true), answer: selected("a", "b"), condition: compare(.notEqual, .SCMCOption(id: "\(colors)|a")), isShown: false)
+            .init(name: "several != one of them", source: choice(several: true), answer: selected("a", "b"), condition: compare(.notEqual, .SCMCOption(id: "\(colors)|a")), isShown: false),
+            .init(name: "date and time > an earlier day", source: onset, answer: time(day: 3, hour: 0, minute: 30), condition: afterSecond, isShown: true),
+            .init(name: "date and time > a later day", source: onset, answer: time(day: 1, hour: 23, minute: 30), condition: afterSecond, isShown: false)
         ]
     }()
 
