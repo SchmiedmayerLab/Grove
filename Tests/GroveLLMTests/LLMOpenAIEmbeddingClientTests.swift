@@ -17,10 +17,6 @@ import Testing
 
 @Suite("LLMOpenAIEmbeddingClient")
 struct LLMOpenAIEmbeddingClientTests {
-    private let endpointA = URL(string: "https://embeddings-a.example/v1")!
-    private let endpointB = URL(string: "https://embeddings-b.example/v1")!
-
-
     // MARK: - Helpers
 
     private final class Flag: @unchecked Sendable {
@@ -53,6 +49,10 @@ struct LLMOpenAIEmbeddingClientTests {
             try await handler(request, body, baseURL, operationID)
         }
     }
+
+    private let endpointA = URL(string: "https://embeddings-a.example/v1")!
+    private let endpointB = URL(string: "https://embeddings-b.example/v1")!
+
 
     private func fixtureResponse(
         embeddings: [(index: Int, vector: [Float])],

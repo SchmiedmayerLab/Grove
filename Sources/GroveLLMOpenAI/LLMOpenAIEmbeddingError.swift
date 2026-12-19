@@ -131,7 +131,7 @@ public enum LLMOpenAIEmbeddingError: LLMError {
              (.responseTooLarge, .responseTooLarge),
              (.malformedResponse, .malformedResponse):
             true
-        case (.provider(let lhsError), .provider(let rhsError)):
+        case let (.provider(lhsError), .provider(rhsError)):
             lhsError == rhsError
         case (.connectivity, .connectivity):
             true

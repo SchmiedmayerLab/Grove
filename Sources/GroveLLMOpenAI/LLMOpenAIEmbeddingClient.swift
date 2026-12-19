@@ -13,13 +13,12 @@ import FoundationNetworking
 public import GeneratedOpenAIClient
 public import GroveLLM
 public import OpenAPIRuntime
-import OSLog
 
 
 /// OpenAI-compatible embeddings client that does not require a chat session or Spezi `LLMRunner`.
 ///
 /// Uses the generated `createEmbedding` operation with bearer authentication and optional retries.
-/// Retries default to ``RetryPolicy/never``. Configuring retries may submit additional charged work;
+/// Retries default to `RetryPolicy.never`. Configuring retries may submit additional charged work;
 /// cancellation is never retried by that policy.
 ///
 /// Chunking, vector storage, retrieval ranking, and authorization remain application responsibilities.
@@ -43,8 +42,6 @@ import OSLog
 /// ```
 @available(iOS 18, macOS 15, watchOS 11, *)
 public struct LLMOpenAIEmbeddingClient: LLMEmbeddingProvider {
-    private static let logger = Logger(subsystem: "org.grovealliance", category: "GroveLLMOpenAI.Embeddings")
-
     /// Default maximum number of texts per request (OpenAI array upper bound).
     public static let defaultMaxBatchCount = 2048
     /// Default UTF-8 byte bound per input after JSON string escaping.
@@ -70,7 +67,7 @@ public struct LLMOpenAIEmbeddingClient: LLMEmbeddingProvider {
     ///   - serverURL: OpenAI-compatible API base URL.
     ///   - authToken: Token source evaluated on every request. Prefer `.constant` or `.closure` on Linux;
     ///     `.keychain` requires `keychainStorage`.
-    ///   - retryPolicy: Retry policy. Defaults to ``RetryPolicy/never``. `.attempts` must be at least `1`.
+    ///   - retryPolicy: Retry policy. Defaults to `RetryPolicy.never`. `.attempts` must be at least `1`.
     ///     Explicit retries can submit additional charged work; cancellation is not retried.
     ///   - maxBatchCount: Maximum texts per request. Must be positive.
     ///   - maxInputBytes: Maximum UTF-8 bytes per input after JSON escaping. Must be positive.
@@ -80,7 +77,7 @@ public struct LLMOpenAIEmbeddingClient: LLMEmbeddingProvider {
     ///   - transport: Injectable OpenAPI transport for tests. Defaults to an ephemeral `URLSession`.
     ///   - middlewares: Extra middlewares appended after auth, retry, response-size, and request-id capture.
     ///
-    /// Prefer ``RemoteLLMInferenceAuthToken/constant(_:)`` or ``RemoteLLMInferenceAuthToken/closure(_:)`` for the
+    /// Prefer `RemoteLLMInferenceAuthToken.constant(_:)` or `RemoteLLMInferenceAuthToken.closure(_:)` for the
     /// auth token. Keychain-backed tokens require the Spezi chat session path and are not accepted here.
     public init(
         serverURL: URL,
@@ -139,6 +136,22 @@ public struct LLMOpenAIEmbeddingClient: LLMEmbeddingProvider {
     }
 
 
+    private static func validateConfiguration(
+        retryPolicy: RetryPolicy,
+        maxBatchCount: Int,
+        maxInputBytes: Int,
+        maxRequestBytes: Int,
+        maxResponseBytes: Int
+    ) throws {
+        if case .attempts(let count) = retryPolicy, count < 1 {
+            throw LLMOpenAIEmbeddingError.invalidRetryPolicy
+        }
+        guard maxBatchCount > 0, maxInputBytes > 0, maxRequestBytes > 0, maxResponseBytes > 0 else {
+            throw LLMOpenAIEmbeddingError.invalidLimit
+        }
+    }
+
+
     /// Embeds a text batch.
     ///
     /// - Parameters:
@@ -177,7 +190,6 @@ public struct LLMOpenAIEmbeddingClient: LLMEmbeddingProvider {
             if let embeddingError = error.underlyingError as? LLMOpenAIEmbeddingError {
                 throw embeddingError
             }
-            Self.logger.error("GroveLLMOpenAI embeddings connectivity failure: \(error)")
             throw LLMOpenAIEmbeddingError.connectivity(error)
         } catch {
             throw LLMOpenAIEmbeddingError.connectivity(error)
@@ -194,21 +206,6 @@ public struct LLMOpenAIEmbeddingClient: LLMEmbeddingProvider {
 
 
     // MARK: - Validation
-
-    private static func validateConfiguration(
-        retryPolicy: RetryPolicy,
-        maxBatchCount: Int,
-        maxInputBytes: Int,
-        maxRequestBytes: Int,
-        maxResponseBytes: Int
-    ) throws {
-        if case .attempts(let count) = retryPolicy, count < 1 {
-            throw LLMOpenAIEmbeddingError.invalidRetryPolicy
-        }
-        guard maxBatchCount > 0, maxInputBytes > 0, maxRequestBytes > 0, maxResponseBytes > 0 else {
-            throw LLMOpenAIEmbeddingError.invalidLimit
-        }
-    }
 
     private func validateInputs(_ texts: [String], dimensions: Int?) throws {
         guard !texts.isEmpty else {
@@ -259,7 +256,7 @@ public struct LLMOpenAIEmbeddingClient: LLMEmbeddingProvider {
         requestedDimensions: Int?
     ) throws -> LLMEmbeddingResult {
         let usage = try mapUsage(response.usage)
-        var slots: [[Float]?] = Array(repeating: nil, count: expectedCount)
+        var slots: [Int: [Float]] = [:]
 
         for item in response.data {
             guard item.index >= 0, item.index < expectedCount else {
@@ -275,10 +272,10 @@ public struct LLMOpenAIEmbeddingClient: LLMEmbeddingProvider {
             slots[item.index] = vector
         }
 
-        guard slots.allSatisfy({ $0 != nil }) else {
+        let vectors = (0..<expectedCount).compactMap { slots[$0] }
+        guard vectors.count == expectedCount else {
             throw LLMOpenAIEmbeddingError.malformedResponse
         }
-        let vectors = slots.map { $0! }
         let dimensions = vectors[0].count
         guard dimensions > 0 else {
             throw LLMOpenAIEmbeddingError.malformedResponse

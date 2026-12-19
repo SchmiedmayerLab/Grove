@@ -225,7 +225,7 @@ Now the OpenAI API Key entry view will appear within your application's onboardi
 
 ### Embeddings
 
-Use ``LLMOpenAIEmbeddingClient`` when you need embeddings without a chat session, Spezi `LLMRunner`, UI, or keychain dependency. Pass a caller-selected endpoint and ``RemoteLLMInferenceAuthToken`` (`.constant` or `.closure` work on Linux). Retries default to never; enabling retries can submit additional charged work.
+Use ``LLMOpenAIEmbeddingClient`` when you need embeddings without a chat session, Spezi `LLMRunner`, UI, or keychain dependency. Pass a caller-selected endpoint and `RemoteLLMInferenceAuthToken` (`.constant` or `.closure` work on Linux). Retries default to never; enabling retries can submit additional charged work.
 
 Chunking, vector storage, retrieval ranking, and authorization remain application responsibilities.
 

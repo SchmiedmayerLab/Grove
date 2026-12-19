@@ -11,38 +11,6 @@ import HTTPTypes
 import OpenAPIRuntime
 
 
-/// Bounds HTTP response bodies before the generated OpenAPI decoder consumes them.
-@available(iOS 18, macOS 15, watchOS 11, *)
-struct ResponseByteLimitMiddleware: ClientMiddleware {
-    let maxResponseBytes: Int
-
-
-    func intercept(
-        _ request: HTTPRequest,
-        body: HTTPBody?,
-        baseURL: URL,
-        operationID _: String,
-        next: (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
-    ) async throws -> (HTTPResponse, HTTPBody?) {
-        let (response, responseBody) = try await next(request, body, baseURL)
-        guard let responseBody else {
-            return (response, nil)
-        }
-
-        var collected = Data()
-        collected.reserveCapacity(min(maxResponseBytes, 64 * 1024))
-        for try await chunk in responseBody {
-            let nextCount = collected.count + chunk.count
-            guard nextCount <= maxResponseBytes else {
-                throw LLMOpenAIEmbeddingError.responseTooLarge
-            }
-            collected.append(contentsOf: chunk)
-        }
-        return (response, HTTPBody(collected))
-    }
-}
-
-
 /// Captures a provider request identifier from embedding response headers when present.
 @available(iOS 18, macOS 15, watchOS 11, *)
 final class EmbeddingRequestIDBox: @unchecked Sendable {
@@ -84,5 +52,37 @@ struct EmbeddingRequestIDMiddleware: ClientMiddleware {
             }
         }
         return (response, responseBody)
+    }
+}
+
+
+/// Bounds HTTP response bodies before the generated OpenAPI decoder consumes them.
+@available(iOS 18, macOS 15, watchOS 11, *)
+struct ResponseByteLimitMiddleware: ClientMiddleware {
+    let maxResponseBytes: Int
+
+
+    func intercept(
+        _ request: HTTPRequest,
+        body: HTTPBody?,
+        baseURL: URL,
+        operationID _: String,
+        next: (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        let (response, responseBody) = try await next(request, body, baseURL)
+        guard let responseBody else {
+            return (response, nil)
+        }
+
+        var collected = Data()
+        collected.reserveCapacity(min(maxResponseBytes, 64 * 1024))
+        for try await chunk in responseBody {
+            let nextCount = collected.count + chunk.count
+            guard nextCount <= maxResponseBytes else {
+                throw LLMOpenAIEmbeddingError.responseTooLarge
+            }
+            collected.append(contentsOf: chunk)
+        }
+        return (response, HTTPBody(collected))
     }
 }
