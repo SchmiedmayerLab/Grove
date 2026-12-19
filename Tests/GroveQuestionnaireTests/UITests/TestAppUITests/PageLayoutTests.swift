@@ -60,6 +60,33 @@ final class PageLayoutTests: TestAppUITests, @unchecked Sendable {
             "Editor \(editor.frame) should remain between navigation \(navigationBar.frame) and action \(action.frame) while typing."
         )
     }
+
+    /// In a wide window the questions sit in a readable column, and the margins beside them still scroll the page.
+    @MainActor
+    func testMarginsBesideTheQuestionsScrollThePage() throws {
+        let previousOrientation = XCUIDevice.shared.orientation
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = previousOrientation }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launchAppAndStartExample("Question Kinds", in: .swiftDSL)
+
+        let page = questionnaire.navigationBar.frame
+        let form = app.collectionViews["GroveQuestionnaireSection"].firstMatch
+        XCTAssert(form.waitForExistence(timeout: 5))
+        let action = questionnaire.primaryAction.frame
+        try XCTSkipUnless(action.minX - page.minX > 40, "Only a wide page has margins beside the questions.")
+        // Found by its text: an index names another element once the ones above it have scrolled away.
+        let text = app.staticTexts[form.staticTexts.firstMatch.label].firstMatch
+        let before = text.frame
+        XCTAssertGreaterThan(form.frame.width, action.width + 80, "The form should reach into the margins.")
+        XCTAssertGreaterThanOrEqual(before.minX, action.minX, "The questions should line up with the page's action.")
+
+        let margin = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: form.frame.minX + 12, dy: form.frame.midY))
+        margin.press(forDuration: 0.05, thenDragTo: margin.withOffset(CGVector(dx: 0, dy: -form.frame.height / 3)))
+        XCTAssertTrue(
+            waitUntil(timeout: 5) { !text.exists || text.frame.minY < before.minY - 50 },
+            "A drag in the margin should scroll the page."
+        )
+    }
     #endif
 
 

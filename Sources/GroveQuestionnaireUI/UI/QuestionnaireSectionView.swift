@@ -81,16 +81,13 @@ struct QuestionnaireSectionView<Header: View>: View {
             #if os(iOS)
             // The card edges already separate adjacent questions.
             .listSectionSpacing(Self.cardGap)
-            // Split the inset to preserve both card corners and align the rows with the footer.
-            .contentMargins(.horizontal, QuestionnaireColumn.horizontalInset / 2, for: .scrollContent)
-            .padding(.horizontal, QuestionnaireColumn.horizontalInset / 2)
             #endif
+            .questionnaireFormWidth()
             .dismissesKeyboardLikeAForm()
             // Safe-area padding keeps scrolled cards inset while progress still tracks the navigation bar.
             .safeAreaPadding(.top, Self.cardGap / 2)
             .modifier(PageNaming(title: pageTitle, subtitle: pageSubtitle, inBar: progress.contains(.bar)))
             .modifier(PageProgressReporting(fraction: pageFraction))
-            .questionnairePageWidth()
             .questionnaireActions { primaryAction }
             #if os(iOS)
             .questionnaireFormBackground()

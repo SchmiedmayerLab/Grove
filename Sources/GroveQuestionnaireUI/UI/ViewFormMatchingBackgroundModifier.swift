@@ -26,10 +26,42 @@ private struct QuestionnaireColumnWidth: ViewModifier {
             .frame(maxWidth: .infinity)
     }
 }
+
+/// Centers the cards of a form by its content margins. The form keeps the full width, so the margins beside the cards
+/// scroll and dismiss the keyboard too, and the scroll indicator stays at the window's edge.
+@available(iOS 18, *)
+private struct QuestionnaireFormWidth: ViewModifier {
+    @Environment(\.readableColumnWidth) private var readableColumnWidth
+    @State private var width: CGFloat = 0
+
+    /// Half the inset is padding around the form, to preserve both card corners, and at least the other half is margin.
+    private let halfInset = QuestionnaireColumn.horizontalInset / 2
+
+    private var margin: CGFloat {
+        max(halfInset, (width - readableColumnWidth) / 2 + QuestionnaireColumn.horizontalInset)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .contentMargins(.horizontal, margin, for: .scrollContent)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .padding(.horizontal, halfInset)
+    }
+}
 #endif
 
 
 extension View {
+    /// Centers the cards of a questionnaire page in a readable column, aligned with the page's action.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    func questionnaireFormWidth() -> some View {
+        #if os(iOS)
+        modifier(QuestionnaireFormWidth())
+        #else
+        self
+        #endif
+    }
+
     /// Centers a page or an action whose side margins are supplied by its container.
     func questionnairePageWidth(horizontalInset: CGFloat = 0) -> some View {
         #if os(iOS)

@@ -215,20 +215,19 @@ public struct MessagesView: View {
         }
     }
 
-    public var body: some View {
-        conversation.conversationWidth()
-    }
-
     /// The conversation itself, plus everything that decides where it is scrolled to.
-    private var conversation: some View {
+    public var body: some View {
+        // Only the content is held to the conversation's width: the margins beside it scroll and dismiss the
+        // keyboard too, and the scroll indicator stays at the window's edge.
         ScrollView {
             messageStack
                 .padding(.top, insets.top)
                 .padding(.bottom, insets.bottom)
                 .scrollTargetLayout()
+                .conversationWidth()
         }
         .overlay {
-            emptyStateView
+            emptyStateView.conversationWidth()
         }
         #if !os(visionOS)
         .scrollDismissesKeyboard(.interactively)

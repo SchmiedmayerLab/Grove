@@ -159,20 +159,18 @@ public struct ChatView: View {
                 inputView
                     .frame(maxWidth: columns?.trailing)
                     .frame(maxWidth: .infinity, alignment: .trailing)
+                    .conversationWidth()
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
             }
             // Laid over the conversation below the composer's inset, the fan-out's scroll view grew into that inset
             // and took the taps meant for the composer, its close button among them.
             .overlay(alignment: .bottom) {
                 if queue.isExpanded {
-                    QueuedMessagesFanOut(queue: queue, cornerRadius: 22)
-                        .frame(maxWidth: columns?.trailing)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    QueuedMessagesFanOut(queue: queue, cornerRadius: 22, columnWidth: columns?.trailing)
                         .padding(.bottom, composerHeight)
                         .transition(.opacity)
                 }
             }
-            .conversationWidth()
             #if os(iOS)
             .onGeometryChange(for: ChatColumns?.self, of: ChatColumns.init) { division = $0 }
             #endif
