@@ -1,0 +1,40 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import Foundation
+import Testing
+
+@testable import GroveFHIRContract
+
+/// Reuse the guide's authoritative positive and negative corpus when installed by FHIR Output Conformance.
+@Suite(.enabled(
+    if: FileManager.default.fileExists(
+        atPath: groveFHIRRoot.appendingPathComponent("Conformance/corpora/mobile-profile-invariants/corpus.json").path
+    ),
+    "Requires the grove-fhir mobile profile invariant corpus"
+)) struct MobileHeartRateInvariantCorpusTests {
+    private var corpus: URL { groveFHIRRoot.appendingPathComponent("Conformance/corpora/mobile-profile-invariants") }
+    @Test
+    func controlDefersUnresolvedTerminologyAndReferenceProfiles() throws {
+        let result = WearableProfileValidator.validate(observationJSON: try Data(contentsOf: corpus.appendingPathComponent("control.json")))
+        #expect(result.outcome == .indeterminate)
+        #expect(result.diagnostics.contains { $0.code == "profile.extension-coverage" || $0.code == "profile.element-coverage" })
+    }
+    @Test(arguments: [
+        ("date-only-effective", "grove-mobile-effective-1"), ("date-only-period", "grove-mobile-effective-1"),
+        ("text-only-code", "grove-mobile-code-system-1"), ("foreign-code-system", "grove-mobile-code-system-1"),
+        ("foreign-body-site", "grove-mobile-body-site-1"), ("text-only-body-site", "grove-mobile-body-site-1"),
+        ("foreign-method", "grove-mobile-method-1"), ("foreign-data-absent-reason", "profile.data-absent-reason-binding"),
+        ("foreign-component-data-absent-reason", "profile.data-absent-reason-binding")
+    ]) func rejectsCorpusMutation(file: String, code: String) throws {
+        let bytes = try Data(contentsOf: corpus.appendingPathComponent(file + ".json"))
+        let result = WearableProfileValidator.validate(observationJSON: bytes)
+        #expect(result.outcome == .invalid, "\(file) \(result.diagnostics)")
+        #expect(result.diagnostics.contains { $0.code == code })
+    }
+}
