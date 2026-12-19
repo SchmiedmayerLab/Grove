@@ -31,6 +31,16 @@ struct StrictJSONDocumentTests {
         }
     }
 
+    @Test("A caller can tell a duplicate member from malformed JSON")
+    func statesWhyADocumentIsRefused() {
+        let refusals: [(String, StrictJSONDocument.ValidationError)] = [
+            (#"{"a":1,"\u0061":2}"#, .duplicateMember("a")), (#"{"a":1"#, .invalidJSON), ("1", .scalarRoot), ("\u{FEFF}{}", .byteOrderMark)
+        ]
+        for (json, reason) in refusals {
+            #expect(throws: reason) { try StrictJSONDocument.validate(Data(json.utf8)) }
+        }
+    }
+
     @Test
     func fhirResourceValidationStillRejectsCanonicalAliases() throws {
         try FHIRJSONResourcePayload.validate(Data(#"{"resourceType":"Observation","é":1}"#.utf8))
