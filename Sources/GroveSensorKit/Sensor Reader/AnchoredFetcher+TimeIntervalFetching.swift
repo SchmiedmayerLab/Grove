@@ -90,12 +90,17 @@ extension AnchoredFetcher {
                     return
                 }
                 if currentAnchor.timestamp == .distantPast {
-                    // first time
+                    // First time. The start date is kept even if it lies in the quarantine period: starting at the cutoff
+                    // instead would later collect data recorded before the caller's start date.
                     let initialAnchor = currentAnchor.advancedPastEmptyRange(
-                        to: Swift.min(initialStartDate ?? quarantineCutoff.addingTimeInterval(-Duration.days(7).timeInterval), quarantineCutoff)
+                        to: initialStartDate ?? quarantineCutoff.addingTimeInterval(-Duration.days(7).timeInterval)
                     )
                     guard try anchor.update(from: currentAnchor, to: initialAnchor) else {
                         throw SensorKit.QueryAnchorAcknowledgementError.staleCursor
+                    }
+                    guard initialAnchor.timestamp < quarantineCutoff else {
+                        state = .done
+                        return
                     }
                     currentAnchor = initialAnchor
                 }

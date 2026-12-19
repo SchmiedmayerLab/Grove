@@ -64,6 +64,43 @@ struct SensorKitBatchReplayTokenTests {
         #expect(try anchor.value.resetGeneration == 0)
     }
 
+    /// A start date within the quarantine period is where the first later fetch begins, not the earlier cutoff.
+    @Test
+    func initialStartDateInTheQuarantinePeriodIsNotMovedBack() async throws {
+        enum Stop: Error { case requested }
+        let cutoff = Date(timeIntervalSinceReferenceDate: 10_000_000)
+        let start = cutoff.addingTimeInterval(12 * 60 * 60)
+        let anchor = ManagedQueryAnchor.ephemeral(startDate: nil)
+        func fetcher(
+            cutoff: Date,
+            fetchOperation: @escaping AnchoredFetcher<SRAmbientLightSample>.TimeIntervalBasedFetcher.FetchOperation
+        ) -> AnchoredFetcher<SRAmbientLightSample>.TimeIntervalBasedFetcher {
+            .init(
+                sensor: .ambientLight,
+                anchor: anchor,
+                quarantineCutoff: cutoff,
+                batchSize: 60,
+                device: .current,
+                initialStartDate: start,
+                fetchOperation: fetchOperation
+            )
+        }
+        var first = fetcher(cutoff: cutoff) { _, _, range in
+            Issue.record("Nothing after the start date is available yet, but \(range) was read")
+            throw Stop.requested
+        }
+        #expect(try await first.next(isolation: nil) == nil)
+        #expect(try anchor.value.timestamp == start)
+
+        var second = fetcher(cutoff: cutoff.addingTimeInterval(24 * 60 * 60)) { _, _, range in
+            #expect(range.lowerBound == start)
+            throw Stop.requested
+        }
+        await #expect(throws: Stop.self) {
+            _ = try await second.next(isolation: nil)
+        }
+    }
+
     @Test
     func nativeBoundaryIsValidWhateverItsDate() throws {
         // A date is a projection of the native clock, so after a wall-clock correction a boundary's date can precede the cursor's.
