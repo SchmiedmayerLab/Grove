@@ -88,7 +88,8 @@ class StageProfileAssetsTests(unittest.TestCase):
                      self.release_name: release_hash, self.provenance_name: provenance_hash,
                      "unlisted-canary.tgz": PROFILE.digest(b"not a package")}
         self.write_sums()
-        patcher = patch.multiple(PROFILE, VALIDATOR_MANIFEST_SHA=manifest_hash, PROVENANCE_SHA=provenance_hash)
+        patcher = patch.multiple(PROFILE, VALIDATOR_MANIFEST_SHA=manifest_hash, PROVENANCE_SHA=provenance_hash,
+                                 SOURCE_EVIDENCE_SHA=None)
         patcher.start()
         self.addCleanup(patcher.stop)
         patcher = patch.object(staging, "verify_guides_checkout")

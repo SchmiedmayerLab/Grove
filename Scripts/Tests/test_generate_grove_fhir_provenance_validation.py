@@ -12,7 +12,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).parents[1]))
 import generate_grove_fhir_provenance_validation as generator
 
-EVIDENCE = os.environ.get("GROVE_PROFILE_GUIDE_EVIDENCE")
+EVIDENCE = os.environ.get("GROVE_PROFILE_SOURCE_EVIDENCE")
 ASSETS = os.environ.get("GROVE_PROFILE_VALIDATOR_ASSETS")
 
 
@@ -20,7 +20,7 @@ ASSETS = os.environ.get("GROVE_PROFILE_VALIDATOR_ASSETS")
 class ProvenanceGenerationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        packages, archives, cls.roots, closure, _ = generator.base.load_packages(Path(EVIDENCE), Path(ASSETS))
+        _, packages, archives, cls.roots, closure, _ = generator.base.verify_public_source(Path(EVIDENCE), Path(ASSETS))
         cls.index = generator.base.load_resources(
             packages, archives, closure, Path(ASSETS), additional_terminology=generator.TERMINOLOGY)
 

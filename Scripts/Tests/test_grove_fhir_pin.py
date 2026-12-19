@@ -41,6 +41,21 @@ class GroveFHIRPinTests(unittest.TestCase):
         self.assertIn(f'version: "{version.group(1)}"', sensor)
         self.assertIn('sourcePrecisionAdapters: Set<String> = ["google-health-api", "oura", "withings"]', catalog)
 
+    def test_static_invariants_share_profile_coverage_and_package_pins(self):
+        generator = (ROOT / "Scripts/generate-grove-fhir-static-invariants.py").read_text()
+        profile = (ROOT / "Sources/GroveFHIRContract/GeneratedProfileValidation.swift").read_text()
+        static = (ROOT / "Sources/GroveFHIRContract/GeneratedStaticMobileObservationInvariants.swift").read_text()
+        self.assertIn(f'REVISION = "{pinned("PINNED_GROVE_FHIR_COMMIT")}"', generator)
+        coverage = re.search(r'coverageSHA256 = "([0-9a-f]{64})"', profile)
+        self.assertIsNotNone(coverage)
+        self.assertIn(f'coverageSHA256 = "{coverage.group(1)}"', static)
+        for key in ("CORE", "MOBILE"):
+            package = re.search(rf'^{key} = "([^"]+)"$', generator, re.MULTILINE)
+            digest = re.search(rf'^    {key}: "([0-9a-f]{{64}})",$', generator, re.MULTILINE)
+            self.assertIsNotNone(package)
+            self.assertIsNotNone(digest)
+            self.assertIn(f'.init(identity: "{package.group(1)}", sha256: "{digest.group(1)}")', profile)
+
     def test_the_workflow_defaults_to_the_pinned_ref(self):
         # A workflow default the script pins no commit for would skip the moved-tag check.
         input_defaults = re.findall(r"^\s+grove_fhir_ref:\n(?:\s+\w+:.*\n)*?\s+default: (\S+)$", WORKFLOW, re.MULTILINE)

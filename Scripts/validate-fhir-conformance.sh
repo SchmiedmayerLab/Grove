@@ -32,7 +32,7 @@ if [ "$COMPONENT" = "profile-candidate" ]; then
         fi
         evidence=(--profile-source-evidence "$GROVE_PROFILE_SOURCE_EVIDENCE")
     else
-        : "${GROVE_PROFILE_GUIDE_EVIDENCE:?profile-candidate requires the exact offline guide release evidence directory}"
+        : "${GROVE_PROFILE_GUIDE_EVIDENCE:?profile-candidate requires GROVE_PROFILE_SOURCE_EVIDENCE or the exact legacy guide evidence directory}"
         evidence=(--profile-guide-evidence "$GROVE_PROFILE_GUIDE_EVIDENCE")
     fi
     : "${GROVE_PROFILE_VALIDATOR_ASSETS:?profile-candidate requires the matching offline validator assets}"
@@ -48,7 +48,7 @@ GUIDES="${GROVE_FHIR_GUIDES:-$(pwd)/.fhir/grove-fhir}"
 # Grove. An unreleased contract is pinned by its commit alone, with an empty version.
 # .github/workflows/tests.yml defaults to the same ref.
 PINNED_GROVE_FHIR_VERSION=
-PINNED_GROVE_FHIR_COMMIT=9979c5e1d9f2a67a05c8dcc78cf33e133f89171e
+PINNED_GROVE_FHIR_COMMIT=f6dd37f9a191a2579798bbaff6404097947562d4
 GROVE_FHIR_REF="${GROVE_FHIR_REF:-${PINNED_GROVE_FHIR_VERSION:-$PINNED_GROVE_FHIR_COMMIT}}"
 GUIDE_SOURCE="${GROVE_FHIR_GUIDE_SOURCE:-}"
 
