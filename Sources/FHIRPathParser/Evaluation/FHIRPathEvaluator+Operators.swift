@@ -60,6 +60,9 @@ extension FHIRPathEvaluator {
         case nil:
             return []
         case .integer(let integer):
+            if repeatBudget.isActive, integer == Int.min {
+                throw FHIRPathEvaluationError.typeMismatch("Integer overflow during repeat-bounded evaluation")
+            }
             return [.integer(-integer)]
         case .decimal(let decimal):
             return [.decimal(-decimal)]
@@ -79,12 +82,14 @@ extension FHIRPathEvaluator {
         if operatorText == "&" {
             let lhsString = try lhsValues.singleton?.stringValue ?? ""
             let rhsString = try rhsValues.singleton?.stringValue ?? ""
+            try activeRepeatBudget?.charge(lhsString.utf8.count)
+            try activeRepeatBudget?.charge(rhsString.utf8.count)
             return [.string(lhsString + rhsString)]
         }
         guard let lhsValue = try lhsValues.singleton, let rhsValue = try rhsValues.singleton else {
             return []
         }
-        return try Self.applyAdditive(lhsValue, rhsValue, operatorText: operatorText)
+        return try Self.applyAdditive(lhsValue, rhsValue, operatorText: operatorText, activeRepeatBudget: activeRepeatBudget)
     }
 
     private func evaluateMultiplicative(_ ctx: FHIRPathParser.MultiplicativeExpressionContext, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
@@ -96,7 +101,7 @@ extension FHIRPathEvaluator {
             return []
         }
         if case let (.integer(lhsInt), .integer(rhsInt)) = (lhsValue, rhsValue) {
-            return try Self.applyMultiplicative(lhsInt, rhsInt, operatorText: operatorText)
+            return try Self.applyMultiplicative(lhsInt, rhsInt, operatorText: operatorText, inRepeat: repeatBudget.isActive)
         }
         guard let lhsDecimal = lhsValue.decimalValue, let rhsDecimal = rhsValue.decimalValue else {
             throw FHIRPathEvaluationError.typeMismatch("Cannot apply '\(operatorText)' to \(lhsValue) and \(rhsValue)")
@@ -108,11 +113,31 @@ extension FHIRPathEvaluator {
         guard let lhs = ctx.expression(0), let rhs = ctx.expression(1) else {
             throw FHIRPathEvaluationError.malformedExpression("union without operands")
         }
-        var result = try evaluate(lhs, focus: focus)
-        for value in try evaluate(rhs, focus: focus) where !result.contains(value) {
-            result.append(value)
+        return try union(evaluate(lhs, focus: focus), evaluate(rhs, focus: focus))
+    }
+
+    /// The operator and function forms use the same existing value equality and left-hand ordering.
+    func union(_ lhs: [FHIRPathValue], _ rhs: [FHIRPathValue]) throws -> [FHIRPathValue] {
+        let budget = activeRepeatBudget
+        try budget?.chargeValues(lhs)
+        try budget?.charge(rhs.count)
+        var result = lhs
+        for candidate in rhs where try !collectionContains(result, matching: { $0 == candidate }) {
+            try budget?.chargeString(candidate)
+            result.append(candidate)
         }
         return result
+    }
+
+    /// Charge every attempted comparison while repeat work is bounded, including duplicate matches.
+    func collectionContains(_ collection: [FHIRPathValue], matching predicate: (FHIRPathValue) -> Bool) throws -> Bool {
+        guard let budget = activeRepeatBudget else {
+            return collection.contains(where: predicate)
+        }
+        return try collection.contains { value in
+            try budget.charge()
+            return predicate(value)
+        }
     }
 
     private func evaluateInequality(_ ctx: FHIRPathParser.InequalityExpressionContext, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
@@ -153,7 +178,7 @@ extension FHIRPathEvaluator {
             let result = lhsValues.isEmpty && rhsValues.isEmpty
             return [.boolean(operatorText == "~" ? result : !result)]
         }
-        return try Self.applyEquality(lhsValues, rhsValues, operatorText: operatorText)
+        return try Self.applyEquality(lhsValues, rhsValues, operatorText: operatorText, activeRepeatBudget: activeRepeatBudget)
     }
 
     private func evaluateMembership(_ ctx: FHIRPathParser.MembershipExpressionContext, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
@@ -166,7 +191,11 @@ extension FHIRPathEvaluator {
         if needles.isEmpty {
             return operatorText == "in" ? [] : [.boolean(false)]
         }
-        return [.boolean(needles.allSatisfy { needle in haystack.contains { $0.fhirEquals(needle) == .true } })]
+        let allContained = try needles.allSatisfy { needle in
+            try activeRepeatBudget?.charge()
+            return try collectionContains(haystack) { $0.fhirEquals(needle) == .true }
+        }
+        return [.boolean(allContained)]
     }
 
     private func evaluateAnd(_ ctx: FHIRPathParser.AndExpressionContext, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
@@ -247,11 +276,25 @@ extension FHIRPathEvaluator {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension FHIRPathEvaluator {
-    private static func applyAdditive(_ lhs: FHIRPathValue, _ rhs: FHIRPathValue, operatorText: String) throws -> [FHIRPathValue] {
+    private static func applyAdditive(
+        _ lhs: FHIRPathValue,
+        _ rhs: FHIRPathValue,
+        operatorText: String,
+        activeRepeatBudget: FHIRPathRepeatBudget?
+    ) throws -> [FHIRPathValue] {
         switch (lhs, rhs) {
         case let (.string(lhsString), .string(rhsString)) where operatorText == "+":
+            try activeRepeatBudget?.charge(lhsString.utf8.count)
+            try activeRepeatBudget?.charge(rhsString.utf8.count)
             return [.string(lhsString + rhsString)]
         case let (.integer(lhsInt), .integer(rhsInt)):
+            if activeRepeatBudget != nil {
+                let result = operatorText == "+" ? lhsInt.addingReportingOverflow(rhsInt) : lhsInt.subtractingReportingOverflow(rhsInt)
+                guard !result.overflow else {
+                    throw FHIRPathEvaluationError.typeMismatch("Integer overflow during repeat-bounded evaluation")
+                }
+                return [.integer(result.partialValue)]
+            }
             return [.integer(operatorText == "+" ? lhsInt + rhsInt : lhsInt - rhsInt)]
         case (.date, _), (.dateTime, _), (.time, _):
             guard case let .quantity(amount, unit) = rhs else {
@@ -271,9 +314,19 @@ extension FHIRPathEvaluator {
         }
     }
 
-    private static func applyMultiplicative(_ lhs: Int, _ rhs: Int, operatorText: String) throws -> [FHIRPathValue] {
+    private static func applyMultiplicative(_ lhs: Int, _ rhs: Int, operatorText: String, inRepeat: Bool) throws -> [FHIRPathValue] {
+        if inRepeat, lhs == Int.min, rhs == -1, operatorText == "div" || operatorText == "mod" {
+            throw FHIRPathEvaluationError.typeMismatch("Integer overflow during repeat-bounded evaluation")
+        }
         switch operatorText {
         case "*":
+            if inRepeat {
+                let result = lhs.multipliedReportingOverflow(by: rhs)
+                guard !result.overflow else {
+                    throw FHIRPathEvaluationError.typeMismatch("Integer overflow during repeat-bounded evaluation")
+                }
+                return [.integer(result.partialValue)]
+            }
             return [.integer(lhs * rhs)]
         case "div":
             return rhs == 0 ? [] : [.integer(lhs / rhs)]
@@ -313,14 +366,18 @@ extension FHIRPathEvaluator {
     private static func applyEquality(
         _ lhsValues: [FHIRPathValue],
         _ rhsValues: [FHIRPathValue],
-        operatorText: String
+        operatorText: String,
+        activeRepeatBudget: FHIRPathRepeatBudget?
     ) throws -> [FHIRPathValue] {
         let equivalence = operatorText == "~" || operatorText == "!~"
         var allEqual = lhsValues.count == rhsValues.count
         if allEqual {
             for (lhsValue, rhsValue) in zip(lhsValues, rhsValues) {
+                try activeRepeatBudget?.charge()
                 let equal: FHIRPathBoolean
                 if equivalence, case let (.string(lhsString), .string(rhsString)) = (lhsValue, rhsValue) {
+                    try activeRepeatBudget?.chargeProduct(lhsString.utf8.count, FHIRPathRepeatBudget.caseMappingExpansion)
+                    try activeRepeatBudget?.chargeProduct(rhsString.utf8.count, FHIRPathRepeatBudget.caseMappingExpansion)
                     equal = FHIRPathBoolean(lhsString.lowercased() == rhsString.lowercased())
                 } else {
                     equal = lhsValue.fhirEquals(rhsValue)

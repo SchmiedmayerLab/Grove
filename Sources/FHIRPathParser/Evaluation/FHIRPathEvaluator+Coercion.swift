@@ -104,7 +104,11 @@ extension FHIRPathEvaluator {
         case "month", "months", "mo":
             delta.month = count
         case "week", "weeks", "wk":
-            delta.day = count * 7
+            let days = count.multipliedReportingOverflow(by: 7)
+            guard !days.overflow else {
+                throw FHIRPathEvaluationError.typeMismatch("Calendar week offset exceeds integer range")
+            }
+            delta.day = days.partialValue
         case "day", "days", "d":
             delta.day = count
         case "hour", "hours", "h":

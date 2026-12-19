@@ -38,10 +38,20 @@ struct FHIRPathFunctionCall {
     func iterate(_ index: Int, transform: ([FHIRPathValue], FHIRPathValue) throws -> [FHIRPathValue]) throws -> [FHIRPathValue] {
         var results: [FHIRPathValue] = []
         for (itemIndex, item) in input.enumerated() {
+            let wasActive = evaluator.repeatBudget.isActive
+            try evaluator.activeRepeatBudget?.charge()
             var itemEvaluator = evaluator
             itemEvaluator.iterationIndex = itemIndex
             let value = try itemEvaluator.evaluate(params[index], focus: [item])
-            results.append(contentsOf: try transform(value, item))
+            let projected = try transform(value, item)
+            if let budget = evaluator.activeRepeatBudget {
+                // A repeat inside this iteration may have just activated the shared limit.
+                if !wasActive {
+                    try budget.chargeValues(results)
+                }
+                try budget.chargeValues(projected)
+            }
+            results.append(contentsOf: projected)
         }
         return results
     }
