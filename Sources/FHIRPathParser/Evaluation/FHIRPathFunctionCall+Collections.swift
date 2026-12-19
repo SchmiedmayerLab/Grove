@@ -236,6 +236,9 @@ extension FHIRPathFunctionCall {
                 }
                 return node.allDescendants.map(FHIRPathValue.init(node:))
             }
+        case "intersect":
+            try requireParams(1...1)
+            return try intersect(param(0))
         case "combine":
             try requireParams(1...1)
             let other = try param(0)
@@ -248,6 +251,24 @@ extension FHIRPathFunctionCall {
         default:
             return try evaluateConversion()
         }
+    }
+
+    private func intersect(_ other: [FHIRPathValue]) throws -> [FHIRPathValue] {
+        guard !input.isEmpty, !other.isEmpty else {
+            return []
+        }
+        let budget = evaluator.activeRepeatBudget
+        try budget?.chargeValues(input)
+        try budget?.chargeValues(other)
+        var result: [FHIRPathValue] = []
+        for candidate in input {
+            let matches = { (value: FHIRPathValue) in candidate.fhirEquals(value) == .true }
+            if try evaluator.collectionContains(other, matching: matches),
+               try !evaluator.collectionContains(result, matching: matches) {
+                result.append(candidate)
+            }
+        }
+        return result
     }
 
     /// Projects each frontier item, expanding only newly discovered results. Input items
