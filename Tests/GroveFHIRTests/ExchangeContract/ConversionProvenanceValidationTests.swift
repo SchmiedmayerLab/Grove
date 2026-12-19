@@ -96,7 +96,7 @@ struct ConversionProvenanceValidationTests {
             application.appleBundleIdentifier
         }
         let adapter = ExchangeAdapterContract(
-            adapterID: withings ? "withings" : "healthkit",
+            adapterID: withings ? ProviderContract.adapterID : "healthkit",
             provenanceProfile: withings ? Profile.providersConversionProvenance : Profile.healthkitConversionProvenance,
             applicationDeviceProfile: withings ? Profile.groveApplicationDevice : Profile.healthkitApplicationDevice,
             applicationIdentifier: withings ? nil : appleIdentifier
@@ -117,7 +117,7 @@ struct ConversionProvenanceValidationTests {
         observation.id = nil
         let draft = ExchangeRecordDraft(
             instant: Fixtures.instant,
-            sourceRecord: try assembler.envelope.scope.sourceRecord(sourceType: "heart-rate", nativeRecordID: "record-1"),
+            sourceRecord: try adapterSourceRecord(withings: withings, scope: assembler.envelope.scope),
             outputs: [ExchangeOutputDraft(role: "primary", resource: .observation(observation))]
         )
         let record = try assembler.assemble(draft).record
@@ -260,5 +260,18 @@ struct ConversionProvenanceValidationTests {
             !["profile.device-coding-display", "profile.device-parent-coverage"].contains($0.code)
         }
         #expect(remaining.map(\.code) == ["profile.graph-coverage"], "\(result.diagnostics)")
+    }
+
+    /// The synthetic repository scope stands for the Withings account when exercising the provider adapter.
+    private func adapterSourceRecord(withings: Bool, scope: ExchangeEnvelope.Scope) throws -> SourceRecordIdentity {
+        if withings {
+            return try scope.identityScope.providerRecord(
+                providerCode: .withings,
+                sourceType: "getmeas:11",
+                providerScope: scope.repositoryScope,
+                nativeRecordID: "record-1"
+            )
+        }
+        return try scope.sourceRecord(sourceType: "heart-rate", nativeRecordID: "record-1")
     }
 }
