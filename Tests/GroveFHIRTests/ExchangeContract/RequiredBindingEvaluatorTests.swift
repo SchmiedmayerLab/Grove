@@ -486,6 +486,105 @@ struct RequiredBindingEvaluatorTests {
     }
 
     @Test
+    func sourceTypeEvidenceBelongsToSelectedExtensionProfile() throws {
+        let base = "https://grovealliance.org/fhir/healthkit/StructureDefinition/"
+        let host = ["org.grovealliance.fhir.healthkit#0.10.0", base + "healthkit-observation", "0.10.0"]
+        let url = base + "healthkit-source-type"
+        let owner = [host[0], url, host[2]]
+        func selected(_ extensionMembers: String) throws -> SelectedSourceTypeHostEvidence.Selection {
+            let bytes = Data("""
+                {"resourceType":"Observation","extension":[{"url":"https://example.org/other","valueString":"other"},{"url":"\(url)"\(extensionMembers)}]}
+                """.utf8)
+            let value = try LosslessJSONValue(parsing: bytes)
+            return try #require(RequiredBindingEvaluator.evaluateSourceTypeExtensions(value, hostIdentity: host)?.extensions.first)
+        }
+        let accepted = try selected(#", "valueCode":"HKQuantityTypeIdentifierHeartRate""#)
+        #expect(accepted.hostIdentity == host)
+        #expect(accepted.evidence.identity == owner)
+        #expect(!accepted.evidence.complete)
+        let found = try finding("valueCode", in: accepted.evidence)
+        #expect(found.ruleID == 14823)
+        #expect(found.fingerprint == "eb1bf54a9cc5f8d6d6e92f82ad90b8be0a6aa37d9fb856a8061c1546039ff48b")
+        #expect(found.tableIndex == 75)
+        #expect(found.occurrences.map(\.index) == [1])
+        #expect(found.occurrences.map(\.membership) == [.member])
+        let rejected = try selected(#", "valueCode":"hkQuantityTypeIdentifierHeartRate""#)
+        #expect(try finding("valueCode", in: rejected.evidence).occurrences.map(\.membership) == [.nonmember])
+        for members in [
+            "", #", "valueString":"HKQuantityTypeIdentifierHeartRate""#,
+            #", "valueCode":"HKQuantityTypeIdentifierHeartRate","valueString":"other""#,
+            #", "valueCode":"HKQuantityTypeIdentifierHeartRate","_valueCode":{"id":"x"}"#
+        ] {
+            let unknown = try selected(members).evidence
+            #expect(unknown.unresolvedRuleIDs.contains(14823))
+            #expect(!unknown.notApplicableRuleIDs.contains(14823))
+        }
+        let ambiguous = try LosslessJSONValue(parsing: Data("""
+            {"resourceType":"Observation","extension":[{"url":"urn:unknown"},{"url":"\(url)","valueCode":"HKQuantityTypeIdentifierHeartRate"}]}
+            """.utf8))
+        let deferred = try #require(RequiredBindingEvaluator.evaluateSourceTypeExtensions(ambiguous, hostIdentity: host)?.extensions.first)
+        #expect(deferred.evidence.unresolvedRuleIDs == [14823])
+        let wrongHost = try LosslessJSONValue(parsing: Data(#"{"resourceType":"Observation"}"#.utf8))
+        #expect(RequiredBindingEvaluator.evaluateSourceTypeExtensions(wrongHost, hostIdentity: Self.mobile) == nil)
+        #expect(RequiredBindingEvaluator.evaluate(wrongHost, profileIdentity: owner) == nil)
+        let absent = try #require(RequiredBindingEvaluator.evaluateSourceTypeExtensions(wrongHost, hostIdentity: host)?.extensions.first)
+        #expect(absent.evidence.notApplicableRuleIDs == [14823])
+    }
+
+    @Test
+    func providerSourceTypeEvidenceUsesItsOwnRuleAndTable() throws {
+        let host = [
+            "org.grovealliance.fhir.withings#0.10.0",
+            "https://grovealliance.org/fhir/withings/StructureDefinition/withings-observation", "0.10.0"
+        ]
+        let url = "https://grovealliance.org/fhir/providers/StructureDefinition/provider-source-type"
+        let bytes = Data("""
+            {"resourceType":"Observation","extension":[{"url":"\(url)","valueCode":"withings/getmeas:11"}]}
+            """.utf8)
+        let selected = try #require(RequiredBindingEvaluator.evaluateSourceTypeExtensions(
+            LosslessJSONValue(parsing: bytes), hostIdentity: host
+        )?.extensions.first)
+        #expect(selected.evidence.identity == ["org.grovealliance.fhir.providers#0.10.0", url, "0.10.0"])
+        let result = try finding("valueCode", in: selected.evidence)
+        #expect(result.ruleID == 19181)
+        #expect(result.fingerprint == "700eba61524b507ebd07774fb649a899dc0fe06d130ef386482b5fcecf26111e")
+        #expect(result.tableIndex == 76)
+        #expect(result.occurrences.map(\.membership) == [.member])
+    }
+
+    @Test
+    func ucumApplicabilityDoesNotResolvePresentQuantityOrCodeableConcept() throws {
+        for canonical in ["heartrate", "vitalsigns"] {
+            let profile = ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/" + canonical, "4.0.1"]
+            let present = try evidence(#"{"resourceType":"Observation","component":[{"code":{"text":"empty"}},{"valueQuantity":{"value":72}},{"valueCodeableConcept":{"text":"motion"}}]}"#, profile: profile)
+            let choice = try #require(present.choiceApplicability.first)
+            #expect(choice.ruleID == 27282)
+            #expect(choice.occurrences.map(\.index) == [1, 2])
+            #expect(choice.occurrences.map(\.type) == ["Quantity", "CodeableConcept"])
+            #expect(!choice.unresolved)
+            #expect(present.unresolvedRuleIDs.contains(27282))
+            #expect(!present.notApplicableRuleIDs.contains(27282))
+            for absent in [#"{"resourceType":"Observation"}"#, #"{"resourceType":"Observation","component":[{"code":{"text":"empty"}}]}"#] {
+                let result = try evidence(absent, profile: profile)
+                #expect(result.notApplicableRuleIDs.contains(27282))
+                #expect(!result.unresolvedRuleIDs.contains(27282))
+            }
+            for unknown in [
+                #"{"resourceType":"Observation","component":[{"valueString":"other"}]}"#,
+                #"{"resourceType":"Observation","component":[{"valueUnknown":"other"}]}"#,
+                #"{"resourceType":"Observation","component":[{"valueQuantity":{"value":72},"valueCodeableConcept":{"text":"motion"}}]}"#,
+                #"{"resourceType":"Observation","component":[{"_valueQuantity":{"id":"x"}}]}"#,
+                #"{"resourceType":"Observation","component":[null]}"#
+            ] {
+                let result = try evidence(unknown, profile: profile)
+                #expect(result.choiceApplicability.first?.unresolved == true)
+                #expect(result.unresolvedRuleIDs.contains(27282))
+                #expect(!result.notApplicableRuleIDs.contains(27282))
+            }
+        }
+    }
+
+    @Test
     func unmatchedProfileAndUnboundedOccurrencesDefer() throws {
         let array = Array(repeating: LosslessJSONValue.string("Patient"), count: 4097)
         let written = LosslessJSONValue.object(["resourceType": .string("Questionnaire"), "subjectType": .array(array)])

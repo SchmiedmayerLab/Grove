@@ -6,6 +6,9 @@
 """Mutation controls for the exact required-binding projection."""
 
 import copy
+import json
+import os
+import tarfile
 from pathlib import Path
 import sys
 import unittest
@@ -506,6 +509,60 @@ class RequiredBindingGenerationTests(unittest.TestCase):
             edited[target].update(mutation)
             with self.subTest(target=target, mutation=mutation), self.assertRaises(bindings.Unproved):
                 bindings.provider_extension_occurrence(index, row, edited, edited[leaf_id])
+
+    @unittest.skipUnless(os.getenv("GROVE_PROFILE_VALIDATOR_ASSETS"), "exact offline package evidence is not configured")
+    def test_healthkit_documentation_exception_requires_exact_verified_body(self):
+        archive = Path(os.environ["GROVE_PROFILE_VALIDATOR_ASSETS"]) / "packages" / "org.grovealliance.fhir.healthkit-0.10.0.tgz"
+        with tarfile.open(archive) as package_file:
+            system = json.load(package_file.extractfile("package/CodeSystem-healthkit-source-type.json"))
+        canonical = bindings.HEALTHKIT_DOCUMENTATION_SYSTEM
+        self.assertEqual(base.resource_fingerprints(system)[0], bindings.HEALTHKIT_DOCUMENTATION_FINGERPRINT)
+        codes = bindings.closed_codes(system, canonical)
+        self.assertEqual(len(codes), 221)
+        self.assertIn("HKQuantityTypeIdentifierHeartRate", codes)
+        for changed in (
+            {**system, "description": "Different definition"},
+            {**system, "property": [{**system["property"][0], "uri": "urn:other"}]},
+            {**system, "caseSensitive": False},
+            {**system, "concept": [{**system["concept"][0], "code": "changed"}, *system["concept"][1:]]},
+        ):
+            with self.subTest(changed=changed.keys()), self.assertRaises(bindings.Unproved):
+                bindings.closed_codes(changed, canonical)
+        with self.assertRaises(bindings.Unproved):
+            bindings.closed_codes(system, SYSTEM)
+
+    def test_source_type_extension_requires_own_fixed_url_and_singleton_required_code(self):
+        url = next(iter(bindings.SOURCE_TYPE_BINDINGS))
+        binding = {"strength": "required", "valueSet": bindings.SOURCE_TYPE_BINDINGS[url]}
+        root = {"id": "Extension", "path": "Extension"}
+        uri = {"id": "Extension.url", "path": "Extension.url", "min": 1, "max": "1",
+               "type": [{"code": "uri"}], "base": {"path": "Extension.url", "min": 1, "max": "1"}}
+        path = "Extension.value[x]"
+        value = {"id": path, "path": path, "min": 0, "max": "1",
+                 "type": [{"code": "code"}, {"code": "string"}], "base": {"path": path, "min": 0, "max": "1"}}
+        core = definition(base.FHIR + "Extension", root, "4.0.1")
+        core.update(type="Extension", kind="complex-type")
+        core["snapshot"]["element"] += [uri, value]
+        extension = definition(url, root, base_definition=base.FHIR + "Extension|4.0.1")
+        extension.update(type="Extension", kind="complex-type", derivation="constraint")
+        extension["snapshot"]["element"] += [{**uri, "fixedUri": url}, {**value, "min": 1, "type": [{"code": "code"}], "binding": binding}]
+        index = base.ResourceIndex({GUIDE: package(bindings.CORE), bindings.CORE: package()})
+        index.add(bindings.CORE, core)
+        index.add(GUIDE, extension)
+        row = {"identity": [GUIDE, url, "1"], "type": "Extension", "kind": "complex-type"}
+        fields = base.rows(extension)
+        self.assertEqual(bindings.source_type_extension_occurrence(index, row, fields, fields[path]),
+                         ("valueCode", "code", False, ["_valueCode", "_valueString", "valueCode", "valueString"]))
+        for target, mutation in (
+            ("Extension.url", {"fixedUri": "urn:wrong"}),
+            (path, {"min": 0}), (path, {"max": "*"}), (path, {"type": [{"code": "string"}]}),
+            (path, {"binding": {"strength": "required", "valueSet": VALUE_SET}}),
+            (path, {"contentReference": "#other"}),
+        ):
+            changed = copy.deepcopy(fields)
+            changed[target].update(mutation)
+            with self.subTest(target=target, mutation=mutation), self.assertRaises(bindings.Unproved):
+                bindings.source_type_extension_occurrence(index, row, changed, changed[path])
 
     def test_non_r4_profile_remains_unmapped(self):
         core, profile, value_set, system = resources()

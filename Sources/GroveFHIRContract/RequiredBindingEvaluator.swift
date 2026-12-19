@@ -43,8 +43,10 @@ package struct RequiredBindingProfileEvidence: Sendable, Equatable {
     package let inventorySHA256: String
     package let findings: [Finding]
     package let unresolvedRuleIDs: [Int]
-    /// Mapped obligations with a fully proved absence of applicable literal occurrences.
+    /// Obligations with a fully proved absence of applicable literal occurrences.
     package let notApplicableRuleIDs: [Int]
+    /// Applicability evidence only; selected values still require membership proof.
+    package let choiceApplicability: [ChoiceApplicability]
     package var complete: Bool { false }
     package var outcome: ProfileValidationResult.Outcome {
         findings.contains { $0.occurrences.contains { $0.membership == .nonmember } } ? .invalid : .indeterminate
@@ -140,6 +142,7 @@ package enum RequiredBindingEvaluator {
         let identifierAggregate: Bool
         let quantityComparatorChoice: InheritedInvariantEvaluator.Member?
         let providerExtension: ProviderExtension?
+        let sourceTypeExtensionChoice: InheritedInvariantEvaluator.Member?
         let canonicalRule: String
 
         fileprivate var diagnosticPath: String {
@@ -174,6 +177,7 @@ package enum RequiredBindingEvaluator {
             identifierAggregate: Bool = false,
             quantityComparatorChoice: InheritedInvariantEvaluator.Member? = nil,
             providerExtension: ProviderExtension? = nil,
+            sourceTypeExtensionChoice: InheritedInvariantEvaluator.Member? = nil,
             canonicalRule: String
         ) {
             self.name = name
@@ -189,6 +193,7 @@ package enum RequiredBindingEvaluator {
             self.identifierAggregate = identifierAggregate
             self.quantityComparatorChoice = quantityComparatorChoice
             self.providerExtension = providerExtension
+            self.sourceTypeExtensionChoice = sourceTypeExtensionChoice
             self.canonicalRule = canonicalRule
         }
 
@@ -228,57 +233,6 @@ package enum RequiredBindingEvaluator {
         let resourceType: String
         let fields: [Int]
         let unmapped: [Int]
-    }
-
-    /// No terminology tables or evidence traversal are used by the ordinary validator unless called explicitly.
-    package static func evaluate(_ written: LosslessJSONValue, profileIdentity: [String]) -> RequiredBindingProfileEvidence? {
-        // All generated profile identities are ASCII. Do not admit a canonically equivalent Unicode alias.
-        guard profileIdentity.allSatisfy({ $0.utf8.allSatisfy { $0 < 128 } }),
-              let profileIndex = GeneratedProfileValidation.requiredBindingProfiles[profileIdentity],
-              let root = written.object, root["modifierExtension"] == nil, root["implicitRules"] == nil else {
-            return nil
-        }
-        let profile = GeneratedProfileValidation.requiredBindingProfileShapes[profileIndex]
-        guard root["resourceType"]?.string?.utf8.elementsEqual(profile.resourceType.utf8) == true else {
-            return nil
-        }
-        let canonicalIdentity = LosslessJSONValue.array(profileIdentity.map { .string($0) }).canonicalBytes()
-        let canonicalProfile = String(decoding: canonicalIdentity, as: UTF8.self)
-        var findings: [RequiredBindingProfileEvidence.Finding] = []
-        var unresolved = profile.unmapped
-        var notApplicable: [Int] = []
-        var identifiers: IdentifierUseCollection?
-        var remaining = 4096
-        for index in profile.fields {
-            let field = GeneratedProfileValidation.requiredBindingFields[index]
-            let table = GeneratedProfileValidation.requiredBindingTables[field.table]
-            let selected = field.evidence(in: root, table: table, remaining: &remaining, identifiers: &identifiers)
-            guard !selected.values.isEmpty else {
-                if selected.unresolved {
-                    unresolved.append(field.ruleID)
-                } else {
-                    notApplicable.append(field.ruleID)
-                }
-                continue
-            }
-            if selected.unresolved || selected.values.contains(where: { $0.membership == .unresolved }) {
-                unresolved.append(field.ruleID)
-            }
-            findings.append(.init(
-                ruleID: field.ruleID,
-                fingerprint: field.fingerprint(canonicalProfile: canonicalProfile),
-                field: field.diagnosticPath,
-                tableIndex: field.table,
-                occurrences: selected.values
-            ))
-        }
-        return .init(
-            identity: profileIdentity,
-            inventorySHA256: GeneratedProfileValidation.coverageSHA256,
-            findings: findings,
-            unresolvedRuleIDs: unresolved.sorted(),
-            notApplicableRuleIDs: notApplicable.sorted()
-        )
     }
 
     fileprivate static func evaluate(_ value: LosslessJSONValue, index: Int, kind: Kind, table: Table, remaining: inout Int) -> Occurrence {
@@ -480,5 +434,60 @@ extension RequiredBindingEvaluator.Field {
             results.append(RequiredBindingEvaluator.evaluate(concept, index: index, kind: kind, table: table, remaining: &remaining))
         }
         return (results, unresolved || results.isEmpty)
+    }
+}
+
+extension RequiredBindingEvaluator {
+    /// No terminology tables or evidence traversal are used by the ordinary validator unless called explicitly.
+    package static func evaluate(_ written: LosslessJSONValue, profileIdentity: [String]) -> RequiredBindingProfileEvidence? {
+        // All generated profile identities are ASCII. Do not admit a canonically equivalent Unicode alias.
+        guard profileIdentity.allSatisfy({ $0.utf8.allSatisfy { $0 < 128 } }),
+              let profileIndex = GeneratedProfileValidation.requiredBindingProfiles[profileIdentity],
+              let root = written.object, root["modifierExtension"] == nil, root["implicitRules"] == nil else {
+            return nil
+        }
+        let profile = GeneratedProfileValidation.requiredBindingProfileShapes[profileIndex]
+        guard root["resourceType"]?.string?.utf8.elementsEqual(profile.resourceType.utf8) == true else {
+            return nil
+        }
+        let canonicalProfile = String(decoding: LosslessJSONValue.array(profileIdentity.map { .string($0) }).canonicalBytes(), as: UTF8.self)
+        var findings: [RequiredBindingProfileEvidence.Finding] = []
+        var unresolved = profile.unmapped
+        var notApplicable: [Int] = []
+        var identifiers: IdentifierUseCollection?
+        var remaining = 4096
+        for index in profile.fields {
+            let field = GeneratedProfileValidation.requiredBindingFields[index]
+            let table = GeneratedProfileValidation.requiredBindingTables[field.table]
+            let selected = field.evidence(in: root, table: table, remaining: &remaining, identifiers: &identifiers)
+            guard !selected.values.isEmpty else {
+                if selected.unresolved {
+                    unresolved.append(field.ruleID)
+                } else {
+                    notApplicable.append(field.ruleID)
+                }
+                continue
+            }
+            if selected.unresolved || selected.values.contains(where: { $0.membership == .unresolved }) {
+                unresolved.append(field.ruleID)
+            }
+            findings.append(.init(
+                ruleID: field.ruleID,
+                fingerprint: field.fingerprint(canonicalProfile: canonicalProfile),
+                field: field.diagnosticPath,
+                tableIndex: field.table,
+                occurrences: selected.values
+            ))
+        }
+        let applicability = componentApplicability(root, identity: profileIdentity, canonicalProfile: canonicalProfile, remaining: &remaining)
+        let absent = applicability.filter { $0.occurrences.isEmpty && !$0.unresolved }.map(\.ruleID)
+        return .init(
+            identity: profileIdentity,
+            inventorySHA256: GeneratedProfileValidation.coverageSHA256,
+            findings: findings,
+            unresolvedRuleIDs: unresolved.filter { !absent.contains($0) }.sorted(),
+            notApplicableRuleIDs: (notApplicable + absent).sorted(),
+            choiceApplicability: applicability
+        )
     }
 }

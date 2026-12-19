@@ -10,7 +10,7 @@
 // swiftlint:disable all
 
 enum GeneratedStaticMobileObservationInvariants {
-    static let coverageSHA256 = "1f2d24826e78383d73e170c87bea82c613e8b6692942fc62394f4db2a02ff1b6"
+    static let coverageSHA256 = "a1821e877d692845e5a900f0eff32a5db649f5e14cba0d4b4428b24e291c6981"
     static let profile = ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate","0.10.0"]
     static let canonicalProfile = "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate\",\"0.10.0\"]"
     static let obs7ValueMember = 477

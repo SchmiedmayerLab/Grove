@@ -10,7 +10,9 @@ extension RequiredBindingEvaluator {
         let url: String
         let valueChoice: InheritedInvariantEvaluator.Member
 
-        func evidence(in root: Object, table: Table, remaining: inout Int) -> (values: [Occurrence], unresolved: Bool) {
+        func evidence(
+            in root: Object, table: Table, remaining: inout Int, requiresValue: Bool = false
+        ) -> (values: [Occurrence], unresolved: Bool) {
             let extensions = InheritedInvariantEvaluator.Member(
                 logical: "extension",
                 choice: false,
@@ -34,6 +36,7 @@ extension RequiredBindingEvaluator {
                     continue
                 }
                 if choice.isEmpty {
+                    unresolved = unresolved || requiresValue
                     continue
                 }
                 guard choice.count == 1, choice.first?.hasValue == true, let code = members["valueCode"] else {

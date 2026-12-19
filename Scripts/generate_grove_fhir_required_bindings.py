@@ -20,6 +20,16 @@ METADATA = {F + name for name in (
 )}
 EXTERNAL = {"http://snomed.info/sct", "http://unitsofmeasure.org", "http://loinc.org"}
 TYPES = {"code": "code", "Coding": "coding", "CodeableConcept": "concept"}
+SOURCE_TYPE_BINDINGS = {
+    "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type":
+        "https://grovealliance.org/fhir/healthkit/ValueSet/healthkit-source-type",
+    "https://grovealliance.org/fhir/providers/StructureDefinition/provider-source-type":
+        "https://grovealliance.org/fhir/providers/ValueSet/provider-source-type",
+}
+# Exact verified f6dd37f9 HealthKit source-type body. The signed inventory and FSH
+# declare documentation as a link only and account for every one of its 221 codes.
+HEALTHKIT_DOCUMENTATION_SYSTEM = "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-source-type"
+HEALTHKIT_DOCUMENTATION_FINGERPRINT = "21e0afda1734c03c0eb9ca1ae6e8122cd055f5bc6d353cf3084e1bd37fb3d7a3"
 
 
 class Unproved(ValueError):
@@ -453,6 +463,125 @@ def provider_extension_occurrence(index, snapshot, elements, element):
     return "valueCode", "code", False, {"url": url, "knownNames": typed_choice_names(original[0], "value", "code")}
 
 
+def source_type_extension_occurrence(index, snapshot, elements, element):
+    """The exact source-type Extension profile owns this required binding."""
+    from generate_grove_fhir_inherited_invariants import core_definition, fixed_extension_url
+
+    identity = snapshot["identity"]
+    resource = index.resources[(*identity, "StructureDefinition")]
+    source, url, _ = identity
+    original = core_definition(index, source, "Extension")
+    require(url in SOURCE_TYPE_BINDINGS and snapshot["kind"] == "complex-type" and snapshot["type"] == "Extension"
+            and not resource.get("abstract") and resource.get("derivation") == "constraint"
+            and resource.get("fhirVersion") == "4.0.1" and original is not None,
+            "unresolvedSourceTypeExtension")
+    core_key, core = original
+    original_value = core["Extension.value[x]"]
+    require(resource.get("baseDefinition") in {F + "Extension", F + "Extension|4.0.1"}
+            and index.resolve(source, resource["baseDefinition"]) == [core_key]
+            and fixed_extension_url(elements.get("Extension.url"), core["Extension.url"]) == url
+            and element.get("id") == element.get("path") == "Extension.value[x]"
+            and element.get("type") == [{"code": "code"}] and element.get("min") == 1 and element.get("max") == "1"
+            and element.get("base") == original_value.get("base") and original_value.get("max") == "1"
+            and element.get("binding", {}).get("valueSet") == SOURCE_TYPE_BINDINGS[url]
+            and not any(element.get(k) for k in ("slicing", "sliceName", "sliceIsConstraining", "contentReference", "modifierExtension"))
+            and not any(name.startswith("Extension.value[x]:") for name in elements), "unresolvedSourceTypeExtension")
+    return "valueCode", "code", False, typed_choice_names(original_value, "value", "code")
+
+
+def selected_source_type_extensions(index, report, profiles, fields):
+    """Bind only exact concrete host slices selecting the two proved Extension profiles."""
+    from generate_grove_fhir_inherited_invariants import extension_slice_selectors
+
+    extension_fields = {}
+    for profile in profiles:
+        for i in profile["fieldIndexes"]:
+            if fields[i].get("sourceTypeExtensionChoice"):
+                extension_fields[tuple(profile["identity"])] = i
+    selected, unresolved = [], []
+    for snapshot in report["snapshots"]:
+        identity = snapshot["identity"]
+        resource = index.resources[(*identity, "StructureDefinition")]
+        if snapshot["kind"] != "resource" or resource.get("abstract") or resource.get("fhirVersion") != "4.0.1":
+            continue
+        elements = base.rows(resource)
+        root = snapshot["type"] + ".extension"
+        aggregate = elements.get(root)
+        if aggregate is None:
+            continue
+        candidates = []
+        for name, element in elements.items():
+            if not name.startswith(root + ":") or "." in name[len(root) + 1:] or name in snapshot["prohibitedElements"]:
+                continue
+            if element.get("max") == "0":
+                continue
+            for typ in element.get("type", []):
+                for canonical in typ.get("profile", []):
+                    if canonical.split("|", 1)[0] in SOURCE_TYPE_BINDINGS:
+                        candidates.append(name)
+        if not candidates:
+            continue
+        selectors = extension_slice_selectors(index, identity[0], aggregate, elements)
+        for name in sorted(set(candidates)):
+            selector = selectors.get(name, {})
+            field = extension_fields.get(tuple(selector.get("profile", ())))
+            leaf = elements.get(name + ".value[x]")
+            parent = elements[name]
+            if (field is None or aggregate.get("base", {}).get("max") != "*"
+                    or parent.get("base") != aggregate.get("base")
+                    or parent.get("max") not in {"1", "*"}
+                    or name + ".value[x]" in snapshot["prohibitedElements"]
+                    or (leaf is not None and (
+                        leaf.get("type") != [{"code": "code"}] or leaf.get("base", {}).get("path") != "Extension.value[x]"
+                        or leaf.get("base", {}).get("max") != "1" or leaf.get("max") != "1"
+                        or (leaf.get("binding") is not None and leaf["binding"].get("valueSet") != SOURCE_TYPE_BINDINGS[selector["url"]])
+                        or any(leaf.get(k) for k in ("slicing", "contentReference", "modifierExtension"))))):
+                unresolved.append({"identity": identity, "element": name, "reason": "unprovedSourceTypeSelection"})
+                continue
+            selected.append({"identity": identity, "resourceType": snapshot["type"], "element": name,
+                             "extensionIdentity": selector["profile"], "url": selector["url"], "fieldIndex": field})
+    return {"selected": selected, "unresolved": unresolved}
+
+
+def ucum_component_applicability(index, report):
+    """Absence/applicability only for the exact imposed Heart Rate and inherited Vital Signs rule.
+
+    Do not mark the required membership mapped: the UCUM terminology and actual
+    validator equivalence are a separate proof.
+    """
+    checks = []
+    targets = {F + "heartrate", F + "vitalsigns"}
+    for snapshot in report["snapshots"]:
+        identity = snapshot["identity"]
+        if identity[0] != CORE or identity[1] not in targets or identity[2] != "4.0.1":
+            continue
+        elements = base.rows(index.resources[(*identity, "StructureDefinition")])
+        root, path = "Observation.component", "Observation.component.value[x]"
+        parent, element = elements.get(root, {}), elements.get(path, {})
+        chain = base.core_structural_chain(index, identity[0], "Observation", ("component", "value[x]"))
+        if (chain is None or parent.get("id") != root or parent.get("path") != root
+                or parent.get("type") != [{"code": "BackboneElement"}]
+                or base.structural_wire_shape(parent, chain[0], "component") !=
+                {"field": "component", "repeating": True, "wireKind": "object"}
+                or element.get("id") != path or element.get("path") != path
+                or element.get("base") != chain[1].get("base") or chain[1].get("max") != "1"
+                or element.get("type") != chain[1].get("type")
+                or any(parent.get(k) or element.get(k) for k in ("slicing", "contentReference", "modifierExtension"))
+                or any(n.startswith(root + ":") or n.startswith(path + ":") for n in elements)
+                or parent.get("max") == "0" or element.get("max") == "0"
+                or element.get("binding", {}).get("valueSet") != "http://hl7.org/fhir/ValueSet/ucum-vitals-common|4.0.1"
+                or element.get("binding", {}).get("strength") != "required"):
+            continue
+        rule_ids = [i for i in snapshot["snapshotRules"] if report["rules"][i]["element"] == path
+                    and report["rules"][i]["kind"] == "binding" and report["rules"][i]["value"] == element["binding"]]
+        require(len(rule_ids) == 1, "unresolvedUCUMBindingRule")
+        names = typed_choice_names(chain[1], "value", "Quantity")
+        require("valueCodeableConcept" in names, "unresolvedUCUMChoice")
+        checks.append({"identity": identity, "ruleID": rule_ids[0], "knownNames": names,
+                       "applicableTypes": ["Quantity", "CodeableConcept"]})
+    return checks
+
+
 def compose(value_set):
     metadata_only(value_set)
     require(value_set.get("status") in {"draft", "active"} and "expansion" not in value_set, "unsupportedValueSetState")
@@ -501,10 +630,16 @@ def closed_codes(system, canonical):
             system.get("status") in {"draft", "active"} and bool(system.get("version")) and not system.get("supplements")
             and not system.get("compositional") and not system.get("versionNeeded"),
             "incompleteCodeSystem")
-    # The only permitted concept property is the standard non-semantic comment.
-    # Inactive, abstract, notSelectable and extension-defined membership remain unresolved.
+    # Standard comment is non-semantic. The exact HealthKit body additionally
+    # carries only the documentation property attested in the signed source inventory.
+    property_uris = {"comment": "http://hl7.org/fhir/concept-properties#comment"}
+    if (canonical == HEALTHKIT_DOCUMENTATION_SYSTEM and
+            base.resource_fingerprints(system)[0] == HEALTHKIT_DOCUMENTATION_FINGERPRINT):
+        property_uris["documentation"] = (
+            "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-concept-property#documentation"
+        )
     for prop in system.get("property", []):
-        require(prop.get("code") == "comment" and prop.get("uri") == "http://hl7.org/fhir/concept-properties#comment"
+        require(prop.get("code") in property_uris and prop.get("uri") == property_uris[prop["code"]]
                 and prop.get("type") == "string" and not prop.get("extension") and not prop.get("modifierExtension"), "codeSystemProperty")
     pending = list(system.get("concept", []))
     require(bool(pending), "incompleteCodeSystem")
@@ -514,7 +649,7 @@ def closed_codes(system, canonical):
         require(set(concept) <= {"code", "display", "definition", "designation", "concept", "property", "extension", "id"}, "codeSystemProperty")
         require(all(isinstance(item, dict) and not item.get("modifierExtension") and not item.get("extension")
                     for item in concept.get("designation", [])), "terminologyExtension")
-        require(all(set(prop) == {"code", "valueString"} and prop["code"] == "comment" and isinstance(prop["valueString"], str)
+        require(all(set(prop) == {"code", "valueString"} and prop["code"] in property_uris and isinstance(prop["valueString"], str)
                     for prop in concept.get("property", [])) and
                 (not concept.get("property") or bool(system.get("property"))), "codeSystemProperty")
         code = concept.get("code")
@@ -585,6 +720,9 @@ def binding_coverage(index, report, archives, assets):
                 elif rule["element"] == "Observation.extension:provider.value[x]":
                     name, kind, repeating, provider = provider_extension_occurrence(index, snapshot, elements, element)
                     occurrence["providerExtension"] = provider
+                elif snapshot["identity"][1] in SOURCE_TYPE_BINDINGS and rule["element"] == "Extension.value[x]":
+                    name, kind, repeating, choice = source_type_extension_occurrence(index, snapshot, elements, element)
+                    occurrence["sourceTypeExtensionChoice"] = choice
                 else:
                     name, kind, repeating = direct_occurrence(index, snapshot, elements, element)
                 binding = rule["value"]
@@ -622,7 +760,7 @@ def binding_coverage(index, report, archives, assets):
             values.append(value)
         return identifiers[token]
     # Preserve direct mapping/table indices and append the new occurrence family.
-    memberships.sort(key=lambda row: ("providerExtension" in row[5], "quantityComparatorChoice" in row[5],
+    memberships.sort(key=lambda row: ("sourceTypeExtensionChoice" in row[5], "providerExtension" in row[5], "quantityComparatorChoice" in row[5],
                                       "identifierAggregate" in row[5], "rootValueChoice" in row[5], "componentSlice" in row[5],
                                       "componentDataAbsentReason" in row[5], bool(row[5])))
     for profile, rule_id, name, kind, repeating, occurrence, value_set, include, systems, implicit in memberships:
@@ -644,12 +782,14 @@ def binding_coverage(index, report, archives, assets):
     unmapped = sum(len(profile["unmapped"]) for profile in profiles)
     prohibited = sum(len(profile["inapplicable"]) for profile in profiles)
     return {"tables": tables, "fields": fields, "profiles": profiles,
+            "selectedSourceTypeExtensions": selected_source_type_extensions(index, report, profiles, fields),
+            "ucumComponentApplicability": ucum_component_applicability(index, report),
             "counts": {"mappedApplications": mapped, "mappedRuleIDs": len({field["ruleID"] for field in fields}),
                        "unmappedApplications": unmapped, "prohibitedApplications": prohibited,
                        "requiredApplications": mapped + unmapped + prohibited,
                        "mappedProfiles": sum(bool(profile["fieldIndexes"]) for profile in profiles),
                        "tableCount": len(tables), "fieldCount": len(fields), "unmappedReasons": dict(sorted(reasons.items()))},
-            "scope": "Required direct unsliced R4 code, Coding and CodeableConcept and literal Identifier.use slices and unsliced Observation.component.dataAbsentReason and selected motion-context value and unsliced singleton Observation value choices and proved aggregate Identifier.use, direct Quantity comparator and provider URL slice; closed single-system exact whole or explicit concept sets; applicable visible complete versions must agree.",
+            "scope": "Required direct unsliced R4 code, Coding and CodeableConcept and literal Identifier.use slices and unsliced Observation.component.dataAbsentReason and selected motion-context value and unsliced singleton Observation value choices and proved aggregate Identifier.use, direct Quantity comparator and provider URL slice, selected source-type Extension profiles; closed single-system exact whole or explicit concept sets; applicable visible complete versions must agree.",
             "fingerprint": "SHA-256 of canonical JSON of profile identity and original inventory rule.",
             "nativeAdmissionQualified": False}
 
@@ -689,6 +829,17 @@ def binding_swift(coverage, inventory_rules):
                       '            .init(name: "valueQuantity", repeating: false, wireKind: .object, '
                       'representation: .object, typeCode: "Quantity", shape: nil)',
                       '        ])', ""])
+    source_choices = {tuple(field["sourceTypeExtensionChoice"]) for field in coverage["fields"]
+                      if "sourceTypeExtensionChoice" in field}
+    if source_choices:
+        require(len(source_choices) == 1, "inconsistentSourceTypeExtensionChoice")
+        [names] = source_choices
+        lines.extend(['    static let requiredBindingSourceTypeChoice = InheritedInvariantEvaluator.Member(',
+                      '        logical: "value", choice: true,',
+                      f'        knownNames: {array(names)}, arms: [',
+                      '            .init(name: "valueCode", repeating: false, wireKind: .string, '
+                      'representation: .primitive, typeCode: "code", shape: nil)',
+                      '        ])', ""])
     lines.append("    static let requiredBindingFields: [RequiredBindingEvaluator.Field] = [")
     for field in coverage["fields"]:
         lines.extend([f'        .init(name: {quote(field["name"])}, kind: .{field["kind"]}, repeating: {str(field["repeating"]).lower()},',
@@ -720,11 +871,13 @@ def binding_swift(coverage, inventory_rules):
                           '                      .init(name: "valueCode", repeating: false, wireKind: .string, '
                           'representation: .primitive, typeCode: "code", shape: nil)',
                           '                  ])),'])
+        if field.get("sourceTypeExtensionChoice"):
+            lines.append("              sourceTypeExtensionChoice: requiredBindingSourceTypeChoice,")
         lines.append(f'              canonicalRule: {quote(base.canonical_json(inventory_rules[field["ruleID"]]))}),')
     profile_shapes, shape_ids, applications = [], {}, []
     for profile in coverage["profiles"]:
-        if not profile["fieldIndexes"]:
-            # A profile with no native binding mapping has no executable claim.
+        if not profile["fieldIndexes"] or profile["resourceType"] == "Extension":
+            # Standalone Extension profiles are reached only through proved host slices.
             continue
         shape = (profile["resourceType"], tuple(profile["fieldIndexes"]),
                  tuple(item["ruleID"] for item in profile["unmapped"]))
@@ -738,5 +891,31 @@ def binding_swift(coverage, inventory_rules):
     lines += ["    ]", "", "    static let requiredBindingProfiles: [[String]: Int] = ["]
     for identity, shape in applications:
         lines.append(f'        {array(identity)}: {shape},')
+    lines += ["    ]", ""]
+    plans, plan_indexes, hosts = [], {}, {}
+    for selected in coverage["selectedSourceTypeExtensions"]["selected"]:
+        plan = (tuple(selected["extensionIdentity"]), selected["url"], selected["fieldIndex"])
+        if plan not in plan_indexes:
+            plan_indexes[plan] = len(plans)
+            plans.append(plan)
+        key = tuple(selected["identity"])
+        host = hosts.setdefault(key, {"resourceType": selected["resourceType"], "plans": []})
+        host["plans"].append(plan_indexes[plan])
+    lines.append("    static let requiredBindingSourceTypePlans: [RequiredBindingEvaluator.SourceTypeExtensionPlan] = [")
+    for identity, url, field in plans:
+        lines.append(f'        .init(identity: {array(identity)}, url: {quote(url)}, fieldIndex: {field}),')
+    lines += ["    ]", "", "    static let requiredBindingSourceTypeHosts: [[String]: RequiredBindingEvaluator.SourceTypeHost] = ["]
+    for identity, host in hosts.items():
+        lines.append(f'        {array(identity)}: .init(resourceType: {quote(host["resourceType"])}, plans: {host["plans"]}),')
+    lines += ["    ]", "", "    static let requiredBindingUCUMApplicability: [[String]: RequiredBindingEvaluator.UCUMComponentApplicability] = ["]
+    for check in coverage["ucumComponentApplicability"]:
+        lines.extend([f'        {array(check["identity"])}: .init(ruleID: {check["ruleID"]},',
+                      f'            canonicalRule: {quote(base.canonical_json(inventory_rules[check["ruleID"]]))},',
+                      '            choice: .init(logical: "value", choice: true,',
+                      f'                knownNames: {array(check["knownNames"])}, arms: ['])
+        for code in check["applicableTypes"]:
+            lines.append(f'                    .init(name: "value{code}", repeating: false, wireKind: .object, '
+                         f'representation: .object, typeCode: "{code}", shape: nil),')
+        lines.append("                ])),")
     lines += ["    ]", "}", ""]
     return "\n".join(lines)

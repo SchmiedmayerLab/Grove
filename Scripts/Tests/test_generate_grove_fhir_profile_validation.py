@@ -276,7 +276,7 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertFalse(report["nativeAdmissionQualified"])
         binding_inventory = {key: value for key, value in report.items() if key != "inheritedInvariantCoverage"}
         self.assertEqual(generator.digest((generator.canonical_json(binding_inventory) + "\n").encode()),
-                         "1a16bd3dcc452a162e7c5308770889fe1fe375d3ce48e686b0734df5a90a4a8d")
+                         "0dffe5343d0b1453cdf9204a7583e8ef87f09d649151e17e55ccd02ac8be213f")
         inherited_inventory = {key: value for key, value in report.items() if key != "requiredBindingCoverage"}
         prior_inherited = deepcopy(inherited_inventory["inheritedInvariantCoverage"])
         fields = prior_inherited["fields"]
@@ -430,10 +430,10 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertEqual(generator.digest((generator.canonical_json(inherited_inventory) + "\n").encode()),
                          "2daff452896fe16aec52e23851163441aca286746ce98881edef08d2780d1af5")
         bindings = report["requiredBindingCoverage"]
-        self.assertEqual(bindings["counts"]["mappedApplications"], 2090)
-        self.assertEqual(bindings["counts"]["mappedRuleIDs"], 110)
+        self.assertEqual(bindings["counts"]["mappedApplications"], 2092)
+        self.assertEqual(bindings["counts"]["mappedRuleIDs"], 112)
         self.assertEqual(bindings["counts"]["requiredApplications"], 2995)
-        self.assertEqual(bindings["counts"]["tableCount"], 75)
+        self.assertEqual(bindings["counts"]["tableCount"], 77)
         self.assertFalse(bindings["nativeAdmissionQualified"])
         self.assertEqual(sum("identifierSlice" in bindings["fields"][index]
                              for profile in bindings["profiles"] for index in profile["fieldIndexes"]), 916)
@@ -475,6 +475,27 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertEqual({field["ruleID"] for field in comparators}, {1147, 27693})
         self.assertEqual(len(providers), 3)
         self.assertEqual({field["ruleID"] for field in providers}, {1368})
+        source_types = bindings["fields"][-2:]
+        self.assertEqual([(field["ruleID"], field["table"]) for field in source_types], [(14823, 75), (19181, 76)])
+        self.assertTrue(all(field["sourceTypeExtensionChoice"] and field["kind"] == "code" for field in source_types))
+        self.assertEqual([len(table["codes"]) for table in bindings["tables"][-2:]], [221, 69])
+        self.assertIn("HKQuantityTypeIdentifierHeartRate", bindings["tables"][75]["codes"])
+        self.assertIn("withings/getmeas:11", bindings["tables"][76]["codes"])
+        selected = bindings["selectedSourceTypeExtensions"]
+        self.assertEqual(len(selected["selected"]), 127)
+        self.assertEqual(selected["unresolved"], [])
+        self.assertEqual({row["fieldIndex"] for row in selected["selected"]}, {110, 111})
+        for row in selected["selected"]:
+            owner = next(profile for profile in bindings["profiles"] if profile["identity"] == row["extensionIdentity"])
+            self.assertIn(row["fieldIndex"], owner["fieldIndexes"])
+            self.assertEqual(row["url"], owner["identity"][1])
+        ucum = bindings["ucumComponentApplicability"]
+        self.assertEqual([row["identity"][1].rsplit("/", 1)[-1] for row in ucum], ["heartrate", "vitalsigns"])
+        for row in ucum:
+            self.assertEqual(row["ruleID"], 27282)
+            self.assertEqual(row["applicableTypes"], ["Quantity", "CodeableConcept"])
+            owner = next(profile for profile in bindings["profiles"] if profile["identity"] == row["identity"])
+            self.assertIn(27282, [item["ruleID"] for item in owner["unmapped"]])
         unchanged = {key: value for key, value in binding_inventory.items() if key != "requiredBindingCoverage"}
         self.assertEqual(generator.digest((generator.canonical_json(unchanged) + "\n").encode()),
                          "49d23619f55d1af3cdb5f800fbb1f6768df5c047f1402ff0567f8da0c4660766")
