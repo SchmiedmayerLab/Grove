@@ -25,7 +25,7 @@ GUIDES="${GROVE_FHIR_GUIDES:-$(pwd)/.fhir/grove-fhir}"
 # Grove. An unreleased contract is pinned by its commit alone, with an empty version.
 # .github/workflows/tests.yml defaults to the same ref.
 PINNED_GROVE_FHIR_VERSION=
-PINNED_GROVE_FHIR_COMMIT=f8e867731758ea9dca0d6f6b6a6b637bc31f5045
+PINNED_GROVE_FHIR_COMMIT=c44fdb8666e758617277ba00db7c64f4fb85ac6e
 GROVE_FHIR_REF="${GROVE_FHIR_REF:-${PINNED_GROVE_FHIR_VERSION:-$PINNED_GROVE_FHIR_COMMIT}}"
 GUIDE_SOURCE="${GROVE_FHIR_GUIDE_SOURCE:-}"
 

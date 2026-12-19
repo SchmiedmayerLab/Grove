@@ -1006,6 +1006,57 @@ class GenerateGroveFHIRSwiftContractTests(unittest.TestCase):
         )
         self.assertNotIn('allowedValues: ["lap", "running"]', generated)
 
+    def test_generates_the_component_extension_and_each_components_fixed_members(self):
+        measurement = {
+            **HEART_RATE,
+            "quantity": None,
+            "componentExtension": {"url": "https://example.org/test-details", "slice": "details"},
+            "components": [{
+                "id": "left-250",
+                "system": "http://loinc.org",
+                "code": "91375-6",
+                "quantity": {"system": UCUM, "code": "dB", "unit": "dB"},
+                "extensionValues": [
+                    {"member": "frequency", "valueQuantity": {"value": 250, "system": UCUM, "code": "Hz"}},
+                    {"member": "ear", "valueCode": "left"},
+                    {"member": "masked", "valueBoolean": False},
+                ],
+            }],
+        }
+        generated = "\n".join(MODULE.measurement_lines(measurement))
+        self.assertIn('componentExtension: ComponentExtensionContract(url: "https://example.org/test-details"),', generated)
+        self.assertIn(
+            'extensionValues: [ExtensionValueContract(member: "frequency", valueQuantity: "250", '
+            'system: "http://unitsofmeasure.org", code: "Hz"), '
+            'ExtensionValueContract(member: "ear", valueCode: "left"), '
+            'ExtensionValueContract(member: "masked", valueBoolean: false)]),',
+            generated,
+        )
+        plain = "\n".join(MODULE.measurement_lines(HEART_RATE))
+        self.assertIn("componentExtension: nil,", plain)
+
+    def test_rejects_extension_values_it_cannot_type(self):
+        component = {"id": "left-250", "system": "http://loinc.org", "code": "91375-6"}
+        base = {**HEART_RATE, "componentExtension": {"url": "https://example.org/test-details"}}
+        for values, message in [
+            ([{"member": "ear", "valueCode": "left", "valueBoolean": True}], "exactly one value"),
+            ([{"member": "ear"}], "exactly one value"),
+            ([{"member": "ear", "valueString": "left"}], "exactly one value"),
+            ([{"member": "ear", "valueCode": 1}], "not a string"),
+            ([{"member": "masked", "valueBoolean": "false"}], "not a boolean"),
+            ([{"member": "frequency", "valueQuantity": {"value": True, "system": UCUM, "code": "Hz"}}], "value, system and code"),
+            ([{"member": "frequency", "valueQuantity": {"value": 250, "code": "Hz"}}], "value, system and code"),
+        ]:
+            with self.subTest(values=values), self.assertRaisesRegex(ValueError, message):
+                MODULE.measurement_lines({**base, "components": [{**component, "extensionValues": values}]})
+        with self.assertRaisesRegex(ValueError, "names no component extension"):
+            MODULE.measurement_lines({
+                **HEART_RATE,
+                "components": [{**component, "extensionValues": [{"member": "ear", "valueCode": "left"}]}],
+            })
+        with self.assertRaisesRegex(ValueError, "without a url"):
+            MODULE.measurement_lines({**HEART_RATE, "componentExtension": {"slice": "details"}})
+
     def test_preserves_effective_datetime_or_period_choice(self):
         catalogs = self.catalogs()
         catalogs["measurement-catalog.json"]["measurements"] = [
@@ -1121,6 +1172,7 @@ class GenerateGroveFHIRSwiftContractTests(unittest.TestCase):
             '        quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "kg/m2", unit: "kg/m2", '
             "valueDomain: nil),\n"
             "        components: [],\n"
+            "        componentExtension: nil,\n"
             "        resultCodeSystem: nil,\n"
             "        allowedValues: [],\n"
             "        resultCodes: [],\n"
