@@ -188,8 +188,9 @@ extension RecordingCSVReader.ReaderError: CustomStringConvertible {
             "the payload is not valid UTF-8"
         case .missingHeader:
             "the payload has no header row"
-        case let .unexpectedHeader(expected, actual):
-            "the header is \(actual.joined(separator: ",")), but the format publishes \(expected.joined(separator: ","))"
+        case .unexpectedHeader(let expected, _):
+            // The actual fields stay out of the text, which reaches logs: without a header, they are the first data row.
+            "the first row is not the header the format publishes: \(expected.joined(separator: ","))"
         case let .columnCountMismatch(row, expected, actual):
             actual > expected
                 ? "row \(row) has more than \(expected) fields, the number of columns the format publishes"
