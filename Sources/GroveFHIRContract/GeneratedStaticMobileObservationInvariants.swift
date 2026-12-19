@@ -10,7 +10,7 @@
 // swiftlint:disable all
 
 enum GeneratedStaticMobileObservationInvariants {
-    static let coverageSHA256 = "4332229810baafeda3359aeb05653a21d6d9ce41d5b836321a18b1e4f655a05a"
+    static let coverageSHA256 = "9f316b01ef2f607aa245a5a6d76873fc30c63bd9003ab4e1a47bd4c028a91c57"
     static let profile = ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate","0.10.0"]
     static let canonicalProfile = "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate\",\"0.10.0\"]"
     static let obs7ValueMember = 477
@@ -479,4 +479,712 @@ enum GeneratedStaticObservationPresenceInvariants {
         ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-vascular-age","0.10.0"]: 3,
         ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-visceral-fat-index","0.10.0"]: 3,
     ]
+}
+
+enum GeneratedStaticDomainContainmentInvariants {
+    static let coverageSHA256 = "9f316b01ef2f607aa245a5a6d76873fc30c63bd9003ab4e1a47bd4c028a91c57"
+    struct Rule: Sendable {
+        let id: Int
+        let canonicalRule: String
+        let plan: Int
+        let context: StaticDomainContainmentProjection.Context
+    }
+    struct Plan: Sendable {
+        let sha256: String
+        let base64: String
+    }
+    static let plans: [Plan] = [
+        .init(sha256: "46b4649d6face002d2a0980544b0d9273f29c59ee579c831fb55c2228753876c", base64: """
+            eyJyb290Ijp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7ImZ1bmN0aW9uIjp7ImFyZ3VtZW50cyI6W10sImJhcmVJZGVudGlm
+            aWVyIjp0cnVlLCJuYW1lIjoiZW1wdHkifX0sInJlY2VpdmVyIjp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7Im1lbWJlciI6
+            eyJfMCI6ImNvbnRhaW5lZCJ9fSwicmVjZWl2ZXIiOnsiaW52b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsibWVtYmVyIjp7Il8wIjoi
+            Y29udGFpbmVkIn19fX19fX19LCJ2ZXJzaW9uIjoyfQ==
+            """),
+        .init(sha256: "7ee8a812f040edcddf8fe0a9c1e6cf6e896152b6269f6febf40bc033dc9119ba", base64: """
+            eyJyb290Ijp7ImJpbmFyeSI6eyJsaHMiOnsiaW52b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsiZnVuY3Rpb24iOnsiYXJndW1lbnRz
+            IjpbXSwiYmFyZUlkZW50aWZpZXIiOnRydWUsIm5hbWUiOiJlbXB0eSJ9fSwicmVjZWl2ZXIiOnsiaW52b2NhdGlvbiI6eyJvcGVy
+            YXRpb24iOnsibWVtYmVyIjp7Il8wIjoidmVyc2lvbklkIn19LCJyZWNlaXZlciI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6
+            eyJtZW1iZXIiOnsiXzAiOiJtZXRhIn19LCJyZWNlaXZlciI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJtZW1iZXIiOnsi
+            XzAiOiJjb250YWluZWQifX19fX19fX19fSwib3BlcmF0aW9uIjoiYW5kIiwicmhzIjp7Imludm9jYXRpb24iOnsib3BlcmF0aW9u
+            Ijp7ImZ1bmN0aW9uIjp7ImFyZ3VtZW50cyI6W10sImJhcmVJZGVudGlmaWVyIjp0cnVlLCJuYW1lIjoiZW1wdHkifX0sInJlY2Vp
+            dmVyIjp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7Im1lbWJlciI6eyJfMCI6Imxhc3RVcGRhdGVkIn19LCJyZWNlaXZlciI6
+            eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJtZW1iZXIiOnsiXzAiOiJtZXRhIn19LCJyZWNlaXZlciI6eyJpbnZvY2F0aW9u
+            Ijp7Im9wZXJhdGlvbiI6eyJtZW1iZXIiOnsiXzAiOiJjb250YWluZWQifX19fX19fX19fX19LCJ2ZXJzaW9uIjoyfQ==
+            """),
+        .init(sha256: "1a07791423dd77948735ae8b6995736c93ca398bf7a0d88657867f3d18d72e8a", base64: """
+            eyJyb290Ijp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7ImZ1bmN0aW9uIjp7ImFyZ3VtZW50cyI6W10sImJhcmVJZGVudGlm
+            aWVyIjp0cnVlLCJuYW1lIjoiZW1wdHkifX0sInJlY2VpdmVyIjp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7Im1lbWJlciI6
+            eyJfMCI6InNlY3VyaXR5In19LCJyZWNlaXZlciI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJtZW1iZXIiOnsiXzAiOiJt
+            ZXRhIn19LCJyZWNlaXZlciI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJtZW1iZXIiOnsiXzAiOiJjb250YWluZWQifX19
+            fX19fX19fSwidmVyc2lvbiI6Mn0=
+            """),
+    ]
+    static let rulesByResourceType: [String: [Rule]] = [
+        "ActivityDefinition": [
+            .init(id: 24177, canonicalRule: "{\"element\":\"ActivityDefinition\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition\",\"value\":{\"expression\":\"contained.contained.empty()\",\"human\":\"If the resource is contained in another resource, it SHALL NOT contain nested Resources\",\"key\":\"dom-2\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(parent::f:contained and f:contained)\"}}", plan: 0, context: .nested),
+            .init(id: 24179, canonicalRule: "{\"element\":\"ActivityDefinition\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition\",\"value\":{\"expression\":\"contained.meta.versionId.empty() and contained.meta.lastUpdated.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a meta.versionId or a meta.lastUpdated\",\"key\":\"dom-4\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:versionId)) and not(exists(f:contained/*/f:meta/f:lastUpdated))\"}}", plan: 1, context: .version),
+            .init(id: 24180, canonicalRule: "{\"element\":\"ActivityDefinition\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition\",\"value\":{\"expression\":\"contained.meta.security.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a security label\",\"key\":\"dom-5\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:security))\"}}", plan: 2, context: .security),
+        ],
+        "Device": [
+            .init(id: 2760, canonicalRule: "{\"element\":\"Device\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device\",\"value\":{\"expression\":\"contained.contained.empty()\",\"human\":\"If the resource is contained in another resource, it SHALL NOT contain nested Resources\",\"key\":\"dom-2\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(parent::f:contained and f:contained)\"}}", plan: 0, context: .nested),
+            .init(id: 2762, canonicalRule: "{\"element\":\"Device\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device\",\"value\":{\"expression\":\"contained.meta.versionId.empty() and contained.meta.lastUpdated.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a meta.versionId or a meta.lastUpdated\",\"key\":\"dom-4\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:versionId)) and not(exists(f:contained/*/f:meta/f:lastUpdated))\"}}", plan: 1, context: .version),
+            .init(id: 2763, canonicalRule: "{\"element\":\"Device\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device\",\"value\":{\"expression\":\"contained.meta.security.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a security label\",\"key\":\"dom-5\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:security))\"}}", plan: 2, context: .security),
+        ],
+        "DocumentReference": [
+            .init(id: 0, canonicalRule: "{\"element\":\"DocumentReference\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference\",\"value\":{\"expression\":\"contained.contained.empty()\",\"human\":\"If the resource is contained in another resource, it SHALL NOT contain nested Resources\",\"key\":\"dom-2\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(parent::f:contained and f:contained)\"}}", plan: 0, context: .nested),
+            .init(id: 2, canonicalRule: "{\"element\":\"DocumentReference\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference\",\"value\":{\"expression\":\"contained.meta.versionId.empty() and contained.meta.lastUpdated.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a meta.versionId or a meta.lastUpdated\",\"key\":\"dom-4\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:versionId)) and not(exists(f:contained/*/f:meta/f:lastUpdated))\"}}", plan: 1, context: .version),
+            .init(id: 3, canonicalRule: "{\"element\":\"DocumentReference\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference\",\"value\":{\"expression\":\"contained.meta.security.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a security label\",\"key\":\"dom-5\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:security))\"}}", plan: 2, context: .security),
+        ],
+        "MedicationAdministration": [
+            .init(id: 13812, canonicalRule: "{\"element\":\"MedicationAdministration\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration\",\"value\":{\"expression\":\"contained.contained.empty()\",\"human\":\"If the resource is contained in another resource, it SHALL NOT contain nested Resources\",\"key\":\"dom-2\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(parent::f:contained and f:contained)\"}}", plan: 0, context: .nested),
+            .init(id: 13814, canonicalRule: "{\"element\":\"MedicationAdministration\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration\",\"value\":{\"expression\":\"contained.meta.versionId.empty() and contained.meta.lastUpdated.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a meta.versionId or a meta.lastUpdated\",\"key\":\"dom-4\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:versionId)) and not(exists(f:contained/*/f:meta/f:lastUpdated))\"}}", plan: 1, context: .version),
+            .init(id: 13815, canonicalRule: "{\"element\":\"MedicationAdministration\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration\",\"value\":{\"expression\":\"contained.meta.security.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a security label\",\"key\":\"dom-5\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:security))\"}}", plan: 2, context: .security),
+        ],
+        "MedicationStatement": [
+            .init(id: 15100, canonicalRule: "{\"element\":\"MedicationStatement\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement\",\"value\":{\"expression\":\"contained.contained.empty()\",\"human\":\"If the resource is contained in another resource, it SHALL NOT contain nested Resources\",\"key\":\"dom-2\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(parent::f:contained and f:contained)\"}}", plan: 0, context: .nested),
+            .init(id: 15102, canonicalRule: "{\"element\":\"MedicationStatement\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement\",\"value\":{\"expression\":\"contained.meta.versionId.empty() and contained.meta.lastUpdated.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a meta.versionId or a meta.lastUpdated\",\"key\":\"dom-4\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:versionId)) and not(exists(f:contained/*/f:meta/f:lastUpdated))\"}}", plan: 1, context: .version),
+            .init(id: 15103, canonicalRule: "{\"element\":\"MedicationStatement\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement\",\"value\":{\"expression\":\"contained.meta.security.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a security label\",\"key\":\"dom-5\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:security))\"}}", plan: 2, context: .security),
+        ],
+        "Observation": [
+            .init(id: 620, canonicalRule: "{\"element\":\"Observation\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation\",\"value\":{\"expression\":\"contained.contained.empty()\",\"human\":\"If the resource is contained in another resource, it SHALL NOT contain nested Resources\",\"key\":\"dom-2\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(parent::f:contained and f:contained)\"}}", plan: 0, context: .nested),
+            .init(id: 622, canonicalRule: "{\"element\":\"Observation\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation\",\"value\":{\"expression\":\"contained.meta.versionId.empty() and contained.meta.lastUpdated.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a meta.versionId or a meta.lastUpdated\",\"key\":\"dom-4\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:versionId)) and not(exists(f:contained/*/f:meta/f:lastUpdated))\"}}", plan: 1, context: .version),
+            .init(id: 623, canonicalRule: "{\"element\":\"Observation\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation\",\"value\":{\"expression\":\"contained.meta.security.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a security label\",\"key\":\"dom-5\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:security))\"}}", plan: 2, context: .security),
+        ],
+        "PlanDefinition": [
+            .init(id: 24537, canonicalRule: "{\"element\":\"PlanDefinition\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition\",\"value\":{\"expression\":\"contained.contained.empty()\",\"human\":\"If the resource is contained in another resource, it SHALL NOT contain nested Resources\",\"key\":\"dom-2\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(parent::f:contained and f:contained)\"}}", plan: 0, context: .nested),
+            .init(id: 24539, canonicalRule: "{\"element\":\"PlanDefinition\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition\",\"value\":{\"expression\":\"contained.meta.versionId.empty() and contained.meta.lastUpdated.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a meta.versionId or a meta.lastUpdated\",\"key\":\"dom-4\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:versionId)) and not(exists(f:contained/*/f:meta/f:lastUpdated))\"}}", plan: 1, context: .version),
+            .init(id: 24540, canonicalRule: "{\"element\":\"PlanDefinition\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition\",\"value\":{\"expression\":\"contained.meta.security.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a security label\",\"key\":\"dom-5\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:security))\"}}", plan: 2, context: .security),
+        ],
+        "Provenance": [
+            .init(id: 1473, canonicalRule: "{\"element\":\"Provenance\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance\",\"value\":{\"expression\":\"contained.contained.empty()\",\"human\":\"If the resource is contained in another resource, it SHALL NOT contain nested Resources\",\"key\":\"dom-2\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(parent::f:contained and f:contained)\"}}", plan: 0, context: .nested),
+            .init(id: 1475, canonicalRule: "{\"element\":\"Provenance\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance\",\"value\":{\"expression\":\"contained.meta.versionId.empty() and contained.meta.lastUpdated.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a meta.versionId or a meta.lastUpdated\",\"key\":\"dom-4\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:versionId)) and not(exists(f:contained/*/f:meta/f:lastUpdated))\"}}", plan: 1, context: .version),
+            .init(id: 1476, canonicalRule: "{\"element\":\"Provenance\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance\",\"value\":{\"expression\":\"contained.meta.security.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a security label\",\"key\":\"dom-5\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:security))\"}}", plan: 2, context: .security),
+        ],
+        "Questionnaire": [
+            .init(id: 19200, canonicalRule: "{\"element\":\"Questionnaire\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire\",\"value\":{\"expression\":\"contained.contained.empty()\",\"human\":\"If the resource is contained in another resource, it SHALL NOT contain nested Resources\",\"key\":\"dom-2\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(parent::f:contained and f:contained)\"}}", plan: 0, context: .nested),
+            .init(id: 19202, canonicalRule: "{\"element\":\"Questionnaire\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire\",\"value\":{\"expression\":\"contained.meta.versionId.empty() and contained.meta.lastUpdated.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a meta.versionId or a meta.lastUpdated\",\"key\":\"dom-4\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:versionId)) and not(exists(f:contained/*/f:meta/f:lastUpdated))\"}}", plan: 1, context: .version),
+            .init(id: 19203, canonicalRule: "{\"element\":\"Questionnaire\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire\",\"value\":{\"expression\":\"contained.meta.security.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a security label\",\"key\":\"dom-5\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:security))\"}}", plan: 2, context: .security),
+        ],
+        "QuestionnaireResponse": [
+            .init(id: 20204, canonicalRule: "{\"element\":\"QuestionnaireResponse\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse\",\"value\":{\"expression\":\"contained.contained.empty()\",\"human\":\"If the resource is contained in another resource, it SHALL NOT contain nested Resources\",\"key\":\"dom-2\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(parent::f:contained and f:contained)\"}}", plan: 0, context: .nested),
+            .init(id: 20206, canonicalRule: "{\"element\":\"QuestionnaireResponse\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse\",\"value\":{\"expression\":\"contained.meta.versionId.empty() and contained.meta.lastUpdated.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a meta.versionId or a meta.lastUpdated\",\"key\":\"dom-4\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:versionId)) and not(exists(f:contained/*/f:meta/f:lastUpdated))\"}}", plan: 1, context: .version),
+            .init(id: 20207, canonicalRule: "{\"element\":\"QuestionnaireResponse\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse\",\"value\":{\"expression\":\"contained.meta.security.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a security label\",\"key\":\"dom-5\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:security))\"}}", plan: 2, context: .security),
+        ],
+        "Specimen": [
+            .init(id: 2041, canonicalRule: "{\"element\":\"Specimen\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen\",\"value\":{\"expression\":\"contained.contained.empty()\",\"human\":\"If the resource is contained in another resource, it SHALL NOT contain nested Resources\",\"key\":\"dom-2\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(parent::f:contained and f:contained)\"}}", plan: 0, context: .nested),
+            .init(id: 2043, canonicalRule: "{\"element\":\"Specimen\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen\",\"value\":{\"expression\":\"contained.meta.versionId.empty() and contained.meta.lastUpdated.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a meta.versionId or a meta.lastUpdated\",\"key\":\"dom-4\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:versionId)) and not(exists(f:contained/*/f:meta/f:lastUpdated))\"}}", plan: 1, context: .version),
+            .init(id: 2044, canonicalRule: "{\"element\":\"Specimen\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen\",\"value\":{\"expression\":\"contained.meta.security.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a security label\",\"key\":\"dom-5\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:security))\"}}", plan: 2, context: .security),
+        ],
+        "Task": [
+            .init(id: 25187, canonicalRule: "{\"element\":\"Task\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task\",\"value\":{\"expression\":\"contained.contained.empty()\",\"human\":\"If the resource is contained in another resource, it SHALL NOT contain nested Resources\",\"key\":\"dom-2\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(parent::f:contained and f:contained)\"}}", plan: 0, context: .nested),
+            .init(id: 25189, canonicalRule: "{\"element\":\"Task\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task\",\"value\":{\"expression\":\"contained.meta.versionId.empty() and contained.meta.lastUpdated.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a meta.versionId or a meta.lastUpdated\",\"key\":\"dom-4\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:versionId)) and not(exists(f:contained/*/f:meta/f:lastUpdated))\"}}", plan: 1, context: .version),
+            .init(id: 25190, canonicalRule: "{\"element\":\"Task\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task\",\"value\":{\"expression\":\"contained.meta.security.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a security label\",\"key\":\"dom-5\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:security))\"}}", plan: 2, context: .security),
+        ],
+        "VisionPrescription": [
+            .init(id: 15533, canonicalRule: "{\"element\":\"VisionPrescription\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription\",\"value\":{\"expression\":\"contained.contained.empty()\",\"human\":\"If the resource is contained in another resource, it SHALL NOT contain nested Resources\",\"key\":\"dom-2\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(parent::f:contained and f:contained)\"}}", plan: 0, context: .nested),
+            .init(id: 15535, canonicalRule: "{\"element\":\"VisionPrescription\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription\",\"value\":{\"expression\":\"contained.meta.versionId.empty() and contained.meta.lastUpdated.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a meta.versionId or a meta.lastUpdated\",\"key\":\"dom-4\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:versionId)) and not(exists(f:contained/*/f:meta/f:lastUpdated))\"}}", plan: 1, context: .version),
+            .init(id: 15536, canonicalRule: "{\"element\":\"VisionPrescription\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription\",\"value\":{\"expression\":\"contained.meta.security.empty()\",\"human\":\"If a resource is contained in another resource, it SHALL NOT have a security label\",\"key\":\"dom-5\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/DomainResource\",\"xpath\":\"not(exists(f:contained/*/f:meta/f:security))\"}}", plan: 2, context: .security),
+        ],
+    ]
+    static let profiles: [[String]: String] = [
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/ActivityDefinition","4.0.1"]: "ActivityDefinition",
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/Device","4.0.1"]: "Device",
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/DocumentReference","4.0.1"]: "DocumentReference",
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/MedicationAdministration","4.0.1"]: "MedicationAdministration",
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/MedicationStatement","4.0.1"]: "MedicationStatement",
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/Observation","4.0.1"]: "Observation",
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/PlanDefinition","4.0.1"]: "PlanDefinition",
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/Provenance","4.0.1"]: "Provenance",
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/Questionnaire","4.0.1"]: "Questionnaire",
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/QuestionnaireResponse","4.0.1"]: "QuestionnaireResponse",
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/Specimen","4.0.1"]: "Specimen",
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/Task","4.0.1"]: "Task",
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/VisionPrescription","4.0.1"]: "VisionPrescription",
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/bodyheight","4.0.1"]: "Observation",
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/bodytemp","4.0.1"]: "Observation",
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/bodyweight","4.0.1"]: "Observation",
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/bp","4.0.1"]: "Observation",
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/heartrate","4.0.1"]: "Observation",
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/oxygensat","4.0.1"]: "Observation",
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/resprate","4.0.1"]: "Observation",
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/vitalsigns","4.0.1"]: "Observation",
+        ["hl7.fhir.uv.sdc#4.0.0","http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire","4.0.0"]: "Questionnaire",
+        ["hl7.fhir.uv.sdc#4.0.0","http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaireresponse","4.0.0"]: "QuestionnaireResponse",
+        ["org.grovealliance.fhir.clinical-records#0.10.0","https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-attachment","0.10.0"]: "DocumentReference",
+        ["org.grovealliance.fhir.clinical-records#0.10.0","https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-document","0.10.0"]: "DocumentReference",
+        ["org.grovealliance.fhir.google-health#0.10.0","https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-daily-resting-heart-rate","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.google-health#0.10.0","https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-observation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-basal-metabolic-rate","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-capillary-blood-glucose","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance","0.10.0"]: "Provenance",
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-energy-from-fat","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-fat-trans","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-fat-unsaturated","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-folic-acid","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-elevation-gained","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-interstitial-glucose","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-menstruation-period","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-observation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-serum-plasma-glucose","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-specimen","0.10.0"]: "Specimen",
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-step-cadence","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-total-energy","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-whole-blood-glucose","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-exercise-time","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-move-time","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-stand-hour","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-stand-time","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-application-device","0.10.0"]: "Device",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-atrial-fibrillation-burden","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-panel","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-biological-sex","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bladder-incontinence","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bleeding-after-menopause","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bleeding-after-pregnancy","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bleeding-during-pregnancy","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-blood-alcohol-content","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-blood-type","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-cda-document","0.10.0"]: "DocumentReference",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-clinical-record-attachment","0.10.0"]: "DocumentReference",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-clinical-record-document","0.10.0"]: "DocumentReference",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-contraceptive-use","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-conversion-provenance","0.10.0"]: "Provenance",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-cycling-functional-threshold-power","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-date-of-birth","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-ecg-average-heart-rate-observation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-ecg-observation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-environmental-audio-exposure","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-environmental-audio-exposure-notification","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-environmental-sound-reduction","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-fitzpatrick-skin-type","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-food-correlation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-forced-expiratory-volume-1","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-forced-vital-capacity","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-gad7-assessment","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-handwashing-session","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-headphone-audio-exposure","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-headphone-audio-exposure-notification","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-heart-rate-recovery-one-minute","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-high-heart-rate-notification","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-hypertension-notification","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-infrequent-menstrual-cycles","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-inhaler-usage","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-insulin-delivery","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-irregular-heart-rhythm-notification","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-irregular-menstrual-cycles","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-lactation-status","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-low-cardio-fitness-notification","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-low-heart-rate-notification","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-medication-dose-event","0.10.0"]: "MedicationAdministration",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-menopausal-state","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-number-of-alcoholic-beverages","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-number-of-times-fallen","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-observation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-peak-expiratory-flow-rate","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-peripheral-perfusion-index","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-persistent-intermenstrual-bleeding","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-phq9-assessment","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-physical-effort","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-pregnancy-status","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-pregnancy-test-result","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-progesterone-test-result","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-prolonged-menstrual-periods","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-recording-document","0.10.0"]: "DocumentReference",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-running-ground-contact-time","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-running-stride-length","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-running-vertical-oscillation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-six-minute-walk-test-distance","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-sleep-apnea-notification","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-sleeping-breathing-disturbances","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-stair-ascent-speed","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-stair-descent-speed","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-state-of-mind","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-swimming-stroke-count","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-abdominal-cramps","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-acne","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-appetite-changes","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-bloating","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-breast-pain","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-chest-tightness-or-pain","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-chills","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-constipation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-coughing","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-diarrhea","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-dizziness","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-dry-skin","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-fainting","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-fatigue","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-fever","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-generalized-body-ache","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-hair-loss","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-headache","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-heartburn","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-hot-flashes","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-loss-of-smell","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-loss-of-taste","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-lower-back-pain","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-memory-lapse","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-mood-changes","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-nausea","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-night-sweats","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-pelvic-pain","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-rapid-pounding-or-fluttering-heartbeat","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-runny-nose","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-shortness-of-breath","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-sinus-congestion","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-skipped-heartbeat","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-sleep-changes","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-sore-throat","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-vomiting","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-wheezing","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-time-in-daylight","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-toothbrushing-session","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-underwater-depth","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-user-annotated-medication","0.10.0"]: "MedicationStatement",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-uv-exposure","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-vaginal-dryness","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-vision-prescription","0.10.0"]: "VisionPrescription",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-waist-circumference","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-asymmetry","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-double-support","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-heart-rate-average","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-speed","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-steadiness","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-steadiness-notification","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-step-length","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-water-temperature","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-wheelchair-use","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-workout-effort-score","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-application-device","0.10.0"]: "Device",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device","0.10.0"]: "Device",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-active-energy","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-basal-body-temperature","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-basal-energy","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-glucose-unspecified-specimen","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-fat-percentage","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-height","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-temperature","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-water-mass","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-weight","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-bone-mass","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-cervical-mucus-quality","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance","0.10.0"]: "Provenance",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-cycling-cadence","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-deep-sleep-duration","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-biotin","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-caffeine","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-calcium","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-carbohydrates","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-chloride","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-cholesterol","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-chromium","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-copper","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-energy","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-monounsaturated","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-polyunsaturated","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-saturated","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-total","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fiber","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-folate","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-iodine","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-iron","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-magnesium","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-manganese","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-molybdenum","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-niacin","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-pantothenic-acid","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-phosphorus","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-potassium","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-protein","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-riboflavin","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-selenium","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-sodium","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-sugar","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-thiamin","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-a","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-b12","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-b6","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-c","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-d","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-e","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-k","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-zinc","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-distance","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-electrodermal-activity","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-flights-climbed","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-fluid-intake","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate-variability-rmssd","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate-variability-sdnn","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-intermenstrual-bleeding","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-lean-body-mass","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-light-sleep-duration","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-menstruation-flow","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-mindfulness-session","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-ovulation-test-result","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-oxygen-saturation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-oxygen-saturation-daily-average","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-power","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-rem-sleep-duration","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-respiratory-rate","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-respiratory-rate-average","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-resting-heart-rate","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-retraction-provenance","0.10.0"]: "Provenance",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sexual-activity","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-skin-temperature","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-awake-duration","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-duration","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-heart-rate","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-stage","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-speed","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-step-count","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-vo2-max","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-wheelchair-push-count","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-workout","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-workout-segment","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-recording-device","0.10.0"]: "Device",
+        ["org.grovealliance.fhir.oura#0.10.0","https://grovealliance.org/fhir/oura/StructureDefinition/oura-cardiovascular-age","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.oura#0.10.0","https://grovealliance.org/fhir/oura/StructureDefinition/oura-observation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.oura#0.10.0","https://grovealliance.org/fhir/oura/StructureDefinition/oura-readiness-score","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.providers#0.10.0","https://grovealliance.org/fhir/providers/StructureDefinition/providers-conversion-provenance","0.10.0"]: "Provenance",
+        ["org.grovealliance.fhir.providers#0.10.0","https://grovealliance.org/fhir/providers/StructureDefinition/providers-recording-document","0.10.0"]: "DocumentReference",
+        ["org.grovealliance.fhir.questionnaire#0.10.0","https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire","0.10.0"]: "Questionnaire",
+        ["org.grovealliance.fhir.questionnaire#0.10.0","https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire-response","0.10.0"]: "QuestionnaireResponse",
+        ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-conversion-provenance","0.10.0"]: "Provenance",
+        ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-ecg-observation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-recording-document","0.10.0"]: "DocumentReference",
+        ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-sampled-data-observation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-accelerometer-observation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-conversion-provenance","0.10.0"]: "Provenance",
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-device-usage-observation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-ecg-observation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-keyboard-metrics-observation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-messages-usage-observation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-observation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-on-wrist-observation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-phone-usage-observation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-ppg-observation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-recording-document","0.10.0"]: "DocumentReference",
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-sleep-session-observation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-visit-observation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-wrist-temperature-observation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.study#0.10.0","https://grovealliance.org/fhir/study/StructureDefinition/grove-study-component","0.10.0"]: "ActivityDefinition",
+        ["org.grovealliance.fhir.study#0.10.0","https://grovealliance.org/fhir/study/StructureDefinition/grove-study-protocol","0.10.0"]: "PlanDefinition",
+        ["org.grovealliance.fhir.study#0.10.0","https://grovealliance.org/fhir/study/StructureDefinition/grove-study-questionnaire-component","0.10.0"]: "ActivityDefinition",
+        ["org.grovealliance.fhir.study#0.10.0","https://grovealliance.org/fhir/study/StructureDefinition/grove-study-questionnaire-task","0.10.0"]: "Task",
+        ["org.grovealliance.fhir.study#0.10.0","https://grovealliance.org/fhir/study/StructureDefinition/grove-study-task","0.10.0"]: "Task",
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-atrial-fibrillation-notification-ecg","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-atrial-fibrillation-notification-ppg","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-body-fat-mass","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-corrected-qt-interval","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-extracellular-water-mass","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-intracellular-water-mass","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-muscle-mass","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-nerve-health-score","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-observation","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-pr-interval","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-pulse-wave-velocity","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-qrs-duration","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-qt-interval","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-vascular-age","0.10.0"]: "Observation",
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-visceral-fat-index","0.10.0"]: "Observation",
+    ]
+    static let resourceKinds: [String: Bool] = [
+        "Account": true,
+        "ActivityDefinition": true,
+        "AdverseEvent": true,
+        "AllergyIntolerance": true,
+        "Appointment": true,
+        "AppointmentResponse": true,
+        "AuditEvent": true,
+        "Basic": true,
+        "Binary": false,
+        "BiologicallyDerivedProduct": true,
+        "BodyStructure": true,
+        "Bundle": false,
+        "CapabilityStatement": true,
+        "CarePlan": true,
+        "CareTeam": true,
+        "CatalogEntry": true,
+        "ChargeItem": true,
+        "ChargeItemDefinition": true,
+        "Claim": true,
+        "ClaimResponse": true,
+        "ClinicalImpression": true,
+        "CodeSystem": true,
+        "Communication": true,
+        "CommunicationRequest": true,
+        "CompartmentDefinition": true,
+        "Composition": true,
+        "ConceptMap": true,
+        "Condition": true,
+        "Consent": true,
+        "Contract": true,
+        "Coverage": true,
+        "CoverageEligibilityRequest": true,
+        "CoverageEligibilityResponse": true,
+        "DetectedIssue": true,
+        "Device": true,
+        "DeviceDefinition": true,
+        "DeviceMetric": true,
+        "DeviceRequest": true,
+        "DeviceUseStatement": true,
+        "DiagnosticReport": true,
+        "DocumentManifest": true,
+        "DocumentReference": true,
+        "EffectEvidenceSynthesis": true,
+        "Encounter": true,
+        "Endpoint": true,
+        "EnrollmentRequest": true,
+        "EnrollmentResponse": true,
+        "EpisodeOfCare": true,
+        "EventDefinition": true,
+        "Evidence": true,
+        "EvidenceVariable": true,
+        "ExampleScenario": true,
+        "ExplanationOfBenefit": true,
+        "FamilyMemberHistory": true,
+        "Flag": true,
+        "Goal": true,
+        "GraphDefinition": true,
+        "Group": true,
+        "GuidanceResponse": true,
+        "HealthcareService": true,
+        "ImagingStudy": true,
+        "Immunization": true,
+        "ImmunizationEvaluation": true,
+        "ImmunizationRecommendation": true,
+        "ImplementationGuide": true,
+        "InsurancePlan": true,
+        "Invoice": true,
+        "Library": true,
+        "Linkage": true,
+        "List": true,
+        "Location": true,
+        "Measure": true,
+        "MeasureReport": true,
+        "Media": true,
+        "Medication": true,
+        "MedicationAdministration": true,
+        "MedicationDispense": true,
+        "MedicationKnowledge": true,
+        "MedicationRequest": true,
+        "MedicationStatement": true,
+        "MedicinalProduct": true,
+        "MedicinalProductAuthorization": true,
+        "MedicinalProductContraindication": true,
+        "MedicinalProductIndication": true,
+        "MedicinalProductIngredient": true,
+        "MedicinalProductInteraction": true,
+        "MedicinalProductManufactured": true,
+        "MedicinalProductPackaged": true,
+        "MedicinalProductPharmaceutical": true,
+        "MedicinalProductUndesirableEffect": true,
+        "MessageDefinition": true,
+        "MessageHeader": true,
+        "MolecularSequence": true,
+        "NamingSystem": true,
+        "NutritionOrder": true,
+        "Observation": true,
+        "ObservationDefinition": true,
+        "OperationDefinition": true,
+        "OperationOutcome": true,
+        "Organization": true,
+        "OrganizationAffiliation": true,
+        "Parameters": false,
+        "Patient": true,
+        "PaymentNotice": true,
+        "PaymentReconciliation": true,
+        "Person": true,
+        "PlanDefinition": true,
+        "Practitioner": true,
+        "PractitionerRole": true,
+        "Procedure": true,
+        "Provenance": true,
+        "Questionnaire": true,
+        "QuestionnaireResponse": true,
+        "RelatedPerson": true,
+        "RequestGroup": true,
+        "ResearchDefinition": true,
+        "ResearchElementDefinition": true,
+        "ResearchStudy": true,
+        "ResearchSubject": true,
+        "RiskAssessment": true,
+        "RiskEvidenceSynthesis": true,
+        "Schedule": true,
+        "SearchParameter": true,
+        "ServiceRequest": true,
+        "Slot": true,
+        "Specimen": true,
+        "SpecimenDefinition": true,
+        "StructureDefinition": true,
+        "StructureMap": true,
+        "Subscription": true,
+        "Substance": true,
+        "SubstanceNucleicAcid": true,
+        "SubstancePolymer": true,
+        "SubstanceProtein": true,
+        "SubstanceReferenceInformation": true,
+        "SubstanceSourceMaterial": true,
+        "SubstanceSpecification": true,
+        "SupplyDelivery": true,
+        "SupplyRequest": true,
+        "Task": true,
+        "TerminologyCapabilities": true,
+        "TestReport": true,
+        "TestScript": true,
+        "ValueSet": true,
+        "VerificationResult": true,
+        "VisionPrescription": true,
+    ]
+}
+
+enum GeneratedAudiogramInvariant {
+    static let coverageSHA256 = "9f316b01ef2f607aa245a5a6d76873fc30c63bd9003ab4e1a47bd4c028a91c57"
+    static let profile = ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-panel", "0.10.0"]
+    static let key = "healthkit-audiogram-panel-1"
+    static let rule = 3350
+    static let planSHA256 = "141fec7d6c9349dfe9523bb770ab42dc28937a2e82f32a44ea00bd8cb3b2b350"
+    static let planBase64 = """
+    eyJyb290Ijp7ImJpbmFyeSI6eyJsaHMiOnsiaW52b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsiZnVuY3Rpb24iOnsiYXJndW1lbnRz
+    IjpbXSwiYmFyZUlkZW50aWZpZXIiOnRydWUsIm5hbWUiOiJlbXB0eSJ9fSwicmVjZWl2ZXIiOnsiaW52b2NhdGlvbiI6eyJvcGVy
+    YXRpb24iOnsiZnVuY3Rpb24iOnsiYXJndW1lbnRzIjpbeyJiaW5hcnkiOnsibGhzIjp7ImJpbmFyeSI6eyJsaHMiOnsiYmluYXJ5
+    Ijp7ImxocyI6eyJiaW5hcnkiOnsibGhzIjp7ImJpbmFyeSI6eyJsaHMiOnsiYmluYXJ5Ijp7ImxocyI6eyJiaW5hcnkiOnsibGhz
+    Ijp7ImJpbmFyeSI6eyJsaHMiOnsiYmluYXJ5Ijp7ImxocyI6eyJiaW5hcnkiOnsibGhzIjp7ImJpbmFyeSI6eyJsaHMiOnsiYmlu
+    YXJ5Ijp7ImxocyI6eyJiaW5hcnkiOnsibGhzIjp7ImJpbmFyeSI6eyJsaHMiOnsiYmluYXJ5Ijp7ImxocyI6eyJiaW5hcnkiOnsi
+    bGhzIjp7ImJpbmFyeSI6eyJsaHMiOnsiYmluYXJ5Ijp7ImxocyI6eyJiaW5hcnkiOnsibGhzIjp7ImJpbmFyeSI6eyJsaHMiOnsi
+    YmluYXJ5Ijp7ImxocyI6eyJsaXRlcmFsIjp7Il8wIjp7InN0cmluZyI6eyJfMCI6IicyNTAwMDBAbGVmdCcifX19fSwib3BlcmF0
+    aW9uIjoifCIsInJocyI6eyJsaXRlcmFsIjp7Il8wIjp7InN0cmluZyI6eyJfMCI6IicyNTAwMDBAcmlnaHQnIn19fX19fSwib3Bl
+    cmF0aW9uIjoifCIsInJocyI6eyJsaXRlcmFsIjp7Il8wIjp7InN0cmluZyI6eyJfMCI6Iic1MDAwMDBAbGVmdCcifX19fX19LCJv
+    cGVyYXRpb24iOiJ8IiwicmhzIjp7ImxpdGVyYWwiOnsiXzAiOnsic3RyaW5nIjp7Il8wIjoiJzUwMDAwMEByaWdodCcifX19fX19
+    LCJvcGVyYXRpb24iOiJ8IiwicmhzIjp7ImxpdGVyYWwiOnsiXzAiOnsic3RyaW5nIjp7Il8wIjoiJzc1MDAwMEBsZWZ0JyJ9fX19
+    fX0sIm9wZXJhdGlvbiI6InwiLCJyaHMiOnsibGl0ZXJhbCI6eyJfMCI6eyJzdHJpbmciOnsiXzAiOiInNzUwMDAwQHJpZ2h0JyJ9
+    fX19fX0sIm9wZXJhdGlvbiI6InwiLCJyaHMiOnsibGl0ZXJhbCI6eyJfMCI6eyJzdHJpbmciOnsiXzAiOiInMTAwMDAwMEBsZWZ0
+    JyJ9fX19fX0sIm9wZXJhdGlvbiI6InwiLCJyaHMiOnsibGl0ZXJhbCI6eyJfMCI6eyJzdHJpbmciOnsiXzAiOiInMTAwMDAwMEBy
+    aWdodCcifX19fX19LCJvcGVyYXRpb24iOiJ8IiwicmhzIjp7ImxpdGVyYWwiOnsiXzAiOnsic3RyaW5nIjp7Il8wIjoiJzE1MDAw
+    MDBAbGVmdCcifX19fX19LCJvcGVyYXRpb24iOiJ8IiwicmhzIjp7ImxpdGVyYWwiOnsiXzAiOnsic3RyaW5nIjp7Il8wIjoiJzE1
+    MDAwMDBAcmlnaHQnIn19fX19fSwib3BlcmF0aW9uIjoifCIsInJocyI6eyJsaXRlcmFsIjp7Il8wIjp7InN0cmluZyI6eyJfMCI6
+    IicyMDAwMDAwQGxlZnQnIn19fX19fSwib3BlcmF0aW9uIjoifCIsInJocyI6eyJsaXRlcmFsIjp7Il8wIjp7InN0cmluZyI6eyJf
+    MCI6IicyMDAwMDAwQHJpZ2h0JyJ9fX19fX0sIm9wZXJhdGlvbiI6InwiLCJyaHMiOnsibGl0ZXJhbCI6eyJfMCI6eyJzdHJpbmci
+    OnsiXzAiOiInMzAwMDAwMEBsZWZ0JyJ9fX19fX0sIm9wZXJhdGlvbiI6InwiLCJyaHMiOnsibGl0ZXJhbCI6eyJfMCI6eyJzdHJp
+    bmciOnsiXzAiOiInMzAwMDAwMEByaWdodCcifX19fX19LCJvcGVyYXRpb24iOiJ8IiwicmhzIjp7ImxpdGVyYWwiOnsiXzAiOnsi
+    c3RyaW5nIjp7Il8wIjoiJzQwMDAwMDBAbGVmdCcifX19fX19LCJvcGVyYXRpb24iOiJ8IiwicmhzIjp7ImxpdGVyYWwiOnsiXzAi
+    Onsic3RyaW5nIjp7Il8wIjoiJzQwMDAwMDBAcmlnaHQnIn19fX19fSwib3BlcmF0aW9uIjoifCIsInJocyI6eyJsaXRlcmFsIjp7
+    Il8wIjp7InN0cmluZyI6eyJfMCI6Iic1MDAwMDAwQGxlZnQnIn19fX19fSwib3BlcmF0aW9uIjoifCIsInJocyI6eyJsaXRlcmFs
+    Ijp7Il8wIjp7InN0cmluZyI6eyJfMCI6Iic1MDAwMDAwQHJpZ2h0JyJ9fX19fX0sIm9wZXJhdGlvbiI6InwiLCJyaHMiOnsibGl0
+    ZXJhbCI6eyJfMCI6eyJzdHJpbmciOnsiXzAiOiInNjAwMDAwMEBsZWZ0JyJ9fX19fX0sIm9wZXJhdGlvbiI6InwiLCJyaHMiOnsi
+    bGl0ZXJhbCI6eyJfMCI6eyJzdHJpbmciOnsiXzAiOiInNjAwMDAwMEByaWdodCcifX19fX19LCJvcGVyYXRpb24iOiJ8Iiwicmhz
+    Ijp7ImxpdGVyYWwiOnsiXzAiOnsic3RyaW5nIjp7Il8wIjoiJzgwMDAwMDBAbGVmdCcifX19fX19LCJvcGVyYXRpb24iOiJ8Iiwi
+    cmhzIjp7ImxpdGVyYWwiOnsiXzAiOnsic3RyaW5nIjp7Il8wIjoiJzgwMDAwMDBAcmlnaHQnIn19fX19fV0sImJhcmVJZGVudGlm
+    aWVyIjp0cnVlLCJuYW1lIjoiaW50ZXJzZWN0In19LCJyZWNlaXZlciI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJmdW5j
+    dGlvbiI6eyJhcmd1bWVudHMiOlt7ImJpbmFyeSI6eyJsaHMiOnsiYmluYXJ5Ijp7ImxocyI6eyJwYXJlbnRoZXNpemVkIjp7Il8w
+    Ijp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7ImZ1bmN0aW9uIjp7ImFyZ3VtZW50cyI6W10sImJhcmVJZGVudGlmaWVyIjp0
+    cnVlLCJuYW1lIjoidG9TdHJpbmcifX0sInJlY2VpdmVyIjp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7ImZ1bmN0aW9uIjp7
+    ImFyZ3VtZW50cyI6W10sImJhcmVJZGVudGlmaWVyIjp0cnVlLCJuYW1lIjoidHJ1bmNhdGUifX0sInJlY2VpdmVyIjp7InBhcmVu
+    dGhlc2l6ZWQiOnsiXzAiOnsiYmluYXJ5Ijp7ImxocyI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJmdW5jdGlvbiI6eyJh
+    cmd1bWVudHMiOltdLCJiYXJlSWRlbnRpZmllciI6dHJ1ZSwibmFtZSI6ImZpcnN0In19LCJyZWNlaXZlciI6eyJpbnZvY2F0aW9u
+    Ijp7Im9wZXJhdGlvbiI6eyJtZW1iZXIiOnsiXzAiOiJ2YWx1ZSJ9fSwicmVjZWl2ZXIiOnsiaW52b2NhdGlvbiI6eyJvcGVyYXRp
+    b24iOnsibWVtYmVyIjp7Il8wIjoidmFsdWUifX0sInJlY2VpdmVyIjp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7ImZ1bmN0
+    aW9uIjp7ImFyZ3VtZW50cyI6W3siYmluYXJ5Ijp7ImxocyI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJtZW1iZXIiOnsi
+    XzAiOiJ1cmwifX19fSwib3BlcmF0aW9uIjoiPSIsInJocyI6eyJsaXRlcmFsIjp7Il8wIjp7InN0cmluZyI6eyJfMCI6IidmcmVx
+    dWVuY3knIn19fX19fV0sImJhcmVJZGVudGlmaWVyIjp0cnVlLCJuYW1lIjoid2hlcmUifX0sInJlY2VpdmVyIjp7Imludm9jYXRp
+    b24iOnsib3BlcmF0aW9uIjp7Im1lbWJlciI6eyJfMCI6ImV4dGVuc2lvbiJ9fSwicmVjZWl2ZXIiOnsiaW52b2NhdGlvbiI6eyJv
+    cGVyYXRpb24iOnsiZnVuY3Rpb24iOnsiYXJndW1lbnRzIjpbeyJiaW5hcnkiOnsibGhzIjp7Imludm9jYXRpb24iOnsib3BlcmF0
+    aW9uIjp7Im1lbWJlciI6eyJfMCI6InVybCJ9fX19LCJvcGVyYXRpb24iOiI9IiwicmhzIjp7ImxpdGVyYWwiOnsiXzAiOnsic3Ry
+    aW5nIjp7Il8wIjoiJ2h0dHBzOi8vZ3JvdmVhbGxpYW5jZS5vcmcvZmhpci9oZWFsdGhraXQvU3RydWN0dXJlRGVmaW5pdGlvbi9o
+    ZWFsdGhraXQtYXVkaW9ncmFtLXNlbnNpdGl2aXR5LXRlc3QnIn19fX19fV0sImJhcmVJZGVudGlmaWVyIjp0cnVlLCJuYW1lIjoi
+    d2hlcmUifX0sInJlY2VpdmVyIjp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7Im1lbWJlciI6eyJfMCI6ImV4dGVuc2lvbiJ9
+    fX19fX19fX19fX19fX19LCJvcGVyYXRpb24iOiIqIiwicmhzIjp7ImxpdGVyYWwiOnsiXzAiOnsibnVtYmVyIjp7Il8wIjoiMTAw
+    MCJ9fX19fX19fX19fX19fSwib3BlcmF0aW9uIjoiKyIsInJocyI6eyJsaXRlcmFsIjp7Il8wIjp7InN0cmluZyI6eyJfMCI6IidA
+    JyJ9fX19fX0sIm9wZXJhdGlvbiI6IisiLCJyaHMiOnsicGFyZW50aGVzaXplZCI6eyJfMCI6eyJpbnZvY2F0aW9uIjp7Im9wZXJh
+    dGlvbiI6eyJmdW5jdGlvbiI6eyJhcmd1bWVudHMiOltdLCJiYXJlSWRlbnRpZmllciI6dHJ1ZSwibmFtZSI6InRvU3RyaW5nIn19
+    LCJyZWNlaXZlciI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJmdW5jdGlvbiI6eyJhcmd1bWVudHMiOltdLCJiYXJlSWRl
+    bnRpZmllciI6dHJ1ZSwibmFtZSI6ImZpcnN0In19LCJyZWNlaXZlciI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJtZW1i
+    ZXIiOnsiXzAiOiJ2YWx1ZSJ9fSwicmVjZWl2ZXIiOnsiaW52b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsiZnVuY3Rpb24iOnsiYXJn
+    dW1lbnRzIjpbeyJiaW5hcnkiOnsibGhzIjp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7Im1lbWJlciI6eyJfMCI6InVybCJ9
+    fX19LCJvcGVyYXRpb24iOiI9IiwicmhzIjp7ImxpdGVyYWwiOnsiXzAiOnsic3RyaW5nIjp7Il8wIjoiJ2VhcicifX19fX19XSwi
+    YmFyZUlkZW50aWZpZXIiOnRydWUsIm5hbWUiOiJ3aGVyZSJ9fSwicmVjZWl2ZXIiOnsiaW52b2NhdGlvbiI6eyJvcGVyYXRpb24i
+    OnsibWVtYmVyIjp7Il8wIjoiZXh0ZW5zaW9uIn19LCJyZWNlaXZlciI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJmdW5j
+    dGlvbiI6eyJhcmd1bWVudHMiOlt7ImJpbmFyeSI6eyJsaHMiOnsiaW52b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsibWVtYmVyIjp7
+    Il8wIjoidXJsIn19fX0sIm9wZXJhdGlvbiI6Ij0iLCJyaHMiOnsibGl0ZXJhbCI6eyJfMCI6eyJzdHJpbmciOnsiXzAiOiInaHR0
+    cHM6Ly9ncm92ZWFsbGlhbmNlLm9yZy9maGlyL2hlYWx0aGtpdC9TdHJ1Y3R1cmVEZWZpbml0aW9uL2hlYWx0aGtpdC1hdWRpb2dy
+    YW0tc2Vuc2l0aXZpdHktdGVzdCcifX19fX19XSwiYmFyZUlkZW50aWZpZXIiOnRydWUsIm5hbWUiOiJ3aGVyZSJ9fSwicmVjZWl2
+    ZXIiOnsiaW52b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsibWVtYmVyIjp7Il8wIjoiZXh0ZW5zaW9uIn19fX19fX19fX19fX19fX19
+    fX19XSwiYmFyZUlkZW50aWZpZXIiOnRydWUsIm5hbWUiOiJzZWxlY3QifX0sInJlY2VpdmVyIjp7Imludm9jYXRpb24iOnsib3Bl
+    cmF0aW9uIjp7ImZ1bmN0aW9uIjp7ImFyZ3VtZW50cyI6W3siaW52b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsiZnVuY3Rpb24iOnsi
+    YXJndW1lbnRzIjpbXSwiYmFyZUlkZW50aWZpZXIiOnRydWUsIm5hbWUiOiJlbXB0eSJ9fSwicmVjZWl2ZXIiOnsiaW52b2NhdGlv
+    biI6eyJvcGVyYXRpb24iOnsiZnVuY3Rpb24iOnsiYXJndW1lbnRzIjpbeyJwYXJlbnRoZXNpemVkIjp7Il8wIjp7ImJpbmFyeSI6
+    eyJsaHMiOnsiYmluYXJ5Ijp7ImxocyI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJtZW1iZXIiOnsiXzAiOiJzeXN0ZW0i
+    fX19fSwib3BlcmF0aW9uIjoiPSIsInJocyI6eyJsaXRlcmFsIjp7Il8wIjp7InN0cmluZyI6eyJfMCI6IidodHRwOi8vbG9pbmMu
+    b3JnJyJ9fX19fX0sIm9wZXJhdGlvbiI6ImFuZCIsInJocyI6eyJiaW5hcnkiOnsibGhzIjp7Imludm9jYXRpb24iOnsib3BlcmF0
+    aW9uIjp7Im1lbWJlciI6eyJfMCI6ImNvZGUifX19fSwib3BlcmF0aW9uIjoiaW4iLCJyaHMiOnsicGFyZW50aGVzaXplZCI6eyJf
+    MCI6eyJiaW5hcnkiOnsibGhzIjp7ImJpbmFyeSI6eyJsaHMiOnsiYmluYXJ5Ijp7ImxocyI6eyJiaW5hcnkiOnsibGhzIjp7ImJp
+    bmFyeSI6eyJsaHMiOnsiYmluYXJ5Ijp7ImxocyI6eyJiaW5hcnkiOnsibGhzIjp7ImJpbmFyeSI6eyJsaHMiOnsiYmluYXJ5Ijp7
+    ImxocyI6eyJiaW5hcnkiOnsibGhzIjp7ImJpbmFyeSI6eyJsaHMiOnsiYmluYXJ5Ijp7ImxocyI6eyJiaW5hcnkiOnsibGhzIjp7
+    ImJpbmFyeSI6eyJsaHMiOnsiYmluYXJ5Ijp7ImxocyI6eyJiaW5hcnkiOnsibGhzIjp7ImJpbmFyeSI6eyJsaHMiOnsiYmluYXJ5
+    Ijp7ImxocyI6eyJiaW5hcnkiOnsibGhzIjp7ImJpbmFyeSI6eyJsaHMiOnsiYmluYXJ5Ijp7ImxocyI6eyJsaXRlcmFsIjp7Il8w
+    Ijp7InN0cmluZyI6eyJfMCI6Iic5MTM3NS02JyJ9fX19LCJvcGVyYXRpb24iOiJ8IiwicmhzIjp7ImxpdGVyYWwiOnsiXzAiOnsi
+    c3RyaW5nIjp7Il8wIjoiJzkxMzc0LTknIn19fX19fSwib3BlcmF0aW9uIjoifCIsInJocyI6eyJsaXRlcmFsIjp7Il8wIjp7InN0
+    cmluZyI6eyJfMCI6Iic4OTAyNC00JyJ9fX19fX0sIm9wZXJhdGlvbiI6InwiLCJyaHMiOnsibGl0ZXJhbCI6eyJfMCI6eyJzdHJp
+    bmciOnsiXzAiOiInODkwMjUtMScifX19fX19LCJvcGVyYXRpb24iOiJ8IiwicmhzIjp7ImxpdGVyYWwiOnsiXzAiOnsic3RyaW5n
+    Ijp7Il8wIjoiJzkxMzc5LTgnIn19fX19fSwib3BlcmF0aW9uIjoifCIsInJocyI6eyJsaXRlcmFsIjp7Il8wIjp7InN0cmluZyI6
+    eyJfMCI6Iic5MTM3OC0wJyJ9fX19fX0sIm9wZXJhdGlvbiI6InwiLCJyaHMiOnsibGl0ZXJhbCI6eyJfMCI6eyJzdHJpbmciOnsi
+    XzAiOiInODkwMTYtMCcifX19fX19LCJvcGVyYXRpb24iOiJ8IiwicmhzIjp7ImxpdGVyYWwiOnsiXzAiOnsic3RyaW5nIjp7Il8w
+    IjoiJzg5MDE3LTgnIn19fX19fSwib3BlcmF0aW9uIjoifCIsInJocyI6eyJsaXRlcmFsIjp7Il8wIjp7InN0cmluZyI6eyJfMCI6
+    Iic5MTM3My0xJyJ9fX19fX0sIm9wZXJhdGlvbiI6InwiLCJyaHMiOnsibGl0ZXJhbCI6eyJfMCI6eyJzdHJpbmciOnsiXzAiOiIn
+    OTEzNzItMycifX19fX19LCJvcGVyYXRpb24iOiJ8IiwicmhzIjp7ImxpdGVyYWwiOnsiXzAiOnsic3RyaW5nIjp7Il8wIjoiJzg5
+    MDE4LTYnIn19fX19fSwib3BlcmF0aW9uIjoifCIsInJocyI6eyJsaXRlcmFsIjp7Il8wIjp7InN0cmluZyI6eyJfMCI6Iic4OTAx
+    OS00JyJ9fX19fX0sIm9wZXJhdGlvbiI6InwiLCJyaHMiOnsibGl0ZXJhbCI6eyJfMCI6eyJzdHJpbmciOnsiXzAiOiInODkwMjAt
+    MicifX19fX19LCJvcGVyYXRpb24iOiJ8IiwicmhzIjp7ImxpdGVyYWwiOnsiXzAiOnsic3RyaW5nIjp7Il8wIjoiJzg5MDIxLTAn
+    In19fX19fSwib3BlcmF0aW9uIjoifCIsInJocyI6eyJsaXRlcmFsIjp7Il8wIjp7InN0cmluZyI6eyJfMCI6Iic4OTAyMi04JyJ9
+    fX19fX0sIm9wZXJhdGlvbiI6InwiLCJyaHMiOnsibGl0ZXJhbCI6eyJfMCI6eyJzdHJpbmciOnsiXzAiOiInODkwMjMtNicifX19
+    fX19LCJvcGVyYXRpb24iOiJ8IiwicmhzIjp7ImxpdGVyYWwiOnsiXzAiOnsic3RyaW5nIjp7Il8wIjoiJzkxMzc3LTInIn19fX19
+    fSwib3BlcmF0aW9uIjoifCIsInJocyI6eyJsaXRlcmFsIjp7Il8wIjp7InN0cmluZyI6eyJfMCI6Iic5MTM3Ni00JyJ9fX19fX0s
+    Im9wZXJhdGlvbiI6InwiLCJyaHMiOnsibGl0ZXJhbCI6eyJfMCI6eyJzdHJpbmciOnsiXzAiOiInODkwMjYtOScifX19fX19LCJv
+    cGVyYXRpb24iOiJ8IiwicmhzIjp7ImxpdGVyYWwiOnsiXzAiOnsic3RyaW5nIjp7Il8wIjoiJzg5MDI3LTcnIn19fX19fSwib3Bl
+    cmF0aW9uIjoifCIsInJocyI6eyJsaXRlcmFsIjp7Il8wIjp7InN0cmluZyI6eyJfMCI6Iic4OTAyOC01JyJ9fX19fX0sIm9wZXJh
+    dGlvbiI6InwiLCJyaHMiOnsibGl0ZXJhbCI6eyJfMCI6eyJzdHJpbmciOnsiXzAiOiInODkwMjktMycifX19fX19fX19fX19fX1d
+    LCJiYXJlSWRlbnRpZmllciI6dHJ1ZSwibmFtZSI6IndoZXJlIn19LCJyZWNlaXZlciI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlv
+    biI6eyJtZW1iZXIiOnsiXzAiOiJjb2RpbmcifX0sInJlY2VpdmVyIjp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7Im1lbWJl
+    ciI6eyJfMCI6ImNvZGUifX19fX19fX19fV0sImJhcmVJZGVudGlmaWVyIjp0cnVlLCJuYW1lIjoid2hlcmUifX0sInJlY2VpdmVy
+    Ijp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7Im1lbWJlciI6eyJfMCI6ImNvbXBvbmVudCJ9fX19fX19fX19fX0sIm9wZXJh
+    dGlvbiI6ImFuZCIsInJocyI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJmdW5jdGlvbiI6eyJhcmd1bWVudHMiOltdLCJi
+    YXJlSWRlbnRpZmllciI6dHJ1ZSwibmFtZSI6ImlzRGlzdGluY3QifX0sInJlY2VpdmVyIjp7Imludm9jYXRpb24iOnsib3BlcmF0
+    aW9uIjp7ImZ1bmN0aW9uIjp7ImFyZ3VtZW50cyI6W3siYmluYXJ5Ijp7ImxocyI6eyJiaW5hcnkiOnsibGhzIjp7InBhcmVudGhl
+    c2l6ZWQiOnsiXzAiOnsiaW52b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsiZnVuY3Rpb24iOnsiYXJndW1lbnRzIjpbXSwiYmFyZUlk
+    ZW50aWZpZXIiOnRydWUsIm5hbWUiOiJ0b1N0cmluZyJ9fSwicmVjZWl2ZXIiOnsiaW52b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsi
+    ZnVuY3Rpb24iOnsiYXJndW1lbnRzIjpbXSwiYmFyZUlkZW50aWZpZXIiOnRydWUsIm5hbWUiOiJ0cnVuY2F0ZSJ9fSwicmVjZWl2
+    ZXIiOnsicGFyZW50aGVzaXplZCI6eyJfMCI6eyJiaW5hcnkiOnsibGhzIjp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7ImZ1
+    bmN0aW9uIjp7ImFyZ3VtZW50cyI6W10sImJhcmVJZGVudGlmaWVyIjp0cnVlLCJuYW1lIjoiZmlyc3QifX0sInJlY2VpdmVyIjp7
+    Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7Im1lbWJlciI6eyJfMCI6InZhbHVlIn19LCJyZWNlaXZlciI6eyJpbnZvY2F0aW9u
+    Ijp7Im9wZXJhdGlvbiI6eyJtZW1iZXIiOnsiXzAiOiJ2YWx1ZSJ9fSwicmVjZWl2ZXIiOnsiaW52b2NhdGlvbiI6eyJvcGVyYXRp
+    b24iOnsiZnVuY3Rpb24iOnsiYXJndW1lbnRzIjpbeyJiaW5hcnkiOnsibGhzIjp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7
+    Im1lbWJlciI6eyJfMCI6InVybCJ9fX19LCJvcGVyYXRpb24iOiI9IiwicmhzIjp7ImxpdGVyYWwiOnsiXzAiOnsic3RyaW5nIjp7
+    Il8wIjoiJ2ZyZXF1ZW5jeScifX19fX19XSwiYmFyZUlkZW50aWZpZXIiOnRydWUsIm5hbWUiOiJ3aGVyZSJ9fSwicmVjZWl2ZXIi
+    OnsiaW52b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsibWVtYmVyIjp7Il8wIjoiZXh0ZW5zaW9uIn19LCJyZWNlaXZlciI6eyJpbnZv
+    Y2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJmdW5jdGlvbiI6eyJhcmd1bWVudHMiOlt7ImJpbmFyeSI6eyJsaHMiOnsiaW52b2NhdGlv
+    biI6eyJvcGVyYXRpb24iOnsibWVtYmVyIjp7Il8wIjoidXJsIn19fX0sIm9wZXJhdGlvbiI6Ij0iLCJyaHMiOnsibGl0ZXJhbCI6
+    eyJfMCI6eyJzdHJpbmciOnsiXzAiOiInaHR0cHM6Ly9ncm92ZWFsbGlhbmNlLm9yZy9maGlyL2hlYWx0aGtpdC9TdHJ1Y3R1cmVE
+    ZWZpbml0aW9uL2hlYWx0aGtpdC1hdWRpb2dyYW0tc2Vuc2l0aXZpdHktdGVzdCcifX19fX19XSwiYmFyZUlkZW50aWZpZXIiOnRy
+    dWUsIm5hbWUiOiJ3aGVyZSJ9fSwicmVjZWl2ZXIiOnsiaW52b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsibWVtYmVyIjp7Il8wIjoi
+    ZXh0ZW5zaW9uIn19fX19fX19fX19fX19fX0sIm9wZXJhdGlvbiI6IioiLCJyaHMiOnsibGl0ZXJhbCI6eyJfMCI6eyJudW1iZXIi
+    OnsiXzAiOiIxMDAwIn19fX19fX19fX19fX19LCJvcGVyYXRpb24iOiIrIiwicmhzIjp7ImxpdGVyYWwiOnsiXzAiOnsic3RyaW5n
+    Ijp7Il8wIjoiJ0AnIn19fX19fSwib3BlcmF0aW9uIjoiKyIsInJocyI6eyJwYXJlbnRoZXNpemVkIjp7Il8wIjp7Imludm9jYXRp
+    b24iOnsib3BlcmF0aW9uIjp7ImZ1bmN0aW9uIjp7ImFyZ3VtZW50cyI6W10sImJhcmVJZGVudGlmaWVyIjp0cnVlLCJuYW1lIjoi
+    dG9TdHJpbmcifX0sInJlY2VpdmVyIjp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7ImZ1bmN0aW9uIjp7ImFyZ3VtZW50cyI6
+    W10sImJhcmVJZGVudGlmaWVyIjp0cnVlLCJuYW1lIjoiZmlyc3QifX0sInJlY2VpdmVyIjp7Imludm9jYXRpb24iOnsib3BlcmF0
+    aW9uIjp7Im1lbWJlciI6eyJfMCI6InZhbHVlIn19LCJyZWNlaXZlciI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJmdW5j
+    dGlvbiI6eyJhcmd1bWVudHMiOlt7ImJpbmFyeSI6eyJsaHMiOnsiaW52b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsibWVtYmVyIjp7
+    Il8wIjoidXJsIn19fX0sIm9wZXJhdGlvbiI6Ij0iLCJyaHMiOnsibGl0ZXJhbCI6eyJfMCI6eyJzdHJpbmciOnsiXzAiOiInZWFy
+    JyJ9fX19fX1dLCJiYXJlSWRlbnRpZmllciI6dHJ1ZSwibmFtZSI6IndoZXJlIn19LCJyZWNlaXZlciI6eyJpbnZvY2F0aW9uIjp7
+    Im9wZXJhdGlvbiI6eyJtZW1iZXIiOnsiXzAiOiJleHRlbnNpb24ifX0sInJlY2VpdmVyIjp7Imludm9jYXRpb24iOnsib3BlcmF0
+    aW9uIjp7ImZ1bmN0aW9uIjp7ImFyZ3VtZW50cyI6W3siYmluYXJ5Ijp7ImxocyI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6
+    eyJtZW1iZXIiOnsiXzAiOiJ1cmwifX19fSwib3BlcmF0aW9uIjoiPSIsInJocyI6eyJsaXRlcmFsIjp7Il8wIjp7InN0cmluZyI6
+    eyJfMCI6IidodHRwczovL2dyb3ZlYWxsaWFuY2Uub3JnL2ZoaXIvaGVhbHRoa2l0L1N0cnVjdHVyZURlZmluaXRpb24vaGVhbHRo
+    a2l0LWF1ZGlvZ3JhbS1zZW5zaXRpdml0eS10ZXN0JyJ9fX19fX1dLCJiYXJlSWRlbnRpZmllciI6dHJ1ZSwibmFtZSI6IndoZXJl
+    In19LCJyZWNlaXZlciI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJtZW1iZXIiOnsiXzAiOiJleHRlbnNpb24ifX19fX19
+    fX19fX19fX19fX19fX1dLCJiYXJlSWRlbnRpZmllciI6dHJ1ZSwibmFtZSI6InNlbGVjdCJ9fSwicmVjZWl2ZXIiOnsiaW52b2Nh
+    dGlvbiI6eyJvcGVyYXRpb24iOnsibWVtYmVyIjp7Il8wIjoiY29tcG9uZW50In19fX19fX19fX0sInZlcnNpb24iOjJ9
+    """
 }
