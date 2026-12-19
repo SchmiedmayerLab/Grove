@@ -28,7 +28,7 @@ public struct FHIRPathClock: Hashable, Sendable {
 
 extension FHIRPathClock {
     /// The proleptic Gregorian calendar in the clock's zone.
-    var calendar: Calendar {
+    package var calendar: Calendar {
         FHIRPathCalendar.gregorian(timeZone: timeZone)
     }
 }

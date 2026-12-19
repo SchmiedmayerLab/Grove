@@ -13,7 +13,7 @@ import Foundation
 ///
 /// FHIR dates are proleptic Gregorian, so evaluation must not follow the device's calendar, locale or zone:
 /// every operation starts from this calendar and applies only a zone the source or the caller states.
-enum FHIRPathCalendar {
+package enum FHIRPathCalendar {
     static let utc: TimeZone = {
         guard let timeZone = TimeZone(secondsFromGMT: 0) else {
             preconditionFailure("Foundation must provide a zero-offset time zone.")
@@ -21,7 +21,7 @@ enum FHIRPathCalendar {
         return timeZone
     }()
 
-    static func gregorian(timeZone: TimeZone) -> Calendar {
+    package static func gregorian(timeZone: TimeZone) -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "en_US_POSIX")
         calendar.timeZone = timeZone

@@ -6,7 +6,7 @@
 // SPDX-License-Identifier: MIT
 //
 
-@testable import FHIRPathParser
+@testable import FHIRPathRuntime
 import Foundation
 import Testing
 
@@ -78,7 +78,10 @@ struct DateTimeLiteralParserTests {
         #expect(try DateTimeLiteralParser.parse("@T10:30").0 == .time(try #require(DateTimeLiteralParser<String>.Time(hour: 10, minute: 30))))
     }
 
-    @Test(arguments: ["@0000", "@2026-00", "@2026-13", "@2026-02-29", "@2026-04-31", "@T24:00", "@T10:60", "@2026-01-01T10:00+14:30", "@2026-01-01T10:00-15:00"])
+    @Test(arguments: [
+        "@0000", "@2026-00", "@2026-13", "@2026-02-29", "@2026-04-31", "@T24:00", "@T10:60",
+        "@2026-01-01T10:00+14:30", "@2026-01-01T10:00-15:00"
+    ])
     func outOfRangeLiteralsFail(_ literal: String) {
         #expect(throws: DateTimeLiteralParser<String>.ParseError.self) {
             try DateTimeLiteralParser.parse(literal)

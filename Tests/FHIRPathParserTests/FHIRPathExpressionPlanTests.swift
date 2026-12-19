@@ -12,6 +12,7 @@ import CryptoKit
 import Crypto
 #endif
 @testable import FHIRPathParser
+@testable import FHIRPathRuntime
 import Foundation
 import Testing
 
