@@ -60,7 +60,10 @@ package indirect enum LosslessJSONValue: Equatable, Sendable {
         case nonASCIIMemberName = "non-ascii-member-name"
         case unpairedSurrogate = "unpaired-surrogate"
     }
+}
 
+
+extension LosslessJSONValue {
     private struct Parser {
         private static let simpleEscapes: [UInt8: Unicode.Scalar] = [
             UInt8(ascii: "\""): "\"", UInt8(ascii: "\\"): "\\", UInt8(ascii: "/"): "/", UInt8(ascii: "b"): "\u{08}",
