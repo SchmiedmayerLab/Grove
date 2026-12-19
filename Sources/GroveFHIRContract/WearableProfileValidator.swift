@@ -22,7 +22,7 @@ public struct ProfileValidationResult: Sendable, Equatable {
         diagnostics = errors + unresolved
     }
 }
-/// Native checks for ordinary heart-rate Observations in the Grove 0.10.0 candidate.
+/// Native checks for ordinary scalar Observations in the Grove 0.10.0 candidate.
 ///
 /// Unsupported profiles, terminology and datatype features require official validation.
 public enum WearableProfileValidator {
@@ -121,8 +121,14 @@ public enum WearableProfileValidator {
         requiredCodeSets: [String: Set<Data>],
         references: ExchangeGraph.ReferenceResolutionContext? = nil
     ) -> ProfileValidationResult {
-        var validation = HeartRateProfileValidation(requiredCodeSets: requiredCodeSets, references: references)
-        validation.validate(observation, written: written)
+        guard let root = written.object, let (profile, adapter) = ScalarObservationProfileValidation.claim(in: root) else {
+            return ProfileValidationResult(
+                errors: [],
+                unresolved: [diagnostic("profile.unsupported-claim", "Observation.meta.profile", "This feature requires official validation")]
+            )
+        }
+        var validation = ScalarObservationProfileValidation(profile: profile, requiredCodeSets: requiredCodeSets, references: references)
+        validation.validate(observation, root: root, adapter: adapter)
         return ProfileValidationResult(errors: validation.errors, unresolved: validation.unresolved)
     }
 

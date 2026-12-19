@@ -9,80 +9,84 @@
 import Foundation
 import ModelsR4
 
-/// Direct checks shared by Mobile heart rate and its HealthKit and Withings adapter claims.
-struct HeartRateProfileValidation {
+/// Direct checks shared by ordinary Mobile scalar observations and their HealthKit and Withings claims.
+struct ScalarObservationProfileValidation {
     enum Adapter {
         case mobile
         case healthKit
         case withings
     }
-    static let measurement = MeasurementCatalog.heartRate
-    static let facts = GeneratedProfileValidation.heartRate
+    static let heartRateFacts = GeneratedProfileValidation.heartRate
     static let absentSystem = "http://terminology.hl7.org/CodeSystem/data-absent-reason"
     static let absentCodes: Set<String> = [
         "unknown", "asked-unknown", "temp-unknown", "not-asked", "asked-declined", "masked", "not-applicable", "unsupported", "as-text",
         "error", "not-a-number", "negative-infinity", "positive-infinity", "not-performed", "not-permitted"
     ]
     static let motionSystem = "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-heart-rate-motion-context"
-    static let motionCode = CodingContract(system: facts.healthKitMotionContext.system, code: facts.healthKitMotionContext.code)
+    static let motionCode = CodingContract(system: heartRateFacts.healthKitMotionContext.system, code: heartRateFacts.healthKitMotionContext.code)
+    let profile: ScalarObservationProfile
+    var measurement: MeasurementContract { profile.measurement }
+    var facts: GeneratedProfileValidation.ScalarProfileFacts { profile.facts }
     let requiredCodeSets: [String: Set<Data>]
     let references: ExchangeGraph.ReferenceResolutionContext?
     private(set) var errors: [ProducerDiagnostic] = []
     private(set) var unresolved: [ProducerDiagnostic] = []
-    init(requiredCodeSets: [String: Set<Data>], references: ExchangeGraph.ReferenceResolutionContext? = nil) {
+    init(profile: ScalarObservationProfile, requiredCodeSets: [String: Set<Data>], references: ExchangeGraph.ReferenceResolutionContext? = nil) {
+        self.profile = profile
         self.requiredCodeSets = requiredCodeSets
         self.references = references
     }
-    mutating func validate(_ observation: Observation, written: LosslessJSONValue) {
-        guard let root = written.object, let adapter = adapter(of: observation, root: root) else {
-            pending("profile.unsupported-claim", "Observation.meta.profile")
-            return
-        }
-        validateMeasurement(observation)
-        validateIdentifiers(observation, adapter: adapter)
-        validateSubject(observation.subject)
-        validateEffective(observation)
-        validateResult(observation, adapter: adapter)
-        validateExtensions(observation, adapter: adapter)
-        validateSimpleShape(root, observation: observation, adapter: adapter)
-    }
 
-    private mutating func adapter(of observation: Observation, root: [String: LosslessJSONValue]) -> Adapter? {
+    static func claim(in root: [String: LosslessJSONValue]) -> (ScalarObservationProfile, Adapter)? {
         guard let profiles = root["meta"]?.object?["profile"]?.array else {
             return nil
         }
         let written = profiles.compactMap(\.string)
         guard written.count == profiles.count, Set(written).count == written.count,
-            Self.measurement.profile.value?.url.absoluteString == Self.facts.mobileProfile
-        else {
+              let profile = written.compactMap({ ScalarObservationProfile.supported[$0] }).first else {
             return nil
         }
         let claimed = Set(written)
-        let adapter: Adapter?
-        if claimed == [Self.facts.mobileProfile] {
-            adapter = .mobile
-        } else if claimed == [Self.facts.mobileProfile, Self.facts.healthKitProfile] {
-            adapter = .healthKit
-        } else if claimed == [Self.facts.mobileProfile, Self.facts.withingsProfile] {
-            adapter = .withings
-        } else {
-            adapter = nil
+        let mobile = profile.facts.mobileProfile
+        if claimed == [mobile] {
+            return (profile, .mobile)
         }
-        if adapter != nil {
-            do { try ExchangeGraph.validateObservationProfileClaim(observation) } catch { errors.append(error.diagnostic) }
+        if claimed == [mobile, heartRateFacts.healthKitProfile], !profile.facts.healthKitSourceCodes.isEmpty {
+            return (profile, .healthKit)
         }
-        return adapter
+        if claimed == [mobile, heartRateFacts.withingsProfile],
+            !profile.facts.withingsSourceCodes.isEmpty, profile.facts.withingsProvider != nil, profile.facts.withingsSourceType != nil {
+            return (profile, .withings)
+        }
+        return nil
+    }
+
+    static func matches(_ coding: Coding, _ contract: CodingContract) -> Bool {
+        coding.system?.value?.url.absoluteString.utf8.elementsEqual(contract.system.utf8) == true
+            && coding.code?.value?.string.utf8.elementsEqual(contract.code.utf8) == true
+    }
+
+    mutating func validate(_ observation: Observation, root: [String: LosslessJSONValue], adapter: Adapter) {
+        do { try ExchangeGraph.validateObservationProfileClaim(observation) } catch { errors.append(error.diagnostic) }
+        validateMeasurement(observation)
+        validateIdentifiers(observation, adapter: adapter)
+        validateSubject(observation.subject)
+        validateEffective(observation)
+        validateResult(observation, root: root, adapter: adapter)
+        validateExtensions(observation, adapter: adapter)
+        validateSimpleShape(root, observation: observation, adapter: adapter)
     }
 
     private mutating func validateMeasurement(_ observation: Observation) {
         let code = observation.code.coding ?? []
-        let primary = CodingContract(system: Self.facts.code.system, code: Self.facts.code.code)
-        let primaryCount = code.filter { matches($0, primary) }.count
+        let primary = CodingContract(system: facts.code.system, code: facts.code.code)
+        let primaryCount = code.filter { Self.matches($0, primary) }.count
         require(
-            Self.facts.codeSlice.admits(primaryCount),
-            "profile.heart-rate-code",
+            facts.codeSlice?.admits(primaryCount) ?? (primaryCount > 0),
+            profile.isHeartRate ? "profile.heart-rate-code" : "profile.measurement-code",
             "Observation.code.coding",
-            "The imposed HeartRateCode slice requires exactly one heart-rate LOINC coding"
+            profile.isHeartRate ? "The imposed HeartRateCode slice requires exactly one heart-rate LOINC coding"
+                : "The measurement requires its declared primary coding"
         )
         require(
             !code.isEmpty
@@ -96,21 +100,16 @@ struct HeartRateProfileValidation {
             "Observation.code",
             "Every measurement coding names an admitted system"
         )
-        if let catalogCategory = Self.measurement.category {
-            let category = CodingContract(
-                system: Self.facts.category.system,
-                code: Self.facts.category.code,
-                display: catalogCategory.display
-            )
+        if let category = measurement.category, let categorySlice = facts.categorySlice {
             let categories = observation.category ?? []
-            let vital = categories.filter { $0.coding?.contains { matches($0, category) } == true }
+            let vital = categories.filter { $0.coding?.contains { Self.matches($0, category) } == true }
             require(
-                Self.facts.categorySlice.admits(vital.count),
+                categorySlice.admits(vital.count) && facts.categoryCardinality.admits(categories.count),
                 "profile.vital-sign-category",
                 "Observation.category",
                 "The imposed VSCat slice requires one vital-signs category"
             )
-            if vital.contains(where: { $0.coding?.allSatisfy { matches($0, category) } != true }) {
+            if vital.contains(where: { $0.coding?.allSatisfy { Self.matches($0, category) } != true }) {
                 pending("profile.slice-coverage", "Observation.category.coding")
             }
         }
@@ -198,7 +197,7 @@ struct HeartRateProfileValidation {
             "Observation.identifier",
             "At least two identifiers are required"
         )
-        for (role, cardinality) in [("source-record", Self.facts.sourceRecord), ("source-output", Self.facts.sourceOutput)] {
+        for (role, cardinality) in [("source-record", facts.sourceRecord), ("source-output", facts.sourceOutput)] {
             require(
                 cardinality.admits(roles[role] ?? 0),
                 "profile.identifier-slices",
@@ -237,7 +236,7 @@ struct HeartRateProfileValidation {
     }
 }
 
-extension HeartRateProfileValidation {
+extension ScalarObservationProfileValidation {
     private mutating func validateSubject(_ subject: Reference?) {
         guard let subject else {
             fail("profile.subject", "Observation.subject", "A Patient subject is required")
@@ -271,19 +270,35 @@ extension HeartRateProfileValidation {
 
     private mutating func validateEffective(_ observation: Observation) {
         switch observation.effective {
-        case .dateTime(let time): validateTimestamp(time.value?.description, location: "Observation.effectiveDateTime")
+        case .dateTime(let time):
+            require(
+                facts.effectiveTypes.contains(.dateTime),
+                "profile.effective-choice",
+                "Observation.effective[x]",
+                "The profile does not admit dateTime"
+            )
+            validateTimestamp(time.value?.description, location: "Observation.effectiveDateTime")
         case .period(let period):
+            require(
+                facts.effectiveTypes.contains(.period),
+                "profile.effective-choice",
+                "Observation.effective[x]",
+                "The profile does not admit Period"
+            )
             validateTimestamp(period.start?.value?.description, location: "Observation.effectivePeriod.start")
             if let end = period.end {
                 validateTimestamp(end.value?.description, location: "Observation.effectivePeriod.end")
                 if let start = period.start?.value, let end = end.value, start.description.contains("T"), end.description.contains("T") {
                     if let startKey = exactTimeKey(start), let endKey = exactTimeKey(end) {
-                        require(
-                            startKey.minute < endKey.minute || (startKey.minute == endKey.minute && startKey.second <= endKey.second),
-                            "per-1",
-                            "Observation.effectivePeriod",
-                            "The end must be at or after the start"
-                        )
+                        let strictlyOrdered = startKey.minute < endKey.minute
+                            || (startKey.minute == endKey.minute && startKey.second < endKey.second)
+                        let equal = startKey.minute == endKey.minute && startKey.second == endKey.second
+                        require(strictlyOrdered || equal, "per-1", "Observation.effectivePeriod", "The end must be at or after the start")
+                        if facts.constraintKeys.contains("grove-step-count-period-1") {
+                            require(
+                                strictlyOrdered, "grove-step-count-period-1", "Observation.effectivePeriod", "Step count requires end after start"
+                            )
+                        }
                     } else {
                         pending("profile.period-precision", "Observation.effectivePeriod")
                     }
@@ -338,10 +353,6 @@ extension HeartRateProfileValidation {
             location,
             "Invalid Gregorian date"
         )
-    }
-
-    func matches(_ coding: Coding, _ contract: CodingContract) -> Bool {
-        coding.system?.value?.url.absoluteString == contract.system && coding.code?.value?.string == contract.code
     }
 
     func isGroveSystem(_ system: String) -> Bool { system.hasPrefix("https://grovealliance.org/fhir/") && system.contains("/CodeSystem/") }

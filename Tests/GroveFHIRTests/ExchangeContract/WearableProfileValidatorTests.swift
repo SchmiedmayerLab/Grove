@@ -13,7 +13,7 @@ import Testing
 
 struct WearableProfileValidatorTests {
     // The required fields and identifier pairs from the Mobile profile-invariants control.
-    private static let mobile = """
+    static let mobile = """
         {
           "resourceType": "Observation",
           "id": "control",
@@ -36,13 +36,13 @@ struct WearableProfileValidatorTests {
           "valueQuantity": {"value": 72, "unit": "beats/minute", "system": "http://unitsofmeasure.org", "code": "/min"}
         }
         """
-    private static let healthKit = provider(
+    static let healthKit = provider(
         "healthkit",
         extensionJSON: """
             {"url": "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type", "valueCode": "HKQuantityTypeIdentifierHeartRate"}
             """
     )
-    private static let withings = provider(
+    static let withings = provider(
         "withings",
         extensionJSON: """
             {"url": "https://grovealliance.org/fhir/providers/StructureDefinition/provider", "valueCode": "withings"},

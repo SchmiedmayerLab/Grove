@@ -29,6 +29,7 @@ VITAL_SIGNS = FHIR + "vitalsigns"
 RECORDING_METHOD_SYSTEM = GROVE + "mobile/CodeSystem/grove-recording-method"
 FACT_TERMINOLOGY = {
     RECORDING_METHOD_SYSTEM, GROVE + "mobile/ValueSet/grove-recording-method",
+    GROVE + "mobile/CodeSystem/grove-mobile-measurement", GROVE + "mobile/ValueSet/grove-mobile-measurement",
     "http://hl7.org/fhir/ValueSet/ucum-bodyweight",
     "http://hl7.org/fhir/ValueSet/observation-status", "http://hl7.org/fhir/observation-status",
     *(GROVE + f"{guide}/{kind}/{name}" for guide, name in (
@@ -472,7 +473,7 @@ def producer_catalogs(evidence, provenance):
 
 
 def adapter_codes(index, measurement_id, healthkit_catalog, providers_catalog,
-                  healthkit_source, healthkit_binding, withings_source, withings_binding):
+                  healthkit_source, healthkit_binding, withings_source, withings_binding, *, withings_expected=True):
     healthkit_codes = sorted(row["sourceTypeIdentifier"] for row in healthkit_catalog["rows"]
                             if row["status"] == "supported" and measurement_id in row.get("measurementIDs", []))
     [provider] = [row for row in providers_catalog["providers"] if row["id"] == "withings"]
@@ -482,9 +483,11 @@ def adapter_codes(index, measurement_id, healthkit_catalog, providers_catalog,
                            if row["status"] == "supported" and any(
                                measurement_id in item.get("measurementIds", []) and item["status"] == "supported"
                                for item in row.get("elements", [])))
+    if not healthkit_codes or bool(withings_codes) != withings_expected:
+        raise ValueError(f"source catalog adapter support disagrees for {measurement_id}")
     for source, codes, binding in ((healthkit_source, healthkit_codes, healthkit_binding),
                                    (withings_source, withings_codes, withings_binding)):
-        if not codes or not set(codes) <= set(complete_binding_codes(index, source, binding)):
+        if codes and (len(codes) != len(set(codes)) or not set(codes) <= set(complete_binding_codes(index, source, binding))):
             raise ValueError(f"source catalog codes disagree with required binding: {binding}")
     return healthkit_codes, withings_codes
 
@@ -586,9 +589,13 @@ def heart_rate_facts(index, roots, catalogs):
 # These are the ordinary scalar profiles whose snapshot and producer shapes are understood here.
 SCALAR_STANDARDS = {
     "body-weight": FHIR + "bodyweight",
+    "heart-rate-variability-rmssd": None,
+    "heart-rate-variability-sdnn": None,
     "oxygen-saturation": FHIR + "oxygensat",
     "step-count": None,
 }
+# HRV has no Withings mapping in the pinned producer catalog.
+SCALAR_WITHINGS = {"body-weight", "oxygen-saturation", "step-count"}
 
 
 def combined_card(*elements):
@@ -648,7 +655,10 @@ def scalar_facts(index, roots, measurement, catalogs, adapters):
     if (measurement["valueKind"] != "quantity" or measurement["standardProfile"] != standard
             or imposed(resource) != ([standard] if standard else [])
             or resource["baseDefinition"] != GROVE + "mobile/StructureDefinition/grove-mobile-observation"
-            or [t["code"] for t in m["Observation.value[x]"]["type"]] != ["Quantity"]):
+            or [t["code"] for t in m["Observation.value[x]"]["type"]] != ["Quantity"]
+            or measurement.get("requiredCodings")
+            or any("sliceName" in row and row["id"].startswith(("Observation.code.coding:", "Observation.category:"))
+                   for row in m.values())):
         raise ValueError(f"unsupported scalar profile shape: {name}")
     code = scalar_pattern(m["Observation.code"])
     category = scalar_pattern(m["Observation.category"])
@@ -656,10 +666,11 @@ def scalar_facts(index, roots, measurement, catalogs, adapters):
     system = m["Observation.value[x].system"]["fixedUri"]
     unit_code = m["Observation.value[x].code"]["fixedCode"]
     effective = [t["code"] for t in m["Observation.effective[x]"]["type"]]
+    expected_effective = {"dateTime": ["dateTime"], "Period": ["Period"], "dateTime-or-Period": ["dateTime", "Period"]}
     if (code != {k: measurement["code"][k] for k in ("system", "code")}
             or category != ({k: measurement["category"][k] for k in ("system", "code")} if "category" in measurement else None)
             or (system, unit_code) != (quantity["system"], quantity["code"])
-            or effective != [measurement["effective"]] or effective[0] not in ("dateTime", "Period")):
+            or effective != expected_effective.get(measurement["effective"])):
         raise ValueError(f"measurement catalog disagrees with snapshot: {name}")
     low, high, integral, rules = scalar_domain(measurement, m)
     if name == "step-count":
@@ -715,14 +726,25 @@ def scalar_facts(index, roots, measurement, catalogs, adapters):
 
     hk_key, _ = guide_profile(index, roots, HEALTHKIT)
     w_key, _ = guide_profile(index, roots, WITHINGS)
+    withings_expected = name in SCALAR_WITHINGS
+    if (measurement["coverage"].get("healthkit") != "supported"
+            or measurement["coverage"].get("withings") != ("supported" if withings_expected else "unmodeled")
+            or HEALTHKIT not in claims["adapterProfiles"]
+            or (withings_expected and WITHINGS not in claims["adapterProfiles"])):
+        raise ValueError(f"unsupported adapter mapping: {name}")
     hk_codes, w_codes = adapter_codes(index, name, hk_catalog, providers, hk_key[0],
                                        adapters["healthKitSourceType"]["valueSet"], w_key[0],
-                                       adapters["withingsSourceType"]["valueSet"])
-    if (any(measurement["coverage"].get(adapter) != "supported" for adapter in ("healthkit", "withings"))
-            or any(profile not in row["profiles"] for row in hk_catalog["rows"] if row["sourceTypeIdentifier"] in hk_codes)):
-        raise ValueError(f"unsupported adapter mapping: {name}")
+                                       adapters["withingsSourceType"]["valueSet"], withings_expected=withings_expected)
+    if any(row["profiles"] != [profile] or row.get("measurementIDs") != [name]
+           for row in hk_catalog["rows"] if row["sourceTypeIdentifier"] in hk_codes):
+        raise ValueError(f"ambiguous HealthKit adapter mapping: {name}")
     period = "Observation.effective[x]:effectivePeriod."
     code_binding = m["Observation.code"]["binding"]
+    if code_binding["strength"] == "required":
+        [value_set] = index.resolve(key[0], code_binding["valueSet"], "ValueSet")
+        if (index.resources[value_set]["compose"] != {"include": [{"system": code["system"]}]}
+                or code["code"] not in complete_binding_codes(index, key[0], code_binding["valueSet"])):
+            raise ValueError(f"primary coding is outside the required measurement binding: {name}")
     mobile_unit = m["Observation.value[x].unit"]
     if mobile_unit.get("mustSupport", False) != quantity.get("unitMustSupport", False):
         raise ValueError(f"quantity unit support disagrees: {name}")
@@ -744,7 +766,8 @@ def scalar_facts(index, roots, measurement, catalogs, adapters):
         "sourceRecord": card(m["Observation.identifier:sourceRecord"]), "sourceOutput": card(m["Observation.identifier:sourceOutput"]),
         "constraintKeys": sorted(constraint_keys),
         "healthKitSourceType": adapters["healthKitSourceType"], "healthKitSourceCodes": hk_codes,
-        "withingsProvider": adapters["withingsProvider"], "withingsSourceType": adapters["withingsSourceType"],
+        "withingsProvider": adapters["withingsProvider"] if withings_expected else None,
+        "withingsSourceType": adapters["withingsSourceType"] if withings_expected else None,
         "withingsSourceCodes": w_codes,
     }
 
@@ -890,6 +913,7 @@ def swift(facts, coverage_sha256, scalars, displays):
         "category": "CodingFact", "categorySlice": "Cardinality", "codeSlice": "Cardinality",
         "periodStart": "Cardinality", "periodEnd": "Cardinality", "quantityCodeValueSet": "String",
         "minimumValue": "Int", "maximumValue": "Int", "codeValueSet": "String",
+        "withingsProvider": "ExtensionFact", "withingsSourceType": "ExtensionFact",
     }
     string_arrays = {"constraintKeys", "healthKitSourceCodes", "withingsSourceCodes", "imposedProfiles", "inheritedProfiles"}
     adapter_extensions = {"healthKitSourceType", "withingsSourceType", "withingsProvider"}
@@ -909,7 +933,7 @@ def swift(facts, coverage_sha256, scalars, displays):
         else:
             kind = "Bool" if isinstance(value, bool) else "String"
         lines.append(f"        package let {key}: {kind}")
-    lines.extend(["    }", "", "    /// Selected facts for ordinary Mobile scalar observations with HealthKit or Withings dispatch.",
+    lines.extend(["    }", "", "    /// Selected facts for ordinary Mobile scalar observations with supported adapter dispatch.",
                   "    package static let scalarProfiles: [String: ScalarProfileFacts] = ["])
     for scalar in scalars:
         lines.append("        " + quote(scalar["mobileProfile"]) + ": .init(")

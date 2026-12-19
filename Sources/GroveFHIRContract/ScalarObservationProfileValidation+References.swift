@@ -9,7 +9,7 @@
 import Foundation
 import ModelsR4
 
-extension HeartRateProfileValidation {
+extension ScalarObservationProfileValidation {
     /// Checks an Observation edge against the actual resource in an already validated exchange graph.
     mutating func checkReferenceTarget(
         _ reference: Reference,
