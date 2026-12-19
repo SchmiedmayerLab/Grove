@@ -267,6 +267,61 @@ struct RequiredBindingEvaluatorTests {
     }
 
     @Test
+    func motionContextBindsSelectedTypedValueAtPhysicalIndex() throws {
+        let profile = [
+            "org.grovealliance.fhir.healthkit#0.10.0",
+            "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-exercise-time",
+            "0.10.0"
+        ]
+        let metadata = "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-metadata-key"
+        let motion = "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-heart-rate-motion-context"
+        let role = #"{"coding":[{"system":"\#(metadata)","code":"HKMetadataKeyHeartRateMotionContext"}]}"#
+        let result = try evidence("""
+            {"resourceType":"Observation","component":[
+              {"code":{"coding":[{"system":"urn:other","code":"HKMetadataKeyHeartRateMotionContext"}]},"valueCodeableConcept":{"text":"ignored"}},
+              {"code":\(role),"valueCodeableConcept":{"coding":[{"system":"urn:translation","code":"active"},{"system":"\(motion)","code":"active","version":"0.10.0"}]}},
+              {"code":\(role),"valueCodeableConcept":{"coding":[{"system":"\(motion)","code":"Active"}]}},
+              {"code":\(role),"valueCodeableConcept":{"text":"bad"},"valueQuantity":{"value":1}},
+              {"code":\(role),"valueCodeableConcept":{"coding":[{"system":"\(motion)","code":"sedentary","version":"9"}]}}
+            ]}
+            """, profile: profile)
+        let finding = try finding("component:heartRateMotionContext.valueCodeableConcept", in: result)
+        #expect(finding.ruleID == 2731)
+        #expect(finding.fingerprint == "4b759c29623cc3e86a565e77c33abe48acc69faab89afb694633f572679b6d45")
+        #expect(finding.tableIndex == 31)
+        #expect(finding.occurrences.map(\.index) == [1, 2, 4])
+        #expect(finding.occurrences.map(\.membership) == [.member, .nonmember, .unresolved])
+        #expect(finding.occurrences[0].matchingCodingIndices == [1])
+        #expect(result.unresolvedRuleIDs.contains(2731))
+        #expect(result.outcome == .invalid)
+    }
+
+    @Test
+    func motionContextDefersUnknownSelectorsAndChoiceArms() throws {
+        let profile = [
+            "org.grovealliance.fhir.healthkit#0.10.0",
+            "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-exercise-time",
+            "0.10.0"
+        ]
+        let system = "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-metadata-key"
+        let role = #"{"coding":[{"system":"\#(system)","code":"HKMetadataKeyHeartRateMotionContext"}]}"#
+        let input = """
+            {"resourceType":"Observation","component":[
+              {"code":{"coding":[{"system":"\(system)","code":"HKMetadataKeyHeartRateMotionContext"},{"system":"urn:other","code":"other"}]},"valueCodeableConcept":{"text":"bad"}},
+              {"code":\(role),"_code":{"extension":[{"url":"urn:x"}]},"valueCodeableConcept":{"text":"bad"}},
+              {"code":\(role),"modifierExtension":[{"url":"urn:x"}],"valueCodeableConcept":{"text":"bad"}},
+              {"code":\(role),"valueBogus":{"text":"bad"}},
+              {"code":\(role),"valueCodeableConcept":{"text":"bad"},"_valueCodeableConcept":{"extension":[{"url":"urn:x"}]}},
+              {"code":\(role),"valueString":"bad"}
+            ]}
+            """
+        let result = try evidence(input, profile: profile)
+        #expect(result.findings.allSatisfy { $0.field != "component:heartRateMotionContext.valueCodeableConcept" })
+        #expect(result.unresolvedRuleIDs.contains(2731))
+        #expect(result.outcome == .indeterminate)
+    }
+
+    @Test
     func unmatchedProfileAndUnboundedOccurrencesDefer() throws {
         let array = Array(repeating: LosslessJSONValue.string("Patient"), count: 4097)
         let written = LosslessJSONValue.object(["resourceType": .string("Questionnaire"), "subjectType": .array(array)])

@@ -309,6 +309,68 @@ class RequiredBindingGenerationTests(unittest.TestCase):
             with self.assertRaises(bindings.Unproved):
                 prove(edited)
 
+    def test_motion_context_proves_complete_component_partition_and_choice(self):
+        parent_id = "Observation.component"
+        selected = parent_id + ":heartRateMotionContext"
+        value_path = parent_id + ".value[x]"
+        value_id = selected + ".value[x]"
+        metadata = "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-metadata-key"
+        motion = "https://grovealliance.org/fhir/healthkit/ValueSet/healthkit-heart-rate-motion-context"
+
+        def member(identifier, path, types, *, minimum=0, maximum="1", wire="1", **extra):
+            return {"id": identifier, "path": path, "type": [{"code": code} for code in types],
+                    "min": minimum, "max": maximum, "base": {"path": path, "min": 0, "max": wire}, **extra}
+
+        parent = member(parent_id, parent_id, ["BackboneElement"], maximum="*", wire="*")
+        code = member(parent_id + ".code", parent_id + ".code", ["CodeableConcept"], minimum=1)
+        value = member(value_path, value_path, ["Quantity", "CodeableConcept", "string"])
+        core = definition(base.FHIR + "Observation", parent, "4.0.1")
+        core["snapshot"]["element"] += [code, value]
+        root = {**parent, "slicing": {"rules": "open", "discriminator": [{"type": "pattern", "path": "code"}]}}
+        elements = [root]
+        for role, system, literal in (("heartRateMotionContext", metadata, "HKMetadataKeyHeartRateMotionContext"),
+                                      ("other", SYSTEM, "other")):
+            slice_id = parent_id + ":" + role
+            elements += [member(slice_id, parent_id, ["BackboneElement"], wire="*", sliceName=role),
+                         member(slice_id + ".code", parent_id + ".code", ["CodeableConcept"], minimum=1,
+                                patternCodeableConcept={"coding": [{"system": system, "code": literal}]})]
+        elements.append(member(value_id, value_path, ["CodeableConcept"], minimum=1,
+                               binding={"strength": "required", "valueSet": motion}))
+        profile = definition(PROFILE, root)
+        profile["snapshot"]["element"] = elements
+        index = base.ResourceIndex({GUIDE: package(bindings.CORE), bindings.CORE: package()})
+        index.add(bindings.CORE, core)
+        index.add(GUIDE, profile)
+        row = {"identity": [GUIDE, PROFILE, "1"], "kind": "resource", "type": "Observation"}
+        fields = base.rows(profile)
+        name, kind, repeat, selector = bindings.motion_context_occurrence(index, row, fields, fields[value_id])
+        self.assertEqual((name, kind, repeat), ("valueCodeableConcept", "concept", False))
+        self.assertEqual(selector["knownChoiceNames"], ["_valueCodeableConcept", "_valueQuantity", "_valueString",
+                                                         "valueCodeableConcept", "valueQuantity", "valueString"])
+        self.assertEqual(selector["code"], "HKMetadataKeyHeartRateMotionContext")
+        other_code = parent_id + ":other.code"
+        mutations = (
+            (parent_id, {"slicing": {"rules": "open", "discriminator": [{"type": "value", "path": "code"}]}}),
+            (parent_id, {"slicing": {**root["slicing"], "ordered": True}}),
+            (parent_id + ":other", {"slicing": {"rules": "open"}}),
+            (other_code, {"patternCodeableConcept": {"coding": [{"system": metadata, "code": "HKMetadataKeyHeartRateMotionContext"}]}}),
+            (other_code, {"patternCodeableConcept": {"coding": [{"system": SYSTEM, "code": "other", "version": "1"}]}}),
+            (other_code, {"min": 0}),
+            (value_id, {"type": [{"code": "CodeableConcept"}, {"code": "Quantity"}]}),
+            (value_id, {"base": {"path": value_path, "max": "*"}}),
+            (value_id, {"contentReference": "#somewhere"}),
+        )
+        for target, mutation in mutations:
+            with self.subTest(target=target, mutation=mutation):
+                edited = copy.deepcopy(fields)
+                edited[target].update(mutation)
+                with self.assertRaises(bindings.Unproved):
+                    bindings.motion_context_occurrence(index, row, edited, edited[value_id])
+        missing = copy.deepcopy(fields)
+        del missing[other_code]
+        with self.assertRaises(bindings.Unproved):
+            bindings.motion_context_occurrence(index, row, missing, missing[value_id])
+
     def test_non_r4_profile_remains_unmapped(self):
         core, profile, value_set, system = resources()
         profile["fhirVersion"] = "5.0.0"

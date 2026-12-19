@@ -133,11 +133,15 @@ package enum RequiredBindingEvaluator {
         let ruleID: Int
         let identifierSlice: IdentifierSlice?
         let componentDataAbsentReason: Bool
+        let componentSlice: ComponentSlice?
         let canonicalRule: String
 
         fileprivate var diagnosticPath: String {
             if let identifierSlice {
                 return "identifier:\(identifierSlice.name).use"
+            }
+            if let componentSlice {
+                return "component:\(componentSlice.name).\(name)"
             }
             return componentDataAbsentReason ? "component.dataAbsentReason" : name
         }
@@ -150,6 +154,7 @@ package enum RequiredBindingEvaluator {
             ruleID: Int,
             identifierSlice: IdentifierSlice? = nil,
             componentDataAbsentReason: Bool = false,
+            componentSlice: ComponentSlice? = nil,
             canonicalRule: String
         ) {
             self.name = name
@@ -160,6 +165,7 @@ package enum RequiredBindingEvaluator {
             self.ruleID = ruleID
             self.identifierSlice = identifierSlice
             self.componentDataAbsentReason = componentDataAbsentReason
+            self.componentSlice = componentSlice
             self.canonicalRule = canonicalRule
         }
 
@@ -194,7 +200,7 @@ package enum RequiredBindingEvaluator {
             if let identifierSlice {
                 return identifierSlice.occurrences(in: root, table: table, remaining: &remaining)
             }
-            if componentDataAbsentReason {
+            if componentDataAbsentReason || componentSlice != nil {
                 return componentEvidence(in: root, table: table, remaining: &remaining)
             }
             guard let values = occurrences(in: root, remaining: &remaining) else {
@@ -305,6 +311,21 @@ package enum RequiredBindingEvaluator {
 }
 
 extension RequiredBindingEvaluator {
+    struct ComponentSlice: Sendable {
+        let name: String
+        let system: String
+        let code: String
+        let valueChoice: InheritedInvariantEvaluator.Member
+
+        /// Shared selection proof for binding and inherited component occurrences.
+        func selection(_ component: Object) -> Membership {
+            guard component["resourceType"] == nil, component["modifierExtension"] == nil, component["_code"] == nil else {
+                return .unresolved
+            }
+            return RequiredBindingEvaluator.literalConceptSelection(component["code"], system: system, code: code)
+        }
+    }
+
     struct IdentifierSlice: Sendable {
         let name: String
         let system: String
@@ -313,18 +334,10 @@ extension RequiredBindingEvaluator {
         // Only a single literal Coding can prove one of the distinct generated patterns.
         // A concept containing translations or two role codes may satisfy multiple slices.
         func selection(_ identifier: Object) -> Membership {
-            guard Set(identifier.keys).isSubset(of: ["id", "use", "_use", "type", "system", "value", "period", "assigner"]),
-                  let type = identifier["type"]?.object,
-                  Set(type.keys).isSubset(of: ["id", "coding", "text"]),
-                  type["id"] == nil || type["id"]?.string?.isEmpty == false,
-                  type["text"] == nil || type["text"]?.string?.isEmpty == false,
-                  let codings = type["coding"]?.array, codings.count == 1,
-                  let coding = codings[0].object, Table.literalCoding(coding),
-                  let writtenSystem = coding["system"]?.string, !writtenSystem.isEmpty, writtenSystem.utf8.count <= 1024,
-                  let writtenCode = coding["code"]?.string, Table.validCode(writtenCode) else {
+            guard Set(identifier.keys).isSubset(of: ["id", "use", "_use", "type", "system", "value", "period", "assigner"]) else {
                 return .unresolved
             }
-            return writtenSystem.utf8.elementsEqual(system.utf8) && writtenCode.utf8.elementsEqual(code.utf8) ? .member : .nonmember
+            return RequiredBindingEvaluator.literalConceptSelection(identifier["type"], system: system, code: code)
         }
 
         fileprivate func occurrences(
@@ -361,8 +374,21 @@ extension RequiredBindingEvaluator {
             return (values, unresolved || values.isEmpty)
         }
     }
+    // Exact single Coding pattern used by both Identifier and component selectors.
+    private static func literalConceptSelection(_ value: LosslessJSONValue?, system: String, code: String) -> Membership {
+        guard let concept = value?.object,
+              Set(concept.keys).isSubset(of: ["id", "coding", "text"]),
+              concept["id"] == nil || concept["id"]?.string?.isEmpty == false,
+              concept["text"] == nil || concept["text"]?.string?.isEmpty == false,
+              let codings = concept["coding"]?.array, codings.count == 1,
+              let coding = codings[0].object, Table.literalCoding(coding),
+              let writtenSystem = coding["system"]?.string, !writtenSystem.isEmpty, writtenSystem.utf8.count <= 1024,
+              let writtenCode = coding["code"]?.string, Table.validCode(writtenCode) else {
+            return .unresolved
+        }
+        return writtenSystem.utf8.elementsEqual(system.utf8) && writtenCode.utf8.elementsEqual(code.utf8) ? .member : .nonmember
+    }
 }
-
 
 extension RequiredBindingEvaluator.Field {
     fileprivate func componentEvidence(
@@ -375,12 +401,33 @@ extension RequiredBindingEvaluator.Field {
         var results: [RequiredBindingEvaluator.Occurrence] = []
         var unresolved = false
         for (index, value) in components.enumerated() {
-            guard member.wireKind.matches(value), let component = value.object,
-                  component["modifierExtension"] == nil,
-                  let occurrences = occurrences(in: component, remaining: &remaining),
-                  let concept = occurrences.first else {
+            guard member.wireKind.matches(value), let component = value.object, component["modifierExtension"] == nil else {
                 unresolved = true
                 continue
+            }
+            let concept: LosslessJSONValue
+            if let componentSlice {
+                switch componentSlice.selection(component) {
+                case .unresolved:
+                    unresolved = true
+                    continue
+                case .nonmember:
+                    continue
+                case .member:
+                    break
+                }
+                guard case .known(let occurrences) = componentSlice.valueChoice.read(component, remaining: &remaining),
+                      occurrences.count == 1, let occurrence = occurrences.first, occurrence.representation == .object else {
+                    unresolved = true
+                    continue
+                }
+                concept = .object(occurrence.members)
+            } else {
+                guard let occurrences = occurrences(in: component, remaining: &remaining), let value = occurrences.first else {
+                    unresolved = true
+                    continue
+                }
+                concept = value
             }
             results.append(RequiredBindingEvaluator.evaluate(concept, index: index, kind: kind, table: table, remaining: &remaining))
         }
