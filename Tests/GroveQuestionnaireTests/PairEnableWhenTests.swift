@@ -459,6 +459,84 @@ struct PairEnableWhenTests {
         )
     ]
 
+    struct ExportCase: Sendable, CustomTestStringConvertible {
+        let name: String
+        let source: GroveQuestionnaire.Questionnaire.Task
+        let answer: QuestionnaireResponses.Response.Value?
+        let condition: GroveQuestionnaire.Questionnaire.Condition
+        let isShown: Bool
+
+        var testDescription: String { name }
+    }
+
+    static let exportCases: [ExportCase] = {
+        typealias Task = GroveQuestionnaire.Questionnaire.Task
+        func number(_ kind: Task.Kind.NumericTaskConfig.ValueKind) -> Task {
+            .init(id: "source", title: "Source", kind: .numeric(.init(inputMode: .numberPad(.decimal), valueKind: kind)), isOptional: true)
+        }
+        func choice(several: Bool = false) -> Task {
+            let system = URL(string: colors)! // swiftlint:disable:this force_unwrapping
+            let options = ["a", "b"].map { code in
+                Task.Kind.ChoiceConfig.Option(id: "\(colors)|\(code)", title: .init(code), fhirCoding: .init(system: system, code: code))
+            }
+            let kind = Task.Kind.choice(.init(options: options, allowsMultipleSelection: several, followUpTasks: []))
+            return .init(id: "source", title: "Source", kind: kind, isOptional: true)
+        }
+        func compare(
+            _ comparison: GroveQuestionnaire.Questionnaire.Condition.ComparisonOperator,
+            _ value: GroveQuestionnaire.Questionnaire.Condition.Value
+        ) -> GroveQuestionnaire.Questionnaire.Condition {
+            .responseValueComparison(taskId: "source", operator: comparison, value: value)
+        }
+        func selected(_ codes: String...) -> QuestionnaireResponses.Response.Value {
+            .choice(.init(selectedOptions: Set(codes.map { "\(colors)|\($0)" })))
+        }
+        let age = NumberQuestion.integer("source", "Source")
+        return [
+            .init(name: "integer >= 18, met", source: number(.integer), answer: .number(20), condition: age >= 18, isShown: true),
+            .init(name: "integer >= 18, not met", source: number(.integer), answer: .number(17), condition: age >= 18, isShown: false),
+            .init(name: "integer == 3", source: number(.integer), answer: .number(3), condition: age == 3, isShown: true),
+            .init(name: "decimal >= integer", source: number(.decimal), answer: .number(80.5), condition: compare(.greaterThanOrEqual, .integer(80)), isShown: true),
+            .init(name: "choice = code without system", source: choice(), answer: selected("a"), condition: compare(.equal, .SCMCOption(id: "a")), isShown: false),
+            .init(name: "choice != code without system", source: choice(), answer: selected("a"), condition: compare(.notEqual, .SCMCOption(id: "a")), isShown: true),
+            .init(name: "choice !=, not answered", source: choice(), answer: nil, condition: compare(.notEqual, .SCMCOption(id: "\(colors)|a")), isShown: true),
+            .init(name: "integer !=, not answered", source: number(.integer), answer: nil, condition: compare(.notEqual, .integer(3)), isShown: true),
+            .init(name: "several != one of them", source: choice(several: true), answer: selected("a", "b"), condition: compare(.notEqual, .SCMCOption(id: "\(colors)|a")), isShown: false)
+        ]
+    }()
+
+    /// A questionnaire answered the way the form shows it exports: the export finds no question answered that it counts
+    /// as disabled, and none missing that it counts as required.
+    @Test(arguments: exportCases)
+    func whatTheFormShowsIsWhatTheExportAccepts(testCase: ExportCase) throws {
+        let note = GroveQuestionnaire.Questionnaire.Task(id: "note", title: "Note", kind: .freeText(.init()), enabledCondition: testCase.condition)
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(
+                id: "export",
+                url: try #require(URL(string: "https://example.org/fhir/Questionnaire/export")),
+                version: "1.0.0",
+                language: "en-US",
+                title: "Export",
+                explainer: ""
+            ),
+            sections: [.init(id: "section", tasks: [testCase.source, note])]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        if let answer = testCase.answer {
+            responses.responses["source"] = .init(value: answer)
+        }
+        #expect(responses.shouldEnable(task: note) == testCase.isShown)
+        if responses.shouldEnable(task: note) {
+            responses.responses["note"] = .init(value: .string("Shown"))
+        }
+        _ = try ResourceBuilder().pair(
+            from: responses,
+            renderedIn: questionnaireResponseTestLocale,
+            authored: questionnaireResponseTestAuthoredAt,
+            authoredTimeZone: questionnaireResponseTestTimeZone
+        )
+    }
+
     /// Times compare at the precision they state, as the Questionnaire Exchange guide decides it: a fraction of a second
     /// that one of them leaves out, trailing zeros included, leaves the order within that second open.
     @Test(arguments: [

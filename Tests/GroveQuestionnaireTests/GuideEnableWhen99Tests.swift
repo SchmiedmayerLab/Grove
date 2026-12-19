@@ -26,15 +26,12 @@ struct GuideEnableWhen99Tests {
     /// Following the guide for these on one side only would make a completed response fail its export, so both sides
     /// have to change together. A case that comes to agree has to leave the list, or the test fails.
     private static let openCases: Set<String> = [
-        // Precision: a missing fraction of a second counts as zero here, and a date alone is ordered against an instant.
+        // A date alone against a date with a time: ordered by the calendar days as written here, undecidable in the guide.
         "civil-date-time-and-instant-order-is-indeterminate",
-        "date-and-date-time-are-not-interchangeable",
+        // Fractions beyond 28 significant digits, which the guide's validator rounds away and Grove compares in full.
         "date-time-fraction-rounds-at-guide-decimal-precision",
-        "date-time-fractional-precision-overlap",
-        "time-fractional-precision-overlap",
         "time-rounding-keeps-an-exact-halfway-tie-even",
-        "time-rounding-retains-digits-after-a-halfway-tie",
-        "trailing-zero-digits-carry-precision"
+        "time-rounding-retains-digits-after-a-halfway-tie"
     ]
 
     private static func fixture() throws -> JSONObject {
