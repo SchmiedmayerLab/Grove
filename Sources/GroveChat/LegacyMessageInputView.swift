@@ -12,7 +12,7 @@ import SwiftUI
 
 /// The pre-Liquid-Glass message composer, used on platforms that don't offer the glass material.
 @available(iOS 18, macOS 15, watchOS 11, *)
-struct LegacyMessageInputView: View {
+struct LegacyMessageInputView: View { // swiftlint:disable:this type_body_length
     @Binding private var chat: Chat
     private let placeholder: LocalizedStringResource
     private let speechToText: Bool

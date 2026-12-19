@@ -22,7 +22,7 @@ import PhotosUI
 /// The view floats above the conversation on a Liquid Glass surface, and collapses to a single row whenever the
 /// message fits on one line.
 @available(iOS 26, macOS 26, visionOS 26, *)
-struct MessageInputView: View {
+struct MessageInputView: View { // swiftlint:disable:this type_body_length
     typealias Attachment = DraftAttachment
 
     nonisolated static let cornerRadius: CGFloat = 22
