@@ -92,6 +92,41 @@ struct TargetProfileProducerProofTests {
         #expect(result.diagnostics.contains {
             $0.code == "profile.provenance-target-coverage" && $0.location.hasPrefix("Bundle.entry[\(provenanceIndex)].resource.target")
         } == recording)
+        try checkBundleAttribution(
+            stable, recording: recording, observationIndex: observationIndex, applicationIndex: applicationIndex, provenanceIndex: provenanceIndex
+        )
         #expect(!WearableProfileValidator.admissionQualified)
+    }
+
+    private func checkBundleAttribution(
+        _ stable: ExchangeGraph, recording: Bool, observationIndex: Int, applicationIndex: Int, provenanceIndex: Int
+    ) throws {
+        let attributed = WearableProfileValidator.validateWithBundleRuleEvidence(graph: stable)
+        #expect(attributed.result == WearableProfileValidator.validate(graph: stable))
+        let evidence = try #require(attributed.evidence)
+        #expect(evidence.bundleSHA256 == Data(SHA256.hash(data: stable.json)))
+        #expect(evidence.bundle.effectiveRuleCount == 339)
+        #expect(evidence.bundle.unmappedRuleCount == 313)
+        #expect(evidence.bundle.findings.map(\.rule.id) == Array(16686...16709) + [16834, 16835])
+        let conversion = try #require(evidence.provenances.first)
+        #expect(conversion.entryIndex == provenanceIndex)
+        #expect(conversion.profile?.findings.map(\.rule.id) == [1478, 1479, 1694, 1770])
+        #expect(conversion.profile?.findings.allSatisfy { $0.status == .verified } == true)
+        #expect(conversion.targets.contains {
+            $0.entryIndex == applicationIndex && $0.status == .unresolved && $0.location.hasPrefix("Provenance.agent")
+        })
+        #expect(conversion.targets.contains {
+            $0.entryIndex == observationIndex && $0.status == (recording ? .unresolved : .verified)
+        })
+        #expect(conversion.referenceObligations.count == 2)
+        #expect(conversion.referenceObligations.allSatisfy { !$0.complete })
+        #expect(!evidence.complete)
+        if !recording {
+            let target = try #require(conversion.referenceObligations.first { $0.element == "Provenance.target" })
+            #expect(target.references.contains {
+                $0.canonical == "https://grovealliance.org/fhir/providers/StructureDefinition/providers-observation"
+            })
+            #expect(!target.complete)
+        }
     }
 }

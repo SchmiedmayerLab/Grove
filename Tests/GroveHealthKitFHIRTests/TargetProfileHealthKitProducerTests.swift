@@ -29,6 +29,16 @@ struct TargetProfileHealthKitProducerTests {
         #expect(result.diagnostics.contains { $0.code == "profile.gateway-application-target-coverage" } == expectsGateway)
         #expect(result.diagnostics.contains { $0.code == "profile.provenance-assembler-target" })
         #expect(result.diagnostics.contains { $0.code == "profile.provenance-target-coverage" })
+        let attributed = WearableProfileValidator.validateWithBundleRuleEvidence(graph: graph)
+        #expect(attributed.result == result)
+        let evidence = try #require(attributed.evidence)
+        #expect(!evidence.complete)
+        let provenance = try #require(evidence.provenances.first)
+        #expect(evidence.provenances.count == 1)
+        #expect(provenance.profile?.findings.map(\.rule.id) == [1478, 1479, 1694, 1770])
+        #expect(provenance.targets.contains { $0.status == .unresolved && $0.location.hasPrefix("Provenance.target") })
+        #expect(provenance.targets.contains { $0.status == .unresolved && $0.location.hasPrefix("Provenance.agent") })
+        #expect(provenance.referenceObligations.allSatisfy { !$0.complete })
         #expect(!WearableProfileValidator.admissionQualified)
     }
 

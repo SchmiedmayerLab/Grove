@@ -20,18 +20,22 @@ final class GraphTargetProfileProofs {
     private var results: [Int: ProfileValidationResult] = [:]
     private var deviceEvidence: [Int: DeviceProfileValidation.Evidence] = [:]
     private var evaluating: Set<Int> = []
+    private let recordingTargets: Bool
+    private(set) var provenanceTargets: [Int: [BundleRuleEvidence.Target]] = [:]
 
     init(
         graph: ExchangeGraph,
         rawEntries: [LosslessJSONValue],
         requiredCodeSets: [String: Set<Data>],
-        references: ExchangeGraph.ReferenceResolutionContext
+        references: ExchangeGraph.ReferenceResolutionContext,
+        recordingTargets: Bool = false
     ) {
         self.kind = graph.kind
         self.rawEntries = rawEntries
         self.entries = graph.bundle.entry ?? []
         self.requiredCodeSets = requiredCodeSets
         self.references = references
+        self.recordingTargets = recordingTargets
     }
 
     /// A declared claim selects the scoped checks; only a completed target check supplies evidence.
@@ -39,32 +43,55 @@ final class GraphTargetProfileProofs {
     func establishes(
         literal: String?, written: String?, type: ResourceType, profiles: [String]
     ) -> Bool {
-        guard let literal, let written, literal.utf8.elementsEqual(written.utf8),
-              let index = references.entryIndex(for: literal),
-              let resource = originalResource(at: index)?.object,
+        target(literal: literal, written: written, type: type, profiles: profiles, location: "").status == .verified
+    }
+
+    func target(
+        literal: String?, written: String?, type: ResourceType, profiles: [String], location: String
+    ) -> BundleRuleEvidence.Target {
+        func finding(_ status: BundleRuleEvidence.Target.Status, at index: Int? = nil) -> BundleRuleEvidence.Target {
+            .init(location: location, expectedProfiles: profiles, entryIndex: index, status: status)
+        }
+        guard let literal, let written else {
+            return finding(.missing)
+        }
+        guard literal.utf8.elementsEqual(written.utf8) else {
+            return finding(.mismatched)
+        }
+        guard let index = references.entryIndex(for: literal) else {
+            return finding(references.resource(for: literal) == nil ? .missing : .ambiguous)
+        }
+        guard let resource = originalResource(at: index)?.object,
               let targetURL = rawEntries[index].object?["fullUrl"]?.string,
-              literal.utf8.elementsEqual(targetURL.utf8),
-              resource["resourceType"]?.string == type.rawValue,
+              literal.utf8.elementsEqual(targetURL.utf8) else {
+            return finding(.mismatched, at: index)
+        }
+        guard resource["resourceType"]?.string == type.rawValue,
               let claims = resource["meta"]?.object?["profile"]?.array,
-              !claims.isEmpty,
-              claims.allSatisfy({ $0.string != nil })
-        else {
-            return false
+              !claims.isEmpty, claims.allSatisfy({ $0.string != nil }) else {
+            return finding(.unsupported, at: index)
         }
         // A supported, successfully inspected Observation also supplies its scoped base checks.
         let baseObservation = type == .observation && profiles == ["http://hl7.org/fhir/StructureDefinition/Observation"]
         guard baseObservation || claims.contains(where: { claim in
             profiles.contains { claim.string?.utf8.elementsEqual($0.utf8) == true }
         }) else {
-            return false
+            return finding(.mismatched, at: index)
         }
-        guard result(at: index)?.outcome == .valid else {
-            return false
+        let result = result(at: index)
+        switch result?.outcome {
+        case .invalid:
+            return finding(.invalid, at: index)
+        case .valid:
+            if type == .device {
+                let established = profiles.contains { deviceEvidence[index]?.establishes(profile: $0) == true }
+                return finding(established ? .verified : .unresolved, at: index)
+            }
+            return finding(type == .observation ? .verified : .unsupported, at: index)
+        default:
+            let unsupported = result?.diagnostics.contains { $0.code == "profile.unsupported-claim" || $0.code == "profile.device-claim" } == true
+            return finding(unsupported ? .unsupported : .unresolved, at: index)
         }
-        if type == .device {
-            return profiles.contains { deviceEvidence[index]?.establishes(profile: $0) == true }
-        }
-        return type == .observation
     }
 
     func result(at index: Int) -> ProfileValidationResult? {
@@ -110,13 +137,23 @@ final class GraphTargetProfileProofs {
                 provenance,
                 written: written,
                 references: references,
-                targetProofs: self
+                targetProofs: self,
+                recordTarget: targetRecorder(at: index)
             )
         default:
             return nil
         }
         results[index] = result
         return result
+    }
+
+    private func targetRecorder(at index: Int) -> ((BundleRuleEvidence.Target) -> Void)? {
+        guard recordingTargets else {
+            return nil
+        }
+        return { target in
+            self.provenanceTargets[index, default: []].append(target)
+        }
     }
 
     private func originalResource(at index: Int) -> LosslessJSONValue? {

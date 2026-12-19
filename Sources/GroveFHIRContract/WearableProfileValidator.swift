@@ -134,11 +134,35 @@ public enum WearableProfileValidator {
         validate(graph: graph, original: try? LosslessJSONValue(parsing: graph.json), requiredCodeSets: requiredCodeSets)
     }
 
+    /// Scoped Bundle attribution for the checked graph. A missing evidence value leaves the ordinary fallback intact.
+    package static func validateWithBundleRuleEvidence(
+        graph: ExchangeGraph, requiredCodeSets: [String: Set<Data>] = [:]
+    ) -> (result: ProfileValidationResult, evidence: BundleRuleEvidence?) {
+        var evidence: BundleRuleEvidence?
+        let result = evaluateGraph(
+            graph: graph,
+            original: try? LosslessJSONValue(parsing: graph.json),
+            requiredCodeSets: requiredCodeSets,
+            recordBundleEvidence: { evidence = $0 }
+        )
+        return (result, evidence)
+    }
+
     static func validate(
         graph: ExchangeGraph,
         original: LosslessJSONValue?,
         requiredCodeSets: [String: Set<Data>],
         references: ExchangeGraph.ReferenceResolutionContext? = nil
+    ) -> ProfileValidationResult {
+        evaluateGraph(graph: graph, original: original, requiredCodeSets: requiredCodeSets, references: references)
+    }
+
+    private static func evaluateGraph(
+        graph: ExchangeGraph,
+        original: LosslessJSONValue?,
+        requiredCodeSets: [String: Set<Data>],
+        references: ExchangeGraph.ReferenceResolutionContext? = nil,
+        recordBundleEvidence: ((BundleRuleEvidence) -> Void)? = nil
     ) -> ProfileValidationResult {
         guard case .object(let root) = original,
               case .array(let rawEntries)? = root["entry"], let entries = graph.bundle.entry,
@@ -150,16 +174,28 @@ public enum WearableProfileValidator {
         var pending = [
             diagnostic("profile.graph-coverage", "Bundle", "Full Bundle and supporting resource profiles require official validation")
         ]
+        var recorder = recordBundleEvidence == nil ? nil : BundleRuleEvidence.Recorder(graph: graph, root: root)
         let proofs = GraphTargetProfileProofs(
             graph: graph,
             rawEntries: rawEntries,
             requiredCodeSets: requiredCodeSets,
-            references: references ?? ExchangeGraph.ReferenceResolutionContext(entries: entries)
+            references: references ?? ExchangeGraph.ReferenceResolutionContext(entries: entries),
+            recordingTargets: recorder != nil
         )
         for index in entries.indices {
-            guard let result = proofs.result(at: index) else { continue }
+            let result = proofs.result(at: index)
+            recorder?.observe(
+                index: index,
+                written: rawEntries[index],
+                result: result,
+                targets: proofs.provenanceTargets[index] ?? []
+            )
+            guard let result else { continue }
             let findings = indexed(result, at: index)
             if result.outcome == .invalid { errors += findings } else if result.outcome == .indeterminate { pending += findings }
+        }
+        if let recorder {
+            recordBundleEvidence?(recorder.finish())
         }
         return ProfileValidationResult(errors: errors, unresolved: pending)
     }
