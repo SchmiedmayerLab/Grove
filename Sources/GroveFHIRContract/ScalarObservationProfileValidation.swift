@@ -71,10 +71,12 @@ struct ScalarObservationProfileValidation {
         validateMeasurement(observation)
         validateIdentifiers(observation, adapter: adapter)
         validateSubject(observation.subject)
-        validateEffective(observation)
+        let dateTime = WrittenFHIRInstant.parse(root["effectiveDateTime"]?.string)
+        let period = WrittenFHIRPeriod(root["effectivePeriod"])
+        validateEffective(observation, root: root, dateTime: dateTime, written: period)
         validateResult(observation, root: root, adapter: adapter)
         validateExtensions(observation, adapter: adapter)
-        validateSimpleShape(root, observation: observation, adapter: adapter)
+        validateSimpleShape(root, observation: observation, adapter: adapter, dateTime: dateTime, period: period)
     }
 
     private mutating func validateMeasurement(_ observation: Observation) {
@@ -268,16 +270,22 @@ extension ScalarObservationProfileValidation {
         }
     }
 
-    private mutating func validateEffective(_ observation: Observation) {
+    private mutating func validateEffective(
+        _ observation: Observation,
+        root: [String: LosslessJSONValue],
+        dateTime: WrittenFHIRInstant.ParseResult,
+        written: WrittenFHIRPeriod
+    ) {
         switch observation.effective {
-        case .dateTime(let time):
+        case .dateTime:
             require(
                 facts.effectiveTypes.contains(.dateTime),
                 "profile.effective-choice",
                 "Observation.effective[x]",
                 "The profile does not admit dateTime"
             )
-            validateTimestamp(time.value?.description, location: "Observation.effectiveDateTime")
+            let text = root["effectiveDateTime"]?.string
+            validateTimestamp(text, parsed: dateTime, location: "Observation.effectiveDateTime")
         case .period(let period):
             require(
                 facts.effectiveTypes.contains(.period),
@@ -285,74 +293,36 @@ extension ScalarObservationProfileValidation {
                 "Observation.effective[x]",
                 "The profile does not admit Period"
             )
-            validateTimestamp(period.start?.value?.description, location: "Observation.effectivePeriod.start")
-            if let end = period.end {
-                validateTimestamp(end.value?.description, location: "Observation.effectivePeriod.end")
-                if let start = period.start?.value, let end = end.value, start.description.contains("T"), end.description.contains("T") {
-                    if let startKey = exactTimeKey(start), let endKey = exactTimeKey(end) {
-                        let strictlyOrdered = startKey.minute < endKey.minute
-                            || (startKey.minute == endKey.minute && startKey.second < endKey.second)
-                        let equal = startKey.minute == endKey.minute && startKey.second == endKey.second
-                        require(strictlyOrdered || equal, "per-1", "Observation.effectivePeriod", "The end must be at or after the start")
-                        if facts.constraintKeys.contains("grove-step-count-period-1") {
-                            require(
-                                strictlyOrdered, "grove-step-count-period-1", "Observation.effectivePeriod", "Step count requires end after start"
-                            )
-                        }
-                    } else {
-                        pending("profile.period-precision", "Observation.effectivePeriod")
-                    }
-                }
+            validateTimestamp(written.startText, parsed: written.start, location: "Observation.effectivePeriod.start")
+            if period.end != nil {
+                validateTimestamp(written.endText, parsed: written.end, location: "Observation.effectivePeriod.end")
             }
         default: fail("profile.effective-choice", "Observation.effective[x]", "A dateTime or Period is required")
         }
-        if let issued = observation.issued { validateTimestamp(issued.value?.description, location: "Observation.issued") }
-    }
-    /// Compare UTC whole minutes and exact decimal seconds separately. Never convert source timestamps to binary64.
-    private func exactTimeKey(_ value: DateTime) -> (minute: Int64, second: Decimal)? {
-        guard let month = value.date.month, let day = value.date.day, let time = value.time, let zone = value.timeZone else {
-            return nil
+        errors += written.diagnostics(strict: facts.constraintKeys.contains("grove-step-count-period-1"), location: "Observation.effectivePeriod")
+        if observation.issued != nil {
+            let text = root["issued"]?.string
+            validateTimestamp(text, parsed: WrittenFHIRInstant.parse(text), location: "Observation.issued")
         }
-        guard time.second < 60 else {
-            return nil
-        }
-        let fraction = value.description.drop(while: { $0 != "." }).dropFirst().prefix(while: { $0.isNumber })
-        guard fraction.count <= 30 else {
-            return nil
-        }
-        let days = ExchangeInstant.days(fromYear: Int64(value.date.year), month: Int64(month), day: Int64(day))
-        let utcMinute = days * 1_440 + Int64(time.hour) * 60 + Int64(time.minute) - Int64(zone.secondsFromGMT() / 60)
-        return (utcMinute, time.second)
     }
 
-    private mutating func validateTimestamp(_ text: String?, location: String) {
+    private mutating func validateTimestamp(_ text: String?, parsed: WrittenFHIRInstant.ParseResult, location: String) {
         guard let text else {
             pending("profile.time-primitive", location)
             return
         }
-        require(text.contains("T"), "grove-mobile-effective-1", location, "A time of day is required")
-        guard text.contains("T") else {
+        require(text.utf8.contains(84), "grove-mobile-effective-1", location, "A time of day is required")
+        guard text.utf8.contains(84) else {
             return
         }
-        let pattern =
-            #"^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T"#
-            + #"([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\.[0-9]+)?(Z|[+-](0[0-9]|1[0-3]):[0-5][0-9]|[+-]14:00)$"#
-        guard text.range(of: pattern, options: .regularExpression) != nil else {
+        switch parsed {
+        case .unavailable:
             pending("profile.time-lexical", location)
-            return
-        }
-        let parts = text.prefix(10).split(separator: "-").compactMap { Int64($0) }
-        guard parts.count == 3, parts[0] > 0 else {
+        case .invalidDate:
             fail("profile.time-lexical", location, "Invalid Gregorian date")
-            return
+        case .exact:
+            break
         }
-        let date = ExchangeInstant.civilDate(fromDays: ExchangeInstant.days(fromYear: parts[0], month: parts[1], day: parts[2]))
-        require(
-            date.year == parts[0] && date.month == parts[1] && date.day == parts[2],
-            "profile.time-lexical",
-            location,
-            "Invalid Gregorian date"
-        )
     }
 
     func isGroveSystem(_ system: String) -> Bool { system.hasPrefix("https://grovealliance.org/fhir/") && system.contains("/CodeSystem/") }

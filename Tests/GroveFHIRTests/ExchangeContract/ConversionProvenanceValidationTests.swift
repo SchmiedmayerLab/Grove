@@ -149,9 +149,12 @@ struct ConversionProvenanceValidationTests {
          "2026-01-01T08:00:00.00000000000000000000000000000000001Z", false)
     ])
     func comparesExactFractionalDigits(start: String, end: String, ordered: Bool) throws {
-        let start = try #require(ExactProvenanceTime(start))
-        let end = try #require(ExactProvenanceTime(end))
-        #expect((start <= end) == ordered)
+        guard case .exact(let startInstant) = WrittenFHIRInstant.parse(start),
+              case .exact(let endInstant) = WrittenFHIRInstant.parse(end) else {
+            Issue.record("Expected two exact written instants")
+            return
+        }
+        #expect((startInstant <= endInstant) == ordered)
     }
 
     @Test
@@ -166,6 +169,51 @@ struct ConversionProvenanceValidationTests {
         #expect(result.diagnostics.contains {
             $0.code == "per-1" && $0.location.hasSuffix(".resource.occurredPeriod")
         })
+    }
+
+    @Test(arguments: [
+        "2026-01-01T24:00:00Z", "2026-01-01T08:00:00+14:01", "2016-12-31T23:59:60.000Z"
+    ])
+    func fullUncomparableProvenanceBoundsFailClosed(end: String) throws {
+        let record = try Fixtures.record()
+        let bytes = try Fixtures.json(of: record, changing: "Provenance") { root in
+            root.removeValue(forKey: "occurredDateTime")
+            root["occurredPeriod"] = ["start": "2016-12-31T23:59:59Z", "end": end]
+        }
+        let result = WearableProfileValidator.validate(graphJSON: bytes, kind: .active)
+        #expect(result.outcome == .invalid, "\(result.diagnostics)")
+        #expect(result.diagnostics.contains {
+            $0.code == "profile.period-precision" && $0.location.hasSuffix(".resource.occurredPeriod")
+        })
+    }
+
+    @Test
+    func provenanceOrdersAllFractionDigits() throws {
+        let record = try Fixtures.record()
+        let prefix = String(repeating: "0", count: 110)
+        let ordered = try Fixtures.json(of: record, changing: "Provenance") { root in
+            root.removeValue(forKey: "occurredDateTime")
+            root["occurredPeriod"] = [
+                "start": "2026-01-01T08:00:00.\(prefix)1Z",
+                "end": "2026-01-01T09:00:00.\(prefix)2+01:00"
+            ]
+        }
+        let graph = try ExchangeGraph(validating: ordered, kind: .active)
+        let result = WearableProfileValidator.validate(graph: graph)
+        #expect(result.outcome == .indeterminate)
+        #expect(!result.diagnostics.contains { $0.code == "per-1" || $0.code == "profile.period-precision" })
+        #expect(graph.json == ordered)
+
+        let reversed = try Fixtures.json(of: record, changing: "Provenance") { root in
+            root.removeValue(forKey: "occurredDateTime")
+            root["occurredPeriod"] = [
+                "start": "2026-01-01T08:00:00.\(prefix)2Z",
+                "end": "2026-01-01T09:00:00.\(prefix)1+01:00"
+            ]
+        }
+        let rejected = WearableProfileValidator.validate(graphJSON: reversed, kind: .active)
+        #expect(rejected.outcome == .invalid)
+        #expect(rejected.diagnostics.contains { $0.code == "per-1" })
     }
 
     @Test(.enabled(

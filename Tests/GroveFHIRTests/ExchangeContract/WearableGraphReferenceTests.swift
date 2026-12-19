@@ -135,7 +135,7 @@ struct WearableGraphReferenceTests {
         }
         let graph = try ExchangeGraph(validating: bytes, kind: .active)
         let missingEvidence = WearableProfileValidator.validate(graph: graph)
-        #expect(missingEvidence.diagnostics.contains { $0.code == "profile.required-terminology" })
+        #expect(!missingEvidence.diagnostics.contains { $0.code == "profile.required-terminology" || $0.code == "profile.timezone-offset" })
         let withEvidence = WearableProfileValidator.validate(
             graph: graph,
             requiredCodeSets: ["http://hl7.org/fhir/ValueSet/timezones": [Data("Etc/UTC".utf8)]]
@@ -145,7 +145,8 @@ struct WearableGraphReferenceTests {
         let remaining = withEvidence.diagnostics.filter {
             !["profile.device-coding-display", "profile.device-parent-coverage"].contains($0.code)
         }
-        #expect(remaining.map(\.code) == ["profile.graph-coverage", "profile.timezone-offset"])
+        #expect(remaining.map(\.code) == ["profile.graph-coverage"])
+        #expect(missingEvidence == withEvidence)
         #expect(graph.json == bytes)
     }
 

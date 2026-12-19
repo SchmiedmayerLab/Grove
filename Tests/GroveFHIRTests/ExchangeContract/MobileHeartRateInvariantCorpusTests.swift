@@ -20,12 +20,11 @@ import Testing
 )) struct MobileHeartRateInvariantCorpusTests {
     private var corpus: URL { groveFHIRRoot.appendingPathComponent("Conformance/corpora/mobile-profile-invariants") }
     @Test
-    func controlDefersUnresolvedTerminologyAndReferenceProfiles() throws {
+    func controlDefersUnresolvedReferenceProfiles() throws {
         let result = WearableProfileValidator.validate(observationJSON: try Data(contentsOf: corpus.appendingPathComponent("control.json")))
         #expect(result.outcome == .indeterminate)
         #expect(result.diagnostics.contains { $0.code == "profile.reference-target" })
-        #expect(result.diagnostics.contains { $0.code == "profile.timezone-offset" })
-        #expect(result.diagnostics.contains { $0.code == "profile.required-terminology" })
+        #expect(!result.diagnostics.contains { $0.code == "profile.timezone-offset" || $0.code == "profile.required-terminology" })
     }
     @Test(arguments: [
         ("date-only-effective", "grove-mobile-effective-1"), ("date-only-period", "grove-mobile-effective-1"),
