@@ -49,6 +49,9 @@ public enum SensorKitRecordError: Error, Equatable, Sendable {
     /// The registered input rule this refusal reports.
     public var diagnostic: ProducerDiagnostic {
         let rule: ExchangeGraphRule = switch self {
+        case .invalidRegisteredPayload(_, reason: .payloadLimitExceeded):
+            // The size says nothing about the payload's content.
+            .mobileInputRecordingPayloadTooLarge
         case .sourceTypeNotAdmitted, .sourceTypeHasNoRawContract:
             .mobileInputUnsupportedSourceType
         case .emptySamples, .emptyPayload:
