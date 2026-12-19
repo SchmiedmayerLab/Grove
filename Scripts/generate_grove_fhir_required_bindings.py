@@ -185,6 +185,34 @@ def identifier_slice_occurrence(index, snapshot, elements, element):
     return "use", "code", False, {"name": slice_id[len(root) + 1:], "system": system, "code": code}
 
 
+def component_data_absent_occurrence(index, snapshot, elements, element):
+    """Prove one unsliced R4 Observation.component.dataAbsentReason occurrence."""
+    resource = index.resources[(*snapshot["identity"], "StructureDefinition")]
+    require(snapshot["kind"] == "resource" and not resource.get("abstract"), "notConcreteResource")
+    require(resource.get("fhirVersion") == "4.0.1" and all(value.isascii() for value in snapshot["identity"]),
+            "unsupportedProfileIdentity")
+    path = "Observation.component.dataAbsentReason"
+    require(snapshot["type"] == "Observation" and element.get("id") == path and element.get("path") == path
+            and element.get("binding", {}).get("valueSet") == "http://hl7.org/fhir/ValueSet/data-absent-reason",
+            "nonDirectOrChoice")
+    parent = elements.get("Observation.component", {})
+    sliced_paths = {identifier.split(":", 1)[0] for identifier in elements if ":" in identifier}
+    require(parent.get("id") == parent.get("path") == "Observation.component" and parent.get("max") != "0"
+            and base.unambiguous_structural_member(parent, "component", sliced_paths)
+            and base.unambiguous_structural_member(element, "dataAbsentReason", sliced_paths)
+            and not any(member.get("modifierExtension") for member in (parent, element)), "nonDirectOrChoice")
+    originals = base.core_structural_chain(index, snapshot["identity"][0], "Observation", ("component", "dataAbsentReason"))
+    require(originals is not None and parent.get("type") == originals[0].get("type") == [{"code": "BackboneElement"}]
+            and element.get("type") == originals[1].get("type") == [{"code": "CodeableConcept"}]
+            and base.structural_wire_shape(parent, originals[0], "component") ==
+            {"field": "component", "repeating": True, "wireKind": "object"}
+            and base.structural_wire_shape(element, originals[1], "dataAbsentReason") ==
+            {"field": "dataAbsentReason", "repeating": False, "wireKind": "object"}
+            and base.structural_bounds(parent, True) is not None
+            and base.structural_bounds(element, False) is not None, "nonDirectOrChoice")
+    return "dataAbsentReason", "concept", False
+
+
 def compose(value_set):
     metadata_only(value_set)
     require(value_set.get("status") in {"draft", "active"} and "expansion" not in value_set, "unsupportedValueSetState")
@@ -295,11 +323,15 @@ def binding_coverage(index, report, archives, assets):
                 profile["inapplicable"].append(rule_id)
                 continue
             try:
+                occurrence = {}
                 if rule["element"].startswith(snapshot["type"] + ".identifier:") and rule["element"].endswith(".use"):
                     name, kind, repeating, identifier_slice = identifier_slice_occurrence(index, snapshot, elements, element)
+                    occurrence["identifierSlice"] = identifier_slice
+                elif rule["element"] == "Observation.component.dataAbsentReason":
+                    name, kind, repeating = component_data_absent_occurrence(index, snapshot, elements, element)
+                    occurrence["componentDataAbsentReason"] = True
                 else:
                     name, kind, repeating = direct_occurrence(index, snapshot, elements, element)
-                    identifier_slice = None
                 binding = rule["value"]
                 metadata_only(binding, {F + "elementdefinition-bindingName", F + "elementdefinition-isCommonBinding"})
                 require(set(binding) <= {"strength", "description", "valueSet", "extension", "id"}
@@ -307,7 +339,7 @@ def binding_coverage(index, report, archives, assets):
                 url, separator, version = binding["valueSet"].partition("|")
                 require(bool(url) and (not separator or bool(version) and "|" not in version), "bindingExtensionOrMissingValueSet")
                 value_set = unique(index, key[0], binding["valueSet"], "ValueSet", one_version=not separator)
-                candidates.append((profile, rule_id, name, kind, repeating, identifier_slice, value_set))
+                candidates.append((profile, rule_id, name, kind, repeating, occurrence, value_set))
             except Unproved as error:
                 profile["unmapped"].append({"ruleID": rule_id, "reason": str(error)})
     hydrate(index, archives, assets, [row[-1] for row in candidates])
@@ -316,14 +348,14 @@ def binding_coverage(index, report, archives, assets):
         if key[3] == "CodeSystem" and isinstance(resource.get("supplements"), str):
             supplements[resource["supplements"].split("|", 1)[0]].add(key[0])
     memberships = []
-    for profile, rule_id, name, kind, repeating, identifier_slice, value_set in candidates:
+    for profile, rule_id, name, kind, repeating, occurrence, value_set in candidates:
         try:
             include = compose(index.resources[value_set])
             systems, implicit = system_candidates(index, profile["identity"][0], value_set, include, supplements)
             if kind == "code":
                 # Primitive codes carry their system/version implicitly in the binding itself.
                 implicit = True
-            memberships.append((profile, rule_id, name, kind, repeating, identifier_slice, value_set, include, systems, implicit))
+            memberships.append((profile, rule_id, name, kind, repeating, occurrence, value_set, include, systems, implicit))
         except Unproved as error:
             profile["unmapped"].append({"ruleID": rule_id, "reason": str(error)})
     hydrate(index, archives, assets, [key for row in memberships for key in row[-2]])
@@ -335,16 +367,15 @@ def binding_coverage(index, report, archives, assets):
             values.append(value)
         return identifiers[token]
     # Preserve direct mapping/table indices and append the new occurrence family.
-    memberships.sort(key=lambda row: row[5] is not None)
-    for profile, rule_id, name, kind, repeating, identifier_slice, value_set, include, systems, implicit in memberships:
+    memberships.sort(key=lambda row: 2 if "componentDataAbsentReason" in row[5] else 1 if row[5] else 0)
+    for profile, rule_id, name, kind, repeating, occurrence, value_set, include, systems, implicit in memberships:
         try:
             token = (value_set, tuple(systems), implicit)
             if token not in memo:
                 memo[token] = finite_membership(index, value_set, include, systems, implicit)
             table = intern(tables, table_ids, memo[token])
             descriptor = {"name": name, "kind": kind, "repeating": repeating, "ruleID": rule_id, "table": table}
-            if identifier_slice is not None:
-                descriptor["identifierSlice"] = identifier_slice
+            descriptor.update(occurrence)
             field = intern(fields, field_ids, descriptor)
             profile["fieldIndexes"].append(field)
         except Unproved as error:
@@ -361,7 +392,7 @@ def binding_coverage(index, report, archives, assets):
                        "requiredApplications": mapped + unmapped + prohibited,
                        "mappedProfiles": sum(bool(profile["fieldIndexes"]) for profile in profiles),
                        "tableCount": len(tables), "fieldCount": len(fields), "unmappedReasons": dict(sorted(reasons.items()))},
-            "scope": "Required direct unsliced R4 code, Coding and CodeableConcept and literal Identifier.use slices; closed single-system exact whole or explicit concept sets; applicable visible complete versions must agree.",
+            "scope": "Required direct unsliced R4 code, Coding and CodeableConcept and literal Identifier.use slices and unsliced Observation.component.dataAbsentReason; closed single-system exact whole or explicit concept sets; applicable visible complete versions must agree.",
             "fingerprint": "SHA-256 of canonical JSON of profile identity and original inventory rule.",
             "nativeAdmissionQualified": False}
 
@@ -386,6 +417,8 @@ def binding_swift(coverage, inventory_rules):
         selector = field.get("identifierSlice")
         if selector:
             lines.append(f'              identifierSlice: .init(name: {quote(selector["name"])}, system: {quote(selector["system"])}, code: {quote(selector["code"])}),')
+        if field.get("componentDataAbsentReason"):
+            lines.append("              componentDataAbsentReason: true,")
         lines.append(f'              canonicalRule: {quote(base.canonical_json(inventory_rules[field["ruleID"]]))}),')
     profile_shapes, shape_ids, applications = [], {}, []
     for profile in coverage["profiles"]:

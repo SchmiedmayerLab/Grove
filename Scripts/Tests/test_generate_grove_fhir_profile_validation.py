@@ -244,13 +244,13 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertFalse(report["nativeAdmissionQualified"])
         binding_inventory = {key: value for key, value in report.items() if key != "inheritedInvariantCoverage"}
         self.assertEqual(generator.digest((generator.canonical_json(binding_inventory) + "\n").encode()),
-                         "347ddeacb15bf16f748df4f59598744a16cd8363c3a9d3e05e6082234b9a4e62")
+                         "b84172dcfdf9908b05a6ea97df3c6133e6613e1815abe16a27ab1609a0548c85")
         inherited_inventory = {key: value for key, value in report.items() if key != "requiredBindingCoverage"}
         self.assertEqual(generator.digest((generator.canonical_json(inherited_inventory) + "\n").encode()),
                          "3f275f1e7c2e71bef23244ab35277dea7bba0967b23897f176f084211b3fbaed")
         bindings = report["requiredBindingCoverage"]
-        self.assertEqual(bindings["counts"]["mappedApplications"], 1632)
-        self.assertEqual(bindings["counts"]["mappedRuleIDs"], 62)
+        self.assertEqual(bindings["counts"]["mappedApplications"], 1748)
+        self.assertEqual(bindings["counts"]["mappedRuleIDs"], 63)
         self.assertEqual(bindings["counts"]["requiredApplications"], 2995)
         self.assertEqual(bindings["counts"]["tableCount"], 31)
         self.assertFalse(bindings["nativeAdmissionQualified"])
@@ -260,6 +260,11 @@ class ProfileGenerationTests(unittest.TestCase):
                               if table["valueSet"]["identity"][1].endswith("/identifier-use"))
         self.assertEqual(identifier_use["codes"], ["official", "old", "secondary", "temp", "usual"])
         self.assertEqual(identifier_use["versions"], ["4.0.1"])
+        component_bindings = [bindings["fields"][index]
+                              for profile in bindings["profiles"] for index in profile["fieldIndexes"]
+                              if bindings["fields"][index].get("componentDataAbsentReason")]
+        self.assertEqual(len(component_bindings), 116)
+        self.assertEqual({(field["ruleID"], field["table"]) for field in component_bindings}, {(1326, 17)})
         unchanged = {key: value for key, value in binding_inventory.items() if key != "requiredBindingCoverage"}
         self.assertEqual(generator.digest((generator.canonical_json(unchanged) + "\n").encode()),
                          "222d6b73a5958b09360127a742776f136ad1aa2740b17b6b8e77ecd1a70e4bf1")

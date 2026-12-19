@@ -193,6 +193,80 @@ struct RequiredBindingEvaluatorTests {
     }
 
     @Test
+    func componentDataAbsentReasonUsesPhysicalOccurrenceAndExactMembership() throws {
+        let profile = [
+            "org.grovealliance.fhir.mobile#0.10.0",
+            "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate",
+            "0.10.0"
+        ]
+        let result = try evidence("""
+            {"resourceType":"Observation","component":[
+              {"code":{"text":"first"},"dataAbsentReason":{"coding":[
+                {"system":"urn:foreign","code":"unknown"},
+                {"system":"http://terminology.hl7.org/CodeSystem/data-absent-reason","code":"unknown","version":"4.0.1"}
+              ]}},
+              {"code":{"text":"second"},"valueString":"present"},
+              {"code":{"text":"third"},"dataAbsentReason":{"coding":[
+                {"system":"http://terminology.hl7.org/CodeSystem/data-absent-reason","code":"Unknown"}
+              ]}},
+              {"code":{"text":"fourth"},"dataAbsentReason":{"coding":[
+                {"system":"http://terminology.hl7.org/CodeSystem/data-absent-reason","code":"unknown","version":"9"}
+              ]}}
+            ]}
+            """, profile: profile)
+        let rule = try finding("component.dataAbsentReason", in: result)
+        #expect(rule.ruleID == 1326)
+        #expect(rule.fingerprint == "2132b8393ff555a0c0b7f2f54651117717c9aafab502798eacb21e02f066f154")
+        #expect(rule.tableIndex == 17)
+        #expect(rule.occurrences.map(\.index) == [0, 2, 3])
+        #expect(rule.occurrences.map(\.membership) == [.member, .nonmember, .unresolved])
+        #expect(rule.occurrences[0].matchingCodingIndices == [1])
+        #expect(rule.occurrences[2].unresolvedCodingIndices == [0])
+        #expect(result.unresolvedRuleIDs.contains(1326))
+        #expect(result.outcome == .invalid)
+    }
+
+    @Test
+    func componentDataAbsentReasonDoesNotClaimAmbiguousOccurrences() throws {
+        let profile = [
+            "org.grovealliance.fhir.mobile#0.10.0",
+            "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate",
+            "0.10.0"
+        ]
+        let result = try evidence("""
+            {"resourceType":"Observation","component":[
+              {"code":{"text":"one"},"modifierExtension":[{"url":"urn:unknown"}],"dataAbsentReason":{"text":"bad"}},
+              {"code":{"text":"two"},"_dataAbsentReason":{"extension":[{"url":"urn:unknown"}]},"dataAbsentReason":{"text":"bad"}},
+              {"resourceType":"Observation","dataAbsentReason":{"text":"bad"}},
+              {"code":{"text":"four"},"dataAbsentReason":{"coding":[{"system":"http://terminology.hl7.org/CodeSystem/data-absent-reason","code":"not-performed"}]}}
+            ]}
+            """, profile: profile)
+        let found = try finding("component.dataAbsentReason", in: result)
+        #expect(found.occurrences.map(\.index) == [3])
+        #expect(found.occurrences.map(\.membership) == [.member])
+        #expect(result.unresolvedRuleIDs.contains(1326))
+        #expect(result.outcome == .indeterminate)
+
+        for malformed in [
+            #"{"resourceType":"Observation","component":{"dataAbsentReason":{"text":"bad"}}}"#,
+            #"{"resourceType":"Observation","component":[null]}"#,
+            #"{"resourceType":"Observation","_component":{"extension":[{"url":"urn:unknown"}]},"component":[{"dataAbsentReason":{"text":"bad"}}]}"#
+        ] {
+            let evidence = try evidence(malformed, profile: profile)
+            #expect(evidence.findings.allSatisfy { $0.field != "component.dataAbsentReason" })
+            #expect(evidence.unresolvedRuleIDs.contains(1326))
+        }
+        let slicedProfile = [
+            "org.grovealliance.fhir.healthkit#0.10.0",
+            "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-exercise-time",
+            "0.10.0"
+        ]
+        let sliced = try evidence(#"{"resourceType":"Observation","component":[{"dataAbsentReason":{"text":"bad"}}]}"#, profile: slicedProfile)
+        #expect(sliced.findings.allSatisfy { $0.field != "component.dataAbsentReason" })
+        #expect(sliced.unresolvedRuleIDs.contains(1326))
+    }
+
+    @Test
     func unmatchedProfileAndUnboundedOccurrencesDefer() throws {
         let array = Array(repeating: LosslessJSONValue.string("Patient"), count: 4097)
         let written = LosslessJSONValue.object(["resourceType": .string("Questionnaire"), "subjectType": .array(array)])

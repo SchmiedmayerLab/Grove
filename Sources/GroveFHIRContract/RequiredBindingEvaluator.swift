@@ -22,7 +22,7 @@ package struct RequiredBindingProfileEvidence: Sendable, Equatable {
     }
 
     package struct Occurrence: Sendable, Equatable {
-        /// Zero-based field occurrence, or original identifier array index for a selected Identifier.use slice.
+        /// Zero-based field occurrence, or original identifier or component array index for a nested binding.
         package let index: Int
         package let membership: Membership
         /// A required CodeableConcept binding needs at least one member Coding per occurrence.
@@ -132,7 +132,15 @@ package enum RequiredBindingEvaluator {
         let table: Int
         let ruleID: Int
         let identifierSlice: IdentifierSlice?
+        let componentDataAbsentReason: Bool
         let canonicalRule: String
+
+        fileprivate var diagnosticPath: String {
+            if let identifierSlice {
+                return "identifier:\(identifierSlice.name).use"
+            }
+            return componentDataAbsentReason ? "component.dataAbsentReason" : name
+        }
 
         init(
             name: String,
@@ -141,6 +149,7 @@ package enum RequiredBindingEvaluator {
             table: Int,
             ruleID: Int,
             identifierSlice: IdentifierSlice? = nil,
+            componentDataAbsentReason: Bool = false,
             canonicalRule: String
         ) {
             self.name = name
@@ -150,6 +159,7 @@ package enum RequiredBindingEvaluator {
             self.table = table
             self.ruleID = ruleID
             self.identifierSlice = identifierSlice
+            self.componentDataAbsentReason = componentDataAbsentReason
             self.canonicalRule = canonicalRule
         }
 
@@ -183,6 +193,9 @@ package enum RequiredBindingEvaluator {
         ) -> (values: [Occurrence], unresolved: Bool) {
             if let identifierSlice {
                 return identifierSlice.occurrences(in: root, table: table, remaining: &remaining)
+            }
+            if componentDataAbsentReason {
+                return componentEvidence(in: root, table: table, remaining: &remaining)
             }
             guard let values = occurrences(in: root, remaining: &remaining) else {
                 return ([], true)
@@ -237,7 +250,7 @@ package enum RequiredBindingEvaluator {
             findings.append(.init(
                 ruleID: field.ruleID,
                 fingerprint: field.fingerprint(canonicalProfile: canonicalProfile),
-                field: field.identifierSlice.map { "identifier:\($0.name).use" } ?? field.name,
+                field: field.diagnosticPath,
                 tableIndex: field.table,
                 occurrences: selected.values
             ))
@@ -250,7 +263,7 @@ package enum RequiredBindingEvaluator {
         )
     }
 
-    private static func evaluate(_ value: LosslessJSONValue, index: Int, kind: Kind, table: Table, remaining: inout Int) -> Occurrence {
+    fileprivate static func evaluate(_ value: LosslessJSONValue, index: Int, kind: Kind, table: Table, remaining: inout Int) -> Occurrence {
         switch kind {
         case .code:
             return .init(index: index, membership: table.primitive(value), matchingCodingIndices: [], unresolvedCodingIndices: [])
@@ -347,5 +360,30 @@ extension RequiredBindingEvaluator {
             }
             return (values, unresolved || values.isEmpty)
         }
+    }
+}
+
+
+extension RequiredBindingEvaluator.Field {
+    fileprivate func componentEvidence(
+        in root: RequiredBindingEvaluator.Object, table: RequiredBindingEvaluator.Table, remaining: inout Int
+    ) -> (values: [RequiredBindingEvaluator.Occurrence], unresolved: Bool) {
+        let member = StructuralRuleEvaluator.Member(name: "component", repeating: true, wireKind: .object)
+        guard case .known(let components) = member.occurrences(in: root, remaining: &remaining) else {
+            return ([], true)
+        }
+        var results: [RequiredBindingEvaluator.Occurrence] = []
+        var unresolved = false
+        for (index, value) in components.enumerated() {
+            guard member.wireKind.matches(value), let component = value.object,
+                  component["modifierExtension"] == nil,
+                  let occurrences = occurrences(in: component, remaining: &remaining),
+                  let concept = occurrences.first else {
+                unresolved = true
+                continue
+            }
+            results.append(RequiredBindingEvaluator.evaluate(concept, index: index, kind: kind, table: table, remaining: &remaining))
+        }
+        return (results, unresolved || results.isEmpty)
     }
 }
