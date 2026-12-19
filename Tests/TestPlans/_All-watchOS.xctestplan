@@ -41,6 +41,13 @@
     {
       "target": {
         "containerPath": "container:",
+        "identifier": "FHIRPathRuntimeTests",
+        "name": "FHIRPathRuntimeTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:",
         "identifier": "GroveHealthKitFHIRTests",
         "name": "GroveHealthKitFHIRTests"
       }

@@ -7,6 +7,7 @@
 //
 
 import Antlr4
+import FHIRPathRuntime
 import Foundation
 
 
@@ -63,7 +64,7 @@ public final class ParsedFHIRPathExpression: @unchecked Sendable {
     /// ``FHIRPathBoolean/true`` for any other singleton.
     @available(iOS 18, macOS 15, watchOS 11, *)
     public func evaluateBoolean(context: FHIRPathEvaluationContext) throws -> FHIRPathBoolean {
-        try FHIRPathEvaluator.singletonBoolean(of: evaluate(context: context))
+        try plan.evaluateBoolean(context: context)
     }
 }
 
