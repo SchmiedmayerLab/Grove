@@ -40,6 +40,14 @@ struct FHIRExportContext {
         self.tasksById = tasksById
     }
 
+    /// Whether FHIR records the answers of the given question as `dateTime`.
+    func recordsDateTime(inTaskWithId taskId: GroveQuestionnaire.Questionnaire.Task.ID) -> Bool {
+        guard case .dateTime(let config)? = tasksById[taskId]?.kind.variant else {
+            return false
+        }
+        return config.style == .dateAndTime
+    }
+
     /// A `Quantity` expressed in the unit the given question is answered in.
     ///
     /// qty-3 makes a coded `Quantity` without a system an error, so a unit whose system the
