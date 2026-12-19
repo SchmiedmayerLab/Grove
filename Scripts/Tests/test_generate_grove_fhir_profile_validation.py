@@ -248,6 +248,31 @@ class ProfileGenerationTests(unittest.TestCase):
         inherited_inventory = {key: value for key, value in report.items() if key != "requiredBindingCoverage"}
         prior_inherited = deepcopy(inherited_inventory["inheritedInvariantCoverage"])
         fields = prior_inherited["fields"]
+        effective_fields = {i for i, field in enumerate(fields) if "effectiveChoice" in field}
+        self.assertEqual(effective_fields, set(range(len(fields) - len(effective_fields), len(fields))))
+        effective_count = 0
+        root_count = 0
+        for profile in prior_inherited["profiles"]:
+            removed = [index for index in profile["fieldIndexes"] if index in effective_fields]
+            ids = [check["ruleID"] for index in removed for check in fields[index]["checks"]]
+            self.assertFalse(set(ids) & set(profile["unmappedRuleIDs"]))
+            profile["fieldIndexes"] = [index for index in profile["fieldIndexes"] if index not in effective_fields]
+            profile["unmappedRuleIDs"] = sorted(profile["unmappedRuleIDs"] + ids)
+            effective_count += len(ids)
+            root_count += sum(len(fields[index]["checks"]) for index in removed
+                              if fields[index]["effectiveChoice"]["type"] is None)
+        self.assertEqual(effective_count, prior_inherited.pop("effectiveChoiceApplications"))
+        self.assertEqual((effective_count, root_count), (2890, 248))
+        prior_inherited["fields"] = fields[:-len(effective_fields)]
+        prior_inherited["members"] = prior_inherited["members"][:494]
+        prior_inherited["shapes"] = prior_inherited["shapes"][:56]
+        prior_inherited["excludedRuleCounts"]["ambiguousTarget"] += root_count
+        prior_inherited["excludedRuleCounts"]["sliceRootOrDepth"] += effective_count - root_count
+        prior_inherited["scope"] = "Exact inherited ele-1 and ext-1 at proved unsliced paths and selected URL-discriminated Extension or type-pattern Identifier slices; other slices and references remain unresolved."
+        inherited_inventory["inheritedInvariantCoverage"] = prior_inherited
+        self.assertEqual(generator.digest((generator.canonical_json(inherited_inventory) + "\n").encode()),
+                         "9fbe766d236b9e36a085045e9021315c86be364a75e29f6d407f8a6db4037b74")
+        fields = prior_inherited["fields"]
         identifier_fields = {i for i, field in enumerate(fields) if "identifierSliceBindingField" in field}
         self.assertEqual(identifier_fields, set(range(len(fields) - len(identifier_fields), len(fields))))
         identifier_count = 0
@@ -663,6 +688,10 @@ class PinnedScalarTests(unittest.TestCase):
                         aggregate = row["type"] + ".identifier"
                         self.assertTrue(path == aggregate or path.startswith(aggregate + "."))
                         expected_element = slice_id + path[len(aggregate):]
+                    if field.get("effectiveChoice", {}).get("type") is not None and "urlSlice" not in field:
+                        aggregate = "Observation.effective[x]"
+                        self.assertTrue(path == aggregate or path.startswith(aggregate + "."))
+                        expected_element = field["effectiveChoice"]["element"] + path[len(aggregate):]
                     self.assertEqual(rule["element"], expected_element)
                     self.assertEqual(rule["path"], path)
                     self.assertEqual(rule["value"]["expression"], expression)
@@ -687,6 +716,49 @@ class PinnedScalarTests(unittest.TestCase):
         [choice] = [field for i, field in fields_by_id.items() if self.report["rules"][i]["element"] == "Observation.value[x]"]
         self.assertEqual([arm["name"] for arm in members[choice["target"]]["arms"]], ["valueQuantity"])
         self.assertIn("valueString", members[choice["target"]]["knownNames"])
+
+    def test_effective_choice_proves_closed_datatype_partition_and_narrows_optional_siblings(self):
+        from generate_grove_fhir_inherited_invariants import effective_choice_slices
+        mobile = next(row for row in self.report["snapshots"] if row["identity"][1] == generator.MOBILE)
+        narrowed = next(row for row in self.report["snapshots"] if row["identity"][1].endswith("/grove-mobile-step-count"))
+        for row, expected in ((mobile, {"dateTime", "Period"}), (narrowed, {"Period"})):
+            elements = generator.rows(self.index.resources[(*row["identity"], "StructureDefinition")])
+            proof = effective_choice_slices(self.index, row["identity"][0], elements)
+            self.assertIsNotNone(proof)
+            self.assertEqual(set(proof[2].values()), expected)
+        elements = generator.rows(self.index.resources[(*mobile["identity"], "StructureDefinition")])
+        for mutation in ("open", "ordered", "wrongDiscriminator", "duplicateType", "missingSibling", "reslice"):
+            changed = deepcopy(elements)
+            root = changed["Observation.effective[x]"]
+            if mutation == "open":
+                root["slicing"]["rules"] = "open"
+            elif mutation == "ordered":
+                root["slicing"]["ordered"] = True
+            elif mutation == "wrongDiscriminator":
+                root["slicing"]["discriminator"] = [{"type": "value", "path": "$this"}]
+            elif mutation == "duplicateType":
+                changed["Observation.effective[x]:effectivePeriod"]["type"] = [{"code": "dateTime"}]
+            elif mutation == "missingSibling":
+                del changed["Observation.effective[x]:effectivePeriod"]
+            else:
+                changed["Observation.effective[x]:effectivePeriod"]["sliceName"] = "effectivePeriod/other"
+            with self.subTest(mutation=mutation):
+                self.assertIsNone(effective_choice_slices(self.index, mobile["identity"][0], changed))
+        changed = deepcopy(elements)
+        changed["Observation.effective[x]"]["type"] = [{"code": "Period"}]
+        changed["Observation.effective[x]:effectiveDateTime"]["min"] = 1
+        self.assertIsNone(effective_choice_slices(self.index, mobile["identity"][0], changed))
+
+        count = 0
+        rule_ids = set()
+        for profile in self.inherited["profiles"]:
+            for i in profile["fieldIndexes"]:
+                field = self.inherited["fields"][i]
+                if "effectiveChoice" not in field:
+                    continue
+                count += len(field["checks"])
+                rule_ids.update(check["ruleID"] for check in field["checks"])
+        self.assertEqual((count, len(rule_ids)), (2890, 19))
 
     def test_inherited_identifier_slices_reuse_exact_binding_selectors(self):
         from generate_grove_fhir_inherited_invariants import prove_identifier_binding_selector

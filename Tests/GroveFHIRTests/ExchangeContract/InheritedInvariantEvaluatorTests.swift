@@ -38,7 +38,8 @@ struct InheritedInvariantEvaluatorTests {
         predicate: InheritedInvariantEvaluator.Predicate,
         profile: [String],
         sliceURL: String? = nil,
-        identifierRole: String? = nil
+        identifierRole: String? = nil,
+        choiceType: String? = nil
     ) throws -> Int {
         let definition = try #require(GeneratedProfileValidation.inheritedInvariantProfiles[profile])
         let fields = definition.fields.map { GeneratedProfileValidation.inheritedInvariantFields[$0] }
@@ -47,7 +48,7 @@ struct InheritedInvariantEvaluatorTests {
             let role = field.identifierSliceBindingField.flatMap {
                 GeneratedProfileValidation.requiredBindingFields[$0].identifierSlice?.name
             }
-            return role == identifierRole && field.sliceURL == sliceURL
+            return role == identifierRole && field.sliceURL == sliceURL && field.choiceType == choiceType
                 && (field.parents + [field.target]).map { members[$0].logical } == path
         })
         return try #require(field.checks.first { $0.predicate == predicate }).id
@@ -312,6 +313,132 @@ extension InheritedInvariantEvaluatorTests {
             )
             #expect(deferred.unresolvedRuleIDs.contains(use))
             #expect(!deferred.invariantFindings.contains { $0.rule.id == use })
+        }
+    }
+}
+
+extension InheritedInvariantEvaluatorTests {
+    private static var effectivePeriodFixture: URL? {
+        identifierFixture?.deletingLastPathComponent().appendingPathComponent("Observation-GroveMobileStepCountExample.json")
+    }
+
+    private var stepCount: [String] {
+        [
+            "org.grovealliance.fhir.mobile#0.10.0",
+            "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-step-count",
+            "0.10.0"
+        ]
+    }
+
+    @Test
+    func effectiveChoiceDistinguishesPhysicalArmsAndNestedTimezoneSlices() throws {
+        let date = try rule(["effective"], predicate: .element, profile: heartRate, choiceType: "dateTime")
+        let period = try rule(["effective"], predicate: .element, profile: heartRate, choiceType: "Period")
+        let start = try rule(["effective", "start"], predicate: .element, profile: heartRate, choiceType: "Period")
+        let timezoneURL = "http://hl7.org/fhir/StructureDefinition/timezone"
+        let zone = try rule(
+            ["effective", "start", "extension"],
+            predicate: .extensionXOR,
+            profile: heartRate,
+            sliceURL: timezoneURL,
+            choiceType: "Period"
+        )
+        let periodResult = try evaluate(
+            #"""
+            {"resourceType":"Observation","effectivePeriod":{"start":"2026-12-03T10:00:00Z",
+              "_start":{"extension":[{"url":"https://example.org/other","valueCode":"yes"},
+                {"url":"http://hl7.org/fhir/StructureDefinition/timezone","valueCode":"UTC"}]}}}
+            """#,
+            profile: heartRate
+        )
+        #expect(periodResult.notApplicableRuleIDs.contains(date))
+        #expect(periodResult.invariantFindings.first { $0.rule.id == period }?.passed == true)
+        #expect(periodResult.invariantFindings.first { $0.rule.id == start }?.passed == true)
+        #expect(periodResult.invariantFindings.filter { $0.rule.id == zone }.map(\.occurrenceIndices) == [[0, 0, 1]])
+        #expect(periodResult.invariantFindings.first { $0.rule.id == zone }?.passed == true)
+    }
+
+    @Test
+    func effectiveChoiceRefusesAmbiguityAndNarrowedArms() throws {
+        let date = try rule(["effective"], predicate: .element, profile: heartRate, choiceType: "dateTime")
+        let period = try rule(["effective"], predicate: .element, profile: heartRate, choiceType: "Period")
+        let idOnly = try evaluate(#"{"resourceType":"Observation","_effectiveDateTime":{"id":"only"}}"#, profile: heartRate)
+        #expect(idOnly.invariantFindings.first { $0.rule.id == date }?.passed == false)
+        #expect(idOnly.notApplicableRuleIDs.contains(period))
+        let extensionOnly = try evaluate(
+            #"""
+            {"resourceType":"Observation","_effectiveDateTime":{"extension":[{"url":"https://example.org/other","valueCode":"yes"}]}}
+            """#,
+            profile: heartRate
+        )
+        #expect(extensionOnly.invariantFindings.first { $0.rule.id == date }?.passed == true)
+        for invalid in [
+            #"{"resourceType":"Observation","effectiveDateTime":"2026"}"#,
+            #"{"resourceType":"Observation","effectiveDateTime":"2026-12-03T10:00:00Z","effectivePeriod":{"start":"2026-12-03T10:00:00Z"}}"#,
+            #"{"resourceType":"Observation","effectiveTiming":{"repeat":{"count":1}}}"#
+        ] {
+            let deferred = try evaluate(invalid, profile: heartRate)
+            #expect(deferred.unresolvedRuleIDs.contains(date))
+            #expect(deferred.unresolvedRuleIDs.contains(period))
+            #expect(!deferred.invariantFindings.contains { $0.rule.id == date || $0.rule.id == period })
+        }
+        let narrowed = try rule(["effective"], predicate: .element, profile: stepCount, choiceType: "Period")
+        let excludedArm = try evaluate(#"{"resourceType":"Observation","effectiveDateTime":"2026-12-03T10:00:00Z"}"#, profile: stepCount)
+        #expect(excludedArm.unresolvedRuleIDs.contains(narrowed))
+        #expect(!excludedArm.invariantFindings.contains { $0.rule.id == narrowed })
+        let periodExtension = try rule(
+            ["effective", "extension"],
+            predicate: .extensionXOR,
+            profile: stepCount,
+            choiceType: "Period"
+        )
+        let extensionOnlyPeriod = try evaluate(
+            #"""
+            {"resourceType":"Observation","effectivePeriod":{"extension":[{"url":"https://example.org/other","valueCode":"yes"}]}}
+            """#,
+            profile: stepCount
+        )
+        #expect(extensionOnlyPeriod.invariantFindings.first { $0.rule.id == narrowed }?.passed == true)
+        #expect(extensionOnlyPeriod.invariantFindings.first { $0.rule.id == periodExtension }?.passed == true)
+    }
+
+    @Test(.enabled(
+        if: (InheritedInvariantEvaluatorTests.identifierFixture.map { FileManager.default.fileExists(atPath: $0.path) } ?? false)
+            && (InheritedInvariantEvaluatorTests.effectivePeriodFixture.map { FileManager.default.fileExists(atPath: $0.path) } ?? false),
+        "Requires the pinned guide package examples"
+    ))
+    func pinnedEffectiveChoiceExamplesProveBothArmsAndTimezoneOccurrences() throws {
+        let dateBytes = try Data(contentsOf: #require(Self.identifierFixture))
+        let periodBytes = try Data(contentsOf: #require(Self.effectivePeriodFixture))
+        #expect(SHA256.hash(data: dateBytes).map { String(format: "%02x", $0) }.joined()
+            == "285451359d50f138699e9a7183b9526809008e1c4c5301efb73fd8e779ea49a4")
+        #expect(SHA256.hash(data: periodBytes).map { String(format: "%02x", $0) }.joined()
+            == "af1e0fd4d08550dbe8115d6f97e624269de770f7f8d8444fc4894de4d76d5510")
+        let date = try #require(StructuralRuleEvaluator.evaluate(LosslessJSONValue(parsing: dateBytes), profileIdentity: heartRate))
+        let period = try #require(StructuralRuleEvaluator.evaluate(LosslessJSONValue(parsing: periodBytes), profileIdentity: stepCount))
+        let dateID = try rule(["effective"], predicate: .element, profile: heartRate, choiceType: "dateTime")
+        let periodID = try rule(["effective"], predicate: .element, profile: stepCount, choiceType: "Period")
+        #expect(date.invariantFindings.first { $0.rule.id == dateID }?.passed == true)
+        #expect(period.invariantFindings.first { $0.rule.id == periodID }?.passed == true)
+        let dateZone = try rule(
+            ["effective", "extension"],
+            predicate: .extensionXOR,
+            profile: heartRate,
+            sliceURL: "http://hl7.org/fhir/StructureDefinition/timezone",
+            choiceType: "dateTime"
+        )
+        #expect(date.invariantFindings.filter { $0.rule.id == dateZone }.map(\.occurrenceIndices) == [[0, 0]])
+        #expect(date.invariantFindings.first { $0.rule.id == dateZone }?.passed == true)
+        for leaf in ["start", "end"] {
+            let zone = try rule(
+                ["effective", leaf, "extension"],
+                predicate: .extensionXOR,
+                profile: stepCount,
+                sliceURL: "http://hl7.org/fhir/StructureDefinition/timezone",
+                choiceType: "Period"
+            )
+            #expect(period.invariantFindings.filter { $0.rule.id == zone }.map(\.occurrenceIndices) == [[0, 0, 0]])
+            #expect(period.invariantFindings.first { $0.rule.id == zone }?.passed == true)
         }
     }
 }

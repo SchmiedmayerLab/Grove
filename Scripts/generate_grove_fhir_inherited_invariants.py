@@ -87,7 +87,7 @@ class Projection:
             self.core_cache[key] = core_definition(self.index, source, code)
         return self.core_cache[key]
 
-    def shape(self, source, code, original, elements):
+    def shape(self, source, code, original, elements, *, allow_period_extension=False):
         if code == "BackboneElement":
             prefix = original["id"]
             child_elements = elements
@@ -102,7 +102,8 @@ class Projection:
             if (child["id"] == child["path"] and child["id"].startswith(prefix + ".")
                     and child["id"].count(".") == prefix.count(".") + 1):
                 field = child["id"].rsplit(".", 1)[-1]
-                member = self.member(source, field, child, child, child_elements, target=False)
+                member = self.member(source, field, child, child, child_elements, target=False,
+                                     allow_period_extension=allow_period_extension)
                 if member is None:
                     return None
                 children.append(member)
@@ -110,7 +111,7 @@ class Projection:
             return None
         return self.intern(self.shapes, self.shape_ids, {"children": children})
 
-    def member(self, source, field, element, original, elements, *, target=False):
+    def member(self, source, field, element, original, elements, *, target=False, allow_period_extension=False):
         choice = field.endswith("[x]")
         logical = field[:-3] if choice else field
         base_max = original.get("max")
@@ -134,6 +135,14 @@ class Projection:
             and original.get("slicing", {}).get("rules") == "open"
             and original["slicing"].get("discriminator") == [{"type": "value", "path": "url"}]
         )
+        # This aggregate is reached through an independently proved effectivePeriod choice.
+        period_extension = (
+            allow_period_extension and original["id"] == "Period.extension" and core_types == ["Extension"]
+            and base_max == "*" and original.get("base", {}).get("path") == "Element.extension"
+            and original.get("slicing", {}).get("rules") == "open"
+            and original["slicing"].get("discriminator") == [{"type": "value", "path": "url"}]
+            and original["slicing"].get("ordered", False) is False
+        )
         names, arms = [], []
         if not core_types and not choice:
             names = [logical, "_" + logical]
@@ -144,7 +153,7 @@ class Projection:
             names.extend([name, "_" + name])
             kind = wire_kind(code)
             if (code not in selected or kind is None or original.get("contentReference")
-                    or (original.get("slicing") and not aggregate_extension_child)):
+                    or (original.get("slicing") and not (aggregate_extension_child or period_extension))):
                 continue
             scalar = code == "http://hl7.org/fhirpath/System.String"
             representation = "scalar" if scalar else "object" if kind == "object" else "primitive"
@@ -152,7 +161,8 @@ class Projection:
                 continue
             if target and scalar:
                 continue  # Backing Element.id is not a separately established Element occurrence.
-            child_shape = self.shape(source, code, original, elements) if target and representation == "object" else None
+            child_shape = (self.shape(source, code, original, elements, allow_period_extension=allow_period_extension and code == "Period")
+                           if target and representation == "object" else None)
             if target and representation == "object" and child_shape is None:
                 continue
             arms.append({"name": name, "wireKind": kind, "representation": representation, "shape": child_shape, "typeCode": code})
@@ -402,6 +412,182 @@ def append_identifier_slice_fields(projection, index, report, profiles, snapshot
     return applications
 
 
+EFFECTIVE_PATH = "Observation.effective[x]"
+
+
+def effective_choice_slices(index, source, elements):
+    """Only the exact closed singleton R4 effective[x] partition by datatype."""
+    root = elements.get(EFFECTIVE_PATH)
+    chain = core_chain(index, source, "Observation", ["effective[x]"])
+    if root is None or chain is None:
+        return None
+    original, original_elements = chain[0]
+    slicing = root.get("slicing", {})
+    if (root.get("path") != EFFECTIVE_PATH or root.get("max") != "1"
+            or any(root.get(k) for k in ("contentReference", "modifierExtension", "sliceName", "sliceIsConstraining"))
+            or any(k.startswith(("fixed", "pattern")) for k in root)
+            or set(slicing) - {"discriminator", "ordered", "rules", "description"}
+            or slicing.get("discriminator") != [{"type": "type", "path": "$this"}]
+            or slicing.get("rules") != "closed" or slicing.get("ordered", False) is not False
+            or root.get("base") != original.get("base") or original.get("max") != "1"):
+        return None
+    types = root.get("type", [])
+    if not types or any(t not in ({"code": "Period"}, {"code": "dateTime"}) for t in types):
+        return None
+    selected = {t["code"] for t in types}
+    if len(selected) != len(types) or not selected <= {t["code"] for t in original.get("type", [])}:
+        return None
+    prefix = EFFECTIVE_PATH + ":"
+    slices = {}
+    sibling_types = set()
+    for element in elements.values():
+        if not element["id"].startswith(prefix) or element["path"] != EFFECTIVE_PATH:
+            continue
+        name = element.get("sliceName")
+        if (not isinstance(name, str) or not name or any(c in name for c in "/:.")
+                or element["id"] != prefix + name or element.get("slicing") or element.get("contentReference")
+                or element.get("sliceIsConstraining") or element.get("modifierExtension")
+                or element.get("base") != root.get("base")
+                or element.get("max") not in {"0", "1"}
+                or any(k.startswith(("fixed", "pattern")) for k in element)):
+            return None
+        types = element.get("type", [])
+        if len(types) != 1 or any(t not in ({"code": "Period"}, {"code": "dateTime"}) for t in types):
+            return None
+        code = types[0]["code"]
+        if code in sibling_types or (code not in selected and element.get("min") != 0):
+            return None
+        sibling_types.add(code)
+        # A derived aggregate can narrow away an inherited optional sibling. That type
+        # cannot supply occurrence evidence under the narrowed effective wire shape.
+        if code in selected:
+            slices[element["id"]] = code
+    if set(slices.values()) != selected:
+        return None
+    return original, original_elements, slices
+
+
+def effective_descendant_path(projection, index, source, elements, slice_id, code, element_id, prohibited):
+    """Resolve a selected choice's explicit child path through the exact R4 datatype."""
+    relative = element_id[len(slice_id) + 1:]
+    url_slice = None
+    if ":" in relative:
+        # One terminal URL-sliced Extension aggregate, using the existing selector proof.
+        if relative.count(":") != 1 or "." in relative.split(":")[1]:
+            return None
+        aggregate_id = element_id.rsplit(":", 1)[0]
+        aggregate = elements.get(aggregate_id)
+        if aggregate is None:
+            return None
+        url_slice = extension_slice_selectors(index, source, aggregate, elements).get(element_id)
+        if url_slice is None:
+            return None
+        relative = relative.rsplit(":", 1)[0]
+    parts = relative.split(".")
+    if not parts or len(parts) > 2 or any("[" in part or part == "modifierExtension" for part in parts):
+        return None
+    chain = core_chain(index, source, code, parts)
+    if chain is None:
+        return None
+    descriptors = []
+    for i, (original, original_elements) in enumerate(chain):
+        path = slice_id + "." + ".".join(parts[:i + 1])
+        current = elements.get(path)
+        if (path in prohibited or current is None or current.get("path") != EFFECTIVE_PATH + "." + ".".join(parts[:i + 1])
+                or any(current.get(k) for k in ("contentReference", "sliceName", "sliceIsConstraining", "modifierExtension"))
+                or (current.get("slicing") and (i != len(parts) - 1 or parts[-1] != "extension"))):
+            return None
+        target = i == len(parts) - 1
+        member = projection.member(source, parts[i], current, original, original_elements, target=target,
+                                   allow_period_extension=True)
+        if member is None or not projection.members[member]["arms"]:
+            return None
+        descriptors.append(member)
+    return descriptors, url_slice
+
+
+def append_effective_choice_fields(projection, index, report, profiles, snapshots):
+    """Append the proved effectiveDateTime/Period branch, plus exact child Extension paths."""
+    rules = report["rules"]
+    applications = 0
+    for profile in profiles:
+        identity = tuple(profile["identity"])
+        row = snapshots[identity]
+        if row["type"] != "Observation":
+            continue
+        elements = rows(index.resources[(*identity, "StructureDefinition")])
+        proof = effective_choice_slices(index, identity[0], elements)
+        if proof is None:
+            continue
+        original, original_elements, slices = proof
+        root = elements[EFFECTIVE_PATH]
+        prohibited = set(row["prohibitedElements"])
+        if EFFECTIVE_PATH in prohibited:
+            continue
+        unmapped = set(profile["unmappedRuleIDs"])
+        by_element = defaultdict(list)
+        for identifier in row["snapshotRules"]:
+            rule = rules[identifier]
+            if identifier in unmapped and rule["kind"] == "constraint" and rule["value"].get("key") in EXPRESSIONS:
+                by_element[rule["element"]].append(identifier)
+        parent = projection.member(identity[0], "effective[x]", root, original, original_elements)
+        root_target = projection.member(identity[0], "effective[x]", root, original, original_elements, target=True,
+                                        allow_period_extension=True)
+        if parent is None or root_target is None:
+            continue
+        if ({arm["typeCode"] for arm in projection.members[parent]["arms"]} != set(slices.values())
+                or {arm["typeCode"] for arm in projection.members[root_target]["arms"]} != set(slices.values())):
+            continue
+        for element_id, identifiers in by_element.items():
+            if element_id in prohibited:
+                continue
+            if element_id == EFFECTIVE_PATH:
+                choice = {"type": None}
+                descriptors, url_slice = [root_target], None
+            else:
+                slice_id = element_id.split(".", 2)[:2]
+                slice_id = ".".join(slice_id)
+                code = slices.get(slice_id)
+                if code is None or slice_id in prohibited:
+                    continue
+                choice = {"type": code, "element": slice_id}
+                if element_id == slice_id:
+                    descriptors, url_slice = [root_target], None
+                else:
+                    descendant = effective_descendant_path(projection, index, identity[0], elements, slice_id, code, element_id, prohibited)
+                    if descendant is None:
+                        continue
+                    children, url_slice = descendant
+                    descriptors = [parent, *children]
+            checks = []
+            element = elements[element_id]
+            target = projection.members[descriptors[-1]]
+            for identifier in identifiers:
+                rule = rules[identifier]
+                value = rule["value"]
+                source, expression, predicate = EXPRESSIONS[value["key"]]
+                if (rule.get("path") != element["path"] or ("constraint", value) not in list(element_rules(element))
+                        or value.get("expression") != expression or value.get("severity") != "error"
+                        or value.get("source") not in {FHIR + source, FHIR + source + "|4.0.1"}):
+                    raise ValueError(f"inherited effective choice provenance disagreement: {identity} {element_id}")
+                if predicate == "extension" and [arm["typeCode"] for arm in target["arms"]] != ["Extension"]:
+                    continue
+                checks.append({"ruleID": identifier, "predicate": predicate})
+            if checks:
+                field = {"parents": descriptors[:-1], "target": descriptors[-1], "checks": checks, "effectiveChoice": choice}
+                if url_slice is not None:
+                    field["urlSlice"] = url_slice
+                profile["fieldIndexes"].append(projection.intern(projection.fields, projection.field_ids, field))
+                unmapped -= {check["ruleID"] for check in checks}
+                applications += len(checks)
+                if element_id == EFFECTIVE_PATH:
+                    projection.reasons["ambiguousTarget"] -= len(checks)
+                else:
+                    projection.reasons["sliceRootOrDepth"] -= len(checks)
+        profile["unmappedRuleIDs"] = sorted(unmapped)
+    return applications
+
+
 def generated_inherited_invariants(index, report, direct, nested):
     for key, (source, expression, _) in EXPRESSIONS.items():
         definition = core_definition(index, CORE, source)
@@ -487,11 +673,13 @@ def generated_inherited_invariants(index, report, direct, nested):
         })
     url_slice_applications = append_url_slice_fields(projection, index, report, profiles, snapshots)
     identifier_slice_applications = append_identifier_slice_fields(projection, index, report, profiles, snapshots)
+    effective_choice_applications = append_effective_choice_fields(projection, index, report, profiles, snapshots)
     return {"profiles": profiles, "members": projection.members, "shapes": projection.shapes,
             "fields": projection.fields, "excludedRuleCounts": dict(sorted(projection.reasons.items())),
             "urlSliceApplications": url_slice_applications,
             "identifierSliceApplications": identifier_slice_applications,
-            "scope": "Exact inherited ele-1 and ext-1 at proved unsliced paths and selected URL-discriminated Extension or type-pattern Identifier slices; other slices and references remain unresolved."}
+            "effectiveChoiceApplications": effective_choice_applications,
+            "scope": "Exact inherited ele-1 and ext-1 at proved unsliced paths, selected URL-discriminated Extension and type-pattern Identifier paths, and closed effective choice slices; other slices and references remain unresolved."}
 
 
 def inherited_swift(coverage, rules, quote, array):
@@ -515,6 +703,8 @@ def inherited_swift(coverage, rules, quote, array):
         selector = f', sliceURL: {quote(field["urlSlice"]["url"])}' if "urlSlice" in field else ""
         if "identifierSliceBindingField" in field:
             selector = f', identifierSliceBindingField: {field["identifierSliceBindingField"]}'
+        if field.get("effectiveChoice", {}).get("type") is not None:
+            selector += f', choiceType: {quote(field["effectiveChoice"]["type"])}'
         lines.append(f'        .init(parents: {field["parents"]}, target: {field["target"]}{selector}, checks: [')
         for check in field["checks"]:
             identifier = check["ruleID"]

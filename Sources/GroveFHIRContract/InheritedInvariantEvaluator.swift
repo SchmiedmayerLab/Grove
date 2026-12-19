@@ -66,12 +66,14 @@ enum InheritedInvariantEvaluator {
                     guard let object = value.object, object["resourceType"] == nil, object["modifierExtension"] == nil else {
                         return .unresolved
                     }
-                    result.append(.init(index: index, members: object, hasValue: false, representation: representation, shape: shape))
+                    result.append(.init(
+                        index: index, members: object, hasValue: false, representation: representation, shape: shape, typeCode: typeCode
+                    ))
                 } else {
                     guard member.wireKind.matches(value) else {
                         return .unresolved
                     }
-                    result.append(.init(index: index, members: [:], hasValue: true, representation: representation, shape: nil))
+                    result.append(.init(index: index, members: [:], hasValue: true, representation: representation, shape: nil, typeCode: typeCode))
                 }
             }
             return .known(result)
@@ -131,15 +133,22 @@ enum InheritedInvariantEvaluator {
         let target: Int
         let sliceURL: String?
         let identifierSliceBindingField: Int?
+        let choiceType: String?
         let checks: [Rule]
 
         init(
-            parents: [Int], target: Int, sliceURL: String? = nil, identifierSliceBindingField: Int? = nil, checks: [Rule]
+            parents: [Int],
+            target: Int,
+            sliceURL: String? = nil,
+            identifierSliceBindingField: Int? = nil,
+            choiceType: String? = nil,
+            checks: [Rule]
         ) {
             self.parents = parents
             self.target = target
             self.sliceURL = sliceURL
             self.identifierSliceBindingField = identifierSliceBindingField
+            self.choiceType = choiceType
             self.checks = checks
         }
     }
@@ -156,6 +165,7 @@ enum InheritedInvariantEvaluator {
         let hasValue: Bool
         let representation: Representation
         let shape: Int?
+        let typeCode: String?
     }
 
     enum ReadResult {
@@ -224,7 +234,7 @@ enum InheritedInvariantEvaluator {
     private static func locate(
         _ field: Field, root: [String: LosslessJSONValue], remaining: inout Int
     ) -> LocatedResult {
-        let rootOccurrence = Occurrence(index: 0, members: root, hasValue: false, representation: .object, shape: nil)
+        let rootOccurrence = Occurrence(index: 0, members: root, hasValue: false, representation: .object, shape: nil, typeCode: nil)
         var located = [Located(indices: [], occurrence: rootOccurrence)]
         for (position, index) in (field.parents + [field.target]).enumerated() {
             let member = GeneratedProfileValidation.inheritedInvariantMembers[index]
@@ -242,6 +252,11 @@ enum InheritedInvariantEvaluator {
                         return .unresolved
                     }
                     selected = matching
+                } else if position == 0, let choiceType = field.choiceType {
+                    guard occurrences.allSatisfy({ $0.typeCode != nil }) else {
+                        return .unresolved
+                    }
+                    selected = occurrences.filter { $0.typeCode == choiceType }
                 } else {
                     selected = occurrences
                 }
@@ -382,7 +397,7 @@ extension InheritedInvariantEvaluator.Arm {
             }
             children = object
         }
-        return .init(index: index, members: children, hasValue: value != nil, representation: .primitive, shape: nil)
+        return .init(index: index, members: children, hasValue: value != nil, representation: .primitive, shape: nil, typeCode: typeCode)
     }
 
     private func arraySide(_ value: LosslessJSONValue?) -> ArraySide {
