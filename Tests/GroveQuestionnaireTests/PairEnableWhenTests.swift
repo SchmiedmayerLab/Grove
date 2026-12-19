@@ -496,6 +496,7 @@ struct PairEnableWhenTests {
         }
         let onset = Task(id: "source", title: "Source", kind: .dateTime(.init(style: .dateAndTime)), isOptional: true)
         let afterSecond = compare(.greaterThan, .date(DateComponents(year: 2026, month: 12, day: 2)))
+        let fromSecond = compare(.greaterThanOrEqual, .date(DateComponents(year: 2026, month: 12, day: 2)))
         let age = NumberQuestion.integer("source", "Source")
         return [
             .init(name: "integer >= 18, met", source: number(.integer), answer: .number(20), condition: age >= 18, isShown: true),
@@ -508,7 +509,9 @@ struct PairEnableWhenTests {
             .init(name: "integer !=, not answered", source: number(.integer), answer: nil, condition: compare(.notEqual, .integer(3)), isShown: true),
             .init(name: "several != one of them", source: choice(several: true), answer: selected("a", "b"), condition: compare(.notEqual, .SCMCOption(id: "\(colors)|a")), isShown: false),
             .init(name: "date and time > an earlier day", source: onset, answer: time(day: 3, hour: 0, minute: 30), condition: afterSecond, isShown: true),
-            .init(name: "date and time > a later day", source: onset, answer: time(day: 1, hour: 23, minute: 30), condition: afterSecond, isShown: false)
+            .init(name: "date and time > a later day", source: onset, answer: time(day: 1, hour: 23, minute: 30), condition: afterSecond, isShown: false),
+            .init(name: "date and time > its own day", source: onset, answer: time(day: 2, hour: 9, minute: 0), condition: afterSecond, isShown: false),
+            .init(name: "date and time >= its own day", source: onset, answer: time(day: 2, hour: 9, minute: 0), condition: fromSecond, isShown: true)
         ]
     }()
 

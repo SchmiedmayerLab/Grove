@@ -149,6 +149,7 @@ struct GuideEnableWhen99Tests {
         let pair = try #require(pairs.first)
         let baseQuestionnaire = try #require(pair["questionnaire"] as? JSONObject)
         let baseResponse = try #require(pair["response"] as? JSONObject)
+        let types = ["answerQuantity": "quantity", "answerTime": "time", "answerDateTime": "dateTime"]
         for entry in comparisons {
             let id = try #require(entry["id"] as? String)
             guard !Self.openCases.contains(id) else {
@@ -168,10 +169,8 @@ struct GuideEnableWhen99Tests {
                 } else {
                     source["answerOption"] = operands.answers
                 }
-            } else if condition["answerQuantity"] != nil {
-                source["type"] = "quantity"
-            } else if condition["answerTime"] != nil {
-                source["type"] = "time"
+            } else if let type = condition.keys.compactMap({ types[$0] }).first {
+                source["type"] = type
             }
             var questionnaire = baseQuestionnaire
             questionnaire["item"] = [

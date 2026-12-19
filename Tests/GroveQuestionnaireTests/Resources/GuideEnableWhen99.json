@@ -1,5 +1,5 @@
 {
-  "revision": "66b3ae95ab9d720e6260dfd5a41580ca42346c15",
+  "revision": "843dc79ddb74bf68cede72c42938f05db7d01293",
   "pairs": [
     {
       "id": "test_repeating_groups_evaluate_enablement_per_occurrence/1",
@@ -1833,7 +1833,29 @@
       "expected": true
     },
     {
-      "id": "date-time-with-time-on-the-same-day-is-indeterminate",
+      "id": "date-time-with-time-equal-to-its-day",
+      "sourceAnswer": {
+        "valueDateTime": "2026-12-02T09:00:00Z"
+      },
+      "operator": "=",
+      "conditionAnswer": {
+        "answerDateTime": "2026-12-02"
+      },
+      "expected": true
+    },
+    {
+      "id": "date-time-with-time-not-unequal-to-its-day",
+      "sourceAnswer": {
+        "valueDateTime": "2026-12-02T09:00:00Z"
+      },
+      "operator": "!=",
+      "conditionAnswer": {
+        "answerDateTime": "2026-12-02"
+      },
+      "expected": false
+    },
+    {
+      "id": "date-time-with-time-on-or-after-its-day",
       "sourceAnswer": {
         "valueDateTime": "2026-12-02T09:00:00Z"
       },
@@ -1841,7 +1863,18 @@
       "conditionAnswer": {
         "answerDateTime": "2026-12-02"
       },
-      "expected": null
+      "expected": true
+    },
+    {
+      "id": "date-time-with-time-not-after-its-day",
+      "sourceAnswer": {
+        "valueDateTime": "2026-12-02T09:00:00Z"
+      },
+      "operator": ">",
+      "conditionAnswer": {
+        "answerDateTime": "2026-12-02"
+      },
+      "expected": false
     },
     {
       "id": "date-time-with-time-not-equal-to-another-day",
