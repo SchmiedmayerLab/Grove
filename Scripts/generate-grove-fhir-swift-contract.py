@@ -1909,6 +1909,14 @@ def main() -> int:
         default=Path("Sources/GroveFHIRContract/GeneratedProfileValidation.swift"),
     )
     parser.add_argument("--profile-coverage-output", type=Path)
+    parser.add_argument("--profile-prior-coverage", type=Path)
+    parser.add_argument("--profile-plan-compiler", type=Path)
+    parser.add_argument("--profile-opaque-output", type=Path,
+                        default=Path("Sources/GroveFHIRContract/GeneratedOpaqueIdentifierPlans.swift"))
+    parser.add_argument("--profile-static-output", type=Path,
+                        default=Path("Sources/GroveFHIRContract/GeneratedStaticMobileObservationInvariants.swift"))
+    parser.add_argument("--profile-bundle-catalog", type=Path,
+                        default=Path("Sources/GroveFHIRContract/BundleRuleAttributionCatalog.swift"))
     parser.add_argument(
         "--output",
         type=Path,
@@ -1922,7 +1930,8 @@ def main() -> int:
     parser.add_argument("--check", action="store_true")
     arguments = parser.parse_args()
     profile_mode = (arguments.profile_guide_evidence or arguments.profile_source_evidence
-                    or arguments.profile_validator_assets or arguments.profile_coverage_output)
+                    or arguments.profile_validator_assets or arguments.profile_coverage_output
+                    or arguments.profile_prior_coverage or arguments.profile_plan_compiler)
     if arguments.catalog_directory and profile_mode:
         parser.error("catalog and candidate profile generation use separate guide revisions; run each mode separately")
     outputs = {}
@@ -1934,7 +1943,11 @@ def main() -> int:
     if profile_mode:
         if not arguments.profile_validator_assets or bool(arguments.profile_guide_evidence) == bool(arguments.profile_source_evidence):
             parser.error("profile generation requires the validator assets and exactly one legacy or public source evidence input")
+        if not arguments.check and not (arguments.profile_prior_coverage and arguments.profile_plan_compiler):
+            parser.error("profile generation requires the reviewed prior coverage and the pinned plan compiler")
         import generate_grove_fhir_profile_validation as profiles
+        from generate_grove_fhir_full_guide import rebind_bundle_catalog, verify_append_only
+        from generate_opaque_identifier_plans import render as render_opaque
         if arguments.profile_source_evidence:
             profile_swift, coverage, timezone_swift, provenance_swift = profiles.generate_source(
                 arguments.profile_source_evidence, arguments.profile_validator_assets
@@ -1943,7 +1956,27 @@ def main() -> int:
             outputs[arguments.profile_provenance_output] = provenance_swift
         else:
             profile_swift, coverage = profiles.generate(arguments.profile_guide_evidence, arguments.profile_validator_assets)
+        raw = coverage.encode()
+        if arguments.profile_prior_coverage:
+            verify_append_only(arguments.profile_prior_coverage.read_bytes(), raw)
         outputs[arguments.profile_validation_output] = profile_swift
+        coverage_sha = profiles.digest(raw)
+        outputs[arguments.profile_opaque_output] = render_opaque(raw, expected_coverage=coverage_sha)
+        outputs[arguments.profile_bundle_catalog] = rebind_bundle_catalog(
+            arguments.profile_bundle_catalog.read_text(encoding="utf-8"), coverage_sha
+        )
+        import runpy
+        static = runpy.run_path(str(Path(__file__).with_name("generate-grove-fhir-static-invariants.py")))
+        if arguments.profile_plan_compiler:
+            packages = arguments.profile_validator_assets / "packages"
+            static_swift = static["render_all"](
+                raw, packages / "hl7.fhir.r4.core-4.0.1.tgz",
+                packages / f"org.grovealliance.fhir.mobile-{profiles.VERSION}.tgz", arguments.profile_plan_compiler
+            )
+            static["verify_static_pins"](static_swift, coverage_sha)
+            outputs[arguments.profile_static_output] = static_swift
+        else:
+            static["verify_static_pins"](arguments.profile_static_output.read_text(encoding="utf-8"), coverage_sha)
         if arguments.profile_coverage_output:
             outputs[arguments.profile_coverage_output] = coverage
     if not outputs:

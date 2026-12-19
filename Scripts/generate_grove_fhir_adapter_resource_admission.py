@@ -75,9 +75,9 @@ def residual_registration(coverage, kind, row):
     return "        " + canonical_json(identity) + ": [" + ", ".join(registrations) + "],"
 
 
-def adapter_resource_swift(index, roots, coverage, claims, protocol, opaque, presence):
+def adapter_resource_swift(index, roots, coverage, claims, protocol, opaque, presence, *, coverage_sha=COVERAGE):
     if (coverage["guideRevision"] != REVISION or coverage["nativeAdmissionQualified"] is not False
-            or digest((canonical_json(coverage) + "\n").encode()) != COVERAGE):
+            or digest((canonical_json(coverage) + "\n").encode()) != coverage_sha):
         raise ValueError("adapter-only coverage pin differs")
     rows = []
     supplemental = []
@@ -86,7 +86,7 @@ def adapter_resource_swift(index, roots, coverage, claims, protocol, opaque, pre
         rows.append(row)
         supplemental.append(residual_registration(coverage, kind, row))
     return "\n".join(["", "extension GeneratedProfileValidation {",
-                      f'    static let adapterResourceCoverage = "{COVERAGE}"',
+                      f'    static let adapterResourceCoverage = "{coverage_sha}"',
                       "    static let adapterResourceApplications: [ProfileAdmissionEvaluator.Application] = [",
                       *application_rows(rows), "    ]",
                       "    static let adapterInvariants: [[String]: [AdapterInvariant]] = [",

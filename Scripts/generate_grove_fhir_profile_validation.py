@@ -884,16 +884,26 @@ def producer_catalogs(evidence, provenance):
     archive = evidence / machine["archive"]
     archive_bytes = verified(archive, machine["archiveSha256"])
     with tarfile.open(fileobj=io.BytesIO(archive_bytes)) as tar:
-        files = {name: tar.extractfile(name).read() for name in (
+        names = (
             "catalog/measurement-catalog.json", "catalog/profile-claims.json",
-            "catalog/healthkit-adapter.json", "catalog/providers-adapter.json", MDC_CATALOG,
-        )}
-    return catalogs_from_files(files), device_version_catalog(files[MDC_CATALOG])
+            "catalog/healthkit-adapter.json", "catalog/providers-adapter.json",
+            "catalog/exchange-protocol.json", MDC_CATALOG,
+        )
+        members = tar.getmembers()
+        files = {}
+        for name in names:
+            matches = [member for member in members if member.name == name and member.isfile()]
+            if len(matches) != 1 or sum(member.name == name for member in members) != 1:
+                raise ValueError(f"missing or ambiguous verified catalog: {name}")
+            files[name] = tar.extractfile(matches[0]).read()
+    return files
 
 
-def catalogs_from_files(files):
+def catalogs_from_files(files, profile_claims=None):
+    if profile_claims is None:
+        profile_claims = json.loads(files["catalog/profile-claims.json"])
     return (json.loads(files["catalog/measurement-catalog.json"]),
-            json.loads(files["catalog/profile-claims.json"])["observationAdapterClaim"],
+            profile_claims["observationAdapterClaim"],
             json.loads(files["catalog/healthkit-adapter.json"]),
             json.loads(files["catalog/providers-adapter.json"]))
 
@@ -1715,8 +1725,12 @@ def swift(facts, coverage_sha256, scalars, displays, panel, devices, rule_covera
     return "\n".join(lines)
 
 
-def generate_from_packages(packages, archives, roots, closure, assets, catalogs, device_versions, source_sha=None):
-    index = load_resources(packages, archives, closure, assets)
+def generate_from_index(index, archives, roots, closure, assets, catalog_files, source_sha=None):
+    packages = index.packages
+    profile_claims = json.loads(catalog_files["catalog/profile-claims.json"])
+    catalogs = catalogs_from_files(catalog_files, profile_claims)
+    device_versions = device_version_catalog(catalog_files[MDC_CATALOG])
+    exchange_protocol = json.loads(catalog_files["catalog/exchange-protocol.json"])
     facts = heart_rate_facts(index, roots, catalogs)
     scalars = scalar_profiles(index, roots, catalogs, facts)
     panel = blood_pressure_facts(index, roots, catalogs, facts)
@@ -1740,18 +1754,19 @@ def generate_from_packages(packages, archives, roots, closure, assets, catalogs,
     devices = device_facts(index, roots, device_versions)
     generated = swift(facts, digest(coverage_json.encode()), scalars, displays, panel, devices, rule_coverage,
                  structural_coverage, coverage["rules"], nested_coverage, inherited_coverage, source_sha)
-    from generate_grove_fhir_heart_rate_admission import admission_swift, projections
-    opaque_projection, presence_projection = projections(
-        coverage, archives["hl7.fhir.r4.core#4.0.1"], archives["org.grovealliance.fhir.mobile#" + VERSION]
-    )
-    admission = admission_swift(coverage, digest(coverage_json.encode()), opaque_projection, presence_projection)
+    from generate_grove_fhir_full_guide import admission_tables
+    admission = admission_tables(index, roots, coverage, coverage_json.encode(), archives, profile_claims, exchange_protocol)
     return generated + binding_swift(required_bindings, coverage["rules"]) + admission, coverage_json
+
+
+def generate_from_packages(packages, archives, roots, closure, assets, catalog_files, source_sha=None):
+    index = load_resources(packages, archives, closure, assets)
+    return generate_from_index(index, archives, roots, closure, assets, catalog_files, source_sha)
 
 
 def generate(evidence, assets):
     packages, archives, roots, closure, provenance = load_packages(evidence, assets)
-    catalogs, device_versions = producer_catalogs(evidence, provenance)
-    return generate_from_packages(packages, archives, roots, closure, assets, catalogs, device_versions)
+    return generate_from_packages(packages, archives, roots, closure, assets, producer_catalogs(evidence, provenance))
 
 
 def verify_public_source(evidence, assets):
@@ -1768,9 +1783,9 @@ def generate_source(evidence, assets):
     import generate_grove_fhir_provenance_validation as provenance
 
     source, packages, archives, roots, closure, timezone_swift = verify_public_source(evidence, assets)
-    profile_swift, coverage = generate_from_packages(
-        packages, archives, roots, closure, assets, catalogs_from_files(source.machine),
-        device_version_catalog(source.machine[MDC_CATALOG]), SOURCE_EVIDENCE_SHA
+    index = load_resources(packages, archives, closure, assets, additional_terminology=provenance.TERMINOLOGY)
+    profile_swift, coverage = generate_from_index(
+        index, archives, roots, closure, assets, source.machine, SOURCE_EVIDENCE_SHA
     )
-    provenance_swift = provenance.generate_from_packages(packages, archives, roots, closure, assets)
+    provenance_swift = provenance.swift(*provenance.facts(index, roots))
     return profile_swift, coverage, timezone_swift, provenance_swift
