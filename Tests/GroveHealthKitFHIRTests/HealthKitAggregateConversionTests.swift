@@ -193,9 +193,9 @@ struct HealthKitFHIRAggregateConversionTests {
     @Test("Every registered type a bare sample cannot convert is refused for what its catalog row states")
     func unconvertibleRowsFailClosedWithTheirCatalogReason() throws {
         let notYetConvertible: Set<HealthKitSourceType> = [
-            .food, .audiogram, .biologicalSex, .bloodType, .dateOfBirth, .fitzpatrickSkinType, .wheelchairUse,
-            .visionPrescription, .medicationDoseEvent, .userAnnotatedMedicationConcept
+            .food, .audiogram, .biologicalSex, .bloodType, .dateOfBirth, .fitzpatrickSkinType, .wheelchairUse
         ]
+        let structured: Set<HealthKitSourceType> = [.visionPrescription, .medicationDoseEvent, .userAnnotatedMedicationConcept]
         let recordingDocuments: Set<HealthKitSourceType> = [
             .heartbeatSeries, .workoutRoute, .cda, .allergyRecord, .clinicalNoteRecord, .conditionRecord, .coverageRecord,
             .immunizationRecord, .labResultRecord, .medicationRecord, .procedureRecord, .vitalSignRecord
@@ -221,6 +221,13 @@ struct HealthKitFHIRAggregateConversionTests {
                 nil
             }
             guard let expected else {
+                if structured.contains(type) {
+                    #expect(!HealthKitContentPlan[type].outputs.isEmpty, "\(type) mints no structured output")
+                    #expect(throws: HealthKitConversionError.invalidValue(type, .shapeInvalid), "\(type)") {
+                        try assembly.convert(standIn, plan: HealthKitContentPlan[type], request: request)
+                    }
+                    continue
+                }
                 let converts = if case .observation = HealthKitContentPlan[type].route { true } else { false }
                 #expect(converts && !HealthKitContentPlan[type].outputs.isEmpty, "\(type) converts no sample of its own")
                 continue

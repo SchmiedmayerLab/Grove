@@ -248,6 +248,10 @@ enum ContentCorpusRecord: Codable, Sendable {
     case clinicalRecord(type: String, fhirVersion: String, resource: String?)
     /// A bare instance of `sampleClass` with no payload, passed to the plain sample entry point.
     case bare(type: String, sampleClass: String)
+    /// A glasses (`glasses`) or contacts (`contacts`) prescription with the fixture lens specifications.
+    case visionPrescription(product: String)
+    /// A logged dose with raw `HKMedicationDoseEvent.LogStatus` and `ScheduleType`.
+    case medicationDoseEvent(logStatus: Int, scheduleType: Int)
 }
 
 

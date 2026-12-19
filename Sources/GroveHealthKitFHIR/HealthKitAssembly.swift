@@ -70,6 +70,15 @@ struct HealthKitAssembly: Sendable {
         }
     }
 
+    /// What the envelope keys a record by: the native id, the UUID the exporter reports, the source type, and the
+    /// sample when the record has one.
+    struct GraphOrigin: Sendable {
+        let nativeRecordID: String
+        let uuid: UUID
+        let type: HealthKitSourceType
+        let sample: HKSample?
+    }
+
     /// The HealthKit adapter: its closed token, which every HealthKit identity preimage carries, and the profiles and
     /// application identifier its envelopes state.
     static let adapter = ExchangeAdapterContract(
@@ -119,6 +128,12 @@ struct HealthKitAssembly: Sendable {
         case .recording:
             // The inventory admits the type only as a document of the caller's series, which a bare sample lacks.
             throw HealthKitConversionError.platformExclusiveSourceType(plan.sourceType)
+        case .medicationStatement:
+            throw HealthKitConversionError.invalidValue(plan.sourceType, .shapeInvalid)
+        case .medicationAdministration:
+            return try convertMedicationDoseEvent(sample, plan: plan, request: request)
+        case .visionPrescription:
+            return try convertVisionPrescription(sample, plan: plan, request: request)
         case .refused(let error):
             throw error
         }
@@ -144,15 +159,36 @@ struct HealthKitAssembly: Sendable {
             disclosure: disclosure,
             revisionOverride: request.sourceRevisionOverride
         )
+        let origin = GraphOrigin(
+            nativeRecordID: sample.uuid.uuidString.lowercased(),
+            uuid: sample.uuid,
+            type: type,
+            sample: sample
+        )
+        return try graph(
+            origin: origin,
+            metadata: metadata,
+            facts: facts,
+            outputs: outputs,
+            additionalWarnings: additionalWarnings,
+            request: request
+        )
+    }
+
+    /// One source record's graph from already-resolved origin facts, whether or not the record is a sample.
+    func graph(
+        origin: GraphOrigin,
+        metadata: HealthKitSampleMetadata,
+        facts: SourceFacts,
+        outputs: [ExchangeOutputDraft],
+        additionalWarnings: [ProducerDiagnostic] = [],
+        request: Request
+    ) throws -> Conversion {
         var outputs = outputs
         outputs[0].clearIdentifiers = facts.nativeIdentifiers
-        // One record states one entry method: its metadata decides it for every output it yields.
         for index in outputs.indices {
             outputs[index].wasUserEntered = facts.wasUserEntered
         }
-        // Every Observation output and the record's sole document state the writer-record identity and its version: a
-        // workout's segments and an ECG's average heart rate restate the primary's (healthkit mapping.md, logical identity
-        // and revisions). The readable sync identifier travels on the primary alone.
         for index in outputs.indices {
             if case .document = outputs[index].resource, index > 0 {
                 continue
@@ -160,13 +196,13 @@ struct HealthKitAssembly: Sendable {
             outputs[index].writerRecord = facts.writerRecord
         }
         let unmapped = metadata.unmappedValues(in: outputs, device: facts.recordingDevice, omittedDeviceKeys: disclosure.omittedDeviceKeys)
-        let sourceMetadata = HealthKitSourceMetadata(sample: sample, values: unmapped, policy: options.metadata)
+        let sourceMetadata = HealthKitSourceMetadata(sample: origin.sample, values: unmapped, policy: options.metadata)
         if let container = sourceMetadata.container {
             outputs[0].trailingExtensions.append(container)
         }
         let draft = ExchangeRecordDraft(
             instant: request.instant,
-            sourceRecord: try scope.sourceRecord(sourceType: type.rawValue, nativeRecordID: sample.uuid.uuidString.lowercased()),
+            sourceRecord: try scope.sourceRecord(sourceType: origin.type.rawValue, nativeRecordID: origin.nativeRecordID),
             outputs: outputs,
             recordingDevice: facts.recordingDevice,
             writer: facts.writer,
@@ -178,7 +214,7 @@ struct HealthKitAssembly: Sendable {
             .assemble(draft, onValidation: options.measuresThroughput ? { validation += .seconds($0) } : nil)
         let withheld = withheldKeys(of: metadata, in: outputs, facts: facts, sourceMetadata: sourceMetadata)
         return Conversion(
-            source: HealthKitFHIRExporter.Export.Source(uuid: sample.uuid, typeIdentifier: type.rawValue),
+            source: HealthKitFHIRExporter.Export.Source(uuid: origin.uuid, typeIdentifier: origin.type.rawValue),
             identifiers: assembled.identifiers,
             record: assembled.record,
             warnings: metadataWarnings(for: metadata, outputs: outputs, withheld: withheld) + additionalWarnings,
@@ -225,17 +261,30 @@ struct HealthKitAssembly: Sendable {
         }
         var fields: [String] = []
         for output in outputs {
-            guard case .observation(let observation) = output.resource else {
-                continue
-            }
-            let elements = switch observation.effective {
-            case .dateTime: ["Observation.effectiveDateTime"]
-            case .period: ["Observation.effectivePeriod.start", "Observation.effectivePeriod.end"]
-            case .instant, .timing, nil: [String]()
-            }
-            fields += elements.filter { !fields.contains($0) }
+            fields += sourceOffsetFields(of: output).filter { !fields.contains($0) }
         }
         return omissions + fields.map(ExchangeGraphRule.mobileOmissionSourceOffset.diagnostic(at:))
+    }
+
+    /// The date-time elements `output` serialized in UTC because the record named no time zone.
+    private func sourceOffsetFields(of output: ExchangeOutputDraft) -> [String] {
+        switch output.resource {
+        case .observation(let observation):
+            switch observation.effective {
+            case .dateTime: ["Observation.effectiveDateTime"]
+            case .period: ["Observation.effectivePeriod.start", "Observation.effectivePeriod.end"]
+            case .instant, .timing, nil: []
+            }
+        case .medicationAdministration(let administration):
+            switch administration.effective {
+            case .dateTime: ["MedicationAdministration.effectiveDateTime"]
+            case .period: ["MedicationAdministration.effectivePeriod.start", "MedicationAdministration.effectivePeriod.end"]
+            }
+        case .visionPrescription:
+            ["VisionPrescription.created", "VisionPrescription.dateWritten"]
+        case .document, .medicationStatement:
+            []
+        }
     }
 }
 

@@ -64,6 +64,18 @@ extension HealthKitAssembly {
             self.withholdsSyncIdentifier = disclosure.syncIdentifier && writerRecord != nil && syncIdentifier == nil
             self.wasUserEntered = metadata.wasUserEntered
         }
+
+        /// The facts of a record that is no sample: no device, writer or revision, and the native id disclosed only
+        /// when the options authorize it.
+        init(nativeRecordID: String, disclosure: Disclosure) {
+            recordingDevice = nil
+            writer = nil
+            sourceRevision = nil
+            nativeIdentifiers = [disclosure.nativeIdentifier.identifier(for: nativeRecordID)].compactMap(\.self)
+            writerRecord = nil
+            withholdsSyncIdentifier = false
+            wasUserEntered = false
+        }
     }
 }
 

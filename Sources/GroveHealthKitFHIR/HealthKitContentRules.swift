@@ -33,6 +33,12 @@ enum HealthKitContentRules {
         case clinicalDocument(title: String)
         /// A provider-issued FHIR resource, carried byte for byte and typed by its clinical record type code.
         case clinicalRecord(typeCode: String)
+        /// A non-archived tracked medication, built from the caller's user-annotated medication; a sample is refused.
+        case medicationStatement
+        /// A logged dose, built from the sample as a MedicationAdministration.
+        case medicationAdministration
+        /// A glasses or contacts prescription, built from the sample as a VisionPrescription.
+        case visionPrescription
     }
 
     /// How an Observation's value is read from its sample.
@@ -270,7 +276,10 @@ extension HealthKitContentRules {
         RuleGroup(.clinicalRecord(typeCode: "lab-result-record"), [.labResultRecord]),
         RuleGroup(.clinicalRecord(typeCode: "medication-record"), [.medicationRecord]),
         RuleGroup(.clinicalRecord(typeCode: "procedure-record"), [.procedureRecord]),
-        RuleGroup(.clinicalRecord(typeCode: "vital-sign-record"), [.vitalSignRecord])
+        RuleGroup(.clinicalRecord(typeCode: "vital-sign-record"), [.vitalSignRecord]),
+        RuleGroup(.medicationStatement, [.userAnnotatedMedicationConcept]),
+        RuleGroup(.medicationAdministration, [.medicationDoseEvent]),
+        RuleGroup(.visionPrescription, [.visionPrescription])
     ]
 }
 

@@ -49,6 +49,10 @@ extension HealthKitFHIRExporter {
         /// files; a record whose files cannot be read must not be exported without them.
         case clinicalRecord(HKClinicalRecord, attachments: [ClinicalAttachment])
         #endif
+        /// A user-annotated medication, which is not an `HKSample`. An archived medication is refused: archival is
+        /// not completed or stopped use. Box the HealthKit object as ``AnnotatedMedication`` on OS 26; the HealthKit
+        /// class itself is unavailable at this package's deployment floor.
+        case userAnnotatedMedication(AnnotatedMedication)
 
         /// A sample of ``unsavedSample(_:source:)``: one of the kinds of sample the exporter states an unsaved one's
         /// origin for.
@@ -74,6 +78,28 @@ extension HealthKitFHIRExporter {
             }
         }
 
+        /// A user-annotated medication boxed so ``Record`` stays available at the deployment floor.
+        ///
+        /// `HKUserAnnotatedMedication` is an OS 26 class. The box stores it as an `NSObject` the floor can name.
+        public struct AnnotatedMedication: @unchecked Sendable {
+            private let object: NSObject
+
+            /// The HealthKit object this box holds.
+            @available(iOS 26, macOS 26, watchOS 26, *)
+            var medication: HKUserAnnotatedMedication {
+                guard let medication = object as? HKUserAnnotatedMedication else {
+                    preconditionFailure("A boxed user-annotated medication holds HKUserAnnotatedMedication.")
+                }
+                return medication
+            }
+
+            /// Boxes `medication` for ``Record/userAnnotatedMedication(_:)`` via ``AnnotatedMedication``.
+            @available(iOS 26, macOS 26, watchOS 26, *)
+            public init(_ medication: HKUserAnnotatedMedication) {
+                object = medication
+            }
+        }
+
         /// One beat instant in a heartbeat series, as `HKHeartbeatSeriesQuery` enumerates it.
         public struct Heartbeat: Hashable, Sendable {
             public let timeSinceSeriesStart: TimeInterval
@@ -85,7 +111,8 @@ extension HealthKitFHIRExporter {
             }
         }
 
-        var sample: HKSample {
+        /// The sample this record converts from, or `nil` for a user-annotated medication, which is not a sample.
+        var sample: HKSample? {
             switch self {
             case .sample(let sample): sample
             case .unsavedSample(let unsavedSample, source: _): unsavedSample.sample
@@ -95,7 +122,26 @@ extension HealthKitFHIRExporter {
             #if !os(watchOS)
             case .clinicalRecord(let record, _): record
             #endif
+            case .userAnnotatedMedication: nil
             }
+        }
+
+        /// The source the exporter reports for this record.
+        var exportSource: Export.Source {
+            if let sample {
+                return Export.Source(uuid: sample.uuid, typeIdentifier: sample.sampleType.identifier)
+            }
+            if #available(iOS 26, macOS 26, watchOS 26, *), case .userAnnotatedMedication(let boxed) = self {
+                let identity = try? HealthKitConceptIdentity(boxed.medication.medication.identifier)
+                return Export.Source(
+                    uuid: identity?.uuid ?? UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)),
+                    typeIdentifier: HealthKitSourceType.userAnnotatedMedicationConcept.rawValue
+                )
+            }
+            return Export.Source(
+                uuid: UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)),
+                typeIdentifier: ""
+            )
         }
 
         /// The source revision HealthKit would stamp if an unsaved sample's `source` saved it now, which the record states
