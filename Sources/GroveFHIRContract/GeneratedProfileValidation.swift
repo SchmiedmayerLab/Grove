@@ -16,7 +16,7 @@ package enum GeneratedProfileValidation {
     package static let fhirVersion = "4.0.1"
     package static let buildProvenanceSHA256 = "45eb7767ff735e02892bf786d7e529a6a1669ce8cd7e3ad0b416fd139eb2a29d"
     package static let validatorManifestSHA256 = "79ef47010577b80262c03b0e8d96ae3d62d1eb88967ef441598dc56d33539495"
-    package static let coverageSHA256 = "2a53adcd71ca8f4a7cc158249172ffe884be60facabe67167b8a654ae0fd3175"
+    package static let coverageSHA256 = "f90d0ba85d737ea57ffe2337018e05c394e0878f35617105d3716f4de999ea10"
     package static let nativeAdmissionQualified = false
 
     package struct Cardinality: Hashable, Sendable {
@@ -8233,6 +8233,10 @@ extension GeneratedProfileValidation {
               table: 30, ruleID: 18986,
               identifierSlice: .init(name: "localIdentifier", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-device-identifier-type", code: "device-local-identifier"),
               canonicalRule: "{\"element\":\"Device.identifier:localIdentifier.use\",\"executionStatus\":\"unresolved\",\"kind\":\"binding\",\"path\":\"Device.identifier.use\",\"value\":{\"description\":\"Identifies the purpose for this identifier, if known .\",\"extension\":[{\"url\":\"http://hl7.org/fhir/StructureDefinition/elementdefinition-bindingName\",\"valueString\":\"IdentifierUse\"}],\"strength\":\"required\",\"valueSet\":\"http://hl7.org/fhir/ValueSet/identifier-use|4.0.1\"}}"),
+        .init(name: "dataAbsentReason", kind: .concept, repeating: false,
+              table: 17, ruleID: 1326,
+              componentDataAbsentReason: true,
+              canonicalRule: "{\"element\":\"Observation.component.dataAbsentReason\",\"executionStatus\":\"unresolved\",\"kind\":\"binding\",\"path\":\"Observation.component.dataAbsentReason\",\"value\":{\"strength\":\"required\",\"valueSet\":\"http://hl7.org/fhir/ValueSet/data-absent-reason\"}}"),
     ]
 
     static let requiredBindingProfileShapes: [RequiredBindingEvaluator.Profile] = [
@@ -8258,11 +8262,11 @@ extension GeneratedProfileValidation {
         .init(resourceType: "Questionnaire", fields: [20], unmapped: [19494, 19927, 19964, 19977]),
         .init(resourceType: "DocumentReference", fields: [21, 7, 36, 37, 38], unmapped: [302, 400]),
         .init(resourceType: "DocumentReference", fields: [21, 7, 36, 37, 38, 39], unmapped: [302, 400, 619]),
-        .init(resourceType: "Observation", fields: [10, 22, 23, 40, 41, 42], unmapped: [754, 1326]),
-        .init(resourceType: "Observation", fields: [10, 23, 40, 41, 42], unmapped: [754, 1326, 1368]),
-        .init(resourceType: "Observation", fields: [10, 24, 23, 40, 41, 42], unmapped: [754, 1326]),
-        .init(resourceType: "Observation", fields: [10, 23, 40, 41, 42], unmapped: [754, 1326]),
-        .init(resourceType: "Observation", fields: [10, 24, 23, 40, 41, 42], unmapped: [754, 1326, 2029]),
+        .init(resourceType: "Observation", fields: [10, 22, 23, 40, 41, 42, 62], unmapped: [754]),
+        .init(resourceType: "Observation", fields: [10, 23, 40, 41, 42, 62], unmapped: [754, 1368]),
+        .init(resourceType: "Observation", fields: [10, 24, 23, 40, 41, 42, 62], unmapped: [754]),
+        .init(resourceType: "Observation", fields: [10, 23, 40, 41, 42, 62], unmapped: [754]),
+        .init(resourceType: "Observation", fields: [10, 24, 23, 40, 41, 42, 62], unmapped: [754, 2029]),
         .init(resourceType: "Specimen", fields: [15, 43, 44], unmapped: []),
         .init(resourceType: "Observation", fields: [10, 25, 23, 40, 41, 42, 45], unmapped: [1326, 2731]),
         .init(resourceType: "Observation", fields: [10, 25, 23, 40, 41, 42, 45], unmapped: [1326, 2731, 2758]),
@@ -8312,24 +8316,24 @@ extension GeneratedProfileValidation {
         .init(resourceType: "Observation", fields: [10, 25, 23, 40, 41, 42, 45], unmapped: [1326, 2731, 16104]),
         .init(resourceType: "Device", fields: [5, 46], unmapped: [2978, 3056, 3091, 16118]),
         .init(resourceType: "Device", fields: [5, 59], unmapped: [2978, 3056, 16118]),
-        .init(resourceType: "Observation", fields: [10, 29, 23, 40, 41, 42], unmapped: [754, 1326]),
+        .init(resourceType: "Observation", fields: [10, 29, 23, 40, 41, 42, 62], unmapped: [754]),
         .init(resourceType: "Observation", fields: [10, 23, 40, 41, 42], unmapped: [754, 1326, 16430, 16457, 16527, 16554]),
         .init(resourceType: "Observation", fields: [10, 29, 23, 40, 41, 42], unmapped: [754, 1326, 16584, 16615, 16622]),
         .init(resourceType: "Bundle", fields: [4], unmapped: [16750]),
-        .init(resourceType: "Observation", fields: [10, 29, 23, 40, 41, 42], unmapped: [754, 1326, 17035]),
+        .init(resourceType: "Observation", fields: [10, 29, 23, 40, 41, 42, 62], unmapped: [754, 17035]),
         .init(resourceType: "Observation", fields: [10, 29, 23, 40, 41, 42], unmapped: [754, 1326, 17039, 17070, 17077]),
-        .init(resourceType: "Observation", fields: [10, 29, 23, 40, 41, 42], unmapped: [754, 1326, 17097]),
-        .init(resourceType: "Observation", fields: [10, 23, 30, 40, 41, 42], unmapped: [754, 1326]),
-        .init(resourceType: "Observation", fields: [10, 29, 23, 40, 41, 42], unmapped: [754, 1326, 17233]),
-        .init(resourceType: "Observation", fields: [10, 29, 23, 30, 40, 41, 42], unmapped: [754, 1326]),
-        .init(resourceType: "Observation", fields: [10, 29, 23, 40, 41, 42], unmapped: [754, 1326, 17241]),
+        .init(resourceType: "Observation", fields: [10, 29, 23, 40, 41, 42, 62], unmapped: [754, 17097]),
+        .init(resourceType: "Observation", fields: [10, 23, 30, 40, 41, 42, 62], unmapped: [754]),
+        .init(resourceType: "Observation", fields: [10, 29, 23, 40, 41, 42, 62], unmapped: [754, 17233]),
+        .init(resourceType: "Observation", fields: [10, 29, 23, 30, 40, 41, 42, 62], unmapped: [754]),
+        .init(resourceType: "Observation", fields: [10, 29, 23, 40, 41, 42, 62], unmapped: [754, 17241]),
         .init(resourceType: "Observation", fields: [10, 29, 23, 40, 41, 42], unmapped: [754, 1326, 17256, 17310, 17337, 17407, 17434, 17504, 17531, 17601, 17628, 17698, 17725, 17795, 17822, 17892, 17919, 17989, 18016, 18086, 18113, 18183, 18210, 18280, 18307, 18377, 18404]),
         .init(resourceType: "Observation", fields: [10, 29, 23, 40, 41, 42], unmapped: [754, 1326, 18423, 18476, 18503, 18573, 18600, 18670, 18697, 18767, 18794, 18864, 18891]),
         .init(resourceType: "Device", fields: [5, 60, 59, 61], unmapped: [2978, 3056, 16118]),
-        .init(resourceType: "Observation", fields: [10, 31, 23, 40, 41, 42], unmapped: [754, 1326]),
+        .init(resourceType: "Observation", fields: [10, 31, 23, 40, 41, 42, 62], unmapped: [754]),
         .init(resourceType: "DocumentReference", fields: [21, 7, 36, 37, 38, 39], unmapped: [302, 14576, 14577]),
         .init(resourceType: "Observation", fields: [10, 40, 41, 42], unmapped: [754]),
-        .init(resourceType: "Observation", fields: [10, 40, 41, 42], unmapped: [754, 1326]),
+        .init(resourceType: "Observation", fields: [10, 40, 41, 42, 62], unmapped: [754]),
         .init(resourceType: "Observation", fields: [10, 40, 41, 42], unmapped: [754, 1326, 21418, 21481, 21578]),
         .init(resourceType: "Observation", fields: [10, 40, 41, 42], unmapped: [754, 1147, 1326, 21418, 21780, 21877]),
         .init(resourceType: "Observation", fields: [10, 32, 40, 41, 42], unmapped: [754, 21418, 21928]),
@@ -8338,15 +8342,15 @@ extension GeneratedProfileValidation {
         .init(resourceType: "Observation", fields: [10, 40, 41, 42], unmapped: [754, 1326, 21418, 23195, 23226, 23281]),
         .init(resourceType: "Observation", fields: [10, 40, 41, 42], unmapped: [754, 1147, 1326, 21418, 23148, 23362, 23459]),
         .init(resourceType: "Observation", fields: [10, 40, 41, 42], unmapped: [754, 1326, 21418, 23560, 23657, 23754]),
-        .init(resourceType: "Observation", fields: [10, 40, 41, 42], unmapped: [754, 1147, 1326, 21418]),
+        .init(resourceType: "Observation", fields: [10, 40, 41, 42, 62], unmapped: [754, 1147, 21418]),
         .init(resourceType: "Observation", fields: [10, 40, 41, 42], unmapped: [754, 1326, 21418, 23861, 23933, 24010]),
         .init(resourceType: "Observation", fields: [10, 40, 41, 42], unmapped: [754, 1326, 21418, 21481]),
         .init(resourceType: "ActivityDefinition", fields: [1], unmapped: [24262, 24398, 24406, 24450]),
         .init(resourceType: "ActivityDefinition", fields: [1], unmapped: [24262, 24398, 24406, 24450, 25146]),
         .init(resourceType: "Task", fields: [33, 34], unmapped: [25262, 25367, 25375, 25446, 25741]),
-        .init(resourceType: "Observation", fields: [10, 35, 23, 40, 41, 42], unmapped: [754, 1326, 25938]),
-        .init(resourceType: "Observation", fields: [10, 35, 23, 40, 41, 42], unmapped: [754, 1326, 25940]),
-        .init(resourceType: "Observation", fields: [10, 35, 23, 40, 41, 42], unmapped: [754, 1326]),
+        .init(resourceType: "Observation", fields: [10, 35, 23, 40, 41, 42, 62], unmapped: [754, 25938]),
+        .init(resourceType: "Observation", fields: [10, 35, 23, 40, 41, 42, 62], unmapped: [754, 25940]),
+        .init(resourceType: "Observation", fields: [10, 35, 23, 40, 41, 42, 62], unmapped: [754]),
     ]
 
     static let requiredBindingProfiles: [[String]: Int] = [

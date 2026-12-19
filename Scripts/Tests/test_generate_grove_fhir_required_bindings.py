@@ -262,6 +262,53 @@ class RequiredBindingGenerationTests(unittest.TestCase):
         with self.assertRaises(bindings.Unproved):
             prove(missing)
 
+    def test_component_data_absent_reason_requires_unsliced_r4_wire_chain(self):
+        root = "Observation.component"
+        path = root + ".dataAbsentReason"
+        use = {"strength": "required", "valueSet": "http://hl7.org/fhir/ValueSet/data-absent-reason"}
+        parent = {"id": root, "path": root, "type": [{"code": "BackboneElement"}], "min": 0, "max": "*",
+                  "base": {"path": root, "min": 0, "max": "*"}}
+        leaf = {"id": path, "path": path, "type": [{"code": "CodeableConcept"}], "min": 0, "max": "1",
+                "base": {"path": path, "min": 0, "max": "1"}, "binding": use}
+        core = definition(base.FHIR + "Observation", parent, "4.0.1")
+        core["snapshot"]["element"].append(leaf)
+        profile = definition(PROFILE, copy.deepcopy(parent))
+        profile["snapshot"]["element"].append(copy.deepcopy(leaf))
+        index = base.ResourceIndex({GUIDE: package(bindings.CORE), bindings.CORE: package()})
+        index.add(bindings.CORE, core)
+        index.add(GUIDE, profile)
+        row = {"identity": [GUIDE, PROFILE, "1"], "kind": "resource", "type": "Observation"}
+        elements = base.rows(profile)
+
+        def prove(edited):
+            return bindings.component_data_absent_occurrence(index, row, edited, edited[path])
+
+        self.assertEqual(prove(elements), ("dataAbsentReason", "concept", False))
+        mutations = (
+            (root, {"slicing": {"rules": "open", "discriminator": [{"type": "pattern", "path": "code"}]}}),
+            (root, {"max": "0"}),
+            (root, {"contentReference": "#other"}),
+            (root, {"modifierExtension": [{"url": "urn:test"}]}),
+            (root, {"base": {"path": root, "max": "1"}}),
+            (path, {"slicing": {"rules": "open"}}),
+            (path, {"type": [{"code": "Coding"}]}),
+            (path, {"type": [{"code": "CodeableConcept", "profile": [PROFILE]}]}),
+            (path, {"base": {"path": path, "max": "*"}}),
+            (path, {"binding": {"strength": "required", "valueSet": VALUE_SET}}),
+        )
+        for target, mutation in mutations:
+            with self.subTest(target=target, mutation=mutation):
+                edited = copy.deepcopy(elements)
+                edited[target].update(mutation)
+                with self.assertRaises(bindings.Unproved):
+                    prove(edited)
+        for member in (root, path):
+            edited = copy.deepcopy(elements)
+            sliced_id = member + ":extra"
+            edited[sliced_id] = {**edited[member], "id": sliced_id, "sliceName": "extra"}
+            with self.assertRaises(bindings.Unproved):
+                prove(edited)
+
     def test_non_r4_profile_remains_unmapped(self):
         core, profile, value_set, system = resources()
         profile["fhirVersion"] = "5.0.0"
