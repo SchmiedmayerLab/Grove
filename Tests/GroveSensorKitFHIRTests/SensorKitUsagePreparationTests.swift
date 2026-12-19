@@ -43,6 +43,27 @@ struct SensorKitUsagePreparationTests {
         #expect(try SensorKitPreparedStructuredRecord(messagesUsage: changed).retryEvidence != prepared.retryEvidence)
     }
 
+    @Test("A report refuses a recording of the caller's, which its retry evidence doesn't cover")
+    func reportsRefuseANativeRecording() throws {
+        let instant = Date(timeIntervalSince1970: 1_800_000_000)
+        let recording = try SensorKitNativeRecording(
+            title: "Report", format: .nativeRecordingJSON, payload: .inline(Data("{}".utf8)), admission: .verifiedSanitizedInput
+        )
+        let prepared = [
+            try SensorKitPreparedStructuredRecord(messagesUsage: .init(
+                timestamp: instant, duration: 60, totalOutgoingMessages: 3, totalIncomingMessages: 4, totalUniqueContacts: 5
+            )),
+            try SensorKitPreparedStructuredRecord(phoneUsage: .init(
+                timestamp: instant, duration: 60, totalOutgoingCalls: 1, totalIncomingCalls: 2, totalUniqueContacts: 3, totalPhoneCallDuration: 40
+            ))
+        ]
+        for record in prepared {
+            #expect(throws: SensorKitRecordError.invalidRecordingFormat) {
+                try record.sensorKitRecord(sourceRecordID: .init(UUID()), nativeRecording: recording)
+            }
+        }
+    }
+
     @Test
     func phoneDurationParticipatesInBothProjectionAndRetryEvidence() throws {
         let instant = Date(timeIntervalSince1970: 1_800_000_000)
