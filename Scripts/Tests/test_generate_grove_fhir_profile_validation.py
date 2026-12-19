@@ -244,7 +244,7 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertFalse(report["nativeAdmissionQualified"])
         binding_inventory = {key: value for key, value in report.items() if key != "inheritedInvariantCoverage"}
         self.assertEqual(generator.digest((generator.canonical_json(binding_inventory) + "\n").encode()),
-                         "b84172dcfdf9908b05a6ea97df3c6133e6613e1815abe16a27ab1609a0548c85")
+                         "798291ad31a8e0a05edb5eac4c05830d0cc6ca8ef8b42036c612284aa6ae8f12")
         inherited_inventory = {key: value for key, value in report.items() if key != "requiredBindingCoverage"}
         prior_inherited = deepcopy(inherited_inventory["inheritedInvariantCoverage"])
         fields = prior_inherited["fields"]
@@ -311,10 +311,10 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertEqual(generator.digest((generator.canonical_json(inherited_inventory) + "\n").encode()),
                          "3f275f1e7c2e71bef23244ab35277dea7bba0967b23897f176f084211b3fbaed")
         bindings = report["requiredBindingCoverage"]
-        self.assertEqual(bindings["counts"]["mappedApplications"], 1748)
-        self.assertEqual(bindings["counts"]["mappedRuleIDs"], 63)
+        self.assertEqual(bindings["counts"]["mappedApplications"], 1864)
+        self.assertEqual(bindings["counts"]["mappedRuleIDs"], 64)
         self.assertEqual(bindings["counts"]["requiredApplications"], 2995)
-        self.assertEqual(bindings["counts"]["tableCount"], 31)
+        self.assertEqual(bindings["counts"]["tableCount"], 32)
         self.assertFalse(bindings["nativeAdmissionQualified"])
         self.assertEqual(sum("identifierSlice" in bindings["fields"][index]
                              for profile in bindings["profiles"] for index in profile["fieldIndexes"]), 916)
@@ -327,6 +327,13 @@ class ProfileGenerationTests(unittest.TestCase):
                               if bindings["fields"][index].get("componentDataAbsentReason")]
         self.assertEqual(len(component_bindings), 116)
         self.assertEqual({(field["ruleID"], field["table"]) for field in component_bindings}, {(1326, 17)})
+        motion_bindings = [bindings["fields"][index]
+                           for profile in bindings["profiles"] for index in profile["fieldIndexes"]
+                           if bindings["fields"][index].get("componentSlice")]
+        self.assertEqual(len(motion_bindings), 116)
+        self.assertEqual({(field["ruleID"], field["table"]) for field in motion_bindings}, {(2731, 31)})
+        self.assertEqual(bindings["tables"][31]["codes"], ["active", "not-set", "sedentary"])
+        self.assertEqual(bindings["tables"][31]["versions"], ["0.10.0"])
         unchanged = {key: value for key, value in binding_inventory.items() if key != "requiredBindingCoverage"}
         self.assertEqual(generator.digest((generator.canonical_json(unchanged) + "\n").encode()),
                          "222d6b73a5958b09360127a742776f136ad1aa2740b17b6b8e77ecd1a70e4bf1")
