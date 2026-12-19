@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+# This source file is part of the Grove open-source project
+# SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+# SPDX-License-Identifier: MIT
+
+"""Compile exact mobile heart-rate invariant plans from the pinned snapshot and inventory."""
+
+import argparse
+import base64
+import gzip
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import tarfile
+import textwrap
+
+from generate_grove_fhir_profile_validation import canonical_json
+
+REVISION = "9979c5e1d9f2a67a05c8dcc78cf33e133f89171e"
+CORE = "hl7.fhir.r4.core#4.0.1"
+MOBILE = "org.grovealliance.fhir.mobile#0.10.0"
+SOURCE = "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-observation"
+PROFILE = [MOBILE, "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate", "0.10.0"]
+# These projections support precisely these expressions. New semantics require another proof.
+EXPRESSIONS = {
+    "grove-mobile-code-system-1": (
+        "code", "code.coding.exists() and code.coding.all(system = 'http://loinc.org' or "
+        "system = 'urn:iso:std:iso:11073:10101' or (system.startsWith('https://grovealliance.org/fhir/') "
+        "and system.contains('/CodeSystem/')))",
+    ),
+    "grove-mobile-body-site-1": (
+        "bodySite", "bodySite.all(coding.exists() and coding.all(system = 'http://snomed.info/sct'))",
+    ),
+    "grove-mobile-method-1": (
+        "method", "method.all(coding.exists() and coding.all(system = 'http://snomed.info/sct' or "
+        "(system.startsWith('https://grovealliance.org/fhir/') and system.contains('/CodeSystem/'))))",
+    ),
+}
+# Format-2 digests independently retained from the signed expression-plan inventory.
+PLAN_DIGESTS = {
+    "code": "ebc1a24834f16dc1798d57089efb53593fab95f0fdb15160c00d2d78c791a278",
+    "bodySite": "dead1d9cd82b29d29c4318f59a62216b2b31848ab2999fc22426be2b6befe80c",
+    "method": "77e4787e835e67d9ffdb3968d23d90866bdbd10a7cdd0a1c8cad5e40e17b3c9c",
+}
+PACKAGE_DIGESTS = {
+    CORE: "ebd7731df7d36b5b7d39d5fb6c9d77b44bb7fe5742f1a2e87f164738c3289d44",
+    MOBILE: "de43dcd9b91134401e254b03b1b3a63f144e4b45e4efd5b94fe5174dbd4608bf",
+}
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def require(condition, reason):
+    if not condition:
+        raise ValueError(reason)
+
+
+def package(path, key, inventory):
+    require(digest(path.read_bytes()) == PACKAGE_DIGESTS[key] == inventory["packages"][key]["sha256"],
+            "package identity changed")
+    return tarfile.open(path)
+
+
+def definition(archive, name, url, version, resource_type):
+    with archive.extractfile(f"package/StructureDefinition-{name}.json") as data:
+        resource = json.load(data)
+    require((resource["url"], resource["version"], resource["type"]) == (url, version, resource_type), "definition identity changed")
+    return resource["snapshot"]["element"]
+
+
+def element(elements, path):
+    found = [e for e in elements if e["id"] == path and e["path"] == path]
+    require(len(found) == 1 and not found[0].get("contentReference"), f"unproved element {path}")
+    return found[0]
+
+
+def wire(elements, path, type_code, maximum):
+    e = element(elements, path)
+    require([t["code"] for t in e["type"]] == [type_code] and e["max"] == maximum,
+            f"wire shape changed: {path}")
+
+
+def constraint(elements, key):
+    found = [c for c in element(elements, "Observation")["constraint"] if c["key"] == key]
+    require(len(found) == 1, f"missing or ambiguous invariant {key}")
+    return found[0]
+
+
+def inventory_rules(inventory, core, mobile):
+    require(inventory["guideRevision"] == REVISION and inventory["nativeAdmissionQualified"] is False,
+            "guide identity or qualification changed")
+    require(PROFILE in inventory["guideProfiles"], "profile is unavailable")
+    snapshots = [s for s in inventory["snapshots"] if s["identity"] == PROFILE]
+    inherited = [p for p in inventory["inheritedInvariantCoverage"]["profiles"] if p["identity"] == PROFILE]
+    require(len(snapshots) == len(inherited) == 1, "profile inventory changed")
+    r4 = "http://hl7.org/fhir/StructureDefinition/"
+    observation = definition(core, "Observation", r4 + "Observation", "4.0.1", "Observation")
+    concept = definition(core, "CodeableConcept", r4 + "CodeableConcept", "4.0.1", "CodeableConcept")
+    coding = definition(core, "Coding", r4 + "Coding", "4.0.1", "Coding")
+    source = definition(mobile, "grove-mobile-observation", SOURCE, "0.10.0", "Observation")
+    selected = definition(mobile, "grove-mobile-heart-rate", PROFILE[1], "0.10.0", "Observation")
+    wire(concept, "CodeableConcept.coding", "Coding", "*")
+    wire(coding, "Coding.system", "uri", "1")
+    result = []
+    for key, (field, expression) in EXPRESSIONS.items():
+        for elements in (observation, source, selected):
+            wire(elements, "Observation." + field, "CodeableConcept", "1")
+        rule = constraint(source, key)
+        require(rule == constraint(selected, key) and rule["expression"] == expression and rule["source"] == SOURCE,
+                "invariant differs from the proved expression")
+        row = {"element": "Observation", "path": "Observation", "kind": "constraint",
+               "executionStatus": "unresolved", "value": rule}
+        matches = [i for i in snapshots[0]["snapshotRules"] if inventory["rules"][i] == row]
+        require(len(matches) == 1 and matches[0] in inherited[0]["unmappedRuleIDs"], "inventory rule is absent or already mapped")
+        result.append((field, expression, matches[0], row))
+    return result
+
+
+def render(coverage, core_path, mobile_path, compiler):
+    inventory = json.loads(coverage)
+    with package(core_path, CORE, inventory) as core, package(mobile_path, MOBILE, inventory) as mobile:
+        rules = inventory_rules(inventory, core, mobile)
+    quote = canonical_json
+    header = """//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+"""
+    lines = [
+        *header.splitlines(), "",
+        "// Generated by Scripts/generate-grove-fhir-static-invariants.py. Do not edit by hand.",
+        "// swiftlint:disable all", "",
+        "enum GeneratedStaticMobileObservationInvariants {",
+        f"    static let coverageSHA256 = {quote(digest(coverage))}",
+        f"    static let profile = {quote(PROFILE)}",
+        f"    static let canonicalProfile = {quote(quote(PROFILE))}",
+        "    struct Rule: Sendable {", "        let field: String", "        let id: Int", "        let canonicalRule: String",
+        "        let expressionSHA256: String", "        let planSHA256: String", "        let planBase64: String", "    }", "",
+        "    static let rules: [Rule] = [",
+    ]
+    for field, expression, identifier, row in rules:
+        source = expression.encode()
+        plan = subprocess.run([str(compiler.resolve())], input=source, stdout=subprocess.PIPE, check=True, timeout=20).stdout
+        require(0 < len(plan) <= 524_288 and json.loads(plan)["version"] == 2
+                and digest(plan) == PLAN_DIGESTS[field], "compiled plan identity changed")
+        encoded = base64.b64encode(plan).decode()
+        lines += ["        .init(", f"            field: {quote(field)}, id: {identifier},", f"            canonicalRule: {quote(quote(row))},",
+                  f"            expressionSHA256: {quote(digest(source))},", f"            planSHA256: {quote(digest(plan))},",
+                  '            planBase64: """', *["            " + line for line in textwrap.wrap(encoded, 100)], '            """', "        ),"]
+    return "\n".join(lines + ["    ]", "}", ""])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("coverage", "core-package", "mobile-package", "compiler", "output"):
+        parser.add_argument("--" + name, required=True, type=Path)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    coverage = args.coverage.read_bytes()
+    if args.coverage.suffix == ".gz":
+        coverage = gzip.decompress(coverage)
+    generated = render(coverage, args.core_package, args.mobile_package, args.compiler)
+    if args.check:
+        require(args.output.read_text() == generated, "generated invariant plans changed")
+    else:
+        args.output.write_text(generated)
+
+
+if __name__ == "__main__":
+    main()

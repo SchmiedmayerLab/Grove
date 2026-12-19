@@ -349,6 +349,15 @@ var targets: [Target] = [
         exclude: targetExcludes("FHIRPathRuntime"),
         plugins: [] + defaultPlugins
     ),
+    .executableTarget(
+        name: "FHIRPathPlanCompiler",
+        dependencies: [
+            .target(name: "FHIRPathParser")
+        ],
+        exclude: targetExcludes("FHIRPathPlanCompiler"),
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
     .target(
         name: "FHIRQuestionnaires",
         dependencies: [
@@ -823,6 +832,7 @@ var targets: [Target] = [
     .target(
         name: "GroveFHIRContract",
         dependencies: [
+            .target(name: "FHIRPathRuntime"),
             .target(name: "GroveFoundation"),
             .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition),
             .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux])),
