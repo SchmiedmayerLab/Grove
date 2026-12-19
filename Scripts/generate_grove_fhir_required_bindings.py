@@ -110,6 +110,81 @@ def direct_occurrence(index, snapshot, elements, element):
     return parts[1], TYPES[kind], wire["max"] == "*"
 
 
+def identifier_slice_occurrence(index, snapshot, elements, element):
+    """Only top-level Identifier.use slices selected by one exact type Coding pattern."""
+    identifier = element["id"]
+    resource_type = snapshot["type"]
+    root = resource_type + ".identifier"
+    slice_id, dot, leaf = identifier.rpartition(".")
+    require(dot and leaf == "use" and slice_id.startswith(root + ":")
+            and slice_id[len(root) + 1:].isascii()
+            and ":" not in slice_id[len(root) + 1:] and "/" not in slice_id
+            and "." not in slice_id[len(root) + 1:]
+            and element.get("path") == root + ".use", "nonDirectOrChoice")
+    resource = index.resources[(*snapshot["identity"], "StructureDefinition")]
+    require(snapshot["kind"] == "resource" and not resource.get("abstract")
+            and resource.get("fhirVersion") == "4.0.1" and all(value.isascii() for value in snapshot["identity"]),
+            "notConcreteResource")
+    parent = elements.get(root, {})
+    slicing = parent.get("slicing", {})
+    require(set(slicing) <= {"discriminator", "rules", "ordered", "description"}
+            and slicing.get("discriminator") == [{"type": "pattern", "path": "type"}]
+            and slicing.get("rules") in {"open", "closed"} and slicing.get("ordered", False) is False,
+            "unsupportedIdentifierSlicing")
+    original = base.core_structural_chain(index, snapshot["identity"][0], resource_type, ("identifier", "use"))
+    original_type = base.core_structural_chain(index, snapshot["identity"][0], resource_type, ("identifier", "type"))
+    require(original is not None and original_type is not None and original[0].get("type") == [{"code": "Identifier"}]
+            and original[1].get("type") == [{"code": "code"}]
+            and original[1].get("binding", {}).get("strength") == "required"
+            and original[1].get("binding", {}).get("valueSet") == "http://hl7.org/fhir/ValueSet/identifier-use|4.0.1"
+            and element.get("binding", {}).get("valueSet") == "http://hl7.org/fhir/ValueSet/identifier-use|4.0.1",
+            "unresolvedCoreWireShape")
+    require(parent.get("type") == [{"code": "Identifier"}] and parent.get("max") != "0"
+            and base.structural_wire_shape(parent, original[0], "identifier") ==
+            {"field": "identifier", "repeating": True, "wireKind": "object"}
+            and not parent.get("contentReference") and not parent.get("modifierExtension"),
+            "unresolvedCoreWireShape")
+    selectors = {}
+    # Check every sibling, including prohibited slices: the complete discriminator partition
+    # must have distinct simple patterns. Re-slices and unknown discriminators defer.
+    for name, sibling in elements.items():
+        if not name.startswith(root + ":") or "." in name[len(root) + 1:]:
+            continue
+        require("/" not in name and sibling.get("sliceName") == name[len(root) + 1:]
+                and sibling.get("path") == root and sibling.get("type") == [{"code": "Identifier"}]
+                and not any(sibling.get(key) for key in ("slicing", "contentReference", "modifierExtension", "sliceIsConstraining"))
+                and base.structural_wire_shape(sibling, original[0], "identifier") ==
+                {"field": "identifier", "repeating": True, "wireKind": "object"},
+                "unsupportedIdentifierSlice")
+        type_element = elements.get(name + ".type", {})
+        pattern = type_element.get("patternCodeableConcept", {})
+        codings = pattern.get("coding", [])
+        require(type_element.get("path") == root + ".type"
+                and type_element.get("min") == 1 and type_element.get("max") == "1"
+                and type_element.get("type") == [{"code": "CodeableConcept"}]
+                and base.structural_wire_shape(type_element, original_type[1], "type") ==
+                {"field": "type", "repeating": False, "wireKind": "object"}
+                and not any(type_element.get(key) for key in ("slicing", "contentReference", "modifierExtension"))
+                and not any(key.startswith(name + ".type:") for key in elements)
+                and not any(key.startswith("fixed") for key in type_element)
+                and set(pattern) == {"coding"} and len(codings) == 1
+                and set(codings[0]) == {"system", "code"}
+                and all(isinstance(value, str) and value.isascii() and 0 < len(value) <= 256
+                        for value in codings[0].values()), "unsupportedIdentifierSlicePattern")
+        selector = (codings[0]["system"], codings[0]["code"])
+        require(selector not in selectors.values(), "ambiguousIdentifierSlicePattern")
+        selectors[name] = selector
+    require(slice_id in selectors and elements[slice_id].get("max") != "0"
+            and element.get("type") == [{"code": "code"}]
+            and not any(element.get(key) for key in ("slicing", "sliceName", "sliceIsConstraining", "contentReference", "modifierExtension"))
+            and not any(key.startswith(slice_id + ".use:") for key in elements)
+            and base.structural_wire_shape(element, original[1], "use") ==
+            {"field": "use", "repeating": False, "wireKind": "string"},
+            "unresolvedCoreWireShape")
+    system, code = selectors[slice_id]
+    return "use", "code", False, {"name": slice_id[len(root) + 1:], "system": system, "code": code}
+
+
 def compose(value_set):
     metadata_only(value_set)
     require(value_set.get("status") in {"draft", "active"} and "expansion" not in value_set, "unsupportedValueSetState")
@@ -220,7 +295,11 @@ def binding_coverage(index, report, archives, assets):
                 profile["inapplicable"].append(rule_id)
                 continue
             try:
-                name, kind, repeating = direct_occurrence(index, snapshot, elements, element)
+                if rule["element"].startswith(snapshot["type"] + ".identifier:") and rule["element"].endswith(".use"):
+                    name, kind, repeating, identifier_slice = identifier_slice_occurrence(index, snapshot, elements, element)
+                else:
+                    name, kind, repeating = direct_occurrence(index, snapshot, elements, element)
+                    identifier_slice = None
                 binding = rule["value"]
                 metadata_only(binding, {F + "elementdefinition-bindingName", F + "elementdefinition-isCommonBinding"})
                 require(set(binding) <= {"strength", "description", "valueSet", "extension", "id"}
@@ -228,7 +307,7 @@ def binding_coverage(index, report, archives, assets):
                 url, separator, version = binding["valueSet"].partition("|")
                 require(bool(url) and (not separator or bool(version) and "|" not in version), "bindingExtensionOrMissingValueSet")
                 value_set = unique(index, key[0], binding["valueSet"], "ValueSet", one_version=not separator)
-                candidates.append((profile, rule_id, name, kind, repeating, value_set))
+                candidates.append((profile, rule_id, name, kind, repeating, identifier_slice, value_set))
             except Unproved as error:
                 profile["unmapped"].append({"ruleID": rule_id, "reason": str(error)})
     hydrate(index, archives, assets, [row[-1] for row in candidates])
@@ -237,14 +316,14 @@ def binding_coverage(index, report, archives, assets):
         if key[3] == "CodeSystem" and isinstance(resource.get("supplements"), str):
             supplements[resource["supplements"].split("|", 1)[0]].add(key[0])
     memberships = []
-    for profile, rule_id, name, kind, repeating, value_set in candidates:
+    for profile, rule_id, name, kind, repeating, identifier_slice, value_set in candidates:
         try:
             include = compose(index.resources[value_set])
             systems, implicit = system_candidates(index, profile["identity"][0], value_set, include, supplements)
             if kind == "code":
                 # Primitive codes carry their system/version implicitly in the binding itself.
                 implicit = True
-            memberships.append((profile, rule_id, name, kind, repeating, value_set, include, systems, implicit))
+            memberships.append((profile, rule_id, name, kind, repeating, identifier_slice, value_set, include, systems, implicit))
         except Unproved as error:
             profile["unmapped"].append({"ruleID": rule_id, "reason": str(error)})
     hydrate(index, archives, assets, [key for row in memberships for key in row[-2]])
@@ -255,14 +334,18 @@ def binding_coverage(index, report, archives, assets):
             identifiers[token] = len(values)
             values.append(value)
         return identifiers[token]
-    for profile, rule_id, name, kind, repeating, value_set, include, systems, implicit in memberships:
+    # Preserve direct mapping/table indices and append the new occurrence family.
+    memberships.sort(key=lambda row: row[5] is not None)
+    for profile, rule_id, name, kind, repeating, identifier_slice, value_set, include, systems, implicit in memberships:
         try:
             token = (value_set, tuple(systems), implicit)
             if token not in memo:
                 memo[token] = finite_membership(index, value_set, include, systems, implicit)
             table = intern(tables, table_ids, memo[token])
-            field = intern(fields, field_ids, {"name": name, "kind": kind, "repeating": repeating,
-                                           "ruleID": rule_id, "table": table})
+            descriptor = {"name": name, "kind": kind, "repeating": repeating, "ruleID": rule_id, "table": table}
+            if identifier_slice is not None:
+                descriptor["identifierSlice"] = identifier_slice
+            field = intern(fields, field_ids, descriptor)
             profile["fieldIndexes"].append(field)
         except Unproved as error:
             profile["unmapped"].append({"ruleID": rule_id, "reason": str(error)})
@@ -278,7 +361,7 @@ def binding_coverage(index, report, archives, assets):
                        "requiredApplications": mapped + unmapped + prohibited,
                        "mappedProfiles": sum(bool(profile["fieldIndexes"]) for profile in profiles),
                        "tableCount": len(tables), "fieldCount": len(fields), "unmappedReasons": dict(sorted(reasons.items()))},
-            "scope": "Required direct unsliced R4 code, Coding and CodeableConcept; closed single-system exact whole or explicit concept sets; applicable visible complete versions must agree.",
+            "scope": "Required direct unsliced R4 code, Coding and CodeableConcept and literal Identifier.use slices; closed single-system exact whole or explicit concept sets; applicable visible complete versions must agree.",
             "fingerprint": "SHA-256 of canonical JSON of profile identity and original inventory rule.",
             "nativeAdmissionQualified": False}
 
@@ -299,8 +382,11 @@ def binding_swift(coverage, inventory_rules):
     lines += ["    ]", "", "    static let requiredBindingFields: [RequiredBindingEvaluator.Field] = ["]
     for field in coverage["fields"]:
         lines.extend([f'        .init(name: {quote(field["name"])}, kind: .{field["kind"]}, repeating: {str(field["repeating"]).lower()},',
-                      f'              table: {field["table"]}, ruleID: {field["ruleID"]},',
-                      f'              canonicalRule: {quote(base.canonical_json(inventory_rules[field["ruleID"]]))}),'])
+                      f'              table: {field["table"]}, ruleID: {field["ruleID"]},'])
+        selector = field.get("identifierSlice")
+        if selector:
+            lines.append(f'              identifierSlice: .init(name: {quote(selector["name"])}, system: {quote(selector["system"])}, code: {quote(selector["code"])}),')
+        lines.append(f'              canonicalRule: {quote(base.canonical_json(inventory_rules[field["ruleID"]]))}),')
     profile_shapes, shape_ids, applications = [], {}, []
     for profile in coverage["profiles"]:
         if not profile["fieldIndexes"]:
