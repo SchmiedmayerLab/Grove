@@ -36,8 +36,9 @@ enum ConditionDependencies {
             all.append(entry)
             pending += entry.task.kind.followUpTasks.map { ($0, Node.task(entry.task.id)) }
         }
+        // As the export writes it, without the branches that can never matter: those close no cycle either.
         func evaluableReferences(in condition: Questionnaire.Condition) -> [Node] {
-            references(in: condition) { taskId, comparison in
+            references(in: condition.simplified()) { taskId, comparison in
                 tasksById[taskId].map { isEvaluable(comparison, on: $0) } ?? false
             }.map(Node.task)
         }

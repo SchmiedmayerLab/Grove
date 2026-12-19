@@ -135,7 +135,7 @@ struct EnableWhenTests {
         responses.responses["weight"] = .init(value: .number(80.5))
         #expect(try enabled("at-least", in: responses))
         #expect(try !enabled("other-unit", in: responses))
-        // A quantity without a unit orders only answers without a unit.
+        // A quantity without a coded unit has no order.
         #expect(try !enabled("without-unit", in: responses))
     }
 
@@ -908,6 +908,57 @@ struct EnableWhenTests {
         #expect(try enabled("second", in: responses))
     }
 
+    /// A branch that can never matter, which the export leaves out, closes no cycle and adds no dependency either.
+    @Test
+    func branchesThatNeverMatterCloseNoCycle() throws {
+        let questionnaire = Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "first", title: "", kind: .boolean, enabledCondition: .any([
+                        true,
+                        .responseValueComparison(taskId: "second", operator: .equal, value: .bool(true))
+                    ])),
+                    .init(id: "second", title: "", kind: .boolean, enabledCondition: .responseValueComparison(
+                        taskId: "first", operator: .equal, value: .bool(true)
+                    ))
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        #expect(try enabled("first", in: responses))
+        #expect(try !enabled("second", in: responses))
+        responses.responses["first"] = .init(value: .bool(true))
+        #expect(try enabled("first", in: responses))
+        #expect(try enabled("second", in: responses))
+    }
+
+    /// No answer makes a comparison with a value of another type one that can be evaluated, so the task it gates is
+    /// never asked and does not count as one that may still be.
+    @Test
+    func conditionsThatCannotBeEvaluatedAreSettled() throws {
+        let questionnaire = Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "flag", title: "", kind: .boolean),
+                    .init(id: "never", title: "", kind: .boolean, enabledCondition: .responseValueComparison(
+                        taskId: "flag", operator: .equal, value: .string("x")
+                    )),
+                    .init(id: "maybe", title: "", kind: .boolean, enabledCondition: .responseValueComparison(
+                        taskId: "flag", operator: .equal, value: .bool(true)
+                    ))
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        let never = try #require(questionnaire.task(withId: "never"))
+        let maybe = try #require(questionnaire.task(withId: "maybe"))
+        #expect(!responses.shouldEnable(task: never))
+        #expect(responses.isEnablementSettled(for: never))
+        #expect(!responses.isEnablementSettled(for: maybe))
+    }
+
     /// Such a condition adds no dependency either, so tasks that reference each other through it evaluate alike
     /// whichever of them is evaluated first, here through a group's condition.
     @Test
@@ -982,8 +1033,8 @@ struct EnableWhenTests {
 
     // MARK: Agreement with the pair rules
 
-    /// A quantity condition orders the answers in its unit as the exported condition does the exported answers:
-    /// by code and system, by unit text without a code, and a code without a system as unit text.
+    /// A quantity condition compares with the answers as the exported condition does with the exported ones: only the
+    /// same coded unit has an order, coded units are equal by code and system, and units without a code by their text.
     @Test
     func quantityUnitIdentityAgreesWithThePairRules() throws {
         func quantity(_ value: Int, code: String? = nil, system: String? = nil, unit: String? = nil) -> QuestionnaireItemEnableWhen.AnswerX {
@@ -1017,14 +1068,17 @@ struct EnableWhenTests {
         let cases: [(id: String, question: String, answer: QuestionnaireItemEnableWhen.AnswerX, operation: QuestionnaireItemOperator, enabled: Bool)] = [
             ("coded", "weight", quantity(80, code: "kg", system: ucum), .greaterThanOrEqual, true),
             ("code-takes-the-question-system", "weight", quantity(80, code: "kg"), .greaterThanOrEqual, true),
-            ("unit-text", "weight", quantity(80, unit: "kilogram"), .greaterThanOrEqual, true),
+            ("unit-text", "weight", quantity(80, unit: "kilogram"), .greaterThanOrEqual, false),
+            ("unit-text-not-equal", "weight", quantity(85, unit: "kilogram"), .notEqual, true),
             ("other-system", "weight", quantity(80, code: "kg", system: "https://example.org/units"), .greaterThanOrEqual, false),
-            ("other-system-not-equal", "weight", quantity(85, code: "kg", system: "https://example.org/units"), .notEqual, false),
+            ("other-system-not-equal", "weight", quantity(85, code: "kg", system: "https://example.org/units"), .notEqual, true),
             ("without-unit", "weight", quantity(80), .greaterThanOrEqual, false),
             ("uncoded-unit-text", "dose", quantity(5, unit: "milligram"), .equal, true),
+            ("uncoded-unit-text-order", "dose", quantity(5, unit: "milligram"), .greaterThanOrEqual, false),
             ("code-without-system-is-text", "dose", quantity(5, code: "mg"), .equal, false),
             ("chosen-unit", "height", quantity(60, code: "[in_i]", system: ucum), .greaterThan, true),
-            ("other-unit-option", "height", quantity(100, code: "cm", system: ucum), .lessThan, false)
+            ("other-unit-option", "height", quantity(100, code: "cm", system: ucum), .lessThan, false),
+            ("other-unit-option-not-equal", "height", quantity(70, code: "cm", system: ucum), .notEqual, true)
         ]
         var targets = cases.map { entry in
             var target = item(entry.id, .boolean, when: [condition(entry.question, entry.operation, entry.answer)])

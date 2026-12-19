@@ -12,6 +12,8 @@
 struct EnablementCache {
     /// The tasks and groups on a dependency cycle, which the questionnaire alone decides.
     var cyclic: Set<ConditionDependencies.Node>? // swiftlint:disable:this discouraged_optional_collection
+    /// The simplified conditions of each task evaluated so far, which the questionnaire alone decides.
+    var conditions: [Questionnaire.Task.ID: [Questionnaire.Condition]] = [:]
     /// The placements for the containers conditions were evaluated in, valid for `revision`.
     var placements: [QuestionnaireResponses.ResponsesPath: EnablementPlacement] = [:]
     var revision: QuestionnaireResponses.Revision?
@@ -163,5 +165,17 @@ extension QuestionnaireResponses {
         let placement = EnablementPlacement(of: root, observing: pathFromRoot)
         root.enablementCache.placements[pathFromRoot] = placement
         return placement
+    }
+
+    /// The conditions that decide the enablement of `task`, those of its groups first and its own last, without the
+    /// branches that can never matter. Simplified once, as the questionnaire does not change.
+    func simplifiedConditions(of task: Questionnaire.Task) -> [Questionnaire.Condition] {
+        let root = root
+        if let conditions = root.enablementCache.conditions[task.id] {
+            return conditions
+        }
+        let conditions = (task.groupPath.map(\.condition) + [task.enabledCondition]).map { $0.simplified() }
+        root.enablementCache.conditions[task.id] = conditions
+        return conditions
     }
 }

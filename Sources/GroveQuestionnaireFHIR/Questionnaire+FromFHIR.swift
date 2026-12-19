@@ -193,13 +193,14 @@ extension GroveQuestionnaire.Questionnaire {
         ).first?.value, styleSensitive.value?.bool == true {
             warnings.append("The questionnaire declares itself style-sensitive; this renderer does not apply rendering-style/xhtml.")
         }
-        warnings += systemlessCodingWarnings(in: other.item ?? [])
+        warnings += identityWarnings(in: other.item ?? [])
         return warnings
     }
 
     /// A coding without a system matches only an answer coding without a system, so every enableWhen
-    /// `answerCoding` and every `answerOption` coding without one is reported.
-    private static func systemlessCodingWarnings(in items: [ModelsR4.QuestionnaireItem]) -> [String] {
+    /// `answerCoding` and every `answerOption` coding without one is reported. A quantity without a unit code has no
+    /// order, so an ordered comparison with one, which never applies, is reported too.
+    private static func identityWarnings(in items: [ModelsR4.QuestionnaireItem]) -> [String] {
         items.flatMap { item in
             let linkId = item.linkId.value?.string ?? "?"
             var warnings: [String] = []
@@ -208,6 +209,11 @@ extension GroveQuestionnaire.Questionnaire {
                     let code = coding.code?.value?.string ?? "?"
                     warnings.append("The enableWhen coding '\(code)' on item '\(linkId)' has no system, so it matches only answers without a system.")
                 }
+                let ordered: [QuestionnaireItemOperator] = [.greaterThan, .lessThan, .greaterThanOrEqual, .lessThanOrEqual]
+                if case .quantity(let quantity) = condition.answer, quantity.code?.value == nil,
+                   let comparison = condition.operator.value, ordered.contains(comparison) {
+                    warnings.append("The enableWhen quantity on item '\(linkId)' has no unit code, so '\(comparison.rawValue)' never applies.")
+                }
             }
             for option in item.answerOption ?? [] {
                 if case .coding(let coding) = option.value, coding.system?.value == nil {
@@ -215,7 +221,7 @@ extension GroveQuestionnaire.Questionnaire {
                     warnings.append("The answer option '\(code)' on item '\(linkId)' has no system, so only enableWhen codings without a system match it.")
                 }
             }
-            return warnings + systemlessCodingWarnings(in: item.item ?? [])
+            return warnings + identityWarnings(in: item.item ?? [])
         }
     }
 

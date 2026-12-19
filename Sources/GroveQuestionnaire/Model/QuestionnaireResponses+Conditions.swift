@@ -123,8 +123,8 @@ extension EnablementGraph {
     /// The conditions of the occurrence: those of its groups, then its own; `nil` for one that depends on itself.
     private func conditions(of index: Int) -> [Questionnaire.Condition?] {
         let task = placement.occurrences[index].task
-        return task.groupPath.map { cyclic.contains(.group($0.id)) ? nil : $0.condition }
-            + [cyclic.contains(.task(task.id)) ? nil : task.enabledCondition]
+        let nodes = task.groupPath.map { ConditionDependencies.Node.group($0.id) } + [.task(task.id)]
+        return zip(nodes, root.simplifiedConditions(of: task)).map { cyclic.contains($0) ? nil : $1 }
     }
 
     /// The occurrences the enablement of `index` depends on.
@@ -280,19 +280,28 @@ extension EnablementGraph {
                 return true
             }
             return (try? engine.evaluateBoolean(expression, scope: .item(occurrence.task.id), in: view(occurrence.scope))) != .empty
-        case .hasResponse(let taskId), .isMissingResponse(let taskId), .responseValueComparison(let taskId, _, _):
-            guard let source = source(of: taskId, from: index) else {
+        case let .responseValueComparison(taskId, `operator`, value):
+            guard let source = source(of: taskId, from: index),
+                  ConditionDependencies.isEvaluable((`operator`, value), on: placement.occurrences[source].task) else {
+                // No answer makes the comparison one that can be evaluated.
                 return true
             }
-            // An answer of an enabled occurrence settles it, and so does the occurrence being ruled out for good.
-            // An occurrence without answers beneath a choice task that can still be selected is unsettled, and so
-            // is an answer stored beneath a task that is disabled but can still be enabled.
-            let occurrence = placement.occurrences[source]
-            if states[source] == true, let container = occurrence.container {
-                return view(container).hasResponse(for: occurrence.task)
-            }
-            return states[source] != true && settled[source] == true
+            return isSettled(source)
+        case .hasResponse(let taskId), .isMissingResponse(let taskId):
+            return source(of: taskId, from: index).map(isSettled) ?? true
         }
+    }
+
+    /// Whether what a condition reads of the occurrence `source` can no longer change with answers not yet given.
+    private func isSettled(_ source: Int) -> Bool {
+        // An answer of an enabled occurrence settles it, and so does the occurrence being ruled out for good.
+        // An occurrence without answers beneath a choice task that can still be selected is unsettled, and so
+        // is an answer stored beneath a task that is disabled but can still be enabled.
+        let occurrence = placement.occurrences[source]
+        if states[source] == true, let container = occurrence.container {
+            return view(container).hasResponse(for: occurrence.task)
+        }
+        return states[source] != true && settled[source] == true
     }
 }
 

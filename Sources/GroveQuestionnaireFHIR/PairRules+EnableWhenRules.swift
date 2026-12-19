@@ -122,7 +122,7 @@ struct PairEnableWhenRules {
         switch expected {
         case .coding(_, nil), .reference(nil):
             return nil
-        case .quantity(let quantity) where quantity.value == nil || quantity.comparator != nil:
+        case .quantity(let quantity) where quantity.value == nil:
             return nil
         default:
             return Rule(question: question, operation: operation, expected: expected)

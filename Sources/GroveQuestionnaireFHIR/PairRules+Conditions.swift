@@ -152,7 +152,7 @@ enum PairCondition {
     /// The order of an answer relative to an enableWhen value.
     enum Ordering {
         case ordered(ComparisonResult)
-        /// The values could have an order, but their precision, unit or comparator leaves it open.
+        /// The values could have an order, but their precision or unit leaves it open.
         case unknown
         /// The values are of different kinds and have no order.
         case incomparable
@@ -160,24 +160,35 @@ enum PairCondition {
 
     struct Quantity {
         let value: Decimal?
-        let comparator: String?
         let system: String?
         let code: String?
         let unit: String?
 
-        /// The order of the quantity relative to a threshold. Units are not converted: a quantity in another
-        /// unit, or a bounded quantity, has no known order.
-        func order(comparedTo threshold: Self) -> Ordering {
-            let sameUnit: Bool
-            if let thresholdCode = threshold.code {
-                sameUnit = code == thresholdCode && (threshold.system == nil || system == threshold.system)
-            } else if let thresholdUnit = threshold.unit {
-                sameUnit = unit == thresholdUnit
-            } else {
-                // A threshold without a unit orders only quantities without a unit.
-                sameUnit = code == nil && unit == nil
+        private var isCoded: Bool {
+            system?.isEmpty == false && code?.isEmpty == false
+        }
+
+        /// Whether the units are the same, as the Questionnaire Exchange guide decides: coded units by code and
+        /// system, units without either by their text, and never a coded unit and an uncoded one.
+        private func hasSameUnit(as other: Self) -> Bool {
+            if isCoded, other.isCoded {
+                return PairCondition.sameText(system, other.system) && PairCondition.sameText(code, other.code)
             }
-            guard sameUnit, comparator == nil, let value, let thresholdValue = threshold.value else {
+            return [system, code, other.system, other.code].allSatisfy { $0 == nil } && PairCondition.sameText(unit, other.unit)
+        }
+
+        /// Whether value and unit are equal. The guide leaves a comparator out of every comparison.
+        func equals(_ other: Self) -> Bool {
+            guard let value, let otherValue = other.value else {
+                return false
+            }
+            return value == otherValue && hasSameUnit(as: other)
+        }
+
+        /// The order of the quantity relative to a threshold. Only quantities in the same coded unit have one: a
+        /// text does not identify a unit, and units are not converted.
+        func order(comparedTo threshold: Self) -> Ordering {
+            guard isCoded, hasSameUnit(as: threshold), let value, let thresholdValue = threshold.value else {
                 return .unknown
             }
             return .ordered(PairCondition.order(value, thresholdValue))
@@ -220,7 +231,6 @@ enum PairCondition {
             }
             self = .quantity(Quantity(
                 value: PairRules.decimal(quantity["value"]),
-                comparator: quantity["comparator"] as? String,
                 system: quantity["system"] as? String,
                 code: quantity["code"] as? String,
                 unit: quantity["unit"] as? String
@@ -230,6 +240,11 @@ enum PairCondition {
         default:
             self = .other
         }
+    }
+
+    /// FHIR compares strings by their characters as written, without Unicode normalization.
+    static func sameText(_ left: String?, _ right: String?) -> Bool {
+        left.map { Array($0.utf8) } == right.map { Array($0.utf8) }
     }
 
     static func order<Value: Comparable>(_ left: Value, _ right: Value) -> ComparisonResult {
@@ -290,6 +305,8 @@ enum PairCondition {
             return code == expectedCode && system == expectedSystem
         case let (.reference(answer), .reference(value)):
             return answer != nil && answer == value
+        case let (.quantity(answer), .quantity(value)):
+            return answer.equals(value)
         default:
             switch order(comparedTo: expected) {
             case .ordered(let result): return result == .orderedSame

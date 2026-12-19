@@ -16,6 +16,11 @@ package struct RecordedQuantityUnit: Hashable, Sendable {
     package let code: String?
     package let text: String?
 
+    /// Whether the unit has a computable identity: a code and the system that defines it.
+    private var isCoded: Bool {
+        system != nil && code != nil
+    }
+
     /// qty-3: a `Quantity` with a code also has a system, so a code without a system is recorded as text.
     package init(system: URL?, code: String?, text: String?) {
         self.system = system
@@ -23,19 +28,26 @@ package struct RecordedQuantityUnit: Hashable, Sendable {
         self.text = text ?? code
     }
 
-    /// Whether an answer in this unit has an order relative to a threshold in `threshold`, as the pair rules decide.
+    /// FHIR compares strings by their characters as written, without Unicode normalization.
+    private static func isSameText(_ left: String?, _ right: String?) -> Bool {
+        left.map { Array($0.utf8) } == right.map { Array($0.utf8) }
+    }
+
+    /// Whether equal values in this unit and in `other` are equal quantities, as the Questionnaire Exchange guide decides.
     ///
-    /// Units are not converted. A threshold with a code orders answers with the same code, and the same system
-    /// where the threshold names one; a threshold with only unit text orders answers with the same text; a
-    /// threshold without a unit orders only answers without a unit.
-    package func orders(with threshold: Self) -> Bool {
-        if let code = threshold.code {
-            return self.code == code && (threshold.system == nil || system == threshold.system)
+    /// Units are not converted. Coded units are the same when code and system are, whatever their text. Units without
+    /// a code are the same when their text is, also when both have none. A coded unit is never the same as an uncoded one.
+    package func isSame(as other: Self) -> Bool {
+        if isCoded, other.isCoded {
+            return system == other.system && Self.isSameText(code, other.code)
         }
-        if let text = threshold.text {
-            return self.text == text
-        }
-        return code == nil && text == nil
+        return system == nil && other.system == nil && Self.isSameText(text, other.text)
+    }
+
+    /// Whether a quantity in this unit is less than, equal to or greater than one in `other`. Only quantities in the
+    /// same coded unit have an order: a text does not identify a unit, and units are not converted.
+    package func orders(with other: Self) -> Bool {
+        isCoded && isSame(as: other)
     }
 }
 

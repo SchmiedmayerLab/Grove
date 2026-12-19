@@ -30,8 +30,10 @@ enum ConditionAnswer {
         case ordered(ComparisonResult)
         /// The values have no order, and are equal or not.
         case equal(Bool)
-        /// The values could be ordered, but their precision or unit leaves the order open.
+        /// The values could be ordered, but their precision leaves the order open.
         case unknown
+        /// The values are equal or not, but their units leave the order open.
+        case unordered(isEqual: Bool)
         /// The values are of different kinds: not equal, and without an order.
         case incomparable
 
@@ -41,6 +43,7 @@ enum ConditionAnswer {
             case .ordered(let order): order == .orderedSame
             case .equal(let equal): equal
             case .unknown: nil
+            case .unordered(let isEqual): isEqual
             case .incomparable: false
             }
         }
@@ -205,7 +208,10 @@ enum ConditionAnswer {
         case let (.quantity(answer, unit), .quantity(value, system, code, text)):
             // `expected` is recorded for the question (see `recorded(for:)`), as the exported condition is.
             let threshold = RecordedQuantityUnit(system: system, code: code, text: text)
-            return unit.orders(with: threshold) ? .ordered(Self.compare(answer, value)) : .unknown
+            let order = Self.compare(answer, value)
+            return unit.orders(with: threshold)
+                ? .ordered(order)
+                : .unordered(isEqual: order == .orderedSame && unit.isSame(as: threshold))
         case let (.date(answer, style), .date(value)):
             return Self.compare(answer, value, style: style).map { .ordered($0) } ?? .unknown
         default:
@@ -225,26 +231,24 @@ extension [ConditionAnswer] {
     ) -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
         let comparisons = map { $0.comparison(with: value) }
         // An answer whose comparison is open decides nothing, so the outcome is open unless another answer decides it.
-        let isOpen = comparisons.contains {
-            guard case .unknown = $0 else {
-                return false
-            }
-            return true
-        }
         func ordered(_ accepted: Set<ComparisonResult>) -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
-            let holds = comparisons.contains {
-                guard case .ordered(let order) = $0 else {
-                    return false
+            var isOpen = false
+            for comparison in comparisons {
+                switch comparison {
+                case .ordered(let order) where accepted.contains(order): return true
+                case .unknown, .unordered: isOpen = true
+                case .ordered, .equal, .incomparable: continue
                 }
-                return accepted.contains(order)
             }
-            return holds ? true : isOpen ? nil : false
+            return isOpen ? nil : false
         }
+        let equalities = comparisons.map(\.isEqual)
+        let hasEqual = equalities.contains(true) ? true : equalities.contains(nil) ? nil : false
         switch `operator` {
         case .equal:
-            return comparisons.contains { $0.isEqual == true } ? true : isOpen ? nil : false
+            return hasEqual
         case .notEqual:
-            return comparisons.contains { $0.isEqual == true } ? false : isOpen ? nil : true
+            return hasEqual.map(!)
         case .lessThan:
             return ordered([.orderedAscending])
         case .greaterThan:
