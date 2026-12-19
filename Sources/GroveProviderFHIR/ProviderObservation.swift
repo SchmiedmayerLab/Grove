@@ -21,7 +21,17 @@ enum ProviderObservation {
         case timestamp(ProviderTimestamp)
         case providerInterval(ProviderInterval)
 
-        func value(timeZone: TimeZone) throws -> Observation.EffectiveX {
+        /// - parameter statesZoneName: Whether the source states `timeZone` by its IANA name, which then travels as the
+        ///     `timezone` extension of each endpoint. A fixed offset has no such name.
+        func value(timeZone: TimeZone, statesZoneName: Bool) throws -> Observation.EffectiveX {
+            func dateTime(_ date: Date) throws -> FHIRPrimitive<DateTime> {
+                let value = try ExchangeInstant.fhirDateTime(date, offsetIn: timeZone)
+                let identifier = timeZone.identifier
+                guard statesZoneName, identifier != "GMT", TimeZone.knownTimeZoneIdentifiers.contains(identifier) else {
+                    return FHIRPrimitive(value)
+                }
+                return FHIRPrimitive(value, extension: [Extension(url: Canonicals.timezone, value: .code(identifier.asFHIRStringPrimitive()))])
+            }
             switch self {
             case .timestamp(let timestamp):
                 return try .dateTime(FHIRPrimitive(DateTime(timestamp.originalValue)))
@@ -31,17 +41,12 @@ enum ProviderObservation {
                     start: FHIRPrimitive(DateTime(interval.start.originalValue))
                 ))
             case .instant(let date):
-                return try .dateTime(FHIRPrimitive(ExchangeInstant.fhirDateTime(date, offsetIn: timeZone)))
+                return try .dateTime(dateTime(date))
             case let .interval(start, end):
                 guard start < end else {
                     throw ProviderConversionError.invalidInterval
                 }
-                return try .period(
-                    Period(
-                        end: FHIRPrimitive(ExchangeInstant.fhirDateTime(end, offsetIn: timeZone)),
-                        start: FHIRPrimitive(ExchangeInstant.fhirDateTime(start, offsetIn: timeZone))
-                    )
-                )
+                return try .period(Period(end: dateTime(end), start: dateTime(start)))
             }
         }
     }
@@ -104,7 +109,11 @@ enum ProviderObservation {
             status: .init(.final)
         )
         observation.meta = Meta(profile: [contract.profile, adapter])
-        observation.effective = try effective.value(timeZone: context.sourceTimeZone)
+        // Withings states an IANA zone with its records. Oura states only offsets, which name no zone.
+        observation.effective = try effective.value(
+            timeZone: context.sourceTimeZone,
+            statesZoneName: adapter == Profile.withingsObservation
+        )
         observation.category = contract.category.map { [CodeableConcept(coding: [coding($0)])] }
         if let fixed = contract.method {
             guard method == nil || method == fixed.code else { throw ProviderConversionError.invalidContract(contract.id) }

@@ -22,7 +22,7 @@ import Testing
 struct WithingsFHIRTests {
     static let date = Date(timeIntervalSince1970: 1_800_000_000)
 
-    static func context(account: String = "account-one") throws -> ProviderConversionContext {
+    static func context(account: String = "account-one", timeZone: TimeZone? = nil) throws -> ProviderConversionContext {
         let scope = try OpaqueIdentityScope(
             root: "https://study.example.org/identity",
             keyID: "provider-test",
@@ -39,7 +39,7 @@ struct WithingsFHIRTests {
             producer: producer,
             scope: .account(BusinessIdentifier(system: "https://study.example.org/provider-account", value: account)),
             instant: date.addingTimeInterval(60),
-            sourceTimeZone: #require(TimeZone(secondsFromGMT: 0))
+            sourceTimeZone: #require(timeZone ?? TimeZone(secondsFromGMT: 0))
         )
     }
 
@@ -84,6 +84,35 @@ struct WithingsFHIRTests {
         let pressure = try #require(bundle.entry?.compactMap { $0.resource?.get() as? Observation }.first)
         #expect(pressure.component?.count == 2)
         #expect(pressure.issued == nil)
+    }
+
+    @Test("A named source zone travels with every effective time, and a fixed offset names none")
+    func sourceZoneName() throws {
+        func zoneNames(_ zone: TimeZone) throws -> [String?] {
+            let context = try Self.context(timeZone: zone)
+            let group = WithingsMeasureGroup(id: "one", date: Self.date, measures: [.init(type: 1, value: 70, unit: 0)])
+            let running = try #require(ProviderWorkoutActivity(rawValue: "running"))
+            let workout = WithingsSummary.workout(id: "two", interval: DateInterval(start: Self.date, duration: 60), activity: running)
+            let results = try ProviderFHIRConverter.convert(group, context: context) + ProviderFHIRConverter.convert(workout, context: context)
+            return try results.flatMap { result -> [String?] in
+                let json = try #require(result.record?.json)
+                let bundle = try JSONDecoder().decode(ModelsR4.Bundle.self, from: json)
+                let observation = try #require(bundle.entry?.compactMap { $0.resource?.get() as? Observation }.first)
+                let times: [FHIRPrimitive<DateTime>?] = switch observation.effective {
+                case .dateTime(let time): [time]
+                case .period(let period): [period.start, period.end]
+                default: []
+                }
+                return times.map { time in
+                    guard case .code(let name)? = time?.extension?.first(where: { $0.url == Canonicals.timezone })?.value else {
+                        return nil
+                    }
+                    return name.value?.string
+                }
+            }
+        }
+        #expect(try zoneNames(#require(TimeZone(identifier: "Europe/Berlin"))) == ["Europe/Berlin", "Europe/Berlin", "Europe/Berlin"])
+        #expect(try zoneNames(#require(TimeZone(secondsFromGMT: 3_600))) == [nil, nil, nil])
     }
 
     @Test("An unpaired pressure, ambiguous type, and undocumented AF value never produce a fabricated measurement")
