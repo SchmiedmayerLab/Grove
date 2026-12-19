@@ -300,6 +300,108 @@ def append_url_slice_fields(projection, index, report, profiles, snapshots):
     return applications
 
 
+IDENTIFIER_CHILDREN = ("use", "type", "system", "value", "period", "assigner")
+
+
+def prove_identifier_binding_selector(index, row, elements, rules, field):
+    """The binding descriptor owns the complete signed type-pattern selection proof."""
+    from generate_grove_fhir_required_bindings import identifier_slice_occurrence, Unproved
+
+    rule_id = field["ruleID"]
+    rule = rules[rule_id]
+    selector = field["identifierSlice"]
+    slice_id = row["type"] + ".identifier:" + selector["name"]
+    use = elements.get(slice_id + ".use")
+    if (rule_id not in row["snapshotRules"] or rule["kind"] != "binding"
+            or rule["element"] != slice_id + ".use" or use is None
+            or rule.get("path") != use["path"] or ("binding", rule["value"]) not in list(element_rules(use))):
+        raise ValueError(f"identifier selector has no exact binding obligation: {row['identity']} {slice_id}")
+    try:
+        proof = identifier_slice_occurrence(index, row, elements, use)
+    except Unproved as error:
+        raise ValueError(f"identifier selector wire proof disagreement: {row['identity']} {slice_id}") from error
+    if proof != (field["name"], field["kind"], field["repeating"], selector):
+        raise ValueError(f"identifier selector descriptor disagreement: {row['identity']} {slice_id}")
+    return slice_id
+
+
+def append_identifier_slice_fields(projection, index, report, profiles, snapshots):
+    """Use only the existing proved IdentifierUse selectors and direct typed child paths."""
+    rules = report["rules"]
+    bindings = report["requiredBindingCoverage"]
+    binding_profiles = {tuple(profile["identity"]): profile for profile in bindings["profiles"]}
+    applications = 0
+    for profile in profiles:
+        identity = tuple(profile["identity"])
+        row = snapshots[identity]
+        resource_type = row["type"]
+        elements = rows(index.resources[(*identity, "StructureDefinition")])
+        prohibited = set(row["prohibitedElements"])
+        unmapped = set(profile["unmappedRuleIDs"])
+        by_element = defaultdict(list)
+        for identifier in row["snapshotRules"]:
+            rule = rules[identifier]
+            if identifier in unmapped and rule["kind"] == "constraint" and rule["value"].get("key") == "ele-1":
+                by_element[rule["element"]].append(identifier)
+        seen = set()
+        for binding_index in binding_profiles[identity]["fieldIndexes"]:
+            binding = bindings["fields"][binding_index]
+            if "identifierSlice" not in binding:
+                continue
+            slice_id = prove_identifier_binding_selector(index, row, elements, rules, binding)
+            if slice_id in seen:
+                raise ValueError(f"duplicate identifier selector: {identity} {slice_id}")
+            seen.add(slice_id)
+            if slice_id in prohibited:
+                continue
+            original_chain = core_chain(index, identity[0], resource_type, ["identifier"])
+            if original_chain is None:
+                continue
+            original, original_elements = original_chain[0]
+            parent = projection.member(identity[0], "identifier", elements[slice_id], original, original_elements)
+            if parent is None or not projection.members[parent]["arms"]:
+                continue
+            for leaf in ("", *IDENTIFIER_CHILDREN):
+                element_id = slice_id + ("." + leaf if leaf else "")
+                if element_id in prohibited or not by_element[element_id]:
+                    continue
+                element = elements[element_id]
+                path = resource_type + ".identifier" + ("." + leaf if leaf else "")
+                if (element.get("path") != path or any(element.get(k) for k in (
+                        "slicing", "sliceIsConstraining", "contentReference", "modifierExtension"))
+                        or (leaf and (element.get("sliceName") or any(k.startswith(element_id + ":") for k in elements)))):
+                    continue
+                if leaf:
+                    chain = core_chain(index, identity[0], resource_type, ["identifier", leaf])
+                    if chain is None:
+                        continue
+                    target_original, target_elements = chain[-1]
+                else:
+                    target_original, target_elements = original, original_elements
+                target = projection.member(identity[0], leaf or "identifier", element, target_original, target_elements, target=True)
+                if target is None or not projection.members[target]["arms"]:
+                    continue
+                checks = []
+                for identifier in by_element[element_id]:
+                    rule = rules[identifier]
+                    value = rule["value"]
+                    source, expression, predicate = EXPRESSIONS[value["key"]]
+                    if (rule.get("path") != path or ("constraint", value) not in list(element_rules(element))
+                            or value.get("expression") != expression or value.get("severity") != "error"
+                            or value.get("source") not in {FHIR + source, FHIR + source + "|4.0.1"}):
+                        raise ValueError(f"inherited identifier invariant provenance disagreement: {identity} {element_id}")
+                    checks.append({"ruleID": identifier, "predicate": predicate})
+                profile["fieldIndexes"].append(projection.intern(projection.fields, projection.field_ids, {
+                    "parents": [parent] if leaf else [], "target": target, "checks": checks,
+                    "identifierSliceBindingField": binding_index,
+                }))
+                unmapped -= {check["ruleID"] for check in checks}
+                applications += len(checks)
+        profile["unmappedRuleIDs"] = sorted(unmapped)
+    projection.reasons["sliceRootOrDepth"] -= applications
+    return applications
+
+
 def generated_inherited_invariants(index, report, direct, nested):
     for key, (source, expression, _) in EXPRESSIONS.items():
         definition = core_definition(index, CORE, source)
@@ -384,10 +486,12 @@ def generated_inherited_invariants(index, report, direct, nested):
             "complete": False, "executionStatus": "unresolved",
         })
     url_slice_applications = append_url_slice_fields(projection, index, report, profiles, snapshots)
+    identifier_slice_applications = append_identifier_slice_fields(projection, index, report, profiles, snapshots)
     return {"profiles": profiles, "members": projection.members, "shapes": projection.shapes,
             "fields": projection.fields, "excludedRuleCounts": dict(sorted(projection.reasons.items())),
             "urlSliceApplications": url_slice_applications,
-            "scope": "Exact inherited ele-1 and ext-1 at proved unsliced paths and selected URL-discriminated Extension slices; other slices and references remain unresolved."}
+            "identifierSliceApplications": identifier_slice_applications,
+            "scope": "Exact inherited ele-1 and ext-1 at proved unsliced paths and selected URL-discriminated Extension or type-pattern Identifier slices; other slices and references remain unresolved."}
 
 
 def inherited_swift(coverage, rules, quote, array):
@@ -409,6 +513,8 @@ def inherited_swift(coverage, rules, quote, array):
     lines.extend(["    ]", "", "    static let inheritedInvariantFields: [InheritedInvariantEvaluator.Field] = ["])
     for field in coverage["fields"]:
         selector = f', sliceURL: {quote(field["urlSlice"]["url"])}' if "urlSlice" in field else ""
+        if "identifierSliceBindingField" in field:
+            selector = f', identifierSliceBindingField: {field["identifierSliceBindingField"]}'
         lines.append(f'        .init(parents: {field["parents"]}, target: {field["target"]}{selector}, checks: [')
         for check in field["checks"]:
             identifier = check["ruleID"]

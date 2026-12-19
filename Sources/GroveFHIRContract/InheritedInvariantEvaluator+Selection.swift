@@ -1,0 +1,66 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+extension InheritedInvariantEvaluator {
+    static func selectIdentifierSlice(
+        _ occurrences: [Occurrence], selector: RequiredBindingEvaluator.IdentifierSlice
+    ) -> ReadResult {
+        var selected: [Occurrence] = []
+        for occurrence in occurrences {
+            guard occurrence.representation == .object else {
+                return .unresolved
+            }
+            switch selector.selection(occurrence.members) {
+            case .member:
+                selected.append(occurrence)
+            case .nonmember:
+                continue
+            case .unresolved:
+                return .unresolved
+            }
+        }
+        return .known(selected)
+    }
+
+    /// All physical occurrences must have an unambiguous literal discriminator.
+    static func selectURLSlice(_ located: [Located], url: String) -> LocatedResult {
+        var selected: [Located] = []
+        for occurrence in located {
+            let members = occurrence.occurrence.members
+            guard occurrence.occurrence.representation == .object, members["_url"] == nil,
+                  let written = members["url"]?.string, literalAbsoluteURL(written) else {
+                return .unresolved
+            }
+            if written.utf8.elementsEqual(url.utf8) {
+                selected.append(occurrence)
+            }
+        }
+        return .known(selected)
+    }
+
+    private static func literalAbsoluteURL(_ text: String) -> Bool {
+        guard text.utf8.prefix(4097).count <= 4096,
+              text.utf8.allSatisfy({ asciiAlphanumeric($0) || "-._~:/?#@!$&'()*+,;=".utf8.contains($0) }),
+              text.utf8.filter({ $0 == 35 }).count <= 1,
+              text.hasPrefix("https://") || text.hasPrefix("http://") else {
+            return false
+        }
+        let host = text.dropFirst(text.hasPrefix("https://") ? 8 : 7).prefix { !"/?#".contains($0) }
+        return !host.isEmpty && host.split(separator: ".", omittingEmptySubsequences: false).allSatisfy { label in
+            guard let first = label.utf8.first, let last = label.utf8.last else {
+                return false
+            }
+            return asciiAlphanumeric(first) && asciiAlphanumeric(last)
+                && label.utf8.allSatisfy { asciiAlphanumeric($0) || $0 == 45 }
+        }
+    }
+
+    private static func asciiAlphanumeric(_ byte: UInt8) -> Bool {
+        (65...90).contains(byte) || (97...122).contains(byte) || (48...57).contains(byte)
+    }
+}
