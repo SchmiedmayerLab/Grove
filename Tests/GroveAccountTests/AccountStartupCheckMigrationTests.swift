@@ -31,7 +31,7 @@ struct AccountStartupCheckMigrationTests {
 
         let followUp = state.evaluate(for: accountA, missingKeys: [AccountKeys.name])
 
-        #expect(followUp == nil, "A completed check from pre-Grove build must not re-prompt the user.")
+        #expect(followUp.isEmpty, "A completed check from pre-Grove build must not re-prompt the user.")
         #expect(state.verifiedAccount == true)
         #expect(state.verifiedAccountId == accountA.accountId)
         #expect(state.legacyVerifiedAccount == nil, "Transitional legacy key must be cleared once migrated.")
@@ -48,7 +48,7 @@ struct AccountStartupCheckMigrationTests {
 
         let followUp = state.evaluate(for: accountA, missingKeys: [AccountKeys.name])
 
-        #expect(followUp?.count == 1, "An incomplete pre-Grove check must prompt for missing keys.")
+        #expect(followUp.count == 1, "An incomplete pre-Grove check must prompt for missing keys.")
         #expect(state.verifiedAccount == true)
         #expect(state.verifiedAccountId == accountA.accountId)
         #expect(state.legacyVerifiedAccount == nil, "Legacy false value should be cleared.")
@@ -61,7 +61,7 @@ struct AccountStartupCheckMigrationTests {
 
         let followUp = state.evaluate(for: accountA, missingKeys: [AccountKeys.name, AccountKeys.genderIdentity])
 
-        #expect(followUp?.count == 2)
+        #expect(followUp.count == 2)
         #expect(state.verifiedAccount == true)
         #expect(state.verifiedAccountId == accountA.accountId)
         #expect(state.legacyVerifiedAccount == nil)
@@ -78,7 +78,7 @@ struct AccountStartupCheckMigrationTests {
 
         let followUp = state.evaluate(for: accountA, missingKeys: [AccountKeys.name])
 
-        #expect(followUp == nil, "Already verified account must not be prompted again.")
+        #expect(followUp.isEmpty, "Already verified account must not be prompted again.")
         #expect(state.verifiedAccount == true)
         #expect(state.verifiedAccountId == accountA.accountId)
     }
@@ -100,7 +100,7 @@ struct AccountStartupCheckMigrationTests {
         let followUp = state.evaluate(for: accountB, missingKeys: [AccountKeys.genderIdentity])
 
         #expect(
-            followUp?.count == 1,
+            followUp.count == 1,
             "Account B must not have its follow-up suppressed by Account A's completed check."
         )
         #expect(state.verifiedAccount == true)
@@ -121,7 +121,7 @@ struct AccountStartupCheckMigrationTests {
         // Account A logs in with no missing keys
         let followUp = state.evaluate(for: accountA, missingKeys: [])
 
-        #expect(followUp == nil)
+        #expect(followUp.isEmpty)
         #expect(state.verifiedAccount == true)
         #expect(state.verifiedAccountId == accountA.accountId)
     }
@@ -144,7 +144,7 @@ struct AccountStartupCheckMigrationTests {
         let accountC = AccountDetails.mock(id: UUID())
         let followUp = state.evaluate(for: accountC, missingKeys: [AccountKeys.name])
 
-        #expect(followUp?.count == 1, "Late login must still be verified rather than suppressed by timeout.")
+        #expect(followUp.count == 1, "Late login must still be verified rather than suppressed by timeout.")
         #expect(state.verifiedAccountId == accountC.accountId)
     }
 }

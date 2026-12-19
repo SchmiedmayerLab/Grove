@@ -15,13 +15,14 @@ import GroveLegacyIdentifiers
 struct AccountStartupCheckState: Equatable {
     var verifiedAccount: Bool
     var verifiedAccountId: String?
-    var legacyVerifiedAccount: Bool?
+    // `nil` means the pre-Grove scene storage key was never written, which differs from a stored `false`.
+    var legacyVerifiedAccount: Bool? // swiftlint:disable:this discouraged_optional_boolean
 
 
     init(
         verifiedAccount: Bool = false,
         verifiedAccountId: String? = nil,
-        legacyVerifiedAccount: Bool? = nil
+        legacyVerifiedAccount: Bool? = nil // swiftlint:disable:this discouraged_optional_boolean
     ) {
         self.verifiedAccount = verifiedAccount
         self.verifiedAccountId = verifiedAccountId
@@ -34,22 +35,21 @@ struct AccountStartupCheckState: Equatable {
     /// - Parameters:
     ///   - details: Current account details.
     ///   - missingKeys: Missing required keys for the current account configuration.
-    /// - Returns: Missing keys that require a follow-up sheet presentation, or `nil` if already verified or migrated.
+    /// - Returns: Missing keys that require a follow-up sheet presentation; empty if already verified or migrated.
     mutating func evaluate(
         for details: AccountDetails,
         missingKeys: [any AccountKey.Type]
-    ) -> [any AccountKey.Type]? {
+    ) -> [any AccountKey.Type] {
         // Handle migration from pre-Grove Spezi scene storage:
         if legacyVerifiedAccount == true {
             LegacyIdentifierReport.encountered(
                 LegacySceneStorageKey.accountStartupCheck,
-                in: "GroveAccount",
-                .duringMigration
+                in: "GroveAccount"
             )
             verifiedAccount = true
             verifiedAccountId = details.accountId
             legacyVerifiedAccount = nil
-            return nil
+            return []
         } else if legacyVerifiedAccount != nil {
             legacyVerifiedAccount = nil
         }
@@ -57,16 +57,12 @@ struct AccountStartupCheckState: Equatable {
         // Avoid allowing stale state from another account to suppress a required follow-up:
         let isAlreadyVerified = verifiedAccount && verifiedAccountId == details.accountId
         guard !isAlreadyVerified else {
-            return nil
+            return []
         }
 
         verifiedAccount = true
         verifiedAccountId = details.accountId
-
-        if !missingKeys.isEmpty {
-            return missingKeys
-        }
-        return nil
+        return missingKeys
     }
 
     /// Handles the 5-second initial startup timeout when no account details have completed setup.

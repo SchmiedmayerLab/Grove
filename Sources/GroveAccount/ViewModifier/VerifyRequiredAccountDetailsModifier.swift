@@ -31,7 +31,7 @@ struct VerifyRequiredAccountDetailsModifier: ViewModifier {
         // periphery:ignore - read by the synthesized Equatable that drives change detection
         let isIncomplete: Bool? // swiftlint:disable:this discouraged_optional_boolean
         // periphery:ignore - read by the synthesized Equatable that drives change detection
-        let isAnonymous: Bool?
+        let isAnonymous: Bool? // swiftlint:disable:this discouraged_optional_boolean
     }
     private let enabled: Bool
 
@@ -43,7 +43,7 @@ struct VerifyRequiredAccountDetailsModifier: ViewModifier {
     @SceneStorage("org.grovealliance.account.startupAccountCheck.accountId")
     private var verifiedAccountId: String?
     @SceneStorage(LegacySceneStorageKey.accountStartupCheck)
-    private var legacyVerifiedAccount: Bool?
+    private var legacyVerifiedAccount: Bool? // swiftlint:disable:this discouraged_optional_boolean
 
     @State private var followUpSession: FollowUpSession?
 
@@ -85,7 +85,8 @@ struct VerifyRequiredAccountDetailsModifier: ViewModifier {
                 )
 
                 let missingKeys = account.configuration.missingRequiredKeys(for: details)
-                if let followUpKeys = checkState.evaluate(for: details, missingKeys: missingKeys) {
+                let followUpKeys = checkState.evaluate(for: details, missingKeys: missingKeys)
+                if !followUpKeys.isEmpty {
                     followUpSession = FollowUpSession(details: details, requiredKeys: followUpKeys)
                 }
 
