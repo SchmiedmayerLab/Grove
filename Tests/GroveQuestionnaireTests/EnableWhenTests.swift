@@ -1032,15 +1032,22 @@ struct EnableWhenTests {
             return target
         }
         targets.insert(contentsOf: [weight, dose, height], at: 0)
-        let questionnaire = try questionnaire(targets)
-        let responses = QuestionnaireResponses(questionnaire: questionnaire)
-        responses.responses["weight"] = .init(value: .number(85))
-        responses.responses["dose"] = .init(value: .number(5))
-        responses.responses["height"] = .init(value: .quantity(70, unitCode: "[in_i]"))
-        for entry in cases {
-            #expect(try enabled(entry.id, in: responses) == entry.enabled, "\(entry.id)")
+        func responses(to items: [ModelsR4.QuestionnaireItem]) throws -> QuestionnaireResponses {
+            let responses = QuestionnaireResponses(questionnaire: try questionnaire(items))
+            responses.responses["weight"] = .init(value: .number(85))
+            responses.responses["dose"] = .init(value: .number(5))
+            responses.responses["height"] = .init(value: .quantity(70, unitCode: "[in_i]"))
+            return responses
         }
-        #expect(try disagreements(answeringEnabled: cases.map(\.id), in: responses).isEmpty)
+        let all = try responses(to: targets)
+        for entry in cases {
+            #expect(try enabled(entry.id, in: all) == entry.enabled, "\(entry.id)")
+        }
+        // A unit without a system has no export, so the pair rules decide only the conditions on the other questions.
+        #expect(throws: ExportError.self) { try ModelsR4.Questionnaire(all.questionnaire) }
+        let uncoded = Set(cases.filter { $0.question == "dose" }.map(\.id) + ["dose"])
+        let exported = try responses(to: targets.filter { !uncoded.contains($0.linkId.value?.string ?? "") })
+        #expect(try disagreements(answeringEnabled: cases.map(\.id).filter { !uncoded.contains($0) }, in: exported).isEmpty)
     }
 
     /// A date-time condition keeps the offset and the fraction of a second it is written with, on import and on
@@ -1200,7 +1207,7 @@ extension EnableWhenTests {
             authoredTimeZone: questionnaireResponseTestTimeZone
         )
         return PairValidator().issues(questionnaire: questionnaire, response: response)
-            .filter { $0.code == .itemDisabled || $0.code == .requiredItem }
+            .filter { [.itemDisabled, .requiredItem, .answerUnit].contains($0.code) }
     }
 
     private func enabled(_ taskId: String, in responses: QuestionnaireResponses) throws -> Bool {
