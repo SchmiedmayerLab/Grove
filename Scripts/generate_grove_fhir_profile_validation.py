@@ -17,6 +17,8 @@ REVISION = "9979c5e1d9f2a67a05c8dcc78cf33e133f89171e"
 VERSION = "0.10.0"
 VALIDATOR_MANIFEST_SHA = "79ef47010577b80262c03b0e8d96ae3d62d1eb88967ef441598dc56d33539495"
 PROVENANCE_SHA = "45eb7767ff735e02892bf786d7e529a6a1669ce8cd7e3ad0b416fd139eb2a29d"
+# Set only when the new signed guide and its reviewed source-build archive are available.
+SOURCE_EVIDENCE_SHA: str | None = None
 FHIR = "http://hl7.org/fhir/StructureDefinition/"
 GROVE = "https://grovealliance.org/fhir/"
 IMPOSE = FHIR + "structuredefinition-imposeProfile"
@@ -74,6 +76,8 @@ def imposed(resource):
 
 
 def load_packages(evidence: Path, assets: Path):
+    if SOURCE_EVIDENCE_SHA is not None:
+        raise ValueError("the current guide pin requires public source evidence")
     manifest = json.loads(verified(assets / "manifest.json", VALIDATOR_MANIFEST_SHA))
     provenance = json.loads(verified(evidence / f"build-provenance-{VERSION}.json", PROVENANCE_SHA))
     release_bytes = verified(evidence / f"release-manifest-{VERSION}.json", provenance["releaseManifestSha256"])
@@ -318,7 +322,7 @@ def reachable_definition_conflicts(index, roots):
     return result
 
 
-def inventory(index, roots, packages, closure, facts):
+def inventory(index, roots, packages, closure, facts, source_sha=None):
     # Base snapshots supply provenance; their constraints are already inherited into the derived
     # snapshot. Imposed profiles apply additionally. Type profiles and datatypes apply conditionally
     # when the element/slice occurs; reference-target profiles apply to the referenced resource.
@@ -380,7 +384,8 @@ def inventory(index, roots, packages, closure, facts):
                 pending.append((*ref["candidates"][0], "StructureDefinition"))
         snapshots.append(row)
     return {"schemaVersion": 2, "guideRevision": REVISION, "guideVersion": VERSION,
-            "validatorManifestSHA256": VALIDATOR_MANIFEST_SHA, "buildProvenanceSHA256": PROVENANCE_SHA,
+            **({"sourceEvidenceSHA256": source_sha} if source_sha else {"validatorManifestSHA256": VALIDATOR_MANIFEST_SHA}),
+            "buildProvenanceSHA256": PROVENANCE_SHA,
             "packages": {key: {**packages[key], "inClosure": key in closure} for key in sorted(packages)},
             "guideProfiles": [list(key[:3]) for key in guide_profiles],
             "snapshots": sorted(snapshots, key=lambda row: row["identity"]),
@@ -863,11 +868,17 @@ def producer_catalogs(evidence, provenance):
     archive = evidence / machine["archive"]
     archive_bytes = verified(archive, machine["archiveSha256"])
     with tarfile.open(fileobj=io.BytesIO(archive_bytes)) as tar:
-        catalog = json.load(tar.extractfile("catalog/measurement-catalog.json"))
-        claims = json.load(tar.extractfile("catalog/profile-claims.json"))["observationAdapterClaim"]
-        healthkit_catalog = json.load(tar.extractfile("catalog/healthkit-adapter.json"))
-        providers_catalog = json.load(tar.extractfile("catalog/providers-adapter.json"))
-    return catalog, claims, healthkit_catalog, providers_catalog
+        return catalogs_from_files({name: tar.extractfile(name).read() for name in (
+            "catalog/measurement-catalog.json", "catalog/profile-claims.json",
+            "catalog/healthkit-adapter.json", "catalog/providers-adapter.json",
+        )})
+
+
+def catalogs_from_files(files):
+    return (json.loads(files["catalog/measurement-catalog.json"]),
+            json.loads(files["catalog/profile-claims.json"])["observationAdapterClaim"],
+            json.loads(files["catalog/healthkit-adapter.json"]),
+            json.loads(files["catalog/providers-adapter.json"]))
 
 
 def grouped_panel_codes(provider, measurement_id, component_ids):
@@ -1402,7 +1413,7 @@ def device_swift(devices, quote, array, render):
     return lines + ["    ]"]
 
 
-def swift(facts, coverage_sha256, scalars, displays, panel, devices, rule_coverage, structural_coverage, inventory_rules, nested_coverage):
+def swift(facts, coverage_sha256, scalars, displays, panel, devices, rule_coverage, structural_coverage, inventory_rules, nested_coverage, source_sha=None):
     def quote(value):
         return json.dumps(value, ensure_ascii=False)
     def array(values):
@@ -1444,7 +1455,8 @@ def swift(facts, coverage_sha256, scalars, displays, panel, devices, rule_covera
         f"    package static let guideVersion = {quote(VERSION)}",
         '    package static let fhirVersion = "4.0.1"',
         f"    package static let buildProvenanceSHA256 = {quote(PROVENANCE_SHA)}",
-        f"    package static let validatorManifestSHA256 = {quote(VALIDATOR_MANIFEST_SHA)}",
+        (f"    package static let sourceEvidenceSHA256 = {quote(source_sha)}" if source_sha
+         else f"    package static let validatorManifestSHA256 = {quote(VALIDATOR_MANIFEST_SHA)}"),
         f"    package static let coverageSHA256 = {quote(coverage_sha256)}",
         "    package static let nativeAdmissionQualified = false", "",
         "    package struct Cardinality: Hashable, Sendable {",
@@ -1592,14 +1604,12 @@ def swift(facts, coverage_sha256, scalars, displays, panel, devices, rule_covera
     return "\n".join(lines)
 
 
-def generate(evidence, assets):
-    packages, archives, roots, closure, provenance = load_packages(evidence, assets)
+def generate_from_packages(packages, archives, roots, closure, assets, catalogs, source_sha=None):
     index = load_resources(packages, archives, closure, assets)
-    catalogs = producer_catalogs(evidence, provenance)
     facts = heart_rate_facts(index, roots, catalogs)
     scalars = scalar_profiles(index, roots, catalogs, facts)
     panel = blood_pressure_facts(index, roots, catalogs, facts)
-    coverage = inventory(index, roots, packages, closure, facts)
+    coverage = inventory(index, roots, packages, closure, facts, source_sha)
     rule_coverage = heart_rate_rule_coverage(index, coverage, facts)
     coverage["heartRateRuleCoverage"] = rule_coverage
     structural_coverage = structural_rule_coverage(index, coverage)
@@ -1610,4 +1620,30 @@ def generate(evidence, assets):
     displays = recording_method_displays(index, roots)
     devices = device_facts(index, roots)
     return swift(facts, digest(coverage_json.encode()), scalars, displays, panel, devices, rule_coverage,
-                 structural_coverage, coverage["rules"], nested_coverage), coverage_json
+                 structural_coverage, coverage["rules"], nested_coverage, source_sha), coverage_json
+
+
+def generate(evidence, assets):
+    packages, archives, roots, closure, provenance = load_packages(evidence, assets)
+    return generate_from_packages(packages, archives, roots, closure, assets, producer_catalogs(evidence, provenance))
+
+
+def verify_public_source(evidence, assets):
+    import grove_fhir_source_evidence as public
+
+    source = public.read_source(evidence, SOURCE_EVIDENCE_SHA, PROVENANCE_SHA, REVISION, VERSION)
+    packages, archives, roots, closure, metadata = public.package_closure(source, assets / "packages")
+    public.verify_cache(assets / "cache", metadata)
+    timezone_swift = public.timezone_swift(source, archives, assets / public.wheel_name(source))
+    return source, packages, archives, roots, closure, timezone_swift
+
+
+def generate_source(evidence, assets):
+    import generate_grove_fhir_provenance_validation as provenance
+
+    source, packages, archives, roots, closure, timezone_swift = verify_public_source(evidence, assets)
+    profile_swift, coverage = generate_from_packages(
+        packages, archives, roots, closure, assets, catalogs_from_files(source.machine), SOURCE_EVIDENCE_SHA
+    )
+    provenance_swift = provenance.generate_from_packages(packages, archives, roots, closure, assets)
+    return profile_swift, coverage, timezone_swift, provenance_swift

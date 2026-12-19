@@ -1899,6 +1899,10 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--catalog-directory", type=Path)
     parser.add_argument("--profile-guide-evidence", type=Path)
+    parser.add_argument("--profile-source-evidence", type=Path)
+    parser.add_argument("--profile-timezone-output", type=Path, default=Path("Sources/GroveFHIRContract/GeneratedTimezoneRules.swift"))
+    parser.add_argument("--profile-provenance-output", type=Path,
+                        default=Path("Sources/GroveFHIRContract/GeneratedProvenanceValidation.swift"))
     parser.add_argument("--profile-validator-assets", type=Path)
     parser.add_argument(
         "--profile-validation-output", type=Path,
@@ -1917,7 +1921,8 @@ def main() -> int:
     )
     parser.add_argument("--check", action="store_true")
     arguments = parser.parse_args()
-    profile_mode = arguments.profile_guide_evidence or arguments.profile_validator_assets or arguments.profile_coverage_output
+    profile_mode = (arguments.profile_guide_evidence or arguments.profile_source_evidence
+                    or arguments.profile_validator_assets or arguments.profile_coverage_output)
     if arguments.catalog_directory and profile_mode:
         parser.error("catalog and candidate profile generation use separate guide revisions; run each mode separately")
     outputs = {}
@@ -1927,10 +1932,17 @@ def main() -> int:
             arguments.healthkit_output: generate_healthkit(arguments.catalog_directory),
         })
     if profile_mode:
-        if not arguments.profile_guide_evidence or not arguments.profile_validator_assets:
-            parser.error("profile generation requires both --profile-guide-evidence and --profile-validator-assets")
-        from generate_grove_fhir_profile_validation import generate as generate_profiles
-        profile_swift, coverage = generate_profiles(arguments.profile_guide_evidence, arguments.profile_validator_assets)
+        if not arguments.profile_validator_assets or bool(arguments.profile_guide_evidence) == bool(arguments.profile_source_evidence):
+            parser.error("profile generation requires the validator assets and exactly one legacy or public source evidence input")
+        import generate_grove_fhir_profile_validation as profiles
+        if arguments.profile_source_evidence:
+            profile_swift, coverage, timezone_swift, provenance_swift = profiles.generate_source(
+                arguments.profile_source_evidence, arguments.profile_validator_assets
+            )
+            outputs[arguments.profile_timezone_output] = timezone_swift
+            outputs[arguments.profile_provenance_output] = provenance_swift
+        else:
+            profile_swift, coverage = profiles.generate(arguments.profile_guide_evidence, arguments.profile_validator_assets)
         outputs[arguments.profile_validation_output] = profile_swift
         if arguments.profile_coverage_output:
             outputs[arguments.profile_coverage_output] = coverage

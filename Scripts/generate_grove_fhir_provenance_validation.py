@@ -180,20 +180,35 @@ def swift(common, profiles):
     return "\n".join(lines)
 
 
-def generate(evidence, assets):
-    packages, archives, roots, closure, _ = base.load_packages(evidence, assets)
+def generate_from_packages(packages, archives, roots, closure, assets):
     index = base.load_resources(packages, archives, closure, assets, additional_terminology=TERMINOLOGY)
     return swift(*facts(index, roots))
+
+
+def generate(evidence, assets):
+    packages, archives, roots, closure, _ = base.load_packages(evidence, assets)
+    return generate_from_packages(packages, archives, roots, closure, assets)
+
+
+def generate_source(evidence, assets):
+    _, packages, archives, roots, closure, _ = base.verify_public_source(evidence, assets)
+    return generate_from_packages(packages, archives, roots, closure, assets)
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--evidence", type=Path, default=os.environ.get("GROVE_PROFILE_GUIDE_EVIDENCE"))
+    parser.add_argument("--source-evidence", type=Path, default=os.environ.get("GROVE_PROFILE_SOURCE_EVIDENCE"))
     parser.add_argument("--assets", type=Path, default=os.environ.get("GROVE_PROFILE_VALIDATOR_ASSETS"))
     args = parser.parse_args()
     destination = Path(__file__).resolve().parents[1] / "Sources/GroveFHIRContract/GeneratedProvenanceValidation.swift"
-    output = generate(args.evidence, args.assets)
+    if not args.assets or bool(args.evidence) == bool(args.source_evidence):
+        parser.error("provide assets and exactly one legacy or public source evidence input")
+    if args.source_evidence:
+        output = generate_source(args.source_evidence, args.assets)
+    else:
+        output = generate(args.evidence, args.assets)
     if args.check:
         if destination.read_text() != output:
             raise SystemExit("generated Provenance facts differ")
