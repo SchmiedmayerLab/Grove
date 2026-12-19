@@ -60,8 +60,12 @@ private struct ResourceEnvelope: Decodable {
 /// Validates UTF-8 JSON objects and arrays before decoding.
 public enum StrictJSONDocument {
     /// Rejects malformed JSON and duplicate object members, including escaped names.
-    /// Set `rejectCanonicalAliases` when the consumer also treats canonically equivalent names as equal.
-    public static func validate(_ data: Data, rejectCanonicalAliases: Bool = false) throws {
+    ///
+    /// Canonically equivalent names, such as `currentKeyID` spelled with the Kelvin sign, count as duplicates by
+    /// default. `JSONDecoder` and Swift dictionaries treat them as one name and keep only one of the values.
+    ///
+    /// - parameter rejectCanonicalAliases: Pass `false` only if every consumer compares member names byte by byte.
+    public static func validate(_ data: Data, rejectCanonicalAliases: Bool = true) throws {
         var scanner = StrictJSONScanner(data)
         try scanner.validate(rejectCanonicalAliases: rejectCanonicalAliases)
     }

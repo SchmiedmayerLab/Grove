@@ -16,12 +16,12 @@ struct StrictJSONDocumentTests {
         #"{"\u00e9":1,"e\u0301":2}"#,
         #"{"currentKeyID":1,"current\u212aeyID":2}"#
     ])
-    func comparesTheDecodedMemberBytes(_ json: String) throws {
+    func rejectsCanonicalAliasesUnlessBytesAreCompared(_ json: String) throws {
         let data = Data(json.utf8)
-        try StrictJSONDocument.validate(data)
         #expect(throws: (any Error).self) {
-            try StrictJSONDocument.validate(data, rejectCanonicalAliases: true)
+            try StrictJSONDocument.validate(data)
         }
+        try StrictJSONDocument.validate(data, rejectCanonicalAliases: false)
     }
 
     @Test(arguments: [#"{"a":1,"\u0061":2}"#, #"{"é":1,"\u00e9":2}"#], [false, true])
@@ -35,7 +35,7 @@ struct StrictJSONDocumentTests {
     func fhirResourceValidationStillRejectsCanonicalAliases() throws {
         try FHIRJSONResourcePayload.validate(Data(#"{"resourceType":"Observation","é":1}"#.utf8))
         let bytes = Data(#"{"resourceType":"Observation","é":1,"e\u0301":2}"#.utf8)
-        try StrictJSONDocument.validate(bytes)
+        try StrictJSONDocument.validate(bytes, rejectCanonicalAliases: false)
         #expect(throws: FHIRJSONResourcePayload.ValidationError.duplicateObjectKey("e\u{0301}")) {
             try FHIRJSONResourcePayload.validate(bytes)
         }
