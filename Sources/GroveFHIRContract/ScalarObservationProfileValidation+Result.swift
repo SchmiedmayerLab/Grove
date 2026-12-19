@@ -14,7 +14,7 @@ extension ScalarObservationProfileValidation {
         component.code.coding?.contains { matches($0, motionCode) } == true
     }
 
-    private static func isLiteralCoding(_ value: LosslessJSONValue) -> Bool {
+    static func isLiteralCoding(_ value: LosslessJSONValue) -> Bool {
         guard let coding = value.object, coding["system"]?.string?.isEmpty == false, coding["code"]?.string?.isEmpty == false else {
             return false
         }
@@ -34,28 +34,7 @@ extension ScalarObservationProfileValidation {
                     : "An ordinary scalar cannot carry the HealthKit sleep-stage coding"
             )
         }
-        let components = observation.component ?? []
-        require(
-            observation.value != nil || observation.dataAbsentReason != nil || !(observation.hasMember ?? []).isEmpty
-                || components.contains { $0.value != nil || $0.dataAbsentReason != nil },
-            "grove-mobile-result-1",
-            "Observation",
-            "An Observation requires a result, absent reason or member"
-        )
-        require(
-            observation.value == nil || observation.dataAbsentReason == nil,
-            "obs-6",
-            "Observation.dataAbsentReason",
-            "Value and absent reason cannot coexist"
-        )
-        if facts.constraintKeys.contains("grove-step-count-result-1") {
-            require(
-                observation.value != nil || observation.dataAbsentReason != nil,
-                "grove-step-count-result-1",
-                "Observation",
-                "Step count requires a value or absent reason"
-            )
-        }
+        validateResultPresence(observation, root: root)
         if let absent = observation.dataAbsentReason { validateAbsentReason(absent, location: "Observation.dataAbsentReason") }
         validateComponents(observation, root: root, adapter: adapter)
         for (index, range) in (observation.referenceRange ?? []).enumerated() {
@@ -64,6 +43,40 @@ extension ScalarObservationProfileValidation {
                 "obs-3",
                 "Observation.referenceRange[\(index)]",
                 "A reference range requires low, high or text"
+            )
+        }
+    }
+
+    private mutating func validateResultPresence(_ observation: Observation, root: [String: LosslessJSONValue]) {
+        let components = observation.component ?? []
+        let memberPresent = !(observation.hasMember ?? []).isEmpty
+        let directResult = observation.value != nil || observation.dataAbsentReason != nil
+        let mobileResult = directResult || memberPresent || components.contains { $0.value != nil || $0.dataAbsentReason != nil }
+        let absentReasonExclusive = observation.value == nil || observation.dataAbsentReason == nil
+        require(
+            mobileResult,
+            "grove-mobile-result-1",
+            "Observation",
+            "An Observation requires a result, absent reason or member"
+        )
+        require(
+            absentReasonExclusive,
+            "obs-6",
+            "Observation.dataAbsentReason",
+            "Value and absent reason cannot coexist"
+        )
+        ruleEvidence?.recordResult(
+            mobile: mobileResult,
+            exclusive: absentReasonExclusive,
+            vital: !components.isEmpty || memberPresent || directResult,
+            root: root
+        )
+        if facts.constraintKeys.contains("grove-step-count-result-1") {
+            require(
+                observation.value != nil || observation.dataAbsentReason != nil,
+                "grove-step-count-result-1",
+                "Observation",
+                "Step count requires a value or absent reason"
             )
         }
     }
