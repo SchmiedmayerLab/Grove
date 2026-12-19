@@ -237,15 +237,18 @@ package enum StructuralRuleEvaluator {
         let invariants = InheritedInvariantEvaluator.evaluate(
             root, profile: inherited, canonicalIdentity: definition.canonicalIdentity, remaining: &remaining
         )
+        let staticInvariants = StaticMobileInvariantEvaluator.evaluate(
+            root, profileIdentity: profileIdentity, remaining: &remaining
+        )
         return StructuralProfileEvidence(
             identity: profileIdentity,
             inventorySHA256: GeneratedProfileValidation.coverageSHA256,
             findings: findings,
-            invariantFindings: invariants.findings,
-            unresolvedRuleIDs: unresolved + invariants.unresolved,
+            invariantFindings: invariants.findings + staticInvariants.findings,
+            unresolvedRuleIDs: unresolved + invariants.unresolved + staticInvariants.unresolved,
             notApplicableRuleIDs: notApplicable + invariants.notApplicable,
             effectiveRuleCount: inherited.effectiveRuleCount,
-            unmappedRuleCount: inherited.unmappedRuleCount,
+            unmappedRuleCount: inherited.unmappedRuleCount - staticInvariants.findings.count - staticInvariants.unresolved.count,
             unresolvedReferenceCount: nested.unresolvedReferenceCount,
             requiredImposedProfiles: nested.requiredImposedProfiles,
             unresolvedProfileReferenceIDs: nested.unresolvedProfileReferenceIDs

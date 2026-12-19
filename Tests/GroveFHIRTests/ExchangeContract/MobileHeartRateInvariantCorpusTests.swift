@@ -38,4 +38,21 @@ import Testing
         #expect(result.outcome == .invalid, "\(file) \(result.diagnostics)")
         #expect(result.diagnostics.contains { $0.code == code })
     }
+
+    @Test(arguments: [
+        ("control", ""), ("text-only-code", "code"), ("foreign-code-system", "code"),
+        ("foreign-body-site", "bodySite"), ("text-only-body-site", "bodySite"), ("foreign-method", "method")
+    ]) func staticPlansUseTheAuthoritativeCorpus(file: String, rejectedField: String) throws {
+        let bytes = try Data(contentsOf: corpus.appendingPathComponent(file + ".json"))
+        let validation = WearableProfileValidator.validateWithStructuralRuleEvidence(observationJSON: bytes, requiredCodeSets: [:])
+        let selected = try #require(validation.evidence?.profiles.first { $0.identity == GeneratedStaticMobileObservationInvariants.profile })
+        for rule in GeneratedStaticMobileObservationInvariants.rules {
+            let findings = selected.invariantFindings.filter { $0.rule.id == rule.id }
+            #expect(findings.count == 1)
+            #expect(findings.first?.passed == (rule.field != rejectedField))
+            #expect(findings.first?.occurrenceIndices.isEmpty == true)
+            #expect(!selected.unresolvedRuleIDs.contains(rule.id))
+        }
+        #expect(!selected.complete)
+    }
 }
