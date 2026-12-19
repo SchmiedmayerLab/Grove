@@ -29,11 +29,24 @@ struct ChatTestView: View {
         ProcessInfo.processInfo.arguments.contains("--drawOnLaunch")
     }
 
+    /// Whether this launch taps Send as soon as an exclamation mark is typed.
+    ///
+    /// XCTest waits for the app before it taps, so a test can type what comes before and after a tap, but not tap in between.
+    private static var sendsWhileTyping: Bool {
+        ProcessInfo.processInfo.arguments.contains("--sendWhileTyping")
+    }
+
+    /// Whether this launch enters a word the way an input method does: composed first, then confirmed. No test can type like that.
+    private static var composesOnFocus: Bool {
+        ProcessInfo.processInfo.arguments.contains("--composeOnFocus")
+    }
+
     @State private var chat: Chat = ChatTestView.initialChat
     @State private var muted = true
     @State private var isGenerating = false
     @State private var lastError: (any Error)?
     @State private var generationTask: Task<Void, Never>?
+    @State private var hasSentWhileTyping = false
 
 
     var body: some View {
@@ -73,6 +86,16 @@ struct ChatTestView: View {
                     }
                 }
             }
+            .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidChangeNotification)) { notification in
+                if Self.sendsWhileTyping, let textView = notification.object as? UITextView {
+                    sendIfMarked(textView)
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification)) { notification in
+                if Self.composesOnFocus, let textView = notification.object as? UITextView {
+                    textView.composeAndConfirm()
+                }
+            }
             .task {
                 if Self.drawsOnLaunch {
                     chat.append(ChatEntity(role: .user, text: "draw"))
@@ -86,6 +109,16 @@ struct ChatTestView: View {
                 }
                 respond(to: message)
             }
+    }
+
+    private func sendIfMarked(_ textView: UITextView) {
+        guard !hasSentWhileTyping, textView.text.last == "!" else {
+            return
+        }
+        hasSentWhileTyping = true
+        // A busy app: the rest of the typing has to wait, and arrives before SwiftUI has updated the field.
+        Thread.sleep(forTimeInterval: 0.5)
+        textView.window?.accessibilityElement(labeled: "Send Message")?.accessibilityActivate()
     }
 
     /// Answers a message, reporting the generation state and any failure the way a real chat would.
@@ -288,5 +321,29 @@ private enum ChatTestError: LocalizedError {
         switch self {
         case .generationFailed: "The assistant could not be reached. Check your connection and try again."
         }
+    }
+}
+
+
+extension UITextView {
+    fileprivate func composeAndConfirm() {
+        Task {
+            try await Task.sleep(for: .milliseconds(500))
+            setMarkedText("にほん", selectedRange: NSRange(location: 3, length: 0))
+            try await Task.sleep(for: .milliseconds(500))
+            unmarkText()
+        }
+    }
+}
+
+
+extension NSObject {
+    /// Looks for an element of the app itself.
+    fileprivate func accessibilityElement(labeled label: String) -> NSObject? {
+        if accessibilityLabel == label {
+            return self
+        }
+        let children = (accessibilityElements as? [NSObject] ?? []) + ((self as? UIView)?.subviews ?? [])
+        return children.lazy.compactMap { $0.accessibilityElement(labeled: label) }.first
     }
 }
