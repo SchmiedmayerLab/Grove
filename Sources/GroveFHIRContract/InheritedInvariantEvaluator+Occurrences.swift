@@ -22,6 +22,9 @@ extension InheritedInvariantEvaluator {
     static func collectFailures(
         _ root: [String: LosslessJSONValue], fields: [Int], opaque: [Int: [Int]], remaining: inout Int, into failures: inout [AdmissionFailure]
     ) {
+        guard let resourceType = root["resourceType"]?.string else {
+            return
+        }
         for index in fields {
             guard !Task.isCancelled else {
                 return
@@ -36,7 +39,7 @@ extension InheritedInvariantEvaluator {
                 continue
             }
             for outcome in outcomes {
-                var path = "Observation"
+                var path = resourceType
                 for (position, memberIndex) in (field.parents + [field.target]).enumerated() {
                     let member = GeneratedProfileValidation.inheritedInvariantMembers[memberIndex]
                     path += "." + member.logical

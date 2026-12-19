@@ -166,41 +166,17 @@ public enum WearableProfileValidator {
         references: ExchangeGraph.ReferenceResolutionContext? = nil,
         recordBundleEvidence: ((BundleRuleEvidence) -> Void)? = nil
     ) -> ProfileValidationResult {
-        guard case .object(let root) = original,
-              case .array(let rawEntries)? = root["entry"], let entries = graph.bundle.entry,
-              entries.count == rawEntries.count
-        else {
-            return unresolved("profile.graph-coverage", "Bundle")
-        }
-        var errors: [ProducerDiagnostic] = []
-        var pending = [
-            diagnostic("profile.graph-coverage", "Bundle", "Full Bundle and supporting resource profiles require official validation")
-        ]
-        var recorder = recordBundleEvidence == nil ? nil : BundleRuleEvidence.Recorder(graph: graph, root: root)
-        let proofs = GraphTargetProfileProofs(
+        evaluateGraph(
             graph: graph,
-            rawEntries: rawEntries,
+            original: original,
             requiredCodeSets: requiredCodeSets,
-            references: references ?? ExchangeGraph.ReferenceResolutionContext(entries: entries),
-            recordingTargets: recorder != nil
+            references: references,
+            recordBundleEvidence: recordBundleEvidence,
+            clinical: nil,
+            inspect: { $0.result(at: $1) }
         )
-        for index in entries.indices {
-            let result = proofs.result(at: index)
-            recorder?.observe(
-                index: index,
-                written: rawEntries[index],
-                result: result,
-                targets: proofs.provenanceTargets[index] ?? []
-            )
-            guard let result else { continue }
-            let findings = indexed(result, at: index)
-            if result.outcome == .invalid { errors += findings } else if result.outcome == .indeterminate { pending += findings }
-        }
-        if let recorder {
-            recordBundleEvidence?(recorder.finish())
-        }
-        return ProfileValidationResult(errors: errors, unresolved: pending)
     }
+
     private static func indexed(_ result: ProfileValidationResult, at index: Int) -> [ProducerDiagnostic] {
         result.diagnostics.map { finding in
             let suffix = finding.location.firstIndex(of: ".").map { String(finding.location[$0...]) } ?? ""
@@ -311,5 +287,97 @@ extension WearableProfileValidator {
         }
         var remaining = 4096
         return HeartRateAdmission.evaluate(written: written, adapter: adapter, typed: nil, remaining: &remaining).diagnostics(after: existing)
+    }
+}
+
+extension WearableProfileValidator {
+    /// The opt-in clinical route shares the original graph iteration and propagates cancellation.
+    static func inspectClinicalGraph(
+        graph: ExchangeGraph,
+        original: LosslessJSONValue,
+        references: ExchangeGraph.ReferenceResolutionContext,
+        clinical: ClinicalInspection
+    ) throws -> ProfileValidationResult {
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        let result = try evaluateGraph(
+            graph: graph,
+            original: original,
+            requiredCodeSets: [:],
+            references: references,
+            recordBundleEvidence: nil,
+            clinical: clinical,
+            inspect: { try $0.inspectedResult(at: $1) }
+        )
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        return result
+    }
+
+    static func inspectQuestionnaireGraph(
+        graph: ExchangeGraph,
+        original: LosslessJSONValue,
+        references: ExchangeGraph.ReferenceResolutionContext
+    ) throws -> ProfileValidationResult {
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        let result = try evaluateGraph(
+            graph: graph,
+            original: original,
+            requiredCodeSets: [:],
+            references: references,
+            recordBundleEvidence: nil,
+            clinical: nil,
+            questionnaire: true,
+            inspect: { try $0.inspectedResult(at: $1) }
+        )
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        return result
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    private static func evaluateGraph<Failure: Error>(
+        graph: ExchangeGraph,
+        original: LosslessJSONValue?,
+        requiredCodeSets: [String: Set<Data>],
+        references: ExchangeGraph.ReferenceResolutionContext?,
+        recordBundleEvidence: ((BundleRuleEvidence) -> Void)?,
+        clinical: ClinicalInspection?,
+        questionnaire: Bool = false,
+        inspect: (GraphTargetProfileProofs, Int) throws(Failure) -> ProfileValidationResult?
+    ) throws(Failure) -> ProfileValidationResult {
+        guard case .object(let root) = original,
+              case .array(let rawEntries)? = root["entry"], let entries = graph.bundle.entry,
+              entries.count == rawEntries.count
+        else {
+            return unresolved("profile.graph-coverage", "Bundle")
+        }
+        var errors: [ProducerDiagnostic] = []
+        var pending = [
+            diagnostic("profile.graph-coverage", "Bundle", "Full Bundle and supporting resource profiles require official validation")
+        ]
+        var recorder = recordBundleEvidence == nil ? nil : BundleRuleEvidence.Recorder(graph: graph, root: root)
+        let proofs = GraphTargetProfileProofs(
+            graph: graph,
+            rawEntries: rawEntries,
+            requiredCodeSets: requiredCodeSets,
+            references: references ?? ExchangeGraph.ReferenceResolutionContext(entries: entries),
+            recordingTargets: recorder != nil,
+            clinical: clinical,
+            questionnaire: questionnaire
+        )
+        for index in entries.indices {
+            let result = try inspect(proofs, index)
+            recorder?.observe(
+                index: index,
+                written: rawEntries[index],
+                result: result,
+                targets: proofs.provenanceTargets[index] ?? []
+            )
+            guard let result else { continue }
+            let findings = indexed(result, at: index)
+            if result.outcome == .invalid { errors += findings } else if result.outcome == .indeterminate { pending += findings }
+        }
+        if let recorder {
+            recordBundleEvidence?(recorder.finish())
+        }
+        return ProfileValidationResult(errors: errors, unresolved: pending)
     }
 }

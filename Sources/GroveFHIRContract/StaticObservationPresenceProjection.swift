@@ -50,7 +50,7 @@ enum StaticObservationPresenceProjection {
         return occurrences
     }
 
-    private static func proveOccurrence(_ occurrence: Occurrence, remaining: inout Int) throws {
+    static func proveOccurrence(_ occurrence: InheritedInvariantEvaluator.Occurrence, remaining: inout Int) throws {
         try Task.checkCancellation()
         guard !StructuralRuleEvaluator.hasUnprovedModifierContext(occurrence.members) else {
             throw FHIRPathEvaluationError.unsupported("Unproved observation occurrence modifiers")

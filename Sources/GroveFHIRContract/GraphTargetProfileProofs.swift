@@ -12,6 +12,9 @@ import ModelsR4
 /// result before the normal entry iteration reaches its target. Results are evaluated once,
 /// including their target obligations, and emitted in original entry order by the caller.
 final class GraphTargetProfileProofs {
+    private let clinical: ClinicalInspection?
+    private let questionnaire: Bool
+    private var inspectedResults: [Int: ProfileValidationResult] = [:]
     private let kind: ExchangeGraph.Kind
     private let rawEntries: [LosslessJSONValue]
     private let entries: [BundleEntry]
@@ -28,8 +31,12 @@ final class GraphTargetProfileProofs {
         rawEntries: [LosslessJSONValue],
         requiredCodeSets: [String: Set<Data>],
         references: ExchangeGraph.ReferenceResolutionContext,
-        recordingTargets: Bool = false
+        recordingTargets: Bool = false,
+        clinical: ClinicalInspection? = nil,
+        questionnaire: Bool = false
     ) {
+        self.clinical = clinical
+        self.questionnaire = questionnaire
         self.kind = graph.kind
         self.rawEntries = rawEntries
         self.entries = graph.bundle.entry ?? []
@@ -168,5 +175,86 @@ final class GraphTargetProfileProofs {
             return nil
         }
         return resource
+    }
+}
+
+extension GraphTargetProfileProofs {
+    /// Opt-in throwing entry for the future clinical caller. Existing wearable callers retain their original path.
+    func inspectedResult(at index: Int) throws -> ProfileValidationResult? {
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        let inspected = try inspectEntry(at: index)
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        return inspected
+    }
+
+    private func inspectEntry(at index: Int) throws -> ProfileValidationResult? {
+        if questionnaire, kind == .active, entries.indices.contains(index),
+           case .questionnaireResponse = entries[index].resource {
+            if let cached = inspectedResults[index] {
+                return cached
+            }
+            guard let written = originalResource(at: index) else {
+                return result(at: index)
+            }
+            let inspection = try QuestionnaireProfileInspection.inspect(written, expectedType: "QuestionnaireResponse")
+            try _Concurrency.Task<Never, Never>.checkCancellation()
+            inspectedResults[index] = inspection.result
+            return inspection.result
+        }
+        guard let clinical, kind == .active, entries.indices.contains(index),
+              case .documentReference = entries[index].resource,
+              let written = originalResource(at: index), let members = written.object else {
+            return result(at: index)
+        }
+        if let cached = inspectedResults[index] {
+            return cached
+        }
+        let claims = BundleWrittenEntryChecks.claims(in: members)
+        let document = ExchangeGraph.canonicalStrings([Profile.groveClinicalRecordDocument, Profile.groveClinicalRecordAttachment])
+        guard claims.contains(where: document.contains), BundleWrittenEntryChecks.matchesMode(claims, type: "DocumentReference") else {
+            return result(at: index)
+        }
+        let link = attachmentLink(in: members, claims: claims)
+        let inspected = try clinical.inspect(written, claims: claims, link: link)
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        inspectedResults[index] = inspected
+        return inspected
+    }
+
+    /// The validated graph already enforces unique source records and prohibits cross-record literal references.
+    private func attachmentLink(in members: [String: LosslessJSONValue], claims: [String]) -> ClinicalAttachmentLink {
+        let attachment = ExchangeGraph.canonicalStrings([Profile.groveClinicalRecordAttachment])
+        guard claims.contains(where: attachment.contains) else {
+            return .notRequired
+        }
+        guard let relations = members["relatesTo"]?.array, relations.count == 1,
+              let relation = relations.first?.object, let code = relation["code"]?.string,
+              let reference = relation["target"]?.object else {
+            return .unresolved
+        }
+        guard code == "appends", reference["identifier"] == nil else {
+            return .malformedRelationship
+        }
+        guard let literal = reference["reference"]?.string, let index = references.entryIndex(for: literal), rawEntries.indices.contains(index),
+              let rawURL = rawEntries[index].object?["fullUrl"]?.string, rawURL.utf8.elementsEqual(literal.utf8),
+              let target = originalResource(at: index)?.object else {
+            // No affirmative relationship proof is available. Clinical coverage stays unresolved.
+            return .unresolved
+        }
+        guard target["resourceType"]?.string == "DocumentReference" else {
+            return .wrongPrimary
+        }
+        let targetClaims = BundleWrittenEntryChecks.claims(in: target)
+        guard BundleWrittenEntryChecks.matchesMode(targetClaims, type: "DocumentReference") else {
+            return .unresolved
+        }
+        var required = [Profile.groveClinicalRecordDocument]
+        if claims.contains(where: ExchangeGraph.canonicalStrings([Profile.healthkitClinicalRecordAttachment]).contains) {
+            required.append(Profile.healthkitClinicalRecordDocument)
+        }
+        guard ExchangeGraph.canonicalStrings(required).allSatisfy(targetClaims.contains) else {
+            return .wrongPrimary
+        }
+        return .matched
     }
 }

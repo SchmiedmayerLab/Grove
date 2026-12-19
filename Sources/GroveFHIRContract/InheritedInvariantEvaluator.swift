@@ -400,7 +400,7 @@ extension InheritedInvariantEvaluator.Arm {
             guard let text = value.string else {
                 return false
             }
-            return provedString(text)
+            return typeCode == "base64Binary" ? Self.canonicalBase64(text) : provedString(text)
         }
     }
 

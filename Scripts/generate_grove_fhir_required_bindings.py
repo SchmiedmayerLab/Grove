@@ -235,6 +235,41 @@ def identifier_aggregate_occurrence(index, snapshot, elements, element):
     return "use", "code", False
 
 
+
+def document_relationship_occurrence(index, snapshot, elements, element):
+    """Only the unsliced R4 DocumentReference.relatesTo.code binding."""
+    identity = snapshot["identity"]
+    resource = index.resources[(*identity, "StructureDefinition")]
+    root = "DocumentReference.relatesTo"
+    path = root + ".code"
+    require(element.get("id") == element.get("path") == path, "nonDirectOrChoice")
+    require(snapshot["kind"] == "resource" and snapshot["type"] == "DocumentReference" and not resource.get("abstract")
+            and resource.get("fhirVersion") == "4.0.1" and all(part.isascii() for part in identity), "notConcreteResource")
+    parent = elements.get(root, {})
+    core = base.core_structural_chain(index, identity[0], "DocumentReference", ("relatesTo", "code"))
+    require(core is not None and parent.get("id") == parent.get("path") == root
+            and parent.get("type") == core[0].get("type") == [{"code": "BackboneElement"}]
+            and element.get("type") == core[1].get("type") == [{"code": "code"}]
+            and parent.get("base") == core[0].get("base") and element.get("base") == core[1].get("base")
+            and base.structural_wire_shape(parent, core[0], "relatesTo") ==
+            {"field": "relatesTo", "repeating": True, "wireKind": "object"}
+            and base.structural_wire_shape(element, core[1], "code") ==
+            {"field": "code", "repeating": False, "wireKind": "string"}
+            and base.structural_bounds(parent, True) is not None
+            and base.structural_bounds(element, False) is not None
+            and parent.get("max") != "0" and element.get("max") == "1" and element.get("min") == 1
+            and not ({root, path} & set(snapshot.get("prohibitedElements", []))), "unresolvedCoreWireShape")
+    require(not any(member.get(key) for member in (parent, element, *core)
+                    for key in ("slicing", "sliceName", "sliceIsConstraining", "contentReference", "extension", "modifierExtension", "representation", "isModifier"))
+            and not any(name.startswith(root + ":") or name.startswith(path + ":") or name.startswith(path + ".")
+                        for name in elements), "sliceOrContentReference")
+    require(element.get("binding") == core[1].get("binding")
+            and element["binding"].get("strength") == "required"
+            and element["binding"].get("valueSet") == "http://hl7.org/fhir/ValueSet/document-relationship-type|4.0.1",
+            "unprovedNestedCodeBinding")
+    return "code", "code", False
+
+
 def component_data_absent_occurrence(index, snapshot, elements, element):
     """Prove one unsliced R4 Observation.component.dataAbsentReason occurrence."""
     resource = index.resources[(*snapshot["identity"], "StructureDefinition")]
@@ -748,6 +783,9 @@ def binding_coverage(index, report, archives, assets):
                 if rule["element"].startswith(snapshot["type"] + ".identifier:") and rule["element"].endswith(".use"):
                     name, kind, repeating, identifier_slice = identifier_slice_occurrence(index, snapshot, elements, element)
                     occurrence["identifierSlice"] = identifier_slice
+                elif rule["element"] == "DocumentReference.relatesTo.code":
+                    name, kind, repeating = document_relationship_occurrence(index, snapshot, elements, element)
+                    occurrence["documentRelationship"] = True
                 elif rule["element"] == "Observation.component.dataAbsentReason":
                     if elements.get("Observation.component", {}).get("slicing"):
                         occurrence["componentAbsencePartition"] = sliced_component_absence_occurrence(index, snapshot, elements, element)
@@ -810,7 +848,7 @@ def binding_coverage(index, report, archives, assets):
             values.append(value)
         return identifiers[token]
     # Preserve direct mapping/table indices and append the new occurrence family.
-    memberships.sort(key=lambda row: ("componentAbsencePartition" in row[5], "sourceTypeExtensionChoice" in row[5], "providerExtension" in row[5], "quantityComparatorChoice" in row[5],
+    memberships.sort(key=lambda row: ("documentRelationship" in row[5], "componentAbsencePartition" in row[5], "sourceTypeExtensionChoice" in row[5], "providerExtension" in row[5], "quantityComparatorChoice" in row[5],
                                       "identifierAggregate" in row[5], "rootValueChoice" in row[5], "componentSlice" in row[5],
                                       "componentDataAbsentReason" in row[5], bool(row[5])))
     for profile, rule_id, name, kind, repeating, occurrence, value_set, include, systems, implicit in memberships:
@@ -839,7 +877,7 @@ def binding_coverage(index, report, archives, assets):
                        "requiredApplications": mapped + unmapped + prohibited,
                        "mappedProfiles": sum(bool(profile["fieldIndexes"]) for profile in profiles),
                        "tableCount": len(tables), "fieldCount": len(fields), "unmappedReasons": dict(sorted(reasons.items()))},
-            "scope": "Required direct unsliced R4 code, Coding and CodeableConcept and literal Identifier.use slices and proved Observation.component.dataAbsentReason (unsliced or exact sliced partition) and selected motion-context value and unsliced singleton Observation value choices and proved aggregate Identifier.use, direct Quantity comparator and provider URL slice, selected source-type Extension profiles; closed single-system exact whole or explicit concept sets; applicable visible complete versions must agree.",
+            "scope": "Required direct unsliced R4 code, Coding and CodeableConcept and literal Identifier.use slices and proved Observation.component.dataAbsentReason (unsliced or exact sliced partition) and selected motion-context value and unsliced singleton Observation value choices and proved aggregate Identifier.use, direct Quantity comparator and provider URL slice, selected source-type Extension profiles and exact unsliced DocumentReference.relatesTo.code; closed single-system exact whole or explicit concept sets; applicable visible complete versions must agree.",
             "fingerprint": "SHA-256 of canonical JSON of profile identity and original inventory rule.",
             "nativeAdmissionQualified": False}
 
@@ -897,6 +935,8 @@ def binding_swift(coverage, inventory_rules):
         selector = field.get("identifierSlice")
         if selector:
             lines.append(f'              identifierSlice: .init(name: {quote(selector["name"])}, system: {quote(selector["system"])}, code: {quote(selector["code"])}),')
+        if field.get("documentRelationship"):
+            lines.append("              documentRelationship: true,")
         if field.get("componentDataAbsentReason"):
             lines.append("              componentDataAbsentReason: true,")
         partition = field.get("componentAbsencePartition")

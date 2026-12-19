@@ -144,26 +144,9 @@ package enum RequiredBindingEvaluator {
         let quantityComparatorChoice: InheritedInvariantEvaluator.Member?
         let providerExtension: ProviderExtension?
         let sourceTypeExtensionChoice: InheritedInvariantEvaluator.Member?
+        let documentRelationship: Bool
         let canonicalRule: String
 
-        fileprivate var diagnosticPath: String {
-            if let identifierSlice {
-                return "identifier:\(identifierSlice.name).use"
-            }
-            if let componentSlice {
-                return "component:\(componentSlice.name).\(name)"
-            }
-            if identifierAggregate {
-                return "identifier.use"
-            }
-            if quantityComparatorChoice != nil {
-                return "valueQuantity.comparator"
-            }
-            if providerExtension != nil {
-                return "extension:provider.valueCode"
-            }
-            return componentDataAbsentReason ? "component.dataAbsentReason" : name
-        }
 
         init(
             name: String,
@@ -180,6 +163,7 @@ package enum RequiredBindingEvaluator {
             quantityComparatorChoice: InheritedInvariantEvaluator.Member? = nil,
             providerExtension: ProviderExtension? = nil,
             sourceTypeExtensionChoice: InheritedInvariantEvaluator.Member? = nil,
+            documentRelationship: Bool = false,
             canonicalRule: String
         ) {
             self.name = name
@@ -197,6 +181,7 @@ package enum RequiredBindingEvaluator {
             self.quantityComparatorChoice = quantityComparatorChoice
             self.providerExtension = providerExtension
             self.sourceTypeExtensionChoice = sourceTypeExtensionChoice
+            self.documentRelationship = documentRelationship
             self.canonicalRule = canonicalRule
         }
 
@@ -297,6 +282,9 @@ extension RequiredBindingEvaluator {
     static func collectFailures(
         _ root: Object, fields: [Int], skipping: Set<Int>, remaining: inout Int, into failures: inout [AdmissionFailure]
     ) {
+        guard let resourceType = root["resourceType"]?.string else {
+            return
+        }
         var identifiers: IdentifierUseCollection?
         for index in fields {
             guard !Task.isCancelled else {
@@ -311,7 +299,9 @@ extension RequiredBindingEvaluator {
             // Another unresolved occurrence defers its own membership, not a proved nonmember.
             _ = field.inspect(in: root, table: table, remaining: &remaining, detailed: false, identifiers: &identifiers) { occurrence in
                 if occurrence.membership == .nonmember {
-                    failures.append(.init(ruleID: field.ruleID, location: field.failureLocation(occurrence.index), kind: .binding))
+                    failures.append(.init(
+                        ruleID: field.ruleID, location: field.failureLocation(occurrence.index, resourceType: resourceType), kind: .binding
+                    ))
                 }
             }
         }

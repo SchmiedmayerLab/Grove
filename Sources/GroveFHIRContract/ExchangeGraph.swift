@@ -378,3 +378,45 @@ extension ExchangeGraph {
         return WireJSONEncoder.RetentionEncoding(json: try wireEncoder.encode(bundle), tree: nil, kept: nil)
     }
 }
+
+extension ExchangeGraph {
+    /// The caller supplies a verified clinical configuration. It remains separate from the ordinary graph API.
+    static func inspectReceivedClinicalProfiles(
+        json: Data, kind: Kind, clinical: ClinicalInspection
+    ) throws -> ProfileValidationResult {
+        try inspectReceivedScopedProfiles(json: json, kind: kind) { graph, original, references in
+            try WearableProfileValidator.inspectClinicalGraph(
+                graph: graph, original: original, references: references, clinical: clinical
+            )
+        }
+    }
+
+    /// Resource-only QuestionnaireResponse graph checks; an instrument is never inferred from this graph.
+    package static func inspectReceivedQuestionnaireProfiles(json: Data, kind: Kind) throws -> ProfileValidationResult {
+        try inspectReceivedScopedProfiles(json: json, kind: kind) { graph, original, references in
+            try WearableProfileValidator.inspectQuestionnaireGraph(graph: graph, original: original, references: references)
+        }
+    }
+
+    private static func inspectReceivedScopedProfiles(
+        json: Data,
+        kind: Kind,
+        inspect: (ExchangeGraph, borrowing LosslessJSONValue, ReferenceResolutionContext) throws -> ProfileValidationResult
+    ) throws -> ProfileValidationResult {
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        do {
+            let inspected = try Self.drainingTemporaries {
+                try Self.decodeValidated(kind: kind, jsonData: json) { graph, original, references in
+                    Result { try inspect(graph, original, references) }
+                }
+            }
+            try _Concurrency.Task<Never, Never>.checkCancellation()
+            let result = try inspected.get()
+            try _Concurrency.Task<Never, Never>.checkCancellation()
+            return result
+        } catch {
+            try _Concurrency.Task<Never, Never>.checkCancellation()
+            throw error
+        }
+    }
+}

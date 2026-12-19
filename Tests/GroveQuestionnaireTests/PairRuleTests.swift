@@ -836,3 +836,77 @@ extension GroveQuestionnaireFHIRPairRuleTests {
         ]
     }
 }
+
+extension GroveQuestionnaireFHIRPairRuleTests {
+    enum WrittenPairCase: CaseIterable {
+        case original, revision, nestedDuplicate, missingValueSet, missingEngine
+    }
+
+    @Test(arguments: WrittenPairCase.allCases)
+    func writtenScopedPairUsesExistingPairValidator(_ control: WrittenPairCase) throws {
+        var objects = try basePairObjects()
+        var expected: ValidationIssue.Code?
+        switch control {
+        case .original:
+            break
+        case .revision:
+            objects.response["questionnaire"] = Self.canonical.absoluteString + "|2.0.0"
+            expected = .questionnaireCanonical
+        case .nestedDuplicate:
+            var section = try group(in: objects.response)
+            let child = try question(in: objects.response)
+            section["item"] = [child, child]
+            objects.response["item"] = [section]
+            expected = .itemDuplicate
+        case .missingValueSet:
+            var definition = try question(in: objects.questionnaire)
+            var response = try question(in: objects.response)
+            definition["type"] = "choice"
+            definition["answerValueSet"] = "https://example.org/fhir/ValueSet/answers|1.0.0"
+            response["answer"] = [["valueCoding": coding(code: "allowed")]]
+            try replaceQuestion(in: &objects.questionnaire, with: definition)
+            try replaceQuestion(in: &objects.response, with: response)
+            expected = .valueSetUnresolved
+        case .missingEngine:
+            var definition = try question(in: objects.questionnaire)
+            appendExtension([
+                "url": enableWhenExpression,
+                "valueExpression": ["language": "text/fhirpath", "expression": "true"]
+            ], to: &definition)
+            try replaceQuestion(in: &objects.questionnaire, with: definition)
+            expected = .expressionEngineRequired
+        }
+        let pair = try decodePair(objects)
+        let validator = PairValidator()
+        let typed = validator.issues(questionnaire: pair.questionnaire, response: pair.response)
+        let instrument = try JSONSerialization.data(withJSONObject: objects.questionnaire)
+        let answers = try JSONSerialization.data(withJSONObject: objects.response)
+        if let expected {
+            #expect(typed.contains { $0.code == expected })
+        } else {
+            #expect(typed.isEmpty)
+        }
+        let inspected = try QuestionnairePairInspection.inspect(questionnaire: instrument, response: answers, validator: validator)
+        #expect(inspected.questionnaire.selected && inspected.response.selected)
+        #expect(inspected.pair == .issues(typed))
+        #expect(inspected.questionnaire.result.outcome != .valid && inspected.response.result.outcome != .valid)
+    }
+
+    @Test
+    func writtenPairSeparatesUnavailableModelAndUnsupportedSelection() throws {
+        var objects = try basePairObjects()
+        let instrument = try JSONSerialization.data(withJSONObject: objects.questionnaire)
+        objects.response["status"] = 1
+        let malformed = try QuestionnairePairInspection.inspect(
+            questionnaire: instrument, response: JSONSerialization.data(withJSONObject: objects.response)
+        )
+        #expect(malformed.response.selected)
+        #expect(malformed.pair == .modelUnavailable)
+        objects.response["meta"] = ["profile": ["https://example.org/unsupported"]]
+        let unsupported = try QuestionnairePairInspection.inspect(
+            questionnaire: instrument, response: JSONSerialization.data(withJSONObject: objects.response)
+        )
+        #expect(!unsupported.response.selected)
+        #expect(unsupported.pair == .unsupportedResource)
+    }
+}

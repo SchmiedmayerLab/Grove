@@ -27,24 +27,27 @@ extension RequiredBindingEvaluator.Field {
         return (values, unresolved)
     }
 
-    func failureLocation(_ index: Int) -> String {
+    func failureLocation(_ index: Int, resourceType: String) -> String {
+        if documentRelationship {
+            return resourceType + ".relatesTo[\(index)].code"
+        }
         if identifierAggregate || identifierSlice != nil {
-            return "Observation.identifier[\(index)].use"
+            return "\(resourceType).identifier[\(index)].use"
         }
         if componentAbsencePartition != nil || componentDataAbsentReason || componentSlice != nil {
-            return "Observation.component[\(index)]." + name
+            return "\(resourceType).component[\(index)]." + name
         }
         if quantityComparatorChoice != nil {
-            return "Observation.valueQuantity.comparator"
+            return resourceType + ".valueQuantity.comparator"
         }
         if providerExtension != nil {
-            return "Observation.extension[\(index)].valueCode"
+            return "\(resourceType).extension[\(index)].valueCode"
         }
-        return "Observation." + name + (repeating ? "[\(index)]" : "")
+        return resourceType + "." + name + (repeating ? "[\(index)]" : "")
     }
 
     // Separate traversal state and evidence recording without allocating an intermediate result.
-    // swiftlint:disable:next function_parameter_count
+    // swiftlint:disable:next function_parameter_count cyclomatic_complexity
     func inspect(
         in root: RequiredBindingEvaluator.Object,
         table: RequiredBindingEvaluator.Table,
@@ -53,6 +56,9 @@ extension RequiredBindingEvaluator.Field {
         identifiers: inout RequiredBindingEvaluator.IdentifierUseCollection?,
         record: (RequiredBindingEvaluator.Occurrence) -> Void
     ) -> Bool {
+        if documentRelationship {
+            return inspectDocumentRelationships(in: root, table: table, remaining: &remaining, record: record)
+        }
         if identifierAggregate || identifierSlice != nil {
             if identifiers == nil {
                 identifiers = RequiredBindingEvaluator.IdentifierUseCollection(in: root, table: table, tableIndex: self.table, remaining: &remaining)

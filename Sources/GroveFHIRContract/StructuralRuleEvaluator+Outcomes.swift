@@ -161,13 +161,16 @@ extension StructuralRuleEvaluator {
         remaining: inout Int,
         into failures: inout [AdmissionFailure]
     ) {
+        guard let resourceType = root["resourceType"]?.string else {
+            return
+        }
         for index in fields.direct {
             guard !Task.isCancelled else {
                 return
             }
             let field = GeneratedProfileValidation.structuralFields[index]
             for failure in evaluateDirect(field, root: root, remaining: &remaining, detailed: false, skipping: skipping).findings {
-                appendFailure(failure, field: field, into: &failures)
+                appendFailure(failure, field: field, resourceType: resourceType, into: &failures)
             }
         }
         for index in fields.nested.ordinary {
@@ -176,14 +179,18 @@ extension StructuralRuleEvaluator {
             }
             let field = GeneratedProfileValidation.nestedStructuralFields[index]
             if case .findings(let outcomes) = evaluateNested(field, root: root, remaining: &remaining, detailed: false) {
-                for failure in outcomes { appendFailure(failure, field: field, into: &failures) }
+                for failure in outcomes { appendFailure(failure, field: field, resourceType: resourceType, into: &failures) }
             }
         }
-        collectSliceFailures(root, groups: fields.nested.identifierGroups, remaining: &remaining, into: &failures)
+        collectSliceFailures(root, groups: fields.nested.identifierGroups, resourceType: resourceType, remaining: &remaining, into: &failures)
     }
 
     private static func collectSliceFailures(
-        _ root: [String: LosslessJSONValue], groups: [IdentifierSliceGroup], remaining: inout Int, into failures: inout [AdmissionFailure]
+        _ root: [String: LosslessJSONValue],
+        groups: [IdentifierSliceGroup],
+        resourceType: String,
+        remaining: inout Int,
+        into failures: inout [AdmissionFailure]
     ) {
         for group in groups {
             guard !Task.isCancelled else {
@@ -196,14 +203,14 @@ extension StructuralRuleEvaluator {
                     continue
                 }
                 if case .findings(let outcomes) = partition.evaluate(field, binding: binding, detailed: false, remaining: &remaining) {
-                    for failure in outcomes { appendFailure(failure, field: field, into: &failures) }
+                    for failure in outcomes { appendFailure(failure, field: field, resourceType: resourceType, into: &failures) }
                 }
             }
         }
     }
 
-    private static func appendFailure(_ failure: FieldOutcome, field: Field, into failures: inout [AdmissionFailure]) {
-        var location = "Observation"
+    private static func appendFailure(_ failure: FieldOutcome, field: Field, resourceType: String, into failures: inout [AdmissionFailure]) {
+        var location = resourceType
         for (position, parent) in field.parents.enumerated() {
             location += "." + parent.name
             if parent.repeating { location += "[\(failure.parents[position])]" }

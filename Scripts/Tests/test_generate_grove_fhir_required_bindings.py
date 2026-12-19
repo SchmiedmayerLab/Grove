@@ -283,6 +283,52 @@ class RequiredBindingGenerationTests(unittest.TestCase):
         with self.assertRaises(bindings.Unproved):
             prove(missing)
 
+    def test_document_relationship_requires_exact_inline_backbone_and_required_code(self):
+        root = "DocumentReference.relatesTo"
+        path = root + ".code"
+        binding = {"strength": "required", "valueSet": "http://hl7.org/fhir/ValueSet/document-relationship-type|4.0.1"}
+        parent = {"id": root, "path": root, "type": [{"code": "BackboneElement"}], "min": 0, "max": "*",
+                  "base": {"path": root, "min": 0, "max": "*"}}
+        leaf = {"id": path, "path": path, "type": [{"code": "code"}], "min": 1, "max": "1",
+                "base": {"path": path, "min": 1, "max": "1"}, "binding": binding}
+        core = definition(base.FHIR + "DocumentReference", parent, "4.0.1")
+        core.update(type="DocumentReference")
+        core["snapshot"]["element"] += [leaf]
+        profile = definition(PROFILE, {**parent, "min": 1, "max": "1"})
+        profile.update(type="DocumentReference")
+        profile["snapshot"]["element"] += [leaf]
+        index = base.ResourceIndex({GUIDE: package(bindings.CORE), bindings.CORE: package()})
+        index.add(bindings.CORE, core)
+        index.add(GUIDE, profile)
+        row = {"identity": [GUIDE, PROFILE, "1"], "kind": "resource", "type": "DocumentReference", "prohibitedElements": []}
+        fields = base.rows(profile)
+        def prove(edited, snapshot=row):
+            return bindings.document_relationship_occurrence(index, snapshot, edited, edited[path])
+        self.assertEqual(prove(fields), ("code", "code", False))
+        for target, edit in (
+            (root, {"max": "0"}), (root, {"contentReference": "#recursive"}),
+            (root, {"slicing": {"rules": "open"}}), (root, {"extension": [{"url": "urn:unknown"}]}),
+            (root, {"type": [{"code": "Reference"}]}), (root, {"isModifier": True}),
+            (path, {"contentReference": "#recursive"}), (path, {"representation": ["xmlAttr"]}),
+            (path, {"min": 0}), (path, {"max": "*"}),
+            (path, {"modifierExtension": [{"url": "urn:unknown"}]}),
+            (path, {"binding": {"strength": "required", "valueSet": VALUE_SET}}),
+            (path, {"base": {"path": path, "min": 0, "max": "*"}}),
+        ):
+            changed = copy.deepcopy(fields)
+            changed[target].update(edit)
+            with self.subTest(target=target, edit=edit), self.assertRaises(bindings.Unproved):
+                prove(changed)
+        for sliced in (root + ":other", path + ":other", path + ".extension"):
+            changed = {**fields, sliced: {"id": sliced}}
+            with self.assertRaises(bindings.Unproved):
+                prove(changed)
+        with self.assertRaises(bindings.Unproved):
+            prove(fields, {**row, "prohibitedElements": [root]})
+        for unrelated in ("Questionnaire.item.item.type", "Task.identifier.use", "PlanDefinition.action.priority"):
+            with self.subTest(path=unrelated), self.assertRaises(bindings.Unproved):
+                bindings.document_relationship_occurrence(index, row, fields, {"id": unrelated, "path": unrelated})
+
     def test_component_data_absent_reason_requires_unsliced_r4_wire_chain(self):
         root = "Observation.component"
         path = root + ".dataAbsentReason"
