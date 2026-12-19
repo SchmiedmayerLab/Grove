@@ -16,7 +16,7 @@ extension HeartRateProfileValidation {
         let location = "Observation"
         let supported: Set<String> = [
             "resourceType", "id", "meta", "identifier", "status", "category", "code", "subject", "effectiveDateTime", "effectivePeriod",
-            "issued", "valueQuantity", "dataAbsentReason", "extension", "component"
+            "issued", "valueQuantity", "dataAbsentReason", "extension", "component", "device", "_effectiveDateTime"
         ]
         checkMembers(root, allowed: supported, location: location)
         if let id = root["id"]?.string {
@@ -50,9 +50,13 @@ extension HeartRateProfileValidation {
             checkConcept(value, expected: Self.measurement.category, location: location + ".category[\(index)]")
         }
         checkSubjectAndResultShape(root)
+        if let device = observation.device {
+            checkReferenceShape(root["device"], reference: device, expected: .device, location: location + ".device")
+        }
+        checkEffectiveTimezoneShape(root)
         checkAbsentShape(root["dataAbsentReason"], location: location + ".dataAbsentReason")
         if adapter == .healthKit { checkMotionComponentShapes(root) }
-        checkExtensionShapes(root["extension"], adapter: adapter)
+        checkExtensionShapes(root["extension"], typed: observation.extension ?? [], adapter: adapter)
         if let kept = try? LosslessJSONValue(parsing: ExchangeGraph.wireEncoder.encode(observation)),
             LosslessJSONValue.object(root).isKept(as: kept) {
             return
@@ -78,7 +82,7 @@ extension HeartRateProfileValidation {
             }
         }
         if let period = root["effectivePeriod"]?.object {
-            checkMembers(period, allowed: ["start", "end"], location: location + ".effectivePeriod")
+            checkMembers(period, allowed: ["start", "end", "_start", "_end"], location: location + ".effectivePeriod")
             require(
                 period["start"] != nil || period["_start"] != nil,
                 "profile.period-start",
@@ -135,7 +139,7 @@ extension HeartRateProfileValidation {
         }
     }
 
-    private mutating func checkMembers(_ members: [String: LosslessJSONValue], allowed: Set<String>, location: String) {
+    mutating func checkMembers(_ members: [String: LosslessJSONValue], allowed: Set<String>, location: String) {
         for name in members.keys.sorted() {
             if !allowed.contains(name) { pending("profile.element-coverage", location + "." + name) }
             if members[name] == .null || members[name] == .array([]) || members[name] == .object([:]) || members[name] == .string("") {
@@ -144,18 +148,25 @@ extension HeartRateProfileValidation {
         }
     }
 
-    private mutating func checkIdentifier(_ value: LosslessJSONValue, location: String, requiresRole: Bool) {
+    mutating func checkIdentifier(
+        _ value: LosslessJSONValue,
+        location: String,
+        requiresRole: Bool,
+        requiresBusinessIdentifier: Bool = true
+    ) {
         guard let identifier = value.object else {
             return
         }
         checkMembers(identifier, allowed: requiresRole ? ["system", "value", "type"] : ["system", "value"], location: location)
-        for key in ["system", "value"] {
-            require(
-                identifier[key] != nil || identifier["_" + key] != nil,
-                "profile.identifier-required",
-                location + "." + key,
-                "The identifier requires this element"
-            )
+        if requiresBusinessIdentifier {
+            for key in ["system", "value"] {
+                require(
+                    identifier[key] != nil || identifier["_" + key] != nil,
+                    "profile.identifier-required",
+                    location + "." + key,
+                    "The identifier requires this element"
+                )
+            }
         }
         if let system = identifier["system"]?.string,
             system.range(of: #"^[A-Za-z][A-Za-z0-9+.-]*:[^\s]+$"#, options: .regularExpression) == nil {
@@ -214,9 +225,9 @@ extension HeartRateProfileValidation {
         }
     }
 
-    private mutating func checkExtensionShapes(_ value: LosslessJSONValue?, adapter: Adapter) {
+    private mutating func checkExtensionShapes(_ value: LosslessJSONValue?, typed: [ModelsR4.Extension], adapter: Adapter) {
         let extensions = value?.array ?? []
-        let gateway = "http://hl7.org/fhir/StructureDefinition/observation-gatewayDevice"
+        let gateway = Canonicals.gatewayDevice.value?.url.absoluteString
         let metadata = HealthKitContract.metadataExtensionURL
         for (index, extensionValue) in extensions.enumerated() {
             let location = "Observation.extension[\(index)]"
@@ -224,9 +235,13 @@ extension HeartRateProfileValidation {
                 pending("profile.extension-coverage", location)
                 continue
             }
-            checkExtensionShape(members, url: url, adapter: adapter, location: location)
+            guard typed.indices.contains(index), typed[index].url.value?.url.absoluteString == url else {
+                pending("profile.model-content", location)
+                continue
+            }
+            checkExtensionShape(members, typed: typed[index], url: url, adapter: adapter, location: location)
         }
-        for url in [gateway] + (adapter == .healthKit ? [metadata] : []) {
+        for url in [gateway].compactMap({ $0 }) + (adapter == .healthKit ? [metadata] : []) {
             require(
                 extensions.filter { $0.object?["url"]?.string == url }.count <= 1,
                 "profile.extension-slice",
@@ -237,7 +252,7 @@ extension HeartRateProfileValidation {
     }
 
     private mutating func checkExtensionShape(
-        _ members: [String: LosslessJSONValue], url: String, adapter: Adapter, location: String
+        _ members: [String: LosslessJSONValue], typed: ModelsR4.Extension, url: String, adapter: Adapter, location: String
     ) {
         let valueKeys = Set(
             members.keys.compactMap { key -> String? in
@@ -270,23 +285,46 @@ extension HeartRateProfileValidation {
                 })
         if isSourceMarker {
             checkMembers(members, allowed: ["url", "valueCode"], location: location)
+        } else if url == Canonicals.gatewayDevice.value?.url.absoluteString || url == Canonicals.researchStudy.value?.url.absoluteString {
+            checkReferenceExtension(members, typed: typed, gateway: url == Canonicals.gatewayDevice.value?.url.absoluteString, location: location)
         } else if url == Canonicals.recordingMethod.value?.url.absoluteString {
-            checkMembers(members, allowed: ["url", "valueCoding"], location: location)
-            if let coding = members["valueCoding"], let code = coding.object?["code"]?.string {
-                let system = Canonicals.recordingMethodCodeSystem.value?.url.absoluteString ?? ""
-                require(
-                    coding.object?["system"]?.string == system
-                        && ["manual-entry", "actively-recorded", "automatically-recorded"].contains(code),
-                    "profile.recording-method-binding",
-                    location,
-                    "The recording-method Coding is bound to its declared code system"
-                )
-                checkCoding(coding, expected: CodingContract(system: system, code: code), location: location + ".valueCoding")
-            } else {
-                pending("profile.extension-value", location)
-            }
+            checkRecordingMethod(members, location: location)
         } else {
             pending("profile.extension-coverage", location)
+        }
+    }
+
+    private mutating func checkRecordingMethod(_ members: [String: LosslessJSONValue], location: String) {
+        checkMembers(members, allowed: ["url", "valueCoding"], location: location)
+        require(members["extension"] == nil, "profile.extension-nested", location, "Recording method forbids child extensions")
+        if let coding = members["valueCoding"], let code = coding.object?["code"]?.string {
+            let system = Canonicals.recordingMethodCodeSystem.value?.url.absoluteString ?? ""
+            // Complete codes and preferred displays in the pinned mobile CodeSystem-grove-recording-method.
+            // Replace this package-specific evidence with generated terminology facts when the closure is repinned.
+            guard Self.facts.packages.contains(where: {
+                $0.identity == "org.grovealliance.fhir.mobile#0.10.0"
+                    && $0.sha256 == "de43dcd9b91134401e254b03b1b3a63f144e4b45e4efd5b94fe5174dbd4608bf"
+            }) else {
+                pending("profile.required-terminology", location + ".valueCoding")
+                return
+            }
+            let displays = [
+                "manual-entry": "Manual entry",
+                "actively-recorded": "Actively recorded",
+                "automatically-recorded": "Automatically recorded"
+            ]
+            let display = displays.first { $0.key.utf8.elementsEqual(code.utf8) }?.value
+            require(
+                coding.object?["system"]?.string == system && display != nil,
+                "profile.recording-method-binding",
+                location,
+                "The recording-method Coding is bound to its declared code system"
+            )
+            checkCoding(coding, expected: CodingContract(system: system, code: code, display: display), location: location + ".valueCoding")
+        } else if members["valueCoding"] == nil {
+            fail("profile.extension-value", location, "Recording method requires valueCoding")
+        } else {
+            pending("profile.extension-value", location)
         }
     }
 }

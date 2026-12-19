@@ -26,9 +26,13 @@ struct HeartRateProfileValidation {
     static let motionSystem = "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-heart-rate-motion-context"
     static let motionCode = CodingContract(system: facts.healthKitMotionContext.system, code: facts.healthKitMotionContext.code)
     let requiredCodeSets: [String: Set<Data>]
+    let references: ExchangeGraph.ReferenceResolutionContext?
     private(set) var errors: [ProducerDiagnostic] = []
     private(set) var unresolved: [ProducerDiagnostic] = []
-    init(requiredCodeSets: [String: Set<Data>]) { self.requiredCodeSets = requiredCodeSets }
+    init(requiredCodeSets: [String: Set<Data>], references: ExchangeGraph.ReferenceResolutionContext? = nil) {
+        self.requiredCodeSets = requiredCodeSets
+        self.references = references
+    }
     mutating func validate(_ observation: Observation, written: LosslessJSONValue) {
         guard let root = written.object, let adapter = adapter(of: observation, root: root) else {
             pending("profile.unsupported-claim", "Observation.meta.profile")
@@ -260,9 +264,8 @@ extension HeartRateProfileValidation {
                     "Observation.subject.type",
                     "A Patient reference cannot declare another type"
                 )
-            } else {
-                pending("profile.reference-target", "Observation.subject.reference")
             }
+            checkReferenceTarget(subject, expected: .patient, location: "Observation.subject")
         }
     }
 

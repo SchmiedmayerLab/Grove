@@ -23,7 +23,9 @@ import Testing
     func controlDefersUnresolvedTerminologyAndReferenceProfiles() throws {
         let result = WearableProfileValidator.validate(observationJSON: try Data(contentsOf: corpus.appendingPathComponent("control.json")))
         #expect(result.outcome == .indeterminate)
-        #expect(result.diagnostics.contains { $0.code == "profile.extension-coverage" || $0.code == "profile.element-coverage" })
+        #expect(result.diagnostics.contains { $0.code == "profile.reference-target" })
+        #expect(result.diagnostics.contains { $0.code == "profile.timezone-offset" })
+        #expect(result.diagnostics.contains { $0.code == "profile.required-terminology" })
     }
     @Test(arguments: [
         ("date-only-effective", "grove-mobile-effective-1"), ("date-only-period", "grove-mobile-effective-1"),

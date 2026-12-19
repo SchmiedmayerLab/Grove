@@ -82,6 +82,10 @@ public enum WearableProfileValidator {
     }
     /// Validates the already checked graph without projecting or re-encoding the resources.
     public static func validate(graph: ExchangeGraph) -> ProfileValidationResult {
+        validate(graph: graph, requiredCodeSets: [:])
+    }
+
+    package static func validate(graph: ExchangeGraph, requiredCodeSets: [String: Set<Data>]) -> ProfileValidationResult {
         guard let bytes = try? LosslessJSONValue(parsing: graph.json), case .object(let root) = bytes,
               case .array(let rawEntries)? = root["entry"], let entries = graph.bundle.entry,
               entries.count == rawEntries.count
@@ -92,11 +96,12 @@ public enum WearableProfileValidator {
         var pending = [
             diagnostic("profile.graph-coverage", "Bundle", "Full Bundle and supporting resource profiles require official validation")
         ]
+        let references = ExchangeGraph.ReferenceResolutionContext(entries: entries)
         for (index, entry) in entries.enumerated() {
             guard case .observation(let observation)? = entry.resource, case .object(let rawEntry) = rawEntries[index],
                 let written = rawEntry["resource"]
             else { continue }
-            let result = validate(observation, written: written, requiredCodeSets: [:])
+            let result = validate(observation, written: written, requiredCodeSets: requiredCodeSets, references: references)
             let findings = result.diagnostics.map {
                 let suffix = $0.location == "Observation" ? "" : "." + String($0.location.dropFirst("Observation.".count))
                 return diagnostic($0.code, "Bundle.entry[\(index)].resource" + suffix, $0.reason)
@@ -110,9 +115,13 @@ public enum WearableProfileValidator {
         validate(graphJSON: record.json, kind: record.kind.graphKind)
     }
 
-    private static func validate(_ observation: Observation, written: LosslessJSONValue, requiredCodeSets: [String: Set<Data>])
-        -> ProfileValidationResult {
-        var validation = HeartRateProfileValidation(requiredCodeSets: requiredCodeSets)
+    private static func validate(
+        _ observation: Observation,
+        written: LosslessJSONValue,
+        requiredCodeSets: [String: Set<Data>],
+        references: ExchangeGraph.ReferenceResolutionContext? = nil
+    ) -> ProfileValidationResult {
+        var validation = HeartRateProfileValidation(requiredCodeSets: requiredCodeSets, references: references)
         validation.validate(observation, written: written)
         return ProfileValidationResult(errors: validation.errors, unresolved: validation.unresolved)
     }

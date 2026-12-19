@@ -17,12 +17,30 @@ extension ExchangeGraph {
     }
 
     struct ReferenceResolutionContext {
-        let bundleResourceTypes: [String: String]
+        private let resources: [String: ResourceProxy]
         /// The fullUrls of the Device entries that claim the Grove Recording Device profile.
         let recordingDeviceURLs: Set<String>
 
+        init(entries: [BundleEntry]) {
+            var resources: [String: ResourceProxy] = [:]
+            var recordingDeviceURLs: Set<String> = []
+            for entry in entries {
+                guard let fullURL = entry.fullUrl?.value?.url.absoluteString, let resource = entry.resource else { continue }
+                resources[fullURL] = resource
+                if case .device(let device) = resource, device.meta?.profile?.contains(Profile.groveRecordingDevice) == true {
+                    recordingDeviceURLs.insert(fullURL)
+                }
+            }
+            self.resources = resources
+            self.recordingDeviceURLs = recordingDeviceURLs
+        }
+
+        func resource(for literal: String) -> ResourceProxy? {
+            resources[literal]
+        }
+
         func resourceType(for literal: String) -> String? {
-            bundleResourceTypes[literal]
+            resource(for: literal)?.resourceType
         }
     }
 
@@ -48,18 +66,7 @@ extension ExchangeGraph {
         entries: [BundleEntry],
         document: ValidationDocument
     ) throws(ExchangeGraphError) {
-        var resourceTypesByFullURL: [String: String] = [:]
-        var recordingDeviceURLs: Set<String> = []
-        for entry in entries {
-            if let fullURL = entry.fullUrl?.value?.url.absoluteString,
-               let resource = entry.resource {
-                resourceTypesByFullURL[fullURL] = resource.resourceType
-                if case .device(let device) = resource, device.meta?.profile?.contains(Profile.groveRecordingDevice) == true {
-                    recordingDeviceURLs.insert(fullURL)
-                }
-            }
-        }
-        let context = ReferenceResolutionContext(bundleResourceTypes: resourceTypesByFullURL, recordingDeviceURLs: recordingDeviceURLs)
+        let context = ReferenceResolutionContext(entries: entries)
         for (index, entry) in entries.enumerated() {
             try validateGovernedReferences(in: entry.resource, context: context)
             try validateGovernedExtensions(in: entry.resource, entryIndex: index, document: document, context: context)
