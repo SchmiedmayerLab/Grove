@@ -23,8 +23,8 @@ public enum HealthKitSampleProjectionError: Error, Equatable, Sendable {
     /// The observation's code names no Grove measurement.
     case measurementUnknown(system: String, code: String)
     /// The measurement has no single HealthKit type the projection can write: none or several read it, its value is
-    /// one the projection does not invert (a workout, a reflection or a score), or the observation's HealthKit lineage
-    /// names another source type.
+    /// one the projection does not invert (a workout, a reflection or a score), the observation's HealthKit lineage
+    /// names another source type, or this system's HealthKit has no type of that source type.
     case measurementNotMappable(id: String)
     case unitNotMappable(code: String)
     case valueMissing(id: String)
@@ -136,7 +136,10 @@ enum HealthKitSampleProjection {
             let envelope = try envelope(of: observation, contract: contract, sampleType: type, syncIdentifier: syncIdentifier)
             return try correlation(of: observation, members: members, contract: contract, envelope: envelope)
         case .quantity(_, let read):
-            let type = HKQuantityType(HKQuantityTypeIdentifier(rawValue: projection.sourceType))
+            // A type of a later system, such as RMSSD before platform 27, has no HealthKit type here.
+            guard let type = HKObjectType.quantityType(forIdentifier: HKQuantityTypeIdentifier(rawValue: projection.sourceType)) else {
+                throw .measurementNotMappable(id: contract.id)
+            }
             let envelope = try envelope(of: observation, contract: contract, sampleType: type, syncIdentifier: syncIdentifier)
             guard case .quantity(let quantity)? = observation.value else {
                 throw .valueMissing(id: contract.id)
@@ -149,7 +152,9 @@ enum HealthKitSampleProjection {
                 metadata: try metadata(of: observation, envelope: envelope, rule: projection.plan.metadataComponent, contract: contract)
             )
         case .coded, .duration, .protection:
-            let type = HKCategoryType(HKCategoryTypeIdentifier(rawValue: projection.sourceType))
+            guard let type = HKObjectType.categoryType(forIdentifier: HKCategoryTypeIdentifier(rawValue: projection.sourceType)) else {
+                throw .measurementNotMappable(id: contract.id)
+            }
             let envelope = try envelope(of: observation, contract: contract, sampleType: type, syncIdentifier: syncIdentifier)
             return try category(of: observation, type: type, plan: projection.plan, contract: contract, envelope: envelope)
         case .workout, .stateOfMind:

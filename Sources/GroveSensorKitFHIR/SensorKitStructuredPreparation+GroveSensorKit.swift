@@ -159,6 +159,31 @@ public struct SensorKitPreparedStructuredRecord: Sendable {
         self.nativePayload = nil
     }
 
+    /// Prepares a sleep session with its native identifier, which enters the retry evidence but no Grove identity.
+    @available(iOS 26, *)
+    public init(sleepSession session: SRSleepSession.SafeRepresentation) throws {
+        var writer = RecordingBinaryWriter()
+        try writer.writeFloat64(session.timestamp.timeIntervalSince1970)
+        try writer.writeFloat64(session.startDate.timeIntervalSince1970)
+        try writer.writeFloat64(session.duration)
+        guard session.duration >= 0 else {
+            throw SensorKitRecordError.invalidReportDuration(field: "duration")
+        }
+        writer.writeString(session.identifier)
+        self.makeRecord = { sourceRecordID, nativeRecording in
+            guard nativeRecording == nil else {
+                throw SensorKitRecordError.invalidRecordingFormat
+            }
+            return .sleepSession(SensorKitSleepSessionRecord(
+                sourceRecordID: sourceRecordID,
+                session: DateInterval(start: session.startDate, duration: session.duration),
+                nativeSessionIdentifier: session.identifier
+            ))
+        }
+        self.retryEvidence = writer.data()
+        self.nativePayload = nil
+    }
+
     /// Creates the Grove record. Native evidence is required exactly when `nativePayload` is non-nil.
     public func sensorKitRecord(
         sourceRecordID: SensorKitSourceRecordID,

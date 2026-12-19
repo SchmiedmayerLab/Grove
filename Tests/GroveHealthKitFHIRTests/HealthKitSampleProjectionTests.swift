@@ -377,7 +377,7 @@ struct HealthKitSampleProjectionTests {
     @Test("Every category value the exporter states projects back to its type, value and interval, its first coding alone too")
     func categoryValuesRoundTrip() throws {
         var projected = 0
-        for plan in HealthKitContentPlan.all {
+        for plan in HealthKitContentPlan.all where !Platform27Fixtures.isUnavailable(plan.sourceType.rawValue) {
             guard HealthKitSampleProjection.projections[plan.entry.measurements.first?.id ?? ""]?.sourceType == plan.sourceType.rawValue else {
                 continue
             }
