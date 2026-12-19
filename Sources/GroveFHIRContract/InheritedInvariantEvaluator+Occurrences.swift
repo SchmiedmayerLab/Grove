@@ -19,15 +19,25 @@ extension InheritedInvariantEvaluator {
         let passed: Bool
     }
 
+    /// Retain only the last successfully inspected ordinary parent path within one source object.
+    /// Each reuse still charges the exact original traversal cost to the occurrence budget.
+    struct ParentCache {
+        // Parent paths are nonempty; an empty path has no cached traversal.
+        fileprivate var path: [Int] = []
+        fileprivate var occurrences: [Located] = []
+        fileprivate var cost = 0
+    }
+
     static func collectFailures(
         _ root: [String: LosslessJSONValue], fields: [Int], opaque: [Int: [Int]], remaining: inout Int, into failures: inout [AdmissionFailure]
     ) {
+        var parentCache = ParentCache()
         for index in fields {
             guard !Task.isCancelled else {
                 return
             }
             let field = GeneratedProfileValidation.inheritedInvariantFields[index]
-            let located = locate(field, root: root, remaining: &remaining)
+            let located = locate(field, root: root, remaining: &remaining, parentCache: &parentCache)
             if let rules = opaque[index] {
                 OpaqueIdentifierInvariant.collectFailures(located, rules: rules, root: root, into: &failures)
             }
@@ -102,5 +112,117 @@ extension InheritedInvariantEvaluator {
             if child.logical == "value" { result.valueCount = occurrences.count }
         }
         return result
+    }
+
+    static func locate(
+        _ field: Field, root: [String: LosslessJSONValue], remaining: inout Int
+    ) -> LocatedResult {
+        var cache = ParentCache()
+        return locate(field, root: root, remaining: &remaining, parentCache: &cache)
+    }
+
+    static func locate(
+        _ field: Field, root: [String: LosslessJSONValue], remaining: inout Int, parentCache: inout ParentCache
+    ) -> LocatedResult {
+        let root = Located(
+            indices: .init(),
+            occurrence: .init(index: 0, members: root, hasValue: false, representation: .object, shape: nil, typeCode: nil)
+        )
+        var located: [Located] = []
+        if field.parents.isEmpty {
+            guard appendStep(field, position: 0, parent: root, remaining: &remaining, into: &located) else {
+                return .unresolved
+            }
+        } else {
+            guard case .known(let parents) = locateParents(field, root: root, remaining: &remaining, cache: &parentCache) else {
+                return .unresolved
+            }
+            for parent in parents {
+                guard appendStep(
+                    field,
+                    position: field.parents.count,
+                    parent: parent,
+                    remaining: &remaining,
+                    into: &located
+                ) else {
+                    return .unresolved
+                }
+            }
+        }
+        if let sliceURL = field.sliceURL {
+            return selectURLSlice(located, url: sliceURL)
+        }
+        return .known(located)
+    }
+
+    private static func locateParents(
+        _ field: Field, root: Located, remaining: inout Int, cache: inout ParentCache
+    ) -> LocatedResult {
+        let ordinary = field.identifierSliceBindingField == nil && !field.identifierExtensionSlice
+            && field.componentPattern == nil && field.choiceType == nil && field.fixedCodingSlice == nil
+        if ordinary, cache.path == field.parents, cache.cost <= remaining {
+            remaining -= cache.cost
+            return .known(cache.occurrences)
+        }
+        let before = remaining
+        var located: [Located] = []
+        guard appendStep(field, position: 0, parent: root, remaining: &remaining, into: &located) else {
+            return .unresolved
+        }
+        for position in 1..<field.parents.count {
+            if located.isEmpty { break }
+            var next: [Located] = []
+            for parent in located {
+                guard appendStep(
+                    field,
+                    position: position,
+                    parent: parent,
+                    remaining: &remaining,
+                    into: &next
+                ) else {
+                    return .unresolved
+                }
+            }
+            located = next
+        }
+        if ordinary {
+            cache.path = field.parents
+            cache.occurrences = located
+            cache.cost = before - remaining
+        }
+        return .known(located)
+    }
+
+    // Apply the same selector at its original physical position for both parent and target reads.
+    private static func appendStep(
+        _ field: Field, position: Int, parent: Located, remaining: inout Int, into located: inout [Located]
+    ) -> Bool {
+        let target = position == field.parents.count
+        let index = target ? field.target : field.parents[position]
+        let member = GeneratedProfileValidation.inheritedInvariantMembers[index]
+        guard case .known(let occurrences) = member.read(parent.occurrence.members, remaining: &remaining, allowEmptyObject: target) else {
+            return false
+        }
+        let selected: [Occurrence]
+        if let selector = field.fixedCodingSlice, position == selector.position {
+            guard case .known(let matching) = selectFixedCodingSlice(occurrences, selector: selector, remaining: &remaining) else {
+                return false
+            }
+            selected = matching
+        } else if position == 0 {
+            guard case .known(let matching) = selectFirstMember(occurrences, field: field, remaining: &remaining) else {
+                return false
+            }
+            selected = matching
+        } else {
+            selected = occurrences
+        }
+        for occurrence in selected {
+            guard let path = parent.indices.appending(occurrence.index) else {
+                return false
+            }
+            located.append(.init(indices: path, occurrence: occurrence))
+        }
+        return true
     }
 }
