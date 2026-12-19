@@ -30,6 +30,16 @@ public enum BatchSize: Hashable, Sendable {
     @inlinable internal static var `default`: Self {
         .numberOfSamples(100_000)
     }
+
+    /// Whether ECG batches of this size are assembled from whole sessions across fetch results, which needs a sample
+    /// count and `limits`.
+    func assemblesECGSessions(within limits: SensorKitECGProcessingLimits?) -> Bool {
+        if case .numberOfSamples = self {
+            limits != nil
+        } else {
+            false
+        }
+    }
 }
 
 

@@ -130,8 +130,7 @@ public final class HealthKitFHIRExporter: Sendable {
         conversionInstants: [UUID: Date] = [:],
         receive: (Export) throws -> Void
     ) async throws {
-        guard (try? ExchangeInstant.fhirInstant(instant)) != nil,
-              conversionInstants.values.allSatisfy({ (try? ExchangeInstant.fhirInstant($0)) != nil }) else {
+        guard (try? ExchangeInstant.fhirInstant(instant)) != nil else {
             throw ExchangeIdentityError.invalidInstant
         }
         // `nil` unless this exporter measures its throughput; then every phase below is timed.
@@ -147,6 +146,11 @@ public final class HealthKitFHIRExporter: Sendable {
             return (plan, start.map { ContinuousClock.now - $0 })
         }
         let plans = planned.map(\.0)
+        // An entry no sample of this call uses may belong to another batch, so it decides nothing here.
+        let used = plans.lazy.flatMap { [$0.source.uuid] + $0.companions.map(\.sample.uuid) }.compactMap { conversionInstants[$0] }
+        guard used.allSatisfy({ (try? ExchangeInstant.fhirInstant($0)) != nil }) else {
+            throw ExchangeIdentityError.invalidInstant
+        }
         if let measurement {
             for (plan, planning) in planned {
                 measurement.planned(plan.source.typeIdentifier, in: planning ?? .zero)

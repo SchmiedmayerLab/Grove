@@ -44,8 +44,13 @@ public struct LLMOpenAILikePlatformConfiguration<PlatformDefinition: LLMOpenAILi
     public let concurrentStreams: Int
     /// Maximum interval without receiving more data, in seconds.
     public let timeout: TimeInterval
-    /// Maximum total time for an OpenAI request, including a streaming response.
+    /// Maximum total time of one attempt of an OpenAI request, including its streaming response.
+    ///
+    /// Each retry the ``retryPolicy`` makes and the unstreamed fallback are attempts of their own, so a request can take
+    /// longer overall.
     public let resourceTimeout: TimeInterval?
+    /// Whether a streamed Chat Completions request asks for its token usage (`stream_options.include_usage`).
+    public let requestsStreamUsage: Bool
     /// The retry policy that should be used.
     public let retryPolicy: RetryPolicy
     /// The task priority of the initiated LLM inference tasks.
@@ -74,7 +79,10 @@ public struct LLMOpenAILikePlatformConfiguration<PlatformDefinition: LLMOpenAILi
     ///   - responseStorage: The response storage policy. The default omits the wire field.
     ///   - concurrentStreams: Indicates the maximum number of concurrent streams to the OpenAI API, defaults to `10`.
     ///   - timeout: The interval without receiving more data, in seconds. Defaults to 60.
-    ///   - resourceTimeout: The overall request limit in seconds. Nil uses the URL session default.
+    ///   - resourceTimeout: The limit of one attempt in seconds, including its streaming response. Each retry and the
+    ///     unstreamed fallback start anew. Nil uses the URL session default.
+    ///   - requestsStreamUsage: Whether a streamed Chat Completions request asks for its token usage, defaults to `true`.
+    ///     Pass `false` for a gateway that refuses requests with the field `stream_options`; their usage is then unknown.
     ///   - retryPolicy: The retry policy that should be used, defaults to `3` retry attempts.
     ///   - taskPriority: The task priority of the initiated LLM inference tasks, defaults to `.userInitiated`.
     ///   - middlewares: Additional middlewares that should be used for requests.
@@ -88,6 +96,7 @@ public struct LLMOpenAILikePlatformConfiguration<PlatformDefinition: LLMOpenAILi
         concurrentStreams: Int = 10,
         timeout: TimeInterval = 60,
         resourceTimeout: TimeInterval? = nil,
+        requestsStreamUsage: Bool = true,
         retryPolicy: RetryPolicy = .attempts(3),
         taskPriority: TaskPriority = .userInitiated,
         middlewares: [any ClientMiddleware] = [],
@@ -101,6 +110,7 @@ public struct LLMOpenAILikePlatformConfiguration<PlatformDefinition: LLMOpenAILi
         self.concurrentStreams = concurrentStreams
         self.timeout = timeout
         self.resourceTimeout = resourceTimeout
+        self.requestsStreamUsage = requestsStreamUsage
         self.retryPolicy = retryPolicy
         self.taskPriority = taskPriority
         self.middlewares = middlewares

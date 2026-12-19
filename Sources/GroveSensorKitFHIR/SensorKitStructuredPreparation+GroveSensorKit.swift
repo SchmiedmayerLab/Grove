@@ -120,14 +120,17 @@ public struct SensorKitPreparedStructuredRecord: Sendable {
         writer.writeVarint(Int64(report.totalOutgoingMessages))
         writer.writeVarint(Int64(report.totalUniqueContacts))
         self.makeRecord = { sourceRecordID, nativeRecording in
-            .messagesUsage(SensorKitMessagesUsageRecord(
+            // The retry evidence doesn't cover a recording of the caller's.
+            guard nativeRecording == nil else {
+                throw SensorKitRecordError.invalidRecordingFormat
+            }
+            return .messagesUsage(SensorKitMessagesUsageRecord(
                 sourceRecordID: sourceRecordID,
                 timestamp: report.timestamp,
                 durationSeconds: report.duration,
                 totalIncomingMessages: report.totalIncomingMessages,
                 totalOutgoingMessages: report.totalOutgoingMessages,
-                totalUniqueContacts: report.totalUniqueContacts,
-                nativeRecording: nativeRecording
+                totalUniqueContacts: report.totalUniqueContacts
             ))
         }
         self.retryEvidence = writer.data()
@@ -144,15 +147,18 @@ public struct SensorKitPreparedStructuredRecord: Sendable {
         writer.writeVarint(Int64(report.totalUniqueContacts))
         try writer.writeFloat64(report.totalPhoneCallDuration)
         self.makeRecord = { sourceRecordID, nativeRecording in
-            .phoneUsage(SensorKitPhoneUsageRecord(
+            // The retry evidence doesn't cover a recording of the caller's.
+            guard nativeRecording == nil else {
+                throw SensorKitRecordError.invalidRecordingFormat
+            }
+            return .phoneUsage(SensorKitPhoneUsageRecord(
                 sourceRecordID: sourceRecordID,
                 timestamp: report.timestamp,
                 durationSeconds: report.duration,
                 totalIncomingCalls: report.totalIncomingCalls,
                 totalOutgoingCalls: report.totalOutgoingCalls,
                 totalPhoneCallDurationSeconds: report.totalPhoneCallDuration,
-                totalUniqueContacts: report.totalUniqueContacts,
-                nativeRecording: nativeRecording
+                totalUniqueContacts: report.totalUniqueContacts
             ))
         }
         self.retryEvidence = writer.data()

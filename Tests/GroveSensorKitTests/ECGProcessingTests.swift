@@ -15,6 +15,17 @@ import Testing
 
 @Suite
 struct ECGProcessingTests {
+    /// Batches of a time interval would cut the sessions that cross their edges, with and without limits.
+    @Test
+    func onlySampleCountBatchesWithLimitsAssembleSessions() {
+        let limits = SensorKitECGProcessingLimits()
+        let count = BatchSize.numberOfSamples(2)
+        let interval = BatchSize.timeInterval(.seconds(60))
+        #expect(count.assemblesECGSessions(within: limits) == true)
+        #expect(count.assemblesECGSessions(within: nil) == false)
+        #expect(interval.assemblesECGSessions(within: limits) == false)
+    }
+
     @available(iOS 17.4, *)
     @Test(arguments: ["begin", "active", "end", "empty"])
     func incompleteSessionsRefuseTheCompleteCallback(missing: String) throws {

@@ -122,7 +122,9 @@ struct FileRecordingConversionTests {
             .nativeRecordingJSON, .providerResponseJSON, .photoplethysmogramSamples, .providerIssuedFHIRJSON, .sensorSampleCollectionBundle
         ]
         for format in formats {
-            #expect(throws: SensorKitRecordError.invalidRegisteredPayload(format: format, reason: .payloadLimitExceeded)) {
+            let refusal = SensorKitRecordError.invalidRegisteredPayload(format: format, reason: .payloadLimitExceeded)
+            #expect(refusal.diagnostic.code == ExchangeGraphRule.mobileInputRecordingPayloadTooLarge.rawValue)
+            #expect(throws: refusal) {
                 try SensorKitNativeRecording(
                     title: "Oversized recording",
                     format: format,

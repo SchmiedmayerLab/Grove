@@ -100,7 +100,7 @@ extension LLMOpenAILikeSession {
                             ? nil
                             : modelParameters.logitBias,
                         n: modelParameters.completionsPerOutput,
-                        stream_options: .init(include_usage: true),
+                        stream_options: platform.configuration.requestsStreamUsage ? .init(include_usage: true) : nil,
                         tools: functions.isEmpty ? nil : functions,
                         tool_choice: nil
                     )

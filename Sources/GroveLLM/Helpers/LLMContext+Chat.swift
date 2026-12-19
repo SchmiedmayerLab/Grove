@@ -216,6 +216,9 @@ extension LLMContextEntity {
         }
         let text = if case .toolCalls(let toolCalls) = role {
             toolCalls.map { "\($0.name)(\($0.arguments))" }.joined(separator: "\n")
+        } else if content.isEmpty, let fileContent = _fileContent {
+            // A document attached from memory has no file the chat could open.
+            fileContent.filename
         } else {
             content
         }
