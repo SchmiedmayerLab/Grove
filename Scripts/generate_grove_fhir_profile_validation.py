@@ -217,8 +217,9 @@ def resource_fingerprints(resource):
             digest(canonical_json({k: v for k, v in resource.items() if k != "text"}).encode()))
 
 
-def load_resources(packages, archives, closure, assets):
+def load_resources(packages, archives, closure, assets, *, additional_terminology=()):
     index = ResourceIndex(packages)
+    retained_terminology = FACT_TERMINOLOGY.union(additional_terminology)
     for package in sorted(closure):
         # Read the archive itself and compare the relevant resource files with the validator's cache.
         archive_bytes = verified(archives[package], packages[package]["sha256"])
@@ -236,7 +237,7 @@ def load_resources(packages, archives, closure, assets):
                 if kind not in {"StructureDefinition", "ValueSet", "CodeSystem"} or not resource.get("url"):
                     continue
                 fingerprints = resource_fingerprints(resource)
-                if kind != "StructureDefinition" and resource["url"] not in FACT_TERMINOLOGY:
+                if kind != "StructureDefinition" and resource["url"] not in retained_terminology:
                     resource = {k: resource[k] for k in ("resourceType", "url", "version") if k in resource}
                 index.add(package, resource, fingerprints)
     return index

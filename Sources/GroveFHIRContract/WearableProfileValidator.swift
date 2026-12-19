@@ -111,6 +111,8 @@ public enum WearableProfileValidator {
                 result = validate(observation, written: written, requiredCodeSets: requiredCodeSets, references: references)
             case .device:
                 result = DeviceProfileValidation.validate(written, references: references)
+            case .provenance(let provenance) where graph.kind == .active:
+                result = ConversionProvenanceValidation.validate(provenance, written: written, references: references)
             default:
                 continue
             }
