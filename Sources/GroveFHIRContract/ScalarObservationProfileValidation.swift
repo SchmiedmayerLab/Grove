@@ -29,13 +29,20 @@ struct ScalarObservationProfileValidation {
     var facts: GeneratedProfileValidation.ObservationProfileFacts { profile.facts }
     let requiredCodeSets: [String: Set<Data>]
     let references: ExchangeGraph.ReferenceResolutionContext?
+    let targetProofs: GraphTargetProfileProofs?
     var ruleEvidence: HeartRateRuleEvidence.Recorder?
     private(set) var errors: [ProducerDiagnostic] = []
     private(set) var unresolved: [ProducerDiagnostic] = []
-    init(profile: ScalarObservationProfile, requiredCodeSets: [String: Set<Data>], references: ExchangeGraph.ReferenceResolutionContext? = nil) {
+    init(
+        profile: ScalarObservationProfile,
+        requiredCodeSets: [String: Set<Data>],
+        references: ExchangeGraph.ReferenceResolutionContext? = nil,
+        targetProofs: GraphTargetProfileProofs? = nil
+    ) {
         self.profile = profile
         self.requiredCodeSets = requiredCodeSets
         self.references = references
+        self.targetProofs = targetProofs
     }
 
     static func claim(in root: [String: LosslessJSONValue]) -> (ScalarObservationProfile, Adapter)? {

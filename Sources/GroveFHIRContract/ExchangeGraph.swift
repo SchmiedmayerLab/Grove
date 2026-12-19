@@ -77,7 +77,7 @@ public struct ExchangeGraph: Sendable {
             } catch {
                 throw .invalidEntries(String(reflecting: type(of: error)))
             }
-            try Self.validate(
+            _ = try Self.validate(
                 kind: kind,
                 bundle: bundle,
                 document: encoded.tree.map { ValidationDocument(bundle: bundle, tree: $0) }
@@ -115,7 +115,7 @@ public struct ExchangeGraph: Sendable {
 
     init(profileValidating json: Data, kind: Kind) throws(ReceivedJSONFailure) {
         self = try Self.drainingTemporaries { () throws(ReceivedJSONFailure) in
-            try Self.decodeValidated(kind: kind, jsonData: json) { graph, _ in graph }
+            try Self.decodeValidated(kind: kind, jsonData: json) { graph, _, _ in graph }
         }
     }
 
@@ -135,8 +135,20 @@ public struct ExchangeGraph: Sendable {
         return (json, tree)
     }
 
+    static func inspectReceivedProfiles(
+        json: Data, kind: Kind
+    ) throws(ReceivedJSONFailure) -> ProfileValidationResult {
+        try Self.drainingTemporaries { () throws(ReceivedJSONFailure) in
+            try Self.decodeValidated(kind: kind, jsonData: json) { graph, original, references in
+                WearableProfileValidator.validate(graph: graph, original: original, requiredCodeSets: [:], references: references)
+            }
+        }
+    }
+
     private static func decodeValidated<Output>(
-        kind: Kind, jsonData: Data, returning: (ExchangeGraph, borrowing LosslessJSONValue) -> Output
+        kind: Kind,
+        jsonData: Data,
+        returning: (ExchangeGraph, borrowing LosslessJSONValue, ReferenceResolutionContext) -> Output
     ) throws(ReceivedJSONFailure) -> Output {
         do {
             var scanner = StrictJSONScanner(jsonData)
@@ -173,13 +185,14 @@ public struct ExchangeGraph: Sendable {
         let encoding = try? Self.wireEncoding(of: decodedBundle)
         let document = encoding?.tree.map { ValidationDocument(bundle: decodedBundle, tree: $0) }
             ?? ValidationDocument(bundle: decodedBundle, jsonData: encoding?.json)
+        let references: ReferenceResolutionContext
         do {
-            try Self.validate(kind: kind, bundle: decodedBundle, document: document)
+            references = try Self.validate(kind: kind, bundle: decodedBundle, document: document)
         } catch {
             throw .invalid(error)
         }
         let original = try Self.validateKeptContent(of: jsonData, serialized: serialized, modelJSON: encoding?.json, decoded: decodedBundle)
-        return returning(Self(validated: decodedBundle, json: jsonData, kind: kind), original)
+        return returning(Self(validated: decodedBundle, json: jsonData, kind: kind), original, references)
     }
 
     /// Whether the bytes state exactly what the decoded model encodes: the same members, elements and scalars. A number
@@ -237,14 +250,16 @@ public struct ExchangeGraph: Sendable {
         kind: Kind,
         bundle: ModelsR4.Bundle,
         document: ValidationDocument
-    ) throws(ExchangeGraphError) {
+    ) throws(ExchangeGraphError) -> ReferenceResolutionContext {
         try validateHeader(bundle)
         let entries = try validatedEntries(bundle, kind: kind)
         try validateEntryResourcePolicy(kind: kind, entries: entries, document: document)
         try validateEntryIdentities(kind: kind, entries: entries, document: document)
-        try validateGovernedReferenceTargets(entries: entries, document: document)
+        let references = ReferenceResolutionContext(entries: entries)
+        try validateGovernedReferenceTargets(entries: entries, document: document, context: references)
         try validatePatientEntries(entries)
         try validateLifecycle(kind: kind, entries: entries, document: document)
+        return references
     }
 
     /// `Bundle.identifier` is an untyped transport id, so any type on it, a Grove identifier role or another, is refused.
@@ -317,6 +332,12 @@ public struct ExchangeGraph: Sendable {
 
 
 extension ExchangeGraph {
+    private struct ReceivedProfileInspection {
+        let graph: ExchangeGraph
+        let original: LosslessJSONValue
+        let references: ReferenceResolutionContext
+    }
+
     /// Inspects a checked received graph synchronously. The nonescaping evaluator reads the exact input
     /// verified against the model. Its lossless tree is released when inspection returns.
     public init(
@@ -324,17 +345,21 @@ extension ExchangeGraph {
         kind: Kind,
         inspectingProfiles inspect: (ExchangeGraph, () -> ProfileValidationResult) -> Void
     ) throws(ExchangeGraphError) {
-        let checked: (graph: ExchangeGraph, original: LosslessJSONValue)
+        let checked: ReceivedProfileInspection
         do {
             checked = try Self.drainingTemporaries { () throws(ReceivedJSONFailure) in
-                try Self.decodeValidated(kind: kind, jsonData: json) { ($0, $1) }
+                try Self.decodeValidated(kind: kind, jsonData: json) { graph, original, references in
+                    ReceivedProfileInspection(graph: graph, original: original, references: references)
+                }
             }
         } catch {
             throw error.graphError
         }
         self = checked.graph
         inspect(self) {
-            WearableProfileValidator.validate(graph: checked.graph, original: checked.original, requiredCodeSets: [:])
+            WearableProfileValidator.validate(
+                graph: checked.graph, original: checked.original, requiredCodeSets: [:], references: checked.references
+            )
         }
     }
 }

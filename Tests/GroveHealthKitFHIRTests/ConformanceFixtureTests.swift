@@ -228,7 +228,13 @@ struct ConformanceFixtureTests {
             )
         }
         func add(_ name: String, _ sample: HKSample) async throws {
-            fixtures[name] = try await ExporterFixtures.export(sample, inputs).bundle
+            let exported = try await ExporterFixtures.export(sample, inputs)
+            fixtures[name] = exported.bundle
+            if name == "heart-rate" {
+                let repeated = try await ExporterFixtures.export(sample, inputs)
+                #expect(exported.record.json == repeated.record.json)
+                try TargetProfileHealthKitProducerTests.inspectCanonical(exported.record.json, expectsGateway: true)
+            }
         }
 
         func addQuantityVector(

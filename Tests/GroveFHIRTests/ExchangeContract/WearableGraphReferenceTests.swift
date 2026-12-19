@@ -80,11 +80,7 @@ struct WearableGraphReferenceTests {
         let result = WearableProfileValidator.validate(graph: graph)
         #expect(graph.json == record.json)
         #expect(result.outcome == .indeterminate)
-        #expect(result.diagnostics.contains { $0.code == "profile.device-parent-coverage" && $0.location.hasSuffix(".parent") })
-        let remaining = result.diagnostics.filter {
-            !["profile.device-coding-display", "profile.device-parent-coverage"].contains($0.code)
-        }
-        #expect(remaining.map(\.code) == ["profile.graph-coverage"], "\(result.diagnostics)")
+        WearableGraphReferenceTests.expectSupportingDeferrals(result)
         #expect(!WearableProfileValidator.admissionQualified)
     }
 
@@ -141,11 +137,7 @@ struct WearableGraphReferenceTests {
             requiredCodeSets: ["http://hl7.org/fhir/ValueSet/timezones": [Data("Etc/UTC".utf8)]]
         )
         #expect(withEvidence.outcome == .indeterminate)
-        #expect(withEvidence.diagnostics.contains { $0.code == "profile.device-parent-coverage" && $0.location.hasSuffix(".parent") })
-        let remaining = withEvidence.diagnostics.filter {
-            !["profile.device-coding-display", "profile.device-parent-coverage"].contains($0.code)
-        }
-        #expect(remaining.map(\.code) == ["profile.graph-coverage"])
+        WearableGraphReferenceTests.expectSupportingDeferrals(withEvidence)
         #expect(missingEvidence == withEvidence)
         #expect(graph.json == bytes)
     }
@@ -294,5 +286,193 @@ extension WearableGraphReferenceTests {
             let meta = resource?["meta"] as? [String: Any]
             return (meta?["profile"] as? [String])?.contains("https://grovealliance.org/fhir/mobile/StructureDefinition/" + profile) == true
         }
+    }
+}
+
+
+extension WearableGraphReferenceTests {
+    static func expectSupportingDeferrals(_ result: ProfileValidationResult) {
+        let supporting: Set<String> = [
+            "profile.device-coding-display", "profile.device-parent-coverage",
+            "profile.recording-device-target-coverage", "profile.gateway-application-target-coverage",
+            "profile.provenance-assembler-target", "profile.provenance-target-coverage"
+        ]
+        #expect(result.outcome == .indeterminate)
+        #expect(result.diagnostics.filter { !supporting.contains($0.code) }.map(\.code) == ["profile.graph-coverage"],
+                "\(result.diagnostics)")
+    }
+
+    private func withoutDeviceDisplays() throws -> [[String: Any]] {
+        let root = try #require(JSONSerialization.jsonObject(with: record().json) as? [String: Any])
+        let entries = try #require(root["entry"] as? [[String: Any]])
+        return entries.map { entry in
+            guard let resource = entry["resource"] as? [String: Any], resource["resourceType"] as? String == "Device" else {
+                return entry
+            }
+            func removingDisplays(_ value: Any) -> Any {
+                if let array = value as? [Any] {
+                    return array.map(removingDisplays)
+                }
+                guard var object = value as? [String: Any] else {
+                    return value
+                }
+                object.removeValue(forKey: "display")
+                return object.mapValues(removingDisplays)
+            }
+            var result = entry
+            result["resource"] = removingDisplays(resource)
+            return result
+        }
+    }
+
+    private func bytes(entries: [[String: Any]]) throws -> Data {
+        var root = try #require(JSONSerialization.jsonObject(with: record().json) as? [String: Any])
+        root["entry"] = entries
+        return try JSONSerialization.data(withJSONObject: root, options: [.sortedKeys, .withoutEscapingSlashes])
+    }
+
+    @Test(arguments: [false, true])
+    func fullyCheckedSyntheticTargetsCloseOnlyTheirScopedEdges(reverse: Bool) throws {
+        let entries = try withoutDeviceDisplays()
+        let input = try bytes(entries: reverse ? Array(entries.reversed()) : entries)
+        let graph = try ExchangeGraph(validating: input, kind: .active)
+        let result = WearableProfileValidator.validate(graphJSON: input, kind: .active)
+        #expect(graph.json == input)
+        #expect(result == WearableProfileValidator.validate(graph: graph))
+        #expect(result.outcome == .indeterminate)
+        #expect(result.diagnostics.map(\.code) == ["profile.graph-coverage"], "\(result.diagnostics)")
+        _ = try ExchangeGraph(validating: input, kind: .active) { _, evaluate in
+            #expect(evaluate() == result)
+        }
+    }
+
+    @Test(arguments: [
+        "host", "application", "recording", "output", "unresolved-host", "unresolved-application", "unresolved-recording", "unresolved-output"
+    ])
+    func declaredTargetDoesNotSupplyProof(mutation: String) throws {
+        let role = mutation.replacingOccurrences(of: "unresolved-", with: "")
+        let (entries, targetURL) = try mutatedTarget(role: role, unresolved: mutation.hasPrefix("unresolved-"))
+        for ordered in [entries, Array(entries.reversed())] {
+            try verifyTargetDeferral(entries: ordered, role: role, targetURL: targetURL, unresolved: mutation.hasPrefix("unresolved-"))
+        }
+    }
+
+    private func mutatedTarget(role: String, unresolved: Bool) throws -> ([[String: Any]], String) {
+        var entries = try withoutDeviceDisplays()
+        let targetIndex: Int
+        if role == "output" {
+            targetIndex = try #require(entries.firstIndex {
+                ($0["resource"] as? [String: Any])?["resourceType"] as? String == "Observation"
+            })
+        } else {
+            targetIndex = try #require(deviceIndex("grove-\(role)-device", in: entries))
+        }
+        var target = try #require(entries[targetIndex]["resource"] as? [String: Any])
+        if unresolved {
+            // A modeled, unsupported member leaves the local result unresolved without changing the claim.
+            if role == "output" {
+                target["note"] = [["text": "Additional annotation"]]
+            } else {
+                target["extension"] = [["url": "https://example.org/unknown-device-extension", "valueString": "additional"]]
+            }
+        } else {
+            switch role {
+            case "host":
+                target.removeValue(forKey: "version")
+            case "application":
+                target.removeValue(forKey: "deviceName")
+            case "recording":
+                var versions = try #require(target["version"] as? [[String: Any]])
+                versions.append(try #require(versions.first))
+                target["version"] = versions
+            default:
+                // Wrong quantity code remains representable and the original reference remains exact.
+                var quantity = try #require(target["valueQuantity"] as? [String: Any])
+                quantity["code"] = "kg"
+                target["valueQuantity"] = quantity
+            }
+        }
+        entries[targetIndex]["resource"] = target
+        return (entries, try #require(entries[targetIndex]["fullUrl"] as? String))
+    }
+
+    private func verifyTargetDeferral(entries: [[String: Any]], role: String, targetURL: String, unresolved: Bool) throws {
+        let input = try bytes(entries: entries)
+        let checked = try ExchangeGraph(validating: input, kind: .active)
+        let result = WearableProfileValidator.validate(graph: checked)
+        #expect(result == WearableProfileValidator.validate(graphJSON: input, kind: .active))
+        #expect(result.outcome == (unresolved ? .indeterminate : .invalid), "\(role) \(result.diagnostics)")
+        let expected: Set<String>
+        switch role {
+        case "host":
+            expected = [
+                "profile.device-parent-coverage", "profile.gateway-application-target-coverage",
+                "profile.provenance-assembler-target", "profile.provenance-target-coverage"
+            ]
+        case "application":
+            expected = [
+                "profile.gateway-application-target-coverage", "profile.provenance-assembler-target", "profile.provenance-target-coverage"
+            ]
+        case "recording":
+            expected = ["profile.recording-device-target-coverage", "profile.provenance-target-coverage"]
+        default:
+            expected = ["profile.provenance-target-coverage"]
+        }
+        let edgeCodes: Set<String> = [
+            "profile.device-parent-coverage", "profile.gateway-application-target-coverage", "profile.recording-device-target-coverage",
+            "profile.provenance-assembler-target", "profile.provenance-target-coverage"
+        ]
+        #expect(Set(result.diagnostics.map(\.code)).intersection(edgeCodes) == expected, "\(role) \(result.diagnostics)")
+        let original = try #require(entries.firstIndex { $0["fullUrl"] as? String == targetURL })
+        #expect(result.diagnostics.contains {
+            !edgeCodes.contains($0.code) && $0.location.hasPrefix("Bundle.entry[\(original)].resource")
+        })
+        #expect(checked.json == input)
+    }
+
+    @Test
+    func originalTargetIdentityCannotBeSubstituted() throws {
+        let input = try bytes(entries: withoutDeviceDisplays())
+        let graph = try ExchangeGraph(validating: input, kind: .active)
+        let parsed = try LosslessJSONValue(parsing: input)
+        guard case .object(let root) = parsed, case .array(var rawEntries)? = root["entry"] else {
+            Issue.record("Expected the original Bundle entry array")
+            return
+        }
+        let entries = try #require(graph.bundle.entry)
+        let host = try #require(entries.firstIndex {
+            if case .device(let device)? = $0.resource {
+                return device.meta?.profile == [Profile.groveHostDevice]
+            }
+            return false
+        })
+        guard case .object(var altered) = rawEntries[host] else {
+            Issue.record("Expected the original Host entry")
+            return
+        }
+        altered["fullUrl"] = .string("urn:uuid:00000000-0000-4000-8000-000000000000")
+        rawEntries[host] = .object(altered)
+        var mismatched = root
+        mismatched["entry"] = .array(rawEntries)
+        let result = WearableProfileValidator.validate(graph: graph, original: .object(mismatched), requiredCodeSets: [:])
+        #expect(result.outcome == .indeterminate)
+        #expect(result.diagnostics.contains {
+            $0.code == "profile.target-entry-identity" && $0.location == "Bundle.entry[\(host)].resource"
+        })
+        #expect(result.diagnostics.contains { $0.code == "profile.device-parent-coverage" })
+        #expect(result.diagnostics.contains { $0.code == "profile.provenance-assembler-target" })
+        #expect(result.diagnostics.contains { $0.code == "profile.graph-coverage" })
+    }
+
+    @Test
+    func originalIndexRejectsAnAmbiguousResolution() throws {
+        let graph = try ExchangeGraph(validating: record().json, kind: .active)
+        let entries = try #require(graph.bundle.entry)
+        let index = try #require(entries.indices.first)
+        let literal = try #require(entries[index].fullUrl?.value?.url.absoluteString)
+        let unique = ExchangeGraph.ReferenceResolutionContext(entries: entries)
+        #expect(unique.entryIndex(for: literal) == index)
+        let ambiguous = ExchangeGraph.ReferenceResolutionContext(entries: entries + [entries[index]])
+        #expect(ambiguous.entryIndex(for: literal) == nil)
     }
 }

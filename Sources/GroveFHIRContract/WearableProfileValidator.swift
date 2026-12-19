@@ -113,8 +113,7 @@ public enum WearableProfileValidator {
     /// A successful graph check alone does not establish full profile conformance of its supporting resources.
     public static func validate(graphJSON: Data, kind: ExchangeGraph.Kind) -> ProfileValidationResult {
         do {
-            let graph = try ExchangeGraph(profileValidating: graphJSON, kind: kind)
-            return validate(graph: graph)
+            return try ExchangeGraph.inspectReceivedProfiles(json: graphJSON, kind: kind)
         } catch {
             switch error {
             case .invalid(let failure):
@@ -136,7 +135,10 @@ public enum WearableProfileValidator {
     }
 
     static func validate(
-        graph: ExchangeGraph, original: LosslessJSONValue?, requiredCodeSets: [String: Set<Data>]
+        graph: ExchangeGraph,
+        original: LosslessJSONValue?,
+        requiredCodeSets: [String: Set<Data>],
+        references: ExchangeGraph.ReferenceResolutionContext? = nil
     ) -> ProfileValidationResult {
         guard case .object(let root) = original,
               case .array(let rawEntries)? = root["entry"], let entries = graph.bundle.entry,
@@ -148,20 +150,14 @@ public enum WearableProfileValidator {
         var pending = [
             diagnostic("profile.graph-coverage", "Bundle", "Full Bundle and supporting resource profiles require official validation")
         ]
-        let references = ExchangeGraph.ReferenceResolutionContext(entries: entries)
-        for (index, entry) in entries.enumerated() {
-            guard case .object(let rawEntry) = rawEntries[index], let written = rawEntry["resource"] else { continue }
-            let result: ProfileValidationResult
-            switch entry.resource {
-            case .observation(let observation):
-                result = validate(observation, written: written, requiredCodeSets: requiredCodeSets, references: references)
-            case .device:
-                result = DeviceProfileValidation.validate(written, references: references)
-            case .provenance(let provenance) where graph.kind == .active:
-                result = ConversionProvenanceValidation.validate(provenance, written: written, references: references)
-            default:
-                continue
-            }
+        let proofs = GraphTargetProfileProofs(
+            graph: graph,
+            rawEntries: rawEntries,
+            requiredCodeSets: requiredCodeSets,
+            references: references ?? ExchangeGraph.ReferenceResolutionContext(entries: entries)
+        )
+        for index in entries.indices {
+            guard let result = proofs.result(at: index) else { continue }
             let findings = indexed(result, at: index)
             if result.outcome == .invalid { errors += findings } else if result.outcome == .indeterminate { pending += findings }
         }
@@ -220,11 +216,12 @@ public enum WearableProfileValidator {
         validate(graphJSON: record.json, kind: record.kind.graphKind)
     }
 
-    private static func validate(
+    static func validate(
         _ observation: Observation,
         written: LosslessJSONValue,
         requiredCodeSets: [String: Set<Data>],
         references: ExchangeGraph.ReferenceResolutionContext? = nil,
+        targetProofs: GraphTargetProfileProofs? = nil,
         evidenceBytes: Data? = nil,
         recordHeartRateEvidence: ((HeartRateRuleEvidence) -> Void)? = nil
     ) -> ProfileValidationResult {
@@ -234,7 +231,9 @@ public enum WearableProfileValidator {
                 unresolved: [diagnostic("profile.unsupported-claim", "Observation.meta.profile", "This feature requires official validation")]
             )
         }
-        var validation = ScalarObservationProfileValidation(profile: profile, requiredCodeSets: requiredCodeSets, references: references)
+        var validation = ScalarObservationProfileValidation(
+            profile: profile, requiredCodeSets: requiredCodeSets, references: references, targetProofs: targetProofs
+        )
         if evidenceBytes != nil, profile.isHeartRate, root["modifierExtension"] == nil, root["implicitRules"] == nil {
             validation.ruleEvidence = .init()
         }

@@ -14,15 +14,17 @@ struct ConversionProvenanceValidation {
     private typealias Facts = GeneratedProvenanceValidation
     private typealias Object = [String: LosslessJSONValue]
     private let references: ExchangeGraph.ReferenceResolutionContext
+    private let targetProofs: GraphTargetProfileProofs?
     private var errors: [ProducerDiagnostic] = []
     private var pending: [ProducerDiagnostic] = []
 
     static func validate(
         _ provenance: Provenance,
         written: LosslessJSONValue,
-        references: ExchangeGraph.ReferenceResolutionContext
+        references: ExchangeGraph.ReferenceResolutionContext,
+        targetProofs: GraphTargetProfileProofs? = nil
     ) -> ProfileValidationResult {
-        var validator = Self(references: references)
+        var validator = Self(references: references, targetProofs: targetProofs)
         validator.validate(provenance, written: written)
         return ProfileValidationResult(errors: validator.errors, unresolved: validator.pending)
     }
@@ -93,7 +95,12 @@ struct ConversionProvenanceValidation {
         concept(agent["type"], expected: Facts.assembler, at: location + ".type")
         if let resource = matchedReference(agent["who"], typed: provenance.agent[index].who, at: location + ".who"),
            case .device(let device) = resource {
-            if !hasClaim(device.meta, in: Facts.assemblerClaims) {
+            if !hasClaim(device.meta, in: Facts.assemblerClaims) || targetProofs?.establishes(
+                literal: provenance.agent[index].who.reference?.value?.string,
+                written: agent["who"]?.object?["reference"]?.string,
+                type: .device,
+                profiles: Facts.assemblerClaims
+            ) != true {
                 deferCheck("profile.provenance-assembler-target", location + ".who")
             }
         } else {
@@ -150,8 +157,13 @@ struct ConversionProvenanceValidation {
                 deferCheck("profile.provenance-target-coverage", location)
                 continue
             }
-            if !exact(expected, "http://hl7.org/fhir/StructureDefinition/Observation"),
-               !hasClaim(observation.meta, in: [expected]) {
+            if (!exact(expected, "http://hl7.org/fhir/StructureDefinition/Observation") &&
+                !hasClaim(observation.meta, in: [expected])) || targetProofs?.establishes(
+                    literal: target.reference?.value?.string,
+                    written: rawTargets[index].object?["reference"]?.string,
+                    type: .observation,
+                    profiles: [expected]
+                ) != true {
                 deferCheck("profile.provenance-target-coverage", location)
             }
         }

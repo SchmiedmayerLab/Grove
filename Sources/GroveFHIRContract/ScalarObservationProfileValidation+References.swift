@@ -15,6 +15,7 @@ extension ScalarObservationProfileValidation {
         _ reference: Reference,
         expected: ResourceType,
         gateway: Bool = false,
+        writtenLiteral: String? = nil,
         location: String
     ) {
         if let declared = reference.type?.value?.url.absoluteString {
@@ -35,22 +36,25 @@ extension ScalarObservationProfileValidation {
         guard case .device(let device) = resource, expected == .device else {
             return
         }
-        if gateway {
-            // The exchange graph admits exact direct Device claim modes. The gateway edge identifies an application.
-            let profiles = device.meta?.profile ?? []
-            require(
-                profiles == [Profile.groveApplicationDevice] || profiles == [HealthKitContract.applicationDeviceProfile],
-                "profile.gateway-application-target",
-                location,
-                "The gateway must name an application Device in the exchange graph"
-            )
-        } else {
-            require(
-                references.recordingDeviceURLs.contains(literal),
-                "profile.recording-device-target",
-                location,
-                "The recording Device must claim the Grove Recording Device profile"
-            )
+        let directClaims = device.meta?.profile ?? []
+        let matchesRole = gateway
+            ? directClaims == [Profile.groveApplicationDevice] || directClaims == [HealthKitContract.applicationDeviceProfile]
+            : references.recordingDeviceURLs.contains(literal)
+        let code = gateway ? "profile.gateway-application-target" : "profile.recording-device-target"
+        let reason = gateway
+            ? "The gateway must name an application Device in the exchange graph"
+            : "The recording Device must claim the Grove Recording Device profile"
+        require(matchesRole, code, location, reason)
+        let profiles = gateway
+            ? GeneratedProvenanceValidation.assemblerClaims
+            : [Profile.groveRecordingDevice.value?.url.absoluteString ?? ""]
+        if matchesRole, targetProofs?.establishes(
+            literal: literal,
+            written: writtenLiteral,
+            type: .device,
+            profiles: profiles
+        ) != true {
+            pending(code + "-coverage", location)
         }
     }
 
@@ -75,7 +79,9 @@ extension ScalarObservationProfileValidation {
                 requiresBusinessIdentifier: references != nil
             )
         }
-        checkReferenceTarget(reference, expected: expected, gateway: gateway, location: location)
+        checkReferenceTarget(
+            reference, expected: expected, gateway: gateway, writtenLiteral: members["reference"]?.string, location: location
+        )
     }
 
     mutating func checkReferenceExtension(

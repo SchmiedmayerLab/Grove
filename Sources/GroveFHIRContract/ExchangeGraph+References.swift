@@ -17,26 +17,44 @@ extension ExchangeGraph {
     }
 
     struct ReferenceResolutionContext {
-        private let resources: [String: ResourceProxy]
+        private struct ResolvedEntry {
+            let index: Int
+            let resource: ResourceProxy
+        }
+
+        private let resources: [String: ResolvedEntry]
+        private let ambiguousURLs: Set<String>
         /// The fullUrls of the Device entries that claim the Grove Recording Device profile.
         let recordingDeviceURLs: Set<String>
 
         init(entries: [BundleEntry]) {
-            var resources: [String: ResourceProxy] = [:]
+            var resources: [String: ResolvedEntry] = [:]
+            var ambiguousURLs: Set<String> = []
             var recordingDeviceURLs: Set<String> = []
-            for entry in entries {
+            for (index, entry) in entries.enumerated() {
                 guard let fullURL = entry.fullUrl?.value?.url.absoluteString, let resource = entry.resource else { continue }
-                resources[fullURL] = resource
+                if resources.updateValue(ResolvedEntry(index: index, resource: resource), forKey: fullURL) != nil {
+                    ambiguousURLs.insert(fullURL)
+                }
                 if case .device(let device) = resource, device.meta?.profile?.contains(Profile.groveRecordingDevice) == true {
                     recordingDeviceURLs.insert(fullURL)
                 }
             }
             self.resources = resources
+            self.ambiguousURLs = ambiguousURLs
             self.recordingDeviceURLs = recordingDeviceURLs
         }
 
         func resource(for literal: String) -> ResourceProxy? {
-            resources[literal]
+            resources[literal]?.resource
+        }
+
+        // A profile proof refers to exactly one original Bundle entry.
+        func entryIndex(for literal: String) -> Int? {
+            guard !ambiguousURLs.contains(literal) else {
+                return nil
+            }
+            return resources[literal]?.index
         }
 
         func resourceType(for literal: String) -> String? {
@@ -64,9 +82,10 @@ extension ExchangeGraph {
 
     static func validateGovernedReferenceTargets(
         entries: [BundleEntry],
-        document: ValidationDocument
+        document: ValidationDocument,
+        context: ReferenceResolutionContext? = nil
     ) throws(ExchangeGraphError) {
-        let context = ReferenceResolutionContext(entries: entries)
+        let context = context ?? ReferenceResolutionContext(entries: entries)
         for (index, entry) in entries.enumerated() {
             try validateGovernedReferences(in: entry.resource, context: context)
             try validateGovernedExtensions(in: entry.resource, entryIndex: index, document: document, context: context)

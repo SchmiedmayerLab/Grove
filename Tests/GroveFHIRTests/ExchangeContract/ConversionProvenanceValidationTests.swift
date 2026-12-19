@@ -39,7 +39,10 @@ struct ConversionProvenanceValidationTests {
     @Test
     func ordinaryMobileConversionUsesExactRolesAndGraphTargets() throws {
         let result = try validate()
-        #expect(result.outcome == .valid, "\(result.diagnostics)")
+        #expect(result.outcome == .indeterminate, "\(result.diagnostics)")
+        #expect(Set(result.diagnostics.map(\.code)) == [
+            "profile.provenance-assembler-target", "profile.provenance-target-coverage"
+        ])
         #expect(!WearableProfileValidator.admissionQualified)
     }
 
@@ -50,7 +53,7 @@ struct ConversionProvenanceValidationTests {
             entities[0]["role"] = role
             root["entity"] = entities
         }
-        #expect(result.outcome == (role == "source" ? .valid : .invalid))
+        #expect(result.outcome == (role == "source" ? .indeterminate : .invalid))
         if role != "source" {
             #expect(result.diagnostics.contains { $0.code == "profile.source-entity-role" })
         }
@@ -125,11 +128,7 @@ struct ConversionProvenanceValidationTests {
         let result = WearableProfileValidator.validate(graph: graph)
         #expect(graph.json == record.json)
         #expect(result.outcome == .indeterminate)
-        #expect(result.diagnostics.contains { $0.code == "profile.device-parent-coverage" && $0.location.hasSuffix(".parent") })
-        let remaining = result.diagnostics.filter {
-            !["profile.device-coding-display", "profile.device-parent-coverage"].contains($0.code)
-        }
-        #expect(remaining.map(\.code) == ["profile.graph-coverage"], "\(result.diagnostics)")
+        WearableGraphReferenceTests.expectSupportingDeferrals(result)
     }
 
     @Test
@@ -270,11 +269,7 @@ struct ConversionProvenanceValidationTests {
         let result = WearableProfileValidator.validate(graph: graph)
         #expect(graph.json == bytes)
         #expect(result.outcome == .indeterminate)
-        #expect(result.diagnostics.contains { $0.code == "profile.device-parent-coverage" && $0.location.hasSuffix(".parent") })
-        let remaining = result.diagnostics.filter {
-            !["profile.device-coding-display", "profile.device-parent-coverage"].contains($0.code)
-        }
-        #expect(remaining.map(\.code) == ["profile.graph-coverage"], "\(result.diagnostics)")
+        WearableGraphReferenceTests.expectSupportingDeferrals(result)
     }
 
     /// The synthetic repository scope stands for the Withings account when exercising the provider adapter.
