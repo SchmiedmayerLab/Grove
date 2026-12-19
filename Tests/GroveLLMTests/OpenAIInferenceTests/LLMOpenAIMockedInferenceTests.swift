@@ -24,6 +24,20 @@ private struct SelfCancellingTool: LLMTool {
 }
 
 
+/// A tool that runs until it is cancelled.
+private struct WaitingTool: LLMTool {
+    let name = "wait"
+    let description = "Waits until it is cancelled"
+    let started: @Sendable () -> Void
+
+    func execute() async throws -> String? {
+        started()
+        try await Task.sleep(for: .seconds(120))
+        return nil
+    }
+}
+
+
 @Suite("LLM OpenAI Inference Tests (Mocked API)")
 class LLMOpenAIMockedInferenceTests: LLMOpenAIInferenceTests {
     @MainActor
@@ -224,6 +238,39 @@ class LLMOpenAIMockedInferenceTests: LLMOpenAIInferenceTests {
         #expect(requests.withLock { $0 } == 2)
         #expect(final?.status == .completed)
         #expect(session.context.contains { if case .toolCallResponse = $0.role { true } else { false } })
+    }
+
+    @MainActor
+    @Test("A tool call cancelled while it runs is answered, so the session can continue", .timeLimit(.minutes(1)))
+    func cancelledToolCallIsAnswered() async throws {
+        let (started, signal) = AsyncStream<Void>.makeStream()
+        let schema = LLMOpenAISchema(parameters: .init(modelType: .gpt4o_mini)) {
+            WaitingTool { signal.yield() }
+        }
+        let session = try initTestLLMSession(schema)
+        session.context.append(userMessage: "Hello!")
+        let client = MockChatClient()
+        client.createChatCompletionHandler = { _ in
+            var builder = ChatResponseBuilder()
+            try builder.append(functionName: "wait", arguments: "{}")
+            builder.done()
+            return builder.toChatOutput()
+        }
+        session.openAiClient = client
+
+        let stream = try await session.generateEvents()
+        let reader = Task { for try await _ in stream {} }
+        var starts = started.makeAsyncIterator()
+        #expect(await starts.next() != nil)
+        reader.cancel()
+        _ = await reader.result
+        while !session.generations.withLock({ $0.isEmpty }) {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        let calls = session.context.count { if case .toolCalls = $0.role { true } else { false } }
+        let responses = session.context.count { if case .toolCallResponse = $0.role { true } else { false } }
+        #expect(calls == 1)
+        #expect(responses == 1, "The provider rejects a context with a call that has no response")
     }
 
     @MainActor

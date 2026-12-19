@@ -152,13 +152,13 @@ extension LLMOpenAILikeSession {
 
             // Parallel function call execution
             do {
-                try await withThrowingTaskGroup(of: Void.self) { group in
+                let answered = try await withThrowingTaskGroup(of: String?.self, returning: Set<String>.self) { group in
                     for functionCall in functionCalls {
                         group.addTask {
                             // Check if the function call execution has been cancelled
                             if continuationObserver.isCancelled {
                                 Self.logger.warning("GroveLLMOpenAI: Function call execution cancelled by the user.")
-                                return
+                                return nil
                             }
                             
                             let functionCallResponse = try? await self.callFunction(
@@ -169,7 +169,7 @@ extension LLMOpenAILikeSession {
 
                             guard let functionCallResponse = functionCallResponse else {
                                 Self.logger.warning("GroveLLMOpenAI: callFunction() threw an error.")
-                                return
+                                return nil
                             }
 
                             await MainActor.run {
@@ -180,11 +180,19 @@ extension LLMOpenAILikeSession {
                                     interactionId: interactionId
                                 )
                             }
+                            return functionCallResponse.functionID
                         }
                     }
                     
-                    try await group.waitForAll()
+                    return try await group.reduce(into: Set<String>()) { answered, id in
+                        if let id {
+                            answered.insert(id)
+                        }
+                    }
                 }
+                // A cancelled call is answered too: the context already states it, and the provider rejects a context
+                // with a call that has no response.
+                await answerRemainingCalls(among: functionCalls, answered: answered, interactionId: interactionId)
             } catch {
                 // The calls report their own failures, so only cancellation reaches this point.
                 continuationObserver.finish(throwing: CancellationError())

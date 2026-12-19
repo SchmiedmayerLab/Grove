@@ -159,6 +159,30 @@ final class LLMOpenAIStreamingFallbackTests {
     }
 
     @MainActor
+    @Test("An unstreamed incomplete response with a function call is not continued")
+    func doesNotContinueUnstreamedIncompleteFunctionCall() async throws {
+        let session = try makeSession {
+            FallbackTestFunction()
+        }
+        session.context.append(userMessage: "Run the test function.")
+
+        let client = LLMOpenAIInferenceTests.MockChatClient()
+        client.createResponseHandler = { input in
+            guard !Self.isStreaming(input) else {
+                return .undocumented(statusCode: 500, .init())
+            }
+            var builder = ResponsesPayloadBuilder()
+            builder.functionCall(name: FallbackTestFunction().name, arguments: "{}")
+            return try builder.output(id: "resp_truncated", status: "incomplete")
+        }
+        session.openAiClient = client
+
+        for try await _ in try await session.generate() {}
+        #expect(session.lastResponseId == nil, "The server would reject a request that continues from the unanswered call")
+        #expect(!session.context.contains { $0.isToolCallResponse })
+    }
+
+    @MainActor
     @Test("An unstreamed body without a status counts as completed")
     func acceptsUnstreamedBodyWithoutStatus() async throws {
         let session = try makeSession()

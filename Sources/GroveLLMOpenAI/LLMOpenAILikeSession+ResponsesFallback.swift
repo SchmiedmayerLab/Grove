@@ -84,7 +84,14 @@ extension LLMOpenAILikeSession {
 
         let calls = await surface(payload.value3.output, with: continuationObserver, interactionId: interactionId)
         continuationObserver.endResponse(status, hasTools: !calls.isEmpty)
-        return status == .incomplete ? [] : calls
+        guard status == .incomplete else {
+            return calls
+        }
+        if !calls.isEmpty {
+            // The calls will not run, so a request that continued from this response would be rejected.
+            abandonServerSideConversation()
+        }
+        return []
     }
 
     /// Pushes a complete response's output into the context and the continuation, in the order a stream would have.

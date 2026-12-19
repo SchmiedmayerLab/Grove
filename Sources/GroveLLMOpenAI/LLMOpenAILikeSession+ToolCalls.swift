@@ -110,6 +110,15 @@ extension LLMOpenAILikeSession {
             }
         }
 
+        await answerRemainingCalls(among: functionCalls, answered: answered, interactionId: interactionId)
+    }
+
+    /// Records a response for every announced call that has none, so a later request can replay the turn.
+    func answerRemainingCalls(
+        among functionCalls: [LLMOpenAIStreamResult.FunctionCall],
+        answered: Set<String>,
+        interactionId: LLMInteractionId
+    ) async {
         let unanswered = Self.unansweredCalls(among: functionCalls, answered: answered)
         guard !unanswered.isEmpty else {
             return

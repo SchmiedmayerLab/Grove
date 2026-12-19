@@ -91,11 +91,18 @@ struct ResponsesStreamBuilder {
     }
 
     /// `response.incomplete`, the truncated-but-continuable end state.
-    mutating func incomplete(responseId: String = "resp_incomplete", usage: [String: Int] = ["input_tokens": 7, "output_tokens": 4]) {
+    ///
+    /// - parameter holdsFunctionCall: Whether the response ends in a function call that was cut off.
+    mutating func incomplete(
+        responseId: String = "resp_incomplete",
+        usage: [String: Int] = ["input_tokens": 7, "output_tokens": 4],
+        holdsFunctionCall: Bool = false
+    ) {
         append([
             "type": "response.incomplete",
             "response": [
                 "id": responseId, "status": "incomplete", "incomplete_details": ["reason": "max_output_tokens"],
+                "output": holdsFunctionCall ? [["type": "function_call", "status": "incomplete"]] : [],
                 "usage": usage
             ]
         ])

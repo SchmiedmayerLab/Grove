@@ -17,6 +17,11 @@ import Synchronization
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension LLMOpenAILikeSession {
+    /// Whether the output items of a terminal event hold a function call, finished or not.
+    private static func holdsFunctionCall(_ output: [[String: Any]]) -> Bool {
+        output.contains { $0["type"] as? String == "function_call" }
+    }
+
     /// Generates a response using the OpenAI Responses API (`POST /v1/responses`).
     ///
     /// The Responses API equivalent of ``_generate(with:)``: it consumes the SSE event stream, surfacing text deltas,
@@ -261,10 +266,14 @@ extension LLMOpenAILikeSession {
                     let status: LLMGenerationStatus = eventType == .responseIncomplete ? .incomplete : .completed
                     continuationObserver.endResponse(status, hasTools: !functionCalls.isEmpty)
                     if status == .incomplete {
-                        functionCalls.removeAll()
                         Self.logger.warning("GroveLLMOpenAI: Response ended incomplete; the output may be truncated.")
                     }
-                    if let responseId = response?["id"] as? String {
+                    if status == .incomplete, !functionCalls.isEmpty || Self.holdsFunctionCall(response?["output"] as? [[String: Any]] ?? []) {
+                        // The server holds calls that will not run. Continuing from this response would have every later
+                        // request rejected for the missing outputs, so the next one replays the context instead.
+                        functionCalls.removeAll()
+                        abandonServerSideConversation()
+                    } else if let responseId = response?["id"] as? String {
                         // The server now holds everything this request carried; only re-send what comes after it.
                         self.responsesConversation.withLock { state in
                             state.commitPendingContext(responseId: responseId)
