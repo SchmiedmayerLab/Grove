@@ -11,7 +11,7 @@
 public enum FHIRPathEvaluationError: Error, CustomStringConvertible {
     /// The expression uses a function the evaluator does not implement.
     case unsupportedFunction(String)
-    /// The expression uses an operator or language feature the evaluator does not implement.
+    /// The evaluator does not support the requested language feature or amount of work.
     case unsupported(String)
     /// The expression is syntactically invalid.
     case syntaxError(String)

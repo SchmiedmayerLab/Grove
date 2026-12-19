@@ -25,6 +25,9 @@ extension FHIRPathFunctionCall {
             guard let value = try input.singleton else {
                 return []
             }
+            if case .quantity(_, let unit) = value {
+                try evaluator.activeRepeatBudget?.charge(unit.utf8.count)
+            }
             return [.string(FHIRPathEvaluator.stringify(value))]
         default:
             return try evaluateUtility()
@@ -66,6 +69,7 @@ extension FHIRPathFunctionCall {
         case .boolean(let value):
             return [.boolean(value)]
         case .string(let string):
+            try evaluator.activeRepeatBudget?.chargeProduct(string.utf8.count, FHIRPathRepeatBudget.caseMappingExpansion)
             switch string.lowercased() {
             case "true", "t", "yes", "1":
                 return [.boolean(true)]
@@ -120,11 +124,11 @@ extension FHIRPathFunctionCall {
             }
             return [.integer(value.count)]
         case "upper":
-            return try mapString { $0.uppercased() }
+            return try mapString(maximumExpansion: FHIRPathRepeatBudget.caseMappingExpansion) { $0.uppercased() }
         case "lower":
-            return try mapString { $0.lowercased() }
+            return try mapString(maximumExpansion: FHIRPathRepeatBudget.caseMappingExpansion) { $0.lowercased() }
         case "trim":
-            return try mapString { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            return try mapString(maximumExpansion: 1) { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         case "startsWith", "endsWith", "contains", "indexOf":
             return try evaluateStringSearch()
         default:
@@ -132,10 +136,11 @@ extension FHIRPathFunctionCall {
         }
     }
 
-    private func mapString(_ transform: (String) -> String) throws -> [FHIRPathValue] {
+    private func mapString(maximumExpansion: Int, _ transform: (String) -> String) throws -> [FHIRPathValue] {
         guard case .string(let value)? = try input.singleton else {
             return []
         }
+        try evaluator.activeRepeatBudget?.chargeProduct(value.utf8.count, maximumExpansion)
         return [.string(transform(value))]
     }
 
@@ -171,6 +176,9 @@ extension FHIRPathFunctionCall {
                   case .string(let substitution)? = try param(1).singleton else {
                 return []
             }
+            if let budget = evaluator.activeRepeatBudget {
+                try budget.chargeReplacement(value, pattern: pattern, substitution: substitution)
+            }
             return [.string(value.replacingOccurrences(of: pattern, with: substitution))]
         case "matches":
             try requireParams(1...1)
@@ -196,14 +204,19 @@ extension FHIRPathFunctionCall {
             return []
         }
         let from = value.index(value.startIndex, offsetBy: start)
+        let slice: Substring
         if params.count == 2 {
             guard case .integer(let length)? = try param(1).singleton, length >= 0 else {
                 return []
             }
             let to = value.index(from, offsetBy: length, limitedBy: value.endIndex) ?? value.endIndex
-            return [.string(String(value[from..<to]))]
+            slice = value[from..<to]
+        } else {
+            slice = value[from...]
         }
-        return [.string(String(value[from...]))]
+        // A Substring is a view. Charge its bytes before creating an owning String.
+        try evaluator.activeRepeatBudget?.charge(slice.utf8.count)
+        return [.string(String(slice))]
     }
 
     private func evaluateJoin() throws -> [FHIRPathValue] {
@@ -216,7 +229,16 @@ extension FHIRPathFunctionCall {
         } else {
             separator = ""
         }
+        if let budget = evaluator.activeRepeatBudget {
+            try budget.charge(input.count)
+        }
         let strings = input.compactMap(\.stringValue)
+        if let budget = evaluator.activeRepeatBudget {
+            try budget.chargeProduct(Swift.max(0, strings.count - 1), separator.utf8.count)
+            for string in strings {
+                try budget.charge(string.utf8.count)
+            }
+        }
         return [.string(strings.joined(separator: separator))]
     }
 
@@ -227,6 +249,9 @@ extension FHIRPathFunctionCall {
         case "abs":
             switch try input.singleton {
             case .integer(let value):
+                if evaluator.repeatBudget.isActive, value == Int.min {
+                    throw FHIRPathEvaluationError.typeMismatch("Integer overflow during repeat-bounded evaluation")
+                }
                 return [.integer(Swift.abs(value))]
             case .decimal(let value):
                 return [.decimal(Swift.abs(value))]

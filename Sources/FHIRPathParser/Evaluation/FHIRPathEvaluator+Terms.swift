@@ -56,14 +56,16 @@ extension FHIRPathEvaluator {
         return .decimal(Decimal(string: text, locale: Locale(identifier: "en_US_POSIX")) ?? 0)
     }
 
-    private static func quantity(from ctx: FHIRPathParser.QuantityLiteralContext) throws -> FHIRPathValue {
+    private static func quantity(from ctx: FHIRPathParser.QuantityLiteralContext, activeRepeatBudget: FHIRPathRepeatBudget?) throws -> FHIRPathValue {
         guard let quantity = ctx.quantity(), let numberText = quantity.NUMBER()?.getText() else {
             throw FHIRPathEvaluationError.malformedExpression("invalid quantity literal")
         }
         guard let value = Decimal(string: numberText, locale: Locale(identifier: "en_US_POSIX")) else {
             throw FHIRPathEvaluationError.malformedExpression("invalid quantity value '\(numberText)'")
         }
-        return .quantity(value: value, unit: Self.unquote(quantity.unit()?.getText() ?? "1"))
+        let unit = quantity.unit()?.getText() ?? "1"
+        try activeRepeatBudget?.charge(unit.utf8.count)
+        return .quantity(value: value, unit: Self.unquote(unit))
     }
 
     func evaluate(term ctx: FHIRPathParser.TermContext, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
@@ -105,7 +107,9 @@ extension FHIRPathEvaluator {
         case let ctx as FHIRPathParser.BooleanLiteralContext:
             return [.boolean(ctx.getText() == "true")]
         case let ctx as FHIRPathParser.StringLiteralContext:
-            return [.string(Self.unquote(ctx.getText()))]
+            let text = ctx.getText()
+            try activeRepeatBudget?.charge(text.utf8.count)
+            return [.string(Self.unquote(text))]
         case let ctx as FHIRPathParser.NumberLiteralContext:
             return [Self.number(from: ctx.getText())]
         case let ctx as FHIRPathParser.DateTimeLiteralContext:
@@ -119,7 +123,7 @@ extension FHIRPathEvaluator {
             }
             return [value]
         case let ctx as FHIRPathParser.QuantityLiteralContext:
-            return try [Self.quantity(from: ctx)]
+            return try [Self.quantity(from: ctx, activeRepeatBudget: activeRepeatBudget)]
         default:
             throw FHIRPathEvaluationError.unsupported("literal '\(ctx.getText())'")
         }
