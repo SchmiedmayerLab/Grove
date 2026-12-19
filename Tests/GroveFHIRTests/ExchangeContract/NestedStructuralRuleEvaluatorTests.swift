@@ -105,7 +105,7 @@ struct NestedStructuralRuleEvaluatorTests {
             #"{"resourceType":"Questionnaire","item":[{"linkId":"a","type":"string"}],"subjectType":["Patient"]}"#,
             profile: questionnaire
         )
-        let executed = Set(evidence.findings.map { $0.rule.id })
+        let executed = Set(evidence.findings.map { $0.rule.id } + evidence.invariantFindings.map { $0.rule.id })
         let unresolved = Set(evidence.unresolvedRuleIDs)
         let absent = Set(evidence.notApplicableRuleIDs)
         #expect(executed.isDisjoint(with: unresolved))

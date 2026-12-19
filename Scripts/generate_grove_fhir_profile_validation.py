@@ -1422,7 +1422,7 @@ def device_swift(devices, quote, array, render):
     return lines + ["    ]"]
 
 
-def swift(facts, coverage_sha256, scalars, displays, panel, devices, rule_coverage, structural_coverage, inventory_rules, nested_coverage, source_sha=None):
+def swift(facts, coverage_sha256, scalars, displays, panel, devices, rule_coverage, structural_coverage, inventory_rules, nested_coverage, inherited_coverage, source_sha=None):
     def quote(value):
         return json.dumps(value, ensure_ascii=False)
     def array(values):
@@ -1609,6 +1609,8 @@ def swift(facts, coverage_sha256, scalars, displays, panel, devices, rule_covera
     lines.extend(["    ]"])
     lines.extend(structural_swift(structural_coverage, inventory_rules, quote, array))
     lines.extend(structural_swift(nested_coverage, inventory_rules, quote, array, nested=True))
+    from generate_grove_fhir_inherited_invariants import inherited_swift
+    lines.extend(inherited_swift(inherited_coverage, inventory_rules, quote, array))
     lines.extend(device_swift(devices, quote, array, render) + ["}", ""])
     return "\n".join(lines)
 
@@ -1628,11 +1630,14 @@ def generate_from_packages(packages, archives, roots, closure, assets, catalogs,
     from generate_grove_fhir_required_bindings import binding_coverage, binding_swift
     required_bindings = binding_coverage(index, coverage, archives, assets)
     coverage["requiredBindingCoverage"] = required_bindings
+    from generate_grove_fhir_inherited_invariants import generated_inherited_invariants
+    inherited_coverage = generated_inherited_invariants(index, coverage, structural_coverage, nested_coverage)
+    coverage["inheritedInvariantCoverage"] = inherited_coverage
     coverage_json = canonical_json(coverage) + "\n"
     displays = recording_method_displays(index, roots)
     devices = device_facts(index, roots)
     generated = swift(facts, digest(coverage_json.encode()), scalars, displays, panel, devices, rule_coverage,
-                 structural_coverage, coverage["rules"], nested_coverage, source_sha)
+                 structural_coverage, coverage["rules"], nested_coverage, inherited_coverage, source_sha)
     return generated + binding_swift(required_bindings, coverage["rules"]), coverage_json
 
 

@@ -242,14 +242,19 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertEqual(sum(package["inClosure"] for package in report["packages"].values()), 23)
         self.assertTrue(all(row["snapshotPresent"] for row in report["snapshots"]))
         self.assertFalse(report["nativeAdmissionQualified"])
-        self.assertEqual(generator.digest(coverage.encode()), "f62e225d8ac583317a1b66b502fc7f250f8f43daafad35441814063682ca392c")
+        binding_inventory = {key: value for key, value in report.items() if key != "inheritedInvariantCoverage"}
+        self.assertEqual(generator.digest((generator.canonical_json(binding_inventory) + "\n").encode()),
+                         "f62e225d8ac583317a1b66b502fc7f250f8f43daafad35441814063682ca392c")
+        inherited_inventory = {key: value for key, value in report.items() if key != "requiredBindingCoverage"}
+        self.assertEqual(generator.digest((generator.canonical_json(inherited_inventory) + "\n").encode()),
+                         "3f275f1e7c2e71bef23244ab35277dea7bba0967b23897f176f084211b3fbaed")
         bindings = report["requiredBindingCoverage"]
         self.assertEqual(bindings["counts"]["mappedApplications"], 716)
         self.assertEqual(bindings["counts"]["mappedRuleIDs"], 36)
         self.assertEqual(bindings["counts"]["requiredApplications"], 2995)
         self.assertEqual(bindings["counts"]["tableCount"], 30)
         self.assertFalse(bindings["nativeAdmissionQualified"])
-        unchanged = {key: value for key, value in report.items() if key != "requiredBindingCoverage"}
+        unchanged = {key: value for key, value in binding_inventory.items() if key != "requiredBindingCoverage"}
         self.assertEqual(generator.digest((generator.canonical_json(unchanged) + "\n").encode()),
                          "222d6b73a5958b09360127a742776f136ad1aa2740b17b6b8e77ecd1a70e4bf1")
         for table in bindings["tables"]:
@@ -347,6 +352,8 @@ class PinnedScalarTests(unittest.TestCase):
         cls.rule_coverage = generator.heart_rate_rule_coverage(cls.index, cls.report, cls.heart)
         cls.structural = generator.structural_rule_coverage(cls.index, cls.report)
         cls.nested = generator.nested_structural_rule_coverage(cls.index, cls.report, cls.structural)
+        from generate_grove_fhir_inherited_invariants import generated_inherited_invariants
+        cls.inherited = generated_inherited_invariants(cls.index, cls.report, cls.structural, cls.nested)
 
     def test_mobile_and_imposed_quantity_shapes_and_source_dispatch(self):
         facts = generator.scalar_profiles(self.index, self.roots, self.catalogs, self.heart)
@@ -437,7 +444,7 @@ class PinnedScalarTests(unittest.TestCase):
         displays = generator.recording_method_displays(self.index, self.roots)
         coverage = generator.digest((generator.canonical_json({
             **self.report, "heartRateRuleCoverage": self.rule_coverage, "structuralRuleCoverage": self.structural,
-            "nestedStructuralRuleCoverage": self.nested,
+            "nestedStructuralRuleCoverage": self.nested, "inheritedInvariantCoverage": self.inherited,
         }) + "\n").encode())
         checked = Path(__file__).parents[2] / "Sources/GroveFHIRContract/GeneratedProfileValidation.swift"
         panel = generator.blood_pressure_facts(self.index, self.roots, shuffled, self.heart)
@@ -447,7 +454,7 @@ class PinnedScalarTests(unittest.TestCase):
         old_digest = next(line for line in checked_source.splitlines() if "coverageSHA256 =" in line)
         checked_source = checked_source.replace(old_digest, f'    package static let coverageSHA256 = "{coverage}"')
         self.assertEqual(generator.swift(self.heart, coverage, other, displays, panel, devices, self.rule_coverage,
-                                         self.structural, self.report["rules"], self.nested), checked_source)
+                                         self.structural, self.report["rules"], self.nested, self.inherited), checked_source)
 
     def test_structural_descriptors_use_exact_profile_members_and_wire_cardinality(self):
         rules = self.report["rules"]
@@ -578,6 +585,78 @@ class PinnedScalarTests(unittest.TestCase):
         rules[rule_id] = {**rules[rule_id], "value": 2}
         with self.assertRaisesRegex(ValueError, "nested rule inventory disagreement"):
             generator.nested_structural_rule_coverage(self.index, {**self.report, "rules": rules}, self.structural)
+
+    def test_inherited_invariant_projection_owns_exact_unsliced_rules(self):
+        from generate_grove_fhir_inherited_invariants import EXPRESSIONS
+        prior = {tuple(profile["identity"]): profile for profile in self.nested["profiles"]}
+        snapshots = {tuple(row["identity"]): row for row in self.report["snapshots"]}
+        members = self.inherited["members"]
+        fields = self.inherited["fields"]
+        for profile in self.inherited["profiles"]:
+            identity = tuple(profile["identity"])
+            row = snapshots[identity]
+            mapped = set()
+            for field_index in profile["fieldIndexes"]:
+                field = fields[field_index]
+                path = ".".join([row["type"]] + [
+                    members[i]["logical"] + ("[x]" if members[i]["choice"] else "")
+                    for i in field["parents"] + [field["target"]]
+                ])
+                self.assertTrue(all(members[i]["arms"] for i in field["parents"] + [field["target"]]))
+                for check in field["checks"]:
+                    rule = self.report["rules"][check["ruleID"]]
+                    source, expression, predicate = EXPRESSIONS[rule["value"]["key"]]
+                    self.assertEqual(rule["element"], path)
+                    self.assertEqual(rule["path"], path)
+                    self.assertEqual(rule["value"]["expression"], expression)
+                    self.assertEqual(check["predicate"], predicate)
+                    self.assertIn(rule["value"]["source"], {generator.FHIR + source, generator.FHIR + source + "|4.0.1"})
+                    self.assertIn(check["ruleID"], row["snapshotRules"])
+                    mapped.add(check["ruleID"])
+            self.assertEqual(mapped | set(profile["unmappedRuleIDs"]), set(prior[identity]["unmappedRuleIDs"]))
+            self.assertFalse(mapped & set(profile["unmappedRuleIDs"]))
+            self.assertEqual(profile["unresolvedReferenceIDs"], prior[identity]["unresolvedReferenceIDs"])
+            self.assertFalse(profile["complete"])
+        [mobile] = [p for p in self.inherited["profiles"] if p["identity"][1] == generator.MOBILE]
+        fields_by_id = {check["ruleID"]: fields[i] for i in mobile["fieldIndexes"] for check in fields[i]["checks"]}
+        [extension] = [field for i, field in fields_by_id.items() if self.report["rules"][i]["element"] == "Observation.extension"
+                       and self.report["rules"][i]["value"]["key"] == "ext-1"]
+        self.assertEqual(members[extension["target"]]["logical"], "extension")
+        [extension_arm] = members[extension["target"]]["arms"]
+        children = self.inherited["shapes"][extension_arm["shape"]]["children"]
+        [child] = [members[i] for i in children if members[i]["logical"] == "extension"]
+        self.assertEqual([arm["typeCode"] for arm in child["arms"]], ["Extension"])
+        self.assertTrue(child["repeating"])
+        [choice] = [field for i, field in fields_by_id.items() if self.report["rules"][i]["element"] == "Observation.value[x]"]
+        self.assertEqual([arm["name"] for arm in members[choice["target"]]["arms"]], ["valueQuantity"])
+        self.assertIn("valueString", members[choice["target"]]["knownNames"])
+
+    def test_inherited_invariant_refuses_stale_expression_and_slice_ancestor(self):
+        from generate_grove_fhir_inherited_invariants import generated_inherited_invariants
+        [mobile] = [p for p in self.inherited["profiles"] if p["identity"][1] == generator.MOBILE]
+        checks = [check for i in mobile["fieldIndexes"] for check in self.inherited["fields"][i]["checks"]]
+        [rule_id] = [check["ruleID"] for check in checks if self.report["rules"][check["ruleID"]]["element"] == "Observation.status"]
+        for change in ({"expression": "true"}, {"source": "http://example.org/Other"}):
+            rules = list(self.report["rules"])
+            rule = deepcopy(rules[rule_id])
+            rule["value"].update(change)
+            rules[rule_id] = rule
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "inherited invariant provenance disagreement"):
+                generated_inherited_invariants(self.index, {**self.report, "rules": rules}, self.structural, self.nested)
+        [questionnaire] = [p for p in self.inherited["profiles"] if p["identity"][1].endswith("/grove-questionnaire")]
+        resource = self.index.resources[(*questionnaire["identity"], "StructureDefinition")]
+        item = generator.rows(resource)["Questionnaire.item"]
+        original = deepcopy(item)
+        try:
+            item["slicing"] = {"discriminator": [{"type": "value", "path": "linkId"}], "rules": "open"}
+            updated = generated_inherited_invariants(self.index, self.report, self.structural, self.nested)
+            [profile] = [p for p in updated["profiles"] if p["identity"] == questionnaire["identity"]]
+            for index in profile["fieldIndexes"]:
+                field = updated["fields"][index]
+                self.assertFalse(any(updated["members"][member]["logical"] == "item" for member in field["parents"]))
+        finally:
+            item.clear()
+            item.update(original)
 
     def test_heart_rate_rule_mapping_refuses_semantic_drift(self):
         [mobile] = [p for p in self.rule_coverage if p["identity"][1] == generator.MOBILE]

@@ -141,6 +141,7 @@ FHIR_VALIDATION_PATHS = {
     "Scripts/generate-grove-fhir-swift-contract.py",
     "Scripts/generate_grove_fhir_profile_validation.py",
     "Scripts/generate_grove_fhir_required_bindings.py",
+    "Scripts/generate_grove_fhir_inherited_invariants.py",
     "Scripts/generate_grove_fhir_provenance_validation.py",
     "Scripts/generate_grove_timezone_rules.py",
     "Scripts/grove_fhir_source_evidence.py",
