@@ -182,7 +182,7 @@ public struct ExchangeGraph: Sendable {
         }
         // The model checks read the decoded model's own encoding, not the stored bytes, and decide over what the
         // graph will hold; the bytes then must carry nothing more.
-        let encoding = try? Self.wireEncoding(of: decodedBundle)
+        let encoding = try? Self.receivedEncoding(of: decodedBundle)
         let document = encoding?.tree.map { ValidationDocument(bundle: decodedBundle, tree: $0) }
             ?? ValidationDocument(bundle: decodedBundle, jsonData: encoding?.json)
         let references: ReferenceResolutionContext
@@ -191,7 +191,7 @@ public struct ExchangeGraph: Sendable {
         } catch {
             throw .invalid(error)
         }
-        let original = try Self.validateKeptContent(of: jsonData, serialized: serialized, modelJSON: encoding?.json, decoded: decodedBundle)
+        let original = try Self.validateKeptContent(of: jsonData, serialized: serialized, model: encoding, decoded: decodedBundle)
         return returning(Self(validated: decodedBundle, json: jsonData, kind: kind), original, references)
     }
 
@@ -202,14 +202,14 @@ public struct ExchangeGraph: Sendable {
     private static func validateKeptContent(
         of jsonData: Data,
         serialized: Result<Any, any Error>,
-        modelJSON: Data?,
+        model: WireJSONEncoder.RetentionEncoding?,
         decoded bundle: ModelsR4.Bundle
     ) throws(ReceivedJSONFailure) -> LosslessJSONValue {
         guard let given = try? LosslessJSONValue(parsing: jsonData) else {
             throw .invalid(diagnostic(.mobileExchangeCanonicalJson, location: firstNonCanonicalResource(in: serialized) ?? "Bundle"))
         }
-        guard let modelJSON = modelJSON ?? (try? wireEncoder.encode(bundle)),
-              let kept = try? LosslessJSONValue(parsing: modelJSON), given.isKept(as: kept) else {
+        let kept = model?.kept ?? (model?.json ?? (try? wireEncoder.encode(bundle))).flatMap { try? LosslessJSONValue(parsing: $0) }
+        guard let kept, given.isKept(as: kept) else {
             throw .model(.invalidEntries("Serialized Bundle carries content the model does not keep"))
         }
         return given
@@ -361,5 +361,17 @@ extension ExchangeGraph {
                 graph: checked.graph, original: checked.original, requiredCodeSets: [:], references: checked.references
             )
         }
+    }
+}
+
+
+extension ExchangeGraph {
+    /// The decoded Bundle's structural tree and retained content for received graph validation.
+    /// Fall back to the same Foundation encoding when the wire encoder cannot encode the model.
+    private static func receivedEncoding(of bundle: ModelsR4.Bundle) throws -> WireJSONEncoder.RetentionEncoding {
+        if let encoded = try WireJSONEncoder.encodeForRetention(bundle) {
+            return encoded
+        }
+        return WireJSONEncoder.RetentionEncoding(json: try wireEncoder.encode(bundle), tree: nil, kept: nil)
     }
 }
