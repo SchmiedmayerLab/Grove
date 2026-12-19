@@ -55,6 +55,8 @@ class FullGuideTests(unittest.TestCase):
             ("generate_grove_fhir_study_admission.study_swift", "study"),
             ("generate_grove_fhir_adapter_resource_admission.adapter_resource_swift", "adapter"),
             ("generate_grove_fhir_observation_admission.observation_swift", "observation"),
+            ("generate_grove_fhir_active_provenance.active_provenance_swift", "active"),
+            ("generate_grove_fhir_retraction_admission.retraction_swift", "retraction"),
         ]
         with ExitStack() as stack:
             render = {name: stack.enter_context(patch(path, return_value=name + "|")) for path, name in renderers}
@@ -64,7 +66,7 @@ class FullGuideTests(unittest.TestCase):
                                                 return_value=(sentinel.kinds, sentinel.groups, sentinel.domain)))
             actual = full.admission_tables(sentinel.index, sentinel.roots, self.coverage, self.raw,
                                            self.archives, self.claims, self.protocol)
-            self.assertEqual(actual, "wearable|clinical|recording|questionnaire|study|adapter|observation|")
+            self.assertEqual(actual, "wearable|clinical|recording|questionnaire|study|adapter|observation|active|retraction|")
             projections.assert_called_once_with(self.coverage, self.archives[full.CORE], self.archives[full.MOBILE])
             domain.assert_called_once_with(self.coverage, self.archives[full.CORE], Path("packages"), profiles.REVISION)
             shared = (sentinel.index, sentinel.roots, self.coverage)
@@ -80,6 +82,8 @@ class FullGuideTests(unittest.TestCase):
             render["adapter"].assert_called_once_with(*shared, self.claims, self.protocol,
                                                        sentinel.opaque, sentinel.presence, coverage_sha=self.sha)
             render["observation"].assert_called_once_with(self.coverage, self.sha, sentinel.opaque, sentinel.presence)
+            render["active"].assert_called_once_with(self.coverage, self.claims, sentinel.opaque, sentinel.presence, self.sha)
+            render["retraction"].assert_called_once_with(*shared, self.protocol, sentinel.opaque, sentinel.presence, profiles.REVISION, self.sha)
 
     def test_wrong_or_qualified_coverage_fails_before_projection(self):
         for report, raw in ((self.coverage, self.raw + b" "),

@@ -131,7 +131,7 @@ package enum ObservationProfileInspection {
         }
         guard let root = written.object, root["resourceType"]?.string == "Observation",
               root["_resourceType"] == nil, root["_meta"] == nil,
-              modifierContextIsKnown(written) else {
+              StructuralRuleEvaluator.modifierContextIsKnown(written) else {
             return pending("profile.unsupported-resource")
         }
         guard let generated else {
@@ -142,27 +142,6 @@ package enum ObservationProfileInspection {
             return pending("profile.unsupported-claim")
         }
         return try evaluate(root, direct: direct, prepared: generated)
-    }
-
-    // Refuse modifiers even in component or extension subtrees before deriving negative findings.
-    private static func modifierContextIsKnown(_ written: LosslessJSONValue) -> Bool {
-        var remaining = 4096
-        return modifierContextIsKnown(written, remaining: &remaining)
-    }
-
-    private static func modifierContextIsKnown(_ written: LosslessJSONValue, remaining: inout Int) -> Bool {
-        guard remaining > 0 else {
-            return false
-        }
-        remaining -= 1
-        if let object = written.object {
-            return !StructuralRuleEvaluator.hasUnprovedModifierContext(object)
-                && object.values.allSatisfy { modifierContextIsKnown($0, remaining: &remaining) }
-        }
-        if let array = written.array {
-            return array.allSatisfy { modifierContextIsKnown($0, remaining: &remaining) }
-        }
-        return true
     }
 
     private static func selected(_ root: [String: LosslessJSONValue], bytes: Data, prepared: Prepared) -> [Selection] {

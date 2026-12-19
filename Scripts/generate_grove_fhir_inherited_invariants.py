@@ -1235,6 +1235,61 @@ def append_nested_extension_fields(projection, index, report, profiles, snapshot
     return applications
 
 
+def extension_root_profiles(projection, index, report):
+    """Project the two inherited root rules of each concrete guide Extension.
+
+    These are direct datatype applications. Existing resource-host occurrence
+    fields and their ownership stay unchanged. Other snapshot rules remain open.
+    """
+    guide = {tuple(identity) for identity in report["guideProfiles"]}
+    snapshots = {tuple(row["identity"]): row for row in report["snapshots"]}
+    rules = report["rules"]
+    plans = []
+    for identity in sorted(guide):
+        row = snapshots[identity]
+        if row["type"] != "Extension":
+            continue
+        resource = index.resources[(*identity, "StructureDefinition")]
+        core_key, core = core_definition(index, identity[0], "Extension")
+        elements = rows(resource)
+        root = elements["Extension"]
+        if (row["kind"] != "complex-type" or row["derivation"] != "constraint"
+                or resource.get("abstract") is True or not row["snapshotPresent"]
+                or index.resolve(identity[0], resource["baseDefinition"]) != [core_key]
+                or root["id"] != root["path"] or root.get("contentReference")
+                or fixed_extension_url(elements.get("Extension.url"), core["Extension.url"]) != identity[1]):
+            raise ValueError(f"unproved direct Extension identity: {identity}")
+        checks = []
+        for identifier in row["snapshotRules"]:
+            rule = rules[identifier]
+            if (rule["kind"] != "constraint" or rule["element"] != "Extension"
+                    or rule["value"].get("key") not in EXPRESSIONS):
+                continue
+            value = rule["value"]
+            source, expression, predicate = EXPRESSIONS[value["key"]]
+            if (rule["path"] != "Extension" or ("constraint", value) not in list(element_rules(root))
+                    or value.get("expression") != expression or value.get("severity") != "error"
+                    or value.get("source") not in {FHIR + source, FHIR + source + "|4.0.1"}):
+                raise ValueError(f"unproved Extension root invariant: {identity} {identifier}")
+            checks.append({"ruleID": identifier, "predicate": predicate})
+        if sorted(check["predicate"] for check in checks) != ["element", "extension"]:
+            raise ValueError(f"missing or duplicate Extension root predicate: {identity}")
+        counts = len(projection.members), len(projection.shapes)
+        shape = projection.shape(identity[0], "Extension", root, elements)
+        if shape is None or counts != (len(projection.members), len(projection.shapes)):
+            raise ValueError(f"Extension root must reuse the existing R4 occurrence shape: {identity}")
+        mapped = {check["ruleID"] for check in checks}
+        prerequisites, unresolved = required_imposed_profiles(identity, snapshots, report["references"])
+        plans.append({
+            "identity": list(identity), "shape": shape, "checks": checks,
+            "unmappedRuleIDs": sorted(set(row["snapshotRules"]) - mapped),
+            "unresolvedReferenceCount": len(row["references"]),
+            "requiredImposedProfiles": prerequisites, "unresolvedProfileReferenceIDs": unresolved,
+            "complete": False, "executionStatus": "unresolved",
+        })
+    return plans
+
+
 def generated_inherited_invariants(index, report, direct, nested):
     for key, (source, expression, _) in EXPRESSIONS.items():
         definition = core_definition(index, CORE, source)
@@ -1312,6 +1367,7 @@ def generated_inherited_invariants(index, report, direct, nested):
     identifier_collection_applications = append_identifier_collection_fields(projection, index, report, profiles, snapshots)
     root_counts = append_root_observation_fields(projection, index, report, profiles, snapshots)
     nested_extension_applications = append_nested_extension_fields(projection, index, report, profiles, snapshots)
+    root_extensions = extension_root_profiles(projection, index, report)
     return {"profiles": profiles, "members": projection.members, "shapes": projection.shapes,
             "fields": projection.fields, "excludedRuleCounts": dict(sorted(projection.reasons.items())),
             "urlSliceApplications": url_slice_applications,
@@ -1322,6 +1378,7 @@ def generated_inherited_invariants(index, report, direct, nested):
             "rootQuantityApplications": root_counts["rootQuantity"],
             "categoryCodingApplications": root_counts["categoryCodingOccurrence"],
             "nestedExtensionApplications": nested_extension_applications,
+            "extensionRootProfiles": root_extensions,
             "scope": "Exact inherited ele-1 and ext-1 at proved unsliced paths, selected URL-discriminated Extension and type-pattern Identifier paths and collections, closed effective choice slices, code-pattern component paths, root Quantity and literal category/Coding occurrences, and unsliced nested Element.extension arrays in the clinical, questionnaire and study guides; other slices and references remain unresolved."}
 
 
@@ -1371,5 +1428,16 @@ def inherited_swift(coverage, rules, quote, array):
     for profile in coverage["profiles"]:
         lines.append(f'        {array(profile["identity"])}: .init(fields: {profile["fieldIndexes"]}, '
                      f'effectiveRuleCount: {profile["effectiveRuleCount"]}, unmappedRuleCount: {len(profile["unmappedRuleIDs"])}),')
+    lines.extend(["    ]", "", "    static let inheritedExtensionRootProfiles: [[String]: InheritedInvariantEvaluator.ExtensionRootProfile] = ["])
+    for profile in coverage["extensionRootProfiles"]:
+        lines.append(f'        {array(profile["identity"])}: .init(shape: {profile["shape"]}, checks: [')
+        for check in profile["checks"]:
+            identifier = check["ruleID"]
+            predicate = "extensionXOR" if check["predicate"] == "extension" else check["predicate"]
+            lines.append(f'            .init(id: {identifier}, canonicalRule: {quote(canonical_json(rules[identifier]))}, predicate: .{predicate}),')
+        imposed = "[" + ", ".join(array(identity) for identity in profile["requiredImposedProfiles"]) + "]"
+        lines.append(f'        ], unmappedRuleIDs: {profile["unmappedRuleIDs"]}, '
+                     f'unresolvedReferenceCount: {profile["unresolvedReferenceCount"]}, '
+                     f'requiredImposedProfiles: {imposed}, unresolvedProfileReferenceIDs: {profile["unresolvedProfileReferenceIDs"]}),')
     lines.extend(["    ]"])
     return lines

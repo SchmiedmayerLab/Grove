@@ -14,6 +14,8 @@ PRIOR_COVERAGE = "4332229810baafeda3359aeb05653a21d6d9ce41d5b836321a18b1e4f655a0
 PRIOR_BUNDLE_CATALOG = "bfacd88d77962321f8291c3532c20955a7c30965c67f6e38cc124fa4ae22d449"
 # Exact reviewed (profile, rule, appended field index) applications from the nested Extension proof.
 NESTED_EXTENSION_APPLICATIONS = "5e9598540a557f85bbe099422f45084ebf4fe7b5d86407107a17ac77ea18d6dd"
+# Exact direct Extension identities, reused root shape, checks, and residual obligations.
+EXTENSION_ROOT_PLANS = "0830a893fe31ef48d4719a611ddfacb1937ed4c462e66d596c0b919fb2202df3"
 
 
 def require(condition, reason):
@@ -29,6 +31,8 @@ def admission_tables(index, roots, coverage, raw, archives, claims, protocol):
     from generate_grove_fhir_study_admission import study_swift
     from generate_grove_fhir_adapter_resource_admission import adapter_resource_swift
     from generate_grove_fhir_observation_admission import observation_swift
+    from generate_grove_fhir_active_provenance import active_provenance_swift
+    from generate_grove_fhir_retraction_admission import retraction_swift
 
     require(raw == (canonical_json(coverage) + "\n").encode()
             and coverage["guideRevision"] == REVISION
@@ -45,12 +49,16 @@ def admission_tables(index, roots, coverage, raw, archives, claims, protocol):
         study_swift(index, roots, coverage, opaque, presence, domain, REVISION, coverage_sha),
         adapter_resource_swift(index, roots, coverage, claims, protocol, opaque, presence, coverage_sha=coverage_sha),
         observation_swift(coverage, coverage_sha, opaque, presence),
+        active_provenance_swift(coverage, claims, opaque, presence, coverage_sha),
+        retraction_swift(index, roots, coverage, protocol, opaque, presence, REVISION, coverage_sha),
     ))
 
 
 def check_extension(old, new, family, arrays, unmapped_key):
     previous, current = old[family], new[family]
     changing_metadata = set(arrays) | {"profiles", "scope", "counts", "excludedRuleCounts", "nestedExtensionApplications"}
+    if family == "inheritedInvariantCoverage":
+        changing_metadata.add("extensionRootProfiles")
     require({k: v for k, v in previous.items() if k not in changing_metadata} ==
             {k: v for k, v in current.items() if k not in changing_metadata}, f"{family} prior family metadata changed")
     for array in arrays:
@@ -107,6 +115,12 @@ def check_extension(old, new, family, arrays, unmapped_key):
     return additions
 
 
+def verify_extension_roots(inherited):
+    plans = inherited.get("extensionRootProfiles", [])
+    require(digest(canonical_json(plans).encode()) == EXTENSION_ROOT_PLANS,
+            "reviewed direct Extension root application or unresolved inventory changed")
+
+
 def verify_append_only(prior_raw, current_raw):
     """Gate the first unified successor against the exact reviewed wearable report."""
     require(digest(prior_raw) == PRIOR_COVERAGE, "unexpected prior wearable coverage")
@@ -150,6 +164,7 @@ def verify_append_only(prior_raw, current_raw):
             and old["requiredBindingCoverage"]["ucumComponentApplicability"] == new["requiredBindingCoverage"]["ucumComponentApplicability"],
             "existing source-type or UCUM projection changed")
     old_inherited, new_inherited = old["inheritedInvariantCoverage"], new["inheritedInvariantCoverage"]
+    verify_extension_roots(new_inherited)
     require(len(inherited) == 28 and new_inherited["nestedExtensionApplications"] == 28
             and len(new_inherited["fields"]) == len(old_inherited["fields"]) + 8
             and new_inherited["members"] == old_inherited["members"] and new_inherited["shapes"] == old_inherited["shapes"],

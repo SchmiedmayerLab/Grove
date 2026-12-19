@@ -372,6 +372,44 @@ extension WearableProfileValidator {
         return result
     }
 
+    static func inspectLifecycleGraph(
+        graph: ExchangeGraph, original: LosslessJSONValue, references: ExchangeGraph.ReferenceResolutionContext
+    ) throws -> (ProfileValidationResult, BundleRuleEvidence?) {
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        let retractionRoot: RetractionProfileInspection.Checked?
+        let inspect: (GraphTargetProfileProofs, Int) throws -> ProfileValidationResult?
+        switch graph.kind {
+        case .active:
+            guard let root = original.object, !StructuralRuleEvaluator.hasUnprovedModifierContext(root) else {
+                return (unresolved("profile.unsupported-claim", "Bundle"), nil)
+            }
+            retractionRoot = nil
+            inspect = { try $0.inspectActiveConversion(at: $1) }
+        case .retraction:
+            let root = try RetractionProfileInspection.inspect(original, type: "Bundle")
+            guard root.catalog != nil else {
+                try _Concurrency.Task<Never, Never>.checkCancellation()
+                return (root.result, nil)
+            }
+            retractionRoot = root
+            inspect = { try $0.inspectedResult(at: $1) }
+        }
+        var evidence: BundleRuleEvidence?
+        let record: ((BundleRuleEvidence) -> Void)? = retractionRoot == nil ? nil : { evidence = $0 }
+        let result = try evaluateGraph(
+            graph: graph,
+            original: original,
+            requiredCodeSets: [:],
+            references: references,
+            recordBundleEvidence: record,
+            clinical: nil,
+            retractionRoot: retractionRoot,
+            inspect: inspect
+        )
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        return (result, evidence)
+    }
+
     // swiftlint:disable:next function_parameter_count
     private static func evaluateGraph<Failure: Error>(
         graph: ExchangeGraph,
@@ -383,6 +421,7 @@ extension WearableProfileValidator {
         questionnaire: Bool = false,
         studyContext: Bool = false,
         recordingDocuments: Bool = false,
+        retractionRoot: RetractionProfileInspection.Checked? = nil,
         inspect: (GraphTargetProfileProofs, Int) throws(Failure) -> ProfileValidationResult?
     ) throws(Failure) -> ProfileValidationResult {
         guard case .object(let root) = original,
@@ -395,7 +434,14 @@ extension WearableProfileValidator {
         var pending = [
             diagnostic("profile.graph-coverage", "Bundle", "Full Bundle and supporting resource profiles require official validation")
         ]
-        var recorder = recordBundleEvidence == nil ? nil : BundleRuleEvidence.Recorder(graph: graph, root: root)
+        if let retractionRoot {
+            if retractionRoot.result.outcome == .invalid {
+                errors += retractionRoot.result.diagnostics
+            } else {
+                pending += retractionRoot.result.diagnostics
+            }
+        }
+        var recorder = recordBundleEvidence == nil ? nil : BundleRuleEvidence.Recorder(graph: graph, root: root, retraction: retractionRoot)
         let proofs = GraphTargetProfileProofs(
             graph: graph,
             rawEntries: rawEntries,
@@ -405,7 +451,8 @@ extension WearableProfileValidator {
             clinical: clinical,
             questionnaire: questionnaire,
             studyContext: studyContext,
-            recordingDocuments: recordingDocuments
+            recordingDocuments: recordingDocuments,
+            retractionProfiles: retractionRoot?.catalog != nil
         )
         for index in entries.indices {
             let result = try inspect(proofs, index)
@@ -413,7 +460,8 @@ extension WearableProfileValidator {
                 index: index,
                 written: rawEntries[index],
                 result: result,
-                targets: proofs.provenanceTargets[index] ?? []
+                targets: proofs.provenanceTargets[index] ?? [],
+                retraction: proofs.retractionEvidence[index]
             )
             guard let result else { continue }
             let findings = indexed(result, at: index)

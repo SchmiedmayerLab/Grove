@@ -217,9 +217,33 @@ package enum StructuralRuleEvaluator {
             || root["modifierExtension"] != nil || root["_modifierExtension"] != nil
     }
 
+    // Refuse modifiers even in component or extension subtrees before deriving negative findings.
+    static func modifierContextIsKnown(_ written: LosslessJSONValue) -> Bool {
+        var remaining = 4096
+        return modifierContextIsKnown(written, remaining: &remaining)
+    }
+
+    private static func modifierContextIsKnown(_ written: LosslessJSONValue, remaining: inout Int) -> Bool {
+        guard remaining > 0 else {
+            return false
+        }
+        remaining -= 1
+        if let object = written.object {
+            return !hasUnprovedModifierContext(object)
+                && object.values.allSatisfy { modifierContextIsKnown($0, remaining: &remaining) }
+        }
+        if let array = written.array {
+            return array.allSatisfy { modifierContextIsKnown($0, remaining: &remaining) }
+        }
+        return true
+    }
+
     /// Evaluates against the exact profile selected by the caller. The evaluator checks the resource type;
     /// responsibility for profile applicability (explicit, imposed or inherited) remains with the caller.
     package static func evaluate(_ written: LosslessJSONValue, profileIdentity: [String]) -> StructuralProfileEvidence? {
+        if GeneratedProfileValidation.inheritedExtensionRootProfiles[profileIdentity] != nil {
+            return evaluateExtension(written, profileIdentity: profileIdentity)
+        }
         guard let definition = GeneratedProfileValidation.structuralProfiles[profileIdentity],
               let nested = GeneratedProfileValidation.nestedStructuralProfiles[profileIdentity],
               let inherited = GeneratedProfileValidation.inheritedInvariantProfiles[profileIdentity],

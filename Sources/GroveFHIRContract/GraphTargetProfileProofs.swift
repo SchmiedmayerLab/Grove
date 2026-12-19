@@ -16,6 +16,8 @@ final class GraphTargetProfileProofs {
     private let questionnaire: Bool
     private let studyContext: Bool
     private let recordingDocuments: Bool
+    private let retractionProfiles: Bool
+    private(set) var retractionEvidence: [Int: RetractionProfileInspection.Checked] = [:]
     private var inspectedResults: [Int: ProfileValidationResult] = [:]
     private let kind: ExchangeGraph.Kind
     private let rawEntries: [LosslessJSONValue]
@@ -37,12 +39,14 @@ final class GraphTargetProfileProofs {
         clinical: ClinicalInspection? = nil,
         questionnaire: Bool = false,
         studyContext: Bool = false,
-        recordingDocuments: Bool = false
+        recordingDocuments: Bool = false,
+        retractionProfiles: Bool = false
     ) {
         self.clinical = clinical
         self.questionnaire = questionnaire
         self.studyContext = studyContext
         self.recordingDocuments = recordingDocuments
+        self.retractionProfiles = retractionProfiles
         self.kind = graph.kind
         self.rawEntries = rawEntries
         self.entries = graph.bundle.entry ?? []
@@ -194,6 +198,19 @@ extension GraphTargetProfileProofs {
     }
 
     private func inspectEntry(at index: Int) throws -> ProfileValidationResult? {
+        if retractionProfiles, kind == .retraction, entries.indices.contains(index), case .provenance = entries[index].resource {
+            if let cached = inspectedResults[index] {
+                return cached
+            }
+            guard let written = originalResource(at: index) else {
+                return result(at: index)
+            }
+            let checked = try RetractionProfileInspection.inspect(written, type: "Provenance")
+            try _Concurrency.Task<Never, Never>.checkCancellation()
+            retractionEvidence[index] = checked
+            inspectedResults[index] = checked.result
+            return checked.result
+        }
         if questionnaire, kind == .active, entries.indices.contains(index),
            case .questionnaireResponse = entries[index].resource {
             if let cached = inspectedResults[index] {
@@ -288,5 +305,32 @@ extension GraphTargetProfileProofs {
             return .wrongPrimary
         }
         return .matched
+    }
+}
+
+extension GraphTargetProfileProofs {
+    func inspectActiveConversion(at index: Int) throws -> ProfileValidationResult? {
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        guard kind == .active, entries.indices.contains(index), case .provenance(let provenance) = entries[index].resource,
+              let written = originalResource(at: index) else {
+            return nil
+        }
+        let aligned = written.object?["target"]?.array?.count == provenance.target.count
+        return try ActiveConversionInspection.inspect(written) { position, literal in
+            guard aligned, provenance.target.indices.contains(position),
+                  let typed = provenance.target[position].reference?.value?.string, typed.utf8.elementsEqual(literal.utf8),
+                  let target = self.references.entryIndex(for: literal), let resource = self.originalResource(at: target)?.object,
+                  let url = self.rawEntries[target].object?["fullUrl"]?.string, url.utf8.elementsEqual(literal.utf8),
+                  !StructuralRuleEvaluator.hasUnprovedModifierContext(resource), let kind = resource["resourceType"]?.string else {
+                return nil
+            }
+            if let meta = resource["meta"] {
+                guard let fields = meta.object, !StructuralRuleEvaluator.hasUnprovedModifierContext(fields),
+                      (fields["profile"]?.array?.count ?? 0) <= 16 else {
+                    return nil
+                }
+            }
+            return (kind, BundleWrittenEntryChecks.claims(in: resource))
+        }
     }
 }

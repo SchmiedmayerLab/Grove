@@ -412,11 +412,26 @@ extension ExchangeGraph {
         }
     }
 
-    private static func inspectReceivedScopedProfiles(
+    package static func inspectReceivedActiveConversionProfiles(json: Data) throws -> ProfileValidationResult {
+        try inspectReceivedLifecycleProfiles(json: json, kind: .active).0
+    }
+
+    /// Preserves typed graph validation and inspects original retraction profiles only after it succeeds.
+    package static func inspectReceivedRetractionProfiles(json: Data) throws -> (ProfileValidationResult, BundleRuleEvidence?) {
+        try inspectReceivedLifecycleProfiles(json: json, kind: .retraction)
+    }
+
+    private static func inspectReceivedLifecycleProfiles(json: Data, kind: Kind) throws -> (ProfileValidationResult, BundleRuleEvidence?) {
+        try inspectReceivedScopedProfiles(json: json, kind: kind) { graph, original, references in
+            try WearableProfileValidator.inspectLifecycleGraph(graph: graph, original: original, references: references)
+        }
+    }
+
+    private static func inspectReceivedScopedProfiles<Output>(
         json: Data,
         kind: Kind,
-        inspect: (ExchangeGraph, borrowing LosslessJSONValue, ReferenceResolutionContext) throws -> ProfileValidationResult
-    ) throws -> ProfileValidationResult {
+        inspect: (ExchangeGraph, borrowing LosslessJSONValue, ReferenceResolutionContext) throws -> Output
+    ) throws -> Output {
         try _Concurrency.Task<Never, Never>.checkCancellation()
         do {
             let inspected = try Self.drainingTemporaries {
