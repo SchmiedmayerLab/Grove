@@ -6,54 +6,42 @@
 // SPDX-License-Identifier: MIT
 //
 
-import Antlr4
 import Foundation
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension FHIRPathEvaluator {
-    func evaluateOperator(_ ctx: FHIRPathParser.ExpressionContext, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
-        switch ctx {
-        case let ctx as FHIRPathParser.PolarityExpressionContext:
-            return try evaluatePolarity(ctx, focus: focus)
-        case let ctx as FHIRPathParser.AdditiveExpressionContext:
-            return try evaluateAdditive(ctx, focus: focus)
-        case let ctx as FHIRPathParser.MultiplicativeExpressionContext:
-            return try evaluateMultiplicative(ctx, focus: focus)
-        case let ctx as FHIRPathParser.UnionExpressionContext:
-            return try evaluateUnion(ctx, focus: focus)
-        case let ctx as FHIRPathParser.InequalityExpressionContext:
-            return try evaluateInequality(ctx, focus: focus)
-        case let ctx as FHIRPathParser.EqualityExpressionContext:
-            return try evaluateEquality(ctx, focus: focus)
-        case let ctx as FHIRPathParser.MembershipExpressionContext:
-            return try evaluateMembership(ctx, focus: focus)
-        case let ctx as FHIRPathParser.TypeExpressionContext:
-            return try evaluateType(ctx, focus: focus)
-        default:
-            return try evaluateLogical(ctx, focus: focus)
+    func evaluateBinary(
+        _ operation: FHIRPathExpressionPlan.BinaryOperator,
+        lhs: Node,
+        rhs: Node,
+        focus: [FHIRPathValue]
+    ) throws -> [FHIRPathValue] {
+        switch operation {
+        case .plus, .minus, .concatenate:
+            return try evaluateAdditive(lhs, rhs, operatorText: operation.rawValue, focus: focus)
+        case .multiply, .divide, .integerDivide, .modulo:
+            return try evaluateMultiplicative(lhs, rhs, operatorText: operation.rawValue, focus: focus)
+        case .union:
+            return try union(evaluate(lhs, focus: focus), evaluate(rhs, focus: focus))
+        case .less, .lessOrEqual, .greater, .greaterOrEqual:
+            return try evaluateInequality(lhs, rhs, operatorText: operation.rawValue, focus: focus)
+        case .equal, .notEqual, .equivalent, .notEquivalent:
+            return try evaluateEquality(lhs, rhs, operatorText: operation.rawValue, focus: focus)
+        case .memberOfCollection, .contains:
+            return try evaluateMembership(lhs, rhs, operatorText: operation.rawValue, focus: focus)
+        case .and:
+            return try evaluateAnd(lhs, rhs, focus: focus)
+        case .or, .xor:
+            return try evaluateOr(lhs, rhs, operatorText: operation.rawValue, focus: focus)
+        case .implies:
+            return try evaluateImplies(lhs, rhs, focus: focus)
         }
     }
 
-    private func evaluateLogical(_ ctx: FHIRPathParser.ExpressionContext, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
-        switch ctx {
-        case let ctx as FHIRPathParser.AndExpressionContext:
-            return try evaluateAnd(ctx, focus: focus)
-        case let ctx as FHIRPathParser.OrExpressionContext:
-            return try evaluateOr(ctx, focus: focus)
-        case let ctx as FHIRPathParser.ImpliesExpressionContext:
-            return try evaluateImplies(ctx, focus: focus)
-        default:
-            throw FHIRPathEvaluationError.unsupported("expression form '\(ctx.getText())'")
-        }
-    }
-
-    private func evaluatePolarity(_ ctx: FHIRPathParser.PolarityExpressionContext, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
-        guard let expression = ctx.expression(), let operatorText = ctx.operatorText else {
-            throw FHIRPathEvaluationError.malformedExpression("polarity without operand")
-        }
-        let value = try evaluate(expression, focus: focus)
-        guard operatorText == "-" else {
+    func evaluatePolarity(_ operation: FHIRPathExpressionPlan.UnaryOperator, operand: Node, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
+        let value = try evaluate(operand, focus: focus)
+        guard operation == .minus else {
             return value
         }
         switch try value.singleton {
@@ -73,10 +61,7 @@ extension FHIRPathEvaluator {
         }
     }
 
-    private func evaluateAdditive(_ ctx: FHIRPathParser.AdditiveExpressionContext, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
-        guard let lhs = ctx.expression(0), let rhs = ctx.expression(1), let operatorText = ctx.operatorText else {
-            throw FHIRPathEvaluationError.malformedExpression("additive expression without operands")
-        }
+    private func evaluateAdditive(_ lhs: Node, _ rhs: Node, operatorText: String, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
         let lhsValues = try evaluate(lhs, focus: focus)
         let rhsValues = try evaluate(rhs, focus: focus)
         if operatorText == "&" {
@@ -92,10 +77,7 @@ extension FHIRPathEvaluator {
         return try Self.applyAdditive(lhsValue, rhsValue, operatorText: operatorText, activeRepeatBudget: activeRepeatBudget)
     }
 
-    private func evaluateMultiplicative(_ ctx: FHIRPathParser.MultiplicativeExpressionContext, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
-        guard let lhs = ctx.expression(0), let rhs = ctx.expression(1), let operatorText = ctx.operatorText else {
-            throw FHIRPathEvaluationError.malformedExpression("multiplicative expression without operands")
-        }
+    private func evaluateMultiplicative(_ lhs: Node, _ rhs: Node, operatorText: String, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
         guard let lhsValue = try evaluate(lhs, focus: focus).singleton,
               let rhsValue = try evaluate(rhs, focus: focus).singleton else {
             return []
@@ -107,13 +89,6 @@ extension FHIRPathEvaluator {
             throw FHIRPathEvaluationError.typeMismatch("Cannot apply '\(operatorText)' to \(lhsValue) and \(rhsValue)")
         }
         return try Self.applyMultiplicative(lhsDecimal, rhsDecimal, operatorText: operatorText)
-    }
-
-    private func evaluateUnion(_ ctx: FHIRPathParser.UnionExpressionContext, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
-        guard let lhs = ctx.expression(0), let rhs = ctx.expression(1) else {
-            throw FHIRPathEvaluationError.malformedExpression("union without operands")
-        }
-        return try union(evaluate(lhs, focus: focus), evaluate(rhs, focus: focus))
     }
 
     /// The operator and function forms use the same existing value equality and left-hand ordering.
@@ -140,10 +115,7 @@ extension FHIRPathEvaluator {
         }
     }
 
-    private func evaluateInequality(_ ctx: FHIRPathParser.InequalityExpressionContext, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
-        guard let lhs = ctx.expression(0), let rhs = ctx.expression(1), let operatorText = ctx.operatorText else {
-            throw FHIRPathEvaluationError.malformedExpression("comparison without operands")
-        }
+    private func evaluateInequality(_ lhs: Node, _ rhs: Node, operatorText: String, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
         guard let lhsValue = try evaluate(lhs, focus: focus).singleton,
               let rhsValue = try evaluate(rhs, focus: focus).singleton,
               let comparison = try lhsValue.fhirCompare(rhsValue) else {
@@ -165,10 +137,7 @@ extension FHIRPathEvaluator {
         return [.boolean(result)]
     }
 
-    private func evaluateEquality(_ ctx: FHIRPathParser.EqualityExpressionContext, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
-        guard let lhs = ctx.expression(0), let rhs = ctx.expression(1), let operatorText = ctx.operatorText else {
-            throw FHIRPathEvaluationError.malformedExpression("equality without operands")
-        }
+    private func evaluateEquality(_ lhs: Node, _ rhs: Node, operatorText: String, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
         let lhsValues = try evaluate(lhs, focus: focus)
         let rhsValues = try evaluate(rhs, focus: focus)
         if lhsValues.isEmpty || rhsValues.isEmpty {
@@ -181,10 +150,7 @@ extension FHIRPathEvaluator {
         return try Self.applyEquality(lhsValues, rhsValues, operatorText: operatorText, activeRepeatBudget: activeRepeatBudget)
     }
 
-    private func evaluateMembership(_ ctx: FHIRPathParser.MembershipExpressionContext, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
-        guard let lhs = ctx.expression(0), let rhs = ctx.expression(1), let operatorText = ctx.operatorText else {
-            throw FHIRPathEvaluationError.malformedExpression("membership without operands")
-        }
+    private func evaluateMembership(_ lhs: Node, _ rhs: Node, operatorText: String, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
         let lhsValues = try evaluate(lhs, focus: focus)
         let rhsValues = try evaluate(rhs, focus: focus)
         let (needles, haystack) = operatorText == "in" ? (lhsValues, rhsValues) : (rhsValues, lhsValues)
@@ -198,10 +164,7 @@ extension FHIRPathEvaluator {
         return [.boolean(allContained)]
     }
 
-    private func evaluateAnd(_ ctx: FHIRPathParser.AndExpressionContext, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
-        guard let lhs = ctx.expression(0), let rhs = ctx.expression(1) else {
-            throw FHIRPathEvaluationError.malformedExpression("and without operands")
-        }
+    private func evaluateAnd(_ lhs: Node, _ rhs: Node, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
         let lhsValue = try Self.singletonBoolean(of: try evaluate(lhs, focus: focus))
         let rhsValue = try Self.singletonBoolean(of: try evaluate(rhs, focus: focus))
         switch (lhsValue, rhsValue) {
@@ -214,10 +177,7 @@ extension FHIRPathEvaluator {
         }
     }
 
-    private func evaluateOr(_ ctx: FHIRPathParser.OrExpressionContext, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
-        guard let lhs = ctx.expression(0), let rhs = ctx.expression(1), let operatorText = ctx.operatorText else {
-            throw FHIRPathEvaluationError.malformedExpression("or without operands")
-        }
+    private func evaluateOr(_ lhs: Node, _ rhs: Node, operatorText: String, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
         let lhsValue = try Self.singletonBoolean(of: try evaluate(lhs, focus: focus))
         let rhsValue = try Self.singletonBoolean(of: try evaluate(rhs, focus: focus))
         if operatorText == "xor" {
@@ -236,10 +196,7 @@ extension FHIRPathEvaluator {
         }
     }
 
-    private func evaluateImplies(_ ctx: FHIRPathParser.ImpliesExpressionContext, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
-        guard let lhs = ctx.expression(0), let rhs = ctx.expression(1) else {
-            throw FHIRPathEvaluationError.malformedExpression("implies without operands")
-        }
+    private func evaluateImplies(_ lhs: Node, _ rhs: Node, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
         let lhsValue = try Self.singletonBoolean(of: try evaluate(lhs, focus: focus))
         let rhsValue = try Self.singletonBoolean(of: try evaluate(rhs, focus: focus))
         switch (lhsValue, rhsValue) {
@@ -252,21 +209,21 @@ extension FHIRPathEvaluator {
         }
     }
 
-    private func evaluateType(_ ctx: FHIRPathParser.TypeExpressionContext, focus: [FHIRPathValue]) throws -> [FHIRPathValue] {
-        guard let expression = ctx.expression(), let typeSpecifier = ctx.typeSpecifier()?.getText(), let operatorText = ctx.operatorText else {
-            throw FHIRPathEvaluationError.malformedExpression("type expression without operands")
-        }
-        let values = try evaluate(expression, focus: focus)
-        switch operatorText {
-        case "is":
+    func evaluateType(
+        _ operation: FHIRPathExpressionPlan.TypeOperator,
+        operand: Node,
+        name: String,
+        focus: [FHIRPathValue]
+    ) throws -> [FHIRPathValue] {
+        let values = try evaluate(operand, focus: focus)
+        switch operation {
+        case .typeCheck:
             guard let value = try values.singleton else {
                 return []
             }
-            return [.boolean(try Self.matchesType(value, name: typeSpecifier))]
-        case "as":
-            return try values.filter { try Self.matchesType($0, name: typeSpecifier) }
-        default:
-            throw FHIRPathEvaluationError.unsupported("operator '\(operatorText)'")
+            return [.boolean(try Self.matchesType(value, name: name))]
+        case .cast:
+            return try values.filter { try Self.matchesType($0, name: name) }
         }
     }
 }
@@ -398,21 +355,5 @@ extension FHIRPathEvaluator {
         default:
             throw FHIRPathEvaluationError.unsupported("operator '\(operatorText)'")
         }
-    }
-}
-
-
-extension ParserRuleContext {
-    /// The first terminal (operator) token's text, e.g. `+` in an additive expression.
-    var operatorText: String? {
-        guard let children else {
-            return nil
-        }
-        for child in children {
-            if let node = child as? TerminalNode {
-                return node.getText()
-            }
-        }
-        return nil
     }
 }
