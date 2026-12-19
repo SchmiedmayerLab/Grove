@@ -60,7 +60,16 @@ struct HealthKitDisclosureOptionsTests {
         /// The identifying facts of the goldens' watch, which records the ECG.
         static let watchValues = ["Apple Watch", "6C4B1D1E-0000-4000-8000-000000000001", "(01)00844588003288"]
 
-        /// Whether the record is a clinical record or CDA document, whose source document time names its time zone.
+        /// Whether the sample's time zone has no place but source metadata.
+        var keepsTimeZoneAsMetadata: Bool {
+            #if os(watchOS)
+            false
+            #else
+            self == .cdaDocumentFile
+            #endif
+        }
+
+        /// Whether the record is a clinical record or CDA document, which states a source document time.
         var statesSourceDocumentTime: Bool {
             #if os(watchOS)
             false
@@ -518,10 +527,11 @@ struct HealthKitDisclosureOptionsTests {
             #expect((Self.recordingDevice(of: conversion) == nil) == (narrowing == .omitted))
             Self.expectNoOmissionReported(conversion)
             if output.statesSourceDocumentTime {
-                // The source document time names the zone under every preset; source metadata never repeats it.
+                // A clinical record's source document time names its zone, which source metadata never repeats. A CDA
+                // document's names none, so the zone of the creating app is source metadata, as any unmapped key.
                 #expect(json.contains("healthkit-source-document-time"))
                 #expect(json.contains(GoldenFixtures.timeZone))
-                #expect(!json.contains(HKMetadataKeyTimeZone))
+                #expect(json.contains(HKMetadataKeyTimeZone) == output.keepsTimeZoneAsMetadata)
             }
         }
     }

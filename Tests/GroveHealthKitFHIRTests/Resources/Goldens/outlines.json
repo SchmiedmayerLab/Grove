@@ -344,7 +344,8 @@
     "entries" : [
       {
         "extensions" : [
-          "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type"
+          "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type",
+          "https://grovealliance.org/fhir/core/StructureDefinition/metadata"
         ],
         "fullUrl" : "urn:uuid:522e0b85-6287-5760-9cdb-8cbe87ee4011",
         "identifiers" : [
@@ -379,7 +380,7 @@
         "extensions" : [
           "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-record-version"
         ],
-        "fullUrl" : "urn:uuid:b015dd8b-eca9-52cb-8a23-0ddefffcc403",
+        "fullUrl" : "urn:uuid:90625371-9bd2-5fc0-81f1-f87496a3a4ae",
         "identifiers" : [
 
         ],

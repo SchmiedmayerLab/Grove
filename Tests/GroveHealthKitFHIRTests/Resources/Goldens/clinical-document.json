@@ -45,6 +45,24 @@
           {
             "url" : "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type",
             "valueCode" : "HKDocumentTypeIdentifierCDA"
+          },
+          {
+            "extension" : [
+              {
+                "extension" : [
+                  {
+                    "url" : "key",
+                    "valueString" : "HKTimeZone"
+                  },
+                  {
+                    "url" : "value",
+                    "valueString" : "America/Los_Angeles"
+                  }
+                ],
+                "url" : "entry"
+              }
+            ],
+            "url" : "https://grovealliance.org/fhir/core/StructureDefinition/metadata"
           }
         ],
         "identifier" : [
@@ -267,11 +285,11 @@
                 }
               ]
             },
-            "value" : "v0:test:1:7U8_wZ66NOLkrPAlX7cF1BQh-8XJrD41hWItAke8ksM"
+            "value" : "v0:test:1:7dxvWeeK8cGUSNi7N2UBHDI5o3z9AWl_0Txqr-_u-Vo"
           }
         }
       ],
-      "fullUrl" : "urn:uuid:b015dd8b-eca9-52cb-8a23-0ddefffcc403",
+      "fullUrl" : "urn:uuid:90625371-9bd2-5fc0-81f1-f87496a3a4ae",
       "resource" : {
         "activity" : {
           "coding" : [
@@ -305,29 +323,13 @@
                 "extension" : [
                   {
                     "url" : "basis",
-                    "valueCode" : "cda-document-app-supplied"
+                    "valueCode" : "cda-document-effective-time"
                   },
                   {
                     "url" : "period",
                     "valuePeriod" : {
-                      "_end" : {
-                        "extension" : [
-                          {
-                            "url" : "http://hl7.org/fhir/StructureDefinition/timezone",
-                            "valueCode" : "America/Los_Angeles"
-                          }
-                        ]
-                      },
-                      "_start" : {
-                        "extension" : [
-                          {
-                            "url" : "http://hl7.org/fhir/StructureDefinition/timezone",
-                            "valueCode" : "America/Los_Angeles"
-                          }
-                        ]
-                      },
-                      "end" : "2026-08-17T08:30:00-07:00",
-                      "start" : "2026-08-17T08:30:00-07:00"
+                      "end" : "2026-08-17T15:30:00Z",
+                      "start" : "2026-08-17T15:30:00Z"
                     }
                   }
                 ],
@@ -364,7 +366,7 @@
                   }
                 ]
               },
-              "value" : "v0:test:1:7U8_wZ66NOLkrPAlX7cF1BQh-8XJrD41hWItAke8ksM"
+              "value" : "v0:test:1:7dxvWeeK8cGUSNi7N2UBHDI5o3z9AWl_0Txqr-_u-Vo"
             }
           }
         ],

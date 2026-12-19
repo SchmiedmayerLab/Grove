@@ -85,8 +85,9 @@ extension HealthKitRecordingFile {
     /// Stages a CDA document's bytes unchanged, under the title the document states, else the plan's.
     ///
     /// Only a document HealthKit returned with its data has bytes; GroveHealthKit's `HealthKit.readCDADocument(_:)`
-    /// reads them. The sample dates are the ones the creating app supplied for the document, which the record's
-    /// conversion Provenance states as its source document time; no element of the document states them.
+    /// reads them. The sample dates are the `effectiveTime` the document states, which HealthKit stores in place of the
+    /// dates the creating app supplied. The record's conversion Provenance states them as its source document time; no
+    /// element of the FHIR document does.
     ///
     /// - Parameters:
     ///   - sample: The CDA document sample, with its data.

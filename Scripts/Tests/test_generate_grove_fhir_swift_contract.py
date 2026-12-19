@@ -371,7 +371,7 @@ class GenerateGroveFHIRSwiftContractTests(unittest.TestCase):
                     ),
                     "bases": [
                         {"code": "clinical-record-download", "sourceClass": "HKClinicalRecord", "meaning": "Downloaded."},
-                        {"code": "cda-document-app-supplied", "sourceClass": "HKCDADocumentSample", "meaning": "Supplied."},
+                        {"code": "cda-document-effective-time", "sourceClass": "HKCDADocumentSample", "meaning": "Stated."},
                     ],
                     "members": ["basis", "period"],
                 },
@@ -924,11 +924,11 @@ class GenerateGroveFHIRSwiftContractTests(unittest.TestCase):
         self.assertIn(
             "        /// Downloaded.\n"
             '        case clinicalRecordDownload = "clinical-record-download"\n'
-            "        /// Supplied.\n"
-            '        case cdaDocumentAppSupplied = "cda-document-app-supplied"\n',
+            "        /// Stated.\n"
+            '        case cdaDocumentEffectiveTime = "cda-document-effective-time"\n',
             generated,
         )
-        self.assertIn('            case .cdaDocumentAppSupplied: "HKCDADocumentSample"', generated)
+        self.assertIn('            case .cdaDocumentEffectiveTime: "HKCDADocumentSample"', generated)
 
     def test_rejects_a_source_document_time_it_does_not_emit(self):
         def drop(time):
