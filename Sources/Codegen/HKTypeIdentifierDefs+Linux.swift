@@ -1158,6 +1158,14 @@ extension SampleTypeIdentifierDefinition {
         .staticProperty(
             parentStruct: "HKCategoryTypeIdentifier",
             IdentifierConstDef(
+                identifierName: "hypertensionEvent",
+                rawValue: HKCategoryTypeIdentifier.hypertensionEvent.rawValue,
+                docComment: "A category sample type for hypertension events."
+            )
+        ),
+        .staticProperty(
+            parentStruct: "HKCategoryTypeIdentifier",
+            IdentifierConstDef(
                 identifierName: "irregularHeartRhythmEvent",
                 rawValue: HKCategoryTypeIdentifier.irregularHeartRhythmEvent.rawValue,
                 docComment: "A category sample type for irregular heart rhythm events."
