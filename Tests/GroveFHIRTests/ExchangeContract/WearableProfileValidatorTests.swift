@@ -31,7 +31,7 @@ struct WearableProfileValidatorTests {
           "status": "final",
           "category": [{"coding": [{"system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "vital-signs"}]}],
           "code": {"coding": [{"system": "http://loinc.org", "code": "8867-4"}]},
-          "subject": {"reference": "Patient/GroveMobilePatientExample"},
+          "subject": {"type": "Patient", "identifier": {"system": "https://study.example.org/participant", "value": "participant-001"}},
           "effectiveDateTime": "2026-08-19T10:30:00.251-07:00",
           "valueQuantity": {"value": 72, "unit": "beats/minute", "system": "http://unitsofmeasure.org", "code": "/min"}
         }
@@ -225,9 +225,121 @@ struct WearableProfileValidatorTests {
         #expect(result.outcome == .invalid)
         #expect(result.diagnostics.contains { $0.code == "profile.vital-sign-category" && $0.location.hasPrefix("Bundle.entry[") })
     }
+
     @Test
     func strictJSONRefusesDuplicates() {
         let text = Self.mobile.replacingOccurrences(of: #""status": "final","#, with: #""status": "unknown", "status": "final","#)
         #expect(validate(text).outcome == .invalid)
+    }
+}
+
+extension WearableProfileValidatorTests {
+    @Test
+    func standaloneReferencesRequireTargets() {
+        let fields = [
+            #""device":{"reference":"Device/recording"},"#,
+            #""extension":[{"url":"http://hl7.org/fhir/StructureDefinition/observation-gatewayDevice","valueReference":{"reference":"Device/application"}}],"#,
+            #""extension":[{"url":"http://hl7.org/fhir/StructureDefinition/workflow-researchStudy","valueReference":{"reference":"ResearchStudy/study"}}],"#,
+            #""device":{"type":"Device","identifier":{"system":"https://example.org/devices","value":"external"}},"#
+        ]
+        for field in fields {
+            let text = Self.mobile.replacingOccurrences(of: #""status": "final","#, with: field + #""status": "final","#)
+            let result = validate(text)
+            #expect(result.outcome == .indeterminate)
+            #expect(result.diagnostics.contains { $0.code == "profile.reference-target" })
+        }
+        let wrongType = Self.mobile.replacingOccurrences(
+            of: #""status": "final","#,
+            with: #""device":{"reference":"Patient/patient","type":"Patient"}, "status": "final","#
+        )
+        #expect(validate(wrongType).outcome == .invalid)
+        let externalPatient = Self.mobile.replacingOccurrences(
+            of: #""type": "Patient", "identifier": {"system": "https://study.example.org/participant", "value": "participant-001"}"#,
+            with: #""reference": "Patient/participant-001""#
+        )
+        #expect(validate(externalPatient).outcome == .indeterminate)
+    }
+
+    @Test(arguments: [
+        #"{"system":"https://example.org/external"}"#,
+        #"{"value":"external"}"#,
+        #"{"type":{"text":"External identifier"}}"#
+    ])
+    func standaloneExternalIdentifierComponentsAreOptional(identifier: String) {
+        let fields = [
+            "\"device\":{\"type\":\"Device\",\"identifier\":\(identifier)},",
+            """
+            "extension":[{"url":"http://hl7.org/fhir/StructureDefinition/observation-gatewayDevice",
+            "valueReference":{"type":"Device","identifier":\(identifier)}}],
+            """,
+            """
+            "extension":[{"url":"http://hl7.org/fhir/StructureDefinition/workflow-researchStudy",
+            "valueReference":{"type":"ResearchStudy","identifier":\(identifier)}}],
+            """
+        ]
+        for field in fields {
+            let text = Self.mobile.replacingOccurrences(of: #""status": "final","#, with: field + #""status": "final","#)
+            let result = validate(text)
+            #expect(result.outcome == .indeterminate, "\(result.diagnostics)")
+            #expect(result.diagnostics.contains { $0.code == "profile.reference-target" })
+            #expect(!result.diagnostics.contains { $0.code == "profile.identifier-required" })
+        }
+    }
+
+    @Test
+    func timezoneNeedsCompleteExactBindingAndOffsetEvidence() {
+        let extensionJSON = #"{"url":"http://hl7.org/fhir/StructureDefinition/timezone","valueCode":"America/Los_Angeles"}"#
+        let metadata = "{\"extension\":[\(extensionJSON)]}"
+        let text = Self.mobile.replacingOccurrences(of: #""status": "final","#, with: "\"_effectiveDateTime\":\(metadata), \"status\": \"final\",")
+        let unresolved = validate(text)
+        #expect(unresolved.outcome == .indeterminate)
+        #expect(unresolved.diagnostics.contains { $0.code == "profile.required-terminology" })
+        // Exercise the complete-set evidence interface with a synthetic set; this does not supply the real IANA expansion.
+        let evidence = ["http://hl7.org/fhir/ValueSet/timezones": Set([Data("America/Los_Angeles".utf8)])]
+        func checked(_ input: String) -> ProfileValidationResult {
+            WearableProfileValidator.validate(observationJSON: Data(input.utf8), requiredCodeSets: evidence)
+        }
+        let membershipOnly = checked(text)
+        #expect(membershipOnly.outcome == .indeterminate, "\(membershipOnly.diagnostics)")
+        #expect(membershipOnly.diagnostics.map(\.code) == ["profile.timezone-offset"])
+        let wrongOffset = checked(text.replacingOccurrences(of: "251-07:00", with: "251-06:00"))
+        #expect(wrongOffset.outcome == .indeterminate, "\(wrongOffset.diagnostics)")
+        #expect(wrongOffset.diagnostics.map(\.code) == ["profile.timezone-offset"])
+        #expect(checked(text.replacingOccurrences(of: "America/Los_Angeles", with: "america/Los_Angeles")).outcome == .invalid)
+        #expect(checked(text.replacingOccurrences(of: "valueCode", with: "valueString")).outcome == .invalid)
+        #expect(checked(text.replacingOccurrences(of: extensionJSON, with: extensionJSON + "," + extensionJSON)).outcome == .invalid)
+        let extra = text.replacingOccurrences(of: #""valueCode":"America/Los_Angeles""#, with: #""id":"extra","valueCode":"America/Los_Angeles""#)
+        #expect(checked(extra).outcome == .indeterminate)
+        let period = text.replacingOccurrences(
+            of: #""effectiveDateTime": "2026-08-19T10:30:00.251-07:00""#,
+            with: #""effectivePeriod":{"start":"2026-08-19T10:30:00.251-07:00","end":"2026-08-19T10:30:01.251-07:00","# +
+                "\"_start\":\(metadata),\"_end\":\(metadata)}"
+        )
+        .replacingOccurrences(of: "\"_effectiveDateTime\":\(metadata), ", with: "")
+        // Change one endpoint at a time, keeping the start strictly before the end.
+        for input in [
+            period,
+            period.replacingOccurrences(of: "10:30:00.251-07:00", with: "10:30:00.251-06:00"),
+            period.replacingOccurrences(of: "10:30:01.251-07:00", with: "10:30:01.251-08:00")
+        ] {
+            let periodResult = checked(input)
+            #expect(periodResult.outcome == .indeterminate, "\(periodResult.diagnostics)")
+            #expect(periodResult.diagnostics.map(\.code) == ["profile.timezone-offset", "profile.timezone-offset"])
+            #expect(periodResult.diagnostics.contains { $0.location == "Observation.effectivePeriod._start.extension[0]" })
+            #expect(periodResult.diagnostics.contains { $0.location == "Observation.effectivePeriod._end.extension[0]" })
+        }
+    }
+
+    @Test
+    func recordingMethodUsesPinnedDisplay() {
+        let extensionJSON = """
+            {"url":"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-recording-method","valueCoding":{
+            "system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-recording-method","code":"manual-entry","display":"Manual entry"}}
+            """
+        let text = Self.mobile.replacingOccurrences(of: #""status": "final","#, with: "\"extension\":[\(extensionJSON)], \"status\":\"final\",")
+        let result = validate(text)
+        #expect(result.outcome == .valid, "\(result.diagnostics)")
+        #expect(validate(text.replacingOccurrences(of: "Manual entry", with: "Other display")).outcome == .indeterminate)
+        #expect(validate(text.replacingOccurrences(of: "valueCoding", with: "valueCodeableConcept")).outcome != .valid)
     }
 }
