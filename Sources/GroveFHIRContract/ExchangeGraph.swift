@@ -113,9 +113,9 @@ public struct ExchangeGraph: Sendable {
         }
     }
 
-    init(profileValidating json: Data, kind: Kind) throws(ReceivedJSONFailure) {
+    init(profileValidating json: Data, kind: Kind, preferLiteralPreflight: Bool = true) throws(ReceivedJSONFailure) {
         self = try Self.drainingTemporaries { () throws(ReceivedJSONFailure) in
-            try Self.decodeValidated(kind: kind, jsonData: json) { graph, _, _ in graph }
+            try Self.decodeValidated(kind: kind, jsonData: json, preferLiteralPreflight: preferLiteralPreflight) { graph, _, _ in graph }
         }
     }
 
@@ -148,10 +148,11 @@ public struct ExchangeGraph: Sendable {
     private static func decodeValidated<Output>(
         kind: Kind,
         jsonData: Data,
+        preferLiteralPreflight: Bool = true,
         returning: (ExchangeGraph, borrowing LosslessJSONValue, ReferenceResolutionContext) -> Output
     ) throws(ReceivedJSONFailure) -> Output {
+        var scanner = StrictJSONScanner(jsonData)
         do {
-            var scanner = StrictJSONScanner(jsonData)
             try scanner.validate()
         } catch {
             let failure = ExchangeGraphError.invalidEntries("Serialized Bundle is not strict JSON")
@@ -160,20 +161,15 @@ public struct ExchangeGraph: Sendable {
             }
             throw .invalid(failure)
         }
-        let serialized = Result<Any, any Error> { try JSONSerialization.jsonObject(with: jsonData) }
-        if case .failure(let error) = serialized {
-            throw .model(.invalidEntries(String(reflecting: type(of: error))))
+        // Reuse the original tree for pre-model checks and the final retained-content proof.
+        let parsed: Result<LosslessJSONValue, LosslessJSONValue.ParseError>?
+        if preferLiteralPreflight, scanner.maximumContainerDepth <= SerializedGraphObject.maximumContainerDepth {
+            parsed = Result { () throws(LosslessJSONValue.ParseError) in try LosslessJSONValue(parsing: jsonData) }
+        } else {
+            parsed = nil
         }
-        do {
-            try Self.validateSerializedEntryPolicy(kind: kind, json: serialized)
-        } catch {
-            throw .invalid(error)
-        }
-        do {
-            try ExchangeIdentity.validateSerializedIdentifierSystems(inJSON: serialized.get())
-        } catch {
-            throw .invalid(.ruleViolation(.mobileExchangeOpaqueResourceIdentity))
-        }
+        let given = parsed.flatMap { try? $0.get() }
+        let serialized = try validateReceivedPreflight(kind: kind, jsonData: jsonData, given: given)
         let decodedBundle: ModelsR4.Bundle
         do {
             decodedBundle = try JSONDecoder().decode(ModelsR4.Bundle.self, from: jsonData)
@@ -191,7 +187,7 @@ public struct ExchangeGraph: Sendable {
         } catch {
             throw .invalid(error)
         }
-        let original = try Self.validateKeptContent(of: jsonData, serialized: serialized, model: encoding, decoded: decodedBundle)
+        let original = try Self.validateKeptContent(of: jsonData, parsed: parsed, serialized: serialized, model: encoding, decoded: decodedBundle)
         return returning(Self(validated: decodedBundle, json: jsonData, kind: kind), original, references)
     }
 
@@ -201,12 +197,19 @@ public struct ExchangeGraph: Sendable {
     /// rewritten value. Bytes with no `grove-canonical-json-v0` reading are refused at the first resource that has none.
     private static func validateKeptContent(
         of jsonData: Data,
-        serialized: Result<Any, any Error>,
+        parsed: Result<LosslessJSONValue, LosslessJSONValue.ParseError>?,
+        serialized: Result<Any, any Error>?,
         model: WireJSONEncoder.RetentionEncoding?,
         decoded bundle: ModelsR4.Bundle
     ) throws(ReceivedJSONFailure) -> LosslessJSONValue {
-        guard let given = try? LosslessJSONValue(parsing: jsonData) else {
-            throw .invalid(diagnostic(.mobileExchangeCanonicalJson, location: firstNonCanonicalResource(in: serialized) ?? "Bundle"))
+        let given = if let parsed {
+            try? parsed.get()
+        } else {
+            try? LosslessJSONValue(parsing: jsonData)
+        }
+        guard let given else {
+            let location = serialized.flatMap { firstNonCanonicalResource(in: $0) } ?? "Bundle"
+            throw .invalid(diagnostic(.mobileExchangeCanonicalJson, location: location))
         }
         let kept = model?.kept ?? (model?.json ?? (try? wireEncoder.encode(bundle))).flatMap { try? LosslessJSONValue(parsing: $0) }
         guard let kept, given.isKept(as: kept) else {
