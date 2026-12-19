@@ -47,8 +47,10 @@ extension ScalarObservationProfileValidation {
         }
         if let meta = root["meta"]?.object { checkMembers(meta, allowed: ["profile"], location: location + ".meta") }
         if let status = root["status"]?.string {
+            let admitted = Self.heartRateFacts.statusCodes.contains(status)
+            ruleEvidence?.recordStatus(admitted: admitted, typedStatus: observation.status.value?.rawValue, root: root)
             require(
-                Self.heartRateFacts.statusCodes.contains(status),
+                admitted,
                 "profile.status-binding",
                 location + ".status",
                 "The status must be in the required R4 value set"
@@ -71,6 +73,7 @@ extension ScalarObservationProfileValidation {
         checkExtensionShapes(root["extension"], typed: observation.extension ?? [], adapter: adapter)
         if let kept = try? LosslessJSONValue(parsing: ExchangeGraph.wireEncoder.encode(observation)),
             LosslessJSONValue.object(root).isKept(as: kept) {
+            ruleEvidence?.modelPreserved = true
             return
         }
         pending("profile.model-content", location)

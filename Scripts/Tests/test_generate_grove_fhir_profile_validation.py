@@ -242,7 +242,33 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertEqual(sum(package["inClosure"] for package in report["packages"].values()), 23)
         self.assertTrue(all(row["snapshotPresent"] for row in report["snapshots"]))
         self.assertFalse(report["nativeAdmissionQualified"])
-        self.assertEqual(generator.digest(coverage.encode()), "40fdbf72d92c76abdd7071b186897ec333d8a64490036dbf2966eb6387dfee2f")
+        direct_inventory = {key: value for key, value in report.items() if key != "nestedStructuralRuleCoverage"}
+        self.assertEqual(generator.digest((generator.canonical_json(direct_inventory) + "\n").encode()),
+                         "053b726ec850f442cfc56fff0bfd1e868543c8515523aa48652812347d26305a")
+        preceding_inventory = {key: value for key, value in direct_inventory.items() if key != "structuralRuleCoverage"}
+        self.assertEqual(generator.digest((generator.canonical_json(preceding_inventory) + "\n").encode()),
+                         "e7f82a41389d01b671d00532bb9ddf4ff040fdb5807c0319d0baf09bcdfc12fe")
+        base_inventory = {key: value for key, value in preceding_inventory.items() if key != "heartRateRuleCoverage"}
+        self.assertEqual(generator.digest((generator.canonical_json(base_inventory) + "\n").encode()),
+                         "40fdbf72d92c76abdd7071b186897ec333d8a64490036dbf2966eb6387dfee2f")
+        self.assertEqual(len(report["rules"]), 29859)
+        self.assertEqual(len(report["snapshots"]), 449)
+        self.assertTrue(all(rule["executionStatus"] == "unresolved" for rule in report["rules"]))
+        for profile in report["heartRateRuleCoverage"]:
+            [row] = [row for row in report["snapshots"] if row["identity"] == profile["identity"]]
+            mapped_ids = set()
+            for mapping in profile["mapped"].values():
+                identifier = mapping["ruleID"]
+                mapped_ids.add(identifier)
+                self.assertIn(identifier, row["snapshotRules"])
+                self.assertEqual(mapping["fingerprint"], generator.digest(generator.canonical_json({
+                    "profile": profile["identity"], "rule": report["rules"][identifier],
+                }).encode()))
+            self.assertEqual(mapped_ids | set(profile["unmappedRuleIDs"]), set(row["snapshotRules"]))
+            self.assertFalse(mapped_ids & set(profile["unmappedRuleIDs"]))
+            self.assertEqual(set(profile["unresolvedReferenceIDs"]), set(row["references"]))
+            self.assertEqual(profile["executionStatus"], "unresolved")
+            self.assertFalse(profile["complete"])
         facts = report["heartRateFacts"]
         self.assertEqual(facts["imposedProfiles"], [generator.HEART_RATE])
         self.assertEqual(facts["inheritedProfiles"], [generator.VITAL_SIGNS])
@@ -291,6 +317,10 @@ class PinnedScalarTests(unittest.TestCase):
         cls.index = generator.load_resources(packages, archives, closure, assets)
         cls.catalogs = generator.producer_catalogs(evidence, provenance)
         cls.heart = generator.heart_rate_facts(cls.index, cls.roots, cls.catalogs)
+        cls.report = generator.inventory(cls.index, cls.roots, packages, closure, cls.heart)
+        cls.rule_coverage = generator.heart_rate_rule_coverage(cls.index, cls.report, cls.heart)
+        cls.structural = generator.structural_rule_coverage(cls.index, cls.report)
+        cls.nested = generator.nested_structural_rule_coverage(cls.index, cls.report, cls.structural)
 
     def test_mobile_and_imposed_quantity_shapes_and_source_dispatch(self):
         facts = generator.scalar_profiles(self.index, self.roots, self.catalogs, self.heart)
@@ -379,11 +409,221 @@ class PinnedScalarTests(unittest.TestCase):
         shuffled[2]["rows"].reverse()
         other = generator.scalar_profiles(self.index, self.roots, shuffled, self.heart)
         displays = generator.recording_method_displays(self.index, self.roots)
-        coverage = "40fdbf72d92c76abdd7071b186897ec333d8a64490036dbf2966eb6387dfee2f"
+        coverage = generator.digest((generator.canonical_json({
+            **self.report, "heartRateRuleCoverage": self.rule_coverage, "structuralRuleCoverage": self.structural,
+            "nestedStructuralRuleCoverage": self.nested,
+        }) + "\n").encode())
         checked = Path(__file__).parents[2] / "Sources/GroveFHIRContract/GeneratedProfileValidation.swift"
         panel = generator.blood_pressure_facts(self.index, self.roots, shuffled, self.heart)
         devices = generator.device_facts(self.index, self.roots)
-        self.assertEqual(generator.swift(self.heart, coverage, other, displays, panel, devices), checked.read_text())
+        self.assertEqual(generator.swift(self.heart, coverage, other, displays, panel, devices, self.rule_coverage,
+                                         self.structural, self.report["rules"], self.nested), checked.read_text())
+
+    def test_structural_descriptors_use_exact_profile_members_and_wire_cardinality(self):
+        rules = self.report["rules"]
+        snapshots = {tuple(row["identity"]): row for row in self.report["snapshots"]}
+        self.assertEqual(len(self.structural["profiles"]) + len(self.structural["unmappedAbstractProfiles"]), 311)
+        used = set()
+        for profile in self.structural["profiles"]:
+            row = snapshots[tuple(profile["identity"])]
+            elements = generator.rows(self.index.resources[(*profile["identity"], "StructureDefinition")])
+            names = set()
+            for field_index in profile["fieldIndexes"]:
+                used.add(field_index)
+                field = self.structural["fields"][field_index]
+                element_id = profile["resourceType"] + "." + field["field"]
+                element = elements[element_id]
+                self.assertNotIn(field["field"], names)
+                names.add(field["field"])
+                self.assertEqual(field["repeating"], element["base"]["max"] == "*")
+                self.assertNotIn("[", element_id)
+                self.assertFalse(any(other.startswith(element_id + ":") for other in elements))
+                self.assertNotIn("extension", element_id.lower())
+                for check in field["checks"]:
+                    rule = rules[check["ruleID"]]
+                    self.assertIn(check["ruleID"], row["snapshotRules"])
+                    self.assertEqual(rule["element"], element_id)
+                    self.assertIn((rule["kind"], rule["value"]), list(generator.element_rules(element)))
+            self.assertFalse(profile["complete"])
+            self.assertEqual(profile["executionStatus"], "unresolved")
+        self.assertEqual(used, set(range(len(self.structural["fields"]))))
+        [mobile] = [p for p in self.structural["profiles"] if p["identity"][1] == generator.MOBILE]
+        mapped = [self.structural["fields"][i] for i in mobile["fieldIndexes"]]
+        self.assertIn("status", {field["field"] for field in mapped})
+        self.assertNotIn("effective[x]", {field["field"] for field in mapped})
+        self.assertNotIn("extension", {field["field"] for field in mapped})
+
+    def test_structural_refuses_stale_inventory_and_excludes_ambiguous_wire_shapes(self):
+        [mobile] = [p for p in self.structural["profiles"] if p["identity"][1] == generator.MOBILE]
+        [status] = [self.structural["fields"][i] for i in mobile["fieldIndexes"]
+                    if self.structural["fields"][i]["field"] == "status"]
+        [minimum] = [check for check in status["checks"] if check["predicate"] == "minimum"]
+        rules = list(self.report["rules"])
+        rule_id = minimum["ruleID"]
+        rules[rule_id] = {**rules[rule_id], "value": 2}
+        with self.assertRaisesRegex(ValueError, "structural rule inventory disagreement"):
+            generator.structural_rule_coverage(self.index, {**self.report, "rules": rules})
+
+        # The changed element cannot be projected using the previous base wire multiplicity.
+        resource = self.index.resources[(*mobile["identity"], "StructureDefinition")]
+        entry = generator.rows(resource)["Observation.status"]
+        original = entry["base"]
+        try:
+            entry["base"] = {**original, "max": "unknown"}
+            coverage = generator.structural_rule_coverage(self.index, self.report)
+            [changed] = [p for p in coverage["profiles"] if p["identity"] == mobile["identity"]]
+            self.assertNotIn("status", {coverage["fields"][i]["field"] for i in changed["fieldIndexes"]})
+        finally:
+            entry["base"] = original
+
+        [questionnaire] = [p for p in self.structural["profiles"] if p["identity"][1].endswith("/grove-questionnaire")]
+        resource = self.index.resources[(*questionnaire["identity"], "StructureDefinition")]
+        entry = generator.rows(resource)["Questionnaire.subjectType"]
+        original = entry["base"]
+        try:
+            entry["base"] = {**original, "max": "1"}
+            coverage = generator.structural_rule_coverage(self.index, self.report)
+            [changed] = [p for p in coverage["profiles"] if p["identity"] == questionnaire["identity"]]
+            self.assertNotIn("subjectType", {coverage["fields"][i]["field"] for i in changed["fieldIndexes"]})
+        finally:
+            entry["base"] = original
+
+    def test_nested_projection_accounts_for_exact_effective_obligations(self):
+        snapshots = {tuple(row["identity"]): row for row in self.report["snapshots"]}
+        direct = {tuple(row["identity"]): row for row in self.structural["profiles"]}
+        for profile in self.nested["profiles"]:
+            identity = tuple(profile["identity"])
+            row = snapshots[identity]
+            direct_ids = {check["ruleID"] for i in direct[identity]["fieldIndexes"]
+                          for check in self.structural["fields"][i]["checks"]}
+            nested_ids = {check["ruleID"] for i in profile["fieldIndexes"] for check in self.nested["fields"][i]["checks"]}
+            self.assertFalse(direct_ids & nested_ids)
+            self.assertEqual(direct_ids | nested_ids | set(profile["unmappedRuleIDs"]), set(row["snapshotRules"]))
+            self.assertEqual(set(profile["unresolvedReferenceIDs"]), set(row["references"]))
+            self.assertEqual(profile["effectiveRuleCount"], len(set(row["snapshotRules"])))
+            for field_index in profile["fieldIndexes"]:
+                field = self.nested["fields"][field_index]
+                parts = [item["field"] for item in field["parents"]] + [field["field"]]
+                path = profile["resourceType"] + "." + ".".join(parts)
+                for check in field["checks"]:
+                    rule = self.report["rules"][check["ruleID"]]
+                    self.assertEqual(rule["element"], path)
+                    self.assertEqual(rule["path"], path)
+                    self.assertIn(rule["kind"], {"min", "max"})
+                    self.assertIn(check["ruleID"], row["snapshotRules"])
+        [heart_rate] = [p for p in self.nested["profiles"] if p["identity"][1] == generator.MOBILE]
+        self.assertEqual([p[1] for p in heart_rate["requiredImposedProfiles"]], [generator.HEART_RATE])
+        self.assertFalse(heart_rate["complete"])
+        self.assertEqual(heart_rate["executionStatus"], "unresolved")
+
+    def test_nested_core_chain_and_ancestor_mutations(self):
+        [questionnaire] = [p for p in self.nested["profiles"] if p["identity"][1].endswith("/grove-questionnaire")]
+        def paths(coverage, profile):
+            return {
+                ".".join([member["field"] for member in coverage["fields"][i]["parents"]] + [coverage["fields"][i]["field"]]):
+                coverage["fields"][i] for i in profile["fieldIndexes"]
+            }
+        fields = paths(self.nested, questionnaire)
+        question = fields["item.enableWhen.question"]
+        self.assertEqual([(x["field"], x["repeating"]) for x in question["parents"]], [("item", True), ("enableWhen", True)])
+        self.assertNotIn("item.item.linkId", fields)
+        # A narrowed effective array still uses the core wire multiplicity; changing an ancestor's source
+        # base or introducing a slice must remove every descendant from the projection.
+        resource = self.index.resources[(*questionnaire["identity"], "StructureDefinition")]
+        entry = generator.rows(resource)["Questionnaire.item"]
+        original = deepcopy(entry)
+        for change in ({"base": {**entry["base"], "max": "1"}},
+                       {"slicing": {"discriminator": [{"type": "value", "path": "linkId"}], "rules": "open"}}):
+            try:
+                entry.update(change)
+                updated = generator.nested_structural_rule_coverage(self.index, self.report, self.structural)
+                [profile] = [p for p in updated["profiles"] if p["identity"] == questionnaire["identity"]]
+                self.assertFalse(any(path.startswith("item.") for path in paths(updated, profile)))
+            finally:
+                entry.clear()
+                entry.update(deepcopy(original))
+        [minimum] = [x for x in question["checks"] if x["predicate"] == "minimum"]
+        rule_id = minimum["ruleID"]
+        rules = list(self.report["rules"])
+        rules[rule_id] = {**rules[rule_id], "value": 2}
+        with self.assertRaisesRegex(ValueError, "nested rule inventory disagreement"):
+            generator.nested_structural_rule_coverage(self.index, {**self.report, "rules": rules}, self.structural)
+
+    def test_heart_rate_rule_mapping_refuses_semantic_drift(self):
+        [mobile] = [p for p in self.rule_coverage if p["identity"][1] == generator.MOBILE]
+        for check, replacement in (
+            ("obs6", {"expression": "true"}),
+            ("mobileResult", {"expression": "value.exists()"}),
+            ("statusBinding", {"strength": "preferred"}),
+            ("statusBinding", {"valueSet": "http://example.org/ValueSet/unrelated"}),
+        ):
+            original_id = mobile["mapped"][check]["ruleID"]
+            rules = list(self.report["rules"])
+            rule = deepcopy(rules[original_id])
+            rule["value"].update(replacement)
+            rules[original_id] = rule
+            with self.subTest(check=check, replacement=replacement), self.assertRaisesRegex(ValueError, f"unsupported {check}"):
+                generator.heart_rate_rule_coverage(self.index, {**self.report, "rules": rules}, self.heart)
+
+        [imposed] = [p for p in self.rule_coverage if p["identity"][1] == generator.HEART_RATE]
+        rules = list(self.report["rules"])
+        identifier = imposed["mapped"]["vs2"]["ruleID"]
+        rule = deepcopy(rules[identifier])
+        rule["value"]["expression"] = "component.exists()"
+        rules[identifier] = rule
+        with self.assertRaisesRegex(ValueError, "unsupported vs2"):
+            generator.heart_rate_rule_coverage(self.index, {**self.report, "rules": rules}, self.heart)
+
+        # A key or a rule ID alone cannot claim a mapping to a different element.
+        rules = list(self.report["rules"])
+        identifier = mobile["mapped"]["primaryPattern"]["ruleID"]
+        rules[identifier] = {**rules[identifier], "element": "Observation.component.code"}
+        with self.assertRaisesRegex(ValueError, "unsupported primaryPattern"):
+            generator.heart_rate_rule_coverage(self.index, {**self.report, "rules": rules}, self.heart)
+
+    def test_heart_rate_mapping_refuses_changed_source_path_discriminator_and_fixed_fields(self):
+        [mobile] = [p for p in self.rule_coverage if p["identity"][1] == generator.MOBILE]
+        [imposed] = [p for p in self.rule_coverage if p["identity"][1] == generator.HEART_RATE]
+        for profile, check, replacement in (
+            (mobile, "obs6", {"source": "http://example.org/StructureDefinition/Other"}),
+            (mobile, "statusMinimum", {"path": "Observation.component.status"}),
+            (imposed, "sliceSystem", {"value": "http://example.org"}),
+            (imposed, "sliceCode", {"value": "1234-5"}),
+        ):
+            identifier = profile["mapped"][check]["ruleID"]
+            rules = list(self.report["rules"])
+            rule = deepcopy(rules[identifier])
+            resource = self.index.resources[(*profile["identity"], "StructureDefinition")]
+            element = generator.rows(resource)[rule["element"]]
+            original_element = deepcopy(element)
+            try:
+                if "source" in replacement:
+                    [constraint] = [item for item in element["constraint"] if item["key"] == rule["value"]["key"]]
+                    constraint.update(replacement)
+                    rule["value"].update(replacement)
+                elif "path" in replacement:
+                    element["path"] = replacement["path"]
+                    rule.update(replacement)
+                else:
+                    element[rule["kind"]] = replacement["value"]
+                    rule.update(replacement)
+                rules[identifier] = rule
+                with self.subTest(check=check), self.assertRaisesRegex(ValueError, f"unsupported {check}"):
+                    generator.heart_rate_rule_coverage(self.index, {**self.report, "rules": rules}, self.heart)
+            finally:
+                element.clear()
+                element.update(original_element)
+
+        resource = self.index.resources[(*imposed["identity"], "StructureDefinition")]
+        slice_parent = generator.rows(resource)["Observation.code.coding"]
+        original = deepcopy(slice_parent["slicing"])
+        try:
+            slice_parent["slicing"]["discriminator"] = [{"type": "value", "path": "code"}]
+            with self.assertRaisesRegex(ValueError, "unsupported heart-rate slice discriminator"):
+                generator.heart_rate_rule_coverage(self.index, self.report, self.heart)
+        finally:
+            slice_parent["slicing"] = original
+
 
     def test_device_facts_use_pinned_open_slices_and_required_terminology(self):
         devices = generator.device_facts(self.index, self.roots)

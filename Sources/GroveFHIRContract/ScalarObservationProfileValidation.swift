@@ -29,6 +29,7 @@ struct ScalarObservationProfileValidation {
     var facts: GeneratedProfileValidation.ObservationProfileFacts { profile.facts }
     let requiredCodeSets: [String: Set<Data>]
     let references: ExchangeGraph.ReferenceResolutionContext?
+    var ruleEvidence: HeartRateRuleEvidence.Recorder?
     private(set) var errors: [ProducerDiagnostic] = []
     private(set) var unresolved: [ProducerDiagnostic] = []
     init(profile: ScalarObservationProfile, requiredCodeSets: [String: Set<Data>], references: ExchangeGraph.ReferenceResolutionContext? = nil) {
@@ -68,7 +69,7 @@ struct ScalarObservationProfileValidation {
 
     mutating func validate(_ observation: Observation, root: [String: LosslessJSONValue], adapter: Adapter) {
         do { try ExchangeGraph.validateObservationProfileClaim(observation) } catch { errors.append(error.diagnostic) }
-        validateMeasurement(observation)
+        validateMeasurement(observation, root: root)
         validateIdentifiers(observation, adapter: adapter)
         validateSubject(observation.subject)
         let dateTime = WrittenFHIRInstant.parse(root["effectiveDateTime"]?.string)
@@ -79,10 +80,16 @@ struct ScalarObservationProfileValidation {
         validateSimpleShape(root, observation: observation, adapter: adapter, dateTime: dateTime, period: period)
     }
 
-    private mutating func validateMeasurement(_ observation: Observation) {
+    private mutating func validateMeasurement(_ observation: Observation, root: [String: LosslessJSONValue]) {
         let code = observation.code.coding ?? []
         let primary = CodingContract(system: facts.code.system, code: facts.code.code)
         let primaryCount = code.filter { Self.matches($0, primary) }.count
+        ruleEvidence?.recordPrimary(
+            typedMatches: code.indices.filter { Self.matches(code[$0], primary) },
+            written: root["code"],
+            typedCount: code.count,
+            primary: primary
+        )
         require(
             facts.codeSlice?.admits(primaryCount) ?? (primaryCount > 0),
             profile.isHeartRate ? "profile.heart-rate-code" : "profile.measurement-code",

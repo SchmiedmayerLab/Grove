@@ -35,6 +35,40 @@ public enum WearableProfileValidator {
     /// Complete required code sets from the pinned snapshot closure, keyed by ValueSet canonical.
     /// Codes are stored as their exact UTF-8 bytes to preserve case-sensitive terminology identity.
     package static func validate(observationJSON: Data, requiredCodeSets: [String: Set<Data>]) -> ProfileValidationResult {
+        validate(observationJSON: observationJSON, requiredCodeSets: requiredCodeSets, recordHeartRateEvidence: nil)
+    }
+
+    package static func validateWithHeartRateRuleEvidence(
+        observationJSON: Data, requiredCodeSets: [String: Set<Data>]
+    ) -> (result: ProfileValidationResult, evidence: HeartRateRuleEvidence?) {
+        var evidence: HeartRateRuleEvidence?
+        let result = validate(
+            observationJSON: observationJSON,
+            requiredCodeSets: requiredCodeSets,
+            recordHeartRateEvidence: { evidence = $0 }
+        )
+        return (result, evidence)
+    }
+
+    package static func validateWithStructuralRuleEvidence(
+        observationJSON: Data, requiredCodeSets: [String: Set<Data>]
+    ) -> (result: ProfileValidationResult, evidence: StructuralObservationEvidence?) {
+        var evidence: StructuralObservationEvidence?
+        let result = validate(
+            observationJSON: observationJSON,
+            requiredCodeSets: requiredCodeSets,
+            recordHeartRateEvidence: nil,
+            recordStructuralEvidence: { evidence = $0 }
+        )
+        return (result, evidence)
+    }
+
+    private static func validate(
+        observationJSON: Data,
+        requiredCodeSets: [String: Set<Data>],
+        recordHeartRateEvidence: ((HeartRateRuleEvidence) -> Void)?,
+        recordStructuralEvidence: ((StructuralObservationEvidence) -> Void)? = nil
+    ) -> ProfileValidationResult {
         do {
             try StrictJSONDocument.validate(observationJSON, rejectCanonicalAliases: true)
             let written = try LosslessJSONValue(parsing: observationJSON)
@@ -43,6 +77,9 @@ public enum WearableProfileValidator {
             }
             guard resourceType == "Observation" else {
                 return unresolved("profile.unsupported-resource", "Observation")
+            }
+            if let recordStructuralEvidence, let evidence = StructuralRuleEvaluator.scalarEvidence(written, original: observationJSON) {
+                recordStructuralEvidence(evidence)
             }
             guard let observation = try? JSONDecoder().decode(Observation.self, from: observationJSON) else {
                 // A model limitation (for example an unusually precise decimal) cannot establish FHIR invalidity.
@@ -58,7 +95,13 @@ public enum WearableProfileValidator {
                     unresolved: [diagnostic("profile.model-decode", "Observation", "Profile is outside native coverage")]
                 )
             }
-            return validate(observation, written: written, requiredCodeSets: requiredCodeSets)
+            return validate(
+                observation,
+                written: written,
+                requiredCodeSets: requiredCodeSets,
+                evidenceBytes: recordHeartRateEvidence == nil ? nil : observationJSON,
+                recordHeartRateEvidence: recordHeartRateEvidence
+            )
         } catch let error as StrictJSONScanner.ScanError where error == .nestingLimit || error == .nonFiniteNumber {
             return unresolved("profile.json-limit", "Observation")
         } catch {
@@ -181,7 +224,9 @@ public enum WearableProfileValidator {
         _ observation: Observation,
         written: LosslessJSONValue,
         requiredCodeSets: [String: Set<Data>],
-        references: ExchangeGraph.ReferenceResolutionContext? = nil
+        references: ExchangeGraph.ReferenceResolutionContext? = nil,
+        evidenceBytes: Data? = nil,
+        recordHeartRateEvidence: ((HeartRateRuleEvidence) -> Void)? = nil
     ) -> ProfileValidationResult {
         guard let root = written.object, let (profile, adapter) = ScalarObservationProfileValidation.claim(in: root) else {
             return ProfileValidationResult(
@@ -190,7 +235,13 @@ public enum WearableProfileValidator {
             )
         }
         var validation = ScalarObservationProfileValidation(profile: profile, requiredCodeSets: requiredCodeSets, references: references)
+        if evidenceBytes != nil, profile.isHeartRate, root["modifierExtension"] == nil, root["implicitRules"] == nil {
+            validation.ruleEvidence = .init()
+        }
         validation.validate(observation, root: root, adapter: adapter)
+        if let evidenceBytes, let recordHeartRateEvidence, let recorder = validation.ruleEvidence {
+            recordHeartRateEvidence(recorder.result(original: evidenceBytes, adapter: adapter))
+        }
         return ProfileValidationResult(errors: validation.errors, unresolved: validation.unresolved)
     }
 
