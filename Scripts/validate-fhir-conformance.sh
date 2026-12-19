@@ -13,9 +13,9 @@
 # Usage: Scripts/validate-fhir-conformance.sh [healthkit|questionnaire|sensor|all|profile-candidate]
 #
 # profile-candidate checks the exact Grove FHIR 0.10.0 snapshot candidate offline.
-# GROVE_PROFILE_GUIDE_EVIDENCE must contain the verified build provenance, release manifest, guide
-# archives and machine contract archive. GROVE_PROFILE_VALIDATOR_ASSETS must contain the matching
-# validator manifest, package archives and package cache. The generator checks their exact hashes.
+# GROVE_PROFILE_SOURCE_EVIDENCE selects the pinned public source-build archive; staged assets supply
+# its reachable packages, cache and timezone wheel. The legacy input is GROVE_PROFILE_GUIDE_EVIDENCE.
+# GROVE_PROFILE_VALIDATOR_ASSETS supplies the matching staged assets for either mode.
 # The other modes check producer catalogs at their selected source revision and run the exact
 # snapshot check when the two evidence inputs are provided for the pinned revision.
 
@@ -25,12 +25,19 @@ cd "$(dirname "$0")/.."
 
 COMPONENT="${1:-${GROVE_FHIR_COMPONENT:-healthkit}}"
 if [ "$COMPONENT" = "profile-candidate" ]; then
-    : "${GROVE_PROFILE_GUIDE_EVIDENCE:?profile-candidate requires the exact offline guide release evidence directory}"
-    : "${GROVE_PROFILE_VALIDATOR_ASSETS:?profile-candidate requires the matching offline validator manifest, archives and cache}"
+    if [ -n "${GROVE_PROFILE_SOURCE_EVIDENCE:-}" ]; then
+        if [ -n "${GROVE_PROFILE_GUIDE_EVIDENCE:-}" ]; then
+            echo "error: profile-candidate requires exactly one evidence input" >&2
+            exit 1
+        fi
+        evidence=(--profile-source-evidence "$GROVE_PROFILE_SOURCE_EVIDENCE")
+    else
+        : "${GROVE_PROFILE_GUIDE_EVIDENCE:?profile-candidate requires the exact offline guide release evidence directory}"
+        evidence=(--profile-guide-evidence "$GROVE_PROFILE_GUIDE_EVIDENCE")
+    fi
+    : "${GROVE_PROFILE_VALIDATOR_ASSETS:?profile-candidate requires the matching offline validator assets}"
     exec python3 Scripts/generate-grove-fhir-swift-contract.py \
-        --profile-guide-evidence "$GROVE_PROFILE_GUIDE_EVIDENCE" \
-        --profile-validator-assets "$GROVE_PROFILE_VALIDATOR_ASSETS" \
-        --check
+        "${evidence[@]}" --profile-validator-assets "$GROVE_PROFILE_VALIDATOR_ASSETS" --check
 fi
 
 ./Scripts/check-fhir-canonical-hygiene.sh
@@ -92,7 +99,7 @@ if [ -n "$PINNED_GROVE_FHIR_VERSION" ] && [ "$GROVE_FHIR_REF" = "$PINNED_GROVE_F
     exit 1
 fi
 echo "$ACTUAL_GROVE_FHIR_REF"
-if [ -n "${GROVE_PROFILE_GUIDE_EVIDENCE:-}" ] || [ -n "${GROVE_PROFILE_VALIDATOR_ASSETS:-}" ]; then
+if [ -n "${GROVE_PROFILE_GUIDE_EVIDENCE:-}" ] || [ -n "${GROVE_PROFILE_SOURCE_EVIDENCE:-}" ] || [ -n "${GROVE_PROFILE_VALIDATOR_ASSETS:-}" ]; then
     if [ "$ACTUAL_GROVE_FHIR_REF" != "$PINNED_GROVE_FHIR_COMMIT" ]; then
         echo "error: snapshot candidate evidence requires grove-fhir commit $PINNED_GROVE_FHIR_COMMIT" >&2
         exit 1
