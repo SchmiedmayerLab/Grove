@@ -21,6 +21,8 @@ public struct ProviderConversionResult: Sendable {
             case notAdmitted
             /// The source record lacks evidence the conversion requires.
             case missingRequiredEvidence
+            /// The source value is outside the measurement's domain, or too large to state.
+            case invalidValue
         }
 
         /// The source token of the record.

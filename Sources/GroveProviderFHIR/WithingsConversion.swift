@@ -34,10 +34,21 @@ enum WithingsConversion {
                 continue
             }
             let token = "getmeas:\(type)"
-            let outputs: [ExchangeOutputDraft]
-            let omissions: [ProviderConversionResult.Omission]
-            if let contract = contract(type) {
-                outputs = [
+            guard let contract = contract(type) else {
+                results.append(
+                    try ProviderObservation.assemble(
+                        provider: .withings,
+                        token: token,
+                        nativeID: group.id,
+                        outputs: [],
+                        omissions: [.init(sourceToken: token, element: "measure.value", reason: omissionReason(type))],
+                        context: context
+                    )
+                )
+                continue
+            }
+            results.append(
+                try result(token: token, element: "measure.value", nativeID: group.id, context: context) {
                     try ProviderObservation.scalar(
                         measure.scaled(additionalExponent: type == 4 ? 2 : 0),
                         contract: contract,
@@ -45,25 +56,36 @@ enum WithingsConversion {
                         effective: .instant(group.date),
                         context: context
                     )
-                ]
-                omissions = []
-            } else {
-                outputs = []
-                let reason = omissionReason(type)
-                omissions = [.init(sourceToken: token, element: "measure.value", reason: reason)]
-            }
-            results.append(
-                try ProviderObservation.assemble(
-                    provider: .withings,
-                    token: token,
-                    nativeID: group.id,
-                    outputs: outputs,
-                    omissions: omissions,
-                    context: context
-                )
+                }
             )
         }
         return results
+    }
+
+    /// The record of one measurement, or its omission when the source value is not one the measurement admits. Every
+    /// Withings measurement is a record of its own, so an invalid value never costs the valid ones next to it.
+    static func result(
+        token: String,
+        element: String,
+        nativeID: String,
+        context: ProviderConversionContext,
+        output: () throws -> ExchangeOutputDraft
+    ) throws -> ProviderConversionResult {
+        var outputs: [ExchangeOutputDraft] = []
+        var omissions: [ProviderConversionResult.Omission] = []
+        do {
+            outputs = [try output()]
+        } catch ProviderConversionError.invalidQuantity, ProviderConversionError.decimalOverflow {
+            omissions = [.init(sourceToken: token, element: element, reason: .invalidValue)]
+        }
+        return try ProviderObservation.assemble(
+            provider: .withings,
+            token: token,
+            nativeID: nativeID,
+            outputs: outputs,
+            omissions: omissions,
+            context: context
+        )
     }
 
     private static func bloodPressure(
@@ -82,11 +104,22 @@ enum WithingsConversion {
                 context: context
             )
         }
+        return try result(token: token, element: "measure-group", nativeID: group.id, context: context) {
+            try bloodPressurePanel(systolic: systolic, diastolic: diastolic, date: group.date, context: context)
+        }
+    }
+
+    private static func bloodPressurePanel(
+        systolic: WithingsMeasureGroup.Measure,
+        diastolic: WithingsMeasureGroup.Measure,
+        date: Date,
+        context: ProviderConversionContext
+    ) throws -> ExchangeOutputDraft {
         let contract = MeasurementCatalog.bloodPressure
         var observation = try ProviderObservation.base(
             contract,
             adapter: Profile.withingsObservation,
-            effective: .instant(group.date),
+            effective: .instant(date),
             context: context
         )
         observation.component = try contract.components.map { component in
@@ -102,13 +135,7 @@ enum WithingsConversion {
                 value: .quantity(ProviderObservation.quantity(value, contract: quantity, of: component.id))
             )
         }
-        return try ProviderObservation.assemble(
-            provider: .withings,
-            token: token,
-            nativeID: group.id,
-            outputs: [.init(role: "blood-pressure-panel", resource: .observation(observation))],
-            context: context
-        )
+        return ExchangeOutputDraft(role: "blood-pressure-panel", resource: .observation(observation))
     }
 }
 

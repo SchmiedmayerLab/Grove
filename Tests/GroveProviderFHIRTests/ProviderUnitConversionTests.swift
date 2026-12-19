@@ -64,9 +64,9 @@ struct ProviderUnitConversionTests {
 
     @Test("A value outside its domain names the measurement")
     func valueOutsideItsDomainNamesTheMeasurement() throws {
-        let group = WithingsMeasureGroup(id: "group", date: WithingsFHIRTests.date, measures: [.init(type: 54, value: 101, unit: 0)])
-        #expect(throws: ProviderConversionError.invalidQuantity(MeasurementCatalog.oxygenSaturation.id)) {
-            try ProviderFHIRConverter.convert(group, context: try WithingsFHIRTests.context())
+        let point = GoogleHealthDataPoint(id: "point", value: .bodyFat(percentage: 101, timestamp: try ProviderFixtures.timestamp(WithingsFHIRTests.date)))
+        #expect(throws: ProviderConversionError.invalidQuantity(MeasurementCatalog.bodyFatPercentage.id)) {
+            try ProviderFHIRConverter.convert(point, context: try WithingsFHIRTests.context())
         }
     }
 
@@ -169,7 +169,7 @@ extension ProviderUnitConversionTests {
         let original = try WithingsFHIRTests.context()
         return try .init(
             producer: original.producer,
-            scope: .account(BusinessIdentifier(system: "https://study.example.org/google-health-account", value: "account-one")),
+            scope: .account(BusinessIdentifier(system: "https://grovealliance.org/fhir/testing/identifiers/providers/google-health-account", value: "account-one")),
             instant: original.instant,
             sourceTimeZone: original.sourceTimeZone
         )

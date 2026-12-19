@@ -15,6 +15,11 @@ extension WithingsConversion {
         let token: String
         let value: Value?
         let contract: MeasurementContract
+
+        /// The field's name in the provider's payload, which the token states after its service.
+        var element: String {
+            token.split(separator: ":").last.map(String.init) ?? token
+        }
     }
 
     /// Each populated summary field has the independent source token assigned by the provider catalog.
@@ -32,14 +37,15 @@ extension WithingsConversion {
                 guard let value = field.value else {
                     return nil
                 }
-                let output = try ProviderObservation.scalar(
-                    value,
-                    contract: field.contract,
-                    adapter: Profile.withingsObservation,
-                    effective: effective,
-                    context: context
-                )
-                return try ProviderObservation.assemble(provider: .withings, token: field.token, nativeID: id, outputs: [output], context: context)
+                return try result(token: field.token, element: field.element, nativeID: id, context: context) {
+                    try ProviderObservation.scalar(
+                        value,
+                        contract: field.contract,
+                        adapter: Profile.withingsObservation,
+                        effective: effective,
+                        context: context
+                    )
+                }
             }
         case let .sleep(id, interval, values):
             return try sleep(id: id, interval: interval, values: values, context: context)
@@ -81,17 +87,18 @@ extension WithingsConversion {
             guard let seconds = field.value else {
                 return nil
             }
-            guard seconds >= 0, Double(seconds) <= interval.duration else {
-                throw ProviderConversionError.invalidQuantity(field.contract.id)
+            return try result(token: field.token, element: field.element, nativeID: id, context: context) {
+                guard seconds >= 0, Double(seconds) <= interval.duration else {
+                    throw ProviderConversionError.invalidQuantity(field.contract.id)
+                }
+                return try ProviderObservation.scalar(
+                    ProviderObservation.duration(seconds: Decimal(seconds), in: field.contract),
+                    contract: field.contract,
+                    adapter: Profile.withingsObservation,
+                    effective: effective,
+                    context: context
+                )
             }
-            let output = try ProviderObservation.scalar(
-                ProviderObservation.duration(seconds: Decimal(seconds), in: field.contract),
-                contract: field.contract,
-                adapter: Profile.withingsObservation,
-                effective: effective,
-                context: context
-            )
-            return try ProviderObservation.assemble(provider: .withings, token: field.token, nativeID: id, outputs: [output], context: context)
         }
         let averages: [SummaryField<Decimal>] = [
             .init(token: "getsummary:hr_average", value: values.averageHeartRate, contract: MeasurementCatalog.sleepHeartRate),
@@ -101,15 +108,16 @@ extension WithingsConversion {
             guard let value = field.value else {
                 return nil
             }
-            let output = try ProviderObservation.scalar(
-                value,
-                contract: field.contract,
-                adapter: Profile.withingsObservation,
-                effective: effective,
-                method: "session-mean",
-                context: context
-            )
-            return try ProviderObservation.assemble(provider: .withings, token: field.token, nativeID: id, outputs: [output], context: context)
+            return try result(token: field.token, element: field.element, nativeID: id, context: context) {
+                try ProviderObservation.scalar(
+                    value,
+                    contract: field.contract,
+                    adapter: Profile.withingsObservation,
+                    effective: effective,
+                    method: "session-mean",
+                    context: context
+                )
+            }
         }
         return results
     }

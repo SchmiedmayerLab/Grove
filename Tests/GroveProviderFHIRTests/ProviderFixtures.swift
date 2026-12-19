@@ -23,17 +23,22 @@ enum ProviderFixtures {
     }
 
     static func write(_ results: [ProviderConversionResult], provider: String) throws {
-        guard let path = ProcessInfo.processInfo.environment["GROVE_PROVIDER_FIXTURE_DIRECTORY"] else {
+        for result in results {
+            try write(result, named: Data(result.sourceToken.utf8).map { String(format: "%02x", $0) }.joined(), in: provider)
+        }
+    }
+
+    /// Writes the record that reproduces a semantic vector of the guide, under the name the producer manifest binds it by.
+    static func write(_ result: ProviderConversionResult, vector id: String) throws {
+        try write(result, named: id, in: "semantic-vectors")
+    }
+
+    private static func write(_ result: ProviderConversionResult, named name: String, in folder: String) throws {
+        guard let path = ProcessInfo.processInfo.environment["GROVE_PROVIDER_FIXTURE_DIRECTORY"], let record = result.record else {
             return
         }
-        let directory = URL(fileURLWithPath: path, isDirectory: true).appendingPathComponent(provider, isDirectory: true)
+        let directory = URL(fileURLWithPath: path, isDirectory: true).appendingPathComponent(folder, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        for result in results {
-            guard let record = result.record else {
-                continue
-            }
-            let name = Data(result.sourceToken.utf8).map { String(format: "%02x", $0) }.joined()
-            try record.json.write(to: directory.appendingPathComponent(name + ".json"), options: .atomic)
-        }
+        try record.json.write(to: directory.appendingPathComponent(name + ".json"), options: .atomic)
     }
 }

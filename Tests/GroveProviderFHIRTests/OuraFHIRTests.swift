@@ -8,7 +8,7 @@
 
 import Foundation
 import GroveFHIRContract
-import GroveProviderFHIR
+@testable import GroveProviderFHIR
 import ModelsR4
 import Testing
 
@@ -67,6 +67,30 @@ struct OuraFHIRTests {
         let activityOutputs = try Self.observations(results[0])
         #expect(activityOutputs.contains { $0.meta?.profile?.contains(Profile.groveMobileDistance) == true })
         try ProviderFixtures.write(results, provider: "oura")
+    }
+
+    @Test("A document without a value is reported as an omission, never dropped silently")
+    func emptyDocumentsAreOmitted() throws {
+        let context = try Self.context()
+        let date = WithingsFHIRTests.date
+        let day = try ProviderCivilDay(year: 2026, month: 11, day: 1, timeZone: context.sourceTimeZone)
+        let documents: [(OuraRecord, String)] = [
+            (.dailyActivity(OuraActivityRecord(id: "activity", day: day)), "steps/active_calories/equivalent_walking_distance"),
+            (
+                .sleep(try OuraSleepRecord(id: "sleep", bedtime: ProviderFixtures.interval(date.addingTimeInterval(-28_800), date))),
+                "sleep durations/lowest_heart_rate/average_breath"
+            ),
+            (.dailyOxygenSaturation(id: "oxygen", day: day, average: nil), "spo2_percentage.average"),
+            (.workout(id: "workout", interval: try ProviderFixtures.interval(date.addingTimeInterval(-3_600), date)), "workout.activity"),
+            (.vo2Max(id: "vo2", timestamp: try ProviderFixtures.timestamp(date), value: nil), "vo2_max"),
+            (.cardiovascularAge(id: "age", day: day, years: nil), "vascular_age"),
+            (.readiness(id: "readiness", day: day, score: nil), "score")
+        ]
+        for (document, element) in documents {
+            let result = try ProviderFHIRConverter.convert(document, context: context)
+            #expect(result.record == nil, "\(element)")
+            #expect(result.omissions == [.init(sourceToken: result.sourceToken, element: element, reason: .missingRequiredEvidence)])
+        }
     }
 
     @Test("A civil day follows both DST transitions and rejects nonexistent calendar dates", arguments: [(3, 8, 23), (11, 1, 25)])

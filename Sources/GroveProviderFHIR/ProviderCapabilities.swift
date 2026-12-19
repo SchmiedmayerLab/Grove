@@ -150,7 +150,8 @@ public enum ProviderCapabilities {
                 return .structured
             }
             switch WithingsConversion.omissionReason(type) {
-            case .missingRequiredEvidence: return .requiresSourceEvidence
+            // A type is never omitted for its value.
+            case .missingRequiredEvidence, .invalidValue: return .requiresSourceEvidence
             case .notAdmitted: return .notAdmitted
             case .notYetImplemented: return .notYetImplemented
             }

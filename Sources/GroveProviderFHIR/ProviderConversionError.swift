@@ -23,6 +23,9 @@ public enum ProviderConversionError: Error, Equatable, Sendable {
     /// A measure group states this measure type twice.
     case conflictingMeasurement(Int)
     /// A value is outside the domain of the measurement or measurement component with this identifier.
+    ///
+    /// Withings measurements are records of their own, so there an invalid value is an omission with the reason
+    /// ``ProviderConversionResult/Omission/Reason/invalidValue`` instead, and the measurements next to it still convert.
     case invalidQuantity(String)
     /// The source doesn't match the temporal shape or method of the measurement with this identifier.
     case invalidContract(String)

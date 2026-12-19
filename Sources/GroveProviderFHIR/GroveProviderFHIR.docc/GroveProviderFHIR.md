@@ -22,7 +22,7 @@ Convert typed provider records into immutable FHIR exchange records.
 
 ``ProviderConversionContext`` supplies a stable identity scope, participant, application, source time zone and persisted conversion instant. Withings and Google Health records use an account scope; Oura documents use their global document scope. Keep the scope and native record identifier stable across reconnects and retries. Where the API exposes no stable native identifier, as for a Withings summary or a Google Health data point without one, supply a previously persisted import key instead. A new retrieval time must not replace a measurement's source time or an existing conversion instant.
 
-Stage each returned exchange record's exact bytes before advancing the acquisition checkpoint. A result without a record includes an explicit omission. Missing evidence and unimplemented conversions require resolution; they are not permission to discard a source record or advance past it.
+Stage each returned exchange record's exact bytes before advancing the acquisition checkpoint. A result without a record includes an explicit omission. Missing evidence and unimplemented conversions require resolution; they are not permission to discard a source record or advance past it. Each Withings measurement is a record of its own, so one whose value is outside its domain is an omission with the reason ``ProviderConversionResult/Omission/Reason/invalidValue``, and the measurements next to it still convert; an Oura document or Google Health data point with such a value throws.
 
 ## Structured values
 

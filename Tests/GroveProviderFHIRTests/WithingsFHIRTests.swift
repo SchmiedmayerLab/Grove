@@ -24,20 +24,20 @@ struct WithingsFHIRTests {
 
     static func context(account: String = "account-one", timeZone: TimeZone? = nil) throws -> ProviderConversionContext {
         let scope = try OpaqueIdentityScope(
-            root: "https://study.example.org/identity",
+            root: "https://grovealliance.org/fhir/testing/identifiers/providers",
             keyID: "provider-test",
             epoch: KeyEpoch(1),
             key: SymmetricKey(data: Data(repeating: 0x43, count: 32))
         )
         let producer = try ExchangeProducer(
             identityScope: scope,
-            subject: .logical(BusinessIdentifier(system: "https://study.example.org/participant", value: "one")),
+            subject: .logical(BusinessIdentifier(system: "https://grovealliance.org/fhir/testing/identifiers/providers/participant", value: "one")),
             application: ApplicationDevice(name: "Provider worker", bundleIdentifier: "org.example.provider-worker", version: "1"),
             host: HostDevice(operatingSystemVersion: "1", productType: "server", name: "Worker", manufacturer: "Example")
         )
         return try ProviderConversionContext(
             producer: producer,
-            scope: .account(BusinessIdentifier(system: "https://study.example.org/provider-account", value: account)),
+            scope: .account(BusinessIdentifier(system: "https://grovealliance.org/fhir/testing/identifiers/providers/account", value: account)),
             instant: date.addingTimeInterval(60),
             sourceTimeZone: #require(timeZone ?? TimeZone(secondsFromGMT: 0))
         )
@@ -145,6 +145,40 @@ struct WithingsFHIRTests {
         )
         #expect(refused.allSatisfy { $0.record == nil })
         #expect(refused.map(\.omissions.first?.reason) == [.missingRequiredEvidence, .notAdmitted])
+    }
+
+    @Test("An invalid value is an omission and never costs the valid measurements next to it")
+    func invalidValuesAreOmitted() throws {
+        let context = try Self.context()
+        let group = WithingsMeasureGroup(
+            id: "group",
+            date: Self.date,
+            measures: [
+                .init(type: 1, value: 72, unit: 0),
+                .init(type: 54, value: 101, unit: 0),
+                .init(type: 77, value: 1, unit: 1_000),
+                .init(type: 9, value: 80, unit: 1_000),
+                .init(type: 10, value: 120, unit: 0)
+            ]
+        )
+        let measured = try ProviderFHIRConverter.convert(group, context: context)
+        #expect(measured.filter { $0.record != nil }.map(\.sourceToken) == ["getmeas:1"])
+        #expect(measured.filter { $0.record == nil }.flatMap(\.omissions) == [
+            .init(sourceToken: "getmeas:9+10", element: "measure-group", reason: .invalidValue),
+            .init(sourceToken: "getmeas:54", element: "measure.value", reason: .invalidValue),
+            .init(sourceToken: "getmeas:77", element: "measure.value", reason: .invalidValue)
+        ])
+
+        var sleep = WithingsSummary.Sleep()
+        sleep.deepSleepDuration = 7_200
+        sleep.remSleepDuration = 600
+        sleep.averageHeartRate = 60
+        let hour = DateInterval(start: Self.date.addingTimeInterval(-3_600), end: Self.date)
+        let summarized = try ProviderFHIRConverter.convert(WithingsSummary.sleep(id: "sleep", interval: hour, values: sleep), context: context)
+        #expect(summarized.filter { $0.record != nil }.map(\.sourceToken) == ["getsummary:remsleepduration", "getsummary:hr_average"])
+        #expect(summarized.filter { $0.record == nil }.flatMap(\.omissions) == [
+            .init(sourceToken: "getsummary:deepsleepduration", element: "deepsleepduration", reason: .invalidValue)
+        ])
     }
 
     @Test("Every advertised structured Withings source has a positive conversion fixture")

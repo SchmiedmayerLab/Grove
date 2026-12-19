@@ -23,6 +23,7 @@ enum OuraConversion {
             return try dailyScalar(
                 id: id,
                 token: "daily_spo2",
+                element: "spo2_percentage.average",
                 day: day,
                 value: average,
                 contract: MeasurementCatalog.oxygenSaturationDailyAverage,
@@ -32,6 +33,7 @@ enum OuraConversion {
             return try dailyScalar(
                 id: id,
                 token: "daily_cardiovascular_age",
+                element: "vascular_age",
                 day: day,
                 value: years.map { Decimal($0) },
                 contract: OuraMeasurementCatalog.ouraCardiovascularAge,
@@ -41,6 +43,7 @@ enum OuraConversion {
             return try dailyScalar(
                 id: id,
                 token: "daily_readiness",
+                element: "score",
                 day: day,
                 value: score.map { Decimal($0) },
                 contract: OuraMeasurementCatalog.ouraReadinessScore,
@@ -57,7 +60,7 @@ enum OuraConversion {
         id: String, value: Decimal?, effective: ProviderObservation.Effective, context: ProviderConversionContext
     ) throws -> ProviderConversionResult {
         let output = try scalar(value, contract: MeasurementCatalog.vo2Max, effective: effective, context: context)
-        return try assemble(id: id, token: "vO2_max", outputs: output.map { [$0] } ?? [], context: context)
+        return try assemble(id: id, token: "vO2_max", element: "vo2_max", outputs: output.map { [$0] } ?? [], context: context)
     }
 
     private static func workout(
@@ -67,8 +70,8 @@ enum OuraConversion {
         return try assemble(
             id: id,
             token: "workout",
+            element: "workout.activity",
             outputs: output.map { [$0] } ?? [],
-            omissions: output == nil ? [.init(sourceToken: "workout", element: "workout.activity", reason: .missingRequiredEvidence)] : [],
             context: context
         )
     }
@@ -83,7 +86,13 @@ enum OuraConversion {
             scalar(activity.activeCalories, contract: MeasurementCatalog.activeEnergy, effective: effective, context: context),
             scalar(activity.equivalentWalkingDistance, contract: MeasurementCatalog.distance, effective: effective, context: context)
         ].compactMap { $0 }
-        return try assemble(id: activity.id, token: "daily_activity", outputs: outputs, context: context)
+        return try assemble(
+            id: activity.id,
+            token: "daily_activity",
+            element: "steps/active_calories/equivalent_walking_distance",
+            outputs: outputs,
+            context: context
+        )
     }
 
     // Keep the source coordinate, value and semantic contract explicit at this boundary.
@@ -91,6 +100,7 @@ enum OuraConversion {
     private static func dailyScalar(
         id: String,
         token: String,
+        element: String,
         day: ProviderCivilDay,
         value: Decimal?,
         contract: MeasurementContract,
@@ -98,7 +108,7 @@ enum OuraConversion {
     ) throws -> ProviderConversionResult {
         let context = context.forDay(day)
         let output = try scalar(value, contract: contract, effective: .interval(day.interval.start, day.interval.end), context: context)
-        return try assemble(id: id, token: token, outputs: output.map { [$0] } ?? [], context: context)
+        return try assemble(id: id, token: token, element: element, outputs: output.map { [$0] } ?? [], context: context)
     }
 
     private static func scalar(
@@ -120,14 +130,24 @@ enum OuraConversion {
         }
     }
 
+    /// A document without a value the guide admits has no record, and reports `element`, where the value belongs, as missing.
     private static func assemble(
         id: String,
         token: String,
+        element: String,
         outputs: [ExchangeOutputDraft],
         omissions: [ProviderConversionResult.Omission] = [],
         context: ProviderConversionContext
     ) throws -> ProviderConversionResult {
-        try ProviderObservation.assemble(provider: .oura, token: token, nativeID: id, outputs: outputs, omissions: omissions, context: context)
+        let missing = ProviderConversionResult.Omission(sourceToken: token, element: element, reason: .missingRequiredEvidence)
+        return try ProviderObservation.assemble(
+            provider: .oura,
+            token: token,
+            nativeID: id,
+            outputs: outputs,
+            omissions: omissions + (outputs.isEmpty ? [missing] : []),
+            context: context
+        )
     }
 }
 
@@ -139,27 +159,17 @@ extension OuraConversion {
             omissions.append(.init(sourceToken: "sleep", element: "average_hrv", reason: .notAdmitted))
         }
         guard let bedtime = record.bedtime else {
-            omissions.append(.init(sourceToken: "sleep", element: "bedtime_start/bedtime_end", reason: .missingRequiredEvidence))
-            return try assemble(id: record.id, token: "sleep", outputs: [], omissions: omissions, context: context)
+            return try assemble(
+                id: record.id,
+                token: "sleep",
+                element: "bedtime_start/bedtime_end",
+                outputs: [],
+                omissions: omissions,
+                context: context
+            )
         }
         let effective = ProviderObservation.Effective.providerInterval(bedtime)
-        let durations: [(Int?, MeasurementContract)] = [
-            (record.totalSleepDuration, MeasurementCatalog.sleepDuration),
-            (record.deepSleepDuration, MeasurementCatalog.deepSleepDuration),
-            (record.remSleepDuration, MeasurementCatalog.remSleepDuration),
-            (record.lightSleepDuration, MeasurementCatalog.lightSleepDuration),
-            (record.awakeTime, MeasurementCatalog.sleepAwakeDuration)
-        ]
-        var outputs = try durations.compactMap { seconds, contract -> ExchangeOutputDraft? in
-            guard let seconds else {
-                return nil
-            }
-            guard seconds >= 0, Decimal(seconds) <= bedtime.duration else {
-                throw ProviderConversionError.invalidQuantity(contract.id)
-            }
-            let value = try ProviderObservation.duration(seconds: Decimal(seconds), in: contract)
-            return try scalar(value, contract: contract, effective: effective, context: context)
-        }
+        var outputs = try sleepDurations(record, in: bedtime, context: context)
         outputs += try [
             scalar(
                 record.lowestHeartRate,
@@ -176,6 +186,37 @@ extension OuraConversion {
                 context: context
             )
         ].compactMap { $0 }
-        return try assemble(id: record.id, token: "sleep", outputs: outputs, omissions: omissions, context: context)
+        return try assemble(
+            id: record.id,
+            token: "sleep",
+            element: "sleep durations/lowest_heart_rate/average_breath",
+            outputs: outputs,
+            omissions: omissions,
+            context: context
+        )
+    }
+
+    private static func sleepDurations(
+        _ record: OuraSleepRecord,
+        in bedtime: ProviderInterval,
+        context: ProviderConversionContext
+    ) throws -> [ExchangeOutputDraft] {
+        let durations: [(Int?, MeasurementContract)] = [
+            (record.totalSleepDuration, MeasurementCatalog.sleepDuration),
+            (record.deepSleepDuration, MeasurementCatalog.deepSleepDuration),
+            (record.remSleepDuration, MeasurementCatalog.remSleepDuration),
+            (record.lightSleepDuration, MeasurementCatalog.lightSleepDuration),
+            (record.awakeTime, MeasurementCatalog.sleepAwakeDuration)
+        ]
+        return try durations.compactMap { seconds, contract -> ExchangeOutputDraft? in
+            guard let seconds else {
+                return nil
+            }
+            guard seconds >= 0, Decimal(seconds) <= bedtime.duration else {
+                throw ProviderConversionError.invalidQuantity(contract.id)
+            }
+            let value = try ProviderObservation.duration(seconds: Decimal(seconds), in: contract)
+            return try scalar(value, contract: contract, effective: .providerInterval(bedtime), context: context)
+        }
     }
 }
