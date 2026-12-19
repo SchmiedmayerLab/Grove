@@ -133,6 +133,7 @@ enum InheritedInvariantEvaluator {
         let target: Int
         let sliceURL: String?
         let identifierSliceBindingField: Int?
+        let identifierExtensionSlice: Bool
         let choiceType: String?
         let componentPattern: ComponentPattern?
         let checks: [Rule]
@@ -142,6 +143,7 @@ enum InheritedInvariantEvaluator {
             target: Int,
             sliceURL: String? = nil,
             identifierSliceBindingField: Int? = nil,
+            identifierExtensionSlice: Bool = false,
             choiceType: String? = nil,
             componentPattern: ComponentPattern? = nil,
             checks: [Rule]
@@ -150,6 +152,7 @@ enum InheritedInvariantEvaluator {
             self.target = target
             self.sliceURL = sliceURL
             self.identifierSliceBindingField = identifierSliceBindingField
+            self.identifierExtensionSlice = identifierExtensionSlice
             self.choiceType = choiceType
             self.componentPattern = componentPattern
             self.checks = checks
@@ -250,7 +253,7 @@ enum InheritedInvariantEvaluator {
                 }
                 let selected: [Occurrence]
                 if position == 0 {
-                    guard case .known(let matching) = selectFirstMember(occurrences, field: field) else {
+                    guard case .known(let matching) = selectFirstMember(occurrences, field: field, remaining: &remaining) else {
                         return .unresolved
                     }
                     selected = matching

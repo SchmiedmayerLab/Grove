@@ -248,6 +248,37 @@ class ProfileGenerationTests(unittest.TestCase):
         inherited_inventory = {key: value for key, value in report.items() if key != "requiredBindingCoverage"}
         prior_inherited = deepcopy(inherited_inventory["inheritedInvariantCoverage"])
         fields = prior_inherited["fields"]
+        collection_fields = {i for i, field in enumerate(fields) if "identifierCollection" in field}
+        self.assertEqual(collection_fields, set(range(len(fields) - len(collection_fields), len(fields))))
+        collection_count = 0
+        root_count = 0
+        aggregate_count = 0
+        for profile in prior_inherited["profiles"]:
+            removed = [index for index in profile["fieldIndexes"] if index in collection_fields]
+            ids = [check["ruleID"] for index in removed for check in fields[index]["checks"]]
+            self.assertFalse(set(ids) & set(profile["unmappedRuleIDs"]))
+            profile["fieldIndexes"] = [index for index in profile["fieldIndexes"] if index not in collection_fields]
+            profile["unmappedRuleIDs"] = sorted(profile["unmappedRuleIDs"] + ids)
+            collection_count += len(ids)
+            for index in removed:
+                field = fields[index]
+                if not field["identifierCollection"].get("extensionSlice"):
+                    aggregate_count += len(field["checks"])
+                    if not field["parents"]:
+                        root_count += len(field["checks"])
+        self.assertEqual(collection_count, prior_inherited.pop("identifierCollectionApplications"))
+        self.assertEqual((collection_count, aggregate_count, root_count), (3177, 1345, 265))
+        prior_inherited["fields"] = fields[:-len(collection_fields)]
+        prior_inherited["members"] = prior_inherited["members"][:503]
+        prior_inherited["shapes"] = prior_inherited["shapes"][:58]
+        prior_inherited["excludedRuleCounts"]["ambiguousTarget"] += root_count
+        prior_inherited["excludedRuleCounts"]["ambiguousOrProhibitedAncestor"] += aggregate_count - root_count
+        prior_inherited["excludedRuleCounts"]["sliceRootOrDepth"] += collection_count - aggregate_count
+        prior_inherited["scope"] = "Exact inherited ele-1 and ext-1 at proved unsliced paths, selected URL-discriminated Extension and type-pattern Identifier paths, closed effective choice slices, and code-pattern component paths; other slices and references remain unresolved."
+        inherited_inventory["inheritedInvariantCoverage"] = prior_inherited
+        self.assertEqual(generator.digest((generator.canonical_json(inherited_inventory) + "\n").encode()),
+                         "c104b50199f27a8ff27cf046903530e5cb728baf835c7953ac0a9c84122cbed0")
+        fields = prior_inherited["fields"]
         component_fields = {i for i, field in enumerate(fields) if "componentOccurrence" in field}
         self.assertEqual(component_fields, set(range(len(fields) - len(component_fields), len(fields))))
         component_count = 0
@@ -766,6 +797,36 @@ class PinnedScalarTests(unittest.TestCase):
         self.assertEqual([arm["name"] for arm in members[choice["target"]]["arms"]], ["valueQuantity"])
         self.assertIn("valueString", members[choice["target"]]["knownNames"])
 
+    def test_identifier_collections_reuse_signed_selector_and_explicit_extension_wire(self):
+        inherited = self.inherited
+        bindings = self.report["requiredBindingCoverage"]
+        by_profile = {tuple(profile["identity"]): profile for profile in bindings["profiles"]}
+        count = slices = 0
+        ids = set()
+        for profile in inherited["profiles"]:
+            for index in profile["fieldIndexes"]:
+                field = inherited["fields"][index]
+                collection = field.get("identifierCollection")
+                if collection is None:
+                    continue
+                count += len(field["checks"])
+                ids.update(check["ruleID"] for check in field["checks"])
+                if collection.get("extensionSlice"):
+                    slices += len(field["checks"])
+                    binding_index = field["identifierSliceBindingField"]
+                    self.assertIn(binding_index, by_profile[tuple(profile["identity"])]["fieldIndexes"])
+                    binding = bindings["fields"][binding_index]
+                    slice_id = self.report["rules"][binding["ruleID"]]["element"].removesuffix(".use")
+                    self.assertEqual(collection["element"], slice_id + ".extension")
+                    member = inherited["members"][field["target"]]
+                    self.assertEqual(member["logical"], "extension")
+                    self.assertTrue(member["repeating"])
+                    self.assertEqual([arm["typeCode"] for arm in member["arms"]], ["Extension"])
+                    self.assertEqual({check["predicate"] for check in field["checks"]}, {"element", "extension"})
+                else:
+                    self.assertNotIn("identifierSliceBindingField", field)
+        self.assertEqual((count, slices, len(ids)), (3177, 1832, 75))
+
     def test_component_occurrences_require_distinct_literal_code_patterns(self):
         from generate_grove_fhir_inherited_invariants import component_slice_selectors
         row = next(row for row in self.report["snapshots"] if row["identity"][1].endswith("/healthkit-audiogram-panel"))
@@ -879,7 +940,7 @@ class PinnedScalarTests(unittest.TestCase):
             for index in profile["fieldIndexes"]:
                 field = inherited["fields"][index]
                 selector_index = field.get("identifierSliceBindingField")
-                if selector_index is None:
+                if selector_index is None or "identifierCollection" in field:
                     continue
                 identity = tuple(profile["identity"])
                 self.assertIn(selector_index, binding_profiles[identity]["fieldIndexes"])

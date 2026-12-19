@@ -34,10 +34,18 @@ extension InheritedInvariantEvaluator {
         }
     }
 
-    static func selectFirstMember(_ occurrences: [Occurrence], field: Field) -> ReadResult {
+    static func selectFirstMember(_ occurrences: [Occurrence], field: Field, remaining: inout Int) -> ReadResult {
         if let bindingIndex = field.identifierSliceBindingField {
             guard let selector = GeneratedProfileValidation.requiredBindingFields[bindingIndex].identifierSlice else {
                 return .unresolved
+            }
+            if field.identifierExtensionSlice {
+                return selectIdentifierExtensionSlice(
+                    occurrences,
+                    selector: selector,
+                    extensionMember: GeneratedProfileValidation.inheritedInvariantMembers[field.target],
+                    remaining: &remaining
+                )
             }
             return selectIdentifierSlice(occurrences, selector: selector)
         }
@@ -83,6 +91,39 @@ extension InheritedInvariantEvaluator {
                 return .unresolved
             }
             switch selector.selection(occurrence.members) {
+            case .member:
+                selected.append(occurrence)
+            case .nonmember:
+                continue
+            case .unresolved:
+                return .unresolved
+            }
+        }
+        return .known(selected)
+    }
+
+    /// The signed selector still checks all original non-extension fields. Only an established
+    /// Extension collection can be ignored for the selection of that same collection.
+    static func selectIdentifierExtensionSlice(
+        _ occurrences: [Occurrence],
+        selector: RequiredBindingEvaluator.IdentifierSlice,
+        extensionMember: Member,
+        remaining: inout Int
+    ) -> ReadResult {
+        guard extensionMember.logical == "extension", !extensionMember.choice,
+              extensionMember.arms.count == 1, let arm = extensionMember.arms.first,
+              arm.typeCode == "Extension", arm.member.repeating else {
+            return .unresolved
+        }
+        var selected: [Occurrence] = []
+        for occurrence in occurrences {
+            guard occurrence.representation == .object,
+                  case .known = extensionMember.read(occurrence.members, remaining: &remaining, allowEmptyObject: true) else {
+                return .unresolved
+            }
+            var discriminatorMembers = occurrence.members
+            discriminatorMembers.removeValue(forKey: "extension")
+            switch selector.selection(discriminatorMembers) {
             case .member:
                 selected.append(occurrence)
             case .nonmember:
