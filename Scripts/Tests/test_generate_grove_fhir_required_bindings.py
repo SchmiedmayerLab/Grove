@@ -371,6 +371,36 @@ class RequiredBindingGenerationTests(unittest.TestCase):
         with self.assertRaises(bindings.Unproved):
             bindings.motion_context_occurrence(index, row, missing, missing[value_id])
 
+    def test_root_value_binds_only_proved_singleton_unsliced_choice(self):
+        path = "Observation.value[x]"
+        original = {"id": path, "path": path, "min": 0, "max": "1",
+                    "type": [{"code": "CodeableConcept"}, {"code": "Quantity"}, {"code": "string"}],
+                    "base": {"path": path, "min": 0, "max": "1"}}
+        core = definition(base.FHIR + "Observation", original, "4.0.1")
+        leaf = {**copy.deepcopy(original), "type": [{"code": "CodeableConcept"}],
+                "binding": {"strength": "required", "valueSet": VALUE_SET}}
+        profile = definition(PROFILE, leaf)
+        index = base.ResourceIndex({GUIDE: package(bindings.CORE), bindings.CORE: package()})
+        index.add(bindings.CORE, core)
+        index.add(GUIDE, profile)
+        snapshot = {"identity": [GUIDE, PROFILE, "1"], "kind": "resource", "type": "Observation"}
+        elements = base.rows(profile)
+        expected = ["_valueCodeableConcept", "_valueQuantity", "_valueString", "valueCodeableConcept", "valueQuantity", "valueString"]
+        self.assertEqual(bindings.root_value_choice_occurrence(index, snapshot, elements, leaf),
+                         ("valueCodeableConcept", "concept", False, expected))
+        for mutation in (
+            {"slicing": {"rules": "open"}}, {"sliceName": "concept"}, {"contentReference": "#other"},
+            {"modifierExtension": [{"url": "urn:other"}]}, {"type": original["type"]},
+            {"type": [{"code": "Quantity"}]}, {"type": [{"code": "CodeableConcept", "profile": [PROFILE]}]},
+            {"base": {"path": path, "max": "*"}}, {"max": "0"}, {"base": {"path": "Other.value[x]", "max": "1"}},
+        ):
+            with self.subTest(mutation=mutation):
+                changed = {**leaf, **mutation}
+                with self.assertRaises(bindings.Unproved):
+                    bindings.root_value_choice_occurrence(index, snapshot, {path: changed}, changed)
+        with self.assertRaises(bindings.Unproved):
+            bindings.root_value_choice_occurrence(index, snapshot, {path: leaf, path + ":other": {"id": path + ":other"}}, leaf)
+
     def test_non_r4_profile_remains_unmapped(self):
         core, profile, value_set, system = resources()
         profile["fhirVersion"] = "5.0.0"

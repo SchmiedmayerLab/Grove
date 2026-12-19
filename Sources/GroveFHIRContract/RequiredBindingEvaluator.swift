@@ -134,6 +134,7 @@ package enum RequiredBindingEvaluator {
         let identifierSlice: IdentifierSlice?
         let componentDataAbsentReason: Bool
         let componentSlice: ComponentSlice?
+        let rootValueChoice: InheritedInvariantEvaluator.Member?
         let canonicalRule: String
 
         fileprivate var diagnosticPath: String {
@@ -155,6 +156,7 @@ package enum RequiredBindingEvaluator {
             identifierSlice: IdentifierSlice? = nil,
             componentDataAbsentReason: Bool = false,
             componentSlice: ComponentSlice? = nil,
+            rootValueChoice: InheritedInvariantEvaluator.Member? = nil,
             canonicalRule: String
         ) {
             self.name = name
@@ -166,6 +168,7 @@ package enum RequiredBindingEvaluator {
             self.identifierSlice = identifierSlice
             self.componentDataAbsentReason = componentDataAbsentReason
             self.componentSlice = componentSlice
+            self.rootValueChoice = rootValueChoice
             self.canonicalRule = canonicalRule
         }
 
@@ -202,6 +205,9 @@ package enum RequiredBindingEvaluator {
             }
             if componentDataAbsentReason || componentSlice != nil {
                 return componentEvidence(in: root, table: table, remaining: &remaining)
+            }
+            if let rootValueChoice {
+                return choiceEvidence(in: root, choice: rootValueChoice, table: table, remaining: &remaining)
             }
             guard let values = occurrences(in: root, remaining: &remaining) else {
                 return ([], true)
@@ -395,6 +401,28 @@ extension RequiredBindingEvaluator {
 }
 
 extension RequiredBindingEvaluator.Field {
+    private static func selectedConcept(
+        in root: RequiredBindingEvaluator.Object, choice: InheritedInvariantEvaluator.Member, remaining: inout Int
+    ) -> LosslessJSONValue? {
+        guard case .known(let occurrences) = choice.read(root, remaining: &remaining),
+              occurrences.count == 1, let occurrence = occurrences.first, occurrence.representation == .object else {
+            return nil
+        }
+        return .object(occurrence.members)
+    }
+
+    fileprivate func choiceEvidence(
+        in root: RequiredBindingEvaluator.Object,
+        choice: InheritedInvariantEvaluator.Member,
+        table: RequiredBindingEvaluator.Table,
+        remaining: inout Int
+    ) -> (values: [RequiredBindingEvaluator.Occurrence], unresolved: Bool) {
+        guard let concept = Self.selectedConcept(in: root, choice: choice, remaining: &remaining) else {
+            return ([], true)
+        }
+        return ([RequiredBindingEvaluator.evaluate(concept, index: 0, kind: kind, table: table, remaining: &remaining)], false)
+    }
+
     fileprivate func componentEvidence(
         in root: RequiredBindingEvaluator.Object, table: RequiredBindingEvaluator.Table, remaining: inout Int
     ) -> (values: [RequiredBindingEvaluator.Occurrence], unresolved: Bool) {
@@ -420,12 +448,11 @@ extension RequiredBindingEvaluator.Field {
                 case .member:
                     break
                 }
-                guard case .known(let occurrences) = componentSlice.valueChoice.read(component, remaining: &remaining),
-                      occurrences.count == 1, let occurrence = occurrences.first, occurrence.representation == .object else {
+                guard let chosen = Self.selectedConcept(in: component, choice: componentSlice.valueChoice, remaining: &remaining) else {
                     unresolved = true
                     continue
                 }
-                concept = .object(occurrence.members)
+                concept = chosen
             } else {
                 guard let occurrences = occurrences(in: component, remaining: &remaining), let value = occurrences.first else {
                     unresolved = true

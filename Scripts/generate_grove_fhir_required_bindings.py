@@ -272,6 +272,16 @@ def component_slice_selectors(index, snapshot, elements):
     return selectors
 
 
+def concept_choice_names(original, logical):
+    """Known literal R4 choice fields, including primitive companions."""
+    types = [item["code"] for item in original.get("type", [])]
+    require("CodeableConcept" in types and len(types) == len(set(types))
+            and all(code.isascii() and code.isalnum() for code in types), "unsupportedComponentChoice")
+    names = [logical + code[:1].upper() + code[1:] for code in types]
+    require(len(names) == len(set(names)), "unsupportedComponentChoice")
+    return sorted(names + ["_" + name for name in names])
+
+
 def motion_context_occurrence(index, snapshot, elements, element):
     root = "Observation.component:heartRateMotionContext"
     path = "Observation.component.value[x]"
@@ -289,20 +299,35 @@ def motion_context_occurrence(index, snapshot, elements, element):
             and not original[1].get("slicing") and not original[1].get("contentReference")
             and element.get("base", {}).get("path") == path and element["base"].get("max") == "1"
             and base.structural_bounds(element, False) is not None, "unresolvedCoreWireShape")
-    # The existing inherited typed choice reader refuses competing or unknown arms.
-    types = [item["code"] for item in original[1].get("type", [])]
-    require("CodeableConcept" in types and len(types) == len(set(types))
-            and all(code.isascii() and code.isalnum() for code in types), "unsupportedComponentChoice")
-    names = ["value" + code[:1].upper() + code[1:] for code in types]
-    require(len(names) == len(set(names)), "unsupportedComponentChoice")
+    names = concept_choice_names(original[1], "value")
     system, code = selectors[root]
     require((system, code) ==
             ("https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-metadata-key", "HKMetadataKeyHeartRateMotionContext"),
             "unsupportedComponentSlicePattern")
     return "valueCodeableConcept", "concept", False, {
         "name": "heartRateMotionContext", "system": system, "code": code,
-        "knownChoiceNames": sorted(names + ["_" + name for name in names]),
+        "knownChoiceNames": names,
     }
+
+
+def root_value_choice_occurrence(index, snapshot, elements, element):
+    """Only the direct unsliced singleton CodeableConcept Observation value choice."""
+    resource = index.resources[(*snapshot["identity"], "StructureDefinition")]
+    require(snapshot["kind"] == "resource" and not resource.get("abstract"), "notConcreteResource")
+    require(snapshot["type"] == "Observation" and resource.get("fhirVersion") == "4.0.1"
+            and all(item.isascii() for item in snapshot["identity"]), "unsupportedProfileIdentity")
+    path = "Observation.value[x]"
+    require(element.get("id") == element.get("path") == path
+            and element.get("type") == [{"code": "CodeableConcept"}]
+            and not any(element.get(key) for key in ("slicing", "sliceName", "sliceIsConstraining", "contentReference", "modifierExtension"))
+            and not any(key.startswith(path + ":") for key in elements), "nonDirectOrChoice")
+    original = base.core_structural_chain(index, snapshot["identity"][0], "Observation", ("value[x]",))
+    require(original is not None and original[0].get("max") == "1"
+            and not original[0].get("slicing") and not original[0].get("contentReference")
+            and element.get("base", {}).get("path") == path and element["base"].get("max") == "1"
+            and element.get("max") != "0" and base.structural_bounds(element, False) is not None,
+            "unresolvedCoreWireShape")
+    return "valueCodeableConcept", "concept", False, concept_choice_names(original[0], "value")
 
 
 def compose(value_set):
@@ -425,6 +450,9 @@ def binding_coverage(index, report, archives, assets):
                 elif rule["element"] == "Observation.component:heartRateMotionContext.value[x]":
                     name, kind, repeating, selector = motion_context_occurrence(index, snapshot, elements, element)
                     occurrence["componentSlice"] = selector
+                elif rule["element"] == "Observation.value[x]":
+                    name, kind, repeating, choice = root_value_choice_occurrence(index, snapshot, elements, element)
+                    occurrence["rootValueChoice"] = choice
                 else:
                     name, kind, repeating = direct_occurrence(index, snapshot, elements, element)
                 binding = rule["value"]
@@ -462,7 +490,8 @@ def binding_coverage(index, report, archives, assets):
             values.append(value)
         return identifiers[token]
     # Preserve direct mapping/table indices and append the new occurrence family.
-    memberships.sort(key=lambda row: ("componentSlice" in row[5], "componentDataAbsentReason" in row[5], bool(row[5])))
+    memberships.sort(key=lambda row: ("rootValueChoice" in row[5], "componentSlice" in row[5],
+                                      "componentDataAbsentReason" in row[5], bool(row[5])))
     for profile, rule_id, name, kind, repeating, occurrence, value_set, include, systems, implicit in memberships:
         try:
             token = (value_set, tuple(systems), implicit)
@@ -487,7 +516,7 @@ def binding_coverage(index, report, archives, assets):
                        "requiredApplications": mapped + unmapped + prohibited,
                        "mappedProfiles": sum(bool(profile["fieldIndexes"]) for profile in profiles),
                        "tableCount": len(tables), "fieldCount": len(fields), "unmappedReasons": dict(sorted(reasons.items()))},
-            "scope": "Required direct unsliced R4 code, Coding and CodeableConcept and literal Identifier.use slices and unsliced Observation.component.dataAbsentReason and selected motion-context value; closed single-system exact whole or explicit concept sets; applicable visible complete versions must agree.",
+            "scope": "Required direct unsliced R4 code, Coding and CodeableConcept and literal Identifier.use slices and unsliced Observation.component.dataAbsentReason and selected motion-context value and unsliced singleton Observation value choices; closed single-system exact whole or explicit concept sets; applicable visible complete versions must agree.",
             "fingerprint": "SHA-256 of canonical JSON of profile identity and original inventory rule.",
             "nativeAdmissionQualified": False}
 
@@ -505,7 +534,18 @@ def binding_swift(coverage, inventory_rules):
                       f'              allowsImplicitVersion: {str(table["allowsImplicitVersion"]).lower()}, codes: ['])
         lines.extend(f'            {quote(code)},' for code in table["codes"])
         lines.append("        ]),")
-    lines += ["    ]", "", "    static let requiredBindingFields: [RequiredBindingEvaluator.Field] = ["]
+    lines += ["    ]", ""]
+    root_choices = {tuple(field["rootValueChoice"]) for field in coverage["fields"] if "rootValueChoice" in field}
+    if root_choices:
+        require(len(root_choices) == 1, "inconsistentRootValueChoice")
+        [names] = root_choices
+        lines.extend(['    static let requiredBindingRootValueChoice = InheritedInvariantEvaluator.Member(',
+                      '        logical: "value", choice: true,',
+                      f'        knownNames: {array(names)}, arms: [',
+                      '            .init(name: "valueCodeableConcept", repeating: false, wireKind: .object, '
+                      'representation: .object, typeCode: "CodeableConcept", shape: nil)',
+                      '        ])', ""])
+    lines.append("    static let requiredBindingFields: [RequiredBindingEvaluator.Field] = [")
     for field in coverage["fields"]:
         lines.extend([f'        .init(name: {quote(field["name"])}, kind: .{field["kind"]}, repeating: {str(field["repeating"]).lower()},',
                       f'              table: {field["table"]}, ruleID: {field["ruleID"]},'])
@@ -522,6 +562,8 @@ def binding_swift(coverage, inventory_rules):
                           '                          .init(name: "valueCodeableConcept", repeating: false, wireKind: .object, '
                           'representation: .object, typeCode: "CodeableConcept", shape: nil)',
                           '                      ])),'])
+        if field.get("rootValueChoice"):
+            lines.append("              rootValueChoice: requiredBindingRootValueChoice,")
         lines.append(f'              canonicalRule: {quote(base.canonical_json(inventory_rules[field["ruleID"]]))}),')
     profile_shapes, shape_ids, applications = [], {}, []
     for profile in coverage["profiles"]:

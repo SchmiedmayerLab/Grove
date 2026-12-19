@@ -322,6 +322,59 @@ struct RequiredBindingEvaluatorTests {
     }
 
     @Test
+    func directValueChoiceUsesOnlyExactSingletonConcept() throws {
+        let profile = [
+            "org.grovealliance.fhir.healthkit#0.10.0",
+            "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bladder-incontinence",
+            "0.10.0"
+        ]
+        let system = "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity"
+        let accepted = try evidence("""
+            {"resourceType":"Observation","valueCodeableConcept":{"coding":[
+              {"system":"urn:foreign","code":"mild"},
+              {"system":"\(system)","code":"mild","version":"0.10.0"}
+            ]}}
+            """, profile: profile)
+        let field = try finding("valueCodeableConcept", in: accepted)
+        #expect(field.ruleID == 12901)
+        #expect(field.fingerprint == "37ef80a4a0e87e561f5c5d160e033c17f08262a9133331c0a55ba12a4b3c1f51")
+        #expect(field.occurrences.map(\.index) == [0])
+        #expect(field.occurrences.map(\.membership) == [.member])
+        #expect(field.occurrences.first?.matchingCodingIndices == [1])
+        let invalid = try evidence("""
+            {"resourceType":"Observation","valueCodeableConcept":{"coding":[{"system":"\(system)","code":"Mild"}]}}
+            """, profile: profile)
+        #expect(try finding("valueCodeableConcept", in: invalid).occurrences.map(\.membership) == [.nonmember])
+        #expect(invalid.outcome == .invalid)
+        let unknown = try evidence("""
+            {"resourceType":"Observation","valueCodeableConcept":{"coding":[{"system":"\(system)","code":"mild","version":"9"}]}}
+            """, profile: profile)
+        #expect(try finding("valueCodeableConcept", in: unknown).occurrences.map(\.membership) == [.unresolved])
+    }
+
+    @Test
+    func directValueChoiceDefersCompetingOrUnprovedArms() throws {
+        let profile = [
+            "org.grovealliance.fhir.healthkit#0.10.0",
+            "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bladder-incontinence",
+            "0.10.0"
+        ]
+        for input in [
+            #"{"resourceType":"Observation","valueQuantity":{"value":1}}"#,
+            #"{"resourceType":"Observation","valueCodeableConcept":{"text":"bad"},"valueString":"other"}"#,
+            #"{"resourceType":"Observation","valueCodeableConcept":{"text":"bad"},"valueUnknown":"other"}"#,
+            #"{"resourceType":"Observation","valueCodeableConcept":{"text":"bad"},"_valueCodeableConcept":{"extension":[{"url":"urn:x"}]}}"#,
+            #"{"resourceType":"Observation","valueCodeableConcept":[{"text":"bad"}]}"#,
+            #"{"resourceType":"Observation","valueCodeableConcept":{"modifierExtension":[{"url":"urn:x"}],"text":"bad"}}"#
+        ] {
+            let result = try evidence(input, profile: profile)
+            #expect(result.findings.allSatisfy { $0.field != "valueCodeableConcept" })
+            #expect(result.unresolvedRuleIDs.contains(12901))
+            #expect(result.outcome == .indeterminate)
+        }
+    }
+
+    @Test
     func unmatchedProfileAndUnboundedOccurrencesDefer() throws {
         let array = Array(repeating: LosslessJSONValue.string("Patient"), count: 4097)
         let written = LosslessJSONValue.object(["resourceType": .string("Questionnaire"), "subjectType": .array(array)])
