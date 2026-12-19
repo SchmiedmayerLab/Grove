@@ -9,7 +9,6 @@
 import CoreFoundation
 import Foundation
 import GroveQuestionnaire
-import ModelsR4
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
@@ -136,19 +135,25 @@ extension PairRules {
         }
     }
 
-    // Tri-state: nil means the answer families or quantity units are incomparable.
+    // Tri-state: nil means the answers cannot be ordered within their type or units.
     // swiftlint:disable:next discouraged_optional_boolean
-    static func lessThanOrEqual(_ left: Any, _ right: Any) -> Bool? {
+    static func lessThanOrEqual(_ left: Any, _ right: Any, valueKey: String) -> Bool? {
+        switch valueKey {
+        case "valueDateTime":
+            guard let left = left as? String, let right = right as? String else {
+                return nil
+            }
+            return PairTemporal.compareDateTimeBounds(left, right).map { $0 != .orderedDescending }
+        case "valueDate", "valueTime":
+            guard case .temporal(let left, _)? = PairCondition(key: valueKey, value: left),
+                  case .temporal(let right, _)? = PairCondition(key: valueKey, value: right) else {
+                return nil
+            }
+            return left.compareAsBound(to: right).map { $0 != .orderedDescending }
+        default:
+            break
+        }
         if let left = decimal(left), let right = decimal(right) {
-            return left <= right
-        }
-        if let left = instant(ofDateTime: left), let right = instant(ofDateTime: right) {
-            return left <= right
-        }
-        if let left = time(left), let right = time(right) {
-            return left <= right
-        }
-        if let left = left as? String, let right = right as? String {
             return left <= right
         }
         if let left = comparableQuantity(left), let right = comparableQuantity(right) {
@@ -158,28 +163,6 @@ extension PairRules {
             return left.value <= right.value
         }
         return nil
-    }
-
-    /// The instant a FHIR `dateTime` with a time names through its offset; `nil` for any other value.
-    ///
-    /// Two such values in different offsets order by instant, not by their text: `10:30:00+01:00` precedes `10:00:00Z`.
-    static func instant(ofDateTime value: Any) -> Date? {
-        guard let string = value as? String, string.contains("T"),
-              let dateTime = try? ModelsR4.DateTime(string),
-              dateTime.time != nil, dateTime.timeZone != nil else {
-            return nil
-        }
-        return try? dateTime.asNSDate()
-    }
-
-    /// The FHIR `time` a value spells; `nil` for any other value.
-    ///
-    /// Two times compare by value, however their seconds are spelled: `11:30:00` equals `11:30:00.0`.
-    static func time(_ value: Any) -> FHIRTime? {
-        guard let string = value as? String else {
-            return nil
-        }
-        return try? FHIRTime(string)
     }
 
     // Tri-state: nil means the JSON value is not a FHIR boolean.
