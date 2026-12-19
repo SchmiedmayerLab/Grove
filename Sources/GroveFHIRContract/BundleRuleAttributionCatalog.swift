@@ -22,7 +22,8 @@ enum BundleRuleAttributionCatalog {
         "f6dd37f9a191a2579798bbaff6404097947562d4": [
             "3e55f2fb62f265c0a70f7261a276737d9ed6181ac24562a2ddd82cffb2e759e8",
             "1f2d24826e78383d73e170c87bea82c613e8b6692942fc62394f4db2a02ff1b6",
-            "a1821e877d692845e5a900f0eff32a5db649f5e14cba0d4b4428b24e291c6981"
+            "a1821e877d692845e5a900f0eff32a5db649f5e14cba0d4b4428b24e291c6981",
+            "7c86418ee0898357d3c00e9afa77887a2e5ed4e6997076c8918c438919d4a3d4"
         ]
     ]
     static var inventorySHA256: String? {

@@ -781,6 +781,8 @@ def structural_swift(coverage, rules, quote, array, *, nested=False):
             members = [f'.init(name: {quote(p["field"])}, repeating: {str(p["repeating"]).lower()}, wireKind: .{p["wireKind"]})'
                        for p in field["parents"]]
             parents = "parents: [" + ", ".join(members) + "], "
+        if "identifierSliceBindingField" in field:
+            parents += f'identifierSliceBindingField: {field["identifierSliceBindingField"]}, '
         text = (f'        .init(name: {quote(field["field"])}, repeating: {str(field["repeating"]).lower()}, '
                 f'wireKind: .{field["wireKind"]}, {parents}checks: [')
         lines.append(text)
@@ -799,11 +801,12 @@ def structural_swift(coverage, rules, quote, array, *, nested=False):
         identity = profile["identity"]
         if nested:
             imposed_profiles = "[" + ", ".join(array(identity) for identity in profile["requiredImposedProfiles"]) + "]"
+            slices = f', identifierSliceBindings: {profile["identifierSliceBindings"]}' if "identifierSliceBindings" in profile else ""
             lines.append(f'        {array(identity)}: .init(fields: {profile["fieldIndexes"]}, '
                          f'effectiveRuleCount: {profile["effectiveRuleCount"]}, unmappedRuleCount: {len(profile["unmappedRuleIDs"])}, '
                          f'unresolvedReferenceCount: {len(profile["unresolvedReferenceIDs"])}, '
                          f'requiredImposedProfiles: {imposed_profiles}, '
-                         f'unresolvedProfileReferenceIDs: {profile["unresolvedProfileReferenceIDs"]}),')
+                         f'unresolvedProfileReferenceIDs: {profile["unresolvedProfileReferenceIDs"]}{slices}),')
         else:
             lines.append(f'        {array(identity)}: .init(resourceType: {quote(profile["resourceType"])}, '
                          f'canonicalIdentity: {quote(canonical_json(identity))}, fields: {profile["fieldIndexes"]}),')
@@ -1661,6 +1664,8 @@ def generate_from_packages(packages, archives, roots, closure, assets, catalogs,
     from generate_grove_fhir_required_bindings import binding_coverage, binding_swift
     required_bindings = binding_coverage(index, coverage, archives, assets)
     coverage["requiredBindingCoverage"] = required_bindings
+    from generate_grove_fhir_identifier_structural import append_identifier_slice_structural
+    append_identifier_slice_structural(index, coverage, nested_coverage)
     from generate_grove_fhir_inherited_invariants import generated_inherited_invariants
     inherited_coverage = generated_inherited_invariants(index, coverage, structural_coverage, nested_coverage)
     coverage["inheritedInvariantCoverage"] = inherited_coverage

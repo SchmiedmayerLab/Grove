@@ -274,6 +274,37 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertEqual(sum(package["inClosure"] for package in report["packages"].values()), 23)
         self.assertTrue(all(row["snapshotPresent"] for row in report["snapshots"]))
         self.assertFalse(report["nativeAdmissionQualified"])
+        # Restore the immediately preceding complete inventory, proving only the appended
+        # structural applications and their unmapped entries changed.
+        nested = report["nestedStructuralRuleCoverage"]
+        inherited = {tuple(row["identity"]): row for row in report["inheritedInvariantCoverage"]["profiles"]}
+        new_fields = {i for i, field in enumerate(nested["fields"]) if "identifierSliceBindingField" in field}
+        self.assertEqual(new_fields, set(range(361, len(nested["fields"]))))
+        counts = {"minimum": 0, "maximum": 0, "identifierRolePattern": 0}
+        restored_children = 0
+        for profile in nested["profiles"]:
+            removed = [i for i in profile["fieldIndexes"] if i in new_fields]
+            ids = [check["ruleID"] for i in removed for check in nested["fields"][i]["checks"]]
+            self.assertFalse(set(ids) & set(profile["unmappedRuleIDs"]))
+            profile["fieldIndexes"] = [i for i in profile["fieldIndexes"] if i not in new_fields]
+            profile["unmappedRuleIDs"] = sorted(profile["unmappedRuleIDs"] + ids)
+            inherited_profile = inherited[tuple(profile["identity"])]
+            self.assertFalse(set(ids) & set(inherited_profile["unmappedRuleIDs"]))
+            inherited_profile["unmappedRuleIDs"] = sorted(inherited_profile["unmappedRuleIDs"] + ids)
+            if removed:
+                self.assertTrue(profile.pop("identifierSliceBindings"))
+            for i in removed:
+                field = nested["fields"][i]
+                restored_children += bool(field["parents"])
+                for check in field["checks"]:
+                    counts[check["predicate"]] += 1
+        self.assertEqual(counts, nested.pop("identifierSliceApplications"))
+        self.assertEqual(counts, {"minimum": 1356, "maximum": 6880, "identifierRolePattern": 860})
+        nested["fields"] = nested["fields"][:361]
+        nested["excludedElementCounts"]["sliceOrUnsupportedDepth"] += restored_children
+        nested["scope"] = "Positive minima and finite maxima at each exactly reached unsliced nested parent."
+        self.assertEqual(generator.digest((generator.canonical_json(report) + "\n").encode()),
+                         "a1821e877d692845e5a900f0eff32a5db649f5e14cba0d4b4428b24e291c6981")
         binding_inventory = {key: value for key, value in report.items() if key != "inheritedInvariantCoverage"}
         self.assertEqual(generator.digest((generator.canonical_json(binding_inventory) + "\n").encode()),
                          "0dffe5343d0b1453cdf9204a7583e8ef87f09d649151e17e55ccd02ac8be213f")
@@ -596,6 +627,8 @@ class PinnedScalarTests(unittest.TestCase):
         cls.nested = generator.nested_structural_rule_coverage(cls.index, cls.report, cls.structural)
         from generate_grove_fhir_required_bindings import binding_coverage
         cls.report["requiredBindingCoverage"] = binding_coverage(cls.index, cls.report, archives, assets)
+        from generate_grove_fhir_identifier_structural import append_identifier_slice_structural
+        append_identifier_slice_structural(cls.index, cls.report, cls.nested)
         from generate_grove_fhir_inherited_invariants import generated_inherited_invariants
         cls.inherited = generated_inherited_invariants(cls.index, cls.report, cls.structural, cls.nested)
 
@@ -789,14 +822,61 @@ class PinnedScalarTests(unittest.TestCase):
                 path = profile["resourceType"] + "." + ".".join(parts)
                 for check in field["checks"]:
                     rule = self.report["rules"][check["ruleID"]]
-                    self.assertEqual(rule["element"], path)
+                    self.assertEqual(rule["element"], field.get("identifierSliceElement", path))
                     self.assertEqual(rule["path"], path)
-                    self.assertIn(rule["kind"], {"min", "max"})
+                    self.assertIn(rule["kind"], {"min", "max", "patternCodeableConcept"} if "identifierSliceBindingField" in field else {"min", "max"})
                     self.assertIn(check["ruleID"], row["snapshotRules"])
         [heart_rate] = [p for p in self.nested["profiles"] if p["identity"][1] == generator.MOBILE]
         self.assertEqual([p[1] for p in heart_rate["requiredImposedProfiles"]], [generator.HEART_RATE])
         self.assertFalse(heart_rate["complete"])
         self.assertEqual(heart_rate["executionStatus"], "unresolved")
+
+    def test_named_observation_identifier_structural_proves_exact_sibling_roles(self):
+        bindings = self.report["requiredBindingCoverage"]
+        fields = self.nested["fields"]
+        expected = {791, 792, 796, 810, 816, 817, 819, 823, 829, 834, 839}
+        [mobile] = [p for p in self.nested["profiles"] if p["identity"][1] == generator.MOBILE]
+        source_record = {check["ruleID"] for i in mobile["fieldIndexes"]
+                         if fields[i].get("identifierSliceElement", "").startswith("Observation.identifier:sourceRecord")
+                         for check in fields[i]["checks"]}
+        self.assertEqual(source_record, expected)
+        self.assertEqual(self.nested["identifierSliceApplications"],
+                         {"identifierRolePattern": 860, "maximum": 6880, "minimum": 1356})
+        for profile in self.nested["profiles"]:
+            selectors = profile.get("identifierSliceBindings", [])
+            if not selectors:
+                continue
+            binding_profile = next(p for p in bindings["profiles"] if p["identity"] == profile["identity"])
+            self.assertTrue(set(selectors) <= set(binding_profile["fieldIndexes"]))
+            for i in profile["fieldIndexes"]:
+                field = fields[i]
+                selector_index = field.get("identifierSliceBindingField")
+                if selector_index is None:
+                    continue
+                self.assertIn(selector_index, selectors)
+                selector = bindings["fields"][selector_index]["identifierSlice"]
+                root = "Observation.identifier:" + selector["name"]
+                self.assertTrue(field["identifierSliceElement"] == root or field["identifierSliceElement"].startswith(root + "."))
+                self.assertEqual(bool(field["parents"]), field["identifierSliceElement"] != root)
+
+    def test_structural_identifier_selector_refuses_changed_role_and_overlapping_sibling(self):
+        from generate_grove_fhir_identifier_structural import append_identifier_slice_structural
+        [mobile] = [p for p in self.nested["profiles"] if p["identity"][1] == generator.MOBILE]
+        resource = self.index.resources[(*mobile["identity"], "StructureDefinition")]
+        elements = generator.rows(resource)
+        target = elements["Observation.identifier:sourceRecord.type"]
+        original = deepcopy(target["patternCodeableConcept"])
+        source_output = elements["Observation.identifier:sourceOutput.type"]["patternCodeableConcept"]
+        changed_role = deepcopy(original)
+        changed_role["coding"][0]["code"] = "other-role"
+        for pattern in [changed_role, deepcopy(source_output)]:
+            try:
+                target["patternCodeableConcept"] = pattern
+                updated = {**self.nested, "profiles": [deepcopy(mobile)]}
+                with self.subTest(pattern=pattern), self.assertRaisesRegex(ValueError, "identifier selector"):
+                    append_identifier_slice_structural(self.index, self.report, updated)
+            finally:
+                target["patternCodeableConcept"] = deepcopy(original)
 
     def test_nested_core_chain_and_ancestor_mutations(self):
         [questionnaire] = [p for p in self.nested["profiles"] if p["identity"][1].endswith("/grove-questionnaire")]

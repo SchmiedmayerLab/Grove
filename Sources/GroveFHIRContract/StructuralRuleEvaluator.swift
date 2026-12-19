@@ -35,6 +35,24 @@ package struct StructuralProfileEvidence: Equatable, Sendable {
         package let parentIndices: [Int]
         /// Literal predicates record every failed index. Collection bounds have no individual failing occurrence.
         package let failedOccurrenceIndices: [Int]
+        /// Original collection indices for a selected slice bound.
+        package let selectedOccurrenceIndices: [Int]
+
+        init(
+            rule: ProfileRuleIdentity,
+            passed: Bool,
+            occurrenceCount: Int,
+            parentIndices: [Int],
+            failedOccurrenceIndices: [Int],
+            selectedOccurrenceIndices: [Int] = []
+        ) {
+            self.rule = rule
+            self.passed = passed
+            self.occurrenceCount = occurrenceCount
+            self.parentIndices = parentIndices
+            self.failedOccurrenceIndices = failedOccurrenceIndices
+            self.selectedOccurrenceIndices = selectedOccurrenceIndices
+        }
     }
 
     package let identity: [String]
@@ -78,7 +96,7 @@ package enum StructuralRuleEvaluator {
     }
 
     enum Predicate: Equatable, Sendable {
-        case minimum(Int), maximum(Int), booleanType, literalCode(String)
+        case minimum(Int), maximum(Int), booleanType, literalCode(String), identifierRolePattern
     }
 
     struct Rule: Sendable {
@@ -154,13 +172,22 @@ package enum StructuralRuleEvaluator {
     struct Field: Sendable {
         let member: Member
         let parents: [Member]
+        let identifierSliceBindingField: Int?
         let checks: [Rule]
         var name: String { member.name }
         var wireKind: WireKind { member.wireKind }
 
-        init(name: String, repeating: Bool, wireKind: WireKind, parents: [Member] = [], checks: [Rule]) {
+        init(
+            name: String,
+            repeating: Bool,
+            wireKind: WireKind,
+            parents: [Member] = [],
+            identifierSliceBindingField: Int? = nil,
+            checks: [Rule]
+        ) {
             member = Member(name: name, repeating: repeating, wireKind: wireKind)
             self.parents = parents
+            self.identifierSliceBindingField = identifierSliceBindingField
             self.checks = checks
         }
     }
@@ -179,21 +206,6 @@ package enum StructuralRuleEvaluator {
         case findings([StructuralProfileEvidence.Finding])
         case notApplicable
         case unresolved
-    }
-
-    struct Profile: Sendable {
-        let resourceType: String
-        let canonicalIdentity: String
-        let fields: [Int]
-    }
-
-    struct NestedProfile: Sendable {
-        let fields: [Int]
-        let effectiveRuleCount: Int
-        let unmappedRuleCount: Int
-        let unresolvedReferenceCount: Int
-        let requiredImposedProfiles: [[String]]
-        let unresolvedProfileReferenceIDs: [Int]
     }
 
     private static let identitiesByCanonical = Dictionary(grouping: GeneratedProfileValidation.structuralProfiles.keys) { $0[1] }
@@ -281,12 +293,13 @@ package enum StructuralRuleEvaluator {
         return StructuralObservationEvidence(observationSHA256: Data(SHA256.hash(data: original)), profiles: profiles)
     }
 
-    private static func evaluate(
+    static func evaluate(
         _ predicate: Predicate,
         identity: ProfileRuleIdentity,
         occurrences: [LosslessJSONValue],
         literalShape: Bool,
-        parentIndices: [Int] = []
+        parentIndices: [Int] = [],
+        selectedOccurrenceIndices: [Int] = []
     ) -> StructuralProfileEvidence.Finding? {
         let count = occurrences.count
         let passed: Bool
@@ -311,6 +324,8 @@ package enum StructuralRuleEvaluator {
             let mismatches = occurrences.indices.filter { !WireKind.boolean.matches(occurrences[$0]) }
             passed = mismatches.isEmpty
             failures = mismatches
+        case .identifierRolePattern:
+            return nil  // This predicate is evaluated only under an exact slice selector.
         case .literalCode(let expected):
             guard count > 0, literalShape, occurrences.allSatisfy(Self.plainCode) else {
                 return nil
@@ -324,7 +339,8 @@ package enum StructuralRuleEvaluator {
             passed: passed,
             occurrenceCount: count,
             parentIndices: parentIndices,
-            failedOccurrenceIndices: failures
+            failedOccurrenceIndices: failures,
+            selectedOccurrenceIndices: selectedOccurrenceIndices
         )
     }
 
@@ -339,6 +355,40 @@ package enum StructuralRuleEvaluator {
 }
 
 extension StructuralRuleEvaluator {
+    struct Profile: Sendable {
+        let resourceType: String
+        let canonicalIdentity: String
+        let fields: [Int]
+    }
+
+    struct NestedProfile: Sendable {
+        let fields: [Int]
+        let effectiveRuleCount: Int
+        let unmappedRuleCount: Int
+        let unresolvedReferenceCount: Int
+        let requiredImposedProfiles: [[String]]
+        let unresolvedProfileReferenceIDs: [Int]
+        let identifierSliceBindings: [Int]
+
+        init(
+            fields: [Int],
+            effectiveRuleCount: Int,
+            unmappedRuleCount: Int,
+            unresolvedReferenceCount: Int,
+            requiredImposedProfiles: [[String]],
+            unresolvedProfileReferenceIDs: [Int],
+            identifierSliceBindings: [Int] = []
+        ) {
+            self.fields = fields
+            self.effectiveRuleCount = effectiveRuleCount
+            self.unmappedRuleCount = unmappedRuleCount
+            self.unresolvedReferenceCount = unresolvedReferenceCount
+            self.requiredImposedProfiles = requiredImposedProfiles
+            self.unresolvedProfileReferenceIDs = unresolvedProfileReferenceIDs
+            self.identifierSliceBindings = identifierSliceBindings
+        }
+    }
+
     private struct NestedEvidence {
         var findings: [StructuralProfileEvidence.Finding] = []
         var unresolved: [Int] = []
@@ -349,9 +399,23 @@ extension StructuralRuleEvaluator {
         _ nested: NestedProfile, root: [String: LosslessJSONValue], remaining: inout Int, canonicalProfile: String
     ) -> NestedEvidence {
         var result = NestedEvidence()
+        var identifierPartition: IdentifierSlicePartition?
         for index in nested.fields {
             let field = GeneratedProfileValidation.nestedStructuralFields[index]
-            switch evaluateNested(field, root: root, remaining: &remaining, canonicalProfile: canonicalProfile) {
+            let outcome: NestedResolution
+            if let binding = field.identifierSliceBindingField {
+                if identifierPartition == nil {
+                    identifierPartition = IdentifierSlicePartition(
+                        root: root, bindingFields: nested.identifierSliceBindings, remaining: &remaining
+                    )
+                }
+                outcome = identifierPartition?.evaluate(
+                    field, binding: binding, canonicalProfile: canonicalProfile, remaining: &remaining
+                ) ?? .unresolved
+            } else {
+                outcome = evaluateNested(field, root: root, remaining: &remaining, canonicalProfile: canonicalProfile)
+            }
+            switch outcome {
             case .findings(let results):
                 result.findings += results
             case .notApplicable:

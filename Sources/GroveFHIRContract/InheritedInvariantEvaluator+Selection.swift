@@ -219,7 +219,7 @@ extension InheritedInvariantEvaluator {
         return .known(selected)
     }
 
-    private static func literalAbsoluteURL(_ text: String) -> Bool {
+    static func literalAbsoluteURL(_ text: String) -> Bool {
         guard text.utf8.prefix(4097).count <= 4096,
               text.utf8.allSatisfy({ asciiAlphanumeric($0) || "-._~:/?#@!$&'()*+,;=".utf8.contains($0) }),
               text.utf8.filter({ $0 == 35 }).count <= 1,
