@@ -380,19 +380,24 @@ extension ProfileAdmissionEvaluator {
 
     /// A throwing boundary for a caller that has already selected the exact generated snapshot.
     /// No claim, imposed profile or target inference happens here. The caller retains unresolved coverage.
-    static func failures(written: LosslessJSONValue, identity: [String], plans: [[String]: Plan]) throws -> [ProducerDiagnostic] {
-        try Task.checkCancellation()
+    static func failures(
+        written: LosslessJSONValue,
+        identity: [String],
+        plans: [[String]: Plan],
+        checkCancellation: () throws -> Void = { try Task.checkCancellation() }
+    ) throws -> [ProducerDiagnostic] {
+        try checkCancellation()
         guard identity.count == 3, identity.allSatisfy({ !$0.isEmpty && $0.utf8.allSatisfy { $0 < 128 } }),
               let plan = plans[identity], plan.identities == [identity], let root = written.object,
               root["resourceType"]?.string?.utf8.elementsEqual(plan.resourceType.utf8) == true,
               !StructuralRuleEvaluator.hasUnprovedModifierContext(root) else {
-            try Task.checkCancellation()
+            try checkCancellation()
             return []
         }
         var remaining = 4096
-        let result = evaluateCheckedRoot(root, plan: plan, skipping: [], remaining: &remaining)
+        let result = try evaluateCheckedRootThrowing(root, plan: plan, skipping: [], remaining: &remaining, checkCancellation: checkCancellation)
         let diagnostics = result.diagnostics(after: [])
-        try Task.checkCancellation()
+        try checkCancellation()
         return diagnostics
     }
 
@@ -400,9 +405,17 @@ extension ProfileAdmissionEvaluator {
     static func evaluateCheckedRoot(
         _ root: [String: LosslessJSONValue], plan: Plan, skipping: Set<Int>, remaining: inout Int
     ) -> AdmissionSummary {
-        guard !Task.isCancelled else {
-            return .init()
-        }
+        (try? evaluateCheckedRootThrowing(root, plan: plan, skipping: skipping, remaining: &remaining)) ?? .init()
+    }
+
+    static func evaluateCheckedRootThrowing(
+        _ root: [String: LosslessJSONValue],
+        plan: Plan,
+        skipping: Set<Int>,
+        remaining: inout Int,
+        checkCancellation: () throws -> Void = { try Task.checkCancellation() }
+    ) throws -> AdmissionSummary {
+        try checkCancellation()
         var failures: [AdmissionFailure] = []
         StructuralRuleEvaluator.collectFailures(
             root, fields: (plan.direct, plan.nested), skipping: skipping, remaining: &remaining, into: &failures
@@ -412,9 +425,12 @@ extension ProfileAdmissionEvaluator {
             StaticMobileInvariantEvaluator.collectFailures(root, profileIdentity: plan.staticIdentity, remaining: &remaining, into: &failures)
         }
         StaticObservationPresenceEvaluator.collectFailures(root, layouts: plan.presenceLayouts, remaining: &remaining, into: &failures)
-        RequiredBindingEvaluator.collectFailures(root, fields: plan.bindings, skipping: skipping, remaining: &remaining, into: &failures)
+        try RequiredBindingEvaluator.collectFailuresThrowing(
+            root, fields: plan.bindings, skipping: skipping, remaining: &remaining, into: &failures, checkCancellation: checkCancellation
+        )
         RequiredBindingEvaluator.collectSourceTypeFailures(root, plans: plan.sourceTypePlans, remaining: &remaining, into: &failures)
-        guard !Task.isCancelled, !failures.isEmpty else {
+        try checkCancellation()
+        guard !failures.isEmpty else {
             return .init()
         }
         var seen: Set<AdmissionFailure> = []

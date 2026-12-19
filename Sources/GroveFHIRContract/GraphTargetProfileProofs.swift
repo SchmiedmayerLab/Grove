@@ -14,6 +14,8 @@ import ModelsR4
 final class GraphTargetProfileProofs {
     private let clinical: ClinicalInspection?
     private let questionnaire: Bool
+    private let studyContext: Bool
+    private let recordingDocuments: Bool
     private var inspectedResults: [Int: ProfileValidationResult] = [:]
     private let kind: ExchangeGraph.Kind
     private let rawEntries: [LosslessJSONValue]
@@ -33,10 +35,14 @@ final class GraphTargetProfileProofs {
         references: ExchangeGraph.ReferenceResolutionContext,
         recordingTargets: Bool = false,
         clinical: ClinicalInspection? = nil,
-        questionnaire: Bool = false
+        questionnaire: Bool = false,
+        studyContext: Bool = false,
+        recordingDocuments: Bool = false
     ) {
         self.clinical = clinical
         self.questionnaire = questionnaire
+        self.studyContext = studyContext
+        self.recordingDocuments = recordingDocuments
         self.kind = graph.kind
         self.rawEntries = rawEntries
         self.entries = graph.bundle.entry ?? []
@@ -201,7 +207,25 @@ extension GraphTargetProfileProofs {
             inspectedResults[index] = inspection.result
             return inspection.result
         }
-        guard let clinical, kind == .active, entries.indices.contains(index),
+        if studyContext, kind == .active, entries.indices.contains(index), case .planDefinition = entries[index].resource {
+            if let cached = inspectedResults[index] {
+                return cached
+            }
+            guard let written = originalResource(at: index), let members = written.object,
+                  !BundleWrittenEntryChecks.claims(in: members).isEmpty else {
+                // A StudyContext snapshot is often an unprofiled protocol identity stub.
+                return result(at: index)
+            }
+            let inspection = try StudyProfileInspection.inspect(written, expectedType: "PlanDefinition")
+            try _Concurrency.Task<Never, Never>.checkCancellation()
+            inspectedResults[index] = inspection.result
+            return inspection.result
+        }
+        return try inspectDocumentEntry(at: index)
+    }
+
+    private func inspectDocumentEntry(at index: Int) throws -> ProfileValidationResult? {
+        guard recordingDocuments || clinical != nil, kind == .active, entries.indices.contains(index),
               case .documentReference = entries[index].resource,
               let written = originalResource(at: index), let members = written.object else {
             return result(at: index)
@@ -210,12 +234,20 @@ extension GraphTargetProfileProofs {
             return cached
         }
         let claims = BundleWrittenEntryChecks.claims(in: members)
-        let document = ExchangeGraph.canonicalStrings([Profile.groveClinicalRecordDocument, Profile.groveClinicalRecordAttachment])
-        guard claims.contains(where: document.contains), BundleWrittenEntryChecks.matchesMode(claims, type: "DocumentReference") else {
+        guard BundleWrittenEntryChecks.matchesMode(claims, type: "DocumentReference") else {
             return result(at: index)
         }
-        let link = attachmentLink(in: members, claims: claims)
-        let inspected = try clinical.inspect(written, claims: claims, link: link)
+        let inspected: ProfileValidationResult
+        let recording = ExchangeGraph.canonicalStrings([Profile.groveSensorRecordingDocument])
+        let document = ExchangeGraph.canonicalStrings([Profile.groveClinicalRecordDocument, Profile.groveClinicalRecordAttachment])
+        if recordingDocuments, claims.contains(where: recording.contains) {
+            inspected = try RecordingDocumentInspection.inspect(written)
+        } else if let clinical, claims.contains(where: document.contains) {
+            let link = attachmentLink(in: members, claims: claims)
+            inspected = try clinical.inspect(written, claims: claims, link: link)
+        } else {
+            return result(at: index)
+        }
         try _Concurrency.Task<Never, Never>.checkCancellation()
         inspectedResults[index] = inspected
         return inspected

@@ -8,20 +8,31 @@
 import Foundation
 
 /// A selector over the exact package and snapshot identities supplied by the reviewed catalog generator.
-struct ClinicalProfileSelector: Sendable {
-    private let modes: [ClinicalProfileSelection]
+struct DocumentProfileSelector: Sendable {
+    enum Family: Equatable {
+        case clinical
+        case recording
+    }
 
-    init?(modes: [ClinicalProfileSelection]) {
-        guard modes.count == 5, Set(modes).count == modes.count else {
+    private let modes: [DocumentProfileSelection]
+
+    init?(modes: [DocumentProfileSelection], family: Family) {
+        let expectedCount = family == .clinical ? 5 : 4
+        guard modes.count == expectedCount, Set(modes).count == modes.count else {
             return nil
         }
-        let clinical = ExchangeGraph.canonicalStrings([Profile.groveClinicalRecordDocument, Profile.groveClinicalRecordAttachment])
+        let baseClaims = switch family {
+        case .clinical:
+            ExchangeGraph.canonicalStrings([Profile.groveClinicalRecordDocument, Profile.groveClinicalRecordAttachment])
+        case .recording:
+            ExchangeGraph.canonicalStrings([Profile.groveSensorRecordingDocument])
+        }
         var claimSets: Set<Set<Data>> = []
         for mode in modes {
             let claims = mode.direct.map(\.canonical)
             let literalSet = Set(claims.map { Data($0.utf8) })
             guard !claims.isEmpty, literalSet.count == claims.count,
-                  claims.contains(where: clinical.contains), BundleWrittenEntryChecks.matchesMode(claims, type: "DocumentReference"),
+                  claims.contains(where: baseClaims.contains), BundleWrittenEntryChecks.matchesMode(claims, type: "DocumentReference"),
                   claimSets.insert(literalSet).inserted,
                   Set(mode.imposed).count == mode.imposed.count,
                   mode.evaluationProfiles.allSatisfy({ identity in
@@ -35,7 +46,7 @@ struct ClinicalProfileSelector: Sendable {
         self.modes = modes
     }
 
-    func select(_ written: LosslessJSONValue) throws -> ClinicalProfileSelection? {
+    func select(_ written: LosslessJSONValue) throws -> DocumentProfileSelection? {
         try Task.checkCancellation()
         guard let root = written.object,
               root["resourceType"]?.string?.utf8.elementsEqual("DocumentReference".utf8) == true,

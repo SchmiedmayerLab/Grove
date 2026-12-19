@@ -21,15 +21,6 @@ package struct RequiredBindingProfileEvidence: Sendable, Equatable {
         case unresolved
     }
 
-    package struct Occurrence: Sendable, Equatable {
-        /// Zero-based field occurrence, or original identifier or component array index for a nested binding.
-        package let index: Int
-        package let membership: Membership
-        /// A required CodeableConcept binding needs at least one member Coding per occurrence.
-        package let matchingCodingIndices: [Int]
-        package let unresolvedCodingIndices: [Int]
-    }
-
     package struct Finding: Sendable, Equatable {
         package let ruleID: Int
         package let fingerprint: String
@@ -145,6 +136,7 @@ package enum RequiredBindingEvaluator {
         let providerExtension: ProviderExtension?
         let sourceTypeExtensionChoice: InheritedInvariantEvaluator.Member?
         let documentRelationship: Bool
+        let planActionCode: PlanActionCode?
         let canonicalRule: String
 
 
@@ -164,6 +156,7 @@ package enum RequiredBindingEvaluator {
             providerExtension: ProviderExtension? = nil,
             sourceTypeExtensionChoice: InheritedInvariantEvaluator.Member? = nil,
             documentRelationship: Bool = false,
+            planActionCode: PlanActionCode? = nil,
             canonicalRule: String
         ) {
             self.name = name
@@ -182,6 +175,7 @@ package enum RequiredBindingEvaluator {
             self.providerExtension = providerExtension
             self.sourceTypeExtensionChoice = sourceTypeExtensionChoice
             self.documentRelationship = documentRelationship
+            self.planActionCode = planActionCode
             self.canonicalRule = canonicalRule
         }
 
@@ -282,28 +276,63 @@ extension RequiredBindingEvaluator {
     static func collectFailures(
         _ root: Object, fields: [Int], skipping: Set<Int>, remaining: inout Int, into failures: inout [AdmissionFailure]
     ) {
-        guard let resourceType = root["resourceType"]?.string else {
-            return
-        }
-        var identifiers: IdentifierUseCollection?
-        for index in fields {
-            guard !Task.isCancelled else {
+        _ = try? collectFailuresThrowing(root, fields: fields, skipping: skipping, remaining: &remaining, into: &failures)
+    }
+
+    static func collectFailuresThrowing(
+        _ root: Object,
+        fields: [Int],
+        skipping: Set<Int>,
+        remaining: inout Int,
+        into failures: inout [AdmissionFailure],
+        checkCancellation: () throws -> Void = { try Task.checkCancellation() }
+    ) throws {
+        let initialCount = failures.count
+        do {
+            try checkCancellation()
+            guard let resourceType = root["resourceType"]?.string else {
                 return
             }
-            let field = GeneratedProfileValidation.requiredBindingFields[index]
-            guard !skipping.contains(field.ruleID) else {
-                continue
-            }
-            let table = GeneratedProfileValidation.requiredBindingTables[field.table]
-            // The shared inspector emits a membership only for an independently selected occurrence.
-            // Another unresolved occurrence defers its own membership, not a proved nonmember.
-            _ = field.inspect(in: root, table: table, remaining: &remaining, detailed: false, identifiers: &identifiers) { occurrence in
-                if occurrence.membership == .nonmember {
-                    failures.append(.init(
-                        ruleID: field.ruleID, location: field.failureLocation(occurrence.index, resourceType: resourceType), kind: .binding
-                    ))
+            var identifiers: IdentifierUseCollection?
+            for index in fields {
+                try checkCancellation()
+                let field = GeneratedProfileValidation.requiredBindingFields[index]
+                guard !skipping.contains(field.ruleID) else {
+                    continue
+                }
+                let table = GeneratedProfileValidation.requiredBindingTables[field.table]
+                if let plan = field.planActionCode {
+                    _ = try field.inspectPlanActionCodes(
+                        in: root, plan: plan, table: table, remaining: &remaining, checkCancellation: checkCancellation
+                    ) { occurrence in
+                        if occurrence.membership == .nonmember {
+                            failures.append(.init(
+                                ruleID: field.ruleID, location: field.planActionFailureLocation(occurrence, plan: plan), kind: .binding
+                            ))
+                        }
+                    }
+                } else if field.documentRelationship {
+                    _ = field.inspectDocumentRelationships(in: root, table: table, remaining: &remaining) { occurrence in
+                        if occurrence.membership == .nonmember {
+                            failures.append(.init(
+                                ruleID: field.ruleID, location: field.failureLocation(occurrence.index, resourceType: resourceType), kind: .binding
+                            ))
+                        }
+                    }
+                } else {
+                    _ = field.inspect(in: root, table: table, remaining: &remaining, detailed: false, identifiers: &identifiers) { occurrence in
+                        if occurrence.membership == .nonmember {
+                            failures.append(.init(
+                                ruleID: field.ruleID, location: field.failureLocation(occurrence.index, resourceType: resourceType), kind: .binding
+                            ))
+                        }
+                    }
                 }
             }
+            try checkCancellation()
+        } catch {
+            failures.removeSubrange(initialCount..<failures.count)
+            throw error
         }
     }
 

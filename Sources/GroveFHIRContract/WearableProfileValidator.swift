@@ -177,7 +177,7 @@ public enum WearableProfileValidator {
         )
     }
 
-    private static func indexed(_ result: ProfileValidationResult, at index: Int) -> [ProducerDiagnostic] {
+    static func indexed(_ result: ProfileValidationResult, at index: Int) -> [ProducerDiagnostic] {
         result.diagnostics.map { finding in
             let suffix = finding.location.firstIndex(of: ".").map { String(finding.location[$0...]) } ?? ""
             return diagnostic(finding.code, "Bundle.entry[\(index)].resource" + suffix, finding.reason)
@@ -332,6 +332,46 @@ extension WearableProfileValidator {
         return result
     }
 
+    static func inspectStudyContextGraph(
+        graph: ExchangeGraph,
+        original: LosslessJSONValue,
+        references: ExchangeGraph.ReferenceResolutionContext
+    ) throws -> ProfileValidationResult {
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        let result = try evaluateGraph(
+            graph: graph,
+            original: original,
+            requiredCodeSets: [:],
+            references: references,
+            recordBundleEvidence: nil,
+            clinical: nil,
+            studyContext: true,
+            inspect: { try $0.inspectedResult(at: $1) }
+        )
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        return result
+    }
+
+    static func inspectRecordingGraph(
+        graph: ExchangeGraph,
+        original: LosslessJSONValue,
+        references: ExchangeGraph.ReferenceResolutionContext
+    ) throws -> ProfileValidationResult {
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        let result = try evaluateGraph(
+            graph: graph,
+            original: original,
+            requiredCodeSets: [:],
+            references: references,
+            recordBundleEvidence: nil,
+            clinical: nil,
+            recordingDocuments: true,
+            inspect: { try $0.inspectedResult(at: $1) }
+        )
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        return result
+    }
+
     // swiftlint:disable:next function_parameter_count
     private static func evaluateGraph<Failure: Error>(
         graph: ExchangeGraph,
@@ -341,6 +381,8 @@ extension WearableProfileValidator {
         recordBundleEvidence: ((BundleRuleEvidence) -> Void)?,
         clinical: ClinicalInspection?,
         questionnaire: Bool = false,
+        studyContext: Bool = false,
+        recordingDocuments: Bool = false,
         inspect: (GraphTargetProfileProofs, Int) throws(Failure) -> ProfileValidationResult?
     ) throws(Failure) -> ProfileValidationResult {
         guard case .object(let root) = original,
@@ -361,7 +403,9 @@ extension WearableProfileValidator {
             references: references ?? ExchangeGraph.ReferenceResolutionContext(entries: entries),
             recordingTargets: recorder != nil,
             clinical: clinical,
-            questionnaire: questionnaire
+            questionnaire: questionnaire,
+            studyContext: studyContext,
+            recordingDocuments: recordingDocuments
         )
         for index in entries.indices {
             let result = try inspect(proofs, index)

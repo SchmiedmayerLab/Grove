@@ -7,6 +7,9 @@
 
 extension RequiredBindingEvaluator.Field {
     var diagnosticPath: String {
+        if let planActionCode {
+            return ["action", planActionCode.nestedParent, name].compactMap { $0 }.joined(separator: ".")
+        }
         if documentRelationship {
             return "relatesTo.code"
         }
@@ -44,7 +47,6 @@ extension RequiredBindingEvaluator.Field {
         record: (RequiredBindingEvaluator.Occurrence) -> Void
     ) -> Bool {
         let parent = StructuralRuleEvaluator.Member(name: "relatesTo", repeating: true, wireKind: .object)
-        let leaf = StructuralRuleEvaluator.Member(name: "code", repeating: false, wireKind: .string)
         guard case .known(let occurrences) = parent.occurrences(in: root, remaining: &remaining) else {
             return true
         }
@@ -52,15 +54,12 @@ extension RequiredBindingEvaluator.Field {
         for (index, value) in occurrences.enumerated() {
             guard parent.wireKind.matches(value), let object = value.object,
                   object.keys.allSatisfy({ $0 == "id" || $0 == "code" || $0 == "target" }),
-                  object["id"] == nil || object["id"]?.string?.isEmpty == false,
-                  case .known(let selected) = leaf.occurrences(in: object, remaining: &remaining),
-                  let code = selected.first else {
+                  object["id"] == nil || object["id"]?.string?.isEmpty == false else {
                 unresolved = true
                 continue
             }
-            let membership = table.primitive(code)
-            unresolved = unresolved || membership == .unresolved
-            record(.init(index: index, membership: membership, matchingCodingIndices: [], unresolvedCodingIndices: []))
+            let occurrence: RequiredBindingEvaluator.NestedPrimitiveParent = (members: object, indices: [index])
+            unresolved = inspectNestedPrimitiveCode(in: occurrence, required: true, table: table, remaining: &remaining, record: record) || unresolved
         }
         return unresolved
     }

@@ -236,6 +236,85 @@ def identifier_aggregate_occurrence(index, snapshot, elements, element):
 
 
 
+
+# Only these exact PlanDefinition.action primitive-code occurrences are projected.
+PLAN_ACTION_CODE_BINDINGS = {
+    "PlanDefinition.action.priority": ("action", "request-priority", 0),
+    "PlanDefinition.action.relatedAction.relationship": ("relatedAction", "action-relationship-type", 1),
+    "PlanDefinition.action.participant.type": ("participant", "action-participant-type", 1),
+    "PlanDefinition.action.groupingBehavior": ("action", "action-grouping-behavior", 0),
+    "PlanDefinition.action.selectionBehavior": ("action", "action-selection-behavior", 0),
+    "PlanDefinition.action.requiredBehavior": ("action", "action-required-behavior", 0),
+    "PlanDefinition.action.precheckBehavior": ("action", "action-precheck-behavior", 0),
+    "PlanDefinition.action.cardinalityBehavior": ("action", "action-cardinality-behavior", 0),
+}
+
+
+def plan_action_code_occurrence(index, snapshot, elements, element, references):
+    """Prove the exact R4 action self-reference and selected primitive-code occurrence."""
+    identity = snapshot["identity"]
+    resource = index.resources[(*identity, "StructureDefinition")]
+    path = element.get("id")
+    root = "PlanDefinition.action"
+    recursive = root + ".action"
+    core_identity = [CORE, F + "PlanDefinition", "4.0.1"]
+    require(path in PLAN_ACTION_CODE_BINDINGS and element.get("path") == path, "nonDirectOrChoice")
+    require(snapshot["kind"] == "resource" and snapshot["type"] == "PlanDefinition" and not resource.get("abstract")
+            and resource.get("fhirVersion") == "4.0.1" and all(part.isascii() for part in identity), "notConcreteResource")
+    case, value_set, minimum = PLAN_ACTION_CODE_BINDINGS[path]
+    parts = path.split(".")[1:]
+    core = base.core_structural_chain(index, identity[0], "PlanDefinition", parts)
+    core_key = (*core_identity, "StructureDefinition")
+    require(core is not None and index.resolve(identity[0], F + "PlanDefinition|4.0.1") == [core_key], "unresolvedCoreWireShape")
+    core_elements = base.rows(index.resources[core_key])
+    prohibited = set(snapshot["prohibitedElements"])
+    recursive_member = elements.get(recursive, {})
+    original_recursive = core_elements.get(recursive, {})
+    canonical = recursive_member.get("contentReference")
+    expected_reference = "#" + root if identity == core_identity else F + "PlanDefinition#" + root
+    require(canonical == expected_reference and original_recursive.get("contentReference") == "#" + root
+            and recursive_member.get("id") == recursive_member.get("path") == recursive
+            and recursive_member.get("base") == original_recursive.get("base")
+            and recursive_member.get("min") == original_recursive.get("min") == 0
+            and recursive_member.get("max") == original_recursive.get("max") == "*"
+            and not recursive_member.get("type") and not original_recursive.get("type")
+            and recursive not in prohibited
+            and not any(recursive_member.get(k) or original_recursive.get(k) for k in
+                        ("slicing", "sliceName", "sliceIsConstraining", "extension", "modifierExtension", "representation", "isModifier"))
+            and not any(n.startswith(recursive + ":") or n.startswith(recursive + ".") for n in elements),
+            "unprovedRecursiveActionReference")
+    resolved = [references[i] for i in snapshot["references"] if references[i]["relation"] == "contentReference"
+                and references[i]["element"] == recursive]
+    require(len(resolved) == 1 and resolved[0]["canonical"] == canonical and resolved[0]["resolution"] == "resolved"
+            and resolved[0]["targetElement"] == root and resolved[0]["candidates"] == [core_identity]
+            and resolved[0]["resourceType"] == "StructureDefinition" and resolved[0]["applicability"] == "conditional"
+            and not resolved[0]["definitionConflicts"], "unprovedRecursiveActionReference")
+    for i, original in enumerate(core):
+        identifier = "PlanDefinition." + ".".join(parts[:i + 1])
+        member = elements.get(identifier, {})
+        leaf = i == len(core) - 1
+        code = "code" if leaf else "BackboneElement"
+        wire = {"field": parts[i], "repeating": not leaf, "wireKind": "string" if leaf else "object"}
+        require(member.get("id") == member.get("path") == identifier and identifier not in prohibited
+                and member.get("type") == original.get("type") == [{"code": code}]
+                and member.get("base") == original.get("base")
+                and base.structural_wire_shape(member, original, parts[i]) == wire
+                and base.structural_bounds(member, not leaf) is not None and member.get("max") != "0"
+                and not any(m.get(k) for m in (member, original) for k in
+                            ("slicing", "sliceName", "sliceIsConstraining", "contentReference", "extension", "modifierExtension", "representation", "isModifier"))
+                and not any(n.startswith(identifier + ":") for n in elements), "unresolvedCoreWireShape")
+        if i > 0 and not leaf:
+            require(member.get("min") == original.get("min") and member.get("max") == original.get("max"),
+                    "inconsistentRecursiveActionCardinality")
+    require(element.get("min") == core[-1].get("min") == minimum and element.get("max") == core[-1].get("max") == "1"
+            and not any(n.startswith(path + ".") for n in elements)
+            and element.get("binding") == core[-1].get("binding")
+            and element["binding"].get("strength") == "required"
+            and element["binding"].get("valueSet") == "http://hl7.org/fhir/ValueSet/" + value_set + "|4.0.1",
+            "unprovedRecursiveActionBinding")
+    return parts[-1], "code", False, case
+
+
 def document_relationship_occurrence(index, snapshot, elements, element):
     """Only the unsliced R4 DocumentReference.relatesTo.code binding."""
     identity = snapshot["identity"]
@@ -783,6 +862,9 @@ def binding_coverage(index, report, archives, assets):
                 if rule["element"].startswith(snapshot["type"] + ".identifier:") and rule["element"].endswith(".use"):
                     name, kind, repeating, identifier_slice = identifier_slice_occurrence(index, snapshot, elements, element)
                     occurrence["identifierSlice"] = identifier_slice
+                elif rule["element"] in PLAN_ACTION_CODE_BINDINGS:
+                    name, kind, repeating, case = plan_action_code_occurrence(index, snapshot, elements, element, report["references"])
+                    occurrence["planActionCode"] = case
                 elif rule["element"] == "DocumentReference.relatesTo.code":
                     name, kind, repeating = document_relationship_occurrence(index, snapshot, elements, element)
                     occurrence["documentRelationship"] = True
@@ -848,7 +930,7 @@ def binding_coverage(index, report, archives, assets):
             values.append(value)
         return identifiers[token]
     # Preserve direct mapping/table indices and append the new occurrence family.
-    memberships.sort(key=lambda row: ("documentRelationship" in row[5], "componentAbsencePartition" in row[5], "sourceTypeExtensionChoice" in row[5], "providerExtension" in row[5], "quantityComparatorChoice" in row[5],
+    memberships.sort(key=lambda row: ("planActionCode" in row[5], "documentRelationship" in row[5], "componentAbsencePartition" in row[5], "sourceTypeExtensionChoice" in row[5], "providerExtension" in row[5], "quantityComparatorChoice" in row[5],
                                       "identifierAggregate" in row[5], "rootValueChoice" in row[5], "componentSlice" in row[5],
                                       "componentDataAbsentReason" in row[5], bool(row[5])))
     for profile, rule_id, name, kind, repeating, occurrence, value_set, include, systems, implicit in memberships:
@@ -877,7 +959,7 @@ def binding_coverage(index, report, archives, assets):
                        "requiredApplications": mapped + unmapped + prohibited,
                        "mappedProfiles": sum(bool(profile["fieldIndexes"]) for profile in profiles),
                        "tableCount": len(tables), "fieldCount": len(fields), "unmappedReasons": dict(sorted(reasons.items()))},
-            "scope": "Required direct unsliced R4 code, Coding and CodeableConcept and literal Identifier.use slices and proved Observation.component.dataAbsentReason (unsliced or exact sliced partition) and selected motion-context value and unsliced singleton Observation value choices and proved aggregate Identifier.use, direct Quantity comparator and provider URL slice, selected source-type Extension profiles and exact unsliced DocumentReference.relatesTo.code; closed single-system exact whole or explicit concept sets; applicable visible complete versions must agree.",
+            "scope": "Required direct unsliced R4 code, Coding and CodeableConcept and literal Identifier.use slices and proved Observation.component.dataAbsentReason (unsliced or exact sliced partition) and selected motion-context value and unsliced singleton Observation value choices and proved aggregate Identifier.use, direct Quantity comparator and provider URL slice, selected source-type Extension profiles and exact unsliced DocumentReference.relatesTo.code and selected recursive PlanDefinition.action code paths; closed single-system exact whole or explicit concept sets; applicable visible complete versions must agree.",
             "fingerprint": "SHA-256 of canonical JSON of profile identity and original inventory rule.",
             "nativeAdmissionQualified": False}
 
@@ -935,6 +1017,8 @@ def binding_swift(coverage, inventory_rules):
         selector = field.get("identifierSlice")
         if selector:
             lines.append(f'              identifierSlice: .init(name: {quote(selector["name"])}, system: {quote(selector["system"])}, code: {quote(selector["code"])}),')
+        if field.get("planActionCode"):
+            lines.append(f'              planActionCode: .{field["planActionCode"]},')
         if field.get("documentRelationship"):
             lines.append("              documentRelationship: true,")
         if field.get("componentDataAbsentReason"):

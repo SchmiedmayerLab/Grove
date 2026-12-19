@@ -16,7 +16,7 @@ struct ProfileSnapshotIdentity: Hashable, Sendable {
     var inventoryKey: [String] { [package, canonical, version] }
 }
 
-struct ClinicalProfileSelection: Hashable, Sendable {
+struct DocumentProfileSelection: Hashable, Sendable {
     let direct: [ProfileSnapshotIdentity]
     let imposed: [ProfileSnapshotIdentity]
     let unresolvedProfileReferenceIDs: [Int]
@@ -47,11 +47,11 @@ enum ClinicalAttachmentLink {
 }
 
 struct ClinicalInspection {
-    let select: (LosslessJSONValue) throws -> ClinicalProfileSelection?
-    private let selectionFailures: (LosslessJSONValue, ClinicalProfileSelection) throws -> [ProducerDiagnostic]
+    let select: (LosslessJSONValue) throws -> DocumentProfileSelection?
+    private let selectionFailures: (LosslessJSONValue, DocumentProfileSelection) throws -> [ProducerDiagnostic]
 
     init(
-        select: @escaping (LosslessJSONValue) throws -> ClinicalProfileSelection?,
+        select: @escaping (LosslessJSONValue) throws -> DocumentProfileSelection?,
         failures: @escaping (LosslessJSONValue, ProfileSnapshotIdentity) throws -> [ProducerDiagnostic]
     ) {
         self.select = select
@@ -66,8 +66,8 @@ struct ClinicalInspection {
     }
 
     init(
-        select: @escaping (LosslessJSONValue) throws -> ClinicalProfileSelection?,
-        selectionFailures: @escaping (LosslessJSONValue, ClinicalProfileSelection) throws -> [ProducerDiagnostic]
+        select: @escaping (LosslessJSONValue) throws -> DocumentProfileSelection?,
+        selectionFailures: @escaping (LosslessJSONValue, DocumentProfileSelection) throws -> [ProducerDiagnostic]
     ) {
         self.select = select
         self.selectionFailures = selectionFailures

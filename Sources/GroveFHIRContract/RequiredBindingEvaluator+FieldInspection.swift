@@ -22,6 +22,9 @@ extension RequiredBindingEvaluator.Field {
         remaining: inout Int,
         identifiers: inout RequiredBindingEvaluator.IdentifierUseCollection?
     ) -> (values: [RequiredBindingEvaluator.Occurrence], unresolved: Bool) {
+        if planActionCode != nil || documentRelationship {
+            return nestedPrimitiveCodeEvidence(in: root, table: table, remaining: &remaining)
+        }
         var values: [RequiredBindingEvaluator.Occurrence] = []
         let unresolved = inspect(in: root, table: table, remaining: &remaining, detailed: true, identifiers: &identifiers) { values.append($0) }
         return (values, unresolved)

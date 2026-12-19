@@ -27,14 +27,14 @@ def require(condition, reason):
         raise ValueError(reason)
 
 
-def selection_rows(index, roots, coverage, catalog):
+def selection_rows(index, roots, coverage, catalog, claim_names=CLAIMS):
     """Use the same actual ResourceIndex and verified inventory as the final generation."""
     snapshots = {tuple(row["identity"]): row for row in coverage["snapshots"]}
     require(len(snapshots) == len(coverage["snapshots"]), "duplicate clinical inventory snapshot")
     guide_identities = {tuple(identity) for identity in coverage["guideProfiles"]}
     references = coverage["references"]
     result = []
-    for name in CLAIMS:
+    for name in claim_names:
         claim = catalog[name]
         canonicals = claim["profiles"]
         require(len(canonicals) == claim["cardinality"] == len(set(canonicals))
@@ -147,6 +147,14 @@ def registration_rows(coverage, applications, payloads, domain_applications):
     return registrations
 
 
+def identity_swift(key):
+    return ".init(package: " + canonical_json(key[0]) + ", canonical: " + canonical_json(key[1]) + ", version: " + canonical_json(key[2]) + ")"
+
+
+def identities_swift(keys):
+    return "[" + ", ".join(identity_swift(key) for key in keys) + "]"
+
+
 def clinical_swift(index, roots, coverage, profile_claims, opaque, presence, domain_applications, expected_revision, coverage_sha):
     """Called only by the owner on the verified successor source, after its other projections are complete."""
     require(coverage["guideRevision"] == expected_revision and coverage["nativeAdmissionQualified"] is False
@@ -157,16 +165,10 @@ def clinical_swift(index, roots, coverage, profile_claims, opaque, presence, dom
     payloads = payload_projection(coverage, modes)
     registrations = registration_rows(coverage, rows, payloads, domain_applications)
 
-    def identity(key):
-        return ".init(package: " + canonical_json(key[0]) + ", canonical: " + canonical_json(key[1]) + ", version: " + canonical_json(key[2]) + ")"
-
-    def identities_swift(keys):
-        return "[" + ", ".join(identity(key) for key in keys) + "]"
-
     lines = ["", "extension GeneratedProfileValidation {",
              f"    static let clinicalAdmissionCoverageSHA256 = {canonical_json(coverage_sha)}",
              f"    static let clinicalPayloadCoverageSHA256 = {canonical_json(coverage_sha)}",
-             "    static let clinicalProfileSelections: [ClinicalProfileSelection] = ["]
+             "    static let clinicalProfileSelections: [DocumentProfileSelection] = ["]
     for mode in modes:
         lines.append("        .init(direct: " + identities_swift(mode["direct"]) + ", imposed: "
                      + identities_swift(mode["imposed"]) + ", unresolvedProfileReferenceIDs: "
@@ -176,9 +178,66 @@ def clinical_swift(index, roots, coverage, profile_claims, opaque, presence, dom
     lines += ["    ]", "    static let clinicalAdmissionRegistrations: [ClinicalAdmissionRegistration] = ["]
     for row in registrations:
         payload = "nil" if row["payloadRule"] is None else str(row["payloadRule"])
-        lines.append(f"        .init(identity: {identity(row['identity'])}, payloadRule: {payload}, containmentRules: {canonical_json(row['containmentRules'])}),")
+        lines.append(f"        .init(identity: {identity_swift(row['identity'])}, payloadRule: {payload}, containmentRules: {canonical_json(row['containmentRules'])}),")
     lines += ["    ]", "    static let clinicalPayloadPlans: [[String]: ClinicalPayloadPresence.Plan] = ["]
     for key, row in payloads.items():
         lines.append(f"        {canonical_json(key)}: .init(rule: .init(id: {row['ruleID']}, fingerprint: {canonical_json(row['fingerprint'])}), "
                      + ", ".join(f"{name}: {row[name]}" for name in ("contentMember", "attachmentMember", "urlMember", "attachmentShape")) + "),")
+    return "\n".join(lines + ["    ]", "}", ""])
+
+
+RECORDING_CLAIMS = (
+    "sensorRecordingDocumentClaim", "healthKitRecordingDocumentClaim",
+    "sensorKitRecordingDocumentClaim", "providerRecordingDocumentClaim",
+)
+
+
+def recording_rows(index, roots, coverage, catalog, opaque, presence):
+    """Select the four signed recording modes and partition each effective snapshot once."""
+    modes = selection_rows(index, roots, coverage, catalog, RECORDING_CLAIMS)
+    snapshots = {tuple(row["identity"]): row for row in coverage["snapshots"]}
+    references = coverage["references"]
+    base, = modes[0]["direct"]
+    require(base[0].split("#")[0] == "org.grovealliance.fhir.sensor"
+            and catalog[RECORDING_CLAIMS[0]]["resourceType"] == "DocumentReference",
+            "recording singleton differs")
+    core = ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/DocumentReference", "4.0.1"]
+    expected_packages = ("healthkit", "sensorkit", "providers")
+
+    def require_base(identity, parent):
+        edges = [references[i] for i in snapshots[tuple(identity)]["references"]
+                 if references[i]["relation"] == "base" and references[i]["applicability"] == "profile"]
+        require(len(edges) == 1 and edges[0]["resolution"] == "resolved" and edges[0]["candidates"] == [parent],
+                "recording base snapshot differs")
+
+    require_base(base, core)
+    for mode, adapter in zip(modes[1:], expected_packages, strict=True):
+        require(len(mode["direct"]) == 2 and base in mode["direct"], "recording adapter pair differs")
+        direct, = [identity for identity in mode["direct"] if identity != base]
+        require(direct[0].split("#")[0] == "org.grovealliance.fhir." + adapter, "recording adapter differs")
+        require_base(direct, base)
+    require(all(not mode["imposed"] for mode in modes), "recording imposed profile closure differs")
+    identities = [list(key) for key in dict.fromkeys(tuple(key) for mode in modes for key in mode["direct"])]
+    require(len(identities) == 4, "recording snapshot roster differs")
+    clinical = selection_rows(index, roots, coverage, catalog)
+    clinical_identities = {tuple(key) for mode in clinical for key in mode["direct"] + mode["imposed"]}
+    require(not clinical_identities.intersection(map(tuple, identities)), "clinical and recording ownership overlap")
+    applications = list(profile_applications(coverage, identities, "DocumentReference", opaque, presence))
+    return modes, applications
+
+
+def recording_swift(index, roots, coverage, catalog, opaque, presence, expected_revision, coverage_sha):
+    require(coverage["guideRevision"] == expected_revision and coverage["nativeAdmissionQualified"] is False
+            and digest((canonical_json(coverage) + "\n").encode()) == coverage_sha, "unbound recording coverage")
+    modes, applications = recording_rows(index, roots, coverage, catalog, opaque, presence)
+
+    lines = ["", "extension GeneratedProfileValidation {",
+             f"    static let recordingAdmissionCoverageSHA256 = {canonical_json(coverage_sha)}",
+             "    static let recordingProfileSelections: [DocumentProfileSelection] = ["]
+    for mode in modes:
+        lines.append("        .init(direct: " + identities_swift(mode["direct"]) + ", imposed: "
+                     + identities_swift(mode["imposed"]) + ", unresolvedProfileReferenceIDs: "
+                     + canonical_json(mode["unresolved"]) + "),")
+    lines += ["    ]", "    static let recordingAdmissionApplications: [ProfileAdmissionEvaluator.Application] = ["]
+    lines += application_rows(applications)
     return "\n".join(lines + ["    ]", "}", ""])

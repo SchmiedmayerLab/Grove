@@ -22,12 +22,12 @@ enum ClinicalAdmission {
     }
 
     static func inspection(
-        modes: [ClinicalProfileSelection],
+        modes: [DocumentProfileSelection],
         applications: [ProfileAdmissionEvaluator.Application],
         registrations: [ClinicalAdmissionRegistration],
         coverage: String
     ) -> ClinicalInspection? {
-        guard let selector = ClinicalProfileSelector(modes: modes),
+        guard let selector = DocumentProfileSelector(modes: modes, family: .clinical),
               coverage == GeneratedProfileValidation.coverageSHA256,
               Set(applications.map(\.identity)).count == applications.count,
               Set(registrations.map(\.identity)).count == registrations.count,
@@ -41,7 +41,7 @@ enum ClinicalAdmission {
         }
         let byIdentity = Dictionary(uniqueKeysWithValues: applications.map { ($0.identity, $0) })
         let registered = Dictionary(uniqueKeysWithValues: registrations.map { ($0.identity, $0) })
-        var plans: [ClinicalProfileSelection: ModePlan] = [:]
+        var plans: [DocumentProfileSelection: ModePlan] = [:]
         for mode in modes {
             guard let plan = makePlan(mode, applications: byIdentity, registrations: registered, coverage: coverage) else {
                 return nil
@@ -54,7 +54,7 @@ enum ClinicalAdmission {
                 return []
             }
             var remaining = 4096
-            var result = ProfileAdmissionEvaluator.evaluateCheckedRoot(root, plan: plan.common, skipping: [], remaining: &remaining)
+            var result = try ProfileAdmissionEvaluator.evaluateCheckedRootThrowing(root, plan: plan.common, skipping: [], remaining: &remaining)
             for identity in plan.payloads {
                 try ClinicalPayloadPresence.collectFailures(written, profileIdentity: identity, remaining: &remaining, into: &result.failures)
             }
@@ -71,7 +71,7 @@ enum ClinicalAdmission {
     }
 
     private static func makePlan(
-        _ mode: ClinicalProfileSelection,
+        _ mode: DocumentProfileSelection,
         applications: [[String]: ProfileAdmissionEvaluator.Application],
         registrations: [ProfileSnapshotIdentity: ClinicalAdmissionRegistration],
         coverage: String

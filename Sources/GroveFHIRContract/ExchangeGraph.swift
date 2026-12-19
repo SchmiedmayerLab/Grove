@@ -398,6 +398,20 @@ extension ExchangeGraph {
         }
     }
 
+    /// Preserves received StudyContext graph checks and inspects only explicitly claimed protocol resources.
+    package static func inspectReceivedStudyContextProfiles(json: Data, kind: Kind) throws -> ProfileValidationResult {
+        try inspectReceivedScopedProfiles(json: json, kind: kind) { graph, original, references in
+            try WearableProfileValidator.inspectStudyContextGraph(graph: graph, original: original, references: references)
+        }
+    }
+
+    /// Checks recording profiles only after existing typed graph, format and record policy validation.
+    package static func inspectReceivedRecordingProfiles(json: Data, kind: Kind) throws -> ProfileValidationResult {
+        try inspectReceivedScopedProfiles(json: json, kind: kind) { graph, original, references in
+            try WearableProfileValidator.inspectRecordingGraph(graph: graph, original: original, references: references)
+        }
+    }
+
     private static func inspectReceivedScopedProfiles(
         json: Data,
         kind: Kind,

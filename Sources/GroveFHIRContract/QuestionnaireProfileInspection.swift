@@ -80,7 +80,7 @@ package struct QuestionnaireProfileInspection: Sendable {
             ]))
         }
         var remaining = 4096
-        var summary = ProfileAdmissionEvaluator.evaluateCheckedRoot(root, plan: prepared.common, skipping: [], remaining: &remaining)
+        var summary = try ProfileAdmissionEvaluator.evaluateCheckedRootThrowing(root, plan: prepared.common, skipping: [], remaining: &remaining)
         try StaticDomainContainmentEvaluator.collectFailures(
             root, profileIdentity: prepared.mode.direct.inventoryKey, remaining: &remaining, into: &summary.failures
         )

@@ -18,10 +18,6 @@ struct ClinicalDocumentCallerTests {
         case extraIdentifier
     }
 
-    private func golden() throws -> Data {
-        try CheckedInResources.goldens.data(named: "exporter-deployment-clinical-record-attachments", withExtension: "json")
-    }
-
     @Test
     func generatedClinicalInspectorUsesReceivedGraphPath() throws {
         let checks = try #require(ClinicalAdmission.inspection(
@@ -71,7 +67,7 @@ struct ClinicalDocumentCallerTests {
                 guard resource == primary else {
                     return nil
                 }
-                return ClinicalProfileSelection(direct: ids, imposed: Array(ids.reversed()), unresolvedProfileReferenceIDs: [42])
+                return DocumentProfileSelection(direct: ids, imposed: Array(ids.reversed()), unresolvedProfileReferenceIDs: [42])
             }, failures: { resource, identity in
                 #expect(resource == primary)
                 observed.append(identity)
@@ -93,7 +89,7 @@ struct ClinicalDocumentCallerTests {
         let claims = BundleWrittenEntryChecks.claims(in: try #require(input.object))
         let ids = claims.map { ProfileSnapshotIdentity(package: "fixture", canonical: $0, version: "fixture") }
         let checks = ClinicalInspection(
-            select: { _ in ClinicalProfileSelection(direct: ids, imposed: [], unresolvedProfileReferenceIDs: [42]) },
+            select: { _ in DocumentProfileSelection(direct: ids, imposed: [], unresolvedProfileReferenceIDs: [42]) },
             failures: { _, _ in [finding] }
         )
         let result = try checks.inspect(input, claims: claims, link: .notRequired)
@@ -166,7 +162,7 @@ struct ClinicalDocumentCallerTests {
         let checks = ClinicalInspection(select: { written in
             let claims = BundleWrittenEntryChecks.claims(in: try #require(written.object))
             let ids = claims.map { ProfileSnapshotIdentity(package: "fixture", canonical: $0, version: "fixture") }
-            return ClinicalProfileSelection(direct: ids, imposed: [], unresolvedProfileReferenceIDs: [])
+            return DocumentProfileSelection(direct: ids, imposed: [], unresolvedProfileReferenceIDs: [])
         }, failures: { _, _ in overlapping ? [shape] : [] })
         let proofs = try makeProofs(JSONSerialization.data(withJSONObject: bundle), checks)
         let result = try #require(try proofs.inspectedResult(at: 1))
@@ -244,7 +240,7 @@ struct ClinicalDocumentCallerTests {
             let checks = ClinicalInspection(select: { written in
                 let claims = BundleWrittenEntryChecks.claims(in: try #require(written.object))
                 let ids = claims.map { ProfileSnapshotIdentity(package: "fixture", canonical: $0, version: "fixture") }
-                return ClinicalProfileSelection(direct: ids, imposed: [], unresolvedProfileReferenceIDs: [])
+                return DocumentProfileSelection(direct: ids, imposed: [], unresolvedProfileReferenceIDs: [])
             }, failures: { _, _ in
                 calls += 1
                 withUnsafeCurrentTask { $0?.cancel() }
@@ -279,6 +275,12 @@ struct ClinicalDocumentCallerTests {
         #expect(throws: ExchangeGraphError.ruleViolation(rule)) {
             try ExchangeGraph(validating: Data(text.utf8), kind: .active)
         }
+    }
+}
+
+extension ClinicalDocumentCallerTests {
+    private func golden() throws -> Data {
+        try CheckedInResources.goldens.data(named: "exporter-deployment-clinical-record-attachments", withExtension: "json")
     }
 }
 #endif
