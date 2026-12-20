@@ -318,13 +318,14 @@ extension ScalarObservationProfileValidation {
                 return
             }
             if let complete = requiredCodeSets[valueSet] {
+                let admitted = complete.contains(Data(code.utf8))
                 require(
-                    complete.contains(Data(code.utf8)),
+                    admitted,
                     "profile.required-binding",
                     "Observation.extension",
                     "The extension code is outside its required value set"
                 )
-                if complete.contains(Data(code.utf8)) && !supportedSource {
+                if admitted && !supportedSource {
                     pending("profile.source-dispatch", "Observation.extension")
                 }
             } else if !supportedSource {

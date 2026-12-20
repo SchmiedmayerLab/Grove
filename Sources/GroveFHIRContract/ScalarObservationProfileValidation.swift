@@ -46,24 +46,23 @@ struct ScalarObservationProfileValidation {
     }
 
     static func claim(in root: [String: LosslessJSONValue]) -> (ScalarObservationProfile, Adapter)? {
-        guard let profiles = root["meta"]?.object?["profile"]?.array else {
+        guard let profiles = root["meta"]?.object?["profile"]?.array, (1...2).contains(profiles.count),
+              let first = profiles[0].string else {
             return nil
         }
-        let written = profiles.compactMap(\.string)
-        guard written.count == profiles.count, Set(written).count == written.count,
-              let profile = written.compactMap({ ScalarObservationProfile.supported[$0] }).first else {
+        if profiles.count == 1 {
+            return ScalarObservationProfile.supported[first].map { ($0, .mobile) }
+        }
+        guard let second = profiles[1].string, first != second,
+              let profile = ScalarObservationProfile.supported[first] ?? ScalarObservationProfile.supported[second] else {
             return nil
         }
-        let claimed = Set(written)
-        let mobile = profile.facts.mobileProfile
-        if claimed == [mobile] {
-            return (profile, .mobile)
-        }
-        if claimed == [mobile, heartRateFacts.healthKitProfile], !profile.facts.healthKitSourceCodes.isEmpty {
+        let adapter = first == profile.facts.mobileProfile ? second : first
+        if adapter == heartRateFacts.healthKitProfile, !profile.facts.healthKitSourceCodes.isEmpty {
             return (profile, .healthKit)
         }
-        if claimed == [mobile, heartRateFacts.withingsProfile],
-            !profile.facts.withingsSourceCodes.isEmpty, profile.facts.withingsProvider != nil, profile.facts.withingsSourceType != nil {
+        if adapter == heartRateFacts.withingsProfile,
+           !profile.facts.withingsSourceCodes.isEmpty, profile.facts.withingsProvider != nil, profile.facts.withingsSourceType != nil {
             return (profile, .withings)
         }
         return nil

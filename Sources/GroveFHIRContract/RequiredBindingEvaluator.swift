@@ -416,32 +416,54 @@ extension RequiredBindingEvaluator {
         // Only a single literal Coding can prove one of the distinct generated patterns.
         // A concept containing translations or two role codes may satisfy multiple slices.
         func selection(_ identifier: Object) -> Membership {
+            Self.discriminator(identifier)?.membership(system: system, code: code) ?? .unresolved
+        }
+
+        static func discriminator(_ identifier: Object) -> LiteralCodingDiscriminator? {
             guard IdentifierUseCollection.literalIdentifier(identifier) else {
-                return .unresolved
+                return nil
             }
-            return RequiredBindingEvaluator.literalConceptSelection(identifier["type"], system: system, code: code)
+            return RequiredBindingEvaluator.literalConceptDiscriminator(identifier["type"])
         }
     }
+
+    struct LiteralCodingDiscriminator {
+        let system: String
+        let code: String
+
+        func membership(system expectedSystem: String, code expectedCode: String) -> Membership {
+            system.utf8.elementsEqual(expectedSystem.utf8) && code.utf8.elementsEqual(expectedCode.utf8) ? .member : .nonmember
+        }
+    }
+
     // Exact single Coding pattern used by both Identifier and component selectors.
     static func literalConceptSelection(_ value: LosslessJSONValue?, system: String, code: String) -> Membership {
+        literalConceptDiscriminator(value)?.membership(system: system, code: code) ?? .unresolved
+    }
+
+    private static func literalConceptDiscriminator(_ value: LosslessJSONValue?) -> LiteralCodingDiscriminator? {
         guard let concept = value?.object,
               Set(concept.keys).isSubset(of: ["id", "coding", "text"]),
               concept["id"] == nil || concept["id"]?.string?.isEmpty == false,
               concept["text"] == nil || concept["text"]?.string?.isEmpty == false,
               let codings = concept["coding"]?.array, codings.count == 1,
               let coding = codings[0].object else {
-            return .unresolved
+            return nil
         }
-        return literalCodingSelection(coding, system: system, code: code)
+        return literalCodingDiscriminator(coding)
     }
 
     static func literalCodingSelection(_ coding: [String: LosslessJSONValue], system: String, code: String) -> Membership {
+        literalCodingDiscriminator(coding)?.membership(system: system, code: code) ?? .unresolved
+    }
+
+    private static func literalCodingDiscriminator(_ coding: Object) -> LiteralCodingDiscriminator? {
         guard Table.literalCoding(coding),
               let writtenSystem = coding["system"]?.string, !writtenSystem.isEmpty, writtenSystem.utf8.count <= 1024,
               InheritedInvariantEvaluator.literalAbsoluteURL(writtenSystem) || writtenSystem.utf8.elementsEqual("urn:iso:std:iso:11073:10101".utf8),
               let writtenCode = coding["code"]?.string, Table.validCode(writtenCode) else {
-            return .unresolved
+            return nil
         }
-        return writtenSystem.utf8.elementsEqual(system.utf8) && writtenCode.utf8.elementsEqual(code.utf8) ? .member : .nonmember
+        return .init(system: writtenSystem, code: writtenCode)
     }
 }
