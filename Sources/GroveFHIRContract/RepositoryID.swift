@@ -14,9 +14,8 @@ public import ModelsR4
 /// Source identities and UUID URNs belong in business identifiers and Bundle fullUrls;
 /// this type exists only for callers that already have a repository id assignment.
 public struct RepositoryID: Hashable, Sendable {
-    // Spelled out rather than matched with `Regex`, which needs iOS 16/macOS 13 and would lift
-    // this module above the package deployment floor.
-    private static let allowedCharacters = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-.")
+    // Match the FHIR id grammar on bytes to exclude Unicode equivalents of ASCII characters.
+    private static let allowedBytes = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-.".utf8)
 
     public let rawValue: String
 
@@ -32,6 +31,7 @@ public struct RepositoryID: Hashable, Sendable {
     }
 
     static func isValidFHIRID(_ value: String) -> Bool {
-        (1...64).contains(value.count) && value.allSatisfy(allowedCharacters.contains)
+        let bytes = value.utf8
+        return (1...64).contains(bytes.count) && bytes.allSatisfy(allowedBytes.contains)
     }
 }

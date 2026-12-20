@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -126,6 +127,7 @@ def problems_for(
     type_identifiers: str = APPLE_TYPE_IDENTIFIERS,
     clinical: str = APPLE_CLINICAL,
     headers: str | None = None,
+    sdk_ios: str | None = None,
 ) -> list[str]:
     return check.collect_problems(
         defs_source=defs,
@@ -134,6 +136,7 @@ def problems_for(
         clinical_header=clinical,
         all_headers_text=headers if headers is not None else type_identifiers + "\n" + clinical,
         ios_floor=check.Version.parse("18"),
+        sdk_ios=check.Version.parse(sdk_ios) if sdk_ios is not None else None,
     )
 
 
@@ -221,6 +224,29 @@ class CheckSampleTypeDefsTests(unittest.TestCase):
             "        doc='hypertension'\n    ),",
         )
         self.assertEqual(problems_for(defs=defs, type_identifiers=apple, headers=apple + "\n" + APPLE_CLINICAL), [])
+
+    def test_definition_newer_than_the_sdk_is_not_stale(self) -> None:
+        defs = MINIMAL_DEFS.replace(
+            "category_types: list[SampleType] = [",
+            "category_types: list[SampleType] = [\n    category_type(\n"
+            "        availability=Availability(iOS='27.0', watchOS='27.0', macOS='27.0', visionOS='27.0'),\n"
+            "        identifier='menopausalState',\n"
+            "        canonical_title='Menopausal State',\n"
+            "        doc='menopause'\n    ),",
+        )
+        self.assertEqual(problems_for(defs=defs, sdk_ios="26.5"), [])
+        messages = problems_for(defs=defs, sdk_ios="27.0")
+        self.assertTrue(any("menopausalState" in message and "not in the HealthKit SDK" in message for message in messages))
+
+    def test_sdk_version_reads_sdk_settings_then_directory_name(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            sdk = Path(directory) / "iPhoneOS.sdk"
+            sdk.mkdir()
+            (sdk / "SDKSettings.json").write_text('{"Version": "26.5"}', encoding="utf-8")
+            self.assertEqual(check.sdk_ios_version(sdk), check.Version.parse("26.5"))
+            named = Path(directory) / "iPhoneOS26.2.sdk"
+            named.mkdir()
+            self.assertEqual(check.sdk_ios_version(named), check.Version.parse("26.2"))
 
 
 if __name__ == "__main__":

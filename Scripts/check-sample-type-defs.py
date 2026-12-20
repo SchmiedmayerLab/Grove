@@ -19,6 +19,7 @@ hand-author the entry in ``SampleTypeDefs.py`` (canonical title, units, docs) an
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -308,6 +309,7 @@ def compare_families(
     apple: dict[str, list[AppleIdentifier]],
     *,
     ios_floor: Version,
+    sdk_ios: Version | None = None,
 ) -> list[str]:
     problems: list[str] = []
     for family in FAMILY_PREFIXES:
@@ -317,6 +319,10 @@ def compare_families(
         apple_deprecated = {item.name for item in apple_items if item.deprecated}
 
         for name in sorted(set(grove_by_name) - set(apple_active) - apple_deprecated):
+            # A definition gated to a later SDK than the one checked compiles out, so this SDK cannot judge it.
+            grove_ios = grove_by_name[name].ios
+            if sdk_ios is not None and grove_ios is not None and sdk_ios < grove_ios:
+                continue
             problems.append(
                 f"{family}: Grove defines '{name}', which is not in the HealthKit SDK. "
                 "Remove the stale definition from SampleTypeDefs.py (or SampleTypes.swift.gyb for characteristics) "
@@ -406,6 +412,15 @@ def resolve_iphoneos_sdk_path() -> Path:
     return path
 
 
+def sdk_ios_version(sdk_path: Path) -> Version | None:
+    """The iOS version of an SDK, from its `SDKSettings.json`, else from a directory name such as `iPhoneOS26.2.sdk`."""
+    try:
+        return Version.parse(json.loads((sdk_path / "SDKSettings.json").read_text(encoding="utf-8"))["Version"])
+    except (OSError, KeyError, ValueError):
+        match = re.fullmatch(r"iPhoneOS(\d+(?:\.\d+)*)\.sdk", sdk_path.name)
+        return Version.parse(match.group(1)) if match else None
+
+
 def load_sdk_headers(sdk_path: Path) -> tuple[str, str, str]:
     headers = sdk_path / "System" / "Library" / "Frameworks" / "HealthKit.framework" / "Headers"
     type_identifiers = (headers / "HKTypeIdentifiers.h").read_text(encoding="utf-8")
@@ -422,10 +437,11 @@ def collect_problems(
     clinical_header: str,
     all_headers_text: str,
     ios_floor: Version = Version(SAMPLE_TYPE_IOS_FLOOR),
+    sdk_ios: Version | None = None,
 ) -> list[str]:
     grove = parse_grove_identifiers(defs_source, gyb_source)
     apple = parse_apple_identifiers(type_identifiers_header, clinical_header)
-    problems = compare_families(grove, apple, ios_floor=ios_floor)
+    problems = compare_families(grove, apple, ios_floor=ios_floor, sdk_ios=sdk_ios)
     problems.extend(compare_other_sample_types(parse_other_sample_types(defs_source), all_headers_text))
     return problems
 
@@ -460,6 +476,7 @@ def main(argv: list[str] | None = None) -> int:
             type_identifiers_header=type_identifiers,
             clinical_header=clinical,
             all_headers_text=all_headers,
+            sdk_ios=sdk_ios_version(sdk_path),
         )
     except (OSError, subprocess.CalledProcessError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)

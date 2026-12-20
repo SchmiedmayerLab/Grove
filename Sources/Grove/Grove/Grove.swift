@@ -41,7 +41,7 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// Register your different ``Module``s (or more sophisticated ``Module``s) using the ``GroveAppDelegate/configuration`` property.
+/// Register your different ``Module``s (or more sophisticated ``Module``s) using the ``GroveApplicationDelegate/configuration`` property.
 /// ```swift
 /// import Grove
 ///

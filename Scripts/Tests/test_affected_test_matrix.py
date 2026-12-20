@@ -12,6 +12,7 @@ import importlib.util
 import io
 import json
 import pathlib
+import re
 import sys
 import tempfile
 import unittest
@@ -185,12 +186,41 @@ class FHIRConformanceSelectionTests(unittest.TestCase):
             ("Sources/GroveHealthKitFHIR/HealthKitFHIRExporter.swift", "healthkit"),
             ("Sources/GroveQuestionnaire/Model/Questionnaire.swift", "questionnaire"),
             ("Sources/GroveSensorKitFHIR/SensorKitConverter.swift", "sensor"),
+            ("Sources/GroveProviderFHIR/OuraConversion.swift", "providers"),
+            ("Tests/GroveProviderFHIRTests/OuraFHIRTests.swift", "providers"),
         ):
             with self.subTest(path=path):
                 result = run_selector(path)
 
                 self.assertEqual(result["has_fhir_conformance"], "true")
                 self.assertEqual(result["fhir_components"], component)
+
+    def test_a_provider_change_next_to_a_shared_one_selects_every_lane(self):
+        # The provider converters live in the shared GroveFHIR package, so their change must not narrow a shared one.
+        provider = "Sources/GroveProviderFHIR/OuraConversion.swift"
+        for shared in ("Sources/GroveFHIRContract/ExchangeGraph.swift", "Scripts/validate-fhir-conformance.sh", ".github/workflows/tests.yml"):
+            with self.subTest(shared=shared):
+                self.assertEqual(set(run_selector(provider, shared)["fhir_components"].split(",")), MODULE.ALL_FHIR_COMPONENTS)
+        both = run_selector(provider, "Sources/GroveHealthKitFHIR/HealthKitFHIRExporter.swift")
+        self.assertEqual(both["fhir_components"], "healthkit,providers")
+        documented = run_selector(provider, "Sources/GroveProviderFHIR/GroveProviderFHIR.docc/GroveProviderFHIR.md")
+        self.assertEqual(documented["fhir_components"], "providers")
+
+    def test_every_component_has_its_guides_in_the_workflow_and_the_script(self):
+        root = SCRIPT.parents[1]
+        workflow = (root / ".github/workflows/tests.yml").read_text()
+        script = (root / "Scripts/validate-fhir-conformance.sh").read_text()
+        for component in MODULE.ALL_FHIR_COMPONENTS:
+            with self.subTest(component=component):
+                names = re.search(rf"^    {component}\)\s+TEST_PACKAGE=.*GUIDE_NAMES=\(([^)]*)\)", script, re.MULTILINE)
+                built = re.search(rf"^\s+{component}\) (add_guide .*?);;", workflow, re.MULTILINE)
+                self.assertIsNotNone(names)
+                self.assertIsNotNone(built)
+                guides = names.group(1).split()
+                self.assertEqual(re.findall(r"add_guide ([\w-]+)", built.group(1)), guides)
+                for guide in guides:
+                    self.assertEqual(workflow.count(f".fhir/grove-fhir/{guide}/output/package.tgz"), 2, guide)
+                    self.assertIn(f"'.fhir/grove-fhir/{guide}/**'", workflow)
 
     def test_explicit_all_selects_every_conformance_lane(self):
         result = run_selector("__ALL__")
@@ -209,7 +239,7 @@ class FHIRConformanceSelectionTests(unittest.TestCase):
         self.assertEqual(result["has_jobs"], "false")
         self.assertEqual(result["has_ui_jobs"], "false")
         self.assertEqual(result["has_fhir_conformance"], "true")
-        self.assertEqual(result["fhir_components"], "healthkit,questionnaire,sensor")
+        self.assertEqual(result["fhir_components"], "healthkit,providers,questionnaire,sensor")
         self.assertEqual(result["affected"], "(none)")
 
     def test_fhir_workflow_builds_each_selected_guide_set_once(self):

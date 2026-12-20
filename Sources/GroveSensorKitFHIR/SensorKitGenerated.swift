@@ -10,16 +10,6 @@
 
 // swiftlint:disable all
 
-/// The producer-side assertion that admits an opaque native sensor payload.
-/// Grove consumes this value during preflight and never serializes it into FHIR.
-public enum SensorRawPayloadAdmission: String, CaseIterable, Hashable, Sendable {
-    /// The caller explicitly authorizes disclosure of exact opaque bytes; Grove does not inspect or sanitize them.
-    case callerAuthorizedOpaquePayload = "caller-authorized-opaque-payload"
-    /// The producer independently verified that the supplied bytes are sanitized.
-    case verifiedSanitizedInput = "verified-sanitized-input"
-}
-
-
 /// Generated canonical constants for the SensorKit producer.
 public enum SensorKitContract {
     public static let canonicalRoot = "https://grovealliance.org/fhir/sensorkit"
@@ -40,7 +30,7 @@ public enum SensorKitContract {
 enum SensorKitGenerated {
     static let catalog = SensorKitCatalog(
         schemaVersion: 0,
-        version: "0.9.0",
+        version: "0.10.0",
         fhirVersion: "4.0.1",
         entries: [
             SensorKitCatalogEntry(
@@ -126,6 +116,30 @@ enum SensorKitGenerated {
                 rawProfiles: ["https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-recording-document", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-recording-document"],
                 rawFormats: [.nativeRecordingJSON],
                 requirement: "The Grove FHIR contracts publish no structured profile for the heterogeneous face metrics."
+            ),
+            SensorKitCatalogEntry(
+                sourceToken: "SRSensor.headphoneMotion",
+                sourceTypeCode: "headphone-motion",
+                minimumIOS: "27.0",
+                scope: .stableAddition,
+                status: .mappedStandard,
+                structuredContract: nil,
+                structuredProfiles: [],
+                rawProfiles: ["https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-recording-document", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-recording-document"],
+                rawFormats: [.deviceMotionSamples],
+                requirement: "The source includes orientation, multiple motion vectors, calibration facts and native batch timing; the typed recording preserves them without inventing one scalar clinical meaning."
+            ),
+            SensorKitCatalogEntry(
+                sourceToken: "SRSensor.headphoneSettings",
+                sourceTypeCode: "headphone-settings",
+                minimumIOS: "27.0",
+                scope: .stableAddition,
+                status: .mappedStandard,
+                structuredContract: nil,
+                structuredProfiles: [],
+                rawProfiles: ["https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-recording-document", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-recording-document"],
+                rawFormats: [.headphoneSettingsSamples],
+                requirement: "The source describes device configuration, explicit setting availability and optional hearing-assistance settings; the typed recording does not infer a clinical finding."
             ),
             SensorKitCatalogEntry(
                 sourceToken: "SRSensor.heartRate",
