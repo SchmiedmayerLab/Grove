@@ -187,7 +187,7 @@ extension BundleRuleEvidence {
             if !claims.isEmpty {
                 concreteClaims.insert(index)
                 if graph.kind == .retraction, type == "Provenance" {
-                    let expected = ExchangeGraph.canonicalStrings([Profile.groveMobileRetractionProvenance])
+                    let expected = ExchangeGraph.canonicalStrings(ProfileClaims.retractionProvenanceProfiles)
                     if claims.count == 1, expected.count == 1, claims[0].utf8.elementsEqual(expected[0].utf8) {
                         exactClaimMode.insert(index)
                     }
