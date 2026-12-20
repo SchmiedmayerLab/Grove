@@ -57,6 +57,7 @@ extension StructuralRuleEvaluator {
         switch rule.predicate {
         case .minimum(let bound): passed = count >= bound
         case .maximum(let bound): passed = count <= bound
+        case .unboundedMaximum: passed = true
         default: return nil
         }
         return .init(rule: rule, passed: passed, occurrenceCount: count, parents: parents, failures: [])
@@ -68,7 +69,7 @@ extension StructuralRuleEvaluator {
         let count = occurrences.count
         let failures: [Int]
         switch rule.predicate {
-        case .minimum, .maximum:
+        case .minimum, .maximum, .unboundedMaximum:
             return evaluateBound(rule, count: count, literalShape: literalShape, parents: parents)
         case .booleanType:
             guard count > 0 else {
@@ -285,6 +286,17 @@ extension StructuralRuleEvaluator {
     struct PresentCardinality: Sendable {
         let direct: [Int: [Int]]
         let inherited: [Int: [Int]]
+    }
+
+    /// Evaluate residual aggregate bounds using the count from the existing inherited Identifier reader.
+    static func identifierBounds(_ ids: [Int], count: Int, detailed: Bool) -> [FieldOutcome] {
+        ids.compactMap { id in
+            guard let rule = GeneratedProfileValidation.identifierRootBoundRules[id],
+                  let result = evaluateBound(rule, count: count, literalShape: true), detailed || !result.passed else {
+                return nil
+            }
+            return result
+        }
     }
 
     /// Only generated min=0 or max=* rules use this complete, present occurrence count.

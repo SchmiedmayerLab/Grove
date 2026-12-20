@@ -31,11 +31,18 @@ extension InheritedInvariantEvaluator {
     }
 
     static func collectFailures(
-        _ root: [String: LosslessJSONValue], fields: [Int], opaque: [Int: [Int]], remaining: inout Int, into failures: inout [AdmissionFailure]
+        _ root: [String: LosslessJSONValue],
+        fields: [Int],
+        opaque: [Int: [Int]],
+        remaining: inout Int,
+        into failures: inout [AdmissionFailure],
+        identifierBounds: [Int: [Int]] = [:],
+        skipping: Set<Int> = []
     ) {
         guard let resourceType = root["resourceType"]?.string else {
             return
         }
+        var boundFailures: [AdmissionFailure] = []
         var parentCache = ParentCache()
         var identifierDiscriminators = IdentifierDiscriminators()
         for index in fields {
@@ -49,9 +56,14 @@ extension InheritedInvariantEvaluator {
             if let rules = opaque[index] {
                 OpaqueIdentifierInvariant.collectFailures(located, rules: rules, root: root, into: &failures)
             }
-            guard case .known(let occurrences) = located, !occurrences.isEmpty,
+            guard case .known(let occurrences) = located,
                   case .known(let outcomes) = evaluateOccurrences(occurrences, checks: field.checks, remaining: &remaining, detailed: false) else {
                 continue
+            }
+            if remaining > 0, outcomes.isEmpty, let ids = identifierBounds[index] {
+                boundFailures += StructuralRuleEvaluator.identifierBounds(ids, count: occurrences.count, detailed: false)
+                    .filter { !skipping.contains($0.rule.id) }
+                    .map { .init(ruleID: $0.rule.id, location: resourceType + ".identifier", kind: .structural) }
             }
             for outcome in outcomes {
                 var path = resourceType
@@ -62,6 +74,9 @@ extension InheritedInvariantEvaluator {
                 }
                 failures.append(.init(ruleID: outcome.rule.id, location: path, kind: .inherited))
             }
+        }
+        if !boundFailures.isEmpty, StructuralRuleEvaluator.modifierContextIsKnown(.object(root)) {
+            failures += boundFailures
         }
     }
 

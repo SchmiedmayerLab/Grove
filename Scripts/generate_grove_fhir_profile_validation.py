@@ -1792,7 +1792,11 @@ def generate_from_index(index, archives, roots, closure, assets, catalog_files, 
     from generate_grove_fhir_present_cardinality import present_cardinality_projection, present_cardinality_swift
     present = present_cardinality_swift(present_cardinality_projection(index, coverage), coverage["rules"], digest(coverage_json.encode()))
     empty = empty_witness_swift(index, coverage, digest(coverage_json.encode()))
-    return generated + binding_swift(required_bindings, coverage["rules"]) + admission + absence + present + empty, coverage_json
+    from generate_grove_fhir_identifier_root_bounds import identifier_root_bounds, identifier_root_bounds_swift
+    identifier_bounds = identifier_root_bounds_swift(
+        identifier_root_bounds(index, coverage), coverage["rules"], digest(coverage_json.encode())
+    )
+    return generated + binding_swift(required_bindings, coverage["rules"]) + admission + absence + present + empty + identifier_bounds, coverage_json
 
 
 def generate_from_packages(packages, archives, roots, closure, assets, catalog_files, source_sha=None):

@@ -217,7 +217,7 @@ enum InheritedInvariantEvaluator {
     struct Evaluation {
         var mappedIdentifiers = 0
         var findings: [InheritedInvariantFinding] = []
-        var presentCardinalityFindings: [StructuralProfileEvidence.Finding] = []
+        var conditionalCardinalityFindings: [StructuralProfileEvidence.Finding] = []
         var unresolved: [Int] = []
         var notApplicable: [Int] = []
     }
@@ -232,7 +232,8 @@ enum InheritedInvariantEvaluator {
         profile: Profile,
         canonicalIdentity: String,
         remaining: inout Int,
-        presentCardinality: [Int: [Int]] = [:]
+        presentCardinality: [Int: [Int]] = [:],
+        identifierBounds: [Int: [Int]] = [:]
     ) -> Evaluation {
         var result = Evaluation()
         var identifierDiscriminators = IdentifierDiscriminators()
@@ -247,16 +248,20 @@ enum InheritedInvariantEvaluator {
                 result.unresolved += field.checks.map(\.id)
                 continue
             }
-            guard !occurrences.isEmpty else {
-                result.notApplicable += field.checks.map(\.id)
-                continue
-            }
             guard case .known(let outcomes) = evaluateOccurrences(occurrences, checks: field.checks, remaining: &remaining, detailed: true) else {
                 result.unresolved += field.checks.map(\.id)
                 continue
             }
+            if remaining > 0, let ids = identifierBounds[index], outcomes.allSatisfy(\.passed) {
+                let bounds = StructuralRuleEvaluator.identifierBounds(ids, count: occurrences.count, detailed: true)
+                result.conditionalCardinalityFindings += bounds.map { $0.evidence(canonicalProfile: canonicalIdentity) }
+            }
+            guard !occurrences.isEmpty else {
+                result.notApplicable += field.checks.map(\.id)
+                continue
+            }
             if remaining > 0, let ids = presentCardinality[index], outcomes.allSatisfy(\.passed) {
-                result.presentCardinalityFindings += StructuralRuleEvaluator.presentCardinalityFindings(
+                result.conditionalCardinalityFindings += StructuralRuleEvaluator.presentCardinalityFindings(
                     ids, count: occurrences.count, canonicalProfile: canonicalIdentity
                 )
             }

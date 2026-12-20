@@ -96,7 +96,7 @@ package enum StructuralRuleEvaluator {
     }
 
     enum Predicate: Equatable, Sendable {
-        case minimum(Int), maximum(Int), booleanType, literalCode(String), identifierRolePattern, primitiveType(String)
+        case minimum(Int), maximum(Int), unboundedMaximum, booleanType, literalCode(String), identifierRolePattern, primitiveType(String)
     }
 
     struct Rule: Sendable {
@@ -260,8 +260,15 @@ package enum StructuralRuleEvaluator {
         let emptyProfile = GeneratedProfileValidation.emptyOccurrenceCoverageSHA256 == GeneratedProfileValidation.coverageSHA256
             ? GeneratedProfileValidation.emptyOccurrenceProfiles[profileIdentity] : nil
         let ordinary = GeneratedProfileValidation.ordinaryParentAbsenceProfiles[profileIdentity] != nil
-        let knownModifierContext = (present != nil || emptyProfile != nil || ordinary) && modifierContextIsKnown(written)
-        let prior = collectDetailedEvidence(root, profile: profile, present: knownModifierContext ? present : nil)
+        let identifierBounds = GeneratedProfileValidation.identifierRootBoundsCoverageSHA256 == GeneratedProfileValidation.coverageSHA256
+            ? GeneratedProfileValidation.identifierRootBoundsProfiles[profileIdentity] : nil
+        let knownModifierContext = (present != nil || emptyProfile != nil || ordinary || identifierBounds != nil) && modifierContextIsKnown(written)
+        let prior = collectDetailedEvidence(
+            root,
+            profile: profile,
+            present: knownModifierContext ? present : nil,
+            identifierBounds: knownModifierContext ? identifierBounds ?? [:] : [:]
+        )
         return addConditionalEvidence(
             prior, root: root, profile: profile, emptyProfile: emptyProfile, knownModifierContext: knownModifierContext
         )
@@ -344,12 +351,12 @@ extension StructuralRuleEvaluator {
         var invariants: [InheritedInvariantFinding] = []
         var unresolved: [Int] = []
         var absent: [Int] = []
-        var present: [StructuralProfileEvidence.Finding] = []
+        var conditionalBounds: [StructuralProfileEvidence.Finding] = []
         var unmapped: Int
     }
 
     private static func collectDetailedEvidence(
-        _ root: [String: LosslessJSONValue], profile: DetailedProfile, present: PresentCardinality?
+        _ root: [String: LosslessJSONValue], profile: DetailedProfile, present: PresentCardinality?, identifierBounds: [Int: [Int]]
     ) -> DetailedEvidence {
         var evidence = DetailedEvidence(unmapped: profile.inherited.unmappedRuleCount)
         var remaining = occurrenceBudget
@@ -359,7 +366,7 @@ extension StructuralRuleEvaluator {
             evidence.findings += result.findings.map { $0.evidence(canonicalProfile: profile.direct.canonicalIdentity) }
             evidence.unresolved += result.unresolved
             if let count = result.presentCount, let ids = present?.direct[index] {
-                evidence.present += presentCardinalityFindings(ids, count: count, canonicalProfile: profile.direct.canonicalIdentity)
+                evidence.conditionalBounds += presentCardinalityFindings(ids, count: count, canonicalProfile: profile.direct.canonicalIdentity)
             }
         }
         let nested = collectNestedEvidence(
@@ -373,14 +380,15 @@ extension StructuralRuleEvaluator {
             profile: profile.inherited,
             canonicalIdentity: profile.direct.canonicalIdentity,
             remaining: &remaining,
-            presentCardinality: present?.inherited ?? [:]
+            presentCardinality: present?.inherited ?? [:],
+            identifierBounds: identifierBounds
         )
         let staticInvariants = StaticObservationPresenceEvaluator.evaluateAll(root, profileIdentity: profile.identity, remaining: &remaining)
         let containment = StaticDomainContainmentEvaluator.evaluate(root, profileIdentity: profile.identity, remaining: &remaining)
         evidence.invariants = invariants.findings + staticInvariants.findings + containment.findings
         evidence.unresolved += invariants.unresolved + staticInvariants.unresolved + containment.unresolved
         evidence.absent += invariants.notApplicable + staticInvariants.notApplicable + containment.notApplicable
-        evidence.present += invariants.presentCardinalityFindings
+        evidence.conditionalBounds += invariants.conditionalCardinalityFindings
         evidence.unmapped -= invariants.mappedIdentifiers + staticInvariants.mappedRuleCount + containment.mappedRuleCount
         return evidence
     }
@@ -397,7 +405,7 @@ extension StructuralRuleEvaluator {
             root: root, profileIdentity: profile.identity, nested: profile.nested, knownModifierContext: knownModifierContext
         ).subtracting(priorIDs).sorted()
         var accounted = priorIDs.union(ordinaryAbsent)
-        let presentBounds = prior.present.filter { accounted.insert($0.rule.id).inserted }
+        let conditionalBounds = prior.conditionalBounds.filter { accounted.insert($0.rule.id).inserted }
         let empty = emptyOccurrenceEvidence(
             root: root,
             encoded: emptyProfile,
@@ -408,12 +416,12 @@ extension StructuralRuleEvaluator {
         return StructuralProfileEvidence(
             identity: profile.identity,
             inventorySHA256: GeneratedProfileValidation.coverageSHA256,
-            findings: prior.findings + presentBounds + empty.findings,
+            findings: prior.findings + conditionalBounds + empty.findings,
             invariantFindings: prior.invariants,
             unresolvedRuleIDs: prior.unresolved,
             notApplicableRuleIDs: prior.absent + ordinaryAbsent + empty.notApplicable,
             effectiveRuleCount: profile.inherited.effectiveRuleCount,
-            unmappedRuleCount: prior.unmapped - ordinaryAbsent.count - presentBounds.count - empty.mappedCount,
+            unmappedRuleCount: prior.unmapped - ordinaryAbsent.count - conditionalBounds.count - empty.mappedCount,
             unresolvedReferenceCount: profile.nested.unresolvedReferenceCount,
             requiredImposedProfiles: profile.nested.requiredImposedProfiles,
             unresolvedProfileReferenceIDs: profile.nested.unresolvedProfileReferenceIDs
