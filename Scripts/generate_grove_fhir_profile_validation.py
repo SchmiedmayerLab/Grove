@@ -1796,7 +1796,11 @@ def generate_from_index(index, archives, roots, closure, assets, catalog_files, 
     identifier_bounds = identifier_root_bounds_swift(
         identifier_root_bounds(index, coverage), coverage["rules"], digest(coverage_json.encode())
     )
-    return generated + binding_swift(required_bindings, coverage["rules"]) + admission + absence + present + empty + identifier_bounds, coverage_json
+    from generate_grove_fhir_identifier_value_types import identifier_value_types, identifier_value_types_swift
+    identifier_types = identifier_value_types_swift(
+        identifier_value_types(index, coverage), coverage["rules"], digest(coverage_json.encode())
+    )
+    return generated + binding_swift(required_bindings, coverage["rules"]) + admission + absence + present + empty + identifier_bounds + identifier_types, coverage_json
 
 
 def generate_from_packages(packages, archives, roots, closure, assets, catalog_files, source_sha=None):

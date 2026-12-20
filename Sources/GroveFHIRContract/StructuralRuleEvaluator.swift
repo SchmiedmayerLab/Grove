@@ -32,6 +32,7 @@ package struct StructuralProfileEvidence: Equatable, Sendable {
         package let passed: Bool
         package let occurrenceCount: Int
         /// Zero-based indices of each enclosing member occurrence; a singleton uses index zero.
+        /// Whole-field conditional witnesses report all located occurrences with an empty parent path.
         package let parentIndices: [Int]
         /// Literal predicates record every failed index. Collection bounds have no individual failing occurrence.
         package let failedOccurrenceIndices: [Int]
@@ -262,12 +263,16 @@ package enum StructuralRuleEvaluator {
         let ordinary = GeneratedProfileValidation.ordinaryParentAbsenceProfiles[profileIdentity] != nil
         let identifierBounds = GeneratedProfileValidation.identifierRootBoundsCoverageSHA256 == GeneratedProfileValidation.coverageSHA256
             ? GeneratedProfileValidation.identifierRootBoundsProfiles[profileIdentity] : nil
-        let knownModifierContext = (present != nil || emptyProfile != nil || ordinary || identifierBounds != nil) && modifierContextIsKnown(written)
+        let identifierTypes = GeneratedProfileValidation.identifierValueTypesCoverageSHA256 == GeneratedProfileValidation.coverageSHA256
+            ? GeneratedProfileValidation.identifierValueTypeProfiles[profileIdentity] : nil
+        let needsModifierContext = present != nil || emptyProfile != nil || ordinary || identifierBounds != nil || identifierTypes != nil
+        let knownModifierContext = needsModifierContext && modifierContextIsKnown(written)
         let prior = collectDetailedEvidence(
             root,
             profile: profile,
             present: knownModifierContext ? present : nil,
-            identifierBounds: knownModifierContext ? identifierBounds ?? [:] : [:]
+            identifierBounds: knownModifierContext ? identifierBounds ?? [:] : [:],
+            identifierValueTypes: knownModifierContext ? identifierTypes ?? [:] : [:]
         )
         return addConditionalEvidence(
             prior, root: root, profile: profile, emptyProfile: emptyProfile, knownModifierContext: knownModifierContext
@@ -352,11 +357,16 @@ extension StructuralRuleEvaluator {
         var unresolved: [Int] = []
         var absent: [Int] = []
         var conditionalBounds: [StructuralProfileEvidence.Finding] = []
+        var presentTypes: [StructuralProfileEvidence.Finding] = []
         var unmapped: Int
     }
 
     private static func collectDetailedEvidence(
-        _ root: [String: LosslessJSONValue], profile: DetailedProfile, present: PresentCardinality?, identifierBounds: [Int: [Int]]
+        _ root: [String: LosslessJSONValue],
+        profile: DetailedProfile,
+        present: PresentCardinality?,
+        identifierBounds: [Int: [Int]],
+        identifierValueTypes: [Int: Int]
     ) -> DetailedEvidence {
         var evidence = DetailedEvidence(unmapped: profile.inherited.unmappedRuleCount)
         var remaining = occurrenceBudget
@@ -381,7 +391,8 @@ extension StructuralRuleEvaluator {
             canonicalIdentity: profile.direct.canonicalIdentity,
             remaining: &remaining,
             presentCardinality: present?.inherited ?? [:],
-            identifierBounds: identifierBounds
+            identifierBounds: identifierBounds,
+            identifierValueTypes: identifierValueTypes
         )
         let staticInvariants = StaticObservationPresenceEvaluator.evaluateAll(root, profileIdentity: profile.identity, remaining: &remaining)
         let containment = StaticDomainContainmentEvaluator.evaluate(root, profileIdentity: profile.identity, remaining: &remaining)
@@ -389,6 +400,7 @@ extension StructuralRuleEvaluator {
         evidence.unresolved += invariants.unresolved + staticInvariants.unresolved + containment.unresolved
         evidence.absent += invariants.notApplicable + staticInvariants.notApplicable + containment.notApplicable
         evidence.conditionalBounds += invariants.conditionalCardinalityFindings
+        evidence.presentTypes += invariants.presentTypeFindings
         evidence.unmapped -= invariants.mappedIdentifiers + staticInvariants.mappedRuleCount + containment.mappedRuleCount
         return evidence
     }
@@ -413,15 +425,17 @@ extension StructuralRuleEvaluator {
             knownModifierContext: knownModifierContext,
             accounted: &accounted
         )
+        // Preserve existing conditional empty outcomes before admitting new present type evidence.
+        let presentTypes = Task.isCancelled ? [] : prior.presentTypes.filter { accounted.insert($0.rule.id).inserted }
         return StructuralProfileEvidence(
             identity: profile.identity,
             inventorySHA256: GeneratedProfileValidation.coverageSHA256,
-            findings: prior.findings + conditionalBounds + empty.findings,
+            findings: prior.findings + conditionalBounds + empty.findings + presentTypes,
             invariantFindings: prior.invariants,
             unresolvedRuleIDs: prior.unresolved,
             notApplicableRuleIDs: prior.absent + ordinaryAbsent + empty.notApplicable,
             effectiveRuleCount: profile.inherited.effectiveRuleCount,
-            unmappedRuleCount: prior.unmapped - ordinaryAbsent.count - conditionalBounds.count - empty.mappedCount,
+            unmappedRuleCount: prior.unmapped - ordinaryAbsent.count - conditionalBounds.count - empty.mappedCount - presentTypes.count,
             unresolvedReferenceCount: profile.nested.unresolvedReferenceCount,
             requiredImposedProfiles: profile.nested.requiredImposedProfiles,
             unresolvedProfileReferenceIDs: profile.nested.unresolvedProfileReferenceIDs

@@ -83,7 +83,21 @@ extension InheritedInvariantEvaluator {
     static func evaluateOccurrences(
         _ occurrences: [Located], checks: [Rule], remaining: inout Int, detailed: Bool
     ) -> OutcomeRead {
+        var literalStringWitness = false
+        return evaluateOccurrences(
+            occurrences,
+            checks: checks,
+            remaining: &remaining,
+            detailed: detailed,
+            literalStringWitness: &literalStringWitness
+        )
+    }
+
+    static func evaluateOccurrences(
+        _ occurrences: [Located], checks: [Rule], remaining: inout Int, detailed: Bool, literalStringWitness: inout Bool
+    ) -> OutcomeRead {
         var outcomes: [FieldOutcome] = []
+        literalStringWitness = literalStringWitness && !occurrences.isEmpty
         for located in occurrences {
             let occurrence = located.occurrence
             let counts: ChildCounts
@@ -111,7 +125,14 @@ extension InheritedInvariantEvaluator {
                     }
                     passed = (counts.extensionCount > 0) != (counts.valueCount > 0)
                 }
-                if detailed || !passed { outcomes.append(.init(rule: rule, indices: located.indices, passed: passed)) }
+                if detailed || !passed {
+                    if literalStringWitness {
+                        // The paired reader already proved the literal's lexical value.
+                        literalStringWitness = passed && occurrence.representation == .primitive && occurrence.typeCode == "string"
+                            && occurrence.hasValue && occurrence.members.isEmpty
+                    }
+                    outcomes.append(.init(rule: rule, indices: located.indices, passed: passed))
+                }
             }
         }
         return .known(outcomes)
