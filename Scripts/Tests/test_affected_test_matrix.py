@@ -180,6 +180,16 @@ class FHIRConformanceSelectionTests(unittest.TestCase):
                 self.assertEqual(result["has_fhir_conformance"], "true")
                 self.assertEqual(set(result["fhir_components"].split(",")), MODULE.ALL_FHIR_COMPONENTS)
 
+    def test_fhir_generators_are_explicitly_classified(self):
+        root = SCRIPT.parent
+        generators = {
+            f"Scripts/{path.name}"
+            for pattern in ("generate-grove-fhir-*.py", "generate_grove_fhir_*.py", "generate_opaque_identifier_plans.py")
+            for path in root.glob(pattern)
+        }
+        self.assertTrue(generators)
+        self.assertEqual(generators - MODULE.FHIR_VALIDATION_PATHS, set())
+
     def test_a_producer_change_selects_only_its_lane(self):
         for path, component in (
             ("Sources/GroveHealthKitFHIR/HealthKitFHIRExporter.swift", "healthkit"),
