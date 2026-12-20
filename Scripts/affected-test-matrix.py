@@ -55,7 +55,7 @@
 #   has_jobs=true|false
 #   has_ui_jobs=true|false
 #   has_fhir_conformance=true|false
-#   fhir_components=healthkit,questionnaire,sensor
+#   fhir_components=healthkit,providers,questionnaire,sensor
 #   affected=GroveAccount,GroveViews
 #   runner_note=<why Scripts/ci-job-durations.toml needs a refresh, or empty>
 import argparse
@@ -160,7 +160,10 @@ FHIR_COMPONENT_PACKAGES = {
     "questionnaire": {"GroveQuestionnaire"},
     "sensor": {"GroveSensorKit", "GroveSensorKitFHIR"},
 }
-ALL_FHIR_COMPONENTS = set(FHIR_COMPONENT_PACKAGES)
+# The provider converters are targets of the GroveFHIR package, whose other sources every producer shares, so their own
+# directories select their lane.
+FHIR_COMPONENT_DIRECTORIES = {"GroveProviderFHIR": "providers", "GroveProviderFHIRTests": "providers"}
+ALL_FHIR_COMPONENTS = set(FHIR_COMPONENT_PACKAGES) | set(FHIR_COMPONENT_DIRECTORIES.values())
 
 # TEMPORARY: source/test edits run only their owning packages' unit and UI tests. Set True to
 # restore testing of all transitive consumers. Explicit full runs and manifest/infrastructure
@@ -540,6 +543,18 @@ def fhir_components_for_packages(packages):
     }
 
 
+def changes_shared_fhir(path):
+    """Whether a change to `path` can affect every FHIR producer: a validation input, the manifests, or shared FHIR code."""
+    if path in FHIR_VALIDATION_PATHS or INFRASTRUCTURE_PATHS.get(path, False):
+        return True
+    if path in ("__ALL__", "packages.toml") or path.startswith(("Package.swift", "Package@")):
+        return True
+    parts = path.split("/")
+    if len(parts) < 2 or parts[0] not in ("Sources", "Tests") or any(part.endswith(".docc") for part in parts):
+        return False
+    return DIR2PKG.get(parts[1]) in FHIR_PACKAGES - set().union(*FHIR_COMPONENT_PACKAGES.values())
+
+
 def write_outputs(unit, ui, run_fhir_conformance, fhir_components, affected, runner_note=""):
     lines = [
         f'matrix={json.dumps({"include": unit})}',
@@ -564,6 +579,8 @@ def main():
     run_all = False
     run_fhir_conformance = False
     fhir_components = set()
+    directory_components = set()
+    directory_paths = set()
     affected = set()
     head_dump = load_json(args.head_package_dump) if args.head_package_dump else None
     for path in changed:
@@ -675,10 +692,16 @@ def main():
                 continue
             affected.update(packages)
             run_fhir_conformance |= bool(packages & FHIR_PACKAGES)
+            if parts[1] in FHIR_COMPONENT_DIRECTORIES:
+                directory_components.add(FHIR_COMPONENT_DIRECTORIES[parts[1]])
+                directory_paths.add(path)
             fhir_components.update(fhir_components_for_packages(packages))
-    if run_fhir_conformance and not fhir_components:
-        # A shared validator, model or tooling change names no producer, so every lane validates.
+    # A shared validator, model or tooling change names no producer, so every lane validates, also next to a change to a
+    # producer that is only a directory of the shared package.
+    shared = any(changes_shared_fhir(path) for path in changed if path not in directory_paths)
+    if run_fhir_conformance and not fhir_components and (shared or not directory_components):
         fhir_components.update(ALL_FHIR_COMPONENTS)
+    fhir_components.update(directory_components)
     if run_all:
         affected = set(PKGS.keys())
 
