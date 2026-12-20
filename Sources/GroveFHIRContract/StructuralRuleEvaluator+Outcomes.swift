@@ -30,6 +30,7 @@ extension StructuralRuleEvaluator {
     struct DirectResult {
         var findings: [FieldOutcome] = []
         var unresolved: [Int] = []
+        var presentCount: Int?
     }
 
     struct IdentifierSliceGroup: Sendable {
@@ -98,6 +99,9 @@ extension StructuralRuleEvaluator {
             return result
         }
         let literalShape = occurrences.allSatisfy(field.wireKind.matches)
+        if detailed, literalShape, !occurrences.isEmpty, remaining > 0 {
+            result.presentCount = occurrences.count
+        }
         for rule in field.checks where !skipping.contains(rule.id) {
             if let outcome = evaluate(rule, occurrences: occurrences, literalShape: literalShape) {
                 if detailed || !outcome.passed { result.findings.append(outcome) }
@@ -278,13 +282,32 @@ extension StructuralRuleEvaluator {
         let ruleIDs: [Int]
     }
 
+    struct PresentCardinality: Sendable {
+        let direct: [Int: [Int]]
+        let inherited: [Int: [Int]]
+    }
+
+    /// Only generated min=0 or max=* rules use this complete, present occurrence count.
+    static func presentCardinalityFindings(
+        _ ids: [Int], count: Int, canonicalProfile: String
+    ) -> [StructuralProfileEvidence.Finding] {
+        guard count > 0 else { return [] }
+        return ids.compactMap { id in
+            guard let rule = GeneratedProfileValidation.presentCardinalityRules[id] else { return nil }
+            return .init(
+                rule: .bound(id: id, canonicalRule: rule, canonicalProfile: canonicalProfile),
+                passed: true, occurrenceCount: count, parentIndices: [], failedOccurrenceIndices: []
+            )
+        }
+    }
+
     static func ordinaryParentAbsence(
-        _ written: LosslessJSONValue, root: [String: LosslessJSONValue], profileIdentity: [String], nested: NestedProfile
+        root: [String: LosslessJSONValue], profileIdentity: [String], nested: NestedProfile, knownModifierContext: Bool
     ) -> Set<Int> {
         guard GeneratedProfileValidation.ordinaryParentAbsenceCoverageSHA256 == GeneratedProfileValidation.coverageSHA256,
               profileIdentity.allSatisfy({ $0.utf8.allSatisfy { $0 < 128 } }),
               let applications = GeneratedProfileValidation.ordinaryParentAbsenceProfiles[profileIdentity],
-              modifierContextIsKnown(written) else {
+              knownModifierContext else {
             return []
         }
         let fields = Set(nested.fields)

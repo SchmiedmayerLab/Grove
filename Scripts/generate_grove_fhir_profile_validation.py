@@ -1787,7 +1787,9 @@ def generate_from_index(index, archives, roots, closure, assets, catalog_files, 
     admission = admission_tables(index, roots, coverage, coverage_json.encode(), archives, profile_claims, exchange_protocol)
     from generate_grove_fhir_ordinary_absence import ordinary_absence_projection, ordinary_absence_swift
     absence = ordinary_absence_swift(ordinary_absence_projection(index, coverage), digest(coverage_json.encode()))
-    return generated + binding_swift(required_bindings, coverage["rules"]) + admission + absence, coverage_json
+    from generate_grove_fhir_present_cardinality import present_cardinality_projection, present_cardinality_swift
+    present = present_cardinality_swift(present_cardinality_projection(index, coverage), coverage["rules"], digest(coverage_json.encode()))
+    return generated + binding_swift(required_bindings, coverage["rules"]) + admission + absence + present, coverage_json
 
 
 def generate_from_packages(packages, archives, roots, closure, assets, catalog_files, source_sha=None):

@@ -217,6 +217,7 @@ enum InheritedInvariantEvaluator {
     struct Evaluation {
         var mappedIdentifiers = 0
         var findings: [InheritedInvariantFinding] = []
+        var presentCardinalityFindings: [StructuralProfileEvidence.Finding] = []
         var unresolved: [Int] = []
         var notApplicable: [Int] = []
     }
@@ -230,7 +231,8 @@ enum InheritedInvariantEvaluator {
         _ root: [String: LosslessJSONValue],
         profile: Profile,
         canonicalIdentity: String,
-        remaining: inout Int
+        remaining: inout Int,
+        presentCardinality: [Int: [Int]] = [:]
     ) -> Evaluation {
         var result = Evaluation()
         var identifierDiscriminators = IdentifierDiscriminators()
@@ -252,6 +254,11 @@ enum InheritedInvariantEvaluator {
             guard case .known(let outcomes) = evaluateOccurrences(occurrences, checks: field.checks, remaining: &remaining, detailed: true) else {
                 result.unresolved += field.checks.map(\.id)
                 continue
+            }
+            if remaining > 0, let ids = presentCardinality[index], outcomes.allSatisfy(\.passed) {
+                result.presentCardinalityFindings += StructuralRuleEvaluator.presentCardinalityFindings(
+                    ids, count: occurrences.count, canonicalProfile: canonicalIdentity
+                )
             }
             // Preserve the detailed API's rule-major, occurrence-minor order.
             for rule in field.checks {
