@@ -223,6 +223,52 @@ struct FHIRChoiceFeatureTests {
         #expect(quantity.system?.value?.url.absoluteString == "http://unitsofmeasure.org")
     }
 
+    /// An answer states its unit by code and system. An option without a system takes the question's in both
+    /// resources; without any, no answer could match the option, so the questionnaire does not export.
+    @Test
+    func unitOptionsStateTheSystemTheirAnswersCarry() throws {
+        func questionnaire(unitSystem: URL?, unitCode: String? = nil) throws -> GroveQuestionnaire.Questionnaire {
+            let weight = GroveQuestionnaire.Questionnaire.Task.Kind.NumericTaskConfig(
+                inputMode: .numberPad(.decimal),
+                unitSystem: unitSystem,
+                unitCode: unitCode,
+                valueKind: .quantity,
+                unitOptions: unitCode == nil ? [.init(display: "kilograms", code: "kg"), .init(display: "grams", code: "g")] : []
+            )
+            return GroveQuestionnaire.Questionnaire(
+                metadata: .init(
+                    id: "units",
+                    url: try #require(URL(string: "https://example.org/fhir/Questionnaire/units")),
+                    version: "1.0.0",
+                    language: "en-US",
+                    title: "Units",
+                    explainer: ""
+                ),
+                sections: [.init(id: "section", tasks: [.init(id: "weight", title: "Weight", kind: .numeric(weight))])]
+            )
+        }
+        let responses = QuestionnaireResponses(questionnaire: try questionnaire(unitSystem: URL(string: "http://unitsofmeasure.org")))
+        responses.responses["weight"] = .init(value: .quantity(72_500, unitCode: "g"))
+        let pair = try ResourceBuilder().pair(
+            from: responses,
+            renderedIn: questionnaireResponseTestLocale,
+            authored: questionnaireResponseTestAuthoredAt,
+            authoredTimeZone: questionnaireResponseTestTimeZone
+        )
+        guard case .quantity(let quantity)? = pair.response.item?.first?.answer?.first?.value else {
+            Issue.record("Expected a quantity answer")
+            return
+        }
+        #expect(quantity.code?.value?.string == "g")
+        #expect(quantity.unit?.value?.string == "grams")
+        #expect(quantity.system?.value?.url.absoluteString == "http://unitsofmeasure.org")
+
+        let withoutSystem = try questionnaire(unitSystem: nil)
+        #expect(throws: ExportError.self) { try ModelsR4.Questionnaire(withoutSystem) }
+        let fixedWithoutSystem = try questionnaire(unitSystem: nil, unitCode: "kg")
+        #expect(throws: ExportError.self) { try ModelsR4.Questionnaire(fixedWithoutSystem) }
+    }
+
     // MARK: Help Display Items
 
     @Test

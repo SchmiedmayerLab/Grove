@@ -278,10 +278,10 @@ public struct NumberQuestion: TypedQuestion {
 
     /// The condition value for `value`, with the digits it was written with; in the question's unit for a quantity question.
     private func conditionValue(_ value: Double) -> Questionnaire.Condition.Value {
-        guard let decimal = Decimal(shortestDigitsOf: value) else {
-            preconditionFailure("A number question is compared with a finite value within the range of Decimal, not \(value).")
+        guard valueKind == .quantity else {
+            return .decimal(value)
         }
-        return valueKind == .quantity ? .quantity(value: decimal, unitCode: unit?.code) : .decimal(decimal)
+        return .quantity(value: value, system: unit?.system, code: unit?.code, unit: unit?.display.base)
     }
 
     /// Bounds the accepted values (FHIR `minValue`/`maxValue`).

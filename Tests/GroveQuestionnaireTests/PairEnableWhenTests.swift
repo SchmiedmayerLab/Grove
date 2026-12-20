@@ -408,6 +408,100 @@ struct PairEnableWhenTests {
         )
     ]
 
+    /// Times compare at the precision they state, as the Questionnaire Exchange guide decides it: a fraction of a second
+    /// that one of them leaves out, trailing zeros included, leaves the order within that second open.
+    @Test(arguments: [
+        ("valueTime", "12:00:00", "<", "12:00:00.001", nil),
+        ("valueTime", "12:00:00", "=", "12:00:00.0", nil),
+        ("valueTime", "12:00:00.1", "=", "12:00:00.10", nil),
+        ("valueTime", "12:00:00.000", "<", "12:00:00.001", true),
+        ("valueTime", "12:00:00.25", "=", "12:00:00.25", true),
+        ("valueTime", "12:00:00.9", "<", "12:00:01", true),
+        ("valueDateTime", "2026-08-29T16:00:00Z", "!=", "2026-08-29T16:00:00.000Z", nil),
+        ("valueDateTime", "2026-08-29T18:00:00.5+02:00", "=", "2026-08-29T16:00:00.5Z", true)
+    ] as [(String, String, String, String, Bool?)]) // swiftlint:disable:this discouraged_optional_boolean
+    func timesCompareAtTheirPrecision(
+        type: String,
+        answer: String,
+        operation: String,
+        condition: String,
+        holds: Bool? // swiftlint:disable:this discouraged_optional_boolean
+    ) throws {
+        let answer = try #require(PairCondition(key: type, value: answer))
+        let expected = try #require(PairCondition(key: type.replacingOccurrences(of: "value", with: "answer"), value: condition))
+        #expect(PairCondition.test(operation, expected: expected, answers: [answer]) == holds)
+    }
+
+    /// A date question's form compares the same way, from the components the export writes.
+    @Test(arguments: [
+        (500_000_000, QuestionnaireItemOperator.equal, true), (500_000_000, .lessThan, false),
+        (250_000_000, .lessThan, true), (nil, .lessThan, false), (nil, .notEqual, false)
+    ] as [(Int?, QuestionnaireItemOperator, Bool)])
+    func theFormComparesTimesAtTheirPrecision(nanosecond: Int?, operation: QuestionnaireItemOperator, holds: Bool) throws {
+        let comparison: GroveQuestionnaire.Questionnaire.Condition.ComparisonOperator = switch operation {
+        case .equal: .equal
+        case .notEqual: .notEqual
+        default: .lessThan
+        }
+        let halfPastSeven = DateComponents(hour: 7, minute: 30, second: 0, nanosecond: 500_000_000)
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "section", tasks: [
+                    .init(id: "wake", title: "", kind: .dateTime(.init(style: .timeOnly))),
+                    .init(id: "note", title: "", kind: .boolean, enabledCondition: .responseValueComparison(
+                        taskId: "wake", operator: comparison, value: .date(halfPastSeven)
+                    ))
+                ])
+            ]
+        )
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["wake"] = .init(value: .date(DateComponents(hour: 7, minute: 30, second: 0, nanosecond: nanosecond)))
+        #expect(responses.shouldEnable(task: try #require(questionnaire.task(withId: "note"))) == holds)
+    }
+
+    struct UnitCase: Sendable, CustomTestStringConvertible {
+        let answer: [String: String]
+        let operation: String
+        let condition: [String: String]
+        let holds: Bool? // swiftlint:disable:this discouraged_optional_boolean
+
+        var testDescription: String { "1 \(answer) \(operation) 1 \(condition)" }
+    }
+
+    static let unitCases: [UnitCase] = {
+        let kilogram = ["system": ucum, "code": "kg", "unit": "kilograms"]
+        return [
+            // Coded units: the same by code and system, whatever their text, and only then with an order.
+            UnitCase(answer: kilogram, operation: "=", condition: ["system": ucum, "code": "kg"], holds: true),
+            UnitCase(answer: kilogram, operation: ">=", condition: ["system": ucum, "code": "kg"], holds: true),
+            UnitCase(answer: kilogram, operation: "!=", condition: ["system": ucum, "code": "g"], holds: true),
+            UnitCase(answer: kilogram, operation: ">=", condition: ["system": ucum, "code": "g"], holds: nil),
+            UnitCase(answer: kilogram, operation: "!=", condition: ["system": "urn:local:units", "code": "kg"], holds: true),
+            // A code without a system, or only text, is not a coded unit.
+            UnitCase(answer: kilogram, operation: "=", condition: ["code": "kg"], holds: false),
+            UnitCase(answer: kilogram, operation: ">=", condition: ["code": "kg"], holds: nil),
+            UnitCase(answer: kilogram, operation: "=", condition: ["unit": "kilograms"], holds: false),
+            // Units without a code: the same by their text, and never with an order.
+            UnitCase(answer: ["unit": "tablets"], operation: "=", condition: ["unit": "tablets"], holds: true),
+            UnitCase(answer: ["unit": "tablets"], operation: "!=", condition: ["unit": "drops"], holds: true),
+            UnitCase(answer: ["unit": "tablets"], operation: "<=", condition: ["unit": "tablets"], holds: nil),
+            UnitCase(answer: [:], operation: "=", condition: [:], holds: true),
+            UnitCase(answer: [:], operation: "<=", condition: [:], holds: nil)
+        ]
+    }()
+
+    /// Quantities compare as the Questionnaire Exchange guide decides it.
+    @Test(arguments: unitCases)
+    func quantitiesCompareByTheirUnitIdentity(testCase: UnitCase) throws {
+        func quantity(_ unit: [String: String]) -> JSONObject {
+            (unit as JSONObject).merging(["value": 1]) { $1 }
+        }
+        let answer = try #require(PairCondition(key: "valueQuantity", value: quantity(testCase.answer)))
+        let expected = try #require(PairCondition(key: "answerQuantity", value: quantity(testCase.condition)))
+        #expect(PairCondition.test(testCase.operation, expected: expected, answers: [answer]) == testCase.holds)
+    }
+
     /// Dates, date-times and times compare as points in time at the precision they state, and quantities in the
     /// unit of the threshold; values whose precision or unit leaves the order open cannot be evaluated.
     @Test(arguments: typedCases)

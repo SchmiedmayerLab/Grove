@@ -16,8 +16,8 @@ enum ConditionAnswer {
     case string(String)
     /// An integer or decimal answer, compared exactly.
     case number(Decimal)
-    /// A quantity answer, compared exactly in `unitCode`, the unit the answer is given in.
-    case quantity(Decimal, unitCode: String?)
+    /// A quantity answer, compared exactly, in the unit its exported `Quantity` records.
+    case quantity(Decimal, unit: RecordedQuantityUnit)
     /// The integer value of a choice option, which compares only with an integer.
     case integerOption(Int)
     case date(DateComponents, style: Questionnaire.Task.Kind.DateTimeConfig.Style)
@@ -30,8 +30,10 @@ enum ConditionAnswer {
         case ordered(ComparisonResult)
         /// The values have no order, and are equal or not.
         case equal(Bool)
-        /// The values could be ordered, but their precision or unit leaves the order open.
+        /// The values could be ordered, but their precision leaves the order open.
         case unknown
+        /// The values are equal or not, but their units leave the order open.
+        case unordered(isEqual: Bool)
         /// The values are of different kinds: not equal, and without an order.
         case incomparable
 
@@ -41,6 +43,7 @@ enum ConditionAnswer {
             case .ordered(let order): order == .orderedSame
             case .equal(let equal): equal
             case .unknown: nil
+            case .unordered(let isEqual): isEqual
             case .incomparable: false
             }
         }
@@ -93,6 +96,16 @@ enum ConditionAnswer {
         }
     }
 
+    /// `value` as the exported condition records it for the answers of `task`: a quantity's unit code takes the
+    /// system the question gives it, or counts as unit text without one.
+    static func recorded(_ value: Questionnaire.Condition.Value, for task: Questionnaire.Task) -> Questionnaire.Condition.Value {
+        guard case let .quantity(number, system, code, text) = value, case .numeric(let config) = task.kind.variant else {
+            return value
+        }
+        let unit = config.recordedUnit(ofConditionWith: system, code: code, text: text)
+        return .quantity(value: number, system: unit.system, code: unit.code, unit: unit.text)
+    }
+
     /// The answers a response holds for the task.
     static func answers( // swiftlint:disable:this cyclomatic_complexity
         of response: QuestionnaireResponses.Response.Value,
@@ -106,12 +119,12 @@ enum ConditionAnswer {
         case .dateTime(let config):
             return response.dateValue.map { [.date($0, style: config.style)] } ?? []
         case .numeric(let config):
-            // A unit the participant chose (unitOption) takes precedence over the fixed unit.
-            let unitCode = response.quantityValue?.unitCode ?? config.unitCode ?? (config.unit.base.isEmpty ? nil : config.unit.base)
             guard let number = response.numberValue.flatMap({ Decimal(shortestDigitsOf: $0) }) else {
                 return []
             }
-            return [config.valueKind == .quantity ? .quantity(number, unitCode: unitCode) : .number(number)]
+            // A unit the participant chose (unitOption) takes precedence over the fixed unit.
+            let unit = config.recordedUnit(ofAnswerIn: response.quantityValue?.unitCode)
+            return [config.valueKind == .quantity ? .quantity(number, unit: unit) : .number(number)]
         case .choice(let config):
             let choice = response.choiceValue
             let selected: [Self] = config.options.filter { choice.selectedOptions.contains($0.id) }.map { option in
@@ -142,9 +155,12 @@ enum ConditionAnswer {
     ) -> ComparisonResult? {
         switch style {
         case .timeOnly:
-            let answer = [answer.hour ?? 0, answer.minute ?? 0, answer.second ?? 0]
-            let value = [value.hour ?? 0, value.minute ?? 0, value.second ?? 0]
-            return answer == value ? .orderedSame : answer.lexicographicallyPrecedes(value) ? .orderedAscending : .orderedDescending
+            let answerTime = [answer.hour ?? 0, answer.minute ?? 0, answer.second ?? 0]
+            let valueTime = [value.hour ?? 0, value.minute ?? 0, value.second ?? 0]
+            guard answerTime == valueTime else {
+                return answerTime.lexicographicallyPrecedes(valueTime) ? .orderedAscending : .orderedDescending
+            }
+            return FHIRComparison.order(ofFraction: answer.fractionDigits, value.fractionDigits)
         case .dateOnly:
             // Dates compare as far as both state them; when they agree that far and one is more precise,
             // the order is unknown, as in FHIR (`2024-03-05` neither equals nor follows `2024`).
@@ -162,11 +178,15 @@ enum ConditionAnswer {
             // A condition without a time compares with the answer's date, so any time on that day equals it.
             return compare(answer, value, style: .dateOnly)
         case .dateAndTime:
+            // A component without a time zone is in the current one, as the exported answer is; a condition
+            // imported from FHIR keeps the offset it was given in.
             let calendar = Calendar.dateAnswers(in: .current)
-            guard let answer = calendar.date(from: answer), let value = calendar.date(from: value) else {
+            guard let answerSecond = calendar.date(from: answer.wholeSecond), let valueSecond = calendar.date(from: value.wholeSecond) else {
                 return nil
             }
-            return compare(answer, value)
+            return answerSecond == valueSecond
+                ? FHIRComparison.order(ofFraction: answer.fractionDigits, value.fractionDigits)
+                : compare(answerSecond, valueSecond)
         }
     }
 
@@ -190,9 +210,13 @@ enum ConditionAnswer {
             return .ordered(Self.compare(answer, value))
         case let (.integerOption(answer), .integer(value)):
             return .ordered(Self.compare(answer, value))
-        case let (.quantity(answer, unitCode), .quantity(value, conditionUnit)):
-            // Units are not converted; a condition without a unit orders only answers without a unit.
-            return conditionUnit == unitCode ? .ordered(Self.compare(answer, value)) : .unknown
+        case let (.quantity(answer, unit), .quantity(value, system, code, text)):
+            // `expected` is recorded for the question (see `recorded(for:)`), as the exported condition is.
+            let threshold = RecordedQuantityUnit(system: system, code: code, text: text)
+            let order = Self.compare(answer, value)
+            return unit.orders(with: threshold)
+                ? .ordered(order)
+                : .unordered(isEqual: order == .orderedSame && unit.isSame(as: threshold))
         case let (.date(answer, style), .date(value)):
             return Self.compare(answer, value, style: style).map { .ordered($0) } ?? .unknown
         default:
@@ -212,26 +236,24 @@ extension [ConditionAnswer] {
     ) -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
         let comparisons = map { $0.comparison(with: value) }
         // An answer whose comparison is open decides nothing, so the outcome is open unless another answer decides it.
-        let isOpen = comparisons.contains {
-            guard case .unknown = $0 else {
-                return false
-            }
-            return true
-        }
         func ordered(_ accepted: Set<ComparisonResult>) -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
-            let holds = comparisons.contains {
-                guard case .ordered(let order) = $0 else {
-                    return false
+            var isOpen = false
+            for comparison in comparisons {
+                switch comparison {
+                case .ordered(let order) where accepted.contains(order): return true
+                case .unknown, .unordered: isOpen = true
+                case .ordered, .equal, .incomparable: continue
                 }
-                return accepted.contains(order)
             }
-            return holds ? true : isOpen ? nil : false
+            return isOpen ? nil : false
         }
+        let equalities = comparisons.map(\.isEqual)
+        let hasEqual = equalities.contains(true) ? true : equalities.contains(nil) ? nil : false
         switch `operator` {
         case .equal:
-            return comparisons.contains { $0.isEqual == true } ? true : isOpen ? nil : false
+            return hasEqual
         case .notEqual:
-            return comparisons.contains { $0.isEqual == true } ? false : isOpen ? nil : true
+            return hasEqual.map(!)
         case .lessThan:
             return ordered([.orderedAscending])
         case .greaterThan:
@@ -241,5 +263,25 @@ extension [ConditionAnswer] {
         case .greaterThanOrEqual:
             return ordered([.orderedDescending, .orderedSame])
         }
+    }
+}
+
+
+extension DateComponents {
+    /// The digits after the decimal point of the second, as the export writes them: none for a whole second.
+    fileprivate var fractionDigits: String {
+        guard let nanosecond, nanosecond > 0 else {
+            return ""
+        }
+        let digits = String(nanosecond)
+        let padded = String(repeating: "0", count: max(0, 9 - digits.count)) + digits
+        return String(padded.reversed().drop { $0 == "0" }.reversed())
+    }
+
+    /// The components without the fraction of their second.
+    fileprivate var wholeSecond: Self {
+        var components = self
+        components.nanosecond = nil
+        return components
     }
 }

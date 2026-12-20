@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import GroveQuestionnaire
 
 
 /// A FHIR `date`, `dateTime` or `time` value with the precision its text states.
@@ -16,7 +17,7 @@ struct PairTemporal: Equatable {
     let date: [Int]
     /// Seconds since 1970-01-01T00:00:00Z for a date-time with a time, or seconds since midnight for a time.
     let seconds: Int?
-    /// Digits after the decimal point, without trailing zeros.
+    /// Digits after the decimal point as written, trailing zeros included: they state the precision.
     let fraction: String
 
     /// `YYYY`, `YYYY-MM` or `YYYY-MM-DD`.
@@ -74,9 +75,7 @@ struct PairTemporal: Equatable {
               let whole = Int(parts[0]), whole <= 60 else {
             return nil
         }
-        let fraction = parts.dropFirst().first ?? ""
-        let end = fraction.lastIndex { $0 != "0" }.map { fraction.index(after: $0) } ?? fraction.startIndex
-        return (whole, String(fraction[..<end]))
+        return (whole, parts.dropFirst().first ?? "")
     }
 
     private static func offset(_ text: String) -> Int? {
@@ -125,7 +124,9 @@ struct PairTemporal: Equatable {
     /// A date without a time compares with the day the other value states, so any time on that day equals it.
     func compare(to other: Self) -> ComparisonResult? {
         if let seconds, let otherSeconds = other.seconds {
-            return seconds == otherSeconds ? PairCondition.order(fraction, other.fraction) : PairCondition.order(seconds, otherSeconds)
+            return seconds == otherSeconds
+                ? FHIRComparison.order(ofFraction: fraction, other.fraction)
+                : PairCondition.order(seconds, otherSeconds)
         }
         for (left, right) in zip(date, other.date) where left != right {
             return PairCondition.order(left, right)
@@ -144,15 +145,22 @@ enum PairCondition {
     case uri(String)
     case coding(system: String?, code: String?)
     case quantity(Quantity)
-    case temporal(PairTemporal, isTime: Bool)
+    case temporal(PairTemporal, type: TemporalType)
     case reference(String?)
     /// A value enableWhen does not compare, such as an attachment.
     case other
 
+    /// The FHIR type of a date or time.
+    enum TemporalType {
+        case date
+        case dateTime
+        case time
+    }
+
     /// The order of an answer relative to an enableWhen value.
     enum Ordering {
         case ordered(ComparisonResult)
-        /// The values could have an order, but their precision, unit or comparator leaves it open.
+        /// The values could have an order, but their precision or unit leaves it open.
         case unknown
         /// The values are of different kinds and have no order.
         case incomparable
@@ -160,24 +168,35 @@ enum PairCondition {
 
     struct Quantity {
         let value: Decimal?
-        let comparator: String?
         let system: String?
         let code: String?
         let unit: String?
 
-        /// The order of the quantity relative to a threshold. Units are not converted: a quantity in another
-        /// unit, or a bounded quantity, has no known order.
-        func order(comparedTo threshold: Self) -> Ordering {
-            let sameUnit: Bool
-            if let thresholdCode = threshold.code {
-                sameUnit = code == thresholdCode && (threshold.system == nil || system == threshold.system)
-            } else if let thresholdUnit = threshold.unit {
-                sameUnit = unit == thresholdUnit
-            } else {
-                // A threshold without a unit orders only quantities without a unit.
-                sameUnit = code == nil && unit == nil
+        private var isCoded: Bool {
+            system?.isEmpty == false && code?.isEmpty == false
+        }
+
+        /// Whether the units are the same, as the Questionnaire Exchange guide decides: coded units by code and
+        /// system, units without either by their text, and never a coded unit and an uncoded one.
+        private func hasSameUnit(as other: Self) -> Bool {
+            if isCoded, other.isCoded {
+                return FHIRComparison.isSameText(system, other.system) && FHIRComparison.isSameText(code, other.code)
             }
-            guard sameUnit, comparator == nil, let value, let thresholdValue = threshold.value else {
+            return [system, code, other.system, other.code].allSatisfy { $0 == nil } && FHIRComparison.isSameText(unit, other.unit)
+        }
+
+        /// Whether value and unit are equal. The guide leaves a comparator out of every comparison.
+        func equals(_ other: Self) -> Bool {
+            guard let value, let otherValue = other.value else {
+                return false
+            }
+            return value == otherValue && hasSameUnit(as: other)
+        }
+
+        /// The order of the quantity relative to a threshold. Only quantities in the same coded unit have one: a
+        /// text does not identify a unit, and units are not converted.
+        func order(comparedTo threshold: Self) -> Ordering {
+            guard isCoded, hasSameUnit(as: threshold), let value, let thresholdValue = threshold.value else {
                 return .unknown
             }
             return .ordered(PairCondition.order(value, thresholdValue))
@@ -208,7 +227,7 @@ enum PairCondition {
                   let temporal = type == "Time" ? PairTemporal.time(text) : PairTemporal.dateTime(text) else {
                 return nil
             }
-            self = .temporal(temporal, isTime: type == "Time")
+            self = .temporal(temporal, type: type == "Time" ? .time : type == "Date" ? .date : .dateTime)
         case "Coding":
             guard let coding = value as? FHIRJSONObject else {
                 return nil
@@ -220,7 +239,6 @@ enum PairCondition {
             }
             self = .quantity(Quantity(
                 value: PairRules.decimal(quantity["value"]),
-                comparator: quantity["comparator"] as? String,
                 system: quantity["system"] as? String,
                 code: quantity["code"] as? String,
                 unit: quantity["unit"] as? String
@@ -290,6 +308,8 @@ enum PairCondition {
             return code == expectedCode && system == expectedSystem
         case let (.reference(answer), .reference(value)):
             return answer != nil && answer == value
+        case let (.quantity(answer), .quantity(value)):
+            return answer.equals(value)
         default:
             switch order(comparedTo: expected) {
             case .ordered(let result): return result == .orderedSame
@@ -303,8 +323,9 @@ enum PairCondition {
         switch (self, expected) {
         case let (.number(answer), .number(value)):
             .ordered(Self.order(answer, value))
-        case let (.temporal(answer, answerIsTime), .temporal(value, valueIsTime)) where answerIsTime == valueIsTime:
-            answer.compare(to: value).map(Ordering.ordered) ?? .unknown
+        case let (.temporal(answer, answerType), .temporal(value, valueType)):
+            // FHIR's date, dateTime and time do not stand in for each other.
+            (answerType == valueType ? answer.compare(to: value) : nil).map(Ordering.ordered) ?? .unknown
         case let (.quantity(answer), .quantity(threshold)):
             answer.order(comparedTo: threshold)
         default:

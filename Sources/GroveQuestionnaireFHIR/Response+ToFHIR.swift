@@ -91,12 +91,7 @@ extension QuestionnaireResponses.Response {
                 }
                 value = .integer(FHIRPrimitive(FHIRInteger(integer)))
             case .quantity:
-                value = .quantity(Quantity(
-                    code: config.unitCode?.asFHIRStringPrimitive(),
-                    system: config.unitSystem?.asFHIRURIPrimitive(),
-                    unit: (config.unit.base.isEmpty ? config.unitCode : config.unit.base)?.asFHIRStringPrimitive(),
-                    value: response.shortestFHIRDecimal
-                ))
+                value = .quantity(Quantity(config.recordedUnit(ofAnswerIn: nil), value: response.shortestFHIRDecimal))
             case .decimal:
                 value = .decimal(response.shortestFHIRDecimal)
             }
@@ -106,14 +101,8 @@ extension QuestionnaireResponses.Response {
                 throw FHIRResponseConversionError("Invalid Input")
             }
             // The participant chose the unit (questionnaire-unitOption).
-            let unitOption = config.unitOptions.first { $0.code == unitCode }
             responseItem.answer = [
-                .init(value: .quantity(Quantity(
-                code: unitCode.asFHIRStringPrimitive(),
-                system: (unitOption?.system ?? config.unitSystem)?.asFHIRURIPrimitive(),
-                unit: (unitOption?.display.base ?? (config.unit.base.isEmpty ? unitCode : config.unit.base)).asFHIRStringPrimitive(),
-                value: response.shortestFHIRDecimal
-            )))
+                .init(value: .quantity(Quantity(config.recordedUnit(ofAnswerIn: unitCode), value: response.shortestFHIRDecimal)))
             ]
         case .choice(let response):
             guard case .choice(let config) = task.kind.variant else {
