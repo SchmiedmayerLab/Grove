@@ -195,45 +195,65 @@ class FullGuideTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 opaque.render(self.raw)
 
-    def test_bundle_rebind_only_exact_allowlist_entry(self):
-        text = f'prefix\n        "{profiles.REVISION}": ["{full.PRIOR_COVERAGE}"],\nsuffix\n'
-        with patch.object(full, "PRIOR_BUNDLE_CATALOG", profiles.digest(text.encode())), \
-                patch.object(full, "FULL_COVERAGE", self.sha):
-            result = full.rebind_bundle_catalog(text, self.sha)
-            self.assertEqual(result, text.replace(full.PRIOR_COVERAGE + '"', full.PRIOR_COVERAGE + '", "' + self.sha + '"'))
-            self.assertEqual(full.rebind_bundle_catalog(result, self.sha), result)
-            with self.assertRaises(ValueError):
-                full.rebind_bundle_catalog(text + "changed", self.sha)
+    def test_bundle_rebind_exact_historical_and_formatted_catalogs(self):
+        root = Path(__file__).resolve().parents[2]
+        text = (root / "Sources/GroveFHIRContract/BundleRuleAttributionCatalog.swift").read_text(encoding="utf-8")
+        prior = (full.PRIOR_COVERAGE,)
+        guide = (*prior, full.FULL_COVERAGE)
+        combined = (*guide, full.COMBINED_COVERAGE)
+        # Construct each exact source independently of the generator's row formatter.
+        def row(pins, legacy=False):
+            if legacy or len(pins) == 1:
+                return f'        "{profiles.REVISION}": [' + ", ".join(f'"{pin}"' for pin in pins) + "],"
+            return (f'        "{profiles.REVISION}": [\n'
+                    + ",\n".join(f'            "{pin}"' for pin in pins) + "\n        ],")
 
-    def test_bundle_rebind_requires_intermediate_full_guide_pin(self):
-        one = f'prefix\n        "{profiles.REVISION}": ["{full.PRIOR_COVERAGE}"],\nsuffix\n'
-        two = one.replace(full.PRIOR_COVERAGE + '"', full.PRIOR_COVERAGE + '", "' + full.FULL_COVERAGE + '"')
-        with patch.object(full, "PRIOR_BUNDLE_CATALOG", profiles.digest(one.encode())), \
-                patch.object(full, "FULL_BUNDLE_CATALOG", profiles.digest(two.encode())):
-            self.assertEqual(full.rebind_bundle_catalog(one, full.FULL_COVERAGE), two)
-            with self.assertRaises(ValueError):
-                full.rebind_bundle_catalog(one, full.PRIMITIVE_COVERAGE)
-            three = full.rebind_bundle_catalog(two, full.PRIMITIVE_COVERAGE)
-            self.assertEqual(full.rebind_bundle_catalog(three, full.PRIMITIVE_COVERAGE), three)
-            for invalid in (two + "changed", three + "changed"):
-                with self.assertRaises(ValueError):
-                    full.rebind_bundle_catalog(invalid, full.PRIMITIVE_COVERAGE)
-            with self.assertRaises(ValueError):
-                full.rebind_bundle_catalog(one, "0" * 64)
+        current = row(combined)
+        self.assertEqual(text.count(current), 1)
 
-    def test_combined_bundle_rebind_preserves_exact_full_guide_pin(self):
-        one = f'prefix\n        "{profiles.REVISION}": ["{full.PRIOR_COVERAGE}"],\nsuffix\n'
-        two = one.replace(full.PRIOR_COVERAGE + '"', full.PRIOR_COVERAGE + '", "' + full.FULL_COVERAGE + '"')
-        with patch.object(full, "PRIOR_BUNDLE_CATALOG", profiles.digest(one.encode())), \
-                patch.object(full, "FULL_BUNDLE_CATALOG", profiles.digest(two.encode())):
-            three = full.rebind_bundle_catalog(two, full.COMBINED_COVERAGE)
-            self.assertIn(full.FULL_COVERAGE, three)
-            self.assertIn(full.COMBINED_COVERAGE, three)
-            self.assertNotIn(full.PRIMITIVE_COVERAGE, three)
-            self.assertEqual(full.rebind_bundle_catalog(three, full.COMBINED_COVERAGE), three)
-            for invalid in (one, two + "changed", three + "changed"):
-                with self.assertRaises(ValueError):
-                    full.rebind_bundle_catalog(invalid, full.COMBINED_COVERAGE)
+        def catalog(pins, legacy=False):
+            return text.replace(current, row(pins, legacy))
+
+        transitions = (
+            (prior, prior, full.PRIOR_BUNDLE_CATALOG),
+            (prior, guide, full.PRIOR_BUNDLE_CATALOG),
+            (guide, (*guide, full.PRIMITIVE_COVERAGE), full.FULL_BUNDLE_CATALOG),
+            (guide, combined, full.FULL_BUNDLE_CATALOG),
+        )
+        for before, after, historical_digest in transitions:
+            with self.subTest(coverage=after[-1]):
+                self.assertEqual(profiles.digest(catalog(before, legacy=True).encode()), historical_digest)
+                expected = catalog(after)
+                for pins in (before, after):
+                    for legacy in (True, False):
+                        self.assertEqual(full.rebind_bundle_catalog(catalog(pins, legacy), after[-1]), expected)
+                self.assertEqual(full.rebind_bundle_catalog(expected, after[-1]), expected)
+                for pins in (before, after):
+                    for legacy in (True, False):
+                        source = catalog(pins, legacy)
+                        for invalid in (
+                            source + "changed",
+                            source.replace("effectiveRuleCount", "changedRuleCount", 1),
+                            source.replace("9979c5e1", "1979c5e1", 1),
+                            source.replace(row(pins, legacy), row(pins, legacy) * 2),
+                            source.replace(row(pins, legacy), " " + row(pins, legacy)),
+                            source.replace(pins[0], "0" * 64, 1),
+                            catalog((*pins, "0" * 64), legacy),
+                        ):
+                            with self.assertRaisesRegex(ValueError, "exact reviewed predecessor"):
+                                full.rebind_bundle_catalog(invalid, after[-1])
+                if len(after) > 1:
+                    with self.assertRaises(ValueError):
+                        full.rebind_bundle_catalog(catalog(tuple(reversed(after))), after[-1])
+        for target in (full.PRIMITIVE_COVERAGE, full.COMBINED_COVERAGE):
+            with self.assertRaises(ValueError):
+                full.rebind_bundle_catalog(catalog(prior), target)
+        for target in ("0" * 64, "X" * 64, ""):
+            with self.assertRaises(ValueError):
+                full.rebind_bundle_catalog(text, target)
+        with self.assertRaises(ValueError):
+            full.rebind_bundle_catalog(catalog((*guide, full.PRIMITIVE_COVERAGE)), full.COMBINED_COVERAGE)
+
 
     def test_static_output_uses_same_coverage_and_compiler_for_all_plan_families(self):
         path = Path(__file__).resolve().parents[1] / "generate-grove-fhir-static-invariants.py"
