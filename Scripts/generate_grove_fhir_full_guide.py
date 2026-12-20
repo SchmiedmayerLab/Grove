@@ -317,6 +317,13 @@ def verify_append_only(prior_raw, current_raw):
     # Bundle attribution rows. Rebind the handwritten digest only after review.
 
 
+def bundle_inventory_row(pins, *, legacy=False):
+    prefix = f'        "{REVISION}": ['
+    if legacy or len(pins) == 1:
+        return prefix + ", ".join(f'"{pin}"' for pin in pins) + "],"
+    return prefix + "\n" + ",\n".join(f'            "{pin}"' for pin in pins) + "\n        ],"
+
+
 def rebind_bundle_catalog(text, coverage_sha):
     """Extend only the exact already-reviewed inventory row; preserve every historical pin."""
     require(len(coverage_sha) == 64 and all(c in "0123456789abcdef" for c in coverage_sha),
@@ -324,14 +331,21 @@ def rebind_bundle_catalog(text, coverage_sha):
     require(coverage_sha in {PRIOR_COVERAGE, FULL_COVERAGE, PRIMITIVE_COVERAGE, COMBINED_COVERAGE},
             "unreviewed Bundle coverage transition")
     if coverage_sha in {PRIMITIVE_COVERAGE, COMBINED_COVERAGE}:
-        prior = f'        "{REVISION}": ["{PRIOR_COVERAGE}", "{FULL_COVERAGE}"],'
-        updated = f'        "{REVISION}": ["{PRIOR_COVERAGE}", "{FULL_COVERAGE}", "{coverage_sha}"],'
+        prior = (PRIOR_COVERAGE, FULL_COVERAGE)
         expected = FULL_BUNDLE_CATALOG
     else:
-        prior = f'        "{REVISION}": ["{PRIOR_COVERAGE}"],'
-        updated = prior if coverage_sha == PRIOR_COVERAGE else f'        "{REVISION}": ["{PRIOR_COVERAGE}", "{FULL_COVERAGE}"],'
+        prior = (PRIOR_COVERAGE,)
         expected = PRIOR_BUNDLE_CATALOG
-    original = text.replace(updated, prior) if text.count(updated) == 1 else text
-    require(digest(original.encode()) == expected and original.count(prior) == 1,
-            "Bundle attribution source differs from the exact reviewed predecessor")
-    return original.replace(prior, updated)
+    historical_prior = bundle_inventory_row(prior, legacy=True)
+    updated = prior if coverage_sha == prior[-1] else (*prior, coverage_sha)
+    formatted = bundle_inventory_row(updated)
+    # Only these exact row spellings may be reversed to the historical predecessor.
+    # The digest still covers every byte of that predecessor, including its original row.
+    for row in {historical_prior, bundle_inventory_row(prior),
+                bundle_inventory_row(updated, legacy=True), formatted}:
+        if text.count(row) != 1:
+            continue
+        original = text.replace(row, historical_prior)
+        if original.count(historical_prior) == 1 and digest(original.encode()) == expected:
+            return original.replace(historical_prior, formatted)
+    raise ValueError("Bundle attribution source differs from the exact reviewed predecessor")

@@ -325,34 +325,8 @@ extension StructuralRuleEvaluator {
         var findings: [FieldOutcome] = []
         var applicable = false
         for parent in parents {
-            let count: Int
-            var failed: [Int] = []
-            if parent.members[field.member.metadataName] != nil {
-                guard case .known(let occurrences) = arm.read(parent.members, remaining: &remaining, allowEmptyObject: false) else {
-                    return .unresolved
-                }
-                do {
-                    for occurrence in occurrences {
-                        try StaticObservationPresenceProjection.proveOccurrence(
-                            occurrence, remaining: &remaining, requireLiteralPrimitiveExtensionPayload: true
-                        )
-                    }
-                } catch {
-                    return .unresolved
-                }
-                count = occurrences.count
-            } else {
-                guard case .known(let occurrences) = field.member.occurrences(in: parent.members, remaining: &remaining) else {
-                    return .unresolved
-                }
-                count = occurrences.count
-                for (index, occurrence) in occurrences.enumerated() {
-                    if !field.wireKind.matches(occurrence) {
-                        failed.append(index)
-                    } else if !arm.provedPrimitiveValue(occurrence) {
-                        return .unresolved
-                    }
-                }
+            guard let (count, failed) = readNestedPrimitive(field, arm: arm, parent: parent, remaining: &remaining) else {
+                return .unresolved
             }
             guard count > 0 else {
                 continue
@@ -365,5 +339,40 @@ extension StructuralRuleEvaluator {
             }
         }
         return applicable ? .findings(findings) : .notApplicable
+    }
+
+    private static func readNestedPrimitive(
+        _ field: Field, arm: InheritedInvariantEvaluator.Arm, parent: ParentOccurrence, remaining: inout Int
+    ) -> (count: Int, failed: [Int])? {
+        let count: Int
+        var failed: [Int] = []
+        if parent.members[field.member.metadataName] != nil {
+            guard case .known(let occurrences) = arm.read(parent.members, remaining: &remaining, allowEmptyObject: false) else {
+                return nil
+            }
+            do {
+                for occurrence in occurrences {
+                    try StaticObservationPresenceProjection.proveOccurrence(
+                        occurrence, remaining: &remaining, requireLiteralPrimitiveExtensionPayload: true
+                    )
+                }
+            } catch {
+                return nil
+            }
+            count = occurrences.count
+        } else {
+            guard case .known(let occurrences) = field.member.occurrences(in: parent.members, remaining: &remaining) else {
+                return nil
+            }
+            count = occurrences.count
+            for (index, occurrence) in occurrences.enumerated() {
+                if !field.wireKind.matches(occurrence) {
+                    failed.append(index)
+                } else if !arm.provedPrimitiveValue(occurrence) {
+                    return nil
+                }
+            }
+        }
+        return (count, failed)
     }
 }

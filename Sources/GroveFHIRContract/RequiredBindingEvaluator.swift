@@ -413,17 +413,17 @@ extension RequiredBindingEvaluator {
         let system: String
         let code: String
 
-        // Only a single literal Coding can prove one of the distinct generated patterns.
-        // A concept containing translations or two role codes may satisfy multiple slices.
-        func selection(_ identifier: Object) -> Membership {
-            Self.discriminator(identifier)?.membership(system: system, code: code) ?? .unresolved
-        }
-
         static func discriminator(_ identifier: Object) -> LiteralCodingDiscriminator? {
             guard IdentifierUseCollection.literalIdentifier(identifier) else {
                 return nil
             }
             return RequiredBindingEvaluator.literalConceptDiscriminator(identifier["type"])
+        }
+
+        // Only a single literal Coding can prove one of the distinct generated patterns.
+        // A concept containing translations or two role codes may satisfy multiple slices.
+        func selection(_ identifier: Object) -> Membership {
+            Self.discriminator(identifier)?.membership(system: system, code: code) ?? .unresolved
         }
     }
 
