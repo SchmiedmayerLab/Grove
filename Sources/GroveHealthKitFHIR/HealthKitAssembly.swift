@@ -111,6 +111,9 @@ struct HealthKitAssembly: Sendable {
                 outputs += try content.segments(workout, metadata: metadata)
             }
             return [try graph(for: sample, type: plan.sourceType, metadata: metadata, outputs: outputs, request: request)]
+        case .food:
+            // Correlation members need their own policies, resolved by the exporter before concurrent construction.
+            throw HealthKitConversionError.ValueFailure.shapeInvalid
         case .clinical(let document):
             let carried = try clinicalDocument(sample, plan: plan, document: document)
             return try documentGraph(for: sample, plan: plan, document: carried, request: request)
@@ -159,8 +162,7 @@ struct HealthKitAssembly: Sendable {
             }
             outputs[index].writerRecord = facts.writerRecord
         }
-        let unmapped = metadata.unmappedValues(in: outputs, device: facts.recordingDevice, omittedDeviceKeys: disclosure.omittedDeviceKeys)
-        let sourceMetadata = HealthKitSourceMetadata(sample: sample, values: unmapped, policy: options.metadata)
+        let sourceMetadata = sourceMetadata(of: sample, metadata: metadata, outputs: outputs, facts: facts)
         if let container = sourceMetadata.container {
             outputs[0].trailingExtensions.append(container)
         }
@@ -170,7 +172,7 @@ struct HealthKitAssembly: Sendable {
             outputs: outputs,
             recordingDevice: facts.recordingDevice,
             writer: facts.writer,
-            sourceExtensions: facts.sourceRevision.map { [$0] } ?? [],
+            sourceExtensions: facts.sourceExtensions,
             converterRole: request.converterRole
         )
         var validation = Swift.Duration.zero
@@ -188,6 +190,23 @@ struct HealthKitAssembly: Sendable {
         )
     }
 
+    /// The source metadata the record preserves under the metadata policy: what neither `outputs`, the facts' recording
+    /// Device nor the source extensions represent and no device policy omits.
+    private func sourceMetadata(
+        of sample: HKSample,
+        metadata: HealthKitSampleMetadata,
+        outputs: [ExchangeOutputDraft],
+        facts: SourceFacts
+    ) -> HealthKitSourceMetadata {
+        let unmapped = metadata.unmappedValues(
+            in: outputs,
+            device: facts.recordingDevice,
+            omittedDeviceKeys: disclosure.omittedDeviceKeys,
+            sourceKeys: facts.sourceMetadataKeys
+        )
+        return HealthKitSourceMetadata(sample: sample, values: unmapped, policy: options.metadata)
+    }
+
     /// The metadata keys the record withholds, sorted: what `outputs` and the facts' recording Device do not represent, the
     /// metadata extension does not preserve and no policy omits, and the sync identifier whose text could not be disclosed.
     private func withheldKeys(
@@ -200,6 +219,7 @@ struct HealthKitAssembly: Sendable {
             in: outputs,
             device: facts.recordingDevice,
             omittedDeviceKeys: disclosure.omittedDeviceKeys,
+            sourceKeys: facts.sourceMetadataKeys,
             preservedSampleKeys: sourceMetadata.preservedKeys,
             excludedSampleKeys: sourceMetadata.excludedKeys
         )

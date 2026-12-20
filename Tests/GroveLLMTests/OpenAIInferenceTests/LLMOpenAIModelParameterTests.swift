@@ -50,6 +50,22 @@ class LLMOpenAIModelParameterTests: LLMOpenAIInferenceTests {
     }
 
     @MainActor
+    @Test("A gateway that refuses the usage field can leave it out", arguments: [true, false])
+    func streamUsageIsRequestedUnlessDisabled(requestsStreamUsage: Bool) async throws {
+        let platform = LLMOpenAIPlatform(
+            configuration: .init(authToken: .constant("fixture"), requestsStreamUsage: requestsStreamUsage)
+        )
+        let session = platform(with: LLMOpenAISchema(parameters: .init(modelType: .gpt4o), injectIntoContext: true))
+        session.context.append(userMessage: "Hello!")
+        guard case let .json(body) = try await session.openAIChatQuery().body else {
+            Issue.record("Expected a JSON body")
+            return
+        }
+        #expect(body.value2.stream_options?.include_usage == (requestsStreamUsage ? true : nil))
+        #expect((body.value2.stream_options == nil) == !requestsStreamUsage)
+    }
+
+    @MainActor
     @Test("A caller who asks for nothing sends nothing")
     func noResponseFormatMeansNoField() async throws {
         let session = try makeParameterSession(modelType: .gpt5_mini, responseFormat: nil)

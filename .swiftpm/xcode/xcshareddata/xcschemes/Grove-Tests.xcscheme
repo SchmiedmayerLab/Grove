@@ -62,6 +62,9 @@
             reference = "container:Tests/TestPlans/GroveLLM.xctestplan">
          </TestPlanReference>
          <TestPlanReference
+            reference = "container:Tests/TestPlans/GroveLegacyIdentifiers.xctestplan">
+         </TestPlanReference>
+         <TestPlanReference
             reference = "container:Tests/TestPlans/GroveLicense.xctestplan">
          </TestPlanReference>
          <TestPlanReference

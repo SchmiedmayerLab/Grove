@@ -21,6 +21,8 @@ private struct ChatInterventionBanners: View {
     /// How much room there is for the banners, which scroll if they need more.
     let maximumHeight: CGFloat
 
+    @Environment(\.chatColumns) private var columns
+
     var body: some View {
         let banners = interventions.banners(inChat: chatID, besidesCardsFor: cardMessages, where: isIncluded)
         VStack(spacing: 0) {
@@ -34,8 +36,12 @@ private struct ChatInterventionBanners: View {
                     }
                 }
                 .modifier(FloatingBackground())
-                .padding(.horizontal, 12)
+                .padding(.horizontal)
                 .padding(.vertical, 8)
+                // As wide as the conversation, or its leading column, where what the participant doesn't write goes.
+                .frame(maxWidth: columns?.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .conversationWidth()
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
@@ -310,6 +316,8 @@ struct ChatInterventionOverlay: ViewModifier {
 @available(iOS 18, macOS 15, watchOS 11, *)
 struct ChatInterventionCardInset: ViewModifier {
     let messageID: ChatEntity.ID
+    /// The side of the conversation the message is on.
+    let alignment: Alignment
     /// Whether an intervention is attached to the message.
     let isFlagged: Bool
 
@@ -320,6 +328,8 @@ struct ChatInterventionCardInset: ViewModifier {
             content
             if isFlagged, let context {
                 ChatInterventionCards(interventions: context.interventions, chatID: context.chatID, messageID: messageID)
+                    .readableMessageWidth(alignment: alignment)
+                    .frame(maxWidth: .infinity, alignment: alignment)
                     .padding(.top, 10)
                     .transition(.opacity)
             }

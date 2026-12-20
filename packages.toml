@@ -98,11 +98,11 @@ uiTests = ["iOS"]
 
 [GroveFHIR]
 platforms = ["iOS", "macOS", "Linux"]
-targets = ["GroveFHIRContract", "GroveFHIR", "GroveFHIRMockPatients"]
-tests = ["GroveFHIRTests"]
+targets = ["GroveFHIRContract", "GroveFHIR", "GroveFHIRMockPatients", "GroveProviderFHIR"]
+tests = ["GroveFHIRTests", "GroveProviderFHIRTests"]
 uiTests = ["iOS"]
-# The shared contract module builds on Linux and is gated here, where it lives.
-linuxTargets = ["GroveFHIRContract"]
+# The shared contract module and the provider converters build on Linux and are gated here, where they live.
+linuxTargets = ["GroveFHIRContract", "GroveProviderFHIR"]
 
 [GroveFileFormats]
 platforms = ["iOS", "macOS", "watchOS", "visionOS", "tvOS"]
@@ -145,6 +145,11 @@ tests = ["GroveLLMTests"]
 # are what a server actually uses, so those are what Linux checks.
 linuxTargets = ["GroveLLM", "GeneratedOpenAIClient", "GroveLLMOpenAI", "GroveLLMAnthropic", "GroveLLMGemini"]
 uiTests = ["iOS", "iPadOS", "visionOS"]
+
+[GroveLegacyIdentifiers]
+platforms = ["iOS", "macOS", "macCatalyst", "watchOS", "visionOS", "tvOS"]
+targets = ["GroveLegacyIdentifiers"]
+tests = ["GroveLegacyIdentifiersTests"]
 
 [GroveLicense]
 platforms = ["iOS"]

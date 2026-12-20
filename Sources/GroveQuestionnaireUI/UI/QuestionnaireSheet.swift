@@ -92,22 +92,14 @@ public struct QuestionnaireSheet: View {
             }
         }
         .accessibilityIdentifier("GroveQuestionnaireNavStack")
-        // The bar is the sheet's, not a page's: pages come and go beneath it while it eases to the next value.
-        .overlay(alignment: .top) {
-            ZStack {
-                // Not before the page has said where its content starts: the line would sit on the top edge for a frame.
-                if let fraction = progressState.fraction, progressState.contentTop > 0 {
-                    QuestionnaireProgressBar(fraction: Self.barFraction(fraction, within: progressRange))
-                        .padding(.top, progressState.contentTop)
-                        .transition(.opacity)
-                }
-            }
-            .animation(.default, value: progressState.fraction == nil)
-            // From the stack's own top edge: the page measures its inset from there, status bar included when the
-            // sheet covers the whole screen.
-            .ignoresSafeArea(edges: .top)
-        }
+        .modifier(QuestionnaireProgressPresentation(
+            fraction: progressState.fraction.map { Self.barFraction($0, within: progressRange) },
+            contentTop: progressState.contentTop
+        ))
         .environment(progressState)
+        #if os(iOS)
+        .presentationBackground(Color(uiColor: .systemGroupedBackground))
+        #endif
         .environment(\.questionnaireHints, hints)
         .environment(\.questionnaireLanguage, questionnaire.renderingLanguage(for: locale))
         // The sheet knows the shape its content wants; asking every app to say so again only
