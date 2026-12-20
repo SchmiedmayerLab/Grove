@@ -14,8 +14,8 @@ name: Deployment Floor
 # regular Tests workflow can't catch a missing annotation — it builds at the current OS wave (OS 26),
 # where every API is available. Build-only: no tests run and the deployment target is never overridden.
 #
-# A pull request that changes nothing these builds compile skips them, and the gate below still passes. That includes
-# one that only edits this workflow: its builds then run on main.
+# A pull request or a push that changes nothing these builds compile skips them, and the gate below still passes. That
+# includes one that only edits this workflow.
 
 on:
   push:
@@ -79,7 +79,7 @@ jobs:
       - name: Verify build-floor results
         run: |
           if [ "${{needs.changes.outputs.floor}}" = "false" ] && [ "${{needs.build-floor.result}}" = "skipped" ]; then
-            echo "This pull request changes nothing the floor builds compile."
+            echo "Nothing the floor builds compile has changed."
             exit 0
           fi
           echo "build-floor = ${{needs.build-floor.result}}"

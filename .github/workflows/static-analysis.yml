@@ -28,8 +28,8 @@ env:
   ANALYSIS_XCODE_VERSION: 'latest-stable'
 
 jobs:
-  # Dead Code Analysis and Documentation build the whole package, so a pull request that changes nothing they read skips
-  # them, also when it only edits this workflow. GitHub counts a skipped required check as passed.
+  # Dead Code Analysis and Documentation build the whole package, so a pull request or a push that changes nothing they
+  # read skips them, also when it only edits this workflow. GitHub counts a skipped required check as passed.
   changes:
     name: Detect analysis changes
     runs-on: ubuntu-latest
