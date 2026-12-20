@@ -62,11 +62,11 @@ struct ConversionProvenanceValidationTests {
         let result = try validate { root in
             var entities = root["entity"] as? [[String: Any]] ?? []
             let agent = (root["agent"] as? [[String: Any]])?.first ?? [:]
-            entities[0]["agent"] = [[
-                "type": ["coding": [["system": GeneratedProvenanceValidation.author.system,
-                                      "code": knownAuthor ? GeneratedProvenanceValidation.author.code : "other-role"]]],
-                "who": agent["who"] ?? [:]
-            ]]
+            let coding = [
+                "system": GeneratedProvenanceValidation.author.system,
+                "code": knownAuthor ? GeneratedProvenanceValidation.author.code : "other-role"
+            ]
+            entities[0]["agent"] = [["type": ["coding": [coding]], "who": agent["who"] ?? [:]]]
             root["entity"] = entities
         }
         #expect(result.outcome == .indeterminate, "\(result.diagnostics)")
