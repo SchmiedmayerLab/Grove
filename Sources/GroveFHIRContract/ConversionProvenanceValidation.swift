@@ -51,7 +51,9 @@ struct ConversionProvenanceValidation {
         if let id = root["id"] {
             require(
                 id.string.map(RepositoryID.isValidFHIRID) == true,
-                "profile.id", "Provenance.id", "Invalid R4 id"
+                "profile.id",
+                "Provenance.id",
+                "Invalid R4 id"
             )
         }
         members(meta, allowed: ["profile"], at: "Provenance.meta")
@@ -157,7 +159,9 @@ struct ConversionProvenanceValidation {
     /// Establish the common producer author edge using the original base Provenance.agent reference.
     /// Other legal participation types and targets remain eligible for official validation.
     private mutating func checkSourceAgents(_ written: LosslessJSONValue?, typed: [ProvenanceAgent], at path: String) {
-        guard written != nil || !typed.isEmpty else { return }
+        guard written != nil || !typed.isEmpty else {
+            return
+        }
         guard let agents = written?.array, agents.count == typed.count else {
             deferCheck("profile.source-agent-coverage", path)
             return
@@ -176,14 +180,21 @@ struct ConversionProvenanceValidation {
             concept(object["type"], expected: Facts.author, at: location + ".type")
             let resource = matchedReference(object["who"], typed: typed[index].who, at: location + ".who")
             guard case .device(let device)? = resource, hasClaim(device.meta, in: Facts.assemblerClaims),
-                  inspectTarget(object["who"], typed: typed[index].who, type: .device,
-                                profiles: Facts.assemblerClaims, at: location + ".who") == .verified else {
+                  inspectTarget(
+                      object["who"],
+                      typed: typed[index].who,
+                      type: .device,
+                      profiles: Facts.assemblerClaims,
+                      at: location + ".who"
+                  ) == .verified else {
                 deferCheck("profile.source-agent-target", location + ".who")
                 continue
             }
         }
     }
+}
 
+extension ConversionProvenanceValidation {
     private mutating func checkTargets(_ provenance: Provenance, root: Object, expected: String) {
         let path = "Provenance.target"
         let rawTargets = root["target"]?.array ?? []
