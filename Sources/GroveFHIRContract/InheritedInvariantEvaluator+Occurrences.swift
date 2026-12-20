@@ -19,11 +19,12 @@ extension InheritedInvariantEvaluator {
         let passed: Bool
     }
 
-    /// Retain only the last successfully inspected ordinary parent path within one source object.
+    /// Retain only the last successfully inspected compatible parent path within one source object.
     /// Each reuse still charges the exact original traversal cost to the occurrence budget.
     struct ParentCache {
         // Parent paths are nonempty; an empty path has no cached traversal.
         fileprivate var path: [Int] = []
+        fileprivate var identifierSliceBindingField: Int?
         fileprivate var occurrences: [Located] = []
         fileprivate var cost = 0
     }
@@ -173,9 +174,10 @@ extension InheritedInvariantEvaluator {
         _ field: Field, root: Located, identifierDiscriminators: inout IdentifierDiscriminators,
         remaining: inout Int, cache: inout ParentCache
     ) -> LocatedResult {
-        let ordinary = field.identifierSliceBindingField == nil && !field.identifierExtensionSlice
-            && field.componentPattern == nil && field.choiceType == nil && field.fixedCodingSlice == nil
-        if ordinary, cache.path == field.parents, cache.cost <= remaining {
+        let reusable = !field.identifierExtensionSlice && field.componentPattern == nil && field.choiceType == nil && field.fixedCodingSlice == nil
+            && (field.identifierSliceBindingField == nil || (field.parents.count == 1 && field.sliceURL == nil))
+        if reusable, cache.path == field.parents, cache.identifierSliceBindingField == field.identifierSliceBindingField,
+           cache.cost <= remaining {
             remaining -= cache.cost
             return .known(cache.occurrences)
         }
@@ -204,8 +206,9 @@ extension InheritedInvariantEvaluator {
             }
             located = next
         }
-        if ordinary {
+        if reusable {
             cache.path = field.parents
+            cache.identifierSliceBindingField = field.identifierSliceBindingField
             cache.occurrences = located
             cache.cost = before - remaining
         }

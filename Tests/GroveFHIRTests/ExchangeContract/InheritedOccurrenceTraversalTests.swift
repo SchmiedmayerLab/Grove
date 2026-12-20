@@ -246,3 +246,54 @@ struct InheritedOccurrenceTraversalTests {
         }
     }
 }
+
+extension InheritedOccurrenceTraversalTests {
+    @Test
+    func selectedIdentifierParentsPreserveSliceOrderAndBudget() throws {
+        let root = try #require(LosslessJSONValue(parsing: Data(WearableProfileValidatorTests.mobile.utf8)).object)
+        let identifiers = try #require(root["identifier"]?.array)
+        let first = try #require(identifiers.first)
+        let last = try #require(identifiers.last)
+        let generated = GeneratedProfileValidation.inheritedInvariantFields
+        let fields = generated.indices.filter { index in
+            let field = generated[index]
+            return field.parents.count == 1 && GeneratedProfileValidation.inheritedInvariantMembers[field.parents[0]].logical == "identifier"
+                && (field.identifierSliceBindingField == 40 || field.identifierSliceBindingField == 41)
+        }
+        let firstSlice = fields.filter { generated[$0].identifierSliceBindingField == 40 && !generated[$0].identifierExtensionSlice }
+        let secondSlice = fields.filter { generated[$0].identifierSliceBindingField == 41 && !generated[$0].identifierExtensionSlice }
+        let firstTarget = try #require(firstSlice.first)
+        let secondTarget = try #require(secondSlice.first)
+        let ordinary = try #require(generated.indices.first {
+            generated[$0].parents == generated[firstTarget].parents && generated[$0].target == generated[firstTarget].target
+                && generated[$0].identifierSliceBindingField == nil && !generated[$0].identifierExtensionSlice
+                && generated[$0].componentPattern == nil && generated[$0].choiceType == nil && generated[$0].fixedCodingSlice == nil
+        })
+        let extensionTarget = try #require(fields.first { generated[$0].identifierExtensionSlice })
+        let sequence = [ordinary] + firstSlice + [secondTarget, extensionTarget, firstTarget, ordinary] + secondSlice + [firstTarget, firstTarget]
+        var modifier = try #require(first.object)
+        modifier["modifierExtension"] = .array([.object(["url": .string("https://example.org/unknown")])])
+        var failedChild = try #require(first.object)
+        failedChild["period"] = .object(["id": .string("only")])
+        var controls: [Object] = [root]
+        let cases: [[LosslessJSONValue]] = [
+            [last], [last, first], [first, last, first], [last, .object(failedChild)], [first, .null], [.object(modifier), last], []
+        ]
+        for values in cases {
+            var input = root
+            input["identifier"] = .array(values)
+            controls.append(input)
+        }
+        var absent = root
+        absent.removeValue(forKey: "identifier")
+        controls.append(absent)
+        var companion = root
+        companion["_identifier"] = .array([.object(["id": .string("annotation")]), .null])
+        controls.append(companion)
+        for input in controls {
+            for budget in Array(0...64) + [128, 256, 4096] {
+                verify(input, fields: sequence, budget: budget)
+            }
+        }
+    }
+}
