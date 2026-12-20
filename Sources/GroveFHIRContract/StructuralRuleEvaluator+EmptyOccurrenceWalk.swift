@@ -118,7 +118,9 @@ extension StructuralRuleEvaluator {
             })
         }
 
-        mutating func resolve(_ step: EmptyStep, parent: Int) -> State {
+        mutating func resolve(
+            _ step: EmptyStep, parent: Int, onPresent: ((AdmissionOccurrencePath, Int) -> Void)? = nil
+        ) -> State {
             guard remaining > 0, states.indices.contains(parent),
                   case .present(let parents) = states[parent], !parents.isEmpty,
                   let memberIndex = step.member, GeneratedProfileValidation.emptyOccurrenceMembers.indices.contains(memberIndex) else {
@@ -147,6 +149,7 @@ extension StructuralRuleEvaluator {
                     }
                     located.append(.init(indices: indices, occurrence: occurrence))
                 }
+                onPresent?(parent.indices, occurrences.count)
             }
             return .present(located)
         }

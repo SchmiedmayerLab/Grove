@@ -418,12 +418,17 @@ extension StructuralRuleEvaluator {
         ).subtracting(priorIDs).sorted()
         var accounted = priorIDs.union(ordinaryAbsent)
         let conditionalBounds = prior.conditionalBounds.filter { accounted.insert($0.rule.id).inserted }
+        let presentNodes = GeneratedProfileValidation.presentNodeCardinalityCoverageSHA256 == GeneratedProfileValidation.coverageSHA256
+            && GeneratedProfileValidation.presentNodeCardinalityEmptyRosterSHA256 == GeneratedProfileValidation.emptyOccurrenceRosterSHA256
+            && GeneratedProfileValidation.presentNodeCardinalityGuardedRosterSHA256 == GeneratedProfileValidation.guardedModifierAbsenceRosterSHA256
+            ? GeneratedProfileValidation.presentNodeCardinalityProfiles[profile.identity] : nil
         let empty = emptyOccurrenceEvidence(
             root: root,
             encoded: emptyProfile,
             canonicalProfile: profile.direct.canonicalIdentity,
             knownModifierContext: knownModifierContext,
-            accounted: &accounted
+            accounted: &accounted,
+            presentPlan: presentNodes
         )
         // Preserve existing conditional empty outcomes before admitting new present type evidence.
         let presentTypes = Task.isCancelled ? [] : prior.presentTypes.filter { accounted.insert($0.rule.id).inserted }

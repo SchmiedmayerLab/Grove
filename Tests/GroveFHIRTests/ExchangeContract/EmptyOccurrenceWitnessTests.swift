@@ -190,15 +190,17 @@ struct EmptyOccurrenceWitnessTests {
 }
 
 
-/// The earlier accounting tests subtract only observed conditional rule IDs, with duplicate routes
+/// Accounting tests subtract observed conditional absence and populated bound rule IDs, with duplicate routes
 /// and the existing conditional stages excluded from the new witness increment.
-func conditionalEmptyEvidenceIDs(_ evidence: StructuralProfileEvidence, excluding prior: Set<Int>) throws -> Set<Int> {
+func conditionalOccurrenceEvidenceIDs(_ evidence: StructuralProfileEvidence, excluding prior: Set<Int>) throws -> Set<Int> {
     let encoded = try #require(GeneratedProfileValidation.emptyOccurrenceProfiles[evidence.identity])
     guard case .known(let nodes) = StructuralRuleEvaluator.emptyPlan(encoded) else {
         Issue.record("Generated empty witness plan did not decode")
         return []
     }
-    let eligible = Set(nodes.flatMap { $0.passed + $0.absent })
+    let present = StructuralRuleEvaluator.presentNodePlan(GeneratedProfileValidation.presentNodeCardinalityProfiles[evidence.identity], nodes: nodes)
+    let valueTypes = GeneratedProfileValidation.identifierValueTypeProfiles[evidence.identity] ?? [:]
+    let eligible = Set(nodes.flatMap { $0.passed + $0.absent } + present.values.flatMap { $0 } + Array(valueTypes.values))
     let observed = Set(evidence.findings.filter(\.passed).map(\.rule.id) + evidence.notApplicableRuleIDs)
     return eligible.intersection(observed).subtracting(prior)
 }

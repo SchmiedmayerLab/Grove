@@ -1787,20 +1787,27 @@ def generate_from_index(index, archives, roots, closure, assets, catalog_files, 
                  structural_coverage, coverage["rules"], nested_coverage, inherited_coverage, source_sha)
     from generate_grove_fhir_full_guide import admission_tables
     admission = admission_tables(index, roots, coverage, coverage_json.encode(), archives, profile_claims, exchange_protocol)
-    from generate_grove_fhir_ordinary_absence import empty_witness_swift, ordinary_absence_projection, ordinary_absence_swift
+    from generate_grove_fhir_ordinary_absence import ordinary_absence_projection, ordinary_absence_swift
     absence = ordinary_absence_swift(ordinary_absence_projection(index, coverage), digest(coverage_json.encode()))
     from generate_grove_fhir_present_cardinality import present_cardinality_projection, present_cardinality_swift
-    present = present_cardinality_swift(present_cardinality_projection(index, coverage), coverage["rules"], digest(coverage_json.encode()))
-    empty = empty_witness_swift(index, coverage, digest(coverage_json.encode()))
+    present_projection = present_cardinality_projection(index, coverage)
+    present = present_cardinality_swift(present_projection, coverage["rules"], digest(coverage_json.encode()))
+    from generate_grove_fhir_empty_occurrence import empty_occurrence_projection, empty_occurrence_swift
+    empty_projection = empty_occurrence_projection(index, coverage, guarded_modifiers=True)
+    empty = empty_occurrence_swift(empty_projection, digest(coverage_json.encode()))
     from generate_grove_fhir_identifier_root_bounds import identifier_root_bounds, identifier_root_bounds_swift
-    identifier_bounds = identifier_root_bounds_swift(
-        identifier_root_bounds(index, coverage), coverage["rules"], digest(coverage_json.encode())
-    )
+    root_bounds = identifier_root_bounds(index, coverage)
+    identifier_bounds = identifier_root_bounds_swift(root_bounds, coverage["rules"], digest(coverage_json.encode()))
     from generate_grove_fhir_identifier_value_types import identifier_value_types, identifier_value_types_swift
     identifier_types = identifier_value_types_swift(
         identifier_value_types(index, coverage), coverage["rules"], digest(coverage_json.encode())
     )
-    return generated + binding_swift(required_bindings, coverage["rules"]) + admission + absence + present + empty + identifier_bounds + identifier_types, coverage_json
+    from generate_grove_fhir_present_node_cardinality import present_node_cardinality, present_node_cardinality_swift
+    present_nodes = present_node_cardinality_swift(
+        present_node_cardinality(index, coverage, empty_projection, present_projection, root_bounds),
+        coverage, empty_projection, present_projection, root_bounds, digest(coverage_json.encode())
+    )
+    return generated + binding_swift(required_bindings, coverage["rules"]) + admission + absence + present + empty + identifier_bounds + identifier_types + present_nodes, coverage_json
 
 
 def generate_from_packages(packages, archives, roots, closure, assets, catalog_files, source_sha=None):
