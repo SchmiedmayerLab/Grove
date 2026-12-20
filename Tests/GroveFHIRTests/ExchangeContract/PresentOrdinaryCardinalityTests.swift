@@ -42,7 +42,11 @@ struct PresentOrdinaryCardinalityTests {
     @Test
     func validDirectAndInheritedCountsPreserveOtherObligations() throws {
         let absent = try evaluate(#"{"resourceType":"Observation"}"#)
-        #expect(!absent.findings.contains { [646, 970, 971].contains($0.rule.id) })
+        let emptyBounds = absent.findings.filter { [646, 970, 971].contains($0.rule.id) }
+        #expect(Set(emptyBounds.map(\.rule.id)) == [646, 970, 971])
+        #expect(emptyBounds.count == 3)
+        let allEmptyBoundsPassed = emptyBounds.allSatisfy { $0.passed && $0.occurrenceCount == 0 }
+        #expect(allEmptyBoundsPassed)
         let present = try evaluate(#"{"resourceType":"Observation","meta":{"profile":["https://example.org/profile"]},"category":[{"text":"first"},{"text":"second"}]}"#)
         let selected = present.findings.filter { [646, 970, 971].contains($0.rule.id) }
         #expect(selected.count == 3)
