@@ -257,27 +257,13 @@ package enum StructuralRuleEvaluator {
         let profile = DetailedProfile(identity: profileIdentity, direct: definition, nested: nested, inherited: inherited)
         let present = GeneratedProfileValidation.presentCardinalityCoverageSHA256 == GeneratedProfileValidation.coverageSHA256
             ? GeneratedProfileValidation.presentCardinalityProfiles[profileIdentity] : nil
-        let needsModifierContext = present != nil || GeneratedProfileValidation.ordinaryParentAbsenceProfiles[profileIdentity] != nil
-        let knownModifierContext = needsModifierContext && modifierContextIsKnown(written)
+        let emptyProfile = GeneratedProfileValidation.emptyOccurrenceCoverageSHA256 == GeneratedProfileValidation.coverageSHA256
+            ? GeneratedProfileValidation.emptyOccurrenceProfiles[profileIdentity] : nil
+        let ordinary = GeneratedProfileValidation.ordinaryParentAbsenceProfiles[profileIdentity] != nil
+        let knownModifierContext = (present != nil || emptyProfile != nil || ordinary) && modifierContextIsKnown(written)
         let prior = collectDetailedEvidence(root, profile: profile, present: knownModifierContext ? present : nil)
-        let priorIDs = Set(prior.findings.map { $0.rule.id } + prior.invariants.map { $0.rule.id } + prior.unresolved + prior.absent)
-        let ordinaryAbsent = ordinaryParentAbsence(
-            root: root, profileIdentity: profileIdentity, nested: nested, knownModifierContext: knownModifierContext
-        ).subtracting(priorIDs).sorted()
-        var accounted = priorIDs.union(ordinaryAbsent)
-        let presentBounds = prior.present.filter { accounted.insert($0.rule.id).inserted }
-        return StructuralProfileEvidence(
-            identity: profileIdentity,
-            inventorySHA256: GeneratedProfileValidation.coverageSHA256,
-            findings: prior.findings + presentBounds,
-            invariantFindings: prior.invariants,
-            unresolvedRuleIDs: prior.unresolved,
-            notApplicableRuleIDs: prior.absent + ordinaryAbsent,
-            effectiveRuleCount: inherited.effectiveRuleCount,
-            unmappedRuleCount: prior.unmapped - ordinaryAbsent.count - presentBounds.count,
-            unresolvedReferenceCount: nested.unresolvedReferenceCount,
-            requiredImposedProfiles: nested.requiredImposedProfiles,
-            unresolvedProfileReferenceIDs: nested.unresolvedProfileReferenceIDs
+        return addConditionalEvidence(
+            prior, root: root, profile: profile, emptyProfile: emptyProfile, knownModifierContext: knownModifierContext
         )
     }
 
@@ -344,6 +330,7 @@ extension StructuralRuleEvaluator {
     }
 }
 
+
 extension StructuralRuleEvaluator {
     private struct DetailedProfile {
         let identity: [String]
@@ -394,8 +381,42 @@ extension StructuralRuleEvaluator {
         evidence.unresolved += invariants.unresolved + staticInvariants.unresolved + containment.unresolved
         evidence.absent += invariants.notApplicable + staticInvariants.notApplicable + containment.notApplicable
         evidence.present += invariants.presentCardinalityFindings
-        evidence.unmapped = evidence.unmapped - invariants.mappedIdentifiers
-            - staticInvariants.mappedRuleCount - containment.mappedRuleCount
+        evidence.unmapped -= invariants.mappedIdentifiers + staticInvariants.mappedRuleCount + containment.mappedRuleCount
         return evidence
+    }
+
+    private static func addConditionalEvidence(
+        _ prior: DetailedEvidence,
+        root: [String: LosslessJSONValue],
+        profile: DetailedProfile,
+        emptyProfile: String?,
+        knownModifierContext: Bool
+    ) -> StructuralProfileEvidence {
+        let priorIDs = Set(prior.findings.map { $0.rule.id } + prior.invariants.map { $0.rule.id } + prior.unresolved + prior.absent)
+        let ordinaryAbsent = ordinaryParentAbsence(
+            root: root, profileIdentity: profile.identity, nested: profile.nested, knownModifierContext: knownModifierContext
+        ).subtracting(priorIDs).sorted()
+        var accounted = priorIDs.union(ordinaryAbsent)
+        let presentBounds = prior.present.filter { accounted.insert($0.rule.id).inserted }
+        let empty = emptyOccurrenceEvidence(
+            root: root,
+            encoded: emptyProfile,
+            canonicalProfile: profile.direct.canonicalIdentity,
+            knownModifierContext: knownModifierContext,
+            accounted: &accounted
+        )
+        return StructuralProfileEvidence(
+            identity: profile.identity,
+            inventorySHA256: GeneratedProfileValidation.coverageSHA256,
+            findings: prior.findings + presentBounds + empty.findings,
+            invariantFindings: prior.invariants,
+            unresolvedRuleIDs: prior.unresolved,
+            notApplicableRuleIDs: prior.absent + ordinaryAbsent + empty.notApplicable,
+            effectiveRuleCount: profile.inherited.effectiveRuleCount,
+            unmappedRuleCount: prior.unmapped - ordinaryAbsent.count - presentBounds.count - empty.mappedCount,
+            unresolvedReferenceCount: profile.nested.unresolvedReferenceCount,
+            requiredImposedProfiles: profile.nested.requiredImposedProfiles,
+            unresolvedProfileReferenceIDs: profile.nested.unresolvedProfileReferenceIDs
+        )
     }
 }

@@ -143,3 +143,8 @@ def ordinary_absence_swift(applications, coverage_sha):
             lines.append(f'            .init(fieldIndex: {field["fieldIndex"]}, parentBounds: [{bounds}], ruleIDs: {field["ruleIDs"]}),')
         lines.append("        ],")
     return "\n".join(lines + ["    ]", "}", ""])
+
+
+def empty_witness_swift(index, report, coverage_sha):
+    from generate_grove_fhir_empty_occurrence import empty_occurrence_projection, empty_occurrence_swift
+    return empty_occurrence_swift(empty_occurrence_projection(index, report), coverage_sha)

@@ -86,12 +86,19 @@ struct OrdinaryParentAbsenceTests {
         #""udiCarrier":null"#,
         #""udiCarrier":[]"#,
         #""udiCarrier":[{}]"#,
-        #""udiCarrier":[{"deviceIdentifier":"identifier"}]"#,
         #""_udiCarrier":[{"id":"companion"}]"#
     ])
-    func reachedOrUnprovedUDIParentDoesNotProveAbsence(field: String) throws {
+    func malformedUDIParentDoesNotProveAbsence(field: String) throws {
         let evidence = try evaluate("{\"resourceType\":\"Device\",\(field)}", profile: host)
         #expect(Set([2980, 2982]).isDisjoint(with: evidence.notApplicableRuleIDs))
+    }
+
+    @Test
+    func reachedUDIParentProvesOnlyAbsentOptionalLeaf() throws {
+        let evidence = try evaluate(#"{"resourceType":"Device","udiCarrier":[{"deviceIdentifier":"identifier"}]}"#, profile: host)
+        #expect(evidence.notApplicableRuleIDs.contains(2980))
+        #expect(!evidence.notApplicableRuleIDs.contains(2982))
+        #expect(evidence.findings.contains { $0.rule.id == 2982 && $0.passed && $0.occurrenceCount == 0 && $0.parentIndices == [0] })
     }
 
     @Test(arguments: [

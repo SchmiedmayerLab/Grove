@@ -198,7 +198,7 @@ struct InheritedOccurrenceTraversalTests {
     // swiftlint:disable:next discouraged_optional_collection
     private func outcomes(_ result: Evaluator.LocatedResult, field: Evaluator.Field, remaining: inout Int) -> [Outcome]? {
         guard case .known(let located) = result,
-              case .known(let outcomes) = Evaluator.evaluateOccurrences(located, checks: field.checks, remaining: &remaining, detailed: false) else {
+              case .known(let outcomes) = Evaluator.evaluateOccurrences(located, checks: field.checks, remaining: &remaining, detailed: true) else {
             return nil
         }
         return outcomes.map { Outcome(rule: $0.rule.id, indices: $0.indices.indices, passed: $0.passed) }
@@ -245,6 +245,143 @@ struct InheritedOccurrenceTraversalTests {
                 for budget in [0, 1, 4, 16, 64, 256, 4096] {
                     verify(input, fields: plan.inherited, budget: budget)
                 }
+            }
+        }
+    }
+}
+
+extension InheritedOccurrenceTraversalTests {
+    @Test
+    func selectedIdentifierParentsPreserveSliceOrderAndBudget() throws {
+        let root = try #require(LosslessJSONValue(parsing: Data(WearableProfileValidatorTests.mobile.utf8)).object)
+        let identifiers = try #require(root["identifier"]?.array)
+        let first = try #require(identifiers.first)
+        let last = try #require(identifiers.last)
+        let generated = GeneratedProfileValidation.inheritedInvariantFields
+        let fields = generated.indices.filter { index in
+            let field = generated[index]
+            return field.parents.count == 1 && GeneratedProfileValidation.inheritedInvariantMembers[field.parents[0]].logical == "identifier"
+                && (field.identifierSliceBindingField == 40 || field.identifierSliceBindingField == 41)
+        }
+        let firstSlice = fields.filter { generated[$0].identifierSliceBindingField == 40 && !generated[$0].identifierExtensionSlice }
+        let secondSlice = fields.filter { generated[$0].identifierSliceBindingField == 41 && !generated[$0].identifierExtensionSlice }
+        let firstTarget = try #require(firstSlice.first)
+        let secondTarget = try #require(secondSlice.first)
+        let ordinary = try #require(generated.indices.first {
+            generated[$0].parents == generated[firstTarget].parents && generated[$0].target == generated[firstTarget].target
+                && generated[$0].identifierSliceBindingField == nil && !generated[$0].identifierExtensionSlice
+                && generated[$0].componentPattern == nil && generated[$0].choiceType == nil && generated[$0].fixedCodingSlice == nil
+        })
+        let extensionTarget = try #require(fields.first { generated[$0].identifierExtensionSlice })
+        let sequence = [ordinary] + firstSlice + [secondTarget, extensionTarget, firstTarget, ordinary] + secondSlice + [firstTarget, firstTarget]
+        var modifier = try #require(first.object)
+        modifier["modifierExtension"] = .array([.object(["url": .string("https://example.org/unknown")])])
+        var failedChild = try #require(first.object)
+        failedChild["period"] = .object(["id": .string("only")])
+        var controls: [Object] = [root]
+        let cases: [[LosslessJSONValue]] = [
+            [last], [last, first], [first, last, first], [last, .object(failedChild)], [first, .null], [.object(modifier), last], []
+        ]
+        for values in cases {
+            var input = root
+            input["identifier"] = .array(values)
+            controls.append(input)
+        }
+        var absent = root
+        absent.removeValue(forKey: "identifier")
+        controls.append(absent)
+        var companion = root
+        companion["_identifier"] = .array([.object(["id": .string("annotation")]), .null])
+        controls.append(companion)
+        for input in controls {
+            for budget in Array(0...64) + [128, 256, 4096] {
+                verify(input, fields: sequence, budget: budget)
+            }
+        }
+    }
+}
+
+extension InheritedOccurrenceTraversalTests {
+    private static let fixedCodingObservation = #"""
+    {"resourceType":"Observation","status":"final","category":[
+      {"coding":[{"system":"http://terminology.hl7.org/CodeSystem/observation-category","code":"laboratory"}]},
+      {"coding":[{"system":"http://terminology.hl7.org/CodeSystem/observation-category","code":"vital-signs"}],"text":"Vitals"},
+      {"coding":[{"system":"http://terminology.hl7.org/CodeSystem/observation-category","code":"vital-signs",
+                  "extension":[{"url":"https://example.org/coding-note","valueString":"Recorded"}]}],
+       "extension":[{"url":"https://example.org/category-note","valueString":"Routine"}]}],
+     "code":{"coding":[
+       {"system":"http://loinc.org","code":"8310-5","display":"Body temperature"},
+       {"system":"http://loinc.org","code":"8867-4","display":"Heart rate"},
+       {"system":"http://loinc.org","code":"8867-4","extension":[{"url":"https://example.org/coding-note","valueString":"Recorded"}]}]},
+     "subject":{"reference":"Patient/example"},"valueQuantity":{"value":72,"unit":"beats/minute"}}
+    """#
+
+    @Test
+    func fixedCodingSelectorEqualityIncludesEveryDescriptor() {
+        let system = "https://example.org/codes"
+        let code = "caf\u{E9}"
+        let selector = Evaluator.FixedCodingSlice(system: system, code: code, position: 0, codingExtension: 13, conceptExtension: 13)
+        let equal = Evaluator.FixedCodingSlice(system: system, code: code, position: 0, codingExtension: 13, conceptExtension: 13)
+        let variants: [Evaluator.FixedCodingSlice] = [
+            .init(system: "https://example.org/other", code: code, position: 0, codingExtension: 13, conceptExtension: 13),
+            .init(system: system, code: "cafe\u{301}", position: 0, codingExtension: 13, conceptExtension: 13),
+            .init(system: system, code: code, position: 1, codingExtension: 13, conceptExtension: 13),
+            .init(system: system, code: code, position: 0, codingExtension: 16, conceptExtension: 13),
+            .init(system: system, code: code, position: 0, codingExtension: 13, conceptExtension: nil)
+        ]
+        #expect(selector == equal)
+        for variant in variants {
+            #expect(selector != variant)
+        }
+    }
+
+    @Test
+    func selectedFixedCodingParentsPreserveSliceOrderAndBudget() throws {
+        let root = try #require(LosslessJSONValue(parsing: Data(Self.fixedCodingObservation.utf8)).object)
+        let generated = GeneratedProfileValidation.inheritedInvariantFields
+        let category = generated.indices.filter { generated[$0].fixedCodingSlice?.code == "vital-signs" }
+        let heartRate = generated.indices.filter { generated[$0].fixedCodingSlice?.code == "8867-4" }
+        let temperature = generated.indices.filter { generated[$0].fixedCodingSlice?.code == "8310-5" }
+        let heartRateChildren = heartRate.filter { generated[$0].parents.count == 2 }
+        let temperatureChildren = temperature.filter { generated[$0].parents.count == 2 }
+        let firstChild = try #require(heartRateChildren.first)
+        let targetSlice = try #require(heartRate.first { generated[$0].parents.count == 1 })
+        let ordinary = try #require(generated.indices.first {
+            generated[$0].parents == generated[firstChild].parents && generated[$0].fixedCodingSlice == nil
+                && generated[$0].identifierSliceBindingField == nil && !generated[$0].identifierExtensionSlice
+                && generated[$0].componentPattern == nil && generated[$0].choiceType == nil
+        })
+        #expect(category.count > 2)
+        #expect(heartRateChildren.count > 1)
+        #expect(temperatureChildren.count > 1)
+        let sequence = category + heartRate + temperatureChildren + [firstChild, targetSlice, firstChild, ordinary, firstChild, firstChild]
+        var absent = root
+        absent.removeValue(forKey: "category")
+        absent.removeValue(forKey: "code")
+        let categories = try #require(root["category"]?.array)
+        let firstCategory = try #require(categories.first?.object)
+        var nonmatching = root
+        nonmatching["category"] = .array([.object(firstCategory)])
+        let weight: LosslessJSONValue = .object(["system": .string("http://loinc.org"), "code": .string("29463-7")])
+        nonmatching["code"] = .object(["coding": .array([weight])])
+        var ambiguous = root
+        let codings = try #require(firstCategory["coding"]?.array)
+        var translated = firstCategory
+        translated["coding"] = .array(codings + codings)
+        ambiguous["category"] = .array(categories + [.object(translated)])
+        var concept = try #require(root["code"]?.object)
+        let primaryCodings = try #require(concept["coding"]?.array)
+        let localCoding: LosslessJSONValue = .object(["system": .string("urn:oid:1.2.3"), "code": .string("local")])
+        concept["coding"] = .array(primaryCodings + [localCoding])
+        ambiguous["code"] = .object(concept)
+        var incomplete = root
+        var lastCoding = try #require(primaryCodings.last?.object)
+        lastCoding["extension"] = .array([.object(["url": .string("https://example.org/coding-note")])])
+        concept["coding"] = .array(Array(primaryCodings.dropLast()) + [.object(lastCoding)])
+        incomplete["code"] = .object(concept)
+        for input in [root, absent, nonmatching, ambiguous, incomplete] {
+            for budget in Array(0...128) + [256, 512, 4096] {
+                verify(input, fields: sequence, budget: budget)
             }
         }
     }

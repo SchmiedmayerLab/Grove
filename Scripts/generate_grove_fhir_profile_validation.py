@@ -1787,11 +1787,12 @@ def generate_from_index(index, archives, roots, closure, assets, catalog_files, 
                  structural_coverage, coverage["rules"], nested_coverage, inherited_coverage, source_sha)
     from generate_grove_fhir_full_guide import admission_tables
     admission = admission_tables(index, roots, coverage, coverage_json.encode(), archives, profile_claims, exchange_protocol)
-    from generate_grove_fhir_ordinary_absence import ordinary_absence_projection, ordinary_absence_swift
+    from generate_grove_fhir_ordinary_absence import empty_witness_swift, ordinary_absence_projection, ordinary_absence_swift
     absence = ordinary_absence_swift(ordinary_absence_projection(index, coverage), digest(coverage_json.encode()))
     from generate_grove_fhir_present_cardinality import present_cardinality_projection, present_cardinality_swift
     present = present_cardinality_swift(present_cardinality_projection(index, coverage), coverage["rules"], digest(coverage_json.encode()))
-    return generated + binding_swift(required_bindings, coverage["rules"]) + admission + absence + present, coverage_json
+    empty = empty_witness_swift(index, coverage, digest(coverage_json.encode()))
+    return generated + binding_swift(required_bindings, coverage["rules"]) + admission + absence + present + empty, coverage_json
 
 
 def generate_from_packages(packages, archives, roots, closure, assets, catalog_files, source_sha=None):

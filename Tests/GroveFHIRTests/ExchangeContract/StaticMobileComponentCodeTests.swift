@@ -162,7 +162,11 @@ struct StaticMobileComponentCodeTests {
         let presentBounds = evidence.findings.filter { [1294, 1295].contains($0.rule.id) }
         #expect(Set(presentBounds.map(\.rule.id)) == [1294, 1295])
         #expect(presentBounds.allSatisfy { $0.passed && $0.occurrenceCount == 1 })
-        #expect(evidence.unmappedRuleCount == profile.unmappedRuleCount - mapped - containmentRuleIDs.count - ordinaryAbsent.count - presentBounds.count)
+        let prior = containmentRuleIDs.union(ordinaryAbsent).union(presentBounds.map(\.rule.id))
+        let empty = try conditionalEmptyEvidenceIDs(evidence, excluding: prior)
+        #expect(!empty.isEmpty)
+        let previousUnmapped = profile.unmappedRuleCount - mapped - containmentRuleIDs.count - ordinaryAbsent.count - presentBounds.count
+        #expect(evidence.unmappedRuleCount == previousUnmapped - empty.count)
         #expect(!evidence.complete)
 
         let invalidChoice = try observation(components: "[\(component(coding))]", value: #""valueString":"unknown","#)
@@ -173,7 +177,9 @@ struct StaticMobileComponentCodeTests {
         let unresolvedPresent = unresolved.findings.filter { [1294, 1295].contains($0.rule.id) }
         #expect(Set(unresolvedPresent.map(\.rule.id)) == [1294, 1295])
         #expect(unresolvedPresent.allSatisfy { $0.passed && $0.occurrenceCount == 1 })
-        #expect(unresolved.unmappedRuleCount + unresolvedOrdinaryAbsent.count + unresolvedPresent.count
-            == evidence.unmappedRuleCount + ordinaryAbsent.count + presentBounds.count)
+        let unresolvedPrior = containmentRuleIDs.union(unresolvedOrdinaryAbsent).union(unresolvedPresent.map(\.rule.id))
+        let unresolvedEmpty = try conditionalEmptyEvidenceIDs(unresolved, excluding: unresolvedPrior)
+        #expect(unresolved.unmappedRuleCount + unresolvedOrdinaryAbsent.count + unresolvedPresent.count + unresolvedEmpty.count
+            == evidence.unmappedRuleCount + ordinaryAbsent.count + presentBounds.count + empty.count)
     }
 }

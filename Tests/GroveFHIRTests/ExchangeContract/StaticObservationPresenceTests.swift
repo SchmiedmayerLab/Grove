@@ -227,7 +227,11 @@ struct StaticObservationPresenceTests {
         let presentBounds = result.findings.filter { [1224, 1225].contains($0.rule.id) }
         #expect(Set(presentBounds.map(\.rule.id)) == [1224, 1225])
         #expect(presentBounds.allSatisfy { $0.passed && $0.occurrenceCount == 2 })
-        #expect(result.unmappedRuleCount == definition.unmappedRuleCount - accounted.count - ordinaryAbsent.count - presentBounds.count)
+        let prior = accounted.union(ordinaryAbsent).union(presentBounds.map(\.rule.id))
+        let empty = try conditionalEmptyEvidenceIDs(result, excluding: prior)
+        #expect(!empty.isEmpty)
+        let previousUnmapped = definition.unmappedRuleCount - accounted.count - ordinaryAbsent.count - presentBounds.count
+        #expect(result.unmappedRuleCount == previousUnmapped - empty.count)
         #expect(!result.complete)
     }
 }
