@@ -33,6 +33,26 @@ struct ObservationProfileInspectionTests {
     }
 
     @Test(.enabled(if: ProcessInfo.processInfo.environment["GROVE_OBSERVATION_PROFILE_CORPUS_DIR"] != nil))
+    func inheritedRootStaticRulesAreEvaluatedOnceAcrossSelectedModes() throws {
+        let bytes = try fixture(
+            "blood-pressure.json", sha: "fd14283a1e7c22d3b001db1e4ea761a939da62f5b2a672c2a8380b86995b48ea"
+        )
+        let control = try ObservationProfileInspection.inspect(bytes)
+        try #require(control.direct.count == 2)
+        let plan = try commonPlan(control)
+        #expect(Set(plan.staticRuleIDs) == [632, 633, 634])
+        #expect(plan.staticRuleIDs.count == 3)
+        var observation = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        observation["bodySite"] = ["coding": [["system": "http://example.org/foreign", "code": "arm"]]]
+        observation["method"] = ["coding": [["system": "http://example.org/foreign", "code": "method"]]]
+        let invalid = try ObservationProfileInspection.inspect(JSONSerialization.data(withJSONObject: observation))
+        #expect(invalid.direct == control.direct)
+        #expect(invalid.result.outcome == .invalid)
+        #expect(invalid.result.diagnostics.filter { $0.code == "grove-mobile-body-site-1" }.count == 1)
+        #expect(invalid.result.diagnostics.filter { $0.code == "grove-mobile-method-1" }.count == 1)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["GROVE_OBSERVATION_PROFILE_CORPUS_DIR"] != nil))
     func exactGuideObservationsAndRefusals() throws {
         let positive = try fixture(
             "audiogram.json", sha: "a685e464eee473fa0d67ea35722d655fedcc0a09d322631d1c276024173cfb55"

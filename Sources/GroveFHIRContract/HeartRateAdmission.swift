@@ -98,7 +98,7 @@ enum HeartRateAdmission {
             staticCoverage: staticCoverage,
             typedOwnership: ownership,
             explicitClaims: explicitClaims(adapter)
-        ), !plan.staticIdentity.isEmpty else {
+        ), !plan.staticRuleIDs.isEmpty else {
             return nil
         }
         return plan

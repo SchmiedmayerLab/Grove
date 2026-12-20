@@ -168,7 +168,7 @@ enum ProfileAdmissionEvaluator {
         let presenceLayouts: [Int]
         let bindings: [Int]
         let sourceTypePlans: [Int]
-        let staticIdentity: [String]
+        let staticRuleIDs: [Int]
         let explicitClaims: [String]
         let typedFallback: Set<Int>
     }
@@ -196,7 +196,7 @@ enum ProfileAdmissionEvaluator {
         var presenceLayouts: [Int] = []
         var bindings: [Int] = []
         var sourceTypePlans: [Int] = []
-        var staticIdentity: [String] = []
+        var staticRuleIDs: [Int] = []
         var fallback: Set<Int> = []
         for application in applications {
             let typed = typedOwnership[application.identity] ?? .init()
@@ -218,12 +218,7 @@ enum ProfileAdmissionEvaluator {
             bindings += GeneratedProfileValidation.requiredBindingProfileShapes[bindingIndex].fields
             sourceTypePlans += GeneratedProfileValidation.requiredBindingSourceTypeHosts[identity]?.plans ?? []
             fallback.formUnion(application.typedFallback)
-            if !application.staticInvariant.isEmpty {
-                guard staticIdentity.isEmpty, identity == GeneratedStaticMobileObservationInvariants.profile else {
-                    return nil
-                }
-                staticIdentity = identity
-            }
+            staticRuleIDs += application.staticInvariant
         }
         return .init(
             resourceType: resourceType,
@@ -235,7 +230,7 @@ enum ProfileAdmissionEvaluator {
             presenceLayouts: unique(presenceLayouts),
             bindings: unique(bindings),
             sourceTypePlans: unique(sourceTypePlans),
-            staticIdentity: staticIdentity,
+            staticRuleIDs: unique(staticRuleIDs),
             explicitClaims: explicitClaims,
             typedFallback: fallback
         )
@@ -279,8 +274,7 @@ extension ProfileAdmissionEvaluator {
         let nestedIDs = nested.fields.flatMap { GeneratedProfileValidation.nestedStructuralFields[$0].checks.map(\.id) }
         let inheritedIDs = inherited.fields.flatMap { GeneratedProfileValidation.inheritedInvariantFields[$0].checks.map(\.id) }
         let bindingIDs = binding.fields.map { GeneratedProfileValidation.requiredBindingFields[$0].ruleID }
-        let staticIDs = identity == GeneratedStaticMobileObservationInvariants.profile
-            ? GeneratedStaticMobileObservationInvariants.rules.map(\.id) : []
+        let staticIDs = StaticMobileInvariantEvaluator.ruleIDs(for: identity)
         guard let disposition = GeneratedProfileValidation.snapshotRuleDispositions[identity],
               disposition == RuleDisposition(annotations: application.annotations, actorPolicy: application.actorPolicy),
               let sourceTypes = sourceTypeSelections(for: identity, resourceType: resourceType),
@@ -433,8 +427,8 @@ extension ProfileAdmissionEvaluator {
             root, fields: (plan.direct, plan.nested), skipping: skipping, remaining: &remaining, into: &failures
         )
         InheritedInvariantEvaluator.collectFailures(root, fields: plan.inherited, opaque: plan.opaqueFields, remaining: &remaining, into: &failures)
-        if !plan.staticIdentity.isEmpty {
-            StaticMobileInvariantEvaluator.collectFailures(root, profileIdentity: plan.staticIdentity, remaining: &remaining, into: &failures)
+        if !plan.staticRuleIDs.isEmpty {
+            StaticMobileInvariantEvaluator.collectFailures(root, ruleIDs: plan.staticRuleIDs, remaining: &remaining, into: &failures)
         }
         StaticObservationPresenceEvaluator.collectFailures(root, layouts: plan.presenceLayouts, remaining: &remaining, into: &failures)
         try RequiredBindingEvaluator.collectFailuresThrowing(

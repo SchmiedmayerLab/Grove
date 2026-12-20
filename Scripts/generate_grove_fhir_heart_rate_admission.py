@@ -4,6 +4,7 @@
 
 """Partition exact heart-rate snapshot obligations for the native rejection bridge."""
 
+import hashlib
 import json
 
 from generate_opaque_identifier_plans import canonical, plans
@@ -18,6 +19,31 @@ FAMILIES = {
 }
 STATIC_KEYS = {"grove-mobile-code-system-1", "grove-mobile-body-site-1", "grove-mobile-method-1", "obs-7"}
 STATUS_CHECKS = {"statusMinimum", "statusMaximum", "statusBinding"}
+
+
+SHARED_STATIC_RULES = {
+    632: "5f260d3a8f49701bf48ad408fe8b1aec7b643e378f4fb89f651cea7c08277ec2",
+    633: "d74fa51dbfdd6bc09d10cfd3c66157cea931350c3f0fa639b109d473e53d567d",
+    634: "0d504a163cb8da0ff3e95cebc43d53fec53d6fe0d94a48564545f4c75448218c",
+}
+SHARED_STATIC_APPLICATIONS = "d8687ed4593cbae90dcf07029992836e81899291565bd33c6f4608ef400c6577"
+
+
+def shared_static_profiles(coverage):
+    """The pinned snapshot proof establishes the exact three reusable physical projections."""
+    if "guideProfiles" not in coverage:
+        return set()
+    guide = {tuple(identity) for identity in coverage["guideProfiles"]}
+    snapshots = [row for row in coverage["snapshots"] if tuple(row["identity"]) in guide
+                 and row["kind"] == "resource" and row["type"] == "Observation" and row["snapshotPresent"]]
+    for rule, expected in SHARED_STATIC_RULES.items():
+        if hashlib.sha256(canonical(coverage["rules"][rule]).encode()).hexdigest() != expected:
+            raise ValueError("shared Observation static rule differs")
+    applications = sorted([*row["identity"], rule] for row in snapshots for rule in SHARED_STATIC_RULES
+                          if rule in row["snapshotRules"])
+    if len(applications) != 750 or hashlib.sha256(canonical(applications).encode()).hexdigest() != SHARED_STATIC_APPLICATIONS:
+        raise ValueError("shared Observation static applications differ")
+    return {tuple(row["identity"]) for row in snapshots}
 
 
 def unique(values):
@@ -45,6 +71,7 @@ def snapshot_applications(coverage, opaque_projection, presence_projection, sele
     unique([tuple(snapshot["identity"]) for snapshot in coverage["snapshots"]])
     snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
     dispositions = disposition_index(coverage)
+    shared = shared_static_profiles(coverage)
     for identity, typed in selected:
         snapshot = unique(snapshots[tuple(identity)]["snapshotRules"])
         owner = {"typed": unique([row["ruleID"] for row in typed.values()])}
@@ -93,6 +120,8 @@ def snapshot_applications(coverage, opaque_projection, presence_projection, sele
             if len(static_rows) != len(STATIC_KEYS) or {coverage["rules"][identifier]["value"]["key"] for identifier in static_rows} != STATIC_KEYS:
                 raise ValueError("static plan inventory changed")
             owner["staticInvariant"] = unique(static_rows)
+        elif tuple(identity) in shared:
+            owner["staticInvariant"] = set(SHARED_STATIC_RULES)
         disposition = dispositions[tuple(identity)]
         if disposition != profile_disposition(snapshots[tuple(identity)], coverage["rules"]):
             raise ValueError("unproved snapshot rule disposition")
@@ -166,6 +195,8 @@ def application_rows(rows):
 def admission_swift(coverage, coverage_sha256, opaque_projection, presence_projection):
     lines = ["", "extension GeneratedProfileValidation {", f"    static let heartRateAdmissionCoverageSHA256 = {json.dumps(coverage_sha256)}"]
     lines += disposition_swift(coverage)
-    lines += ["    static let heartRateAdmissionApplications: [HeartRateAdmission.Application] = ["]
+    lines += ["    static let sharedStaticMobileObservationProfiles: Set<[String]> = ["]
+    lines += [f"        {json.dumps(list(identity))}," for identity in sorted(shared_static_profiles(coverage))]
+    lines += ["    ]", "    static let heartRateAdmissionApplications: [HeartRateAdmission.Application] = ["]
     lines += application_rows(applications(coverage, opaque_projection, presence_projection))
     return "\n".join(lines + ["    ]", "}", ""])

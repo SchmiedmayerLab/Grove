@@ -18,11 +18,28 @@ enum StaticMobileInvariantEvaluator {
         name: "system", repeating: false, wireKind: .string, representation: .primitive, typeCode: "uri", shape: nil
     )
 
+    private static let allRuleIDs = GeneratedStaticMobileObservationInvariants.rules.map(\.id)
+    private static let sharedRuleIDs = GeneratedStaticMobileObservationInvariants.rules.filter { $0.field != "component" }.map(\.id)
+
+    static func ruleIDs(for profile: [String]) -> [Int] {
+        if profile.elementsEqual(GeneratedStaticMobileObservationInvariants.profile, by: { $0.utf8.elementsEqual($1.utf8) }) {
+            return allRuleIDs
+        }
+        guard profile.allSatisfy({ $0.utf8.allSatisfy { $0 < 128 } }),
+              GeneratedProfileValidation.sharedStaticMobileObservationProfiles.contains(profile) else {
+            return []
+        }
+        return sharedRuleIDs
+    }
+
     static func evaluate(
         _ root: [String: LosslessJSONValue], profileIdentity: [String], remaining: inout Int
     ) -> InheritedInvariantEvaluator.Evaluation {
         var evidence = InheritedInvariantEvaluator.Evaluation()
-        visit(root, profileIdentity: profileIdentity, remaining: &remaining) { rule, outcome in
+        guard profileIdentity.elementsEqual(GeneratedStaticMobileObservationInvariants.profile, by: { $0.utf8.elementsEqual($1.utf8) }) else {
+            return evidence
+        }
+        visit(root, ruleIDs: allRuleIDs, remaining: &remaining) { rule, outcome in
             guard outcome == .passed || outcome == .failed else {
                 evidence.unresolved.append(rule.id)
                 return
@@ -36,9 +53,9 @@ enum StaticMobileInvariantEvaluator {
     }
 
     static func collectFailures(
-        _ root: [String: LosslessJSONValue], profileIdentity: [String], remaining: inout Int, into failures: inout [AdmissionFailure]
+        _ root: [String: LosslessJSONValue], ruleIDs: [Int], remaining: inout Int, into failures: inout [AdmissionFailure]
     ) {
-        visit(root, profileIdentity: profileIdentity, remaining: &remaining) { rule, outcome in
+        visit(root, ruleIDs: ruleIDs, remaining: &remaining) { rule, outcome in
             if outcome == .failed {
                 failures.append(.init(ruleID: rule.id, location: "Observation." + rule.field, kind: .staticInvariant))
             }
@@ -47,15 +64,14 @@ enum StaticMobileInvariantEvaluator {
 
     private static func visit(
         _ root: [String: LosslessJSONValue],
-        profileIdentity: [String],
+        ruleIDs: [Int],
         remaining: inout Int,
         record: (GeneratedStaticMobileObservationInvariants.Rule, AdmissionPredicateOutcome) -> Void
     ) {
-        guard profileIdentity.elementsEqual(GeneratedStaticMobileObservationInvariants.profile, by: { $0.utf8.elementsEqual($1.utf8) }),
-              GeneratedProfileValidation.coverageSHA256 == GeneratedStaticMobileObservationInvariants.coverageSHA256 else {
-                  return
-              }
-        for rule in GeneratedStaticMobileObservationInvariants.rules {
+        guard GeneratedProfileValidation.coverageSHA256 == GeneratedStaticMobileObservationInvariants.coverageSHA256 else {
+            return
+        }
+        for rule in GeneratedStaticMobileObservationInvariants.rules where ruleIDs.contains(rule.id) {
             guard #available(iOS 18, macOS 15, watchOS 11, *),
                   root["resourceType"]?.string?.utf8.elementsEqual("Observation".utf8) == true,
                   !StructuralRuleEvaluator.hasUnprovedModifierContext(root) else {

@@ -28,7 +28,7 @@ struct PlanActionCodeBridgeCancellationTests {
             presenceLayouts: [],
             bindings: bindings,
             sourceTypePlans: [],
-            staticIdentity: [],
+            staticRuleIDs: [],
             explicitClaims: [],
             typedFallback: []
         )
