@@ -30,6 +30,7 @@ extension StructuralRuleEvaluator {
     struct DirectResult {
         var findings: [FieldOutcome] = []
         var unresolved: [Int] = []
+        var presentCount: Int?
     }
 
     struct IdentifierSliceGroup: Sendable {
@@ -98,6 +99,9 @@ extension StructuralRuleEvaluator {
             return result
         }
         let literalShape = occurrences.allSatisfy(field.wireKind.matches)
+        if detailed, literalShape, !occurrences.isEmpty, remaining > 0 {
+            result.presentCount = occurrences.count
+        }
         for rule in field.checks where !skipping.contains(rule.id) {
             if let outcome = evaluate(rule, occurrences: occurrences, literalShape: literalShape) {
                 if detailed || !outcome.passed { result.findings.append(outcome) }
@@ -236,14 +240,33 @@ extension StructuralRuleEvaluator {
 }
 
 extension StructuralRuleEvaluator {
+    struct OrdinaryAbsence: Sendable {
+        let fieldIndex: Int
+        let parentBounds: [GeneratedProfileValidation.Cardinality]
+        let ruleIDs: [Int]
+    }
+
+    struct PresentCardinality: Sendable {
+        let direct: [Int: [Int]]
+        let inherited: [Int: [Int]]
+    }
+
     private static func resolveParents(
-        _ path: [Member], root: [String: LosslessJSONValue], remaining: inout Int, requireKnownModifierContext: Bool = false
+        _ path: [Member],
+        root: [String: LosslessJSONValue],
+        remaining: inout Int,
+        requireKnownModifierContext: Bool = false,
+        bounds: [GeneratedProfileValidation.Cardinality] = []
     ) -> ParentResolution {
         var current = [ParentOccurrence(members: root, indices: .init())]
-        for step in path {
+        for (position, step) in path.enumerated() {
             var next: [ParentOccurrence] = []
             for parent in current {
                 guard case .known(let occurrences) = step.occurrences(in: parent.members, remaining: &remaining) else {
+                    return .unresolved
+                }
+                if let bound = bounds.isEmpty ? nil : bounds[position],
+                   occurrences.count < bound.minimum || bound.maximum.map({ occurrences.count > $0 }) == true {
                     return .unresolved
                 }
                 for (index, occurrence) in occurrences.enumerated() {
@@ -262,6 +285,64 @@ extension StructuralRuleEvaluator {
             }
         }
         return .known(current)
+    }
+
+    /// Only generated min=0 or max=* rules use this complete, present occurrence count.
+    static func presentCardinalityFindings(
+        _ ids: [Int], count: Int, canonicalProfile: String
+    ) -> [StructuralProfileEvidence.Finding] {
+        guard count > 0 else {
+            return []
+        }
+        return ids.compactMap { id in
+            guard let rule = GeneratedProfileValidation.presentCardinalityRules[id] else {
+                return nil
+            }
+            return .init(
+                rule: .bound(id: id, canonicalRule: rule, canonicalProfile: canonicalProfile),
+                passed: true,
+                occurrenceCount: count,
+                parentIndices: [],
+                failedOccurrenceIndices: []
+            )
+        }
+    }
+
+    static func ordinaryParentAbsence(
+        root: [String: LosslessJSONValue], profileIdentity: [String], nested: NestedProfile, knownModifierContext: Bool
+    ) -> Set<Int> {
+        guard GeneratedProfileValidation.ordinaryParentAbsenceCoverageSHA256 == GeneratedProfileValidation.coverageSHA256,
+              profileIdentity.allSatisfy({ $0.utf8.allSatisfy { $0 < 128 } }),
+              let applications = GeneratedProfileValidation.ordinaryParentAbsenceProfiles[profileIdentity],
+              knownModifierContext else {
+            return []
+        }
+        let fields = Set(nested.fields)
+        var remaining = occurrenceBudget
+        var absent: Set<Int> = []
+        for application in applications {
+            guard remaining > 0 else {
+                break
+            }
+            guard fields.contains(application.fieldIndex) else {
+                continue
+            }
+            let field = GeneratedProfileValidation.nestedStructuralFields[application.fieldIndex]
+            guard field.identifierSliceBindingField == nil, !field.parents.isEmpty,
+                  application.parentBounds.count == field.parents.count,
+                  application.parentBounds.last?.minimum == 0,
+                  case .known(let parents) = resolveParents(
+                      field.parents,
+                      root: root,
+                      remaining: &remaining,
+                      requireKnownModifierContext: true,
+                      bounds: application.parentBounds
+                  ), parents.isEmpty, remaining > 0 else {
+                continue
+            }
+            absent.formUnion(application.ruleIDs)
+        }
+        return absent
     }
 
     static func evaluateNested(

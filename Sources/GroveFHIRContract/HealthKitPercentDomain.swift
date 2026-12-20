@@ -17,7 +17,7 @@ enum HealthKitPercentDomain {
     }
 
     private static let rules: [[String]: Rule] = {
-        guard GeneratedProfileValidation.coverageSHA256 == "87a3b141db56109d7b09080881350ad4aac900be00cfe7cf736f4b009f8e28d5" else {
+        guard GeneratedProfileValidation.coverageSHA256 == "3acb7b1368ab1bbcaeda7935aac884d32b7b07fa825eef9f027e05dc5778f399" else {
             return [:]
         }
         let measurements: [(MeasurementContract, Int)] = [

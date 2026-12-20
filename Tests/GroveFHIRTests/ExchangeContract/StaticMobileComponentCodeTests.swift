@@ -157,13 +157,23 @@ struct StaticMobileComponentCodeTests {
         #expect(containmentRuleIDs == [620, 622, 623])
         let accounted = Set(evidence.invariantFindings.map(\.rule.id) + evidence.unresolvedRuleIDs + evidence.notApplicableRuleIDs)
         #expect(containmentRuleIDs.isSubset(of: accounted))
-        #expect(evidence.unmappedRuleCount == profile.unmappedRuleCount - mapped - containmentRuleIDs.count)
+        let residualIDs = Set((GeneratedProfileValidation.ordinaryParentAbsenceProfiles[Generated.profile] ?? []).flatMap(\.ruleIDs))
+        let ordinaryAbsent = residualIDs.intersection(evidence.notApplicableRuleIDs)
+        let presentBounds = evidence.findings.filter { [1294, 1295].contains($0.rule.id) }
+        #expect(Set(presentBounds.map(\.rule.id)) == [1294, 1295])
+        #expect(presentBounds.allSatisfy { $0.passed && $0.occurrenceCount == 1 })
+        #expect(evidence.unmappedRuleCount == profile.unmappedRuleCount - mapped - containmentRuleIDs.count - ordinaryAbsent.count - presentBounds.count)
         #expect(!evidence.complete)
 
         let invalidChoice = try observation(components: "[\(component(coding))]", value: #""valueString":"unknown","#)
         let unresolved = try #require(StructuralRuleEvaluator.evaluate(invalidChoice, profileIdentity: Generated.profile))
         #expect(unresolved.unresolvedRuleIDs.contains(rule.id))
         #expect(!unresolved.invariantFindings.contains { $0.rule.id == rule.id })
-        #expect(unresolved.unmappedRuleCount == evidence.unmappedRuleCount)
+        let unresolvedOrdinaryAbsent = residualIDs.intersection(unresolved.notApplicableRuleIDs)
+        let unresolvedPresent = unresolved.findings.filter { [1294, 1295].contains($0.rule.id) }
+        #expect(Set(unresolvedPresent.map(\.rule.id)) == [1294, 1295])
+        #expect(unresolvedPresent.allSatisfy { $0.passed && $0.occurrenceCount == 1 })
+        #expect(unresolved.unmappedRuleCount + unresolvedOrdinaryAbsent.count + unresolvedPresent.count
+            == evidence.unmappedRuleCount + ordinaryAbsent.count + presentBounds.count)
     }
 }

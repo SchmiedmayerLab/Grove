@@ -44,6 +44,10 @@ struct DeviceProfileValidation {
         )
     }
 
+    static func matchesLiteralNameType(_ type: LosslessJSONValue?, code: String) -> Bool {
+        type?.string?.utf8.elementsEqual(code.utf8) == true
+    }
+
     private mutating func validate(
         _ root: [String: LosslessJSONValue],
         references: ExchangeGraph.ReferenceResolutionContext?,
@@ -213,7 +217,7 @@ struct DeviceProfileValidation {
                 exact($0.object?["system"]?.string, system) && exact($0.object?["code"]?.string, slice.code)
             }
         }
-        return exact(type?.string, slice.code)
+        return Self.matchesLiteralNameType(type, code: slice.code)
     }
 
     private func codings(_ type: LosslessJSONValue?) -> [LosslessJSONValue] {

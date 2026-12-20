@@ -7,6 +7,9 @@
 
 extension RequiredBindingEvaluator.Field {
     var diagnosticPath: String {
+        if let nestedPrimitive {
+            return nestedPrimitive.path + "." + name
+        }
         if let planActionCode {
             return ["action", planActionCode.nestedParent, name].compactMap { $0 }.joined(separator: ".")
         }

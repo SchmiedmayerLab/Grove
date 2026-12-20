@@ -200,6 +200,8 @@ class FullGuideTests(unittest.TestCase):
         prior = (full.PRIOR_COVERAGE,)
         guide = (*prior, full.FULL_COVERAGE)
         combined = (*guide, full.COMBINED_COVERAGE)
+        direct = (*combined, full.DIRECT_PRIMITIVE_COVERAGE)
+        required = (*direct, full.REQUIRED_BINDING_COVERAGE)
         # Construct each exact source independently of the generator's row formatter.
         def row(pins, legacy=False):
             if legacy or len(pins) == 1:
@@ -207,7 +209,7 @@ class FullGuideTests(unittest.TestCase):
             return (f'        "{profiles.REVISION}": [\n'
                     + ",\n".join(f'            "{pin}"' for pin in pins) + "\n        ],")
 
-        current = row(combined)
+        current = row(required)
         self.assertEqual(text.count(current), 1)
 
         def catalog(pins, legacy=False):
@@ -218,6 +220,8 @@ class FullGuideTests(unittest.TestCase):
             (prior, guide, full.PRIOR_BUNDLE_CATALOG),
             (guide, (*guide, full.PRIMITIVE_COVERAGE), full.FULL_BUNDLE_CATALOG),
             (guide, combined, full.FULL_BUNDLE_CATALOG),
+            (combined, direct, full.COMBINED_BUNDLE_CATALOG),
+            (direct, required, full.DIRECT_PRIMITIVE_BUNDLE_CATALOG),
         )
         for before, after, historical_digest in transitions:
             with self.subTest(coverage=after[-1]):
@@ -244,7 +248,7 @@ class FullGuideTests(unittest.TestCase):
                 if len(after) > 1:
                     with self.assertRaises(ValueError):
                         full.rebind_bundle_catalog(catalog(tuple(reversed(after))), after[-1])
-        for target in (full.PRIMITIVE_COVERAGE, full.COMBINED_COVERAGE):
+        for target in (full.PRIMITIVE_COVERAGE, full.COMBINED_COVERAGE, full.DIRECT_PRIMITIVE_COVERAGE, full.REQUIRED_BINDING_COVERAGE):
             with self.assertRaises(ValueError):
                 full.rebind_bundle_catalog(catalog(prior), target)
         for target in ("0" * 64, "X" * 64, ""):
@@ -252,6 +256,8 @@ class FullGuideTests(unittest.TestCase):
                 full.rebind_bundle_catalog(text, target)
         with self.assertRaises(ValueError):
             full.rebind_bundle_catalog(catalog((*guide, full.PRIMITIVE_COVERAGE)), full.COMBINED_COVERAGE)
+        with self.assertRaises(ValueError):
+            full.rebind_bundle_catalog(catalog(combined), full.REQUIRED_BINDING_COVERAGE)
 
 
     def test_static_output_uses_same_coverage_and_compiler_for_all_plan_families(self):
@@ -271,10 +277,10 @@ class FullGuideTests(unittest.TestCase):
         script = root / "Scripts/generate-grove-fhir-static-invariants.py"
         function = runpy.run_path(str(script))["verify_static_pins"]
         text = (root / "Sources/GroveFHIRContract/GeneratedStaticMobileObservationInvariants.swift").read_text()
-        coverage = full.COMBINED_COVERAGE
+        coverage = full.REQUIRED_BINDING_COVERAGE
         function(text, coverage)
         with self.assertRaisesRegex(ValueError, "inventory pin"):
-            function(text, full.FULL_COVERAGE)
+            function(text, full.DIRECT_PRIMITIVE_COVERAGE)
         marker = "enum GeneratedAudiogramInvariant {"
         prefix, audiogram = text.split(marker)
         marker2 = "\nenum GeneratedAudiogramValues {"
@@ -287,12 +293,12 @@ class FullGuideTests(unittest.TestCase):
         changed_invariant_payload = invariant_payload.replace(invariant_payload.strip()[0], "Z" if invariant_payload.strip()[0] != "Z" else "Y", 1)
         for changed in ("", marker + invariant + marker + audiogram,
                         marker + invariant.replace(invariant_payload, changed_invariant_payload, 1) + marker2 + values,
-                        marker + invariant.replace(coverage, full.FULL_COVERAGE) + marker2 + values,
+                        marker + invariant.replace(coverage, full.DIRECT_PRIMITIVE_COVERAGE) + marker2 + values,
                         marker + invariant.replace(f"rule = {RULE}", "rule = 1") + marker2 + values,
                         marker + invariant.replace(KEY, "foreign") + marker2 + values,
                         marker + invariant.replace(PROFILE[1], "foreign") + marker2 + values,
                         marker + invariant.replace(PLAN, "0" * 64) + marker2 + values,
-                        marker + invariant + marker2 + values.replace(coverage, full.FULL_COVERAGE)):
+                        marker + invariant + marker2 + values.replace(coverage, full.DIRECT_PRIMITIVE_COVERAGE)):
             with self.assertRaises(ValueError):
                 function(prefix + changed, coverage)
 

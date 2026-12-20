@@ -137,6 +137,7 @@ package enum RequiredBindingEvaluator {
         let sourceTypeExtensionChoice: InheritedInvariantEvaluator.Member?
         let documentRelationship: Bool
         let planActionCode: PlanActionCode?
+        let nestedPrimitive: NestedPrimitiveBinding?
         let canonicalRule: String
 
 
@@ -157,6 +158,7 @@ package enum RequiredBindingEvaluator {
             sourceTypeExtensionChoice: InheritedInvariantEvaluator.Member? = nil,
             documentRelationship: Bool = false,
             planActionCode: PlanActionCode? = nil,
+            nestedPrimitive: NestedPrimitiveBinding? = nil,
             canonicalRule: String
         ) {
             self.name = name
@@ -176,6 +178,7 @@ package enum RequiredBindingEvaluator {
             self.sourceTypeExtensionChoice = sourceTypeExtensionChoice
             self.documentRelationship = documentRelationship
             self.planActionCode = planActionCode
+            self.nestedPrimitive = nestedPrimitive
             self.canonicalRule = canonicalRule
         }
 
@@ -217,6 +220,35 @@ package enum RequiredBindingEvaluator {
         let unmapped: [Int]
     }
 
+    private struct DetailedBindings {
+        var findings: [RequiredBindingProfileEvidence.Finding] = []
+        var unresolved: [Int]
+        var notApplicable: [Int] = []
+
+        mutating func record(
+            _ field: Field, selected: (values: [Occurrence], unresolved: Bool), canonicalProfile: String
+        ) {
+            if selected.values.isEmpty {
+                if selected.unresolved {
+                    unresolved.append(field.ruleID)
+                } else {
+                    notApplicable.append(field.ruleID)
+                }
+                return
+            }
+            if selected.unresolved || selected.values.contains(where: { $0.membership == .unresolved }) {
+                unresolved.append(field.ruleID)
+            }
+            findings.append(.init(
+                ruleID: field.ruleID,
+                fingerprint: field.fingerprint(canonicalProfile: canonicalProfile),
+                field: field.diagnosticPath,
+                tableIndex: field.table,
+                occurrences: selected.values
+            ))
+        }
+    }
+
     /// Collects detailed evidence on request using the same predicates as the ordinary validator.
     package static func evaluate(_ written: LosslessJSONValue, profileIdentity: [String]) -> RequiredBindingProfileEvidence? {
         // All generated profile identities are ASCII. Do not admit a canonically equivalent Unicode alias.
@@ -231,42 +263,31 @@ package enum RequiredBindingEvaluator {
         }
         let canonicalIdentity = LosslessJSONValue.array(profileIdentity.map { .string($0) }).canonicalBytes()
         let canonicalProfile = String(decoding: canonicalIdentity, as: UTF8.self)
-        var findings: [RequiredBindingProfileEvidence.Finding] = []
-        var unresolved = profile.unmapped
-        var notApplicable: [Int] = []
+        var evidence = DetailedBindings(unresolved: profile.unmapped)
         var identifiers: IdentifierUseCollection?
         var remaining = 4096
+        let optional = GeneratedProfileValidation.requiredBindingOptionalAbsence[profileIdentity] ?? []
+        let needsModifierContext = !optional.isEmpty || profile.fields.contains {
+            GeneratedProfileValidation.requiredBindingFields[$0].nestedPrimitive?.requiresValue == false
+        }
+        let knownModifierContext = needsModifierContext && StructuralRuleEvaluator.modifierContextIsKnown(written)
         for index in profile.fields {
             let field = GeneratedProfileValidation.requiredBindingFields[index]
             let table = GeneratedProfileValidation.requiredBindingTables[field.table]
-            let selected = field.evidence(in: root, table: table, remaining: &remaining, identifiers: &identifiers)
-            guard !selected.values.isEmpty else {
-                if selected.unresolved {
-                    unresolved.append(field.ruleID)
-                } else {
-                    notApplicable.append(field.ruleID)
-                }
-                continue
-            }
-            if selected.unresolved || selected.values.contains(where: { $0.membership == .unresolved }) {
-                unresolved.append(field.ruleID)
-            }
-            findings.append(.init(
-                ruleID: field.ruleID,
-                fingerprint: field.fingerprint(canonicalProfile: canonicalProfile),
-                field: field.diagnosticPath,
-                tableIndex: field.table,
-                occurrences: selected.values
-            ))
+            let mode = InspectionMode(
+                detailed: true, optionalRoot: knownModifierContext && optional.contains(index), optionalLeaf: knownModifierContext
+            )
+            let selected = field.evidence(in: root, table: table, remaining: &remaining, identifiers: &identifiers, mode: mode)
+            evidence.record(field, selected: selected, canonicalProfile: canonicalProfile)
         }
         let applicability = componentApplicability(root, identity: profileIdentity, canonicalProfile: canonicalProfile, remaining: &remaining)
         let absent = applicability.filter { $0.occurrences.isEmpty && !$0.unresolved }.map(\.ruleID)
         return .init(
             identity: profileIdentity,
             inventorySHA256: GeneratedProfileValidation.coverageSHA256,
-            findings: findings,
-            unresolvedRuleIDs: unresolved.filter { !absent.contains($0) }.sorted(),
-            notApplicableRuleIDs: (notApplicable + absent).sorted(),
+            findings: evidence.findings,
+            unresolvedRuleIDs: evidence.unresolved.filter { !absent.contains($0) }.sorted(),
+            notApplicableRuleIDs: (evidence.notApplicable + absent).sorted(),
             choiceApplicability: applicability
         )
     }
@@ -320,11 +341,13 @@ extension RequiredBindingEvaluator {
                         }
                     }
                 } else {
-                    _ = field.inspect(in: root, table: table, remaining: &remaining, detailed: false, identifiers: &identifiers) { occurrence in
+                    _ = field.inspect(
+                        in: root, table: table, remaining: &remaining, mode: .init(detailed: false), identifiers: &identifiers
+                    ) { occurrence in
                         if occurrence.membership == .nonmember {
-                            failures.append(.init(
-                                ruleID: field.ruleID, location: field.failureLocation(occurrence.index, resourceType: resourceType), kind: .binding
-                            ))
+                            let location = field.nestedPrimitive?.location(occurrence.index, leaf: field.name, resourceType: resourceType)
+                                ?? field.failureLocation(occurrence.index, resourceType: resourceType)
+                            failures.append(.init(ruleID: field.ruleID, location: location, kind: .binding))
                         }
                     }
                 }
@@ -441,7 +464,7 @@ extension RequiredBindingEvaluator {
         literalConceptDiscriminator(value)?.membership(system: system, code: code) ?? .unresolved
     }
 
-    private static func literalConceptDiscriminator(_ value: LosslessJSONValue?) -> LiteralCodingDiscriminator? {
+    static func literalConceptDiscriminator(_ value: LosslessJSONValue?) -> LiteralCodingDiscriminator? {
         guard let concept = value?.object,
               Set(concept.keys).isSubset(of: ["id", "coding", "text"]),
               concept["id"] == nil || concept["id"]?.string?.isEmpty == false,

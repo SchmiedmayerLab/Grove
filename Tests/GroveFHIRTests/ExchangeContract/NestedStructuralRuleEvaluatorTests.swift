@@ -43,6 +43,8 @@ struct NestedStructuralRuleEvaluatorTests {
             """
         let evidence = try evaluate(json, profile: questionnaire)
         let findings = evidence.findings.filter { $0.rule.id == id }
+        #expect(id == 19962)
+        #expect(!evidence.notApplicableRuleIDs.contains(19960))
         #expect(findings.map(\.parentIndices) == [[0, 0], [0, 1]])
         #expect(findings.map(\.occurrenceCount) == [1, 0])
         #expect(findings.map(\.passed) == [true, false])

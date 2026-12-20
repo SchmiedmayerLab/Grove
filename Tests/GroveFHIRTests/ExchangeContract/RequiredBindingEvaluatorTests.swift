@@ -38,7 +38,8 @@ struct RequiredBindingEvaluatorTests {
         #expect(status.fingerprint == "461e2aa1bd2ada0235024f97b1e626e5d38d829ce12e817ddd432ee46153dc62")
         #expect(status.occurrences.map(\.membership) == [.member])
         #expect(allowed.outcome == .indeterminate)
-        #expect(allowed.unresolvedRuleIDs.contains(1176)) // Absent optional binding has no observed occurrence.
+        #expect(!allowed.unresolvedRuleIDs.contains(1176))
+        #expect(allowed.notApplicableRuleIDs.contains(1176)) // Exact optional binding absence is established.
         let forbidden = try evidence(#"{"resourceType":"Observation","status":"Final"}"#)
         #expect(try finding("status", in: forbidden).occurrences.map(\.membership) == [.nonmember])
         #expect(forbidden.outcome == .invalid)
