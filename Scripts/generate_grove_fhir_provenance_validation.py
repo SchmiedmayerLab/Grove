@@ -16,8 +16,10 @@ import generate_grove_fhir_profile_validation as base
 ROOT = "https://grovealliance.org/fhir/"
 R4 = "http://hl7.org/fhir/StructureDefinition/"
 ENTITY_ROLES = "http://hl7.org/fhir/ValueSet/provenance-entity-role|4.0.1"
+AGENT_TYPES = "http://hl7.org/fhir/ValueSet/provenance-agent-type|4.0.1"
+AGENT_SYSTEM = "http://terminology.hl7.org/CodeSystem/provenance-participant-type"
 TERMINOLOGY = {
-    ENTITY_ROLES.split("|")[0], "http://hl7.org/fhir/provenance-entity-role",
+    ENTITY_ROLES.split("|")[0], AGENT_TYPES.split("|")[0], "http://hl7.org/fhir/provenance-entity-role",
     "http://terminology.hl7.org/CodeSystem/iso-21089-lifecycle",
     "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
     ROOT + "mobile/CodeSystem/grove-identifier-role",
@@ -54,7 +56,10 @@ def targets(element):
 
 
 def exact_coding(index, source, element):
-    coding = base.coding(element)
+    return preferred_coding(index, source, base.coding(element))
+
+
+def preferred_coding(index, source, coding):
     keys = index.available(source, coding["system"], "CodeSystem")
     require(keys and not index.conflicts(keys), coding)
     displays = set()
@@ -129,7 +134,22 @@ def facts(index, roots):
         target_profiles = targets(rows["Provenance.target"])
         ordinary_source = profile(ordinary)[0] if ordinary != R4 + "Observation" else source
         require(any(inherits(ordinary_source, ordinary, allowed) for allowed in target_profiles), (ordinary, target_profiles))
+        # The entity agent is a base Provenance.agent content reference, not the top-level assembler slice.
+        entity_agent = rows["Provenance.entity.agent"]
+        require(entity_agent.get("contentReference") == R4 + "Provenance#Provenance.agent", "source agent content reference")
+        check_card(rows, "Provenance.entity.agent", 0, None)
+        base_provenance = base.rows(index.resources[index.one(source, R4 + "Provenance|4.0.1")])
+        require(base_provenance["Provenance.entity.agent"]["contentReference"] == "#Provenance.agent", "base source agent")
+        check_card(base_provenance, "Provenance.agent.who", 1, 1)
+        require(R4 + "Device" in targets(base_provenance["Provenance.agent.who"]), "source agent Device target")
+        binding = rows["Provenance.agent.type"]["binding"]
+        require(binding["strength"] == "extensible" and binding["valueSet"] == AGENT_TYPES, "source agent binding")
+        [agent_types_key] = index.resolve(source, AGENT_TYPES, "ValueSet")
+        require(index.resources[agent_types_key]["compose"] == {"include": [{"system": AGENT_SYSTEM}]}, "source agent system")
+        require("author" in base.complete_binding_codes(index, source, AGENT_TYPES), "author source agent")
+        author = preferred_coding(index, source, {"system": AGENT_SYSTEM, "code": "author"})
         facts_here = dict(activity=exact_coding(index, source, rows["Provenance.activity"]),
+                          author=author,
                           assembler=exact_coding(index, source, rows["Provenance.agent:assembler.type"]),
                           sourceRecord=exact_coding(index, source, rows["Provenance.entity.what.identifier.type"]),
                           entityRole=role, entityRoleCodes=roles)
@@ -170,7 +190,7 @@ def swift(common, profiles):
         f"    static let entityRole = {q(common['entityRole'])}",
         f"    static let entityRoleCodes = [{', '.join(map(q, common['entityRoleCodes']))}]",
     ]
-    for name in ("activity", "assembler", "sourceRecord", "recordVersion"):
+    for name in ("activity", "assembler", "author", "sourceRecord", "recordVersion"):
         value = common[name]
         lines += [f"    static let {name} = Coding(system: {q(value['system'])}, code: {q(value['code'])}, display: {q(value['display'])})"]
     lines += ["    static let observationTargets = ["] + [

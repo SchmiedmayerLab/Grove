@@ -57,6 +57,24 @@ struct ConversionProvenanceValidationTests {
         #expect(result.diagnostics.contains { $0.code == "profile.id" && $0.location == "Provenance.id" } == !valid)
     }
 
+    @Test(arguments: [true, false])
+    func sourceAuthorDoesNotAssumeTargetConformance(knownAuthor: Bool) throws {
+        let result = try validate { root in
+            var entities = root["entity"] as? [[String: Any]] ?? []
+            let agent = (root["agent"] as? [[String: Any]])?.first ?? [:]
+            entities[0]["agent"] = [[
+                "type": ["coding": [["system": GeneratedProvenanceValidation.author.system,
+                                      "code": knownAuthor ? GeneratedProvenanceValidation.author.code : "other-role"]]],
+                "who": agent["who"] ?? [:]
+            ]]
+            root["entity"] = entities
+        }
+        #expect(result.outcome == .indeterminate, "\(result.diagnostics)")
+        let expected = knownAuthor ? "profile.source-agent-target" : "profile.source-agent-coverage"
+        #expect(result.diagnostics.contains { $0.code == expected })
+        #expect(!result.diagnostics.contains { $0.code == "profile.element-coverage" && $0.location == "Provenance.entity[0].agent" })
+    }
+
     @Test(arguments: ["source", "quotation", "derivation"])
     func exactSourceEntityRole(role: String) throws {
         let result = try validate { root in
