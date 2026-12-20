@@ -190,8 +190,8 @@ struct EmptyOccurrenceWitnessTests {
 }
 
 
-/// Accounting tests subtract observed conditional absence and populated bound rule IDs, with duplicate routes
-/// and the existing conditional stages excluded from the new witness increment.
+/// Accounting tests subtract observed conditional evidence rule IDs, counting root bounds even when they fail.
+/// Earlier accounting stages and duplicate routes are excluded.
 func conditionalOccurrenceEvidenceIDs(_ evidence: StructuralProfileEvidence, excluding prior: Set<Int>) throws -> Set<Int> {
     let encoded = try #require(GeneratedProfileValidation.emptyOccurrenceProfiles[evidence.identity])
     guard case .known(let nodes) = StructuralRuleEvaluator.emptyPlan(encoded) else {
@@ -202,5 +202,7 @@ func conditionalOccurrenceEvidenceIDs(_ evidence: StructuralProfileEvidence, exc
     let valueTypes = GeneratedProfileValidation.identifierValueTypeProfiles[evidence.identity] ?? [:]
     let eligible = Set(nodes.flatMap { $0.passed + $0.absent } + present.values.flatMap { $0 } + Array(valueTypes.values))
     let observed = Set(evidence.findings.filter(\.passed).map(\.rule.id) + evidence.notApplicableRuleIDs)
-    return eligible.intersection(observed).subtracting(prior)
+    let rootBounds = Set((GeneratedProfileValidation.identifierRootBoundsProfiles[evidence.identity] ?? [:]).values.flatMap { $0 })
+    let observedRootBounds = Set(evidence.findings.map(\.rule.id)).intersection(rootBounds)
+    return eligible.intersection(observed).union(observedRootBounds).subtracting(prior)
 }

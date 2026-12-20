@@ -126,11 +126,20 @@ struct IdentifierRootBoundsTests {
         #expect(findings.allSatisfy { $0.passed && $0.occurrenceCount == 3 && $0.selectedOccurrenceIndices.isEmpty })
         #expect(try admission(value, identity: heartRate).isEmpty)
         let missing = try written("", type: "Observation")
-        let empty = try detailed(missing, identity: heartRate)
+        let missingEvidence = try #require(StructuralRuleEvaluator.evaluate(missing, profileIdentity: heartRate))
+        #expect(!missingEvidence.complete)
+        let rootIDs = Set(try bounds(heartRate).values.flatMap { $0 })
+        #expect(rootIDs == [738, 739])
+        let empty = missingEvidence.findings.filter { rootIDs.contains($0.rule.id) }
         #expect(empty.count == 2)
         #expect(empty.first { $0.rule.id == 738 }?.passed == true)
         #expect(empty.first { $0.rule.id == 739 }?.passed == false)
         #expect(empty.allSatisfy { $0.occurrenceCount == 0 })
+        let conditional = try conditionalOccurrenceEvidenceIDs(missingEvidence, excluding: [])
+        #expect(rootIDs.isSubset(of: conditional))
+        let excludingMin = try conditionalOccurrenceEvidenceIDs(missingEvidence, excluding: [739])
+        #expect(excludingMin.contains(738))
+        #expect(!excludingMin.contains(739))
         #expect(try admission(missing, identity: heartRate).map(\.ruleID) == [739])
     }
 }
