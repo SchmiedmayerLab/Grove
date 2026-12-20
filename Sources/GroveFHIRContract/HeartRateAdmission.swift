@@ -30,7 +30,7 @@ struct AdmissionOccurrencePath {
 }
 
 enum AdmissionPredicateOutcome {
-    case passed, failed, notApplicable, unresolved
+    case passed, failed, unresolved
 }
 
 /// Fixed typed outcomes, available only after the existing model-preservation check.
