@@ -60,8 +60,8 @@ public final class ParsedFHIRPathExpression: @unchecked Sendable {
     }
 
     /// Evaluates the expression and applies FHIRPath singleton boolean conversion:
-    /// ``FHIRPathBoolean/empty`` for empty, the value for a boolean singleton,
-    /// ``FHIRPathBoolean/true`` for any other singleton.
+    /// `FHIRPathBoolean.empty` for empty, the value for a boolean singleton,
+    /// `FHIRPathBoolean.true` for any other singleton.
     @available(iOS 18, macOS 15, watchOS 11, *)
     public func evaluateBoolean(context: FHIRPathEvaluationContext) throws -> FHIRPathBoolean {
         try plan.evaluateBoolean(context: context)
@@ -128,8 +128,8 @@ extension FHIRPathExpression {
     }
 
     /// Evaluates an expression and applies FHIRPath singleton boolean conversion:
-    /// ``FHIRPathBoolean/empty`` for empty, the value for a boolean singleton,
-    /// ``FHIRPathBoolean/true`` for any other singleton.
+    /// `FHIRPathBoolean.empty` for empty, the value for a boolean singleton,
+    /// `FHIRPathBoolean.true` for any other singleton.
     @available(iOS 18, macOS 15, watchOS 11, *)
     public static func evaluateBoolean(expression: String, context: FHIRPathEvaluationContext) throws -> FHIRPathBoolean {
         try parse(expression).evaluateBoolean(context: context)
