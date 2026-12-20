@@ -139,6 +139,13 @@
     {
       "target": {
         "containerPath": "container:",
+        "identifier": "GroveLegacyIdentifiersTests",
+        "name": "GroveLegacyIdentifiersTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:",
         "identifier": "GroveLicenseTests",
         "name": "GroveLicenseTests"
       }
