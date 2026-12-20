@@ -54,7 +54,7 @@ Standalone local studies treat the app as the authority for when a participant m
 
 1. **Discover** with ``StudyManager/informAboutStudies(_:)`` — returns ``StudyRevisionOffer`` values and does **not** mutate enrollments, tasks, or HealthKit collection.
 2. **Check eligibility** with ``StudyManager/adoptionEligibility(for:)`` — reports ``StudyRevisionAdoptionEligibility/consentRecommended`` when consent material changed.
-3. **Adopt** with ``StudyManager/adoptStudyRevision(_:)`` — commits the revision. Completed outcomes from the earlier revision are retained.
+3. **Adopt** with ``StudyManager/adoptStudyRevision(_:)`` — commits the revision. Completed outcomes from the earlier revision are retained; components removed by the new revision stop producing events and notifications.
 
 Apps that need no consent step can call ``StudyManager/informAboutStudiesAndAdopt(_:)`` in one shot.
 

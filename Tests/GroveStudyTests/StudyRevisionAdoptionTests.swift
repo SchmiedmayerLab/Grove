@@ -54,7 +54,10 @@ extension StudyManagerTests {
         studyId: UUID,
         revision: UInt,
         includeQuestionnaire: Bool,
-        consentFileRef: StudyBundle.FileReference? = nil
+        questionnaireSchedule: StudyDefinition.ComponentSchedule.ScheduleDefinition = .once(.event(.enrollment)),
+        questionnaireCompletionPolicy: AllowedCompletionPolicy = .afterStart,
+        consentFileRef: StudyBundle.FileReference? = nil,
+        consentText: String = "Consent"
     ) throws -> StudyBundle {
         var components: [StudyDefinition.Component] = [
             .informational(.init(
@@ -82,8 +85,8 @@ extension StudyManagerTests {
                 .init(
                     id: Self.revisionQuestionnaireScheduleId,
                     componentId: Self.revisionQuestionnaireComponentId,
-                    scheduleDefinition: .once(.event(.enrollment)),
-                    completionPolicy: .afterStart,
+                    scheduleDefinition: questionnaireSchedule,
+                    completionPolicy: questionnaireCompletionPolicy,
                     notifications: .disabled
                 )
             )
@@ -129,7 +132,7 @@ extension StudyManagerTests {
                 try .init(
                     fileRef: consentFileRef,
                     localization: .init(language: .english, region: .unitedStates),
-                    contents: "Consent revision \(revision)"
+                    contents: consentText
                 )
             )
         }
@@ -155,6 +158,25 @@ extension StudyManagerTests {
 
     private static func recordedOutcomeIds(in scheduler: Scheduler) throws -> Set<UUID> {
         try Set(scheduler.queryAllOutcomes().map(\.id))
+    }
+
+
+    private static func questionnaireEvents(in scheduler: Scheduler) throws -> [Event] {
+        let componentId = Self.revisionQuestionnaireComponentId.uuidString
+        return try scheduler.queryEvents(for: Date.now..<Date.now.addingTimeInterval(7 * 24 * 60 * 60))
+            .filter { $0.task.id.contains(componentId) }
+    }
+
+
+    private static func upcomingQuestionnaireEvent(in scheduler: Scheduler) throws -> Event? {
+        let now = Date.now
+        return try questionnaireEvents(in: scheduler).first { $0.occurrence.start > now }
+    }
+
+
+    private static func questionnaireTaskVersions(in scheduler: Scheduler) throws -> [GroveScheduler.Task] {
+        let componentId = Self.revisionQuestionnaireComponentId.uuidString
+        return try scheduler.queryAllTasks().filter { $0.id.contains(componentId) }
     }
 
 
@@ -187,6 +209,13 @@ extension StudyManagerTests {
         let consentV2 = StudyBundle.FileReference(category: .consent, filename: "ConsentV2", fileExtension: "md")
         let rev1 = try Self.makeRevisionBundle(studyId: studyId, revision: 1, includeQuestionnaire: true, consentFileRef: consentV1)
         let rev2SameConsent = try Self.makeRevisionBundle(studyId: studyId, revision: 2, includeQuestionnaire: false, consentFileRef: consentV1)
+        let rev2ChangedConsentText = try Self.makeRevisionBundle(
+            studyId: studyId,
+            revision: 2,
+            includeQuestionnaire: false,
+            consentFileRef: consentV1,
+            consentText: "Updated consent"
+        )
         let rev2NewConsent = try Self.makeRevisionBundle(studyId: studyId, revision: 2, includeQuestionnaire: false, consentFileRef: consentV2)
         let rev2NoConsent = try Self.makeRevisionBundle(studyId: studyId, revision: 2, includeQuestionnaire: false, consentFileRef: nil)
 
@@ -194,6 +223,9 @@ extension StudyManagerTests {
 
         let readyOffer = try #require(try studyManager.informAboutStudies([rev2SameConsent]).first)
         #expect(studyManager.adoptionEligibility(for: readyOffer) == .readyToAdopt)
+
+        let changedTextOffer = try #require(try studyManager.informAboutStudies([rev2ChangedConsentText]).first)
+        #expect(studyManager.adoptionEligibility(for: changedTextOffer) == .consentRecommended)
 
         let consentOffer = try #require(try studyManager.informAboutStudies([rev2NewConsent]).first)
         #expect(studyManager.adoptionEligibility(for: consentOffer) == .consentRecommended)
@@ -244,6 +276,88 @@ extension StudyManagerTests {
 
         #expect(try Self.recordedOutcomeIds(in: scheduler).contains(outcomeId))
         #expect(try #require(studyManager.studyEnrollments.first).studyRevision == 2)
+    }
+
+
+    @Test("Adoption keeps upcoming events completed ahead of time")
+    func adoptionKeepsEarlyCompletions() async throws {
+        let (studyManager, scheduler) = Self.resolvedRevisionManager()
+        let studyId = UUID()
+        let rev1 = try Self.makeRevisionBundle(
+            studyId: studyId,
+            revision: 1,
+            includeQuestionnaire: true,
+            questionnaireSchedule: .repeated(.daily(hour: 9, minute: 0)),
+            questionnaireCompletionPolicy: .anytime
+        )
+        let rev2 = try Self.makeRevisionBundle(
+            studyId: studyId,
+            revision: 2,
+            includeQuestionnaire: true,
+            questionnaireSchedule: .repeated(.daily(hour: 10, minute: 0)),
+            questionnaireCompletionPolicy: .anytime
+        )
+
+        try await studyManager.enroll(in: rev1)
+        let upcoming = try #require(try Self.upcomingQuestionnaireEvent(in: scheduler))
+        let outcomeId = try upcoming.complete(ignoreCompletionPolicy: true).id
+        try scheduler.context.save()
+
+        let offer = try #require(try studyManager.informAboutStudies([rev2]).first)
+        try await studyManager.adoptStudyRevision(offer)
+
+        #expect(try Self.recordedOutcomeIds(in: scheduler).contains(outcomeId))
+        #expect(try Self.questionnaireEvents(in: scheduler).contains { $0.outcome?.id == outcomeId })
+        #expect(try #require(studyManager.studyEnrollments.first).studyRevision == 2)
+    }
+
+
+    @Test("Adoption retires removed components that have recorded outcomes")
+    func adoptionRetiresRemovedComponents() async throws {
+        let (studyManager, scheduler) = Self.resolvedRevisionManager()
+        let studyId = UUID()
+        let rev1 = try Self.makeRevisionBundle(
+            studyId: studyId,
+            revision: 1,
+            includeQuestionnaire: true,
+            questionnaireSchedule: .repeated(.daily(hour: 9, minute: 0)),
+            questionnaireCompletionPolicy: .anytime
+        )
+        let rev2 = try Self.makeRevisionBundle(studyId: studyId, revision: 2, includeQuestionnaire: false)
+
+        try await studyManager.enroll(in: rev1)
+        let upcoming = try #require(try Self.upcomingQuestionnaireEvent(in: scheduler))
+        let outcomeId = try upcoming.complete(ignoreCompletionPolicy: true).id
+        try scheduler.context.save()
+
+        let offer = try #require(try studyManager.informAboutStudies([rev2]).first)
+        try await studyManager.adoptStudyRevision(offer)
+
+        #expect(try Self.recordedOutcomeIds(in: scheduler).contains(outcomeId))
+        let remainingEvents = try Self.questionnaireEvents(in: scheduler)
+        #expect(remainingEvents.allSatisfy { $0.isCompleted })
+        #expect(remainingEvents.count <= 1)
+        let latestVersion = try #require(try Self.questionnaireTaskVersions(in: scheduler).first { $0.nextVersion == nil })
+        #expect(!latestVersion.scheduleNotifications)
+
+        // Re-registering the study's tasks must not keep appending retirement versions.
+        let versionCount = try Self.questionnaireTaskVersions(in: scheduler).count
+        studyManager.preferredLocale = Locale(identifier: "de_DE")
+        #expect(try Self.questionnaireTaskVersions(in: scheduler).count == versionCount)
+    }
+
+
+    @Test("One-call convenience adopts only the newest of several revisions")
+    func oneCallConvenienceAdoptsNewestRevision() async throws {
+        let (studyManager, _) = Self.resolvedRevisionManager()
+        let studyId = UUID()
+        let rev1 = try Self.makeRevisionBundle(studyId: studyId, revision: 1, includeQuestionnaire: true)
+        let rev2 = try Self.makeRevisionBundle(studyId: studyId, revision: 2, includeQuestionnaire: false)
+        let rev3 = try Self.makeRevisionBundle(studyId: studyId, revision: 3, includeQuestionnaire: true)
+
+        try await studyManager.enroll(in: rev1)
+        try await studyManager.informAboutStudiesAndAdopt([rev2, rev3])
+        #expect(try #require(studyManager.studyEnrollments.first).studyRevision == 3)
     }
 
 

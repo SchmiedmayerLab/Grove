@@ -525,15 +525,17 @@ extension StudyManager {
                 // for a previous revision of the study, and belongs to a component that no longer exists
                 $0.id.starts(with: prefix) && !activeTaskIds.contains($0.id)
             })) ?? []
-            for orphanedTask in orphanedTasks {
-                // Preserve completed outcomes from components removed in a newer revision.
+            for orphanedTask in orphanedTasks.uniqued(on: \.id) {
+                // Preserve completed outcomes from components removed in a newer revision,
+                // but stop the task from producing further events and notifications.
                 if taskHasRecordedOutcomes(orphanedTask) {
                     logger.notice(
                         """
-                        Keeping orphaned Task with completed outcomes for study \
+                        Retiring orphaned Task with completed outcomes for study \
                         '\(study.metadata.title[.enUS] ?? "")' (\(study.id)): \(orphanedTask)
                         """
                     )
+                    try retireTask(orphanedTask)
                     continue
                 }
                 logger.notice("Deleting orphaned Task for study '\(study.metadata.title[.enUS] ?? "")' (\(study.id)): \(orphanedTask)")
@@ -577,8 +579,9 @@ extension StudyManager {
         case .healthDataCollection:
             throw TaskCreationError.componentNotEligibleForTaskCreation
         }
+        let taskId = taskId(for: componentSchedule, in: studyBundle)
         return try scheduler.createOrUpdateTask(
-            id: taskId(for: componentSchedule, in: studyBundle),
+            id: taskId,
             title: studyBundle.displayTitle(for: component, in: preferredLocale).map { "\($0)" } ?? "",
             instructions: studyBundle.displaySubtitle(for: component, in: preferredLocale).map { "\($0)" } ?? "",
             category: category,
@@ -593,8 +596,8 @@ extension StudyManager {
             notificationThread: componentSchedule.notifications.thread,
             notificationTime: componentSchedule.notifications.time,
             tags: nil,
-            effectiveFrom: .now,
-            shadowedOutcomesHandling: .delete,
+            effectiveFrom: try effectiveFromPreservingOutcomes(ofTaskWithId: taskId),
+            shadowedOutcomesHandling: .throwError,
             with: { context in
                 context.studyContext = .init(
                     studyId: studyBundle.studyDefinition.id,
@@ -629,6 +632,62 @@ extension StudyManager {
             current = version.nextVersion
         }
         return false
+    }
+
+    /// The earliest date from which a new version of the task can take effect without shadowing recorded outcomes.
+    ///
+    /// Outcomes recorded for occurrences at or after a new version's `effectiveFrom` would otherwise be lost,
+    /// e.g. upcoming events completed early under an `.anytime` completion policy.
+    private func effectiveFromPreservingOutcomes(ofTaskWithId taskId: Task.ID, now: Date = .now) throws -> Date {
+        guard let latestVersion = try scheduler.queryTasks(
+            for: Date.distantPast..<Date.distantFuture,
+            predicate: #Predicate<Task> { $0.id == taskId }
+        ).first?.latestVersion else {
+            return now
+        }
+        var effectiveFrom = now
+        if latestVersion.effectiveFrom >= effectiveFrom {
+            effectiveFrom = latestVersion.effectiveFrom.addingTimeInterval(1)
+        }
+        if let latestOutcomeStart = latestVersion.outcomes.lazy.map(\.occurrence.start).max(),
+           latestOutcomeStart >= effectiveFrom {
+            effectiveFrom = latestOutcomeStart.addingTimeInterval(1)
+        }
+        return effectiveFrom
+    }
+
+    /// Stops a task from producing further events and notifications, keeping all of its versions and recorded outcomes.
+    private func retireTask(_ task: Task) throws {
+        let latestVersion = task.latestVersion
+        guard !isRetired(latestVersion) else {
+            return
+        }
+        let effectiveFrom = try effectiveFromPreservingOutcomes(ofTaskWithId: latestVersion.id)
+        try scheduler.createOrUpdateTask(
+            id: latestVersion.id,
+            title: latestVersion.title,
+            instructions: latestVersion.instructions,
+            category: latestVersion.category,
+            // A single occurrence before `effectiveFrom` never falls within this version's effective range.
+            schedule: .once(at: effectiveFrom.addingTimeInterval(-1)),
+            completionPolicy: latestVersion.completionPolicy,
+            scheduleNotifications: false,
+            notificationThread: latestVersion.notificationThread,
+            notificationTime: latestVersion.notificationTime,
+            tags: latestVersion.tags,
+            effectiveFrom: effectiveFrom,
+            shadowedOutcomesHandling: .throwError,
+            with: { context in
+                context = latestVersion[dynamicMember: \.self]
+            }
+        )
+    }
+
+    /// Whether a task version neither schedules notifications nor produces occurrences within its effective range.
+    private func isRetired(_ task: Task) -> Bool {
+        let effectiveRange: Range<Date>? = task.effectiveFrom..<Date.distantFuture
+        return !task.scheduleNotifications
+            && !task.schedule.occurrences(in: effectiveRange).contains { _ in true }
     }
     
     // MARK: Study Enrollment
@@ -886,6 +945,24 @@ extension StudyManager {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension StudyManager {
+    /// The contents of every localization of `fileRef` within `studyBundle`, keyed by file name.
+    nonisolated private static func localizedContents(
+        of fileRef: StudyBundle.FileReference,
+        in studyBundle: StudyBundle
+    ) -> [String: Data] {
+        let folderUrl = studyBundle.bundleUrl.appending(component: fileRef.category.rawValue, directoryHint: .isDirectory)
+        let fileUrls = (try? FileManager.default.contentsOfDirectory(at: folderUrl, includingPropertiesForKeys: nil)) ?? []
+        let localizedFilenamePrefix = "\(fileRef.filename)+"
+        return fileUrls.reduce(into: [:]) { contents, url in
+            let filename = url.lastPathComponent
+            guard filename.hasPrefix(localizedFilenamePrefix), url.pathExtension == fileRef.fileExtension else {
+                return
+            }
+            contents[filename] = try? Data(contentsOf: url)
+        }
+    }
+
+
     /// Discovers newer study revisions without adopting them.
     ///
     /// Passing a newer `StudyBundle` does **not** change the enrollment, reschedule tasks, or
@@ -935,9 +1012,14 @@ extension StudyManager {
             return .readyToAdopt
         }
 
-        let currentConsent = enrollment.studyBundle?.studyDefinition.metadata.consentFileRef
-        let offeredConsent = offer.studyBundle.studyDefinition.metadata.consentFileRef
-        if offeredConsent != nil, offeredConsent != currentConsent {
+        guard let offeredConsent = offer.studyBundle.studyDefinition.metadata.consentFileRef else {
+            return .readyToAdopt
+        }
+        // `FileReference` equality only covers the reference, so the consent text itself is compared too.
+        guard let currentBundle = enrollment.studyBundle,
+              currentBundle.studyDefinition.metadata.consentFileRef == offeredConsent,
+              Self.localizedContents(of: offeredConsent, in: currentBundle)
+                == Self.localizedContents(of: offeredConsent, in: offer.studyBundle) else {
             return .consentRecommended
         }
         return .readyToAdopt
@@ -948,7 +1030,8 @@ extension StudyManager {
     ///
     /// Adoption replaces the enrollment's on-disk study package, re-registers scheduler tasks, and
     /// refreshes background HealthKit collection. Completed outcomes from the previously adopted
-    /// revision are retained, including completions for components removed by the new revision.
+    /// revision are retained, including upcoming events completed ahead of time and completions for
+    /// components removed by the new revision. Removed components stop producing events and notifications.
     @MainActor
     public func adoptStudyRevision(_ offer: StudyRevisionOffer) async throws {
         guard let enrollment = enrollment(withId: offer.enrollmentId) else {
@@ -975,12 +1058,20 @@ extension StudyManager {
     /// Discovers newer revisions and adopts each offer in one call.
     ///
     /// Use this when the app does not need a consent step between discovery and adoption.
+    /// When `studyBundles` contains several revisions of the same study, only the newest one is adopted.
     /// Offers that report ``StudyRevisionAdoptionEligibility/consentRecommended`` are still adopted;
     /// apps that must gate on consent should call ``informAboutStudies(_:)``, ``adoptionEligibility(for:)``,
     /// and ``adoptStudyRevision(_:)`` separately.
     @MainActor
     public func informAboutStudiesAndAdopt(_ studyBundles: some Collection<StudyBundle>) async throws {
-        let offers = try informAboutStudies(studyBundles)
+        // Adopting an intermediate revision would make the offers for later revisions of the same study stale.
+        let latestBundles = studyBundles.reduce(into: [StudyBundle.ID: StudyBundle]()) { latest, studyBundle in
+            let revision = studyBundle.studyDefinition.studyRevision
+            if latest[studyBundle.id].map({ $0.studyDefinition.studyRevision < revision }) ?? true {
+                latest[studyBundle.id] = studyBundle
+            }
+        }
+        let offers = try informAboutStudies(studyBundles.uniqued(on: \.id).compactMap { latestBundles[$0.id] })
         for offer in offers {
             try await adoptStudyRevision(offer)
         }
