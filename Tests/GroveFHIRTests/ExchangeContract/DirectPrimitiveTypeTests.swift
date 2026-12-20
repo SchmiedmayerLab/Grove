@@ -40,7 +40,9 @@ struct DirectPrimitiveTypeTests {
     }
 
     private func outcomes(_ result: StructuralRuleEvaluator.NestedResolution) throws -> [StructuralRuleEvaluator.FieldOutcome] {
-        if case .findings(let findings) = result { return findings }
+        if case .findings(let findings) = result {
+            return findings
+        }
         Issue.record("Expected a complete primitive occurrence")
         return []
     }
@@ -51,8 +53,12 @@ struct DirectPrimitiveTypeTests {
         let string = try field(Self.document, 353)
         let markdown = try field(Self.questionnaire, 19556)
         let unsigned = try field(Self.bundle, 16801)
-        for (descriptor, value) in [(code, LosslessJSONValue.string("current")),
-                                    (string, .string("with spaces")), (markdown, .string("# Title\nText")), (unsigned, .number("42"))] {
+        for (descriptor, value) in [
+            (code, LosslessJSONValue.string("current")),
+            (string, .string("with spaces")),
+            (markdown, .string("# Title\nText")),
+            (unsigned, .number("42"))
+        ] {
             let root = [descriptor.name: value]
             let validRows = try outcomes(evaluate(descriptor, root))
             let outcome = try #require(validRows.first)
@@ -66,8 +72,13 @@ struct DirectPrimitiveTypeTests {
             #expect(!invalid.passed)
             #expect(invalid.failures == [0])
         }
-        for (descriptor, value) in [(code, LosslessJSONValue.string("two words")), (code, .string("é")),
-                                    (string, .string("\u{00A0}")), (unsigned, .number("2147483648")), (unsigned, .number("-1"))] {
+        for (descriptor, value) in [
+            (code, LosslessJSONValue.string("two words")),
+            (code, .string("é")),
+            (string, .string("\u{00A0}")),
+            (unsigned, .number("2147483648")),
+            (unsigned, .number("-1"))
+        ] {
             if case .unresolved = evaluate(descriptor, [descriptor.name: value]) {} else {
                 Issue.record("Unsupported lexical representation supplied proof")
             }

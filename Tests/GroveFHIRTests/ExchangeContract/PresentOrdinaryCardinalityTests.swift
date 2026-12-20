@@ -11,7 +11,7 @@ import Testing
 @testable import GroveFHIRContract
 
 struct PresentOrdinaryCardinalityTests {
-    private let heartRate = [
+    private static let heartRate = [
         "org.grovealliance.fhir.mobile#0.10.0",
         "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate",
         "0.10.0"
@@ -22,9 +22,9 @@ struct PresentOrdinaryCardinalityTests {
         "0.10.0"
     ]
 
-    private func evaluate(_ json: String, profile: [String]? = nil) throws -> StructuralProfileEvidence {
+    private func evaluate(_ json: String, profile: [String] = PresentOrdinaryCardinalityTests.heartRate) throws -> StructuralProfileEvidence {
         let value = try LosslessJSONValue(parsing: Data(json.utf8))
-        return try #require(StructuralRuleEvaluator.evaluate(value, profileIdentity: profile ?? heartRate))
+        return try #require(StructuralRuleEvaluator.evaluate(value, profileIdentity: profile))
     }
 
     @Test(arguments: [
