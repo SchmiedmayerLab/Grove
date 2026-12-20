@@ -205,6 +205,26 @@ extension DeviceProfileValidationTests {
         #expect(evidence.nameBindings.map(\.index) == [0])
     }
 
+    @Test(arguments: [false, true])
+    func applicationBuildDisplayUsesPinnedGuide(explicitEdition: Bool) throws {
+        var device = applicationDevice()
+        var coding = [
+            "system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type",
+            "code": "build", "display": "Build"
+        ]
+        if explicitEdition { coding["version"] = "0.10.0" }
+        device["version"] = [["type": ["coding": [coding]], "value": "3"]]
+        let written = try LosslessJSONValue(parsing: JSONSerialization.data(withJSONObject: device))
+        let valid = DeviceProfileValidation.evaluate(written, references: nil)
+        #expect(valid.result.outcome == .valid, "\(valid.result.diagnostics)")
+        #expect(valid.establishes(profile: Self.application))
+        coding["display"] = "Unverified build"
+        device["version"] = [["type": ["coding": [coding]], "value": "3"]]
+        let invalid = try validate(device)
+        #expect(invalid.outcome == .indeterminate)
+        #expect(invalid.diagnostics.contains { $0.code == "profile.device-coding-display" })
+    }
+
     @Test(arguments: ["wrong", "unknown-edition", "ambiguous", "additional", "duplicate"])
     func uncertainDisplayCannotEstablishTarget(mutation: String) throws {
         var codings = [Self.operatingSystem]

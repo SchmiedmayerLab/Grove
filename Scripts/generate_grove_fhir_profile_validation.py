@@ -1373,7 +1373,7 @@ def recording_method_displays(index, roots):
     return dict(sorted(displays.items()))
 
 
-def device_os_display(index, source):
+def device_version_display(index, source, code):
     [key] = index.available(source, VERSION_SYSTEM, "CodeSystem")
     system = index.resources[key]
     if (index.resolve(source, VERSION_SYSTEM, "CodeSystem") != [key]
@@ -1381,10 +1381,10 @@ def device_os_display(index, source):
             or system.get("caseSensitive") is not True or system.get("content") != "complete"
             or system.get("count") != len(complete_system_codes(system, VERSION_SYSTEM))):
         raise ValueError("unverified Device version terminology")
-    [concept] = [item for item in system["concept"] if item["code"] == "os-version"]
+    [concept] = [item for item in system["concept"] if item["code"] == code]
     display = concept.get("display")
     if not isinstance(display, str) or not display:
-        raise ValueError("missing Device OS display")
+        raise ValueError("missing Device version display")
     return display
 
 
@@ -1479,8 +1479,8 @@ def device_facts(index, roots, device_versions):
                 if field == "identifier":
                     pattern["fixedSystem"] = elements[element["id"] + ".system"].get("fixedUri")
                 name = element["sliceName"]
-                if field == "version" and pattern == {"system": VERSION_SYSTEM, "code": "os-version"}:
-                    pattern["preferredDisplay"] = device_os_display(index, source[0])
+                if field == "version" and pattern.get("system") == VERSION_SYSTEM:
+                    pattern["preferredDisplay"] = device_version_display(index, source[0], pattern["code"])
                     pattern["preferredVersion"] = VERSION
                 if field == "version" and name in device_versions.get(profile, {}):
                     terminology = device_versions[profile][name]
