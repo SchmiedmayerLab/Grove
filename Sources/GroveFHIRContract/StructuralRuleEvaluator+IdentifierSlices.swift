@@ -81,14 +81,17 @@ extension StructuralRuleEvaluator {
                     return .unresolved
                 }
                 remaining -= patterns.count
+                // An empty pattern list does not require a literal discriminator.
+                guard !patterns.isEmpty else {
+                    continue
+                }
                 var single = concept
                 single["coding"] = .array([value])
-                for (index, pattern) in patterns {
-                    switch RequiredBindingEvaluator.literalConceptSelection(.object(single), system: pattern.system, code: pattern.code) {
-                    case .member: matches.insert(index)
-                    case .nonmember: continue
-                    case .unresolved: return .unresolved
-                    }
+                guard let discriminator = RequiredBindingEvaluator.literalConceptDiscriminator(.object(single)) else {
+                    return .unresolved
+                }
+                for (index, pattern) in patterns where discriminator.membership(system: pattern.system, code: pattern.code) == .member {
+                    matches.insert(index)
                 }
             }
             return .known(matches)
