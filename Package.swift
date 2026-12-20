@@ -233,6 +233,7 @@ var products: [Product] = [
     .library(name: "GroveFHIRContract", targets: ["GroveFHIRContract"]),
     .library(name: "GroveFHIR", targets: ["GroveFHIR"]),
     .library(name: "GroveFHIRMockPatients", targets: ["GroveFHIRMockPatients"]),
+    .library(name: "GroveProviderFHIR", targets: ["GroveProviderFHIR"]),
     // MARK: GroveFileFormats
     .library(name: "EDFFormat", targets: ["EDFFormat"]),
     // MARK: GroveFoundation
@@ -366,6 +367,25 @@ var targets: [Target] = [
         dependencies: [
             .target(name: "FHIRPathParser")
         ],
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    // MARK: GroveProviderFHIR
+    .target(
+        name: "GroveProviderFHIR",
+        dependencies: [
+            .target(name: "GroveFHIRContract"),
+            .target(name: "FHIRModelsExtensions"),
+            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
+        ],
+        exclude: targetExcludes("GroveProviderFHIR"),
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    .testTarget(
+        name: "GroveProviderFHIRTests",
+        dependencies: ["GroveProviderFHIR", "GroveFHIRContract"],
+        exclude: testTargetExcludes("GroveProviderFHIRTests"),
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins
     ),
@@ -784,6 +804,7 @@ var targets: [Target] = [
     .target(
         name: "GroveFHIRContract",
         dependencies: [
+            .target(name: "GroveFoundation"),
             .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition),
             .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux])),
             .target(name: "ThreadLocal")
@@ -903,11 +924,6 @@ var targets: [Target] = [
         providers: [.apt(["zlib1g-dev"])]
     ),
     .target(
-        name: "GroveLegacyIdentifiers",
-        swiftSettings: defaultSwiftSettings,
-        plugins: [] + defaultPlugins
-    ),
-    .target(
         name: "GroveFoundation",
         dependencies: [
             .target(name: "GroveFoundationObjC"),
@@ -943,8 +959,7 @@ var targets: [Target] = [
     .testTarget(
         name: "GroveFoundationTests",
         dependencies: [
-            .target(name: "GroveFoundation"),
-            .target(name: "GroveLegacyIdentifiers")
+            .target(name: "GroveFoundation")
         ],
         exclude: testTargetExcludes("GroveFoundationTests", additional: ["UITests"]),
         swiftSettings: defaultSwiftSettings,
@@ -1178,6 +1193,20 @@ var targets: [Target] = [
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins
     ),
+    // MARK: GroveLegacyIdentifiers
+    .target(
+        name: "GroveLegacyIdentifiers",
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    .testTarget(
+        name: "GroveLegacyIdentifiersTests",
+        dependencies: [
+            .target(name: "GroveLegacyIdentifiers")
+        ],
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
     // MARK: GroveLicense
     .target(
         name: "GroveLicense",
@@ -1389,6 +1418,7 @@ var targets: [Target] = [
     .target(
         name: "GroveQuestionnaireUI",
         dependencies: [
+            .target(name: "GroveLocalization", condition: applePlatformsOnly),
             .target(name: "GroveQuestionnaire"),
             .target(name: "GroveQuestionnaireMacrosImpl"),
             .target(name: "GroveViews", condition: applePlatformsOnly),

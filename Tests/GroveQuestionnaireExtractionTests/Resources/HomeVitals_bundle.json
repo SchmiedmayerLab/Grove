@@ -52,7 +52,7 @@
       }
     },
     {
-      "fullUrl": "urn:uuid:bb260a25-2384-5fda-8371-2ec5f32c64ea",
+      "fullUrl": "urn:uuid:3840c02f-c555-5089-b0f3-965f6658787e",
       "extension": [
         {
           "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
@@ -66,7 +66,7 @@
               ]
             },
             "system": "https://study.example.org/fhir/NamingSystem/grove-context-snapshot-v0/test-key/1",
-            "value": "v0:test-key:1:fE9dYA07a6yqebbrEAnnljfpr727wsDXFFvPxDPLuPI"
+            "value": "v0:test-key:1:vWEnqVYPn6NbY1B5nX_YLI1qCplp7GrCquUM2owmsRU"
           }
         }
       ],
@@ -142,7 +142,7 @@
                 ]
               },
               "system": "https://study.example.org/fhir/NamingSystem/grove-context-snapshot-v0/test-key/1",
-              "value": "v0:test-key:1:fE9dYA07a6yqebbrEAnnljfpr727wsDXFFvPxDPLuPI"
+              "value": "v0:test-key:1:vWEnqVYPn6NbY1B5nX_YLI1qCplp7GrCquUM2owmsRU"
             }
           }
         ],
@@ -151,7 +151,7 @@
           "value": "home-vitals-2026-08-28"
         },
         "language": "en-US",
-        "questionnaire": "https://grovealliance.org/fhir/questionnaire/Questionnaire/GroveHomeVitalsExample|0.8.0",
+        "questionnaire": "https://grovealliance.org/fhir/questionnaire/Questionnaire/GroveHomeVitalsExample|0.10.0",
         "status": "completed",
         "subject": {
           "reference": "urn:uuid:b90557a2-4263-5a57-8d50-871a1ff28c92"
@@ -477,7 +477,7 @@
         ],
         "derivedFrom": [
           {
-            "reference": "urn:uuid:bb260a25-2384-5fda-8371-2ec5f32c64ea"
+            "reference": "urn:uuid:3840c02f-c555-5089-b0f3-965f6658787e"
           }
         ]
       }
@@ -620,13 +620,13 @@
         ],
         "derivedFrom": [
           {
-            "reference": "urn:uuid:bb260a25-2384-5fda-8371-2ec5f32c64ea"
+            "reference": "urn:uuid:3840c02f-c555-5089-b0f3-965f6658787e"
           }
         ]
       }
     },
     {
-      "fullUrl": "urn:uuid:74034317-893f-5d03-ac49-33dae9988f9e",
+      "fullUrl": "urn:uuid:88cc8c24-92eb-5512-93bf-a0c9d9763b70",
       "extension": [
         {
           "url": "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
@@ -640,7 +640,7 @@
               ]
             },
             "system": "https://study.example.org/fhir/NamingSystem/grove-record-version-v0/test-key/1",
-            "value": "v0:test-key:1:RIiSEVoX9fCoWyNMZvL3QAPxmelpxzePPzRbQOfPtb0"
+            "value": "v0:test-key:1:H_iEPBKNxgb-K0JbTwCz6mVOwPfYE_5v7eed793rkfk"
           }
         }
       ],
@@ -664,7 +664,7 @@
                 ]
               },
               "system": "https://study.example.org/fhir/NamingSystem/grove-record-version-v0/test-key/1",
-              "value": "v0:test-key:1:RIiSEVoX9fCoWyNMZvL3QAPxmelpxzePPzRbQOfPtb0"
+              "value": "v0:test-key:1:H_iEPBKNxgb-K0JbTwCz6mVOwPfYE_5v7eed793rkfk"
             }
           }
         ],

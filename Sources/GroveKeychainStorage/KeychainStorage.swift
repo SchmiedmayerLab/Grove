@@ -29,6 +29,7 @@ import Security
 /// - ``CredentialsTag``
 /// - ``store(_:for:replaceDuplicates:)``
 /// - ``updateCredentials(withUsername:for:with:)``
+/// - ``updatePassword(_:withUsername:for:)``
 /// - ``retrieveCredentials(withUsername:for:)``
 /// - ``retrieveAllCredentials(withUsername:for:)``
 /// - ``retrieveAllGenericCredentials(forService:)``

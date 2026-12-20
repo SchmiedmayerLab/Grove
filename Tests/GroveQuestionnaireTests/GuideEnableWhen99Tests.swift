@@ -1,0 +1,223 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import Foundation
+@testable import GroveQuestionnaireFHIR
+import ModelsR4
+import Testing
+
+
+struct GuideEnableWhen99Tests {
+    private typealias JSONObject = [String: Any]
+
+    private struct Operands {
+        let operation: String
+        let condition: JSONObject
+        let answers: [JSONObject]
+    }
+
+    /// The cases the guide decides differently from Grove's rules, which the form and the export share.
+    ///
+    /// Following the guide for these on one side only would make a completed response fail its export, so both sides
+    /// have to change together. A case that comes to agree has to leave the list, or the test fails.
+    private static let openCases: Set<String> = [
+        // Fractions beyond 28 significant digits, which the guide's validator rounds away and Grove compares in full.
+        "date-time-fraction-rounds-at-guide-decimal-precision",
+        "time-rounding-keeps-an-exact-halfway-tie-even",
+        "time-rounding-retains-digits-after-a-halfway-tie"
+    ]
+
+    private static func fixture() throws -> JSONObject {
+        let url = try #require(Bundle.module.url(forResource: "GuideEnableWhen99", withExtension: "json"))
+        return try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? JSONObject)
+    }
+
+    private static func validationIssues(questionnaire: JSONObject, response: JSONObject) throws -> [ValidationIssue] {
+        // The guide's pair-only fixtures omit profiles. Swift's public entry point checks them as well.
+        let root = "https://grovealliance.org/fhir/questionnaire/StructureDefinition/"
+        var questionnaire = questionnaire
+        var response = response
+        questionnaire["meta"] = ["profile": [root + "grove-questionnaire"]]
+        response["meta"] = ["profile": [root + "grove-questionnaire-response"]]
+        let decoder = JSONDecoder()
+        let decodedQuestionnaire = try decoder.decode(ModelsR4.Questionnaire.self, from: JSONSerialization.data(withJSONObject: questionnaire))
+        let decodedResponse = try decoder.decode(ModelsR4.QuestionnaireResponse.self, from: JSONSerialization.data(withJSONObject: response))
+        return PairValidator().issues(questionnaire: decodedQuestionnaire, response: decodedResponse).filter { $0.severity == .error }
+    }
+
+    private static func operands(_ entry: JSONObject) throws -> Operands {
+        let operation = try #require(entry["operator"] as? String)
+        let condition = try #require(entry["conditionAnswer"] as? JSONObject)
+        let answers: [JSONObject] = if let repeated = entry["sourceAnswers"] as? [JSONObject] {
+            repeated
+        } else {
+            [try #require(entry["sourceAnswer"] as? JSONObject)]
+        }
+        return Operands(operation: operation, condition: condition, answers: answers)
+    }
+
+    private static func compare(_ entry: JSONObject) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+        let operands = try operands(entry)
+        let threshold = try #require(operands.condition.first)
+        guard let expected = PairCondition(key: threshold.key, value: threshold.value) else {
+            return nil
+        }
+        let values = try operands.answers.compactMap { answer in
+            let value = try #require(answer.first)
+            return PairCondition(key: value.key, value: value.value)
+        }
+        guard values.count == operands.answers.count else {
+            return nil
+        }
+        return PairCondition.test(operands.operation, expected: expected, answers: values)
+    }
+
+    @Test(arguments: ["comparisons", "supplementalComparisons"])
+    func comparatorMatchesTheSignedGuide(section: String) throws {
+        let cases = try #require(try Self.fixture()[section] as? [JSONObject])
+        #expect(!cases.isEmpty)
+        for entry in cases {
+            let id = try #require(entry["id"] as? String)
+            let expected = entry["expected"] as? Bool
+            let agrees = try Self.compare(entry) == expected
+            #expect(agrees != Self.openCases.contains(id), "\(id)")
+        }
+    }
+
+    @Test
+    func followsTheGuideNearestOccurrencePairs() throws {
+        let cases = try #require(try Self.fixture()["pairs"] as? [JSONObject])
+        #expect(!cases.isEmpty)
+        let codes: [String: ValidationIssue.Code] = ["pair-item-disabled": .itemDisabled, "pair-required-item": .requiredItem]
+        for entry in cases {
+            let id = try #require(entry["id"] as? String)
+            let questionnaire = try #require(entry["questionnaire"] as? JSONObject)
+            let response = try #require(entry["response"] as? JSONObject)
+            let expected = try #require(entry["issues"] as? [[String: String]]).map { issue in
+                let rule = try #require(issue["rule"])
+                let code = try #require(codes[rule])
+                return "\(code.rawValue) \(try #require(issue["path"]))"
+            }
+            let actual = try Self.validationIssues(questionnaire: questionnaire, response: response)
+            #expect(actual.map { "\($0.code.rawValue) \($0.path)" }.sorted() == expected.sorted(), "\(id)")
+        }
+    }
+
+    @Test
+    func fractionalLeapSecondIsInvalidAndIsStillAnAnswer() throws {
+        let pairs = try #require(try Self.fixture()["pairs"] as? [JSONObject])
+        let pair = try #require(pairs.first)
+        var questionnaire = try #require(pair["questionnaire"] as? JSONObject)
+        var response = try #require(pair["response"] as? JSONObject)
+        questionnaire["item"] = [
+            ["linkId": "source", "text": "Source", "type": "time"],
+            [
+                "linkId": "target", "text": "Target", "type": "string",
+                "enableWhen": [["question": "source", "operator": "!=", "answerTime": "23:59:59"]]
+            ]
+        ]
+        response["item"] = [
+            ["linkId": "source", "answer": [["valueTime": "23:59:60.0"]]],
+            ["linkId": "target", "answer": [["valueString": "Present"]]]
+        ]
+        let issues = try Self.validationIssues(questionnaire: questionnaire, response: response)
+        #expect(issues.count == 2)
+        #expect(Set(issues.map { "\($0.code.rawValue) \($0.path)" }) == [
+            "answerType QuestionnaireResponse.item[0].answer[0]",
+            "enableWhenEvaluation QuestionnaireResponse.item"
+        ])
+    }
+
+    @Test(arguments: ["comparisons", "supplementalComparisons"])
+    func validatesGuideComparisonsThroughPairs(section: String) throws {
+        let fixture = try Self.fixture()
+        let comparisons = try #require(fixture[section] as? [JSONObject]).filter { entry in
+            if section == "comparisons" {
+                return entry["operator"] as? String == "!="
+            }
+            let condition = entry["conditionAnswer"] as? JSONObject
+            return condition?["answerQuantity"] != nil || condition?["answerCoding"] != nil
+                || (entry["id"] as? String)?.hasPrefix("time-rounding-") == true
+        }
+        #expect(!comparisons.isEmpty)
+        let pairs = try #require(fixture["pairs"] as? [JSONObject])
+        let pair = try #require(pairs.first)
+        let baseQuestionnaire = try #require(pair["questionnaire"] as? JSONObject)
+        let baseResponse = try #require(pair["response"] as? JSONObject)
+        let types = ["answerQuantity": "quantity", "answerTime": "time", "answerDateTime": "dateTime"]
+        for entry in comparisons {
+            let id = try #require(entry["id"] as? String)
+            guard !Self.openCases.contains(id) else {
+                continue
+            }
+            let operands = try Self.operands(entry)
+            var condition = operands.condition
+            condition["question"] = "source"
+            condition["operator"] = operands.operation
+            let expected = entry["expected"] as? Bool
+            var source: JSONObject = ["linkId": "source", "text": "Source", "type": "date", "repeats": true]
+            if let coding = condition["answerCoding"] as? JSONObject {
+                source["type"] = "choice"
+                if section == "comparisons" {
+                    let system = try #require(coding["system"] as? String)
+                    source["answerOption"] = ["a", "b"].map { ["valueCoding": ["system": system, "code": $0]] }
+                } else {
+                    source["answerOption"] = operands.answers
+                }
+            } else if let type = condition.keys.compactMap({ types[$0] }).first {
+                source["type"] = type
+            }
+            var questionnaire = baseQuestionnaire
+            questionnaire["item"] = [
+                source,
+                ["linkId": "target", "text": "Target", "type": "string", "enableWhen": [condition]]
+            ]
+            var response = baseResponse
+            let target: JSONObject = ["linkId": "target", "answer": [["valueString": "Present"]]]
+            response["item"] = operands.answers.isEmpty ? [target] : [["linkId": "source", "answer": operands.answers], target]
+            let actual = try Self.validationIssues(questionnaire: questionnaire, response: response)
+            let expectedCodes: [ValidationIssue.Code] = switch expected {
+            case true?: []
+            case false?: [.itemDisabled]
+            case nil: [.enableWhenEvaluation]
+            }
+            #expect(actual.map(\.code) == expectedCodes, "\(id) \(actual)")
+        }
+    }
+
+    @Test(arguments: ["decimal", "quantity"])
+    func preservesPreciseNumbersThroughPairValidation(type: String) throws {
+        let pairs = try #require(try Self.fixture()["pairs"] as? [JSONObject])
+        let pair = try #require(pairs.first)
+        var questionnaire = try #require(pair["questionnaire"] as? JSONObject)
+        var response = try #require(pair["response"] as? JSONObject)
+        let precise = NSDecimalNumber(string: "1.0000000000000001")
+        let quantity: JSONObject = ["system": "http://unitsofmeasure.org", "code": "kg"]
+        let isQuantity = type == "quantity"
+        let suffix = isQuantity ? "Quantity" : "Decimal"
+        let answer: Any = isQuantity ? quantity.merging(["value": precise]) { _, rhs in rhs } : precise
+        let threshold: Any = isQuantity ? quantity.merging(["value": 1]) { _, rhs in rhs } : 1
+        response["item"] = [
+            ["linkId": "source", "answer": [["value" + suffix: answer]]],
+            ["linkId": "target", "answer": [["valueString": "Present"]]]
+        ]
+        let encoded = try JSONSerialization.data(withJSONObject: response)
+        #expect(String(decoding: encoded, as: UTF8.self).contains("1.0000000000000001"))
+        for (operation, expectedCodes) in [(">", []), ("=", [ValidationIssue.Code.itemDisabled])] {
+            questionnaire["item"] = [
+                ["linkId": "source", "text": "Source", "type": type],
+                [
+                    "linkId": "target", "text": "Target", "type": "string",
+                    "enableWhen": [["question": "source", "operator": operation, "answer" + suffix: threshold]]
+                ]
+            ]
+            let issues = try Self.validationIssues(questionnaire: questionnaire, response: response)
+            #expect(issues.map(\.code) == expectedCodes, "\(type) \(operation) \(issues)")
+        }
+    }
+}

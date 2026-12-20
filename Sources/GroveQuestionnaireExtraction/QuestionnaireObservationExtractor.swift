@@ -261,36 +261,42 @@ struct QuestionnaireObservationExtractor {
         contract: MeasurementContract
     ) throws -> ExtractedValue? {
         var components: [ExtractedValue.Component] = []
-        var unanswered: Set<String> = []
+        var unanswered: Set<CodingContract> = []
         for child in item.item ?? [] {
             guard try child.extractionMarking() == .component else {
                 continue
             }
             let childLinkID = child.linkId.value?.string ?? ""
             guard let coding = child.code?.first,
+                  let system = coding.system?.value?.url.absoluteString,
                   let code = coding.code?.value?.string else {
                 throw ObservationExtractionError.itemCodeMissing(linkID: childLinkID)
             }
-            guard let component = contract.components.first(where: { $0.code == code }) else {
+            guard let component = contract.components.first(where: { $0.system == system && $0.code == code }) else {
                 throw ObservationExtractionError.componentNotInMeasurement(linkID: childLinkID, code: code)
             }
+            let componentCode = CodingContract(system: component.system, code: component.code)
             let answered = responseItem(linkID: childLinkID, in: answers?.item ?? [])
             guard let answer = try answered.flatMap({ try Self.singleAnswer(of: $0, linkID: childLinkID) }) else {
-                unanswered.insert(component.code)
+                unanswered.insert(componentCode)
                 continue
             }
             guard let quantity = try numericQuantity(answer, item: child, declared: component.quantity, linkID: childLinkID) else {
                 throw ObservationExtractionError.unsupportedAnswer(linkID: childLinkID)
             }
             components.append(ExtractedValue.Component(
-                code: CodingContract(system: component.system, code: component.code),
+                code: componentCode,
                 value: quantity
             ))
         }
         // The measurement's own completeness rule: every declared component or nothing. A panel
         // left entirely unanswered states no reading, but only if the instrument marks every component.
-        for declared in contract.components where !components.contains(where: { $0.code.code == declared.code }) {
-            guard components.isEmpty, unanswered.contains(declared.code) else {
+        for declared in contract.components {
+            let declaredCode = CodingContract(system: declared.system, code: declared.code)
+            guard !components.contains(where: { $0.code == declaredCode }) else {
+                continue
+            }
+            guard components.isEmpty, unanswered.contains(declaredCode) else {
                 throw ObservationExtractionError.componentIncomplete(
                     measurement: contract.id,
                     missing: declared.code
