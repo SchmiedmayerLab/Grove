@@ -422,13 +422,18 @@ extension StructuralRuleEvaluator {
             && GeneratedProfileValidation.presentNodeCardinalityEmptyRosterSHA256 == GeneratedProfileValidation.emptyOccurrenceRosterSHA256
             && GeneratedProfileValidation.presentNodeCardinalityGuardedRosterSHA256 == GeneratedProfileValidation.guardedModifierAbsenceRosterSHA256
             ? GeneratedProfileValidation.presentNodeCardinalityProfiles[profile.identity] : nil
+        let deviceLiterals = GeneratedProfileValidation.deviceLiteralCoverageSHA256 == GeneratedProfileValidation.coverageSHA256
+            && GeneratedProfileValidation.deviceLiteralEmptyRosterSHA256 == GeneratedProfileValidation.emptyOccurrenceRosterSHA256
+            && GeneratedProfileValidation.deviceLiteralGuardedRosterSHA256 == GeneratedProfileValidation.guardedModifierAbsenceRosterSHA256
+            ? GeneratedProfileValidation.deviceLiteralProfiles[profile.identity] ?? [:] : [:]
         let empty = emptyOccurrenceEvidence(
             root: root,
             encoded: emptyProfile,
             canonicalProfile: profile.direct.canonicalIdentity,
             knownModifierContext: knownModifierContext,
             accounted: &accounted,
-            presentPlan: presentNodes
+            presentPlan: presentNodes,
+            devicePlan: deviceLiterals
         )
         // Preserve existing conditional empty outcomes before admitting new present type evidence.
         let presentTypes = Task.isCancelled ? [] : prior.presentTypes.filter { accounted.insert($0.rule.id).inserted }
@@ -436,7 +441,7 @@ extension StructuralRuleEvaluator {
             identity: profile.identity,
             inventorySHA256: GeneratedProfileValidation.coverageSHA256,
             findings: prior.findings + conditionalBounds + empty.findings + presentTypes,
-            invariantFindings: prior.invariants,
+            invariantFindings: prior.invariants + empty.deviceInvariants,
             unresolvedRuleIDs: prior.unresolved,
             notApplicableRuleIDs: prior.absent + ordinaryAbsent + empty.notApplicable,
             effectiveRuleCount: profile.inherited.effectiveRuleCount,

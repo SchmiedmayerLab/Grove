@@ -149,6 +149,7 @@ extension StructuralRuleEvaluator {
     struct EmptyEvidence {
         var findings: [StructuralProfileEvidence.Finding] = []
         var notApplicable: [Int] = []
+        var deviceInvariants: [InheritedInvariantFinding] = []
         var mappedCount = 0
 
         mutating func record(
@@ -252,7 +253,8 @@ extension StructuralRuleEvaluator {
         canonicalProfile: String,
         knownModifierContext: Bool,
         accounted: inout Set<Int>,
-        presentPlan: String? = nil
+        presentPlan: String? = nil,
+        devicePlan: [Int: DeviceLiteralPlan] = [:]
     ) -> EmptyEvidence {
         guard knownModifierContext, let encoded, case .known(let nodes) = emptyPlan(encoded) else {
             return .init()
@@ -261,6 +263,8 @@ extension StructuralRuleEvaluator {
         var evidence = EmptyEvidence()
         let present = presentNodePlan(presentPlan, nodes: nodes)
         var pending: [(ids: [Int], counts: [PresentNodeCount])] = []
+        var pendingDevice: [(DeviceLiteralPlan, [AdmissionOccurrencePath])] = []
+        var deviceCache = DeviceLiteralCache()
         for (index, node) in nodes.enumerated() {
             guard walker.remaining > 0, !Task.isCancelled else {
                 break
@@ -268,20 +272,37 @@ extension StructuralRuleEvaluator {
             let step = GeneratedProfileValidation.emptyOccurrenceSteps[node.step]
             let ids = present[index].map { (node.passed + $0).filter { !accounted.contains($0) } } ?? []
             var counts: [PresentNodeCount] = []
-            let state = walker.resolve(step, parent: node.parent, onPresent: ids.isEmpty ? nil : { parent, count in
-                counts.append(.init(parent: parent, count: count))
-            })
+            let device = devicePlan[index]
+            var devicePaths: [AdmissionOccurrencePath] = []
+            var allLiteral = true
+            let state = walker.resolve(
+                step,
+                parent: node.parent,
+                onPresent: ids.isEmpty ? nil : { parent, count in counts.append(.init(parent: parent, count: count)) },
+                onOccurrence: device.map { plan in
+                    { located in
+                        allLiteral = allLiteral && deviceCache.proves(located, kind: plan.kind)
+                        if allLiteral { devicePaths.append(located.indices) }
+                    }
+                }
+            )
             walker.states.append(state)
             if case .empty(let parents) = state, walker.remaining > 0 {
                 evidence.record(node, parents: parents, canonicalProfile: canonicalProfile, accounted: &accounted)
             } else if case .present = state, !counts.isEmpty, walker.remaining > 0 {
                 pending.append((ids, counts))
             }
+            if case .present = state, let device, allLiteral, !devicePaths.isEmpty, walker.remaining > 0 {
+                pendingDevice.append((device, devicePaths))
+            }
         }
         // An earlier empty witness retains priority, even when another route reached a populated node.
         if !Task.isCancelled {
             for (ids, counts) in pending {
                 evidence.recordPresent(ids, counts: counts, canonicalProfile: canonicalProfile, accounted: &accounted)
+            }
+            for (plan, paths) in pendingDevice {
+                evidence.recordDeviceLiteral(plan, paths: paths, canonicalProfile: canonicalProfile, accounted: &accounted)
             }
         }
         return evidence

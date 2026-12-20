@@ -204,5 +204,10 @@ func conditionalOccurrenceEvidenceIDs(_ evidence: StructuralProfileEvidence, exc
     let observed = Set(evidence.findings.filter(\.passed).map(\.rule.id) + evidence.notApplicableRuleIDs)
     let rootBounds = Set((GeneratedProfileValidation.identifierRootBoundsProfiles[evidence.identity] ?? [:]).values.flatMap { $0 })
     let observedRootBounds = Set(evidence.findings.map(\.rule.id)).intersection(rootBounds)
-    return eligible.intersection(observed).union(observedRootBounds).subtracting(prior)
+    let devicePlans = GeneratedProfileValidation.deviceLiteralProfiles[evidence.identity] ?? [:]
+    let deviceIDs = Set(devicePlans.values.flatMap { $0.checks.map(\.id) })
+    let deviceInvariants = evidence.invariantFindings.filter(\.passed).map(\.rule.id)
+    let deviceTypes = evidence.findings.filter(\.passed).map(\.rule.id)
+    let observedDevice = Set(deviceTypes + deviceInvariants).intersection(deviceIDs)
+    return eligible.intersection(observed).union(observedRootBounds).union(observedDevice).subtracting(prior)
 }

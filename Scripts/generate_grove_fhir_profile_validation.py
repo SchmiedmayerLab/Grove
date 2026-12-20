@@ -1807,7 +1807,11 @@ def generate_from_index(index, archives, roots, closure, assets, catalog_files, 
         present_node_cardinality(index, coverage, empty_projection, present_projection, root_bounds),
         coverage, empty_projection, present_projection, root_bounds, digest(coverage_json.encode())
     )
-    return generated + binding_swift(required_bindings, coverage["rules"]) + admission + absence + present + empty + identifier_bounds + identifier_types + present_nodes, coverage_json
+    from generate_grove_fhir_device_literal_evidence import device_literal_evidence, device_literal_evidence_swift
+    device_literals = device_literal_evidence_swift(
+        device_literal_evidence(index, coverage, empty_projection), coverage, empty_projection, digest(coverage_json.encode())
+    )
+    return generated + binding_swift(required_bindings, coverage["rules"]) + admission + absence + present + empty + identifier_bounds + identifier_types + present_nodes + device_literals, coverage_json
 
 
 def generate_from_packages(packages, archives, roots, closure, assets, catalog_files, source_sha=None):
