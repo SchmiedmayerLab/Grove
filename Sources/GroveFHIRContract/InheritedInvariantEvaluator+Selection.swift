@@ -263,20 +263,43 @@ extension InheritedInvariantEvaluator {
     }
 
     static func literalAbsoluteURL(_ text: String) -> Bool {
-        guard text.utf8.prefix(4097).count <= 4096,
-              text.utf8.allSatisfy({ asciiAlphanumeric($0) || "-._~:/?#@!$&'()*+,;=".utf8.contains($0) }),
-              text.utf8.filter({ $0 == 35 }).count <= 1,
-              text.hasPrefix("https://") || text.hasPrefix("http://") else {
+        let bytes = text.utf8
+        guard bytes.prefix(4097).count <= 4096 else {
             return false
         }
-        let host = text.dropFirst(text.hasPrefix("https://") ? 8 : 7).prefix { !"/?#".contains($0) }
-        return !host.isEmpty && host.split(separator: ".", omittingEmptySubsequences: false).allSatisfy { label in
-            guard let first = label.utf8.first, let last = label.utf8.last else {
+        let schemeLength: Int
+        if bytes.starts(with: "https://".utf8) {
+            schemeLength = 8
+        } else if bytes.starts(with: "http://".utf8) {
+            schemeLength = 7
+        } else {
+            return false
+        }
+        let body = bytes.dropFirst(schemeLength)
+        let host = body.prefix { $0 != 47 && $0 != 63 && $0 != 35 }
+        // A dot starts a new label. Each label must begin and end with an ASCII alphanumeric.
+        var previous: UInt8 = 46
+        for byte in host {
+            if !asciiAlphanumeric(byte) {
+                guard (byte == 45 && previous != 46) || (byte == 46 && asciiAlphanumeric(previous)) else {
+                    return false
+                }
+            }
+            previous = byte
+        }
+        guard asciiAlphanumeric(previous) else {
+            return false
+        }
+        var fragments = 0
+        for byte in body[host.endIndex...] {
+            guard asciiAlphanumeric(byte) || "-._~:/?#@!$&'()*+,;=".utf8.contains(byte) else {
                 return false
             }
-            return asciiAlphanumeric(first) && asciiAlphanumeric(last)
-                && label.utf8.allSatisfy { asciiAlphanumeric($0) || $0 == 45 }
+            if byte == 35 {
+                fragments += 1
+            }
         }
+        return fragments <= 1
     }
 
     private static func asciiAlphanumeric(_ byte: UInt8) -> Bool {
