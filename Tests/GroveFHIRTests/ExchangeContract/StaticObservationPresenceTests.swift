@@ -231,7 +231,10 @@ struct StaticObservationPresenceTests {
         let empty = try conditionalOccurrenceEvidenceIDs(result, excluding: prior)
         #expect(!empty.isEmpty)
         let previousUnmapped = definition.unmappedRuleCount - accounted.count - ordinaryAbsent.count - presentBounds.count
-        #expect(result.unmappedRuleCount == previousUnmapped - empty.count)
+        let metadata = Set(result.sourceModifierMetadataRuleIDs)
+        #expect(metadata == [768, 774, 976, 983])
+        #expect(metadata.isDisjoint(with: prior.union(empty)))
+        #expect(result.unmappedRuleCount == previousUnmapped - empty.count - metadata.count)
         #expect(!result.complete)
     }
 }

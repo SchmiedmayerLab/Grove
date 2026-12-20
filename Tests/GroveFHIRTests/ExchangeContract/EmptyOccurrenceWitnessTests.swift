@@ -67,6 +67,37 @@ struct EmptyOccurrenceWitnessTests {
     }
 
     @Test
+    func qualifiedAttributeAbsenceRequiresProvenEmptyWireSlot() throws {
+        let absent = try evidence(
+            #"{"resourceType":"Bundle","entry":[{"fullUrl":"urn:one"},{"fullUrl":"urn:two"}]}"#,
+            profile: Self.bundle
+        )
+        #expect(absent.notApplicable.contains(16846))
+        #expect(!absent.notApplicable.contains(16716))
+        for raw in [
+            #"{"resourceType":"Bundle","entry":[{"id":"present"}]}"#,
+            #"{"resourceType":"Bundle","entry":[{"id":null}]}"#,
+            #"{"resourceType":"Bundle","entry":[{"_id":{"id":"metadata"}}]}"#,
+            #"{"resourceType":"Bundle","entry":[{"fullUrl":"urn:one"},{"id":"present"}]}"#
+        ] {
+            let rejected = try evidence(raw, profile: Self.bundle)
+            #expect(!rejected.notApplicable.contains(16846))
+        }
+
+        let absentGateway = try evidence(#"{"resourceType":"Observation"}"#, profile: Self.observation)
+        #expect(absentGateway.notApplicable.contains(715))
+        for raw in [
+            #"{"resourceType":"Observation","extension":[{"url":"http://hl7.org/fhir/StructureDefinition/observation-gatewayDevice"}]}"#,
+            #"{"resourceType":"Observation","extension":[{"valueReference":{"reference":"Device/test"}}]}"#,
+            #"{"resourceType":"Observation","extension":[{"_url":{"id":"metadata"}}]}"#,
+            #"{"resourceType":"Observation","modifierExtension":[]}"#
+        ] {
+            let rejected = try evidence(raw, profile: Self.observation)
+            #expect(!rejected.notApplicable.contains(715))
+        }
+    }
+
+    @Test
     func choiceAndPrimitiveBackingValue() throws {
         let actual = try evidence(
             #"{"resourceType":"Observation","effectiveDateTime":"2026-12-19T12:00:00Z"}"#, profile: Self.observation
@@ -206,8 +237,11 @@ func conditionalOccurrenceEvidenceIDs(_ evidence: StructuralProfileEvidence, exc
     let observedRootBounds = Set(evidence.findings.map(\.rule.id)).intersection(rootBounds)
     let devicePlans = GeneratedProfileValidation.deviceLiteralProfiles[evidence.identity] ?? [:]
     let deviceIDs = Set(devicePlans.values.flatMap { $0.checks.map(\.id) })
-    let deviceInvariants = evidence.invariantFindings.filter(\.passed).map(\.rule.id)
-    let deviceTypes = evidence.findings.filter(\.passed).map(\.rule.id)
-    let observedDevice = Set(deviceTypes + deviceInvariants).intersection(deviceIDs)
-    return eligible.intersection(observed).union(observedRootBounds).union(observedDevice).subtracting(prior)
+    let positiveInvariants = evidence.invariantFindings.filter(\.passed).map(\.rule.id)
+    let positiveTypes = evidence.findings.filter(\.passed).map(\.rule.id)
+    let observedDevice = Set(positiveTypes + positiveInvariants).intersection(deviceIDs)
+    let ordinaryPlans = GeneratedProfileValidation.ordinaryTypeProfiles[evidence.identity] ?? [:]
+    let ordinaryIDs = Set(ordinaryPlans.values.flatMap { GeneratedProfileValidation.ordinaryTypePlans[$0].checks.map(\.id) })
+    let observedOrdinary = Set(positiveTypes + positiveInvariants).intersection(ordinaryIDs)
+    return eligible.intersection(observed).union(observedRootBounds).union(observedDevice).union(observedOrdinary).subtracting(prior)
 }

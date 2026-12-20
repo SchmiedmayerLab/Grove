@@ -70,6 +70,131 @@ class EmptyOccurrenceTests(unittest.TestCase):
     def project(self):
         return empty_occurrence_projection(self.index, self.report)
 
+    def qualified(self, url=False):
+        self.setUp()
+        origin, field, code = ("Extension", "url", "uri") if url else ("Element", "id", "string")
+        key = (CORE, FHIR + origin, "4.0.1", "StructureDefinition")
+        self.index.resolve = lambda source, canonical: [
+            k for k in (CORE_ID, key) if canonical == k[1] + "|" + k[2]
+        ]
+        original = member(origin + "." + field, "http://hl7.org/fhirpath/System.String", minimum=int(url))
+        original["type"][0]["extension"] = [{"url": FHIR + "structuredefinition-fhir-type", "valueUrl": code}]
+        original["representation"] = ["xmlAttr"]
+        self.index.resources[key] = resource(key, origin, [original])
+        leaf = self.index.leaf
+        leaf.clear()
+        leaf.update(deepcopy(original), id="Device.contact." + field, path="Device.contact." + field)
+        self.report["rules"][2:] = [
+            {"element": leaf["id"], "path": leaf["path"], "kind": kind, "value": deepcopy(leaf[kind])}
+            for kind in ("min", "max", "isModifier", "type")
+        ]
+        return original, leaf
+
+    def test_qualified_absence_only_appends_to_existing_optional_routes(self):
+        for url in (False, True):
+            self.qualified(url)
+            self.assertIsNone(family(self.report["rules"][5]))
+            before = self.project()
+            after = empty_occurrence_projection(self.index, self.report, guarded_modifiers=True)
+            for key in ("roster", "members", "steps", "path_indexes", "partitions", "bound_rules"):
+                self.assertEqual(getattr(before, key), getattr(after, key))
+            nodes = after.profiles[0]["nodes"]
+            self.assertEqual(len(nodes), 1 if url else 2)
+            for old, new in zip(before.profiles[0]["nodes"], nodes, strict=True):
+                self.assertEqual(new, [*old[:3], old[3] + [5]])
+            if not url:
+                arm = after.members[after.steps[nodes[1][1]]["member"]]
+                self.assertEqual(arm["knownNames"], ["_id", "id"])
+                self.assertEqual(arm["arms"][0]["representation"], "scalar")
+            repeat = empty_occurrence_projection(self.index, self.report, guarded_modifiers=True)
+            self.assertEqual(empty_occurrence_swift(after, "a"*64), empty_occurrence_swift(repeat, "a"*64))
+
+    def test_qualified_routes_stay_with_each_profile(self):
+        self.qualified()
+        other = (IDENTITY[0], IDENTITY[1] + "-second", IDENTITY[2])
+        snapshot = deepcopy(self.index.resources[(*IDENTITY, "StructureDefinition")])
+        snapshot["url"] = other[1]
+        self.index.resources[(*other, "StructureDefinition")] = snapshot
+        for key, section in self.report.items():
+            if key == "snapshots" or isinstance(section, dict) and "profiles" in section:
+                rows = section if key == "snapshots" else section["profiles"]
+                rows.append(dict(deepcopy(rows[0]), identity=list(other)))
+        after = empty_occurrence_projection(self.index, self.report, guarded_modifiers=True)
+        self.assertEqual([tuple(p["identity"]) for p in after.profiles], [IDENTITY, other])
+        for profile in after.profiles:
+            self.assertEqual([n[3].count(5) for n in profile["nodes"]], [1, 1])
+
+    def test_resource_id_is_excluded_even_if_type_annotations_match(self):
+        for annotation in ("id", "string"):
+            original, leaf = self.qualified()
+            for value in (original, leaf):
+                value.pop("representation")
+                value["base"]["path"] = "Resource.id"
+            original.update(id="Resource.id", path="Resource.id")
+            key = (CORE, FHIR + "Resource", "4.0.1", "StructureDefinition")
+            self.index.resources[key] = resource(key, "Resource", [original])
+            self.index.resolve = lambda source, url: [k for k in (CORE_ID, key) if url == k[1] + "|" + k[2]]
+            leaf.update(id="Device.id", path="Device.id")
+            leaf["type"][0]["extension"][0]["valueUrl"] = annotation
+            for rule in self.report["rules"][2:]:
+                rule.update(element="Device.id", path="Device.id", value=deepcopy(leaf[rule["kind"]]))
+            after = empty_occurrence_projection(self.index, self.report, guarded_modifiers=True)
+            node = after.profiles[0]["nodes"][after.path_indexes[IDENTITY]["Device.id"]]
+            self.assertIn(4, node[3])
+            self.assertNotIn(5, node[3])
+
+    def test_required_url_has_no_absence_route_under_required_parent(self):
+        self.qualified(url=True)
+        self.index.root["min"] = self.report["rules"][0]["value"] = 1
+        after = empty_occurrence_projection(self.index, self.report, guarded_modifiers=True)
+        self.assertFalse(any(5 in n[2] + n[3] for n in after.profiles[0]["nodes"]))
+
+    def test_ambiguous_authority_and_duplicate_source(self):
+        self.qualified()
+        resolve = self.index.resolve
+        self.index.resolve = lambda source, url: resolve(source, url) * 2
+        self.assertEqual(empty_occurrence_projection(self.index, self.report, guarded_modifiers=True).profiles[0]["nodes"], [])
+        _, leaf = self.qualified()
+        self.index.resources[(*IDENTITY, "StructureDefinition")]["snapshot"]["element"].append(deepcopy(leaf))
+        with self.assertRaisesRegex(ValueError, "ambiguous"):
+            empty_occurrence_projection(self.index, self.report, guarded_modifiers=True)
+
+    def test_matching_but_unsupported_metadata_and_owned_rule(self):
+        for extra in ({"profile": ["other"]}, {"targetProfile": ["other"]}, {"aggregation": ["bundled"]}):
+            original, leaf = self.qualified()
+            for types in (original["type"], leaf["type"], self.report["rules"][5]["value"]):
+                types[0].update(extra)
+            after = empty_occurrence_projection(self.index, self.report, guarded_modifiers=True)
+            self.assertFalse(any(5 in n[3] for n in after.profiles[0]["nodes"]))
+        self.qualified()
+        self.report["requiredBindingCoverage"]["fields"] = [{"ruleID": 5}]
+        self.report["requiredBindingCoverage"]["profiles"][0]["fieldIndexes"] = [0]
+        after = empty_occurrence_projection(self.index, self.report, guarded_modifiers=True)
+        self.assertFalse(any(5 in n[3] for n in after.profiles[0]["nodes"]))
+
+    def test_qualified_source_and_owner_refusals(self):
+        for change in (
+            lambda o, e: o["type"][0]["extension"][0].update(valueUrl="id"),
+            lambda o, e: e["type"][0].update(targetProfile=["other"]),
+            lambda o, e: e["type"][0].update(profile=["other"]),
+            lambda o, e: e["type"][0]["extension"].append(deepcopy(e["type"][0]["extension"][0])),
+            lambda o, e: e["type"][0]["extension"][0].update(url="other"),
+            lambda o, e: e.update(representation=[]),
+            lambda o, e: self.report["rules"][5]["value"][0].update(aggregation=["contained"]),
+            lambda o, e: self.report["rules"][5]["value"][0]["extension"][0].update(valueUrl="id"),
+            lambda o, e: e["base"].update(path="Resource.id"),
+            lambda o, e: e.update(isModifier=True),
+            lambda o, e: e.update(contentReference="#other"),
+            lambda o, e: self.index.root.update(isModifier=True),
+            lambda o, e: self.report["nestedStructuralRuleCoverage"]["profiles"][0]["unmappedRuleIDs"].remove(5),
+            lambda o, e: self.report["rules"][5].update(path="Device.other.id"),
+            lambda o, e: setattr(self.index, "resolve", lambda source, canonical: []),
+        ):
+            original, leaf = self.qualified()
+            change(original, leaf)
+            after = empty_occurrence_projection(self.index, self.report, guarded_modifiers=True)
+            self.assertFalse(any(5 in n[2] + n[3] for n in after.profiles[0]["nodes"]))
+
     def test_reached_bounds_and_descendant_required_min(self):
         projection = self.project()
         self.assertEqual(projection.roster[0][1], [[i, ["Device.contact"]] for i in range(6)])

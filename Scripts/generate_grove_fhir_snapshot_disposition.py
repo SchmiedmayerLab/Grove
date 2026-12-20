@@ -139,3 +139,66 @@ def disposition_swift(report):
     for identity, row in sorted(rows.items()):
         lines.append(f"        {json.dumps(identity)}: .init(annotations: {row['annotations']}, actorPolicy: {row['actorPolicy']}),")
     return lines + ["    ]"]
+
+
+def modifier_metadata_dispositions(index, report, empty_projection, ordinary_absence):
+    """Definition-level false flags outside prior ownership, gated at use by known modifier context.
+
+    Keep this projection separate from the raw inventory and unconditional source annotations.
+    The existing instance disposition and admission-plan tables remain unchanged.
+    """
+    from generate_grove_fhir_empty_occurrence import EmptyProjection, exact_elements, safe
+    from generate_grove_fhir_nested_primitive_structural import existing_owners
+    from generate_grove_fhir_profile_validation import element_rules
+
+    require_authority(index)
+    owners = existing_owners(report)
+    for profile in empty_projection.profiles:
+        identity = tuple(profile["identity"])
+        owners[identity].update(i for node in profile["nodes"] for i in node[2] + node[3])
+    for profile in ordinary_absence:
+        owners[tuple(profile["identity"])].update(i for field in profile["fields"] for i in field["ruleIDs"])
+    inherited = {tuple(p["identity"]): p for p in report["inheritedInvariantCoverage"]["profiles"]}
+    nested = {tuple(p["identity"]): p for p in report["nestedStructuralRuleCoverage"]["profiles"]}
+    snapshots = {tuple(p["identity"]): p for p in report["snapshots"]}
+    # Reuse the exact core-origin and wire-descriptor authority without modifying
+    # the already generated empty-walker member/step registries.
+    source = EmptyProjection(index)
+    result = []
+    for identity, profile in sorted(inherited.items()):
+        snapshot = snapshots[identity]
+        effective = set(snapshot["snapshotRules"])
+        pending = (set(profile["unmappedRuleIDs"]) & set(nested[identity]["unmappedRuleIDs"])) - owners[identity]
+        if len(snapshot["snapshotRules"]) != len(effective) or not pending <= effective:
+            raise ValueError(f"ambiguous modifier metadata inventory: {identity}")
+        elements = exact_elements(index.resources[(*identity, "StructureDefinition")], identity, snapshot["type"])
+        candidate_ids = []
+        for identifier in sorted(pending):
+            rule = report["rules"][identifier]
+            if rule["kind"] != "isModifier" or rule.get("value") is not False:
+                continue
+            element = elements.get(rule.get("element"))
+            if (not element or "." not in element["id"] or element["id"] != element["path"]
+                    or rule.get("path") != element["path"] or "slicing" in element
+                    or element.get("sliceName") or element.get("sliceIsConstraining")):
+                continue
+            original = source.original(identity[0], element)
+            if not safe(element, original) or source.member(element, original) is None:
+                continue
+            if sum(kind == "isModifier" and value is False for kind, value in element_rules(element)) != 1:
+                raise ValueError(f"modifier metadata rule disagrees with source: {identity} {identifier}")
+            candidate_ids.append(identifier)
+        if candidate_ids:
+            result.append({"identity": list(identity), "ruleIDs": candidate_ids})
+    return result
+
+
+def modifier_metadata_swift(rows, coverage_sha):
+    lines = ["", "extension GeneratedProfileValidation {",
+             f'    static let modifierMetadataCoverageSHA256 = "{coverage_sha}"']
+    if not rows:
+        return "\n".join(lines + ["    static let modifierMetadataProfiles: [[String]: [Int]] = [:]", "}", ""])
+    lines.append("    static let modifierMetadataProfiles: [[String]: [Int]] = [")
+    for row in rows:
+        lines.append(f'        {canonical(row["identity"])}: {canonical(row["ruleIDs"])},')
+    return "\n".join(lines + ["    ]", "}", ""])

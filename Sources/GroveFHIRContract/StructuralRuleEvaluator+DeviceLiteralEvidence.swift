@@ -38,21 +38,7 @@ extension StructuralRuleEvaluator {
         private var proofs: [Key: Bool] = [:]
         var remaining = StructuralRuleEvaluator.occurrenceBudget
 
-        mutating func proves(_ located: InheritedInvariantEvaluator.Located, kind: DeviceLiteralPlan.Kind) -> Bool {
-            guard remaining > 0, !Task.isCancelled, located.indices.count == 1,
-                  located.occurrence.representation == .object, located.occurrence.typeCode == "BackboneElement" else {
-                return false
-            }
-            let key = Key(kind: kind, index: located.indices[0])
-            if let cached = proofs[key] {
-                return cached
-            }
-            let proved = proveObject(located.occurrence.members, kind: kind)
-            proofs[key] = proved
-            return proved
-        }
-
-        private mutating func charge(_ count: Int) -> Bool {
+        static func charge(_ count: Int, remaining: inout Int) -> Bool {
             guard remaining > count, count > 0, !Task.isCancelled else {
                 remaining = 0
                 return false
@@ -61,31 +47,11 @@ extension StructuralRuleEvaluator {
             return true
         }
 
-        private mutating func proveObject(_ object: [String: LosslessJSONValue], kind: DeviceLiteralPlan.Kind) -> Bool {
-            // The generated authority admits only these literal children. Optional modifiers, extensions,
-            // identifiers, references, unknown members and primitive companions defer the whole witness.
-            guard object.count == 2, charge(object.count + 1), let type = object["type"] else {
-                return false
-            }
-            switch kind {
-            case .deviceName:
-                guard let name = object["name"] else {
-                    return false
-                }
-                return Self.string.provedPrimitiveValue(name) && Self.code.provedPrimitiveValue(type)
-            case .version:
-                guard let value = object["value"], Self.string.provedPrimitiveValue(value) else {
-                    return false
-                }
-                return proveConcept(type)
-            }
-        }
-
-        private mutating func proveConcept(_ value: LosslessJSONValue) -> Bool {
+        static func proveConcept(_ value: LosslessJSONValue, remaining: inout Int) -> Bool {
             // A single complete literal Coding is the supported CodeableConcept subset.
-            guard let concept = value.object, concept.count == 1, charge(2),
+            guard let concept = value.object, concept.count == 1, charge(2, remaining: &remaining),
                   let coding = concept["coding"]?.array, coding.count == 1,
-                  let members = coding[0].object, (2...5).contains(members.count), charge(members.count + 1),
+                  let members = coding[0].object, (2...5).contains(members.count), charge(members.count + 1, remaining: &remaining),
                   let system = members["system"]?.string, let code = members["code"], Self.code.provedPrimitiveValue(code),
                   InheritedInvariantEvaluator.literalAbsoluteURL(system)
                     || system.utf8.elementsEqual("urn:iso:std:iso:11073:10101".utf8) else {
@@ -106,6 +72,44 @@ extension StructuralRuleEvaluator {
                 }
             }
             return true
+        }
+
+        mutating func proves(_ located: InheritedInvariantEvaluator.Located, kind: DeviceLiteralPlan.Kind) -> Bool {
+            guard remaining > 0, !Task.isCancelled, located.indices.count == 1,
+                  located.occurrence.representation == .object, located.occurrence.typeCode == "BackboneElement" else {
+                return false
+            }
+            let key = Key(kind: kind, index: located.indices[0])
+            if let cached = proofs[key] {
+                return cached
+            }
+            let proved = proveObject(located.occurrence.members, kind: kind)
+            proofs[key] = proved
+            return proved
+        }
+
+        private mutating func charge(_ count: Int) -> Bool {
+            Self.charge(count, remaining: &remaining)
+        }
+
+        private mutating func proveObject(_ object: [String: LosslessJSONValue], kind: DeviceLiteralPlan.Kind) -> Bool {
+            // The generated authority admits only these literal children. Optional modifiers, extensions,
+            // identifiers, references, unknown members and primitive companions defer the whole witness.
+            guard object.count == 2, charge(object.count + 1), let type = object["type"] else {
+                return false
+            }
+            switch kind {
+            case .deviceName:
+                guard let name = object["name"] else {
+                    return false
+                }
+                return Self.string.provedPrimitiveValue(name) && Self.code.provedPrimitiveValue(type)
+            case .version:
+                guard let value = object["value"], Self.string.provedPrimitiveValue(value) else {
+                    return false
+                }
+                return Self.proveConcept(type, remaining: &remaining)
+            }
         }
     }
 }

@@ -1788,13 +1788,18 @@ def generate_from_index(index, archives, roots, closure, assets, catalog_files, 
     from generate_grove_fhir_full_guide import admission_tables
     admission = admission_tables(index, roots, coverage, coverage_json.encode(), archives, profile_claims, exchange_protocol)
     from generate_grove_fhir_ordinary_absence import ordinary_absence_projection, ordinary_absence_swift
-    absence = ordinary_absence_swift(ordinary_absence_projection(index, coverage), digest(coverage_json.encode()))
+    ordinary_absence = ordinary_absence_projection(index, coverage)
+    absence = ordinary_absence_swift(ordinary_absence, digest(coverage_json.encode()))
     from generate_grove_fhir_present_cardinality import present_cardinality_projection, present_cardinality_swift
     present_projection = present_cardinality_projection(index, coverage)
     present = present_cardinality_swift(present_projection, coverage["rules"], digest(coverage_json.encode()))
     from generate_grove_fhir_empty_occurrence import empty_occurrence_projection, empty_occurrence_swift
     empty_projection = empty_occurrence_projection(index, coverage, guarded_modifiers=True)
     empty = empty_occurrence_swift(empty_projection, digest(coverage_json.encode()))
+    from generate_grove_fhir_snapshot_disposition import modifier_metadata_dispositions, modifier_metadata_swift
+    modifier_metadata = modifier_metadata_swift(
+        modifier_metadata_dispositions(index, coverage, empty_projection, ordinary_absence), digest(coverage_json.encode())
+    )
     from generate_grove_fhir_identifier_root_bounds import identifier_root_bounds, identifier_root_bounds_swift
     root_bounds = identifier_root_bounds(index, coverage)
     identifier_bounds = identifier_root_bounds_swift(root_bounds, coverage["rules"], digest(coverage_json.encode()))
@@ -1811,7 +1816,9 @@ def generate_from_index(index, archives, roots, closure, assets, catalog_files, 
     device_literals = device_literal_evidence_swift(
         device_literal_evidence(index, coverage, empty_projection), coverage, empty_projection, digest(coverage_json.encode())
     )
-    return generated + binding_swift(required_bindings, coverage["rules"]) + admission + absence + present + empty + identifier_bounds + identifier_types + present_nodes + device_literals, coverage_json
+    from generate_grove_fhir_ordinary_type_evidence import ordinary_type_evidence, ordinary_type_evidence_swift
+    ordinary_types = ordinary_type_evidence_swift(ordinary_type_evidence(index, coverage), coverage, digest(coverage_json.encode()))
+    return generated + binding_swift(required_bindings, coverage["rules"]) + admission + absence + present + empty + identifier_bounds + identifier_types + present_nodes + device_literals + ordinary_types + modifier_metadata, coverage_json
 
 
 def generate_from_packages(packages, archives, roots, closure, assets, catalog_files, source_sha=None):

@@ -219,6 +219,7 @@ enum InheritedInvariantEvaluator {
         var findings: [InheritedInvariantFinding] = []
         var conditionalCardinalityFindings: [StructuralProfileEvidence.Finding] = []
         var presentTypeFindings: [StructuralProfileEvidence.Finding] = []
+        var ordinaryTypes = StructuralRuleEvaluator.OrdinaryTypeEvidence()
         var unresolved: [Int] = []
         var notApplicable: [Int] = []
     }
@@ -237,10 +238,12 @@ extension InheritedInvariantEvaluator {
         remaining: inout Int,
         presentCardinality: [Int: [Int]] = [:],
         identifierBounds: [Int: [Int]] = [:],
-        identifierValueTypes: [Int: Int] = [:]
+        identifierValueTypes: [Int: Int] = [:],
+        ordinaryTypes: [Int: Int] = [:]
     ) -> Evaluation {
         var result = Evaluation()
         var identifierDiscriminators = IdentifierDiscriminators()
+        var ordinaryCache = StructuralRuleEvaluator.OrdinaryTypeCache()
         let identifiers = OpaqueIdentifierInvariant.fields(for: canonicalIdentity)
         for index in profile.fields {
             let field = GeneratedProfileValidation.inheritedInvariantFields[index]
@@ -254,8 +257,14 @@ extension InheritedInvariantEvaluator {
             }
             let valueType = identifierValueTypes[index]
             var literalStringWitness = valueType != nil
+            ordinaryCache.begin(ordinaryTypes[index], field: field)
             guard case .known(let outcomes) = evaluateOccurrences(
-                occurrences, checks: field.checks, remaining: &remaining, detailed: true, literalStringWitness: &literalStringWitness
+                occurrences,
+                checks: field.checks,
+                remaining: &remaining,
+                detailed: true,
+                literalStringWitness: &literalStringWitness,
+                onOccurrence: ordinaryCache.active ? { ordinaryCache.observe($0) } : nil
             ) else {
                 result.unresolved += field.checks.map(\.id)
                 continue
@@ -273,22 +282,37 @@ extension InheritedInvariantEvaluator {
                     ids, count: occurrences.count, canonicalProfile: canonicalIdentity
                 )
             }
-            if literalStringWitness, remaining > 0, !Task.isCancelled, let id = valueType,
-               let canonicalRule = GeneratedProfileValidation.identifierValueTypeRules[id] {
-                let identity = ProfileRuleIdentity.bound(id: id, canonicalRule: canonicalRule, canonicalProfile: canonicalIdentity)
-                result.presentTypeFindings.append(.init(
-                    rule: identity, passed: true, occurrenceCount: occurrences.count, parentIndices: [], failedOccurrenceIndices: []
-                ))
+            if literalStringWitness, remaining > 0 {
+                result.appendIdentifierLiteral(valueType, count: occurrences.count, canonicalProfile: canonicalIdentity)
             }
-            // Preserve the detailed API's rule-major, occurrence-minor order.
-            for rule in field.checks {
-                let identity = ProfileRuleIdentity.bound(id: rule.id, canonicalRule: rule.canonicalRule, canonicalProfile: canonicalIdentity)
-                for outcome in outcomes where outcome.rule.id == rule.id {
-                    result.findings.append(.init(rule: identity, occurrenceIndices: outcome.indices.indices, passed: outcome.passed))
-                }
-            }
+            ordinaryCache.recordIfProven(
+                occurrences, outcomes: outcomes, remaining: remaining, canonicalProfile: canonicalIdentity, into: &result.ordinaryTypes
+            )
+            result.appendInherited(outcomes, checks: field.checks, canonicalProfile: canonicalIdentity)
         }
         return result
+    }
+}
+
+extension InheritedInvariantEvaluator.Evaluation {
+    mutating func appendIdentifierLiteral(_ id: Int?, count: Int, canonicalProfile: String) {
+        guard !Task.isCancelled, let id, let canonicalRule = GeneratedProfileValidation.identifierValueTypeRules[id] else {
+            return
+        }
+        let identity = ProfileRuleIdentity.bound(id: id, canonicalRule: canonicalRule, canonicalProfile: canonicalProfile)
+        presentTypeFindings.append(.init(rule: identity, passed: true, occurrenceCount: count, parentIndices: [], failedOccurrenceIndices: []))
+    }
+
+    mutating func appendInherited(
+        _ outcomes: [InheritedInvariantEvaluator.FieldOutcome], checks: [InheritedInvariantEvaluator.Rule], canonicalProfile: String
+    ) {
+        // Preserve the detailed API's rule-major, occurrence-minor order.
+        for rule in checks {
+            let identity = ProfileRuleIdentity.bound(id: rule.id, canonicalRule: rule.canonicalRule, canonicalProfile: canonicalProfile)
+            for outcome in outcomes where outcome.rule.id == rule.id {
+                findings.append(.init(rule: identity, occurrenceIndices: outcome.indices.indices, passed: outcome.passed))
+            }
+        }
     }
 }
 
