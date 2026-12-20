@@ -130,12 +130,15 @@ struct OrdinaryTypeEvidenceTests {
         let invalid = InheritedInvariantEvaluator.Located(
             indices: path, occurrence: .init(index: 0, members: [:], hasValue: false, representation: .object, shape: nil, typeCode: "Identifier")
         )
-        #expect(!cache.proves(invalid, member: "other", kind: .identifier))
+        let invalidResult = cache.proves(invalid, member: "other", kind: .identifier)
+        #expect(!invalidResult)
         cache.remaining = 0
-        #expect(!cache.proves(located, member: "identifier", kind: .identifier))
+        let emptyBudgetResult = cache.proves(located, member: "identifier", kind: .identifier)
+        #expect(!emptyBudgetResult)
         var exhausted = StructuralRuleEvaluator.OrdinaryTypeCache()
         exhausted.remaining = 1
-        #expect(!exhausted.proves(located, member: "identifier", kind: .identifier))
+        let exhaustedResult = exhausted.proves(located, member: "identifier", kind: .identifier)
+        #expect(!exhaustedResult)
         #expect(exhausted.remaining == 0)
     }
 
