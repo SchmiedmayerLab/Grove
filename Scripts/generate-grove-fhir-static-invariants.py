@@ -17,7 +17,7 @@ import textwrap
 
 from generate_grove_fhir_profile_validation import canonical_json
 
-REVISION = "9979c5e1d9f2a67a05c8dcc78cf33e133f89171e"
+REVISION = "f6dd37f9a191a2579798bbaff6404097947562d4"
 CORE = "hl7.fhir.r4.core#4.0.1"
 MOBILE = "org.grovealliance.fhir.mobile#0.10.0"
 SOURCE = "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-observation"
@@ -45,7 +45,7 @@ PLAN_DIGESTS = {
 }
 PACKAGE_DIGESTS = {
     CORE: "ebd7731df7d36b5b7d39d5fb6c9d77b44bb7fe5742f1a2e87f164738c3289d44",
-    MOBILE: "de43dcd9b91134401e254b03b1b3a63f144e4b45e4efd5b94fe5174dbd4608bf",
+    MOBILE: "f04786e161ec9f24e1736ac422991bcb12216b494e96732512811beaa807dcf5",
 }
 
 

@@ -13,12 +13,12 @@ import tarfile
 from collections import defaultdict, deque
 from pathlib import Path
 
-REVISION = "9979c5e1d9f2a67a05c8dcc78cf33e133f89171e"
+REVISION = "f6dd37f9a191a2579798bbaff6404097947562d4"
 VERSION = "0.10.0"
 VALIDATOR_MANIFEST_SHA = "79ef47010577b80262c03b0e8d96ae3d62d1eb88967ef441598dc56d33539495"
-PROVENANCE_SHA = "45eb7767ff735e02892bf786d7e529a6a1669ce8cd7e3ad0b416fd139eb2a29d"
+PROVENANCE_SHA = "d651f44f28633a65ad4934e6ac1c62b03f2d808e1f17ca820364d7a7e3c144ca"
 # Set only when the new signed guide and its reviewed source-build archive are available.
-SOURCE_EVIDENCE_SHA: str | None = None
+SOURCE_EVIDENCE_SHA: str | None = "f541cf14158752317ef88528ed41521a9a20b52d9c450a859b91efb82718f7af"
 FHIR = "http://hl7.org/fhir/StructureDefinition/"
 GROVE = "https://grovealliance.org/fhir/"
 IMPOSE = FHIR + "structuredefinition-imposeProfile"
