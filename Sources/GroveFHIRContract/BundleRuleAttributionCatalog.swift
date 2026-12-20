@@ -19,7 +19,11 @@ enum BundleRuleAttributionCatalog {
     // These exact inventories have identical mapped rule and reference rows and profile rule counts.
     private static let inventories: [String: Set<String>] = [
         "9979c5e1d9f2a67a05c8dcc78cf33e133f89171e": ["2debef015f64c0f02797e9a957fd436bb1146a897f65809409aea41c9b5ebf2e"],
-        "66a22f1f567b31d8dce43b14ddd4713c34cea135": ["4332229810baafeda3359aeb05653a21d6d9ce41d5b836321a18b1e4f655a05a"],
+        "66a22f1f567b31d8dce43b14ddd4713c34cea135": [
+            "4332229810baafeda3359aeb05653a21d6d9ce41d5b836321a18b1e4f655a05a",
+            "9f316b01ef2f607aa245a5a6d76873fc30c63bd9003ab4e1a47bd4c028a91c57",
+            "87a3b141db56109d7b09080881350ad4aac900be00cfe7cf736f4b009f8e28d5"
+        ],
         "f6dd37f9a191a2579798bbaff6404097947562d4": [
             "3e55f2fb62f265c0a70f7261a276737d9ed6181ac24562a2ddd82cffb2e759e8",
             "1f2d24826e78383d73e170c87bea82c613e8b6692942fc62394f4db2a02ff1b6",

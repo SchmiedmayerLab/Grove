@@ -88,13 +88,14 @@ enum OpaqueIdentifierInvariant {
         root: [String: LosslessJSONValue],
         into failures: inout [AdmissionFailure]
     ) {
-        guard case .known(let outcomes) = inspect(located, root: root, detailed: false) else {
+        guard let resourceType = root["resourceType"]?.string,
+              case .known(let outcomes) = inspect(located, root: root, detailed: false) else {
             return
         }
         for rule in rules {
             guard GeneratedOpaqueIdentifierPlans.rules[rule] != nil else { continue }
             for outcome in outcomes {
-                failures.append(.init(ruleID: rule, location: "Observation.identifier[\(outcome.indices[0])].value", kind: .inherited))
+                failures.append(.init(ruleID: rule, location: "\(resourceType).identifier[\(outcome.indices[0])].value", kind: .inherited))
             }
         }
     }

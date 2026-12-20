@@ -269,7 +269,54 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertEqual(swift, checked_in.read_text())
         self.assertEqual(timezone_swift, checked_in.with_name("GeneratedTimezoneRules.swift").read_text())
         self.assertEqual(provenance_swift, checked_in.with_name("GeneratedProvenanceValidation.swift").read_text())
-        report = json.loads(coverage)
+        prior = Path(os.environ["GROVE_PROFILE_PRIOR_COVERAGE"]).read_bytes()
+        full_prior = Path(os.environ["GROVE_PROFILE_FULL_PRIOR_COVERAGE"]).read_bytes()
+        self.assert_profile_inventory(coverage.encode(), prior, swift, full_prior=full_prior)
+
+    def assert_profile_inventory(self, coverage, prior, swift, *, full_prior=None):
+        from generate_grove_fhir_full_guide import verify_append_only
+
+        self.assertIn(f'coverageSHA256 = "{generator.digest(coverage)}"', swift)
+        if full_prior is not None:
+            verify_append_only(full_prior, coverage)
+            coverage = full_prior
+        self.assert_historical_profile_inventory(coverage, prior)
+
+    def assert_historical_profile_inventory(self, coverage, prior):
+        from generate_grove_fhir_full_guide import verify_append_only
+
+        self.assertEqual(generator.digest(prior), "4332229810baafeda3359aeb05653a21d6d9ce41d5b836321a18b1e4f655a05a")
+        self.assertEqual(generator.digest(coverage), "9f316b01ef2f607aa245a5a6d76873fc30c63bd9003ab4e1a47bd4c028a91c57")
+        verify_append_only(prior, coverage)
+        current = json.loads(coverage)
+        report = json.loads(prior)
+        self.assertFalse(current["nativeAdmissionQualified"])
+        current_bindings = current["requiredBindingCoverage"]
+        self.assertEqual(current_bindings["counts"], {
+            "fieldCount": 144, "mappedApplications": 2240, "mappedProfiles": 296, "mappedRuleIDs": 121,
+            "prohibitedApplications": 386, "requiredApplications": 2995, "tableCount": 85, "unmappedApplications": 369,
+            "unmappedReasons": {"complexCompose": 4, "nonDirectOrChoice": 263, "notConcreteResource": 81, "terminologyExtension": 21},
+        })
+        self.assertFalse(current_bindings["nativeAdmissionQualified"])
+        self.assertEqual(len(current_bindings["tables"]), 85)
+        self.assertEqual(len(current_bindings["fields"]), 144)
+        self.assertEqual(current_bindings["tables"][75:77], report["requiredBindingCoverage"]["tables"][75:77])
+        self.assertEqual([table["valueSet"]["identity"] for table in current_bindings["tables"][75:77]], [
+            ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/ValueSet/healthkit-source-type", "0.10.0"],
+            ["org.grovealliance.fhir.providers#0.10.0", "https://grovealliance.org/fhir/providers/ValueSet/provider-source-type", "0.10.0"],
+        ])
+        self.assertEqual([len(table["codes"]) for table in current_bindings["tables"][75:77]], [221, 69])
+        self.assertEqual([(field["ruleID"], field["table"]) for field in current_bindings["fields"][110:112]], [(14823, 75), (19181, 76)])
+        self.assertEqual(len(current_bindings["selectedSourceTypeExtensions"]["selected"]), 127)
+        self.assertEqual(current_bindings["selectedSourceTypeExtensions"]["unresolved"], [])
+        for row, snapshot in zip(current_bindings["profiles"], current["snapshots"], strict=True):
+            expected = [rule_id for rule_id in snapshot["snapshotRules"] if current["rules"][rule_id]["kind"] == "binding"
+                        and current["rules"][rule_id]["value"]["strength"] == "required"]
+            actual = ([current_bindings["fields"][index]["ruleID"] for index in row["fieldIndexes"]]
+                      + [item["ruleID"] for item in row["unmapped"]] + row["inapplicable"])
+            self.assertEqual(row["identity"], snapshot["identity"])
+            self.assertCountEqual(actual, expected)
+        # The historical rollback witnesses operate on the exact predecessor after the append-only gate.
         self.assertEqual(len(report["guideProfiles"]), 316)
         self.assertEqual(sum(package["inClosure"] for package in report["packages"].values()), 23)
         self.assertTrue(all(row["snapshotPresent"] for row in report["snapshots"]))
@@ -530,7 +577,7 @@ class ProfileGenerationTests(unittest.TestCase):
         source_types = bindings["fields"][110:112]
         self.assertEqual([(field["ruleID"], field["table"]) for field in source_types], [(14823, 75), (19181, 76)])
         self.assertTrue(all(field["sourceTypeExtensionChoice"] and field["kind"] == "code" for field in source_types))
-        self.assertEqual([len(table["codes"]) for table in bindings["tables"][-2:]], [221, 69])
+        self.assertEqual([len(table["codes"]) for table in bindings["tables"][75:77]], [221, 69])
         self.assertIn("HKQuantityTypeIdentifierHeartRate", bindings["tables"][75]["codes"])
         self.assertIn("withings/getmeas:11", bindings["tables"][76]["codes"])
         selected = bindings["selectedSourceTypeExtensions"]
@@ -598,7 +645,6 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertEqual(facts["imposedProfiles"], [generator.HEART_RATE])
         self.assertEqual(facts["inheritedProfiles"], [generator.VITAL_SIGNS])
         self.assertEqual(facts["quantityUnit"], [1, 1])
-        self.assertIn(f'coverageSHA256 = "{generator.digest(coverage.encode())}"', swift)
         questionnaire = "org.grovealliance.fhir.questionnaire#0.10.0"
         reachable = generator.distances(questionnaire, report["packages"])
         for kind, url in (("CodeSystem", "http://hl7.org/fhir/version-algorithm"),

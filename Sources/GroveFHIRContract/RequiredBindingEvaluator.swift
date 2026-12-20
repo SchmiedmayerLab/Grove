@@ -21,15 +21,6 @@ package struct RequiredBindingProfileEvidence: Sendable, Equatable {
         case unresolved
     }
 
-    package struct Occurrence: Sendable, Equatable {
-        /// Zero-based field occurrence, or original identifier or component array index for a nested binding.
-        package let index: Int
-        package let membership: Membership
-        /// A required CodeableConcept binding needs at least one member Coding per occurrence.
-        package let matchingCodingIndices: [Int]
-        package let unresolvedCodingIndices: [Int]
-    }
-
     package struct Finding: Sendable, Equatable {
         package let ruleID: Int
         package let fingerprint: String
@@ -144,26 +135,10 @@ package enum RequiredBindingEvaluator {
         let quantityComparatorChoice: InheritedInvariantEvaluator.Member?
         let providerExtension: ProviderExtension?
         let sourceTypeExtensionChoice: InheritedInvariantEvaluator.Member?
+        let documentRelationship: Bool
+        let planActionCode: PlanActionCode?
         let canonicalRule: String
 
-        fileprivate var diagnosticPath: String {
-            if let identifierSlice {
-                return "identifier:\(identifierSlice.name).use"
-            }
-            if let componentSlice {
-                return "component:\(componentSlice.name).\(name)"
-            }
-            if identifierAggregate {
-                return "identifier.use"
-            }
-            if quantityComparatorChoice != nil {
-                return "valueQuantity.comparator"
-            }
-            if providerExtension != nil {
-                return "extension:provider.valueCode"
-            }
-            return componentDataAbsentReason ? "component.dataAbsentReason" : name
-        }
 
         init(
             name: String,
@@ -180,6 +155,8 @@ package enum RequiredBindingEvaluator {
             quantityComparatorChoice: InheritedInvariantEvaluator.Member? = nil,
             providerExtension: ProviderExtension? = nil,
             sourceTypeExtensionChoice: InheritedInvariantEvaluator.Member? = nil,
+            documentRelationship: Bool = false,
+            planActionCode: PlanActionCode? = nil,
             canonicalRule: String
         ) {
             self.name = name
@@ -197,6 +174,8 @@ package enum RequiredBindingEvaluator {
             self.quantityComparatorChoice = quantityComparatorChoice
             self.providerExtension = providerExtension
             self.sourceTypeExtensionChoice = sourceTypeExtensionChoice
+            self.documentRelationship = documentRelationship
+            self.planActionCode = planActionCode
             self.canonicalRule = canonicalRule
         }
 
@@ -297,23 +276,63 @@ extension RequiredBindingEvaluator {
     static func collectFailures(
         _ root: Object, fields: [Int], skipping: Set<Int>, remaining: inout Int, into failures: inout [AdmissionFailure]
     ) {
-        var identifiers: IdentifierUseCollection?
-        for index in fields {
-            guard !Task.isCancelled else {
+        _ = try? collectFailuresThrowing(root, fields: fields, skipping: skipping, remaining: &remaining, into: &failures)
+    }
+
+    static func collectFailuresThrowing(
+        _ root: Object,
+        fields: [Int],
+        skipping: Set<Int>,
+        remaining: inout Int,
+        into failures: inout [AdmissionFailure],
+        checkCancellation: () throws -> Void = { try Task.checkCancellation() }
+    ) throws {
+        let initialCount = failures.count
+        do {
+            try checkCancellation()
+            guard let resourceType = root["resourceType"]?.string else {
                 return
             }
-            let field = GeneratedProfileValidation.requiredBindingFields[index]
-            guard !skipping.contains(field.ruleID) else {
-                continue
-            }
-            let table = GeneratedProfileValidation.requiredBindingTables[field.table]
-            // The shared inspector emits a membership only for an independently selected occurrence.
-            // Another unresolved occurrence defers its own membership, not a proved nonmember.
-            _ = field.inspect(in: root, table: table, remaining: &remaining, detailed: false, identifiers: &identifiers) { occurrence in
-                if occurrence.membership == .nonmember {
-                    failures.append(.init(ruleID: field.ruleID, location: field.failureLocation(occurrence.index), kind: .binding))
+            var identifiers: IdentifierUseCollection?
+            for index in fields {
+                try checkCancellation()
+                let field = GeneratedProfileValidation.requiredBindingFields[index]
+                guard !skipping.contains(field.ruleID) else {
+                    continue
+                }
+                let table = GeneratedProfileValidation.requiredBindingTables[field.table]
+                if let plan = field.planActionCode {
+                    _ = try field.inspectPlanActionCodes(
+                        in: root, plan: plan, table: table, remaining: &remaining, checkCancellation: checkCancellation
+                    ) { occurrence in
+                        if occurrence.membership == .nonmember {
+                            failures.append(.init(
+                                ruleID: field.ruleID, location: field.planActionFailureLocation(occurrence, plan: plan), kind: .binding
+                            ))
+                        }
+                    }
+                } else if field.documentRelationship {
+                    _ = field.inspectDocumentRelationships(in: root, table: table, remaining: &remaining) { occurrence in
+                        if occurrence.membership == .nonmember {
+                            failures.append(.init(
+                                ruleID: field.ruleID, location: field.failureLocation(occurrence.index, resourceType: resourceType), kind: .binding
+                            ))
+                        }
+                    }
+                } else {
+                    _ = field.inspect(in: root, table: table, remaining: &remaining, detailed: false, identifiers: &identifiers) { occurrence in
+                        if occurrence.membership == .nonmember {
+                            failures.append(.init(
+                                ruleID: field.ruleID, location: field.failureLocation(occurrence.index, resourceType: resourceType), kind: .binding
+                            ))
+                        }
+                    }
                 }
             }
+            try checkCancellation()
+        } catch {
+            failures.removeSubrange(initialCount..<failures.count)
+            throw error
         }
     }
 
@@ -394,35 +413,57 @@ extension RequiredBindingEvaluator {
         let system: String
         let code: String
 
+        static func discriminator(_ identifier: Object) -> LiteralCodingDiscriminator? {
+            guard IdentifierUseCollection.literalIdentifier(identifier) else {
+                return nil
+            }
+            return RequiredBindingEvaluator.literalConceptDiscriminator(identifier["type"])
+        }
+
         // Only a single literal Coding can prove one of the distinct generated patterns.
         // A concept containing translations or two role codes may satisfy multiple slices.
         func selection(_ identifier: Object) -> Membership {
-            guard IdentifierUseCollection.literalIdentifier(identifier) else {
-                return .unresolved
-            }
-            return RequiredBindingEvaluator.literalConceptSelection(identifier["type"], system: system, code: code)
+            Self.discriminator(identifier)?.membership(system: system, code: code) ?? .unresolved
         }
     }
+
+    struct LiteralCodingDiscriminator {
+        let system: String
+        let code: String
+
+        func membership(system expectedSystem: String, code expectedCode: String) -> Membership {
+            system.utf8.elementsEqual(expectedSystem.utf8) && code.utf8.elementsEqual(expectedCode.utf8) ? .member : .nonmember
+        }
+    }
+
     // Exact single Coding pattern used by both Identifier and component selectors.
     static func literalConceptSelection(_ value: LosslessJSONValue?, system: String, code: String) -> Membership {
+        literalConceptDiscriminator(value)?.membership(system: system, code: code) ?? .unresolved
+    }
+
+    private static func literalConceptDiscriminator(_ value: LosslessJSONValue?) -> LiteralCodingDiscriminator? {
         guard let concept = value?.object,
               Set(concept.keys).isSubset(of: ["id", "coding", "text"]),
               concept["id"] == nil || concept["id"]?.string?.isEmpty == false,
               concept["text"] == nil || concept["text"]?.string?.isEmpty == false,
               let codings = concept["coding"]?.array, codings.count == 1,
               let coding = codings[0].object else {
-            return .unresolved
+            return nil
         }
-        return literalCodingSelection(coding, system: system, code: code)
+        return literalCodingDiscriminator(coding)
     }
 
     static func literalCodingSelection(_ coding: [String: LosslessJSONValue], system: String, code: String) -> Membership {
+        literalCodingDiscriminator(coding)?.membership(system: system, code: code) ?? .unresolved
+    }
+
+    private static func literalCodingDiscriminator(_ coding: Object) -> LiteralCodingDiscriminator? {
         guard Table.literalCoding(coding),
               let writtenSystem = coding["system"]?.string, !writtenSystem.isEmpty, writtenSystem.utf8.count <= 1024,
               InheritedInvariantEvaluator.literalAbsoluteURL(writtenSystem) || writtenSystem.utf8.elementsEqual("urn:iso:std:iso:11073:10101".utf8),
               let writtenCode = coding["code"]?.string, Table.validCode(writtenCode) else {
-            return .unresolved
+            return nil
         }
-        return writtenSystem.utf8.elementsEqual(system.utf8) && writtenCode.utf8.elementsEqual(code.utf8) ? .member : .nonmember
+        return .init(system: writtenSystem, code: writtenCode)
     }
 }

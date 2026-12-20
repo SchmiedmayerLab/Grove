@@ -125,6 +125,9 @@ extension RequiredBindingEvaluator {
     static func collectSourceTypeFailures(
         _ root: Object, plans: [Int], remaining: inout Int, into failures: inout [AdmissionFailure]
     ) {
+        guard let resourceType = root["resourceType"]?.string else {
+            return
+        }
         for index in plans {
             guard !Task.isCancelled else {
                 return
@@ -139,7 +142,7 @@ extension RequiredBindingEvaluator {
                 in: root, table: table, remaining: &remaining, requiresValue: true
             ) { occurrence in
                 if occurrence.membership == .nonmember {
-                    failures.append(.init(ruleID: field.ruleID, location: "Observation.extension[\(occurrence.index)].valueCode", kind: .binding))
+                    failures.append(.init(ruleID: field.ruleID, location: "\(resourceType).extension[\(occurrence.index)].valueCode", kind: .binding))
                 }
             }
         }

@@ -22,6 +22,11 @@ extension LosslessJSONValue {
 }
 
 extension ScalarObservationProfileValidation {
+    private static let rootMembers: Set<String> = [
+        "resourceType", "id", "meta", "identifier", "status", "category", "code", "subject", "effectiveDateTime", "effectivePeriod",
+        "issued", "valueQuantity", "dataAbsentReason", "extension", "component", "device", "_effectiveDateTime"
+    ]
+
     static func valueChoices(_ members: [String: LosslessJSONValue]) -> Set<String> {
         Set(members.keys.compactMap { key in
             if key.hasPrefix("value") {
@@ -44,11 +49,7 @@ extension ScalarObservationProfileValidation {
         period: WrittenFHIRPeriod
     ) {
         let location = "Observation"
-        let supported: Set<String> = [
-            "resourceType", "id", "meta", "identifier", "status", "category", "code", "subject", "effectiveDateTime", "effectivePeriod",
-            "issued", "valueQuantity", "dataAbsentReason", "extension", "component", "device", "_effectiveDateTime"
-        ]
-        checkMembers(root, allowed: supported, location: location)
+        checkMembers(root, allowed: Self.rootMembers, location: location)
         if let id = root["id"]?.string {
             require(
                 id.range(of: #"^[A-Za-z0-9\-.]{1,64}$"#, options: .regularExpression) != nil,
@@ -214,10 +215,13 @@ extension ScalarObservationProfileValidation {
         }
     }
 
-    mutating func checkMembers(_ members: [String: LosslessJSONValue], allowed: Set<String>, location: String) {
-        for name in members.keys.sorted() {
+    mutating func checkMembers(_ members: [String: LosslessJSONValue], allowed: some Collection<String>, location: String) {
+        let unexpected = members.compactMap { name, value in
+            allowed.contains(name) && !value.isEmptyFHIRElement ? nil : name
+        }
+        for name in unexpected.sorted() {
             if !allowed.contains(name) { pending("profile.element-coverage", location + "." + name) }
-            if members[name] == .null || members[name] == .array([]) || members[name] == .object([:]) || members[name] == .string("") {
+            if members[name]?.isEmptyFHIRElement == true {
                 fail("profile.empty-element", location + "." + name, "FHIR JSON elements cannot be empty")
             }
         }
@@ -391,6 +395,16 @@ extension ScalarObservationProfileValidation {
     }
 }
 extension LosslessJSONValue {
+    fileprivate var isEmptyFHIRElement: Bool {
+        switch self {
+        case .null: true
+        case .array(let values): values.isEmpty
+        case .object(let fields): fields.isEmpty
+        case .string(let text): text.isEmpty
+        case .number, .boolean: false
+        }
+    }
+
     var object: [String: LosslessJSONValue]? { // swiftlint:disable:this discouraged_optional_collection
         if case .object(let value) = self { value } else { nil }
     }

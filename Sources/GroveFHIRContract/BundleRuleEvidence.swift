@@ -13,11 +13,12 @@ import Crypto
 #endif
 package import Foundation
 
-/// Scoped evidence for an already checked active Bundle and its original received bytes.
+/// Scoped evidence for an already checked Bundle and its original received bytes.
 package struct BundleRuleEvidence: Equatable, Sendable {
     package struct Finding: Equatable, Sendable {
         package enum Status: Equatable, Sendable {
             case verified
+            case failed
             case notApplicable
             case unresolved
         }
@@ -97,6 +98,7 @@ extension BundleRuleEvidence {
         private let profile: BundleRuleAttributionCatalog.Profile
         private let inventorySHA256: String
         private let root: [String: LosslessJSONValue]
+        private let retraction: RetractionProfileInspection.Checked?
         private var indicesByType: [String: [Int]] = [:]
         private var allIndices: [Int] = []
         private var entryKeys: [Int: BundleWrittenEntryChecks.IdentifierPair] = [:]
@@ -106,22 +108,40 @@ extension BundleRuleEvidence {
         private var provenances: [ProvenanceEvidence] = []
         private var uninspected: [Int] = []
 
-        init?(graph: ExchangeGraph, root: [String: LosslessJSONValue]) {
-            guard graph.kind == .active, root["resourceType"]?.string == "Bundle", root["type"]?.string == "collection",
+        init?(graph: ExchangeGraph, root: [String: LosslessJSONValue], retraction: RetractionProfileInspection.Checked? = nil) {
+            guard root["resourceType"]?.string == "Bundle", root["type"]?.string == "collection",
                   root["implicitRules"] == nil, root["_implicitRules"] == nil,
-                  let claim = Self.singleClaim(root),
-                  claim.utf8.elementsEqual("https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-exchange-bundle".utf8),
-                  let profile = BundleRuleAttributionCatalog.profile(canonical: claim),
-                  let inventorySHA256 = BundleRuleAttributionCatalog.inventorySHA256 else {
+                  let claim = Self.singleClaim(root), let inventorySHA256 = BundleRuleAttributionCatalog.inventorySHA256 else {
                 return nil
+            }
+            let profile: BundleRuleAttributionCatalog.Profile
+            if graph.kind == .retraction {
+                guard let selected = retraction?.catalog, claim.utf8.elementsEqual(selected.identity[1].utf8) else {
+                    return nil
+                }
+                profile = selected
+            } else {
+                guard graph.kind == .active,
+                      claim.utf8.elementsEqual("https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-exchange-bundle".utf8),
+                      let selected = BundleRuleAttributionCatalog.profile(canonical: claim) else {
+                    return nil
+                }
+                profile = selected
             }
             self.graph = graph
             self.profile = profile
             self.inventorySHA256 = inventorySHA256
             self.root = root
+            self.retraction = retraction
         }
 
-        mutating func observe(index: Int, written: LosslessJSONValue?, result: ProfileValidationResult?, targets: [Target]) {
+        mutating func observe(
+            index: Int,
+            written: LosslessJSONValue?,
+            result: ProfileValidationResult?,
+            targets: [Target],
+            retraction: RetractionProfileInspection.Checked? = nil
+        ) {
             allIndices.append(index)
             guard let entry = written?.object,
                   let resource = entry["resource"]?.object, let type = resource["resourceType"]?.string else {
@@ -135,7 +155,11 @@ extension BundleRuleEvidence {
                 return
             }
             if type == "Provenance" {
-                provenances.append(Self.provenance(index: index, root: resource, result: result, targets: targets))
+                if graph.kind == .retraction {
+                    provenances.append(Self.retractionProvenance(index: index, root: resource, checked: retraction, outcome: result.outcome))
+                } else {
+                    provenances.append(Self.provenance(index: index, root: resource, result: result, targets: targets))
+                }
             }
         }
 
@@ -162,7 +186,12 @@ extension BundleRuleEvidence {
             let claims = BundleWrittenEntryChecks.claims(in: resource)
             if !claims.isEmpty {
                 concreteClaims.insert(index)
-                if BundleWrittenEntryChecks.matchesMode(claims, type: type) {
+                if graph.kind == .retraction, type == "Provenance" {
+                    let expected = ExchangeGraph.canonicalStrings(ProfileClaims.retractionProvenanceProfiles)
+                    if claims.count == 1, expected.count == 1, claims[0].utf8.elementsEqual(expected[0].utf8) {
+                        exactClaimMode.insert(index)
+                    }
+                } else if BundleWrittenEntryChecks.matchesMode(claims, type: type) {
                     exactClaimMode.insert(index)
                 }
             }
@@ -184,6 +213,9 @@ extension BundleRuleEvidence {
         }
 
         private func bundleFindings() -> [Finding] {
+            if let retraction {
+                return retractionFindings(retraction)
+            }
             let provenance = indices(["Provenance"])
             let output = indices([
                 "Observation", "DocumentReference", "Specimen", "VisionPrescription", "MedicationAdministration", "MedicationStatement"
@@ -227,6 +259,23 @@ extension BundleRuleEvidence {
             return findings
         }
 
+        private func retractionFindings(_ checked: RetractionProfileInspection.Checked) -> [Finding] {
+            // The exact original graph has already passed literal/typed entry identity,
+            // lifecycle, contained-resource and direct resource-claim validation.
+            var verified = [
+                ("grove-exchange-full-url-1", allIndices),
+                ("grove-retraction-bundle-provenance-1", allIndices),
+                ("grove-exchange-contained-resource-1", allIndices)
+            ]
+            if entryKeys.count == allIndices.count, Set(entryKeys.values).count == allIndices.count {
+                verified.append(("grove-exchange-entry-identity-1", allIndices))
+            }
+            if allIndices.allSatisfy(exactClaimMode.contains) {
+                verified.append(("grove-retraction-direct-profile-1", allIndices))
+            }
+            return checked.evidence(verified: verified, entryIndices: [])?.findings ?? []
+        }
+
         private func indices(_ types: [String]) -> [Int] {
             types.flatMap { indicesByType[$0] ?? [] }.sorted()
         }
@@ -234,6 +283,68 @@ extension BundleRuleEvidence {
 }
 
 extension BundleRuleEvidence.Recorder {
+    private static func retractionProvenance(
+        index: Int,
+        root: [String: LosslessJSONValue],
+        checked: RetractionProfileInspection.Checked?,
+        outcome: ProfileValidationResult.Outcome
+    ) -> BundleRuleEvidence.ProvenanceEvidence {
+        // These exact rules were checked by validateRetraction and validateProvenanceKey.
+        // The logical targets never constitute verified live reference targets.
+        var verified = [
+            ("grove-retraction-lifecycle-coding-1", [index]),
+            ("grove-lifecycle-source-entity-1", [index]),
+            ("grove-retraction-no-record-version-1", [index])
+        ]
+        let exactTargetExtensions = hasExactRetractionTargetExtensions(root)
+        if exactTargetExtensions {
+            verified.append(("grove-retraction-target-1", [index]))
+        }
+        // The graph already validates the source-record role, count and absent type.
+        // Attribute its literal equality only when the original target and identity pairs agree.
+        if exactTargetExtensions, let target = root["target"]?.array?.first?.object,
+           let roleURL = Canonicals.retractionTargetRole.value?.url.absoluteString,
+           target["extension"]?.array?.contains(where: { item in
+               item.object?["url"]?.string?.utf8.elementsEqual(roleURL.utf8) == true
+                   && item.object?["valueCode"]?.string?.utf8.elementsEqual("source-record".utf8) == true
+           }) == true,
+           let targetID = target["identifier"]?.object,
+           let sourceID = root["entity"]?.array?.first?.object?["what"]?.object?["identifier"]?.object,
+           ["system", "value"].allSatisfy({ field in
+               guard let target = targetID[field]?.string, let source = sourceID[field]?.string else {
+                   return false
+               }
+               return target.utf8.elementsEqual(source.utf8)
+           }) {
+            verified.append(("grove-retraction-source-record-target-1", [index]))
+        }
+        return .init(
+            entryIndex: index,
+            profile: checked?.evidence(verified: verified, entryIndices: [index]),
+            scopedValidation: outcome,
+            supportsTargetInspection: false,
+            targets: [],
+            referenceObligations: checked?.catalog?.referenceObligations ?? []
+        )
+    }
+
+    private static func hasExactRetractionTargetExtensions(_ root: [String: LosslessJSONValue]) -> Bool {
+        guard let targets = root["target"]?.array, !targets.isEmpty,
+              let roleURL = Canonicals.retractionTargetRole.value?.url.absoluteString,
+              let nativeURL = Canonicals.retractionTargetNativeIdentifier.value?.url.absoluteString else {
+            return false
+        }
+        return targets.allSatisfy { target in
+            guard let extensions = target.object?["extension"]?.array else {
+                return false
+            }
+            let urls = extensions.compactMap { $0.object?["url"]?.string }
+            return urls.count == extensions.count
+                && urls.filter { $0.utf8.elementsEqual(roleURL.utf8) }.count == 1
+                && urls.filter { $0.utf8.elementsEqual(nativeURL.utf8) }.count <= 1
+        }
+    }
+
     private static func provenance(
         index: Int, root: [String: LosslessJSONValue], result: ProfileValidationResult, targets: [BundleRuleEvidence.Target]
     ) -> BundleRuleEvidence.ProvenanceEvidence {

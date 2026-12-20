@@ -85,33 +85,55 @@ enum InheritedInvariantEvaluator {
         let choice: Bool
         let knownNames: Set<String>
         let arms: [Arm]
+        private let ordinary: Bool
+        private let metadataPrefix: String
 
         init(logical: String, choice: Bool, knownNames: [String], arms: [Arm]) {
             self.logical = logical
             self.choice = choice
-            self.knownNames = Set(knownNames)
+            let names = Set(knownNames)
+            self.knownNames = names
             self.arms = arms
+            metadataPrefix = choice ? "_" + logical : ""
+            if !choice, arms.count == 1, let arm = arms.first,
+               names == [arm.member.name, arm.member.metadataName] {
+                ordinary = true
+            } else {
+                ordinary = false
+            }
         }
 
         func read(
             _ members: [String: LosslessJSONValue], remaining: inout Int, allowEmptyObject: Bool = false
         ) -> ReadResult {
+            if ordinary {
+                let arm = arms[0]
+                guard members[arm.member.name] != nil || members[arm.member.metadataName] != nil else {
+                    return .known([])
+                }
+                return arm.read(members, remaining: &remaining, allowEmptyObject: allowEmptyObject)
+            }
             if choice {
                 guard members.count <= 512 else {
                     return .unresolved
                 }
-                let prefix = "_" + logical
-                if members.keys.contains(where: { ($0.hasPrefix(logical) || $0.hasPrefix(prefix)) && !knownNames.contains($0) }) {
+                if members.keys.contains(where: { ($0.hasPrefix(logical) || $0.hasPrefix(metadataPrefix)) && !knownNames.contains($0) }) {
                     return .unresolved
                 }
             }
-            let present = knownNames.filter { members[$0] != nil }
-            if present.isEmpty {
+            guard knownNames.contains(where: { members[$0] != nil }) else {
                 return .known([])
             }
-            let matching = arms.filter { members[$0.member.name] != nil || members[$0.member.metadataName] != nil }
-            guard matching.count == 1, let arm = matching.first,
-                  present.allSatisfy({ $0 == arm.member.name || $0 == arm.member.metadataName }) else {
+            var matching: Arm?
+            for arm in arms where members[arm.member.name] != nil || members[arm.member.metadataName] != nil {
+                guard matching == nil else {
+                    return .unresolved
+                }
+                matching = arm
+            }
+            guard let arm = matching, !knownNames.contains(where: {
+                members[$0] != nil && $0 != arm.member.name && $0 != arm.member.metadataName
+            }) else {
                 return .unresolved
             }
             return arm.read(members, remaining: &remaining, allowEmptyObject: allowEmptyObject)
@@ -211,10 +233,11 @@ enum InheritedInvariantEvaluator {
         remaining: inout Int
     ) -> Evaluation {
         var result = Evaluation()
+        var identifierDiscriminators = IdentifierDiscriminators()
         let identifiers = OpaqueIdentifierInvariant.fields(for: canonicalIdentity)
         for index in profile.fields {
             let field = GeneratedProfileValidation.inheritedInvariantFields[index]
-            let located = locate(field, root: root, remaining: &remaining)
+            let located = locate(field, root: root, identifierDiscriminators: &identifierDiscriminators, remaining: &remaining)
             if let rules = identifiers[index] {
                 result.checkIdentifiers(located, rules: rules, profile: canonicalIdentity, root: root)
             }
@@ -239,52 +262,6 @@ enum InheritedInvariantEvaluator {
             }
         }
         return result
-    }
-
-    // The bounded traversal defers any unknown ancestor, selector or occurrence path.
-    // swiftlint:disable:next cyclomatic_complexity
-    static func locate(
-        _ field: Field, root: [String: LosslessJSONValue], remaining: inout Int
-    ) -> LocatedResult {
-        let rootOccurrence = Occurrence(index: 0, members: root, hasValue: false, representation: .object, shape: nil, typeCode: nil)
-        var located = [Located(indices: .init(), occurrence: rootOccurrence)]
-        for (position, index) in (field.parents + [field.target]).enumerated() {
-            let member = GeneratedProfileValidation.inheritedInvariantMembers[index]
-            var next: [Located] = []
-            for parent in located {
-                guard case .known(let occurrences) = member.read(
-                    parent.occurrence.members, remaining: &remaining, allowEmptyObject: position == field.parents.count
-                ) else {
-                    return .unresolved
-                }
-                let selected: [Occurrence]
-                if let selector = field.fixedCodingSlice, position == selector.position {
-                    guard case .known(let matching) = selectFixedCodingSlice(occurrences, selector: selector, remaining: &remaining) else {
-                        return .unresolved
-                    }
-                    selected = matching
-                } else if position == 0 {
-                    guard case .known(let matching) = selectFirstMember(occurrences, field: field, remaining: &remaining) else {
-                        return .unresolved
-                    }
-                    selected = matching
-                } else {
-                    selected = occurrences
-                }
-                for occurrence in selected {
-                    guard let path = parent.indices.appending(occurrence.index) else {
-                        return .unresolved
-                    }
-                    next.append(.init(indices: path, occurrence: occurrence))
-                }
-            }
-            located = next
-            if located.isEmpty { break }
-        }
-        if let sliceURL = field.sliceURL {
-            return selectURLSlice(located, url: sliceURL)
-        }
-        return .known(located)
     }
 }
 
@@ -374,7 +351,7 @@ extension InheritedInvariantEvaluator.Arm {
     }
 
     /// A bounded lexical subset establishes an actual typed value; other representations defer.
-    private func provedPrimitiveValue(_ value: LosslessJSONValue) -> Bool {
+    func provedPrimitiveValue(_ value: LosslessJSONValue) -> Bool {
         guard member.wireKind.matches(value) else {
             return false
         }
@@ -400,7 +377,7 @@ extension InheritedInvariantEvaluator.Arm {
             guard let text = value.string else {
                 return false
             }
-            return provedString(text)
+            return typeCode == "base64Binary" ? Self.canonicalBase64(text) : provedString(text)
         }
     }
 

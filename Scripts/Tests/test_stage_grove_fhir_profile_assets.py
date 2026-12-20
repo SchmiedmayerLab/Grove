@@ -90,6 +90,7 @@ class StageProfileAssetsTests(unittest.TestCase):
             "catalog/measurement-catalog.json": {}, "catalog/profile-claims.json": {"observationAdapterClaim": {}},
             "catalog/healthkit-adapter.json": {}, "catalog/providers-adapter.json": {},
             PROFILE.MDC_CATALOG: synthetic_device_version_catalog(),
+            "catalog/exchange-protocol.json": {},
         })
         release_hash = write_json(self.evidence / self.release_name, {
             "releaseVersion": version, "fhirVersion": "4.0.1", "guides": [{"packageId": GUIDE, "directDependencies": []}],

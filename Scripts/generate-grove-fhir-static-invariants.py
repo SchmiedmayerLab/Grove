@@ -10,6 +10,7 @@ import base64
 import gzip
 import hashlib
 import json
+import re
 from pathlib import Path
 import subprocess
 import tarfile
@@ -231,6 +232,49 @@ def render(coverage, core_path, mobile_path, compiler):
     return "\n".join(lines + ["    ]", "}", ""]) + "\n" + render_presence(inventory, core_path, mobile_path, compiler)
 
 
+def verify_static_pins(text, coverage_sha):
+    """Check pinned sidecar payloads even when a compiler is unavailable."""
+    from generate_grove_fhir_observation_presence import RULES
+    from generate_grove_fhir_domain_containment import EXPRESSIONS as DOMAIN_EXPRESSIONS
+    from generate_grove_fhir_audiogram_plan import PROFILE as AUDIOGRAM_PROFILE, KEY as AUDIOGRAM_KEY, RULE as AUDIOGRAM_RULE, PLAN as AUDIOGRAM_PLAN
+    expected = list(PLAN_DIGESTS.values()) + list(dict.fromkeys(row[-1] for row in RULES)) + [
+        row[-1] for row in DOMAIN_EXPRESSIONS
+    ]
+    pins = re.findall(r'static let coverageSHA256 = "([a-f0-9]{64})"', text)
+    require(pins == [coverage_sha, coverage_sha, coverage_sha], "static inventory pin changed")
+    plans = re.findall(r'(?:planSHA256|sha256): "([a-f0-9]{64})",\s*(?:planBase64|base64): """\s*([A-Za-z0-9+/=\s]+?)\s*"""', text)
+    require([pin for pin, _ in plans] == expected and len(expected) == 11, "static plan roster changed")
+    require(all(digest(base64.b64decode("".join(payload.split()), validate=True)) == pin
+                for pin, payload in plans), "static plan payload changed")
+    marker = "enum GeneratedAudiogramInvariant {"
+    require(text.count(marker) == 1, "audiogram plan roster changed")
+    tail = text.split(marker, 1)[1]
+    marker = "\nenum GeneratedAudiogramValues {"
+    require(tail.count(marker) == 1, "audiogram value declaration missing or repeated")
+    tail, values = tail.split(marker)
+    # The exact projection binds both compiled plans and all effective slice identities to this guide.
+    require(digest((marker + values).encode()) == "c79e4e2b26ce1ab2fa36f518dc7eebc70dfbb90eeb66e5cdbc73d6f4e7036366", "audiogram value projection changed")
+    audiogram = re.fullmatch(
+        r'\s*static let coverageSHA256 = "([a-f0-9]{64})"\s*'
+        r'static let profile = (\[[^\n]+\])\s*static let key = "([^"]+)"\s*'
+        r'static let rule = ([0-9]+)\s*static let planSHA256 = "([a-f0-9]{64})"\s*'
+        r'static let planBase64 = """\s*([A-Za-z0-9+/=\s]+?)\s*"""\s*}\s*', tail
+    )
+    require(audiogram is not None, "audiogram plan declaration changed")
+    pin, profile, key, rule, plan, payload = audiogram.groups()
+    require(pin == coverage_sha and json.loads(profile) == AUDIOGRAM_PROFILE and key == AUDIOGRAM_KEY
+            and int(rule) == AUDIOGRAM_RULE and plan == AUDIOGRAM_PLAN, "audiogram plan identity changed")
+    require(digest(base64.b64decode("".join(payload.split()), validate=True)) == plan, "audiogram plan payload changed")
+
+
+def render_all(coverage, core_path, mobile_path, compiler):
+    from generate_grove_fhir_domain_containment import render_domain_containment
+    from generate_grove_fhir_audiogram_plan import audiogram_swift
+    return render(coverage, core_path, mobile_path, compiler) + "\n" + render_domain_containment(
+        coverage, core_path, core_path.parent, compiler, REVISION
+    ) + audiogram_swift(json.loads(coverage), compiler)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("coverage", "core-package", "mobile-package", "compiler", "output"):
@@ -240,7 +284,8 @@ def main():
     coverage = args.coverage.read_bytes()
     if args.coverage.suffix == ".gz":
         coverage = gzip.decompress(coverage)
-    generated = render(coverage, args.core_package, args.mobile_package, args.compiler)
+    generated = render_all(coverage, args.core_package, args.mobile_package, args.compiler)
+    verify_static_pins(generated, digest(coverage))
     if args.check:
         require(args.output.read_text() == generated, "generated invariant plans changed")
     else:

@@ -85,6 +85,30 @@ class HeartRateAdmissionTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     list(admission.applications(coverage, self.opaque, self.presence))
 
+    def test_generic_selected_snapshot_owns_without_typed_substitutions(self):
+        identity = self.coverage["heartRateRuleCoverage"][1]["identity"]
+        snapshot = self.coverage["snapshots"][1]
+        snapshot.update(kind="resource", snapshotPresent=True, type="DocumentReference")
+        for family in ("structuralRuleCoverage", "nestedStructuralRuleCoverage", "requiredBindingCoverage"):
+            profile = next(row for row in self.coverage[family]["profiles"] if row["identity"] == identity)
+            profile["resourceType"] = "DocumentReference"
+        presence = (self.presence[0], [row for row in self.presence[1] if row[0] != identity], (), None)
+        rows = list(admission.profile_applications(self.coverage, [identity], "DocumentReference", self.opaque, presence))
+        groups = rows[0][2]
+        self.assertEqual(groups["typed"], set())
+        self.assertEqual(groups["structural"], {1, 2, 3})
+        self.assertEqual(groups["binding"], {0})
+        self.assertEqual(groups["presence"], set())
+        self.assertEqual(rows[0][3], set())
+        self.assertEqual(sum(map(len, groups.values())), len(snapshot["snapshotRules"]))
+        self.assertTrue(admission.application_rows(rows))
+        for identities, resource_type in [
+            ([], "DocumentReference"), ([identity, identity], "DocumentReference"),
+            ([identity[:2] + ["unproved-version"]], "DocumentReference"), ([identity], "Observation"),
+        ]:
+            with self.assertRaises(ValueError):
+                list(admission.profile_applications(self.coverage, identities, resource_type, self.opaque, presence))
+
     def test_applicability_does_not_discharge_membership(self):
         coverage = copy.deepcopy(self.coverage)
         coverage["requiredBindingCoverage"]["ucumComponentApplicability"][0]["ruleID"] = 4

@@ -378,3 +378,74 @@ extension ExchangeGraph {
         return WireJSONEncoder.RetentionEncoding(json: try wireEncoder.encode(bundle), tree: nil, kept: nil)
     }
 }
+
+extension ExchangeGraph {
+    /// The caller supplies a verified clinical configuration. It remains separate from the ordinary graph API.
+    static func inspectReceivedClinicalProfiles(
+        json: Data, kind: Kind, clinical: ClinicalInspection
+    ) throws -> ProfileValidationResult {
+        try inspectReceivedScopedProfiles(json: json, kind: kind) { graph, original, references in
+            try WearableProfileValidator.inspectClinicalGraph(
+                graph: graph, original: original, references: references, clinical: clinical
+            )
+        }
+    }
+
+    /// Resource-only QuestionnaireResponse graph checks; an instrument is never inferred from this graph.
+    package static func inspectReceivedQuestionnaireProfiles(json: Data, kind: Kind) throws -> ProfileValidationResult {
+        try inspectReceivedScopedProfiles(json: json, kind: kind) { graph, original, references in
+            try WearableProfileValidator.inspectQuestionnaireGraph(graph: graph, original: original, references: references)
+        }
+    }
+
+    /// Preserves received StudyContext graph checks and inspects only explicitly claimed protocol resources.
+    package static func inspectReceivedStudyContextProfiles(json: Data, kind: Kind) throws -> ProfileValidationResult {
+        try inspectReceivedScopedProfiles(json: json, kind: kind) { graph, original, references in
+            try WearableProfileValidator.inspectStudyContextGraph(graph: graph, original: original, references: references)
+        }
+    }
+
+    /// Checks recording profiles only after existing typed graph, format and record policy validation.
+    package static func inspectReceivedRecordingProfiles(json: Data, kind: Kind) throws -> ProfileValidationResult {
+        try inspectReceivedScopedProfiles(json: json, kind: kind) { graph, original, references in
+            try WearableProfileValidator.inspectRecordingGraph(graph: graph, original: original, references: references)
+        }
+    }
+
+    package static func inspectReceivedActiveConversionProfiles(json: Data) throws -> ProfileValidationResult {
+        try inspectReceivedLifecycleProfiles(json: json, kind: .active).0
+    }
+
+    /// Preserves typed graph validation and inspects original retraction profiles only after it succeeds.
+    package static func inspectReceivedRetractionProfiles(json: Data) throws -> (ProfileValidationResult, BundleRuleEvidence?) {
+        try inspectReceivedLifecycleProfiles(json: json, kind: .retraction)
+    }
+
+    private static func inspectReceivedLifecycleProfiles(json: Data, kind: Kind) throws -> (ProfileValidationResult, BundleRuleEvidence?) {
+        try inspectReceivedScopedProfiles(json: json, kind: kind) { graph, original, references in
+            try WearableProfileValidator.inspectLifecycleGraph(graph: graph, original: original, references: references)
+        }
+    }
+
+    private static func inspectReceivedScopedProfiles<Output>(
+        json: Data,
+        kind: Kind,
+        inspect: (ExchangeGraph, borrowing LosslessJSONValue, ReferenceResolutionContext) throws -> Output
+    ) throws -> Output {
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        do {
+            let inspected = try Self.drainingTemporaries {
+                try Self.decodeValidated(kind: kind, jsonData: json) { graph, original, references in
+                    Result { try inspect(graph, original, references) }
+                }
+            }
+            try _Concurrency.Task<Never, Never>.checkCancellation()
+            let result = try inspected.get()
+            try _Concurrency.Task<Never, Never>.checkCancellation()
+            return result
+        } catch {
+            try _Concurrency.Task<Never, Never>.checkCancellation()
+            throw error
+        }
+    }
+}

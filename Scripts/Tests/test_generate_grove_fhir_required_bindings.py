@@ -283,6 +283,114 @@ class RequiredBindingGenerationTests(unittest.TestCase):
         with self.assertRaises(bindings.Unproved):
             prove(missing)
 
+    def test_plan_action_code_requires_exact_resolved_recursive_edge(self):
+        root = "PlanDefinition.action"
+        recursive = root + ".action"
+        canonical = base.FHIR + "PlanDefinition"
+        core_identity = [bindings.CORE, canonical, "4.0.1"]
+        binding = {"strength": "required", "valueSet": "http://hl7.org/fhir/ValueSet/action-relationship-type|4.0.1"}
+        def member(identifier, kind, maximum, minimum=0):
+            return {"id": identifier, "path": identifier, "type": [{"code": kind}], "min": minimum, "max": maximum,
+                    "base": {"path": identifier, "min": minimum, "max": maximum}}
+        parent = member(root, "BackboneElement", "*")
+        child = member(root + ".relatedAction", "BackboneElement", "*")
+        path = child["id"] + ".relationship"
+        leaf = {**member(path, "code", "1", 1), "binding": binding}
+        edge = member(recursive, "BackboneElement", "*")
+        edge.pop("type")
+        edge["contentReference"] = "#" + root
+        core = definition(canonical, parent, "4.0.1")
+        core.update(type="PlanDefinition")
+        core["snapshot"]["element"] += [child, leaf, edge]
+        profile = definition(PROFILE, {**parent, "min": 1})
+        profile.update(type="PlanDefinition")
+        profile["snapshot"]["element"] += [child, leaf, {**edge, "contentReference": canonical + "#" + root}]
+        index = base.ResourceIndex({GUIDE: package(bindings.CORE), bindings.CORE: package()})
+        for owner, resource in ((bindings.CORE, core), (GUIDE, profile)):
+            index.add(owner, resource)
+        row = {"identity": [GUIDE, PROFILE, "1"], "kind": "resource", "type": "PlanDefinition", "prohibitedElements": [], "references": [0]}
+        reference = {"relation": "contentReference", "element": recursive, "canonical": canonical + "#" + root,
+                     "targetElement": root, "resolution": "resolved", "candidates": [core_identity], "definitionConflicts": [],
+                     "resourceType": "StructureDefinition", "applicability": "conditional"}
+        fields = base.rows(profile)
+        def prove(edited, references=None, snapshot=row):
+            return bindings.plan_action_code_occurrence(index, snapshot, edited, edited[path], references or [reference])
+        self.assertEqual(prove(fields), ("relationship", "code", False, "relatedAction"))
+        local = {**reference, "canonical": "#" + root}
+        core_row = {**row, "identity": core_identity}
+        self.assertEqual(prove(base.rows(core), [local], core_row), ("relationship", "code", False, "relatedAction"))
+        for target, change in (
+            (recursive, {"contentReference": "#wrong"}), (recursive, {"max": "0"}),
+            (recursive, {"type": [{"code": "BackboneElement"}]}),
+            (recursive, {"modifierExtension": [{"url": "urn:other"}]}),
+            (root, {"slicing": {"rules": "open"}}), (child["id"], {"max": "1"}),
+            (path, {"binding": {"strength": "required", "valueSet": VALUE_SET}}),
+            (path, {"contentReference": "#other"}), (path, {"min": 0}),
+            (path, {"extension": [{"url": "urn:other"}]}),
+        ):
+            changed = copy.deepcopy(fields)
+            changed[target].update(change)
+            with self.subTest(target=target, change=change), self.assertRaises(bindings.Unproved):
+                prove(changed)
+        for extra in (recursive + ".relatedAction", root + ":extra", path + ":extra"):
+            with self.assertRaises(bindings.Unproved):
+                prove({**fields, extra: {"id": extra}})
+        for change in ({"targetElement": "PlanDefinition"}, {"resolution": "unresolved"}, {"resourceType": "Questionnaire"},
+                       {"applicability": "unknown"},
+                       {"candidates": [core_identity, [GUIDE, PROFILE, "1"]]}, {"definitionConflicts": ["different"]}):
+            with self.subTest(reference=change), self.assertRaises(bindings.Unproved):
+                prove(fields, [{**reference, **change}])
+        with self.assertRaises(bindings.Unproved):
+            prove(fields, snapshot={**row, "prohibitedElements": [recursive]})
+        with self.assertRaises(bindings.Unproved):
+            bindings.plan_action_code_occurrence(index, row, fields, {"id": recursive + ".priority"}, [reference])
+
+    def test_document_relationship_requires_exact_inline_backbone_and_required_code(self):
+        root = "DocumentReference.relatesTo"
+        path = root + ".code"
+        binding = {"strength": "required", "valueSet": "http://hl7.org/fhir/ValueSet/document-relationship-type|4.0.1"}
+        parent = {"id": root, "path": root, "type": [{"code": "BackboneElement"}], "min": 0, "max": "*",
+                  "base": {"path": root, "min": 0, "max": "*"}}
+        leaf = {"id": path, "path": path, "type": [{"code": "code"}], "min": 1, "max": "1",
+                "base": {"path": path, "min": 1, "max": "1"}, "binding": binding}
+        core = definition(base.FHIR + "DocumentReference", parent, "4.0.1")
+        core.update(type="DocumentReference")
+        core["snapshot"]["element"] += [leaf]
+        profile = definition(PROFILE, {**parent, "min": 1, "max": "1"})
+        profile.update(type="DocumentReference")
+        profile["snapshot"]["element"] += [leaf]
+        index = base.ResourceIndex({GUIDE: package(bindings.CORE), bindings.CORE: package()})
+        index.add(bindings.CORE, core)
+        index.add(GUIDE, profile)
+        row = {"identity": [GUIDE, PROFILE, "1"], "kind": "resource", "type": "DocumentReference", "prohibitedElements": []}
+        fields = base.rows(profile)
+        def prove(edited, snapshot=row):
+            return bindings.document_relationship_occurrence(index, snapshot, edited, edited[path])
+        self.assertEqual(prove(fields), ("code", "code", False))
+        for target, edit in (
+            (root, {"max": "0"}), (root, {"contentReference": "#recursive"}),
+            (root, {"slicing": {"rules": "open"}}), (root, {"extension": [{"url": "urn:unknown"}]}),
+            (root, {"type": [{"code": "Reference"}]}), (root, {"isModifier": True}),
+            (path, {"contentReference": "#recursive"}), (path, {"representation": ["xmlAttr"]}),
+            (path, {"min": 0}), (path, {"max": "*"}),
+            (path, {"modifierExtension": [{"url": "urn:unknown"}]}),
+            (path, {"binding": {"strength": "required", "valueSet": VALUE_SET}}),
+            (path, {"base": {"path": path, "min": 0, "max": "*"}}),
+        ):
+            changed = copy.deepcopy(fields)
+            changed[target].update(edit)
+            with self.subTest(target=target, edit=edit), self.assertRaises(bindings.Unproved):
+                prove(changed)
+        for sliced in (root + ":other", path + ":other", path + ".extension"):
+            changed = {**fields, sliced: {"id": sliced}}
+            with self.assertRaises(bindings.Unproved):
+                prove(changed)
+        with self.assertRaises(bindings.Unproved):
+            prove(fields, {**row, "prohibitedElements": [root]})
+        for unrelated in ("Questionnaire.item.item.type", "Task.identifier.use", "PlanDefinition.action.priority"):
+            with self.subTest(path=unrelated), self.assertRaises(bindings.Unproved):
+                bindings.document_relationship_occurrence(index, row, fields, {"id": unrelated, "path": unrelated})
+
     def test_component_data_absent_reason_requires_unsliced_r4_wire_chain(self):
         root = "Observation.component"
         path = root + ".dataAbsentReason"

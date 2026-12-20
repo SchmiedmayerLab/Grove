@@ -84,6 +84,60 @@ extension InheritedInvariantEvaluator {
         }
     }
 
+    /// Scoped to one original root and populated only after a successful member read.
+    /// Different generated root members retain independent discriminator evidence.
+    struct IdentifierDiscriminators {
+        private struct Entry {
+            let index: Int
+            let literal: RequiredBindingEvaluator.LiteralCodingDiscriminator
+        }
+
+        private enum Classification {
+            case known([Entry])
+            case unresolved
+
+            init(_ occurrences: [Occurrence]) {
+                var entries: [Entry] = []
+                for occurrence in occurrences {
+                    guard occurrence.representation == .object,
+                          let literal = RequiredBindingEvaluator.IdentifierSlice.discriminator(occurrence.members) else {
+                        self = .unresolved
+                        return
+                    }
+                    entries.append(.init(index: occurrence.index, literal: literal))
+                }
+                self = .known(entries)
+            }
+        }
+
+        private var byMember: [Int: Classification] = [:]
+
+        mutating func select(
+            _ occurrences: [Occurrence], memberIndex: Int, selector: RequiredBindingEvaluator.IdentifierSlice
+        ) -> ReadResult {
+            let classification: Classification
+            if let cached = byMember[memberIndex] {
+                classification = cached
+            } else {
+                classification = Classification(occurrences)
+                byMember[memberIndex] = classification
+            }
+            guard case .known(let entries) = classification, entries.count == occurrences.count else {
+                return .unresolved
+            }
+            var selected: [Occurrence] = []
+            for (entry, occurrence) in zip(entries, occurrences) {
+                guard entry.index == occurrence.index else {
+                    return .unresolved
+                }
+                if entry.literal.membership(system: selector.system, code: selector.code) == .member {
+                    selected.append(occurrence)
+                }
+            }
+            return .known(selected)
+        }
+    }
+
     static func selectFixedCodingSlice(_ occurrences: [Occurrence], selector: FixedCodingSlice, remaining: inout Int) -> ReadResult {
         var selected: [Occurrence] = []
         for occurrence in occurrences {
@@ -102,7 +156,13 @@ extension InheritedInvariantEvaluator {
         return .known(selected)
     }
 
-    static func selectFirstMember(_ occurrences: [Occurrence], field: Field, remaining: inout Int) -> ReadResult {
+    static func selectFirstMember(
+        _ occurrences: [Occurrence],
+        field: Field,
+        memberIndex: Int,
+        identifierDiscriminators: inout IdentifierDiscriminators,
+        remaining: inout Int
+    ) -> ReadResult {
         if let bindingIndex = field.identifierSliceBindingField {
             guard let selector = GeneratedProfileValidation.requiredBindingFields[bindingIndex].identifierSlice else {
                 return .unresolved
@@ -115,7 +175,7 @@ extension InheritedInvariantEvaluator {
                     remaining: &remaining
                 )
             }
-            return selectIdentifierSlice(occurrences, selector: selector)
+            return identifierDiscriminators.select(occurrences, memberIndex: memberIndex, selector: selector)
         }
         if let pattern = field.componentPattern {
             return selectComponentSlice(occurrences, pattern: pattern)
@@ -139,26 +199,6 @@ extension InheritedInvariantEvaluator {
                 return .unresolved
             }
             switch pattern.selection(members) {
-            case .member:
-                selected.append(occurrence)
-            case .nonmember:
-                continue
-            case .unresolved:
-                return .unresolved
-            }
-        }
-        return .known(selected)
-    }
-
-    static func selectIdentifierSlice(
-        _ occurrences: [Occurrence], selector: RequiredBindingEvaluator.IdentifierSlice
-    ) -> ReadResult {
-        var selected: [Occurrence] = []
-        for occurrence in occurrences {
-            guard occurrence.representation == .object else {
-                return .unresolved
-            }
-            switch selector.selection(occurrence.members) {
             case .member:
                 selected.append(occurrence)
             case .nonmember:

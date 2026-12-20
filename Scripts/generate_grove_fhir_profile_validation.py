@@ -523,12 +523,12 @@ STRUCTURAL_WIRE_KINDS = {
 }
 
 
-def structural_wire_shape(element, original, field):
+def structural_wire_shape(element, original, field, *, additional_object_types=()):
     types = element.get("type", [])
     if len(types) != 1:
         return None
     code = types[0]["code"]
-    kinds = [kind for kind, codes in STRUCTURAL_WIRE_KINDS.items() if code in codes]
+    kinds = [kind for kind, codes in STRUCTURAL_WIRE_KINDS.items() if code in codes or (kind == "object" and code in additional_object_types)]
     base = element.get("base", {})
     if (len(kinds) != 1 or base.get("path", "").rsplit(".", 1)[-1] != field
             or base.get("max") not in {"1", "*"} or original.get("max") != base["max"]
@@ -688,7 +688,7 @@ def required_imposed_profiles(root, snapshots, references):
     return [list(identity) for identity in sorted(imposed_profiles - {tuple(root)})], sorted(unresolved)
 
 
-def nested_structural_rule_coverage(index, report, direct):
+def nested_structural_rule_coverage(index, report, direct, *, terminal_object_types=None):
     """Project cardinality at each reached parent occurrence; never enter a sliced/choice path."""
     rules = report["rules"]
     snapshots = {tuple(row["identity"]): row for row in report["snapshots"]}
@@ -709,6 +709,11 @@ def nested_structural_rule_coverage(index, report, direct):
             if element_id != element["path"] or len(parts) > 9 or parts[0] != row["type"]:
                 reasons["sliceOrUnsupportedDepth"] += 1
                 continue
+            if terminal_object_types is not None:
+                types = element.get("type", [])
+                if (len(parts) > 5 or len(types) != 1 or set(types[0]) != {"code"}
+                        or types[0]["code"] not in terminal_object_types):
+                    continue
             prefix_ids = [".".join(parts[:i]) for i in range(2, len(parts) + 1)]
             members = [elements.get(prefix) for prefix in prefix_ids]
             if (any(member is None or member["id"] != member["path"] or
@@ -724,7 +729,19 @@ def nested_structural_rule_coverage(index, report, direct):
             if originals is None:
                 reasons["unresolvedCorePath"] += 1
                 continue
-            shapes = [structural_wire_shape(member, original, field)
+            if terminal_object_types is not None:
+                from generate_grove_fhir_inherited_invariants import core_definition
+                code = types[0]["code"]
+                authority = core_definition(index, identity[0], code)
+                if authority is None or originals[-1].get("type") != types:
+                    continue
+                definition = index.resources[authority[0]]
+                if (definition.get("kind") != "complex-type" or definition.get("type") != code
+                        or definition.get("abstract") is not False or definition.get("derivation") != "specialization"
+                        or definition.get("baseDefinition") != FHIR + terminal_object_types[code]):
+                    continue
+            shapes = [structural_wire_shape(member, original, field,
+                                            additional_object_types=(terminal_object_types or ()) if member is element else ())
                       for member, original, field in zip(members, originals, parts[1:])]
             if any(shape is None for shape in shapes) or any(shape["wireKind"] != "object" for shape in shapes[:-1]):
                 reasons["unprovedWirePath"] += 1
@@ -884,16 +901,26 @@ def producer_catalogs(evidence, provenance):
     archive = evidence / machine["archive"]
     archive_bytes = verified(archive, machine["archiveSha256"])
     with tarfile.open(fileobj=io.BytesIO(archive_bytes)) as tar:
-        files = {name: tar.extractfile(name).read() for name in (
+        names = (
             "catalog/measurement-catalog.json", "catalog/profile-claims.json",
-            "catalog/healthkit-adapter.json", "catalog/providers-adapter.json", MDC_CATALOG,
-        )}
-    return catalogs_from_files(files), device_version_catalog(files[MDC_CATALOG])
+            "catalog/healthkit-adapter.json", "catalog/providers-adapter.json",
+            "catalog/exchange-protocol.json", MDC_CATALOG,
+        )
+        members = tar.getmembers()
+        files = {}
+        for name in names:
+            matches = [member for member in members if member.name == name and member.isfile()]
+            if len(matches) != 1 or sum(member.name == name for member in members) != 1:
+                raise ValueError(f"missing or ambiguous verified catalog: {name}")
+            files[name] = tar.extractfile(matches[0]).read()
+    return files
 
 
-def catalogs_from_files(files):
+def catalogs_from_files(files, profile_claims=None):
+    if profile_claims is None:
+        profile_claims = json.loads(files["catalog/profile-claims.json"])
     return (json.loads(files["catalog/measurement-catalog.json"]),
-            json.loads(files["catalog/profile-claims.json"])["observationAdapterClaim"],
+            profile_claims["observationAdapterClaim"],
             json.loads(files["catalog/healthkit-adapter.json"]),
             json.loads(files["catalog/providers-adapter.json"]))
 
@@ -1715,12 +1742,19 @@ def swift(facts, coverage_sha256, scalars, displays, panel, devices, rule_covera
     return "\n".join(lines)
 
 
-def generate_from_packages(packages, archives, roots, closure, assets, catalogs, device_versions, source_sha=None):
-    index = load_resources(packages, archives, closure, assets)
+def generate_from_index(index, archives, roots, closure, assets, catalog_files, source_sha=None):
+    packages = index.packages
+    profile_claims = json.loads(catalog_files["catalog/profile-claims.json"])
+    catalogs = catalogs_from_files(catalog_files, profile_claims)
+    device_versions = device_version_catalog(catalog_files[MDC_CATALOG])
+    exchange_protocol = json.loads(catalog_files["catalog/exchange-protocol.json"])
     facts = heart_rate_facts(index, roots, catalogs)
     scalars = scalar_profiles(index, roots, catalogs, facts)
     panel = blood_pressure_facts(index, roots, catalogs, facts)
     coverage = inventory(index, roots, packages, closure, facts, source_sha)
+    from generate_grove_fhir_snapshot_disposition import dispositions, require_authority
+    require_authority(index)
+    coverage["snapshotRuleDispositions"] = dispositions(coverage)
     rule_coverage = heart_rate_rule_coverage(index, coverage, facts)
     coverage["heartRateRuleCoverage"] = rule_coverage
     structural_coverage = structural_rule_coverage(index, coverage)
@@ -1735,23 +1769,28 @@ def generate_from_packages(packages, archives, roots, closure, assets, catalogs,
     from generate_grove_fhir_inherited_invariants import generated_inherited_invariants
     inherited_coverage = generated_inherited_invariants(index, coverage, structural_coverage, nested_coverage)
     coverage["inheritedInvariantCoverage"] = inherited_coverage
+    from generate_grove_fhir_nested_primitive_structural import append_nested_primitive_types
+    append_nested_primitive_types(index, coverage)
+    from generate_grove_fhir_nested_complex_cardinality import append_complex_cardinalities
+    append_complex_cardinalities(index, coverage)
     coverage_json = canonical_json(coverage) + "\n"
     displays = recording_method_displays(index, roots)
     devices = device_facts(index, roots, device_versions)
     generated = swift(facts, digest(coverage_json.encode()), scalars, displays, panel, devices, rule_coverage,
                  structural_coverage, coverage["rules"], nested_coverage, inherited_coverage, source_sha)
-    from generate_grove_fhir_heart_rate_admission import admission_swift, projections
-    opaque_projection, presence_projection = projections(
-        coverage, archives["hl7.fhir.r4.core#4.0.1"], archives["org.grovealliance.fhir.mobile#" + VERSION]
-    )
-    admission = admission_swift(coverage, digest(coverage_json.encode()), opaque_projection, presence_projection)
+    from generate_grove_fhir_full_guide import admission_tables
+    admission = admission_tables(index, roots, coverage, coverage_json.encode(), archives, profile_claims, exchange_protocol)
     return generated + binding_swift(required_bindings, coverage["rules"]) + admission, coverage_json
+
+
+def generate_from_packages(packages, archives, roots, closure, assets, catalog_files, source_sha=None):
+    index = load_resources(packages, archives, closure, assets)
+    return generate_from_index(index, archives, roots, closure, assets, catalog_files, source_sha)
 
 
 def generate(evidence, assets):
     packages, archives, roots, closure, provenance = load_packages(evidence, assets)
-    catalogs, device_versions = producer_catalogs(evidence, provenance)
-    return generate_from_packages(packages, archives, roots, closure, assets, catalogs, device_versions)
+    return generate_from_packages(packages, archives, roots, closure, assets, producer_catalogs(evidence, provenance))
 
 
 def verify_public_source(evidence, assets):
@@ -1768,9 +1807,9 @@ def generate_source(evidence, assets):
     import generate_grove_fhir_provenance_validation as provenance
 
     source, packages, archives, roots, closure, timezone_swift = verify_public_source(evidence, assets)
-    profile_swift, coverage = generate_from_packages(
-        packages, archives, roots, closure, assets, catalogs_from_files(source.machine),
-        device_version_catalog(source.machine[MDC_CATALOG]), SOURCE_EVIDENCE_SHA
+    index = load_resources(packages, archives, closure, assets, additional_terminology=provenance.TERMINOLOGY)
+    profile_swift, coverage = generate_from_index(
+        index, archives, roots, closure, assets, source.machine, SOURCE_EVIDENCE_SHA
     )
-    provenance_swift = provenance.generate_from_packages(packages, archives, roots, closure, assets)
+    provenance_swift = provenance.swift(*provenance.facts(index, roots))
     return profile_swift, coverage, timezone_swift, provenance_swift
