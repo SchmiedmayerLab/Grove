@@ -156,6 +156,7 @@ public enum Profile {
     public static let healthkitAudiogramPanel: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-panel"
     public static let healthkitBiologicalSex: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-biological-sex"
     public static let healthkitBladderIncontinence: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bladder-incontinence"
+    public static let healthkitBleedingAfterMenopause: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bleeding-after-menopause"
     public static let healthkitBleedingAfterPregnancy: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bleeding-after-pregnancy"
     public static let healthkitBleedingDuringPregnancy: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bleeding-during-pregnancy"
     public static let healthkitBloodAlcoholContent: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-blood-alcohol-content"
@@ -192,6 +193,7 @@ public enum Profile {
     public static let healthkitLowCardioFitnessNotification: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-low-cardio-fitness-notification"
     public static let healthkitLowHeartRateNotification: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-low-heart-rate-notification"
     public static let healthkitMedicationDoseEvent: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-medication-dose-event"
+    public static let healthkitMenopausalState: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-menopausal-state"
     public static let healthkitNumberOfAlcoholicBeverages: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-number-of-alcoholic-beverages"
     public static let healthkitNumberOfTimesFallen: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-number-of-times-fallen"
     public static let healthkitObservation: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-observation"
@@ -319,6 +321,13 @@ public enum Profile {
     // MARK: google-health
     public static let googleHealthDailyRestingHeartRate: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-daily-resting-heart-rate"
     public static let googleHealthObservation: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-observation"
+
+    // MARK: study
+    public static let groveStudyComponent: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-component"
+    public static let groveStudyProtocol: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-protocol"
+    public static let groveStudyQuestionnaireComponent: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-questionnaire-component"
+    public static let groveStudyQuestionnaireTask: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-questionnaire-task"
+    public static let groveStudyTask: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-task"
 }
 
 
@@ -416,6 +425,53 @@ package struct ComponentContract: Hashable, Sendable {
     package let quantity: QuantityContract?
     package let resultCodeSystem: String?
     package let resultCodes: [ResultCodeContract]
+    /// The members of the measurement's component extension that the component fixes.
+    package let extensionValues: [ExtensionValueContract]
+}
+
+
+/// The extension every component of a measurement carries.
+package struct ComponentExtensionContract: Hashable, Sendable {
+    package let url: String
+
+    package init(url: String) {
+        self.url = url
+    }
+}
+
+
+/// One member of a component extension that the catalog fixes for one component.
+package struct ExtensionValueContract: Hashable, Sendable {
+    /// A fixed member value.
+    package enum Value: Hashable, Sendable {
+        case code(String)
+        case boolean(Bool)
+        case quantity(value: Decimal, system: String, code: String)
+    }
+
+    package let member: String
+    package let value: Value
+
+    package init(member: String, valueCode: String) {
+        self.member = member
+        value = .code(valueCode)
+    }
+
+    package init(member: String, valueBoolean: Bool) {
+        self.member = member
+        value = .boolean(valueBoolean)
+    }
+
+    package init(member: String, valueQuantity lexical: String, system: String, code: String) {
+        guard let decimal = Decimal(
+            string: lexical,
+            locale: .posix
+        ) else {
+            preconditionFailure("Generated extension quantity is not a decimal: \(lexical)")
+        }
+        self.member = member
+        value = .quantity(value: decimal, system: system, code: code)
+    }
 }
 
 
@@ -448,6 +504,8 @@ package struct MeasurementContract: Sendable {
     package let requiredCodings: [CodingContract]
     package let quantity: QuantityContract?
     package let components: [ComponentContract]
+    /// The extension every component carries, if the catalog names one.
+    package let componentExtension: ComponentExtensionContract?
     package let resultCodeSystem: String?
     package let allowedValues: [String]
     package let resultCodes: [ResultCodeContract]
@@ -480,6 +538,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "kcal", unit: "kcal", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -497,6 +556,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "Cel", unit: "Cel", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -514,6 +574,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "kcal", unit: "kcal", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -531,6 +592,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mg/dL", unit: "mg/dL", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -548,9 +610,10 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [
-            ComponentContract(id: "systolic", system: "http://loinc.org", code: "8480-6", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mm[Hg]", unit: "mmHg", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "diastolic", system: "http://loinc.org", code: "8462-4", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mm[Hg]", unit: "mmHg", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
+            ComponentContract(id: "systolic", system: "http://loinc.org", code: "8480-6", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mm[Hg]", unit: "mmHg", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: []),
+            ComponentContract(id: "diastolic", system: "http://loinc.org", code: "8462-4", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mm[Hg]", unit: "mmHg", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: []),
         ],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -568,6 +631,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "%", unit: "%", valueDomain: QuantityValueDomain(minimum: QuantityBoundary(value: "0", inclusive: true), maximum: QuantityBoundary(value: "100", inclusive: true), integerOnly: false)),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -585,6 +649,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "cm", unit: "cm", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -602,6 +667,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "Cel", unit: "Cel", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -619,6 +685,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "kg", unit: "kg", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -636,6 +703,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "kg", unit: "kg", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -653,6 +721,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "kg", unit: "kg", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -670,8 +739,9 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [
-            ComponentContract(id: "sensation", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-mobile-measurement", code: "cervical-mucus-sensation", quantity: nil, resultCodeSystem: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-cervical-mucus-sensation", resultCodes: [ResultCodeContract(code: "light", display: "Light"), ResultCodeContract(code: "medium", display: "Medium"), ResultCodeContract(code: "heavy", display: "Heavy")]),
+            ComponentContract(id: "sensation", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-mobile-measurement", code: "cervical-mucus-sensation", quantity: nil, resultCodeSystem: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-cervical-mucus-sensation", resultCodes: [ResultCodeContract(code: "light", display: "Light"), ResultCodeContract(code: "medium", display: "Medium"), ResultCodeContract(code: "heavy", display: "Heavy")], extensionValues: []),
         ],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-cervical-mucus-quality",
         allowedValues: ["dry", "sticky", "creamy", "watery", "egg-white", "unusual", "unknown"],
         resultCodes: [
@@ -697,6 +767,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "/min", unit: "revolutions/minute", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -714,6 +785,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "min", unit: "min", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -731,6 +803,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "ug", unit: "ug", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -748,6 +821,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mg", unit: "mg", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -765,6 +839,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mg", unit: "mg", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -782,6 +857,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "g", unit: "g", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -799,6 +875,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mg", unit: "mg", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -816,6 +893,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mg", unit: "mg", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -833,6 +911,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "ug", unit: "ug", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -850,6 +929,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "ug", unit: "ug", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -867,6 +947,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "kcal", unit: "kcal", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -884,6 +965,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "g", unit: "g", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -901,6 +983,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "g", unit: "g", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -918,6 +1001,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "g", unit: "g", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -935,6 +1019,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "g", unit: "g", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -952,6 +1037,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "g", unit: "g", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -969,6 +1055,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "ug", unit: "ug", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -986,6 +1073,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "ug", unit: "ug", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1003,6 +1091,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mg", unit: "mg", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1020,6 +1109,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mg", unit: "mg", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1037,6 +1127,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mg", unit: "mg", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1054,6 +1145,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "ug", unit: "ug", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1071,6 +1163,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mg", unit: "mg", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1088,6 +1181,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mg", unit: "mg", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1105,6 +1199,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mg", unit: "mg", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1122,6 +1217,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mg", unit: "mg", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1139,6 +1235,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "g", unit: "g", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1156,6 +1253,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mg", unit: "mg", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1173,6 +1271,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "ug", unit: "ug", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1190,6 +1289,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mg", unit: "mg", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1207,6 +1307,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "g", unit: "g", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1224,6 +1325,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mg", unit: "mg", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1241,6 +1343,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "ug", unit: "ug", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1258,6 +1361,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "ug", unit: "ug", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1275,6 +1379,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mg", unit: "mg", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1292,6 +1397,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mg", unit: "mg", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1309,6 +1415,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "ug", unit: "ug", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1326,6 +1433,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mg", unit: "mg", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1343,6 +1451,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "ug", unit: "ug", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1360,6 +1469,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mg", unit: "mg", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1377,6 +1487,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "m", unit: "m", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1394,6 +1505,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "uS", unit: "uS", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1411,6 +1523,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{flights}", unit: "flights", valueDomain: QuantityValueDomain(minimum: QuantityBoundary(value: "0", inclusive: true), maximum: nil, integerOnly: true)),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1428,6 +1541,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mL", unit: "mL", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1445,6 +1559,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "/min", unit: "beats/minute", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1462,13 +1577,14 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "ms", unit: "ms", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
         additionalResultBindings: [],
         method: nil,
         methodChoice: [],
-        effective: .dateTime,
+        effective: .dateTimeOrPeriod,
         category: nil
     )
 
@@ -1479,6 +1595,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "ms", unit: "ms", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1496,6 +1613,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-intermenstrual-bleeding",
         allowedValues: ["present"],
         resultCodes: [
@@ -1515,6 +1633,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "kg", unit: "kg", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1532,6 +1651,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "min", unit: "min", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1549,8 +1669,9 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [
-            ComponentContract(id: "cycleStart", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-mobile-measurement", code: "menstrual-cycle-start", quantity: nil, resultCodeSystem: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-menstrual-cycle-start", resultCodes: [ResultCodeContract(code: "cycle-start", display: "Cycle start"), ResultCodeContract(code: "not-cycle-start", display: "Not cycle start")]),
+            ComponentContract(id: "cycleStart", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-mobile-measurement", code: "menstrual-cycle-start", quantity: nil, resultCodeSystem: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-menstrual-cycle-start", resultCodes: [ResultCodeContract(code: "cycle-start", display: "Cycle start"), ResultCodeContract(code: "not-cycle-start", display: "Not cycle start")], extensionValues: []),
         ],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-menstruation-flow",
         allowedValues: ["unspecified", "light", "medium", "heavy", "none"],
         resultCodes: [
@@ -1574,6 +1695,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "min", unit: "min", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1591,6 +1713,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-ovulation-test-result",
         allowedValues: ["negative", "high-fertility", "luteinizing-hormone-surge", "indeterminate"],
         resultCodes: [
@@ -1613,6 +1736,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "%", unit: "%", valueDomain: QuantityValueDomain(minimum: QuantityBoundary(value: "0", inclusive: true), maximum: QuantityBoundary(value: "100", inclusive: true), integerOnly: false)),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1630,6 +1754,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "%", unit: "%", valueDomain: QuantityValueDomain(minimum: QuantityBoundary(value: "0", inclusive: true), maximum: QuantityBoundary(value: "100", inclusive: true), integerOnly: false)),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1647,6 +1772,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "W", unit: "W", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1664,6 +1790,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "min", unit: "min", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1681,6 +1808,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "/min", unit: "breaths/minute", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1698,6 +1826,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "/min", unit: "breaths/minute", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1717,6 +1846,7 @@ package enum MeasurementCatalog {
         ],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "/min", unit: "beats/minute", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1734,6 +1864,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-sexual-activity",
         allowedValues: ["protected", "unprotected", "unknown"],
         resultCodes: [
@@ -1755,6 +1886,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "Cel", unit: "Cel", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1772,6 +1904,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "min", unit: "min", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1789,6 +1922,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "h", unit: "h", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1806,6 +1940,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "/min", unit: "beats/minute", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1823,6 +1958,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-sleep-stage",
         allowedValues: ["awake", "in-bed", "out-of-bed", "asleep-unspecified", "light", "deep", "rem", "unknown"],
         resultCodes: [],
@@ -1840,6 +1976,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "m/s", unit: "m/s", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1857,6 +1994,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{steps}", unit: "steps", valueDomain: QuantityValueDomain(minimum: QuantityBoundary(value: "0", inclusive: true), maximum: nil, integerOnly: true)),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1874,6 +2012,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mL/kg/min", unit: "mL/kg/min", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1891,6 +2030,7 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{pushes}", unit: "pushes", valueDomain: QuantityValueDomain(minimum: QuantityBoundary(value: "0", inclusive: true), maximum: nil, integerOnly: true)),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -1908,19 +2048,20 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [
-            ComponentContract(id: "active-duration", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "active-duration", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "s", unit: "s", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "distance-sum", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "distance-sum", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "m", unit: "m", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "active-energy-sum", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "active-energy-sum", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "kcal", unit: "kcal", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "heart-rate-avg", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "heart-rate-avg", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "/min", unit: "/min", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "heart-rate-max", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "heart-rate-max", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "/min", unit: "/min", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "heart-rate-min", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "heart-rate-min", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "/min", unit: "/min", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "step-count-sum", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "step-count-sum", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{steps}", unit: "{steps}", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "elevation-gain", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "elevation-gain", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "m", unit: "m", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "flights-climbed-sum", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "flights-climbed-sum", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{flights}", unit: "{flights}", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "speed-avg", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "speed-avg", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "m/s", unit: "m/s", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "swimming-stroke-count-sum", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "swimming-stroke-count-sum", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{strokes}", unit: "{strokes}", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "pool-lap-count", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "pool-lap-count", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{laps}", unit: "{laps}", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
+            ComponentContract(id: "active-duration", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "active-duration", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "s", unit: "s", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: []),
+            ComponentContract(id: "distance-sum", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "distance-sum", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "m", unit: "m", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: []),
+            ComponentContract(id: "active-energy-sum", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "active-energy-sum", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "kcal", unit: "kcal", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: []),
+            ComponentContract(id: "heart-rate-avg", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "heart-rate-avg", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "/min", unit: "/min", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: []),
+            ComponentContract(id: "heart-rate-max", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "heart-rate-max", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "/min", unit: "/min", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: []),
+            ComponentContract(id: "heart-rate-min", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "heart-rate-min", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "/min", unit: "/min", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: []),
+            ComponentContract(id: "step-count-sum", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "step-count-sum", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{steps}", unit: "{steps}", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: []),
+            ComponentContract(id: "elevation-gain", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "elevation-gain", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "m", unit: "m", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: []),
+            ComponentContract(id: "flights-climbed-sum", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "flights-climbed-sum", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{flights}", unit: "{flights}", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: []),
+            ComponentContract(id: "speed-avg", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "speed-avg", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "m/s", unit: "m/s", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: []),
+            ComponentContract(id: "swimming-stroke-count-sum", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "swimming-stroke-count-sum", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{strokes}", unit: "{strokes}", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: []),
+            ComponentContract(id: "pool-lap-count", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "pool-lap-count", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{laps}", unit: "{laps}", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: []),
         ],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-activity",
         allowedValues: ["running", "walking", "cycling", "hiking", "swimming", "strength-training", "high-intensity-interval-training", "yoga", "pilates", "rowing", "elliptical", "stair-climbing", "dancing", "tennis", "table-tennis", "badminton", "squash", "basketball", "soccer", "american-football", "baseball", "volleyball", "golf", "boxing", "martial-arts", "skiing", "snowboarding", "other"],
         resultCodes: [],
@@ -1938,12 +2079,13 @@ package enum MeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [
-            ComponentContract(id: "repetitions", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "repetitions", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{count}", unit: "repetitions", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "set-weight", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "set-weight", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "kg", unit: "kg", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "set-index", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "set-index", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{count}", unit: "set index", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "rating-of-perceived-exertion", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "rating-of-perceived-exertion", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{score}", unit: "RPE 0-10", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "lap-length", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "lap-length", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "m", unit: "m", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
+            ComponentContract(id: "repetitions", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "repetitions", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{count}", unit: "repetitions", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: []),
+            ComponentContract(id: "set-weight", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "set-weight", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "kg", unit: "kg", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: []),
+            ComponentContract(id: "set-index", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "set-index", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{count}", unit: "set index", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: []),
+            ComponentContract(id: "rating-of-perceived-exertion", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "rating-of-perceived-exertion", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{score}", unit: "RPE 0-10", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: []),
+            ComponentContract(id: "lap-length", system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-statistic", code: "lap-length", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "m", unit: "m", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: []),
         ],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-workout-segment-type",
         allowedValues: ["lap", "pause", "resume", "motion-paused", "motion-resumed", "pause-or-resume-request", "marker", "segment-generic", "rest", "other-workout", "unknown"],
         resultCodes: [],
@@ -2054,6 +2196,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "min", unit: "min", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2071,6 +2214,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "min", unit: "min", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2088,6 +2232,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-apple-stand-hour",
         allowedValues: ["stood", "idle"],
         resultCodes: [
@@ -2108,6 +2253,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "min", unit: "min", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2125,6 +2271,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "%", unit: "%", valueDomain: QuantityValueDomain(minimum: QuantityBoundary(value: "0", inclusive: true), maximum: QuantityBoundary(value: "100", inclusive: true), integerOnly: false)),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2142,36 +2289,37 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [
-            ComponentContract(id: "left-250", system: "http://loinc.org", code: "91375-6", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "right-250", system: "http://loinc.org", code: "91374-9", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "left-500", system: "http://loinc.org", code: "89024-4", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "right-500", system: "http://loinc.org", code: "89025-1", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "left-750", system: "http://loinc.org", code: "91379-8", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "right-750", system: "http://loinc.org", code: "91378-0", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "left-1000", system: "http://loinc.org", code: "89016-0", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "right-1000", system: "http://loinc.org", code: "89017-8", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "left-1500", system: "http://loinc.org", code: "91373-1", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "right-1500", system: "http://loinc.org", code: "91372-3", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "left-2000", system: "http://loinc.org", code: "89018-6", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "right-2000", system: "http://loinc.org", code: "89019-4", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "left-3000", system: "http://loinc.org", code: "89020-2", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "right-3000", system: "http://loinc.org", code: "89021-0", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "left-4000", system: "http://loinc.org", code: "89022-8", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "right-4000", system: "http://loinc.org", code: "89023-6", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "left-5000", system: "http://loinc.org", code: "91377-2", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "right-5000", system: "http://loinc.org", code: "91376-4", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "left-6000", system: "http://loinc.org", code: "89026-9", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "right-6000", system: "http://loinc.org", code: "89027-7", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "left-8000", system: "http://loinc.org", code: "89028-5", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
-            ComponentContract(id: "right-8000", system: "http://loinc.org", code: "89029-3", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
+            ComponentContract(id: "left-250", system: "http://loinc.org", code: "91375-6", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: [ExtensionValueContract(member: "frequency", valueQuantity: "250", system: "http://unitsofmeasure.org", code: "Hz"), ExtensionValueContract(member: "ear", valueCode: "left")]),
+            ComponentContract(id: "right-250", system: "http://loinc.org", code: "91374-9", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: [ExtensionValueContract(member: "frequency", valueQuantity: "250", system: "http://unitsofmeasure.org", code: "Hz"), ExtensionValueContract(member: "ear", valueCode: "right")]),
+            ComponentContract(id: "left-500", system: "http://loinc.org", code: "89024-4", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: [ExtensionValueContract(member: "frequency", valueQuantity: "500", system: "http://unitsofmeasure.org", code: "Hz"), ExtensionValueContract(member: "ear", valueCode: "left")]),
+            ComponentContract(id: "right-500", system: "http://loinc.org", code: "89025-1", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: [ExtensionValueContract(member: "frequency", valueQuantity: "500", system: "http://unitsofmeasure.org", code: "Hz"), ExtensionValueContract(member: "ear", valueCode: "right")]),
+            ComponentContract(id: "left-750", system: "http://loinc.org", code: "91379-8", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: [ExtensionValueContract(member: "frequency", valueQuantity: "750", system: "http://unitsofmeasure.org", code: "Hz"), ExtensionValueContract(member: "ear", valueCode: "left")]),
+            ComponentContract(id: "right-750", system: "http://loinc.org", code: "91378-0", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: [ExtensionValueContract(member: "frequency", valueQuantity: "750", system: "http://unitsofmeasure.org", code: "Hz"), ExtensionValueContract(member: "ear", valueCode: "right")]),
+            ComponentContract(id: "left-1000", system: "http://loinc.org", code: "89016-0", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: [ExtensionValueContract(member: "frequency", valueQuantity: "1000", system: "http://unitsofmeasure.org", code: "Hz"), ExtensionValueContract(member: "ear", valueCode: "left")]),
+            ComponentContract(id: "right-1000", system: "http://loinc.org", code: "89017-8", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: [ExtensionValueContract(member: "frequency", valueQuantity: "1000", system: "http://unitsofmeasure.org", code: "Hz"), ExtensionValueContract(member: "ear", valueCode: "right")]),
+            ComponentContract(id: "left-1500", system: "http://loinc.org", code: "91373-1", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: [ExtensionValueContract(member: "frequency", valueQuantity: "1500", system: "http://unitsofmeasure.org", code: "Hz"), ExtensionValueContract(member: "ear", valueCode: "left")]),
+            ComponentContract(id: "right-1500", system: "http://loinc.org", code: "91372-3", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: [ExtensionValueContract(member: "frequency", valueQuantity: "1500", system: "http://unitsofmeasure.org", code: "Hz"), ExtensionValueContract(member: "ear", valueCode: "right")]),
+            ComponentContract(id: "left-2000", system: "http://loinc.org", code: "89018-6", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: [ExtensionValueContract(member: "frequency", valueQuantity: "2000", system: "http://unitsofmeasure.org", code: "Hz"), ExtensionValueContract(member: "ear", valueCode: "left")]),
+            ComponentContract(id: "right-2000", system: "http://loinc.org", code: "89019-4", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: [ExtensionValueContract(member: "frequency", valueQuantity: "2000", system: "http://unitsofmeasure.org", code: "Hz"), ExtensionValueContract(member: "ear", valueCode: "right")]),
+            ComponentContract(id: "left-3000", system: "http://loinc.org", code: "89020-2", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: [ExtensionValueContract(member: "frequency", valueQuantity: "3000", system: "http://unitsofmeasure.org", code: "Hz"), ExtensionValueContract(member: "ear", valueCode: "left")]),
+            ComponentContract(id: "right-3000", system: "http://loinc.org", code: "89021-0", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: [ExtensionValueContract(member: "frequency", valueQuantity: "3000", system: "http://unitsofmeasure.org", code: "Hz"), ExtensionValueContract(member: "ear", valueCode: "right")]),
+            ComponentContract(id: "left-4000", system: "http://loinc.org", code: "89022-8", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: [ExtensionValueContract(member: "frequency", valueQuantity: "4000", system: "http://unitsofmeasure.org", code: "Hz"), ExtensionValueContract(member: "ear", valueCode: "left")]),
+            ComponentContract(id: "right-4000", system: "http://loinc.org", code: "89023-6", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: [ExtensionValueContract(member: "frequency", valueQuantity: "4000", system: "http://unitsofmeasure.org", code: "Hz"), ExtensionValueContract(member: "ear", valueCode: "right")]),
+            ComponentContract(id: "left-5000", system: "http://loinc.org", code: "91377-2", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: [ExtensionValueContract(member: "frequency", valueQuantity: "5000", system: "http://unitsofmeasure.org", code: "Hz"), ExtensionValueContract(member: "ear", valueCode: "left")]),
+            ComponentContract(id: "right-5000", system: "http://loinc.org", code: "91376-4", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: [ExtensionValueContract(member: "frequency", valueQuantity: "5000", system: "http://unitsofmeasure.org", code: "Hz"), ExtensionValueContract(member: "ear", valueCode: "right")]),
+            ComponentContract(id: "left-6000", system: "http://loinc.org", code: "89026-9", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: [ExtensionValueContract(member: "frequency", valueQuantity: "6000", system: "http://unitsofmeasure.org", code: "Hz"), ExtensionValueContract(member: "ear", valueCode: "left")]),
+            ComponentContract(id: "right-6000", system: "http://loinc.org", code: "89027-7", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: [ExtensionValueContract(member: "frequency", valueQuantity: "6000", system: "http://unitsofmeasure.org", code: "Hz"), ExtensionValueContract(member: "ear", valueCode: "right")]),
+            ComponentContract(id: "left-8000", system: "http://loinc.org", code: "89028-5", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: [ExtensionValueContract(member: "frequency", valueQuantity: "8000", system: "http://unitsofmeasure.org", code: "Hz"), ExtensionValueContract(member: "ear", valueCode: "left")]),
+            ComponentContract(id: "right-8000", system: "http://loinc.org", code: "89029-3", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB", unit: "dB", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: [ExtensionValueContract(member: "frequency", valueQuantity: "8000", system: "http://unitsofmeasure.org", code: "Hz"), ExtensionValueContract(member: "ear", valueCode: "right")]),
         ],
+        componentExtension: ComponentExtensionContract(url: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-sensitivity-test"),
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
         additionalResultBindings: [],
         method: nil,
         methodChoice: [],
-        effective: .dateTime,
+        effective: .dateTimeOrPeriod,
         category: nil
     )
 
@@ -2182,6 +2330,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-biological-sex",
         allowedValues: ["female", "male", "other"],
         resultCodes: [
@@ -2203,9 +2352,34 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
+        additionalResultBindings: [],
+        method: nil,
+        methodChoice: [],
+        effective: .dateTime,
+        category: nil
+    )
+
+    package static let bleedingAfterMenopause = MeasurementContract(
+        id: "bleeding-after-menopause",
+        profile: Profile.healthkitBleedingAfterMenopause,
+        code: CodingContract(system: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-measurement", code: "bleeding-after-menopause", display: "Bleeding after menopause"),
+        requiredCodings: [],
+        quantity: nil,
+        components: [],
+        componentExtension: nil,
+        resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-bleeding-after-menopause",
+        allowedValues: ["unspecified", "light", "medium", "heavy", "none"],
+        resultCodes: [
+            ResultCodeContract(code: "unspecified", display: "Unspecified"),
+            ResultCodeContract(code: "light", display: "Light"),
+            ResultCodeContract(code: "medium", display: "Medium"),
+            ResultCodeContract(code: "heavy", display: "Heavy"),
+            ResultCodeContract(code: "none", display: "None"),
+        ],
         additionalResultBindings: [],
         method: nil,
         methodChoice: [],
@@ -2220,6 +2394,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-bleeding-after-pregnancy",
         allowedValues: ["unspecified", "light", "medium", "heavy", "none"],
         resultCodes: [
@@ -2243,6 +2418,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-bleeding-during-pregnancy",
         allowedValues: ["unspecified", "light", "medium", "heavy", "none"],
         resultCodes: [
@@ -2266,6 +2442,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "%", unit: "%", valueDomain: QuantityValueDomain(minimum: QuantityBoundary(value: "0", inclusive: true), maximum: QuantityBoundary(value: "100", inclusive: true), integerOnly: false)),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2283,6 +2460,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-blood-type",
         allowedValues: ["a-positive", "a-negative", "b-positive", "b-negative", "ab-positive", "ab-negative", "o-positive", "o-negative"],
         resultCodes: [
@@ -2309,6 +2487,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-contraceptive-use",
         allowedValues: ["unspecified", "implant", "injection", "intrauterine-device", "intravaginal-ring", "oral", "patch"],
         resultCodes: [
@@ -2334,6 +2513,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "W", unit: "W", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2351,6 +2531,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2368,6 +2549,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB[SPL]", unit: "dB(SPL)", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2385,6 +2567,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-environmental-audio-exposure-notification",
         allowedValues: ["momentary-limit"],
         resultCodes: [
@@ -2404,6 +2587,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB[SPL]", unit: "dB(SPL)", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2421,6 +2605,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-fitzpatrick-skin-type",
         allowedValues: ["type-i", "type-ii", "type-iii", "type-iv", "type-v", "type-vi"],
         resultCodes: [
@@ -2445,6 +2630,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2462,6 +2648,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "L", unit: "L", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2479,6 +2666,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "L", unit: "L", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2496,6 +2684,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{score}", unit: "score", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2513,6 +2702,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "s", unit: "s", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2530,6 +2720,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "dB[SPL]", unit: "dB(SPL)", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2547,6 +2738,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-headphone-audio-exposure-notification",
         allowedValues: ["seven-day-limit"],
         resultCodes: [
@@ -2566,6 +2758,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "/min", unit: "beats/minute", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2583,8 +2776,9 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [
-            ComponentContract(id: "threshold", system: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-measurement", code: "high-heart-rate-threshold", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "/min", unit: "beats/minute", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
+            ComponentContract(id: "threshold", system: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-measurement", code: "high-heart-rate-threshold", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "/min", unit: "beats/minute", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: []),
         ],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-high-heart-rate-notification",
         allowedValues: ["occurred"],
         resultCodes: [
@@ -2604,6 +2798,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-hypertension-notification",
         allowedValues: ["occurred"],
         resultCodes: [
@@ -2623,6 +2818,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-infrequent-menstrual-cycles",
         allowedValues: ["present", "not-present"],
         resultCodes: [
@@ -2643,6 +2839,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{puff}", unit: "puffs", valueDomain: QuantityValueDomain(minimum: QuantityBoundary(value: "0", inclusive: true), maximum: nil, integerOnly: true)),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2660,8 +2857,9 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "[iU]", unit: "IU", valueDomain: nil),
         components: [
-            ComponentContract(id: "insulinDeliveryReason", system: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-metadata-key", code: "HKInsulinDeliveryReason", quantity: nil, resultCodeSystem: nil, resultCodes: []),
+            ComponentContract(id: "insulinDeliveryReason", system: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-metadata-key", code: "HKInsulinDeliveryReason", quantity: nil, resultCodeSystem: nil, resultCodes: [], extensionValues: []),
         ],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2679,6 +2877,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-irregular-heart-rhythm-notification",
         allowedValues: ["occurred"],
         resultCodes: [
@@ -2698,6 +2897,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-irregular-menstrual-cycles",
         allowedValues: ["present", "not-present"],
         resultCodes: [
@@ -2718,6 +2918,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-lactation-status",
         allowedValues: ["lactating"],
         resultCodes: [
@@ -2737,8 +2938,9 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [
-            ComponentContract(id: "threshold", system: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-measurement", code: "low-cardio-fitness-threshold", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mL/kg/min", unit: "mL/kg/min", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
+            ComponentContract(id: "threshold", system: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-measurement", code: "low-cardio-fitness-threshold", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "mL/kg/min", unit: "mL/kg/min", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: []),
         ],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-low-cardio-fitness-notification",
         allowedValues: ["low-fitness"],
         resultCodes: [
@@ -2758,8 +2960,9 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [
-            ComponentContract(id: "threshold", system: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-measurement", code: "low-heart-rate-threshold", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "/min", unit: "beats/minute", valueDomain: nil), resultCodeSystem: nil, resultCodes: []),
+            ComponentContract(id: "threshold", system: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-measurement", code: "low-heart-rate-threshold", quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "/min", unit: "beats/minute", valueDomain: nil), resultCodeSystem: nil, resultCodes: [], extensionValues: []),
         ],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-low-heart-rate-notification",
         allowedValues: ["occurred"],
         resultCodes: [
@@ -2772,6 +2975,28 @@ package enum HealthKitMeasurementCatalog {
         category: nil
     )
 
+    package static let menopausalState = MeasurementContract(
+        id: "menopausal-state",
+        profile: Profile.healthkitMenopausalState,
+        code: CodingContract(system: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-measurement", code: "menopausal-state", display: "Menopausal state"),
+        requiredCodings: [],
+        quantity: nil,
+        components: [],
+        componentExtension: nil,
+        resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-menopausal-state",
+        allowedValues: ["menopause", "perimenopause", "none"],
+        resultCodes: [
+            ResultCodeContract(code: "menopause", display: "Menopause"),
+            ResultCodeContract(code: "perimenopause", display: "Perimenopause"),
+            ResultCodeContract(code: "none", display: "None"),
+        ],
+        additionalResultBindings: [],
+        method: nil,
+        methodChoice: [],
+        effective: .dateTime,
+        category: nil
+    )
+
     package static let numberOfAlcoholicBeverages = MeasurementContract(
         id: "number-of-alcoholic-beverages",
         profile: Profile.healthkitNumberOfAlcoholicBeverages,
@@ -2779,6 +3004,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{drinks}", unit: "drinks", valueDomain: QuantityValueDomain(minimum: QuantityBoundary(value: "0", inclusive: true), maximum: nil, integerOnly: true)),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2796,6 +3022,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{falls}", unit: "falls", valueDomain: QuantityValueDomain(minimum: QuantityBoundary(value: "0", inclusive: true), maximum: nil, integerOnly: true)),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2813,6 +3040,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "L/min", unit: "L/min", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2830,6 +3058,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "%", unit: "%", valueDomain: QuantityValueDomain(minimum: QuantityBoundary(value: "0", inclusive: true), maximum: QuantityBoundary(value: "100", inclusive: true), integerOnly: false)),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2847,6 +3076,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-persistent-intermenstrual-bleeding",
         allowedValues: ["present", "not-present"],
         resultCodes: [
@@ -2867,6 +3097,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{score}", unit: "score", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2884,6 +3115,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "kcal/kg/h", unit: "kcal/(kg.h)", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2901,6 +3133,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-pregnancy-status",
         allowedValues: ["pregnant"],
         resultCodes: [
@@ -2920,6 +3153,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-pregnancy-test-result",
         allowedValues: ["negative", "positive", "indeterminate"],
         resultCodes: [
@@ -2941,6 +3175,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-progesterone-test-result",
         allowedValues: ["negative", "positive", "indeterminate"],
         resultCodes: [
@@ -2962,6 +3197,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-prolonged-menstrual-periods",
         allowedValues: ["present", "not-present"],
         resultCodes: [
@@ -2982,6 +3218,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "ms", unit: "ms", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -2999,6 +3236,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "m", unit: "m", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -3016,6 +3254,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "cm", unit: "cm", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -3033,6 +3272,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "m", unit: "m", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -3050,6 +3290,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-sleep-apnea-notification",
         allowedValues: ["occurred"],
         resultCodes: [
@@ -3069,6 +3310,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "/h", unit: "events/hour", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -3086,6 +3328,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "m/s", unit: "m/s", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -3103,6 +3346,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "m/s", unit: "m/s", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -3120,11 +3364,12 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "1", unit: "valence", valueDomain: QuantityValueDomain(minimum: QuantityBoundary(value: "-1", inclusive: true), maximum: QuantityBoundary(value: "1", inclusive: true), integerOnly: false)),
         components: [
-            ComponentContract(id: "kind", system: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-measurement", code: "kind", quantity: nil, resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-state-of-mind-kind", resultCodes: [ResultCodeContract(code: "momentary-emotion", display: "Momentary emotion"), ResultCodeContract(code: "daily-mood", display: "Daily mood")]),
-            ComponentContract(id: "valence-classification", system: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-measurement", code: "valence-classification", quantity: nil, resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-state-of-mind-valence-classification", resultCodes: [ResultCodeContract(code: "very-unpleasant", display: "Very unpleasant"), ResultCodeContract(code: "unpleasant", display: "Unpleasant"), ResultCodeContract(code: "slightly-unpleasant", display: "Slightly unpleasant"), ResultCodeContract(code: "neutral", display: "Neutral"), ResultCodeContract(code: "slightly-pleasant", display: "Slightly pleasant"), ResultCodeContract(code: "pleasant", display: "Pleasant"), ResultCodeContract(code: "very-pleasant", display: "Very pleasant")]),
-            ComponentContract(id: "label", system: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-measurement", code: "state-of-mind-label", quantity: nil, resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-state-of-mind-label", resultCodes: [ResultCodeContract(code: "amazed", display: "Amazed"), ResultCodeContract(code: "amused", display: "Amused"), ResultCodeContract(code: "angry", display: "Angry"), ResultCodeContract(code: "anxious", display: "Anxious"), ResultCodeContract(code: "ashamed", display: "Ashamed"), ResultCodeContract(code: "brave", display: "Brave"), ResultCodeContract(code: "calm", display: "Calm"), ResultCodeContract(code: "content", display: "Content"), ResultCodeContract(code: "disappointed", display: "Disappointed"), ResultCodeContract(code: "discouraged", display: "Discouraged"), ResultCodeContract(code: "disgusted", display: "Disgusted"), ResultCodeContract(code: "embarrassed", display: "Embarrassed"), ResultCodeContract(code: "excited", display: "Excited"), ResultCodeContract(code: "frustrated", display: "Frustrated"), ResultCodeContract(code: "grateful", display: "Grateful"), ResultCodeContract(code: "guilty", display: "Guilty"), ResultCodeContract(code: "happy", display: "Happy"), ResultCodeContract(code: "hopeless", display: "Hopeless"), ResultCodeContract(code: "irritated", display: "Irritated"), ResultCodeContract(code: "jealous", display: "Jealous"), ResultCodeContract(code: "joyful", display: "Joyful"), ResultCodeContract(code: "lonely", display: "Lonely"), ResultCodeContract(code: "passionate", display: "Passionate"), ResultCodeContract(code: "peaceful", display: "Peaceful"), ResultCodeContract(code: "proud", display: "Proud"), ResultCodeContract(code: "relieved", display: "Relieved"), ResultCodeContract(code: "sad", display: "Sad"), ResultCodeContract(code: "scared", display: "Scared"), ResultCodeContract(code: "stressed", display: "Stressed"), ResultCodeContract(code: "surprised", display: "Surprised"), ResultCodeContract(code: "worried", display: "Worried"), ResultCodeContract(code: "annoyed", display: "Annoyed"), ResultCodeContract(code: "confident", display: "Confident"), ResultCodeContract(code: "drained", display: "Drained"), ResultCodeContract(code: "hopeful", display: "Hopeful"), ResultCodeContract(code: "indifferent", display: "Indifferent"), ResultCodeContract(code: "overwhelmed", display: "Overwhelmed"), ResultCodeContract(code: "satisfied", display: "Satisfied")]),
-            ComponentContract(id: "association", system: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-measurement", code: "state-of-mind-association", quantity: nil, resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-state-of-mind-association", resultCodes: [ResultCodeContract(code: "community", display: "Community"), ResultCodeContract(code: "current-events", display: "Current events"), ResultCodeContract(code: "dating", display: "Dating"), ResultCodeContract(code: "education", display: "Education"), ResultCodeContract(code: "family", display: "Family"), ResultCodeContract(code: "fitness", display: "Fitness"), ResultCodeContract(code: "friends", display: "Friends"), ResultCodeContract(code: "health", display: "Health"), ResultCodeContract(code: "hobbies", display: "Hobbies"), ResultCodeContract(code: "identity", display: "Identity"), ResultCodeContract(code: "money", display: "Money"), ResultCodeContract(code: "partner", display: "Partner"), ResultCodeContract(code: "self-care", display: "Self care"), ResultCodeContract(code: "spirituality", display: "Spirituality"), ResultCodeContract(code: "tasks", display: "Tasks"), ResultCodeContract(code: "travel", display: "Travel"), ResultCodeContract(code: "work", display: "Work"), ResultCodeContract(code: "weather", display: "Weather")]),
+            ComponentContract(id: "kind", system: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-measurement", code: "kind", quantity: nil, resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-state-of-mind-kind", resultCodes: [ResultCodeContract(code: "momentary-emotion", display: "Momentary emotion"), ResultCodeContract(code: "daily-mood", display: "Daily mood")], extensionValues: []),
+            ComponentContract(id: "valence-classification", system: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-measurement", code: "valence-classification", quantity: nil, resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-state-of-mind-valence-classification", resultCodes: [ResultCodeContract(code: "very-unpleasant", display: "Very unpleasant"), ResultCodeContract(code: "unpleasant", display: "Unpleasant"), ResultCodeContract(code: "slightly-unpleasant", display: "Slightly unpleasant"), ResultCodeContract(code: "neutral", display: "Neutral"), ResultCodeContract(code: "slightly-pleasant", display: "Slightly pleasant"), ResultCodeContract(code: "pleasant", display: "Pleasant"), ResultCodeContract(code: "very-pleasant", display: "Very pleasant")], extensionValues: []),
+            ComponentContract(id: "label", system: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-measurement", code: "state-of-mind-label", quantity: nil, resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-state-of-mind-label", resultCodes: [ResultCodeContract(code: "amazed", display: "Amazed"), ResultCodeContract(code: "amused", display: "Amused"), ResultCodeContract(code: "angry", display: "Angry"), ResultCodeContract(code: "anxious", display: "Anxious"), ResultCodeContract(code: "ashamed", display: "Ashamed"), ResultCodeContract(code: "brave", display: "Brave"), ResultCodeContract(code: "calm", display: "Calm"), ResultCodeContract(code: "content", display: "Content"), ResultCodeContract(code: "disappointed", display: "Disappointed"), ResultCodeContract(code: "discouraged", display: "Discouraged"), ResultCodeContract(code: "disgusted", display: "Disgusted"), ResultCodeContract(code: "embarrassed", display: "Embarrassed"), ResultCodeContract(code: "excited", display: "Excited"), ResultCodeContract(code: "frustrated", display: "Frustrated"), ResultCodeContract(code: "grateful", display: "Grateful"), ResultCodeContract(code: "guilty", display: "Guilty"), ResultCodeContract(code: "happy", display: "Happy"), ResultCodeContract(code: "hopeless", display: "Hopeless"), ResultCodeContract(code: "irritated", display: "Irritated"), ResultCodeContract(code: "jealous", display: "Jealous"), ResultCodeContract(code: "joyful", display: "Joyful"), ResultCodeContract(code: "lonely", display: "Lonely"), ResultCodeContract(code: "passionate", display: "Passionate"), ResultCodeContract(code: "peaceful", display: "Peaceful"), ResultCodeContract(code: "proud", display: "Proud"), ResultCodeContract(code: "relieved", display: "Relieved"), ResultCodeContract(code: "sad", display: "Sad"), ResultCodeContract(code: "scared", display: "Scared"), ResultCodeContract(code: "stressed", display: "Stressed"), ResultCodeContract(code: "surprised", display: "Surprised"), ResultCodeContract(code: "worried", display: "Worried"), ResultCodeContract(code: "annoyed", display: "Annoyed"), ResultCodeContract(code: "confident", display: "Confident"), ResultCodeContract(code: "drained", display: "Drained"), ResultCodeContract(code: "hopeful", display: "Hopeful"), ResultCodeContract(code: "indifferent", display: "Indifferent"), ResultCodeContract(code: "overwhelmed", display: "Overwhelmed"), ResultCodeContract(code: "satisfied", display: "Satisfied")], extensionValues: []),
+            ComponentContract(id: "association", system: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-measurement", code: "state-of-mind-association", quantity: nil, resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-state-of-mind-association", resultCodes: [ResultCodeContract(code: "community", display: "Community"), ResultCodeContract(code: "current-events", display: "Current events"), ResultCodeContract(code: "dating", display: "Dating"), ResultCodeContract(code: "education", display: "Education"), ResultCodeContract(code: "family", display: "Family"), ResultCodeContract(code: "fitness", display: "Fitness"), ResultCodeContract(code: "friends", display: "Friends"), ResultCodeContract(code: "health", display: "Health"), ResultCodeContract(code: "hobbies", display: "Hobbies"), ResultCodeContract(code: "identity", display: "Identity"), ResultCodeContract(code: "money", display: "Money"), ResultCodeContract(code: "partner", display: "Partner"), ResultCodeContract(code: "self-care", display: "Self care"), ResultCodeContract(code: "spirituality", display: "Spirituality"), ResultCodeContract(code: "tasks", display: "Tasks"), ResultCodeContract(code: "travel", display: "Travel"), ResultCodeContract(code: "work", display: "Work"), ResultCodeContract(code: "weather", display: "Weather")], extensionValues: []),
         ],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -3142,6 +3387,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{strokes}", unit: "strokes", valueDomain: QuantityValueDomain(minimum: QuantityBoundary(value: "0", inclusive: true), maximum: nil, integerOnly: true)),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -3159,6 +3405,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3176,6 +3423,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3193,6 +3441,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-symptom-appetite-changes",
         allowedValues: ["no-change", "decreased", "increased", "change-unspecified"],
         resultCodes: [
@@ -3215,6 +3464,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3232,6 +3482,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3249,6 +3500,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3266,6 +3518,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3283,6 +3536,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3300,6 +3554,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3317,6 +3572,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3334,6 +3590,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3351,6 +3608,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3368,6 +3626,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3385,6 +3644,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3402,6 +3662,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3419,6 +3680,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3436,6 +3698,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3453,6 +3716,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3470,6 +3734,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3487,6 +3752,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3504,6 +3770,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3521,6 +3788,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3538,6 +3806,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3555,6 +3824,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3572,6 +3842,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present"],
         resultCodes: [],
@@ -3589,6 +3860,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3606,6 +3878,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3623,6 +3896,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3640,6 +3914,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3657,6 +3932,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3674,6 +3950,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3691,6 +3968,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3708,6 +3986,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3725,6 +4004,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present"],
         resultCodes: [],
@@ -3742,6 +4022,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3759,6 +4040,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3776,6 +4058,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3793,6 +4076,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "min", unit: "min", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -3810,6 +4094,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "s", unit: "s", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -3827,6 +4112,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "m", unit: "m", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -3844,6 +4130,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{uvindex}", unit: "UV index", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -3861,6 +4148,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/grove-symptom-severity",
         allowedValues: ["not-present", "present", "mild", "moderate", "severe"],
         resultCodes: [],
@@ -3878,6 +4166,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "cm", unit: "cm", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -3895,6 +4184,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "%", unit: "%", valueDomain: QuantityValueDomain(minimum: QuantityBoundary(value: "0", inclusive: true), maximum: QuantityBoundary(value: "100", inclusive: true), integerOnly: false)),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -3912,6 +4202,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "%", unit: "%", valueDomain: QuantityValueDomain(minimum: QuantityBoundary(value: "0", inclusive: true), maximum: QuantityBoundary(value: "100", inclusive: true), integerOnly: false)),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -3929,6 +4220,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "/min", unit: "beats/minute", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -3946,6 +4238,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "m/s", unit: "m/s", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -3963,6 +4256,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "%", unit: "%", valueDomain: QuantityValueDomain(minimum: QuantityBoundary(value: "0", inclusive: true), maximum: QuantityBoundary(value: "100", inclusive: true), integerOnly: false)),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -3980,8 +4274,9 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [
-            ComponentContract(id: "notification-occurrence", system: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-measurement", code: "walking-steadiness-notification-occurrence", quantity: nil, resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-notification-occurrence", resultCodes: [ResultCodeContract(code: "initial", display: "Initial"), ResultCodeContract(code: "repeat", display: "Repeat")]),
+            ComponentContract(id: "notification-occurrence", system: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-measurement", code: "walking-steadiness-notification-occurrence", quantity: nil, resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-notification-occurrence", resultCodes: [ResultCodeContract(code: "initial", display: "Initial"), ResultCodeContract(code: "repeat", display: "Repeat")], extensionValues: []),
         ],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-walking-steadiness-notification",
         allowedValues: ["low", "very-low"],
         resultCodes: [
@@ -4002,6 +4297,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "cm", unit: "cm", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -4019,6 +4315,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "Cel", unit: "Cel", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -4036,6 +4333,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: nil,
         components: [],
+        componentExtension: nil,
         resultCodeSystem: "https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-wheelchair-use",
         allowedValues: ["uses-wheelchair", "does-not-use-wheelchair"],
         resultCodes: [
@@ -4056,6 +4354,7 @@ package enum HealthKitMeasurementCatalog {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{score}", unit: "score", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -4075,6 +4374,7 @@ package enum HealthKitMeasurementCatalog {
         audiogramPanel,
         biologicalSex,
         bladderIncontinence,
+        bleedingAfterMenopause,
         bleedingAfterPregnancy,
         bleedingDuringPregnancy,
         bloodAlcoholContent,
@@ -4104,6 +4404,7 @@ package enum HealthKitMeasurementCatalog {
         lactationStatus,
         lowCardioFitnessNotification,
         lowHeartRateNotification,
+        menopausalState,
         numberOfAlcoholicBeverages,
         numberOfTimesFallen,
         peakExpiratoryFlowRate,
@@ -4182,6 +4483,354 @@ package enum HealthKitMeasurementCatalog {
 }
 
 
+/// Machine-generated Google Health measurement contracts.
+package enum GoogleHealthMeasurementCatalog {
+    package static let restingHeartRateDailyAverage = MeasurementContract(
+        id: "resting-heart-rate-daily-average",
+        profile: Profile.googleHealthDailyRestingHeartRate,
+        code: CodingContract(system: "https://grovealliance.org/fhir/google-health/CodeSystem/google-health-measurement", code: "resting-heart-rate-daily-average", display: "Resting heart rate daily average"),
+        requiredCodings: [],
+        quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "/min", unit: "beats/minute", valueDomain: nil),
+        components: [],
+        componentExtension: nil,
+        resultCodeSystem: nil,
+        allowedValues: [],
+        resultCodes: [],
+        additionalResultBindings: [],
+        method: MethodContract(code: "daily-mean", display: "Daily mean"),
+        methodChoice: [],
+        effective: .period,
+        category: nil
+    )
+
+    package static let all: [MeasurementContract] = [
+        restingHeartRateDailyAverage,
+    ]
+}
+
+
+/// Machine-generated Oura measurement contracts.
+package enum OuraMeasurementCatalog {
+    package static let ouraCardiovascularAge = MeasurementContract(
+        id: "oura-cardiovascular-age",
+        profile: Profile.ouraCardiovascularAge,
+        code: CodingContract(system: "https://grovealliance.org/fhir/oura/CodeSystem/oura-measurement", code: "oura-cardiovascular-age", display: "Oura cardiovascular age"),
+        requiredCodings: [],
+        quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "a", unit: "years", valueDomain: nil),
+        components: [],
+        componentExtension: nil,
+        resultCodeSystem: nil,
+        allowedValues: [],
+        resultCodes: [],
+        additionalResultBindings: [],
+        method: nil,
+        methodChoice: [],
+        effective: .period,
+        category: nil
+    )
+
+    package static let ouraReadinessScore = MeasurementContract(
+        id: "oura-readiness-score",
+        profile: Profile.ouraReadinessScore,
+        code: CodingContract(system: "https://grovealliance.org/fhir/oura/CodeSystem/oura-measurement", code: "oura-readiness-score", display: "Oura readiness score"),
+        requiredCodings: [],
+        quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{score}", unit: "score", valueDomain: nil),
+        components: [],
+        componentExtension: nil,
+        resultCodeSystem: nil,
+        allowedValues: [],
+        resultCodes: [],
+        additionalResultBindings: [],
+        method: nil,
+        methodChoice: [],
+        effective: .period,
+        category: nil
+    )
+
+    package static let all: [MeasurementContract] = [
+        ouraCardiovascularAge,
+        ouraReadinessScore,
+    ]
+}
+
+
+/// Machine-generated Withings measurement contracts.
+package enum WithingsMeasurementCatalog {
+    package static let bodyFatMass = MeasurementContract(
+        id: "body-fat-mass",
+        profile: Profile.withingsBodyFatMass,
+        code: CodingContract(system: "http://loinc.org", code: "73708-0", display: "Body fat [Mass] Calculated"),
+        requiredCodings: [],
+        quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "kg", unit: "kg", valueDomain: nil),
+        components: [],
+        componentExtension: nil,
+        resultCodeSystem: nil,
+        allowedValues: [],
+        resultCodes: [],
+        additionalResultBindings: [],
+        method: nil,
+        methodChoice: [],
+        effective: .dateTime,
+        category: nil
+    )
+
+    package static let correctedQtInterval = MeasurementContract(
+        id: "corrected-qt-interval",
+        profile: Profile.withingsCorrectedQtInterval,
+        code: CodingContract(system: "http://loinc.org", code: "8636-3", display: "Q-T interval corrected"),
+        requiredCodings: [],
+        quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "ms", unit: "ms", valueDomain: nil),
+        components: [],
+        componentExtension: nil,
+        resultCodeSystem: nil,
+        allowedValues: [],
+        resultCodes: [],
+        additionalResultBindings: [],
+        method: nil,
+        methodChoice: [],
+        effective: .dateTime,
+        category: nil
+    )
+
+    package static let extracellularWaterMass = MeasurementContract(
+        id: "extracellular-water-mass",
+        profile: Profile.withingsExtracellularWaterMass,
+        code: CodingContract(system: "https://grovealliance.org/fhir/withings/CodeSystem/withings-measurement", code: "extracellular-water-mass", display: "Extracellular water mass"),
+        requiredCodings: [],
+        quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "kg", unit: "kg", valueDomain: nil),
+        components: [],
+        componentExtension: nil,
+        resultCodeSystem: nil,
+        allowedValues: [],
+        resultCodes: [],
+        additionalResultBindings: [],
+        method: nil,
+        methodChoice: [],
+        effective: .dateTime,
+        category: nil
+    )
+
+    package static let intracellularWaterMass = MeasurementContract(
+        id: "intracellular-water-mass",
+        profile: Profile.withingsIntracellularWaterMass,
+        code: CodingContract(system: "https://grovealliance.org/fhir/withings/CodeSystem/withings-measurement", code: "intracellular-water-mass", display: "Intracellular water mass"),
+        requiredCodings: [],
+        quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "kg", unit: "kg", valueDomain: nil),
+        components: [],
+        componentExtension: nil,
+        resultCodeSystem: nil,
+        allowedValues: [],
+        resultCodes: [],
+        additionalResultBindings: [],
+        method: nil,
+        methodChoice: [],
+        effective: .dateTime,
+        category: nil
+    )
+
+    package static let muscleMass = MeasurementContract(
+        id: "muscle-mass",
+        profile: Profile.withingsMuscleMass,
+        code: CodingContract(system: "http://loinc.org", code: "73964-9", display: "Body muscle mass Calculated"),
+        requiredCodings: [],
+        quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "kg", unit: "kg", valueDomain: nil),
+        components: [],
+        componentExtension: nil,
+        resultCodeSystem: nil,
+        allowedValues: [],
+        resultCodes: [],
+        additionalResultBindings: [],
+        method: nil,
+        methodChoice: [],
+        effective: .dateTime,
+        category: nil
+    )
+
+    package static let prInterval = MeasurementContract(
+        id: "pr-interval",
+        profile: Profile.withingsPrInterval,
+        code: CodingContract(system: "http://loinc.org", code: "8625-6", display: "P-R Interval"),
+        requiredCodings: [],
+        quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "ms", unit: "ms", valueDomain: nil),
+        components: [],
+        componentExtension: nil,
+        resultCodeSystem: nil,
+        allowedValues: [],
+        resultCodes: [],
+        additionalResultBindings: [],
+        method: nil,
+        methodChoice: [],
+        effective: .dateTime,
+        category: nil
+    )
+
+    package static let qrsDuration = MeasurementContract(
+        id: "qrs-duration",
+        profile: Profile.withingsQrsDuration,
+        code: CodingContract(system: "http://loinc.org", code: "8633-0", display: "QRS duration"),
+        requiredCodings: [],
+        quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "ms", unit: "ms", valueDomain: nil),
+        components: [],
+        componentExtension: nil,
+        resultCodeSystem: nil,
+        allowedValues: [],
+        resultCodes: [],
+        additionalResultBindings: [],
+        method: nil,
+        methodChoice: [],
+        effective: .dateTime,
+        category: nil
+    )
+
+    package static let qtInterval = MeasurementContract(
+        id: "qt-interval",
+        profile: Profile.withingsQtInterval,
+        code: CodingContract(system: "http://loinc.org", code: "8634-8", display: "Q-T interval"),
+        requiredCodings: [],
+        quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "ms", unit: "ms", valueDomain: nil),
+        components: [],
+        componentExtension: nil,
+        resultCodeSystem: nil,
+        allowedValues: [],
+        resultCodes: [],
+        additionalResultBindings: [],
+        method: nil,
+        methodChoice: [],
+        effective: .dateTime,
+        category: nil
+    )
+
+    package static let withingsAtrialFibrillationNotificationEcg = MeasurementContract(
+        id: "withings-atrial-fibrillation-notification-ecg",
+        profile: Profile.withingsAtrialFibrillationNotificationEcg,
+        code: CodingContract(system: "https://grovealliance.org/fhir/withings/CodeSystem/withings-measurement", code: "withings-atrial-fibrillation-notification-ecg", display: "Withings atrial fibrillation notification (ECG)"),
+        requiredCodings: [],
+        quantity: nil,
+        components: [],
+        componentExtension: nil,
+        resultCodeSystem: "https://grovealliance.org/fhir/withings/CodeSystem/withings-atrial-fibrillation-notification-ecg",
+        allowedValues: ["signs-detected"],
+        resultCodes: [
+            ResultCodeContract(code: "signs-detected", display: "Signs Detected"),
+        ],
+        additionalResultBindings: [],
+        method: nil,
+        methodChoice: [],
+        effective: .dateTime,
+        category: nil
+    )
+
+    package static let withingsAtrialFibrillationNotificationPpg = MeasurementContract(
+        id: "withings-atrial-fibrillation-notification-ppg",
+        profile: Profile.withingsAtrialFibrillationNotificationPpg,
+        code: CodingContract(system: "https://grovealliance.org/fhir/withings/CodeSystem/withings-measurement", code: "withings-atrial-fibrillation-notification-ppg", display: "Withings atrial fibrillation notification (PPG)"),
+        requiredCodings: [],
+        quantity: nil,
+        components: [],
+        componentExtension: nil,
+        resultCodeSystem: "https://grovealliance.org/fhir/withings/CodeSystem/withings-atrial-fibrillation-notification-ppg",
+        allowedValues: ["signs-detected"],
+        resultCodes: [
+            ResultCodeContract(code: "signs-detected", display: "Signs Detected"),
+        ],
+        additionalResultBindings: [],
+        method: nil,
+        methodChoice: [],
+        effective: .dateTime,
+        category: nil
+    )
+
+    package static let withingsNerveHealthScore = MeasurementContract(
+        id: "withings-nerve-health-score",
+        profile: Profile.withingsNerveHealthScore,
+        code: CodingContract(system: "https://grovealliance.org/fhir/withings/CodeSystem/withings-measurement", code: "withings-nerve-health-score", display: "Withings nerve health score"),
+        requiredCodings: [],
+        quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{score}", unit: "score", valueDomain: nil),
+        components: [],
+        componentExtension: nil,
+        resultCodeSystem: nil,
+        allowedValues: [],
+        resultCodes: [],
+        additionalResultBindings: [],
+        method: nil,
+        methodChoice: [],
+        effective: .dateTime,
+        category: nil
+    )
+
+    package static let withingsPulseWaveVelocity = MeasurementContract(
+        id: "withings-pulse-wave-velocity",
+        profile: Profile.withingsPulseWaveVelocity,
+        code: CodingContract(system: "https://grovealliance.org/fhir/withings/CodeSystem/withings-measurement", code: "withings-pulse-wave-velocity", display: "Withings pulse wave velocity"),
+        requiredCodings: [],
+        quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "m/s", unit: "m/s", valueDomain: nil),
+        components: [],
+        componentExtension: nil,
+        resultCodeSystem: nil,
+        allowedValues: [],
+        resultCodes: [],
+        additionalResultBindings: [],
+        method: nil,
+        methodChoice: [],
+        effective: .dateTime,
+        category: nil
+    )
+
+    package static let withingsVascularAge = MeasurementContract(
+        id: "withings-vascular-age",
+        profile: Profile.withingsVascularAge,
+        code: CodingContract(system: "https://grovealliance.org/fhir/withings/CodeSystem/withings-measurement", code: "withings-vascular-age", display: "Withings vascular age"),
+        requiredCodings: [],
+        quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "a", unit: "years", valueDomain: nil),
+        components: [],
+        componentExtension: nil,
+        resultCodeSystem: nil,
+        allowedValues: [],
+        resultCodes: [],
+        additionalResultBindings: [],
+        method: nil,
+        methodChoice: [],
+        effective: .dateTime,
+        category: nil
+    )
+
+    package static let withingsVisceralFatIndex = MeasurementContract(
+        id: "withings-visceral-fat-index",
+        profile: Profile.withingsVisceralFatIndex,
+        code: CodingContract(system: "https://grovealliance.org/fhir/withings/CodeSystem/withings-measurement", code: "withings-visceral-fat-index", display: "Withings visceral fat index"),
+        requiredCodings: [],
+        quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "{score}", unit: "score", valueDomain: nil),
+        components: [],
+        componentExtension: nil,
+        resultCodeSystem: nil,
+        allowedValues: [],
+        resultCodes: [],
+        additionalResultBindings: [],
+        method: nil,
+        methodChoice: [],
+        effective: .dateTime,
+        category: nil
+    )
+
+    package static let all: [MeasurementContract] = [
+        bodyFatMass,
+        correctedQtInterval,
+        extracellularWaterMass,
+        intracellularWaterMass,
+        muscleMass,
+        prInterval,
+        qrsDuration,
+        qtInterval,
+        withingsAtrialFibrillationNotificationEcg,
+        withingsAtrialFibrillationNotificationPpg,
+        withingsNerveHealthScore,
+        withingsPulseWaveVelocity,
+        withingsVascularAge,
+        withingsVisceralFatIndex,
+    ]
+}
+
+
 /// Swift producer states generated from the authoritative HealthKit adapter inventory.
 public enum HealthKitImplementationStatus: String, CaseIterable, Sendable {
     case intentionallyUnsupported = "intentionally-unsupported"
@@ -4243,6 +4892,7 @@ package enum HealthKitContract {
         requiredCodings: [],
         quantity: QuantityContract(system: "http://unitsofmeasure.org", code: "kg/m2", unit: "kg/m2", valueDomain: nil),
         components: [],
+        componentExtension: nil,
         resultCodeSystem: nil,
         allowedValues: [],
         resultCodes: [],
@@ -4307,6 +4957,14 @@ package enum HealthKitContract {
             title: "Bladder Incontinence",
             measurementIDs: ["bladder-incontinence"],
             profiles: [Profile.healthkitBladderIncontinence],
+            implementationStatus: .supported,
+            requirement: nil
+        ),
+        HealthKitContractRow(
+            sourceTypeIdentifier: "HKCategoryTypeIdentifierBleedingAfterMenopause",
+            title: "Bleeding After Menopause",
+            measurementIDs: ["bleeding-after-menopause"],
+            profiles: [Profile.healthkitBleedingAfterMenopause],
             implementationStatus: .supported,
             requirement: nil
         ),
@@ -4595,6 +5253,14 @@ package enum HealthKitContract {
             title: "Memory Lapse",
             measurementIDs: ["symptom-memory-lapse"],
             profiles: [Profile.healthkitSymptomMemoryLapse],
+            implementationStatus: .supported,
+            requirement: nil
+        ),
+        HealthKitContractRow(
+            sourceTypeIdentifier: "HKCategoryTypeIdentifierMenopausalState",
+            title: "Menopausal State",
+            measurementIDs: ["menopausal-state"],
+            profiles: [Profile.healthkitMenopausalState],
             implementationStatus: .supported,
             requirement: nil
         ),
@@ -4956,7 +5622,7 @@ package enum HealthKitContract {
             measurementIDs: ["electrocardiogram"],
             profiles: [Profile.groveSensorEcgObservation, Profile.healthkitEcgObservation],
             implementationStatus: .supported,
-            requirement: "The caller supplies the HKElectrocardiogram, every voltage measurement with its exact timeSinceSampleStart, and each associated HKCategorySample when symptomsStatus is present. Classification is Observation.interpretation; Apple ECG algorithm version is Observation.method; optional average heart rate is a separate LOINC 8867-4 Observation derived from the waveform. Each supplied symptom is converted through its existing HealthKit symptom Observation profile as a separate record, and the ECG hasMember carries that Observation's opaque source-output Identifier. Sampling frequency and reported count are validated against SampledData but are not duplicated on the wire. The adapter preserves source and waveform intervals, lead, offsets, and voltages without fetching or resampling."
+            requirement: "The caller supplies the HKElectrocardiogram, every voltage measurement with its exact timeSinceSampleStart, and each associated HKCategorySample when symptomsStatus is present, or the fact that they could not be read, which the ECG states as a single data-absent-reason unknown hasMember entry. Classification is Observation.interpretation; Apple ECG algorithm version is Observation.method; optional average heart rate is a separate LOINC 8867-4 Observation derived from the waveform. Each supplied symptom is converted through its existing HealthKit symptom Observation profile as a separate record, and the ECG hasMember carries that Observation's opaque source-output Identifier. Sampling frequency and reported count are validated against SampledData but are not duplicated on the wire. The adapter preserves source and waveform intervals, lead, offsets, and voltages without fetching or resampling."
         ),
         HealthKitContractRow(
             sourceTypeIdentifier: "HKDataTypeIdentifierHeartbeatSeries",
@@ -5647,6 +6313,14 @@ package enum HealthKitContract {
             requirement: nil
         ),
         HealthKitContractRow(
+            sourceTypeIdentifier: "HKQuantityTypeIdentifierHeartRateVariabilityRMSSD",
+            title: "Heart Rate Variability RMSSD",
+            measurementIDs: ["heart-rate-variability-rmssd"],
+            profiles: [Profile.groveMobileHeartRateVariabilityRmssd],
+            implementationStatus: .supported,
+            requirement: nil
+        ),
+        HealthKitContractRow(
             sourceTypeIdentifier: "HKQuantityTypeIdentifierHeartRateVariabilitySDNN",
             title: "Heart Rate Variability SDNN",
             measurementIDs: ["heart-rate-variability-sdnn"],
@@ -6002,6 +6676,30 @@ package enum HealthKitContract {
 }
 
 
+/// The time a HealthKit clinical record or CDA document sample states for itself, carried on the source entity of
+/// its conversion Provenance, generated from healthkit-adapter.json sourceDocumentTimeExtension. It is never the
+/// time of the care the document describes.
+public enum HealthKitSourceDocumentTime {
+    public static let extensionURL: FHIRPrimitive<FHIRURI> = "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-document-time"
+
+    /// What a document sample's start and end dates mean.
+    public enum Basis: String, CaseIterable, Sendable {
+        /// HKSample.startDate and HKSample.endDate of a clinical record state when the system downloaded the FHIR data to the device and added the sample to Health; they are not taken from the FHIR data.
+        case clinicalRecordDownload = "clinical-record-download"
+        /// HKSample.startDate and HKSample.endDate of a CDA document sample are the effectiveTime the document states, which HealthKit stores in place of the dates that the creating app supplied. HealthKit reads a value without an offset as UTC, and keeps the dates of the app only when it cannot read the value; no clinical service or download-time meaning is inferred.
+        case cdaDocumentEffectiveTime = "cda-document-effective-time"
+
+        /// The HealthKit class whose sample dates the basis describes.
+        public var sourceClass: String {
+            switch self {
+            case .clinicalRecordDownload: "HKClinicalRecord"
+            case .cdaDocumentEffectiveTime: "HKCDADocumentSample"
+            }
+        }
+    }
+}
+
+
 /// One closed direct `meta.profile` mode and the Grove identifier roles it requires.
 package struct DirectProfileClaim: Sendable {
     package let profiles: [FHIRPrimitive<Canonical>]
@@ -6073,6 +6771,7 @@ package enum ProfileClaims {
         Profile.healthkitAudiogramPanel,
         Profile.healthkitBiologicalSex,
         Profile.healthkitBladderIncontinence,
+        Profile.healthkitBleedingAfterMenopause,
         Profile.healthkitBleedingAfterPregnancy,
         Profile.healthkitBleedingDuringPregnancy,
         Profile.healthkitBloodAlcoholContent,
@@ -6102,6 +6801,7 @@ package enum ProfileClaims {
         Profile.healthkitLactationStatus,
         Profile.healthkitLowCardioFitnessNotification,
         Profile.healthkitLowHeartRateNotification,
+        Profile.healthkitMenopausalState,
         Profile.healthkitNumberOfAlcoholicBeverages,
         Profile.healthkitNumberOfTimesFallen,
         Profile.healthkitPeakExpiratoryFlowRate,
@@ -6315,6 +7015,7 @@ package enum ProfileClaims {
         Profile.healthkitAudiogramPanel,
         Profile.healthkitBiologicalSex,
         Profile.healthkitBladderIncontinence,
+        Profile.healthkitBleedingAfterMenopause,
         Profile.healthkitBleedingAfterPregnancy,
         Profile.healthkitBleedingDuringPregnancy,
         Profile.healthkitBloodAlcoholContent,
@@ -6344,6 +7045,7 @@ package enum ProfileClaims {
         Profile.healthkitLactationStatus,
         Profile.healthkitLowCardioFitnessNotification,
         Profile.healthkitLowHeartRateNotification,
+        Profile.healthkitMenopausalState,
         Profile.healthkitNumberOfAlcoholicBeverages,
         Profile.healthkitNumberOfTimesFallen,
         Profile.healthkitPeakExpiratoryFlowRate,
@@ -6587,6 +7289,7 @@ package enum ProfileClaims {
             Profile.healthkitAudiogramPanel,
             Profile.healthkitBiologicalSex,
             Profile.healthkitBladderIncontinence,
+            Profile.healthkitBleedingAfterMenopause,
             Profile.healthkitBleedingAfterPregnancy,
             Profile.healthkitBleedingDuringPregnancy,
             Profile.healthkitBloodAlcoholContent,
@@ -6622,6 +7325,7 @@ package enum ProfileClaims {
             Profile.healthkitLowCardioFitnessNotification,
             Profile.healthkitLowHeartRateNotification,
             Profile.healthkitMedicationDoseEvent,
+            Profile.healthkitMenopausalState,
             Profile.healthkitNumberOfAlcoholicBeverages,
             Profile.healthkitNumberOfTimesFallen,
             Profile.healthkitObservation,
@@ -6885,6 +7589,118 @@ package enum ProfileClaims {
     ) -> [FHIRPrimitive<Canonical>] {
         [sharedMeasurement, adapter]
     }
+}
+
+
+/// The statuses of the pinned provider catalog's source rows and elements.
+public enum ProviderImplementationStatus: String, CaseIterable, Sendable {
+    /// A plausible shared mapping is known, but the source evidence, time semantics, or result shape is insufficient for a conformant output under the Grove FHIR contracts.
+    case deferred = "deferred"
+    /// The Grove FHIR contracts deliberately refuses a normalized conversion because doing so would be misleading or diagnostic-adjacent.
+    case intentionallyUnsupported = "intentionally-unsupported"
+    /// The Grove FHIR contracts admit only the listed source-neutral Sensor recording contract and does not assert a scalar clinical result.
+    case mappedStandard = "mapped-standard"
+    /// The Grove FHIR contracts define the listed provider-scoped structured profile because no exact shared profile exists.
+    case platformExclusive = "platform-exclusive"
+    /// The Grove FHIR contracts define an exact conversion to every semantic profile listed for the source element, whether the profile is shared or provider-owned.
+    case supported = "supported"
+    /// The source element is inventoried, but no shared or provider-scoped profile models it under the Grove FHIR contracts and no output is admitted.
+    case unmodeled = "unmodeled"
+}
+
+
+/// Provider envelope constants from the pinned adapter catalog.
+package enum ProviderContract {
+    package static let adapterID = "providers"
+    package static let providerExtension: FHIRPrimitive<FHIRURI> = "https://grovealliance.org/fhir/providers/StructureDefinition/provider"
+    package static let sourceTypeExtension: FHIRPrimitive<FHIRURI> = "https://grovealliance.org/fhir/providers/StructureDefinition/provider-source-type"
+
+    /// One source row: a provider's source token, its status and its elements.
+    package struct Source: Sendable {
+        package let provider: String
+        package let token: String
+        package let status: ProviderImplementationStatus
+        package let elements: [Element]
+    }
+
+    /// One element of a source row and the semantic profiles it converts to.
+    package struct Element: Sendable {
+        package let path: String
+        package let status: ProviderImplementationStatus
+        package let outputProfiles: [FHIRPrimitive<Canonical>]
+    }
+
+    package static let sources: [Source] = [
+        Source(provider: "google-health-api", token: "steps", status: .supported, elements: [Element(path: "steps.count", status: .supported, outputProfiles: [Profile.groveMobileStepCount])]),
+        Source(provider: "google-health-api", token: "distance", status: .supported, elements: [Element(path: "distance.millimeters", status: .supported, outputProfiles: [Profile.groveMobileDistance])]),
+        Source(provider: "google-health-api", token: "active-energy-burned", status: .supported, elements: [Element(path: "activeEnergyBurned.kcal", status: .supported, outputProfiles: [Profile.groveMobileActiveEnergy])]),
+        Source(provider: "google-health-api", token: "weight", status: .supported, elements: [Element(path: "weight.weightGrams", status: .supported, outputProfiles: [Profile.groveMobileBodyWeight])]),
+        Source(provider: "google-health-api", token: "body-fat", status: .supported, elements: [Element(path: "bodyFat.percentage", status: .supported, outputProfiles: [Profile.groveMobileBodyFatPercentage])]),
+        Source(provider: "google-health-api", token: "height", status: .supported, elements: [Element(path: "height.heightMillimeters", status: .supported, outputProfiles: [Profile.groveMobileBodyHeight])]),
+        Source(provider: "google-health-api", token: "vo2-max", status: .supported, elements: [Element(path: "vo2Max.vo2Max", status: .supported, outputProfiles: [Profile.groveMobileVo2Max])]),
+        Source(provider: "google-health-api", token: "daily-oxygen-saturation", status: .supported, elements: [Element(path: "dailyOxygenSaturation.averagePercentage", status: .supported, outputProfiles: [Profile.groveMobileOxygenSaturationDailyAverage])]),
+        Source(provider: "google-health-api", token: "heart-rate-variability", status: .supported, elements: [Element(path: "heartRateVariability.rootMeanSquareOfSuccessiveDifferencesMilliseconds", status: .supported, outputProfiles: [Profile.groveMobileHeartRateVariabilityRmssd]), Element(path: "heartRateVariability.standardDeviationMilliseconds", status: .supported, outputProfiles: [Profile.groveMobileHeartRateVariabilitySdnn])]),
+        Source(provider: "google-health-api", token: "daily-resting-heart-rate", status: .supported, elements: [Element(path: "dailyRestingHeartRate.beatsPerMinute", status: .supported, outputProfiles: [Profile.googleHealthDailyRestingHeartRate])]),
+        Source(provider: "google-health-api", token: "daily-respiratory-rate", status: .supported, elements: [Element(path: "dailyRespiratoryRate.breathsPerMinute", status: .supported, outputProfiles: [Profile.groveMobileRespiratoryRateAverage])]),
+        Source(provider: "google-health-api", token: "blood-glucose", status: .supported, elements: [Element(path: "bloodGlucose.bloodGlucoseMilligramsPerDeciliter", status: .supported, outputProfiles: [Profile.groveMobileBloodGlucoseUnspecifiedSpecimen])]),
+        Source(provider: "google-health-api", token: "core-body-temperature", status: .supported, elements: [Element(path: "coreBodyTemperature.temperatureCelsius", status: .supported, outputProfiles: [Profile.groveMobileBodyTemperature])]),
+        Source(provider: "google-health-api", token: "floors", status: .supported, elements: [Element(path: "floors.count", status: .supported, outputProfiles: [Profile.groveMobileFlightsClimbed])]),
+        Source(provider: "google-health-api", token: "basal-energy-burned", status: .supported, elements: [Element(path: "basalEnergyBurned.kcal", status: .supported, outputProfiles: [Profile.groveMobileBasalEnergy])]),
+        Source(provider: "google-health-api", token: "sleep", status: .supported, elements: [Element(path: "sleep.summary.minutesAsleep", status: .supported, outputProfiles: [Profile.groveMobileSleepDuration]), Element(path: "sleep.summary.stagesSummary[type=DEEP].minutes", status: .supported, outputProfiles: [Profile.groveMobileDeepSleepDuration]), Element(path: "sleep.summary.stagesSummary[type=REM].minutes", status: .supported, outputProfiles: [Profile.groveMobileRemSleepDuration]), Element(path: "sleep.summary.stagesSummary[type=LIGHT].minutes", status: .supported, outputProfiles: [Profile.groveMobileLightSleepDuration]), Element(path: "sleep.summary.stagesSummary[type=AWAKE].minutes", status: .supported, outputProfiles: [Profile.groveMobileSleepAwakeDuration])]),
+        Source(provider: "google-health-api", token: "exercise", status: .supported, elements: [Element(path: "exercise.interval", status: .supported, outputProfiles: [Profile.groveMobileWorkout])]),
+        Source(provider: "google-health-api", token: "heart-rate", status: .mappedStandard, elements: [Element(path: "payload", status: .mappedStandard, outputProfiles: [Profile.groveSensorRecordingDocument])]),
+        Source(provider: "oura", token: "daily_activity", status: .supported, elements: [Element(path: "steps", status: .supported, outputProfiles: [Profile.groveMobileStepCount]), Element(path: "active_calories", status: .supported, outputProfiles: [Profile.groveMobileActiveEnergy]), Element(path: "equivalent_walking_distance", status: .supported, outputProfiles: [Profile.groveMobileDistance])]),
+        Source(provider: "oura", token: "sleep", status: .supported, elements: [Element(path: "total_sleep_duration", status: .supported, outputProfiles: [Profile.groveMobileSleepDuration]), Element(path: "deep_sleep_duration", status: .supported, outputProfiles: [Profile.groveMobileDeepSleepDuration]), Element(path: "rem_sleep_duration", status: .supported, outputProfiles: [Profile.groveMobileRemSleepDuration]), Element(path: "light_sleep_duration", status: .supported, outputProfiles: [Profile.groveMobileLightSleepDuration]), Element(path: "awake_time", status: .supported, outputProfiles: [Profile.groveMobileSleepAwakeDuration]), Element(path: "lowest_heart_rate", status: .supported, outputProfiles: [Profile.groveMobileSleepHeartRate]), Element(path: "average_hrv", status: .unmodeled, outputProfiles: []), Element(path: "average_breath", status: .supported, outputProfiles: [Profile.groveMobileRespiratoryRateAverage])]),
+        Source(provider: "oura", token: "daily_spo2", status: .supported, elements: [Element(path: "spo2_percentage.average", status: .supported, outputProfiles: [Profile.groveMobileOxygenSaturationDailyAverage])]),
+        Source(provider: "oura", token: "workout", status: .supported, elements: [Element(path: "start_datetime/end_datetime", status: .supported, outputProfiles: [Profile.groveMobileWorkout])]),
+        Source(provider: "oura", token: "vO2_max", status: .supported, elements: [Element(path: "vo2_max", status: .supported, outputProfiles: [Profile.groveMobileVo2Max])]),
+        Source(provider: "oura", token: "daily_cardiovascular_age", status: .platformExclusive, elements: [Element(path: "vascular_age", status: .platformExclusive, outputProfiles: [Profile.ouraCardiovascularAge])]),
+        Source(provider: "oura", token: "daily_readiness", status: .platformExclusive, elements: [Element(path: "score", status: .platformExclusive, outputProfiles: [Profile.ouraReadinessScore])]),
+        Source(provider: "oura", token: "heartrate", status: .mappedStandard, elements: [Element(path: "payload", status: .mappedStandard, outputProfiles: [Profile.groveSensorRecordingDocument])]),
+        Source(provider: "withings", token: "getmeas:1", status: .supported, elements: [Element(path: "measure.value*10^unit", status: .supported, outputProfiles: [Profile.groveMobileBodyWeight])]),
+        Source(provider: "withings", token: "getmeas:4", status: .supported, elements: [Element(path: "measure.value*10^unit", status: .supported, outputProfiles: [Profile.groveMobileBodyHeight])]),
+        Source(provider: "withings", token: "getmeas:6", status: .supported, elements: [Element(path: "measure.value*10^unit", status: .supported, outputProfiles: [Profile.groveMobileBodyFatPercentage])]),
+        Source(provider: "withings", token: "getmeas:9", status: .supported, elements: [Element(path: "measure.value*10^unit", status: .supported, outputProfiles: [Profile.groveMobileBloodPressure])]),
+        Source(provider: "withings", token: "getmeas:10", status: .supported, elements: [Element(path: "measure.value*10^unit", status: .supported, outputProfiles: [Profile.groveMobileBloodPressure])]),
+        Source(provider: "withings", token: "getmeas:11", status: .supported, elements: [Element(path: "measure.value*10^unit", status: .supported, outputProfiles: [Profile.groveMobileHeartRate])]),
+        Source(provider: "withings", token: "getmeas:54", status: .supported, elements: [Element(path: "measure.value*10^unit", status: .supported, outputProfiles: [Profile.groveMobileOxygenSaturation])]),
+        Source(provider: "withings", token: "getmeas:71", status: .supported, elements: [Element(path: "measure.value*10^unit", status: .supported, outputProfiles: [Profile.groveMobileBodyTemperature])]),
+        Source(provider: "withings", token: "getmeas:123", status: .supported, elements: [Element(path: "measure.value*10^unit", status: .supported, outputProfiles: [Profile.groveMobileVo2Max])]),
+        Source(provider: "withings", token: "getmeas:155", status: .platformExclusive, elements: [Element(path: "measure.value*10^unit", status: .platformExclusive, outputProfiles: [Profile.withingsVascularAge])]),
+        Source(provider: "withings", token: "getactivity:steps", status: .supported, elements: [Element(path: "steps", status: .supported, outputProfiles: [Profile.groveMobileStepCount])]),
+        Source(provider: "withings", token: "getactivity:distance", status: .supported, elements: [Element(path: "distance", status: .supported, outputProfiles: [Profile.groveMobileDistance])]),
+        Source(provider: "withings", token: "getactivity:calories", status: .supported, elements: [Element(path: "calories", status: .supported, outputProfiles: [Profile.groveMobileActiveEnergy])]),
+        Source(provider: "withings", token: "getsummary:deepsleepduration", status: .supported, elements: [Element(path: "data.deepsleepduration", status: .supported, outputProfiles: [Profile.groveMobileDeepSleepDuration])]),
+        Source(provider: "withings", token: "getsummary:remsleepduration", status: .supported, elements: [Element(path: "data.remsleepduration", status: .supported, outputProfiles: [Profile.groveMobileRemSleepDuration])]),
+        Source(provider: "withings", token: "getsummary:lightsleepduration", status: .supported, elements: [Element(path: "data.lightsleepduration", status: .supported, outputProfiles: [Profile.groveMobileLightSleepDuration])]),
+        Source(provider: "withings", token: "getsummary:wakeupduration", status: .supported, elements: [Element(path: "data.wakeupduration", status: .supported, outputProfiles: [Profile.groveMobileSleepAwakeDuration])]),
+        Source(provider: "withings", token: "getsummary:hr_average", status: .supported, elements: [Element(path: "data.hr_average", status: .supported, outputProfiles: [Profile.groveMobileSleepHeartRate])]),
+        Source(provider: "withings", token: "getsummary:rr_average", status: .supported, elements: [Element(path: "data.rr_average", status: .supported, outputProfiles: [Profile.groveMobileRespiratoryRateAverage])]),
+        Source(provider: "withings", token: "getworkouts:interval", status: .supported, elements: [Element(path: "startdate/enddate", status: .supported, outputProfiles: [Profile.groveMobileWorkout])]),
+        Source(provider: "withings", token: "activityIntraday", status: .mappedStandard, elements: [Element(path: "steps", status: .mappedStandard, outputProfiles: [Profile.groveSensorRecordingDocument]), Element(path: "calories", status: .mappedStandard, outputProfiles: [Profile.groveSensorRecordingDocument]), Element(path: "distance", status: .mappedStandard, outputProfiles: [Profile.groveSensorRecordingDocument]), Element(path: "elevation", status: .mappedStandard, outputProfiles: [Profile.groveSensorRecordingDocument]), Element(path: "heart_rate", status: .mappedStandard, outputProfiles: [Profile.groveSensorRecordingDocument]), Element(path: "spo2_auto", status: .mappedStandard, outputProfiles: [Profile.groveSensorRecordingDocument])]),
+        Source(provider: "withings", token: "sleepIntraday", status: .mappedStandard, elements: [Element(path: "hr", status: .mappedStandard, outputProfiles: [Profile.groveSensorRecordingDocument]), Element(path: "rr", status: .mappedStandard, outputProfiles: [Profile.groveSensorRecordingDocument]), Element(path: "snoring", status: .mappedStandard, outputProfiles: [Profile.groveSensorRecordingDocument]), Element(path: "sdnn_1", status: .mappedStandard, outputProfiles: [Profile.groveSensorRecordingDocument]), Element(path: "rmssd", status: .mappedStandard, outputProfiles: [Profile.groveSensorRecordingDocument])]),
+        Source(provider: "withings", token: "getmeas:5", status: .supported, elements: [Element(path: "measure.value*10^unit", status: .supported, outputProfiles: [Profile.groveMobileLeanBodyMass])]),
+        Source(provider: "withings", token: "getmeas:8", status: .supported, elements: [Element(path: "measure.value*10^unit", status: .supported, outputProfiles: [Profile.withingsBodyFatMass])]),
+        Source(provider: "withings", token: "getmeas:73", status: .supported, elements: [Element(path: "measure.value*10^unit", status: .supported, outputProfiles: [Profile.groveMobileSkinTemperature])]),
+        Source(provider: "withings", token: "getmeas:76", status: .supported, elements: [Element(path: "measure.value*10^unit", status: .supported, outputProfiles: [Profile.withingsMuscleMass])]),
+        Source(provider: "withings", token: "getmeas:77", status: .supported, elements: [Element(path: "measure.value*10^unit", status: .supported, outputProfiles: [Profile.groveMobileBodyWaterMass])]),
+        Source(provider: "withings", token: "getmeas:88", status: .supported, elements: [Element(path: "measure.value*10^unit", status: .supported, outputProfiles: [Profile.groveMobileBoneMass])]),
+        Source(provider: "withings", token: "getmeas:91", status: .platformExclusive, elements: [Element(path: "measure.value*10^unit", status: .platformExclusive, outputProfiles: [Profile.withingsPulseWaveVelocity])]),
+        Source(provider: "withings", token: "getmeas:130", status: .platformExclusive, elements: [Element(path: "measure.value", status: .platformExclusive, outputProfiles: [Profile.withingsAtrialFibrillationNotificationEcg])]),
+        Source(provider: "withings", token: "getmeas:135", status: .platformExclusive, elements: [Element(path: "measure.value*10^unit", status: .platformExclusive, outputProfiles: [Profile.withingsQrsDuration])]),
+        Source(provider: "withings", token: "getmeas:136", status: .platformExclusive, elements: [Element(path: "measure.value*10^unit", status: .platformExclusive, outputProfiles: [Profile.withingsPrInterval])]),
+        Source(provider: "withings", token: "getmeas:137", status: .platformExclusive, elements: [Element(path: "measure.value*10^unit", status: .platformExclusive, outputProfiles: [Profile.withingsQtInterval])]),
+        Source(provider: "withings", token: "getmeas:138", status: .platformExclusive, elements: [Element(path: "measure.value*10^unit", status: .platformExclusive, outputProfiles: [Profile.withingsCorrectedQtInterval])]),
+        Source(provider: "withings", token: "getmeas:139", status: .platformExclusive, elements: [Element(path: "measure.value", status: .platformExclusive, outputProfiles: [Profile.withingsAtrialFibrillationNotificationPpg])]),
+        Source(provider: "withings", token: "getmeas:167", status: .platformExclusive, elements: [Element(path: "measure.value*10^unit", status: .platformExclusive, outputProfiles: [Profile.withingsNerveHealthScore])]),
+        Source(provider: "withings", token: "getmeas:168", status: .supported, elements: [Element(path: "measure.value*10^unit", status: .supported, outputProfiles: [Profile.withingsExtracellularWaterMass])]),
+        Source(provider: "withings", token: "getmeas:169", status: .supported, elements: [Element(path: "measure.value*10^unit", status: .supported, outputProfiles: [Profile.withingsIntracellularWaterMass])]),
+        Source(provider: "withings", token: "getmeas:170", status: .platformExclusive, elements: [Element(path: "measure.value*10^unit", status: .platformExclusive, outputProfiles: [Profile.withingsVisceralFatIndex])]),
+        Source(provider: "withings", token: "getmeas:174", status: .intentionallyUnsupported, elements: [Element(path: "measure.value*10^unit", status: .intentionallyUnsupported, outputProfiles: [])]),
+        Source(provider: "withings", token: "getmeas:175", status: .intentionallyUnsupported, elements: [Element(path: "measure.value*10^unit", status: .intentionallyUnsupported, outputProfiles: [])]),
+        Source(provider: "withings", token: "getmeas:196", status: .supported, elements: [Element(path: "measure.value*10^unit", status: .supported, outputProfiles: [Profile.groveMobileElectrodermalActivity])]),
+        Source(provider: "withings", token: "getmeas:9+10", status: .supported, elements: [Element(path: "measure-group", status: .supported, outputProfiles: [Profile.groveMobileBloodPressure])]),
+    ]
 }
 
 
@@ -7271,6 +8087,29 @@ extension OpaqueIdentityKind {
 }
 
 
+/// A data-absent reason: the standard extension and the code it states.
+package struct DataAbsentReasonContract: Hashable, Sendable {
+    package let extensionURL: FHIRPrimitive<FHIRURI>
+    package let code: String
+
+    package init(extensionURL: FHIRPrimitive<FHIRURI>, code: String) {
+        self.extensionURL = extensionURL
+        self.code = code
+    }
+}
+
+
+/// A governed Reference path at which a Reference of a resource claiming one of `profiles` may carry nothing but
+/// one data-absent reason of `codes`.
+package struct DataAbsentReferencePolicy: Sendable {
+    package let resourceType: String
+    package let path: String
+    package let profiles: [FHIRPrimitive<Canonical>]
+    package let extensionURL: FHIRPrimitive<FHIRURI>
+    package let codes: Set<String>
+}
+
+
 /// Frozen exchange-graph values generated from exchange-protocol.json.
 package enum ExchangeContract {
     package static let fullURLNamespace = "43df4575-bff7-5a57-9a80-2472cd2b0623"
@@ -7296,4 +8135,13 @@ package enum ExchangeContract {
         "QuestionnaireResponse",
     ]
     package static let activeLifecycleResourceType = "Provenance"
+    package static let dataAbsentReferences: [DataAbsentReferencePolicy] = [
+        DataAbsentReferencePolicy(
+            resourceType: "Observation",
+            path: "hasMember",
+            profiles: [Profile.healthkitEcgObservation],
+            extensionURL: "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+            codes: ["unknown"]
+        ),
+    ]
 }

@@ -59,9 +59,31 @@ private struct ResourceEnvelope: Decodable {
 
 /// Validates UTF-8 JSON objects and arrays before decoding.
 public enum StrictJSONDocument {
+    /// Why a document was refused.
+    public enum ValidationError: Error, Equatable, Sendable {
+        /// The bytes are not one UTF-8 JSON document.
+        case invalidJSON
+        /// The document starts with a byte-order mark.
+        case byteOrderMark
+        /// The document is a single value instead of an object or array.
+        case scalarRoot
+        /// One object states a member more than once. The associated value is the decoded member name.
+        case duplicateMember(String)
+        /// A number is not finite.
+        case nonFiniteNumber
+        /// Objects and arrays are nested too deeply.
+        case nestingLimit
+    }
+
     /// Rejects malformed JSON and duplicate object members, including escaped names.
-    /// Set `rejectCanonicalAliases` when the consumer also treats canonically equivalent names as equal.
-    public static func validate(_ data: Data, rejectCanonicalAliases: Bool = false) throws {
+    ///
+    /// Canonically equivalent names, such as `currentKeyID` spelled with the Kelvin sign, count as duplicates by
+    /// default. `JSONDecoder` and Swift dictionaries treat them as one name and keep only one of the values.
+    ///
+    /// - Parameters:
+    ///   - data: The UTF-8 bytes of one JSON object or array.
+    ///   - rejectCanonicalAliases: Pass `false` only if every consumer compares member names byte by byte.
+    public static func validate(_ data: Data, rejectCanonicalAliases: Bool = true) throws(ValidationError) {
         var scanner = StrictJSONScanner(data)
         try scanner.validate(rejectCanonicalAliases: rejectCanonicalAliases)
     }
@@ -74,14 +96,7 @@ public enum StrictJSONDocument {
 /// dictionary alone cannot validate byte-preserved native evidence. The walk is over bytes and
 /// depth-capped, so a deeply nested payload refuses instead of overflowing the stack.
 package struct StrictJSONScanner {
-    package enum ScanError: Error, Equatable, Sendable {
-        case invalidJSON
-        case byteOrderMark
-        case scalarRoot
-        case duplicateMember(String)
-        case nonFiniteNumber
-        case nestingLimit
-    }
+    package typealias ScanError = StrictJSONDocument.ValidationError
 
     private enum MemberName: Hashable {
         case decodedBytes(Data)

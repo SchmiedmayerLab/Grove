@@ -48,13 +48,6 @@
     {
       "target": {
         "containerPath": "container:",
-        "identifier": "ResearchKitOnFHIRTests",
-        "name": "ResearchKitOnFHIRTests"
-      }
-    },
-    {
-      "target": {
-        "containerPath": "container:",
         "identifier": "RuntimeAssertionsTests",
         "name": "RuntimeAssertionsTests"
       }

@@ -6,7 +6,6 @@ builder:
         - FHIRModelsExtensions
         - FHIRPathParser
         - FHIRQuestionnaires
-        - ResearchKitOnFHIR
         - GroveTesting
         - XCTGrove
         - GroveAccessGuard
@@ -24,6 +23,7 @@ builder:
         - GroveFHIR
         - GroveFHIRContract
         - GroveFHIRMockPatients
+        - GroveProviderFHIR
         - EDFFormat
         - GroveFirebaseAccount
         - GroveFirebaseConfiguration
@@ -60,7 +60,6 @@ builder:
         - GroveQuestionnaireExtraction
         - GroveQuestionnaireCatalog
         - GroveQuestionnaireFHIR
-        - GroveQuestionnaireLegacy
         - XCTGroveQuestionnaire
         - GroveScheduler
         - GroveSensorKit

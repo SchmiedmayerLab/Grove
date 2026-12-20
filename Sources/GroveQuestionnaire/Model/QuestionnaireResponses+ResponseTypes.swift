@@ -138,6 +138,9 @@ extension QuestionnaireResponses {
             case none
             case string(String)
             case bool(Bool)
+            /// A date, a time of day, or both, in the Gregorian calendar of FHIR's `date`, `time` and `dateTime`,
+            /// whichever calendar the participant reads dates in. A date and time may carry the `timeZone` it was
+            /// given in; one without reads in the device's zone.
             case date(DateComponents)
             case number(Double)
             /// A number paired with the participant-chosen unit code (FHIR `unitOption`).

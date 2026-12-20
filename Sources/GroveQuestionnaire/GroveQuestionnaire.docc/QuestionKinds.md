@@ -48,7 +48,8 @@ Each custom question kind is defined as a Swift struct conforming to the ``Quest
 This struct has the following responsibilities:
 - Provide the UI that will be displayed whereever a question of this kind appears in a ``Questionnaire``;
 - Validate user-entered responses;
-- (Optional) enable support for FHIR-related operations such as creating a Grove ``Questionnaire`` from a [FHIR R4 Questionnaire](https://hl7.org/fhir/R4/questionnaire.html), or converting collected ``QuestionnaireResponses`` into a [FHIR R4 QuestionnaireResponse](https://hl7.org/fhir/R4/questionnaireresponse.html).
+- (Optional) enable support for FHIR-related operations such as creating a Grove ``Questionnaire`` from a [FHIR R4 Questionnaire](https://hl7.org/fhir/R4/questionnaire.html), writing a Grove ``Questionnaire`` into one, or converting collected ``QuestionnaireResponses`` into a [FHIR R4 QuestionnaireResponse](https://hl7.org/fhir/R4/questionnaireresponse.html).
+  In FHIR, a question of a custom kind is an item of one of FHIR's own types, marked as the kind, typically by a `questionnaire-itemControl` code: a consumer that doesn't know the kind asks a plain question of that type instead.
   See [`QuestionKindDefinitionWithFHIRSupport`](../../GroveQuestionnaireFHIR/GroveQuestionnaireFHIR.docc/GroveQuestionnaireFHIR.md) for more info.
 
 

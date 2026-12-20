@@ -132,6 +132,11 @@ public struct TextQuestion: TypedQuestion {
 // MARK: Dates
 
 /// A date, time, or date-and-time question (FHIR item types `date`, `time`, `dateTime`).
+///
+/// Answers and bounds are `DateComponents` in the Gregorian calendar, whichever calendar the participant reads
+/// dates in. Components that name another `calendar`, as `Calendar.dateComponents(in:from:)` returns them, are
+/// restated in the Gregorian calendar; all others are taken as Gregorian, so build them with a Gregorian calendar,
+/// not `Calendar.current`. ``initialValue(_:in:)`` starts the question at an instant.
 @available(iOS 18, macOS 15, watchOS 11, *)
 public struct DateQuestion: TypedQuestion {
     public typealias Answer = DateComponents
@@ -176,8 +181,13 @@ public struct DateQuestion: TypedQuestion {
         return copy
     }
 
+    /// Pre-fills the question with `date` as a participant in `timeZone` reads it (FHIR `initial[x]`).
+    public func initialValue(_ date: Date, in timeZone: TimeZone = .current) -> Self {
+        initialValue(style.answer(for: date, in: timeZone))
+    }
+
     public func _storeAnswer(_ answer: DateComponents) -> QuestionnaireResponses.Response.Value { // swiftlint:disable:this identifier_name
-        .date(answer)
+        .date(answer.restatedForDateAnswer())
     }
 
     public func _makeTasks() -> [Questionnaire.Task] { // swiftlint:disable:this identifier_name
@@ -247,23 +257,31 @@ public struct NumberQuestion: TypedQuestion {
     }
 
     public static func == (question: Self, value: Double) -> Questionnaire.Condition {
-        .responseValueComparison(taskId: question.id, operator: .equal, value: .decimal(value))
+        .responseValueComparison(taskId: question.id, operator: .equal, value: question.conditionValue(value))
     }
 
     public static func > (question: Self, value: Double) -> Questionnaire.Condition {
-        .responseValueComparison(taskId: question.id, operator: .greaterThan, value: .decimal(value))
+        .responseValueComparison(taskId: question.id, operator: .greaterThan, value: question.conditionValue(value))
     }
 
     public static func >= (question: Self, value: Double) -> Questionnaire.Condition {
-        .responseValueComparison(taskId: question.id, operator: .greaterThanOrEqual, value: .decimal(value))
+        .responseValueComparison(taskId: question.id, operator: .greaterThanOrEqual, value: question.conditionValue(value))
     }
 
     public static func < (question: Self, value: Double) -> Questionnaire.Condition {
-        .responseValueComparison(taskId: question.id, operator: .lessThan, value: .decimal(value))
+        .responseValueComparison(taskId: question.id, operator: .lessThan, value: question.conditionValue(value))
     }
 
     public static func <= (question: Self, value: Double) -> Questionnaire.Condition {
-        .responseValueComparison(taskId: question.id, operator: .lessThanOrEqual, value: .decimal(value))
+        .responseValueComparison(taskId: question.id, operator: .lessThanOrEqual, value: question.conditionValue(value))
+    }
+
+    /// The condition value for `value`, with the digits it was written with; in the question's unit for a quantity question.
+    private func conditionValue(_ value: Double) -> Questionnaire.Condition.Value {
+        guard valueKind == .quantity else {
+            return .decimal(value)
+        }
+        return .quantity(value: value, system: unit?.system, code: unit?.code, unit: unit?.display.base)
     }
 
     /// Bounds the accepted values (FHIR `minValue`/`maxValue`).

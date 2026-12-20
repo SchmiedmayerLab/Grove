@@ -15,7 +15,7 @@ import Testing
 
 
 @Suite
-struct FHIRToResearchKitTests {
+struct FHIRModelsExtensionsTests {
     private static let clock = FHIRPathClock(instant: Date(timeIntervalSince1970: 1_700_000_000), timeZone: utc)
     private static let utc = TimeZone.gmt
 

@@ -14,6 +14,28 @@ import XCTGroveQuestionnaire
 
 /// The answer controls the renderer draws, and the kinds an app can bring itself.
 final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
+    #if targetEnvironment(simulator)
+    @MainActor
+    func testFirstShortStrokeIsRecorded() {
+        launchAppAndStartExample("Annotate Image", in: .modelValues)
+        XCTAssert(questionnaire.question("t0").waitUntilAsked())
+        app.buttons["OpenImageAnnotationEditor"].tap()
+
+        let canvas = app.descendants(matching: .any)["ImageAnnotationCanvas"].firstMatch
+        XCTAssert(waitUntil(timeout: 5) { canvas.exists })
+        XCTAssertFalse(app.buttons["Done"].exists)
+        let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.4))
+        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.6))
+        // XCTest holds for 0.1 seconds before dragging at its default velocity.
+        start.press(forDuration: 0.1, thenDragTo: end)
+
+        XCTAssert(waitUntil(timeout: 5) {
+            app.buttons["Done"].exists && app.buttons["Undo"].exists && app.buttons["Undo"].isEnabled
+        }, "The first short stroke was not recorded.")
+    }
+    #endif
+
+
     @MainActor
     func testImageAnnotationEditorSupportsDrawingAndNativeZooming() {
         launchAppAndStartExample("Annotate Image", in: .modelValues)
@@ -23,10 +45,12 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
 
         let canvas = app.descendants(matching: .any)["ImageAnnotationCanvas"].firstMatch
         XCTAssert(waitUntil(timeout: 5) { canvas.exists })
+        // the questionnaire behind the sheet has a Close button of its own
+        let closeEditor = app.buttons["CloseImageAnnotationEditor"]
         XCTAssert(app.staticTexts["Where do you feel pain or stiffness?"].exists)
         XCTAssertFalse(app.staticTexts["Region"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["Move & Zoom"].exists)
-        XCTAssert(app.buttons["Close"].exists)
+        XCTAssert(closeEditor.exists)
         XCTAssertFalse(app.buttons["Done"].exists)
         XCTAssertFalse(app.buttons["Undo"].exists)
         XCTAssertFalse(app.buttons["Redo"].exists)
@@ -50,9 +74,10 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(app.buttons["Redo"].exists)
         XCTAssert(app.buttons["Undo"].isEnabled)
         XCTAssertFalse(app.buttons["Redo"].isEnabled)
+        XCTAssertFalse(closeEditor.exists)
         app.buttons["Undo"].tap()
         XCTAssert(app.buttons["Redo"].isEnabled)
-        XCTAssert(app.buttons["Close"].exists)
+        XCTAssert(waitUntil(timeout: 2) { closeEditor.exists })
         app.buttons["Redo"].tap()
         XCTAssert(waitUntil(timeout: 2) { app.buttons["Done"].exists })
 
@@ -60,11 +85,9 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(eraser.isSelected)
         XCTAssertFalse(painRegion.isSelected)
         strokeStart.press(forDuration: 0.1, thenDragTo: strokeEnd)
-        // the pass along the stroke takes it out entirely, and the erase is one step of the history
-        XCTAssert(waitUntil(timeout: 2) { app.buttons["Close"].exists })
-        // The history files the erase 150 ms after the pen lifts, and nothing on screen changes when it does:
-        // Undo was already enabled. An Undo before then would take back the Redo instead.
-        sleep(for: .milliseconds(400))
+        // the pass along the stroke takes it out entirely, and the erase is one step of the history;
+        // PencilKit reports the erase only once the pen lifts, so Undo has to wait for the editor to show it
+        XCTAssert(waitUntil(timeout: 5) { closeEditor.exists })
         XCTAssert(app.buttons["Undo"].isEnabled)
         app.buttons["Undo"].tap()
         XCTAssert(waitUntil(timeout: 2) { app.buttons["Done"].exists })
@@ -75,6 +98,38 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(questionnaire.waitUntilReadiness(.ready))
         questionnaire.tapPrimaryAction()
         assertResponseWasCollected(from: "Annotate Image")
+    }
+
+
+    @MainActor
+    func testUndoRightAfterErasingEverythingKeepsTheEditorOpen() {
+        launchAppAndStartExample("Annotate Image", in: .modelValues)
+
+        XCTAssert(questionnaire.question("t0").waitUntilAsked())
+        app.buttons["OpenImageAnnotationEditor"].tap()
+        let canvas = app.descendants(matching: .any)["ImageAnnotationCanvas"].firstMatch
+        XCTAssert(waitUntil(timeout: 5) { canvas.exists })
+        let strokeStart = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.4))
+        let strokeEnd = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.6))
+        strokeStart.press(forDuration: 0.1, thenDragTo: strokeEnd)
+        XCTAssert(waitUntil(timeout: 2) {
+            app.buttons["Done"].exists && app.buttons["Undo"].exists && app.buttons["Undo"].isEnabled
+        })
+        let undo = app.buttons["Undo"]
+        XCTAssert(undo.waitUntilSettled(timeout: 2))
+        let undoFrame = undo.frame
+
+        app.buttons["AnnotationEraser"].tap()
+        strokeStart.press(forDuration: 0.1, thenDragTo: strokeEnd)
+        XCTAssert(waitUntil(timeout: 2) { !app.buttons["Done"].exists })
+        XCTAssertEqual(undo.frame, undoFrame)
+        // The tap goes where Undo was while the drawing had its stroke, as soon as the drawing is empty.
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: undoFrame.midX, dy: undoFrame.midY))
+            .tap()
+        XCTAssert(waitUntil(timeout: 2) { app.buttons["Done"].exists })
+        XCTAssert(canvas.exists)
+        XCTAssert(app.buttons["Redo"].isEnabled)
     }
 
 

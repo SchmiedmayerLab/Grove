@@ -40,6 +40,11 @@ extension QuestionnaireResponses.Response {
         switch task.kind.variant {
         case let .custom(questionKind, config: _):
             if let questionKind = questionKind as? any QuestionKindDefinitionWithFHIREncodingSupport.Type {
+                // An unanswered question has no item, as for the built-in kinds below: an item without answers
+                // is invalid, and one for a disabled question fails the pair's validation.
+                if case .none = self.value, nestedResponses.isEmpty {
+                    return nil
+                }
                 // Swallowing an encoding error here would emit a contentless item for an
                 // answered question — silent data loss. Let the conversion fail instead.
                 responseItem.answer = try questionKind.toFHIR(self, for: task)
@@ -86,14 +91,9 @@ extension QuestionnaireResponses.Response {
                 }
                 value = .integer(FHIRPrimitive(FHIRInteger(integer)))
             case .quantity:
-                value = .quantity(Quantity(
-                    code: config.unitCode?.asFHIRStringPrimitive(),
-                    system: config.unitSystem?.asFHIRURIPrimitive(),
-                    unit: (config.unit.base.isEmpty ? config.unitCode : config.unit.base)?.asFHIRStringPrimitive(),
-                    value: response.asFHIRDecimalPrimitive()
-                ))
+                value = .quantity(Quantity(config.recordedUnit(ofAnswerIn: nil), value: response.shortestFHIRDecimal))
             case .decimal:
-                value = .decimal(response.asFHIRDecimalPrimitive())
+                value = .decimal(response.shortestFHIRDecimal)
             }
             responseItem.answer = [.init(value: value)]
         case let .quantity(response, unitCode):
@@ -101,24 +101,22 @@ extension QuestionnaireResponses.Response {
                 throw FHIRResponseConversionError("Invalid Input")
             }
             // The participant chose the unit (questionnaire-unitOption).
-            let unitOption = config.unitOptions.first { $0.code == unitCode }
             responseItem.answer = [
-                .init(value: .quantity(Quantity(
-                code: unitCode.asFHIRStringPrimitive(),
-                system: (unitOption?.system ?? config.unitSystem)?.asFHIRURIPrimitive(),
-                unit: (unitOption?.display.base ?? (config.unit.base.isEmpty ? unitCode : config.unit.base)).asFHIRStringPrimitive(),
-                value: response.asFHIRDecimalPrimitive()
-            )))
+                .init(value: .quantity(Quantity(config.recordedUnit(ofAnswerIn: unitCode), value: response.shortestFHIRDecimal)))
             ]
         case .choice(let response):
             guard case .choice(let config) = task.kind.variant else {
                 throw FHIRResponseConversionError("Invalid Input")
             }
-            var answers = try response.selectedOptions.map { optionId in
+            let selected = try response.selectedOptions.map { optionId in
                 guard let option = try ChoiceOptionResolver.token(optionId, in: config.options) else {
                     throw FHIRResponseConversionError("Unable to find option for '\(optionId)'")
                 }
-                return QuestionnaireResponseItemAnswer(value: try option.toFHIRAnswerValue(displayed: context.inBaseLanguage))
+                return option
+            }
+            // Answers follow the order of the options, which is the document order enableWhen reads them in.
+            var answers = try config.options.filter { option in selected.contains { $0.id == option.id } }.map { option in
+                QuestionnaireResponseItemAnswer(value: try option.toFHIRAnswerValue(displayed: context.inBaseLanguage))
             }
             if let otherText = response.freeTextOtherResponse {
                 answers.append(.init(value: .string(otherText.asFHIRStringPrimitive())))
@@ -184,42 +182,9 @@ extension QuestionnaireResponses.Response {
         guard case .dateTime(let config) = task.kind.variant else {
             throw FHIRResponseConversionError("Invalid Input")
         }
-        switch config.style {
-        case .dateOnly:
-            guard let year = response.year else {
-                throw FHIRResponseConversionError("Date answer is missing a year")
-            }
-            return .date(FHIRPrimitive(FHIRDate(
-                year: year,
-                month: response.month.map(numericCast),
-                day: response.day.map(numericCast)
-            )))
-        case .timeOnly:
-            return .time(FHIRPrimitive(FHIRTime(
-                hour: response.hour.map(numericCast) ?? 0,
-                minute: response.minute.map(numericCast) ?? 0,
-                second: response.second.map { Decimal($0) } ?? 0
-            )))
-        case .dateAndTime:
-            guard let year = response.year else {
-                throw FHIRResponseConversionError("Date answer is missing a year")
-            }
-            // Without a zone, FHIRModels serializes a DateTime as date-only,
-            // silently dropping the collected time of day; R4 also requires an
-            // offset whenever a time is present.
-            return .dateTime(FHIRPrimitive(DateTime(
-                date: FHIRDate(
-                    year: year,
-                    month: response.month.map(numericCast),
-                    day: response.day.map(numericCast)
-                ),
-                time: FHIRTime(
-                    hour: response.hour.map(numericCast) ?? 0,
-                    minute: response.minute.map(numericCast) ?? 0,
-                    second: response.second.map { Decimal($0) } ?? 0
-                ),
-                timezone: .current
-            )))
+        guard let value = config.style.fhirValue(of: response) else {
+            throw FHIRResponseConversionError("Date answer is missing a year")
         }
+        return value.answerValue
     }
 }

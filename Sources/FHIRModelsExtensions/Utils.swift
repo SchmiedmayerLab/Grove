@@ -52,8 +52,9 @@ extension DateTime {
             components.minute = timeComps.minute
             components.second = timeComps.second
         }
-        if let originalTimeZoneString {
-            components.timeZone = TimeZone(identifier: originalTimeZoneString)
+        // The parsed offset: an offset string such as `+09:00` is not a zone identifier.
+        if self.time != nil {
+            components.timeZone = self.timeZone
         }
         return components
     }
