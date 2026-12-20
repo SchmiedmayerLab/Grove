@@ -35,12 +35,18 @@ extension InheritedInvariantEvaluator {
     }
 
     /// Exact literal value discriminators; categories with multiple Codings remain unresolved.
-    struct FixedCodingSlice: Sendable {
+    struct FixedCodingSlice: Sendable, Equatable {
         let system: String
         let code: String
         let position: Int
         let codingExtension: Int
         let conceptExtension: Int?
+
+        // Match the literal selector's byte equality, including both Extension descriptors.
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.system.utf8.elementsEqual(rhs.system.utf8) && lhs.code.utf8.elementsEqual(rhs.code.utf8)
+                && lhs.position == rhs.position && lhs.codingExtension == rhs.codingExtension && lhs.conceptExtension == rhs.conceptExtension
+        }
 
         private func removeExtension(
             _ members: inout [String: LosslessJSONValue], extensionIndex: Int, remaining: inout Int

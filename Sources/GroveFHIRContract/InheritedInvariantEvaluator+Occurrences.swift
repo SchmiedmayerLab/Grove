@@ -25,6 +25,7 @@ extension InheritedInvariantEvaluator {
         // Parent paths are nonempty; an empty path has no cached traversal.
         fileprivate var path: [Int] = []
         fileprivate var identifierSliceBindingField: Int?
+        fileprivate var fixedCodingSlice: FixedCodingSlice?
         fileprivate var occurrences: [Located] = []
         fileprivate var cost = 0
     }
@@ -174,10 +175,14 @@ extension InheritedInvariantEvaluator {
         _ field: Field, root: Located, identifierDiscriminators: inout IdentifierDiscriminators,
         remaining: inout Int, cache: inout ParentCache
     ) -> LocatedResult {
-        let reusable = !field.identifierExtensionSlice && field.componentPattern == nil && field.choiceType == nil && field.fixedCodingSlice == nil
+        // Only selectors entirely within the parent walk can be reused here.
+        let fixedCodingReusable = field.fixedCodingSlice.map {
+            field.parents.indices.contains($0.position) && field.identifierSliceBindingField == nil
+        } ?? true
+        let reusable = !field.identifierExtensionSlice && field.componentPattern == nil && field.choiceType == nil && fixedCodingReusable
             && (field.identifierSliceBindingField == nil || (field.parents.count == 1 && field.sliceURL == nil))
         if reusable, cache.path == field.parents, cache.identifierSliceBindingField == field.identifierSliceBindingField,
-           cache.cost <= remaining {
+           cache.fixedCodingSlice == field.fixedCodingSlice, cache.cost <= remaining {
             remaining -= cache.cost
             return .known(cache.occurrences)
         }
@@ -209,6 +214,7 @@ extension InheritedInvariantEvaluator {
         if reusable {
             cache.path = field.parents
             cache.identifierSliceBindingField = field.identifierSliceBindingField
+            cache.fixedCodingSlice = field.fixedCodingSlice
             cache.occurrences = located
             cache.cost = before - remaining
         }
