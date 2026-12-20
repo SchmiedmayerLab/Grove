@@ -10,6 +10,7 @@ import Foundation
 import GeneratedOpenAIClient
 import GroveLLM
 import OpenAPIRuntime
+import OpenAPIURLSession
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
@@ -17,9 +18,9 @@ extension LLMOpenAILikeSession {
     /// Set up the OpenAI LLM execution client.
     ///
     /// - Parameters:
-    ///   - continuationObserver: A `ContinuationObserver` that tracks a Swift `AsyncThrowingStream` continuation for cancellation.
+    ///   - continuationObserver: The generation receiving output and tracking invocation cancellation.
     /// - Returns: `true` if the setup was successful, `false` otherwise.
-    func setup(with continuationObserver: ContinuationObserver<String, any Error>) async -> Bool {
+    func setup(with continuationObserver: OpenAIGeneration) async -> Bool {
         await MainActor.run {
             self.state = .loading
         }
@@ -38,7 +39,7 @@ extension LLMOpenAILikeSession {
 
         // Check access to the specified OpenAI model
         if self.schema.parameters.modelAccessTest,
-           await !self.modelAccessTest(continuation: continuationObserver.continuation) {
+           await !self.modelAccessTest(continuation: continuationObserver) {
             return false
         }
         
@@ -54,10 +55,11 @@ extension LLMOpenAILikeSession {
     private func initializeClient() -> Bool {
         self.openAiClient = OpenAICompatibleClientFactory.makeClient(
             serverURL: self.platform.configuration.serverUrl,
-            authToken: schema.parameters.overwritingAuthToken ?? platform.configuration.authToken,
+            authToken: platform.authToken(for: schema),
             keychainStorage: keychainStorage,
             retryPolicy: self.platform.configuration.retryPolicy,
             timeout: platform.configuration.timeout,
+            transport: platform.configuration.transport ?? URLSessionTransport(configuration: .init(session: platform.urlSession)),
             middlewares: platform.configuration.middlewares
         )
         return true
@@ -68,7 +70,7 @@ extension LLMOpenAILikeSession {
     /// - Parameters:
     ///   - continuation: A Swift `AsyncThrowingStream` that streams the generated output.
     /// - Returns: `true` if the model access test was successful, `false` otherwise.
-    private func modelAccessTest(continuation: AsyncThrowingStream<String, any Error>.Continuation) async -> Bool {
+    private func modelAccessTest(continuation: OpenAIGeneration) async -> Bool {
         do {
             if case let .undocumented(statusCode, _) = try await openAiClient
                 .retrieveModel(.init(path: .init(model: schema.parameters.modelType.rawValue))) {
@@ -78,7 +80,7 @@ extension LLMOpenAILikeSession {
             }
             return true
         } catch let error as ClientError {
-            Self.logger.error("GroveLLMOpenAI: Model access check - Connectivity Issues with the OpenAI API: \(error)")
+            Self.logger.error("GroveLLMOpenAI: Model access check failed due to a connectivity error.")
             await finishGenerationWithError(LLMOpenAIError.connectivityIssues(error), on: continuation)
         } catch {
             Self.logger.error("GroveLLMOpenAI: Model access check - unknown error occurred")

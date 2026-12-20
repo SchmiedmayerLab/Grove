@@ -19,6 +19,7 @@ public enum BatchSize: Hashable, Sendable {
     /// Each batch should contain `numSamples` samples.
     ///
     /// - Note: When using the ``AnchoredFetcher`` to fetch batches of samples, individual batches might be slightly larger than the limit defined here.
+    ///     For ECG sessions assembled within ``SensorKitECGProcessingLimits``, a sample is one session, and a batch also ends where those limits are reached.
     case numberOfSamples(_ numSamples: Int)
     
     /// Each batch should contain the samples from a time period of length `duration`.
@@ -28,6 +29,16 @@ public enum BatchSize: Hashable, Sendable {
     
     @inlinable internal static var `default`: Self {
         .numberOfSamples(100_000)
+    }
+
+    /// Whether ECG batches of this size are assembled from whole sessions across fetch results, which needs a sample
+    /// count and `limits`.
+    func assemblesECGSessions(within limits: SensorKitECGProcessingLimits?) -> Bool {
+        if case .numberOfSamples = self {
+            limits != nil
+        } else {
+            false
+        }
     }
 }
 
@@ -72,6 +83,22 @@ extension AnySensor {
         }
     }
     
+    /// Validates the caller's authority on the main actor immediately before issuing the stop command.
+    /// The method returns after SensorKit acknowledges the command.
+    @MainActor
+    public func stopRecording(checking check: @MainActor () throws -> Void) async throws {
+        let reader = SRSensorReader(self)
+        let delegate = StartStopRecordingDelegate(sensor: self)
+        reader.delegate = delegate
+        defer {
+            withExtendedLifetime((reader, delegate)) {}
+        }
+        try await issueRecordingStop(checking: check) { continuation in
+            delegate.continuation = continuation
+            reader.stopRecording()
+        }
+    }
+
     /// Fetches a list of all devices that collect data for this sensor.
     public func fetchDevices() async throws -> sending [SRDevice] {
         let reader = SRSensorReader(self)
@@ -133,6 +160,23 @@ extension AnySensor {
         let endDate = self.currentQuarantineBegin
         let startDate = endDate.addingTimeInterval(-fetchDuration.timeInterval)
         return try await fetch(from: device, timeRange: startDate..<endDate)
+    }
+}
+
+
+@MainActor
+func issueRecordingStop(
+    checking check: @MainActor () throws -> Void,
+    command: @MainActor (CheckedContinuation<Void, any Error>) -> Void
+) async throws {
+    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+        do {
+            try check()
+        } catch {
+            continuation.resume(throwing: error)
+            return
+        }
+        command(continuation)
     }
 }
 

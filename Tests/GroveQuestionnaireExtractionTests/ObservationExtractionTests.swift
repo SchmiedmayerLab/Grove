@@ -380,7 +380,7 @@ struct ObservationExtractionTests {
         let record = try ExchangeRecord(validating: json)
         #expect(record.kind == .active)
         #expect(record.subject == (try QuestionnaireExportFixtures.pseudonym))
-        #expect(record.version.identifier.identifier.value == "v0:test-key:1:RIiSEVoX9fCoWyNMZvL3QAPxmelpxzePPzRbQOfPtb0")
+        #expect(record.version.identifier.identifier.value == "v0:test-key:1:H_iEPBKNxgb-K0JbTwCz6mVOwPfYE_5v7eed793rkfk")
         try record.verifyVersion(in: scope)
         let graph = try ExchangeGraph(validating: json, kind: .active)
         try graph.validateDerivedKeys(in: scope)
@@ -394,7 +394,7 @@ struct ObservationExtractionTests {
             "v0:test-key:1:BJ68B1Ln-JzOKPDWOevEmnjQNsX0BheIosEdSGgRV1A",
             "v0:test-key:1:fZBQIWIeM0SUmHvsH68yGnBNNNz_jdJ9SFkWOMGuxKw",
             "v0:test-key:1:0Bqdjt59Tx6RlSNPK625TzKjLgrZiw6OHtnobZsfskk",
-            "v0:test-key:1:fE9dYA07a6yqebbrEAnnljfpr727wsDXFFvPxDPLuPI"
+            "v0:test-key:1:vWEnqVYPn6NbY1B5nX_YLI1qCplp7GrCquUM2owmsRU"
         ]))
     }
 
@@ -651,6 +651,26 @@ struct ObservationExtractionTests {
     }
 
     // MARK: Refusals
+
+    @Test("A panel component must declare the catalog code system", arguments: ["https://example.org/other-measurements", nil] as [String?])
+    func panelComponentRequiresItsCodeSystem(system: String?) throws {
+        var questionnaire = try Self.fixture("HomeVitals_questionnaire", as: ModelsR4.Questionnaire.self)
+        let panel = try #require(questionnaire.item?.firstIndex { $0.linkId.value?.string == "blood-pressure" })
+        let systolic = try #require(questionnaire.item?[panel].item?.firstIndex { $0.linkId.value?.string == "systolic" })
+        questionnaire.item?[panel].item?[systolic].code?[0].system = system.map { FHIRPrimitive(FHIRURI(stringLiteral: $0)) }
+        let response = try Self.fixture("HomeVitals_response", as: ModelsR4.QuestionnaireResponse.self)
+        let extractor = QuestionnaireObservationExtractor(questionnaire: questionnaire, response: response)
+
+        if system == nil {
+            #expect(throws: ObservationExtractionError.itemCodeMissing(linkID: "systolic")) {
+                try extractor.extract()
+            }
+        } else {
+            #expect(throws: ObservationExtractionError.componentNotInMeasurement(linkID: "systolic", code: "8480-6")) {
+                try extractor.extract()
+            }
+        }
+    }
 
     @Test("An instrument marking nothing refuses before any identity is minted")
     func unmarkedInstrumentRefuses() throws {

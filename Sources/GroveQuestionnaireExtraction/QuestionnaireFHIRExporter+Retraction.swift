@@ -14,7 +14,7 @@ extension QuestionnaireFHIRExporter {
     /// A response to take back, and when it was withdrawn.
     public struct Withdrawal: Sendable {
         /// The instrument and the response. Extracting them names the Observations the retraction lists; the retraction
-        /// withdraws the whole response record whatever they name.
+        /// withdraws the whole response record whatever they name. Use the same native submission identity as the export.
         public let record: Record
         /// When the response stopped being exposed, as the retraction's `Provenance.occurred` states it.
         public let withdrawnAt: Date
@@ -35,7 +35,7 @@ extension QuestionnaireFHIRExporter {
             case refused(ObservationExtractionError)
         }
 
-        /// The value of the response's business identifier, which names its source record; `nil` when it states none.
+        /// The value of the response's own business identifier, or `nil` when it states none.
         public let responseIdentifier: String?
         public let outcome: Outcome
 

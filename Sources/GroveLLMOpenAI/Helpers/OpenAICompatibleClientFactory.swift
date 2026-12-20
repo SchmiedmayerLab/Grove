@@ -52,7 +52,7 @@ enum OpenAICompatibleClientFactory {
 
         return Client(
             serverURL: serverURL,
-            transport: resolvedTransport,
+            transport: RetryMiddleware.Transport(resolvedTransport),
             middlewares: [
                 BearerAuthMiddleware(authToken: authToken, keychainStorage: keychainStorage),
                 RetryMiddleware(policy: retryPolicy)

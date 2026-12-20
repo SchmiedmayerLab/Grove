@@ -12,7 +12,7 @@ import SwiftUI
 
 /// The pre-Liquid-Glass message composer, used on platforms that don't offer the glass material.
 @available(iOS 18, macOS 15, watchOS 11, *)
-struct LegacyMessageInputView: View {
+struct LegacyMessageInputView: View { // swiftlint:disable:this type_body_length
     @Binding private var chat: Chat
     private let placeholder: LocalizedStringResource
     private let speechToText: Bool
@@ -121,6 +121,7 @@ struct LegacyMessageInputView: View {
             .composerField(field)
             .modifier(QuotationPickup(quotation: $quotation, isFocused: $textFieldIsFocused))
             .lineLimit(1...5)
+            .readableMessageWidth()
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
             .background(.thinMaterial, in: .rect(cornerRadius: 20, style: .continuous))
@@ -145,6 +146,7 @@ struct LegacyMessageInputView: View {
             }
             sendButton
         }
+        .centeredComposerRow()
     }
 
     private var sendButton: some View {

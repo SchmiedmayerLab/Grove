@@ -1,0 +1,64 @@
+# SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+# SPDX-License-Identifier: MIT
+
+require "fileutils"
+require "tmpdir"
+
+default_platform(:ios)
+
+platform :ios do
+  desc "Verify the first questionnaire annotation stroke on an iPhone 18 Pro simulator"
+  lane :questionnaire_first_stroke do |options|
+    root = File.expand_path("..", __dir__)
+    output_root = File.join(root, ".build", "questionnaire-ui")
+    FileUtils.mkdir_p(output_root)
+    output = Dir.mktmpdir("first-stroke-", output_root)
+    ENV["FL_REPORT_PATH"] = output
+    skip_docs
+
+    project = File.join(root, "Tests", "GroveQuestionnaireTests", "UITests", "UITests.xcodeproj")
+    resolved = File.join(project, "project.xcworkspace", "xcshareddata", "swiftpm", "Package.resolved")
+    resolve_packages = options[:resolve_packages].to_s == "true"
+    unless File.file?(resolved) || resolve_packages
+      UI.user_error!("Restore the TestApp Package.resolved used for verification, or pass resolve_packages:true to resolve dependencies.")
+    end
+
+    simulator = nil
+
+    begin
+      simulator = sh(
+        "xcrun", "simctl", "create", "Grove Questionnaire First Stroke",
+        "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro",
+        "com.apple.CoreSimulator.SimRuntime.iOS-27-2"
+      ).strip
+      sh("xcrun", "simctl", "boot", simulator)
+      sh("xcrun", "simctl", "bootstatus", simulator, "-b")
+
+      result = File.join(output, "FirstStroke.xcresult")
+      command = [
+        "xcodebuild", "test", "-project", project, "-scheme", "TestApp",
+        "-destination", "platform=iOS Simulator,id=#{simulator}",
+        "-only-testing:TestAppUITests/QuestionKindTests/testFirstShortStrokeIsRecorded",
+        "-derivedDataPath", options[:derived_data] || File.join(output_root, "DerivedData"),
+        "-resultBundlePath", result, "-parallel-testing-enabled", "NO",
+        "-quiet", "-skipPackagePluginValidation", "-skipMacroValidation",
+        "CODE_SIGNING_ALLOWED=YES", "CODE_SIGNING_REQUIRED=NO", "CODE_SIGN_IDENTITY=-", "COMPILER_INDEX_STORE_ENABLE=NO"
+      ]
+      command.concat(["-clonedSourcePackagesDirPath", options[:package_cache]]) if options[:package_cache]
+      unless resolve_packages
+        command.concat(["-disableAutomaticPackageResolution", "-onlyUsePackageVersionsFromResolvedFile", "-skipPackageUpdates"])
+      end
+      sh(*command)
+    ensure
+      if simulator
+        test_failed = !$!.nil?
+        system("xcrun", "simctl", "shutdown", simulator)
+        unless system("xcrun", "simctl", "delete", simulator)
+          message = "Could not delete the temporary simulator #{simulator}."
+          test_failed ? UI.error(message) : UI.user_error!(message)
+        end
+      end
+    end
+    UI.success("Result bundle: #{result}")
+  end
+end

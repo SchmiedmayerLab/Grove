@@ -27,10 +27,25 @@ public final class QuestionnaireFHIRExporter: Sendable {
     public struct Record: Sendable {
         let questionnaire: ModelsR4.Questionnaire
         let response: ModelsR4.QuestionnaireResponse
+        let nativeSubmissionID: String?
 
+        /// Uses the response's business identifier value as the native record identity.
         public init(questionnaire: ModelsR4.Questionnaire, response: ModelsR4.QuestionnaireResponse) {
             self.questionnaire = questionnaire
             self.response = response
+            self.nativeSubmissionID = nil
+        }
+
+        /// Uses a stable native submission identity assigned by a trusted repository within the exporter's scope.
+        ///
+        /// Use the same nonempty value for every export, retry and withdrawal of the submission. The response must
+        /// still state its own identifier, which the exchange copy retains. The override only enters key derivation.
+        public init(
+            questionnaire: ModelsR4.Questionnaire, response: ModelsR4.QuestionnaireResponse, nativeSubmissionID: String
+        ) {
+            self.questionnaire = questionnaire
+            self.response = response
+            self.nativeSubmissionID = nativeSubmissionID
         }
     }
 
@@ -44,7 +59,7 @@ public final class QuestionnaireFHIRExporter: Sendable {
             case refused(ObservationExtractionError)
         }
 
-        /// The value of the response's business identifier, which names its source record; `nil` when it states none.
+        /// The value of the response's own business identifier, or `nil` when it states none.
         public let responseIdentifier: String?
         public let outcome: Outcome
 
@@ -103,7 +118,8 @@ extension QuestionnaireFHIRExporter {
             questionnaire: record.questionnaire,
             response: record.response,
             identityScope: producer.identityScope,
-            repositoryScope: repositoryScope
+            repositoryScope: repositoryScope,
+            nativeSubmissionID: record.nativeSubmissionID
         )
     }
 

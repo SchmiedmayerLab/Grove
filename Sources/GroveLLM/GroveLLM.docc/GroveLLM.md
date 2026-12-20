@@ -232,6 +232,8 @@ func embedBatch(using provider: some LLMEmbeddingProvider) async throws -> [[Flo
 
 - ``LLMSchema``
 - ``LLMSession``
+- ``LLMGenerationSession``
+- <doc:GenerationEvents>
 - ``LLMState``
 - ``LLMError``
 

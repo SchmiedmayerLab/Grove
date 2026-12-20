@@ -117,6 +117,20 @@ class Availability(object):
         return components
 
 
+def sdk_guard(availability: Optional[Availability]) -> Optional[str]:
+    """The compiler condition that code naming a platform 27 symbol compiles under, or `None` for earlier symbols.
+
+    Only the platform 27 SDKs declare these symbols, and they ship with Swift 6.4. Guarding the code with the compiler
+    version keeps the package building with an earlier SDK (Xcode 26), where the symbol does not exist at all.
+    """
+    if availability is None:
+        return None
+    versions = (availability.iOS, availability.macOS, availability.watchOS, availability.visionOS)
+    if any(version is not None and _parse_version(version)[0] >= 27 for version in versions):
+        return 'compiler(>=6.4)'
+    return None
+
+
 def is_availability_restricted(availability: Optional[Availability], enclosing: Optional[Availability] = None) -> bool:
     """True iff `availability` still constrains at least one platform beyond the floor in effect — the
     deployment target, raised by any enclosing `@available` gate (see `Availability.components`)."""
@@ -479,6 +493,13 @@ quantity_types: list[SampleType] = [
         canonical_title='Heart Rate Variability SDNN',
         unit='.secondUnit(with: .milli)',
         doc='A quantity sample type that measures the standard deviation of heartbeat intervals.'
+    ),
+    quantity_type(
+        availability=Availability(iOS='27.0', macOS='27.0', watchOS='27.0', visionOS='27.0'),
+        identifier='heartRateVariabilityRMSSD',
+        canonical_title='Heart Rate Variability RMSSD',
+        unit='.secondUnit(with: .milli)',
+        doc='A quantity sample type that measures the root mean square of successive heartbeat interval differences.'
     ),
     quantity_type(
         identifier='heartRateRecoveryOneMinute',
@@ -1366,6 +1387,24 @@ category_types: list[SampleType] = [
         identifier='bleedingAfterPregnancy',
         canonical_title='Bleeding After Pregnancy',
         doc='A category type that records bleeding after pregnancy as a symptom.'
+    ),
+    category_type(
+        availability=Availability(iOS='26.2', macOS='26.2', watchOS='26.2', visionOS='26.2'),
+        identifier='hypertensionEvent',
+        canonical_title='Hypertension Notification',
+        doc='A category sample type that records a hypertension screening notification.'
+    ),
+    category_type(
+        availability=Availability(iOS='27.0', macOS='27.0', watchOS='27.0', visionOS='27.0'),
+        identifier='bleedingAfterMenopause',
+        canonical_title='Bleeding After Menopause',
+        doc='A category sample type that records bleeding after menopause.'
+    ),
+    category_type(
+        availability=Availability(iOS='27.0', macOS='27.0', watchOS='27.0', visionOS='27.0'),
+        identifier='menopausalState',
+        canonical_title='Menopausal State',
+        doc='A category sample type that records menopausal state.'
     ),
     # Symptoms: Skin and Hair
     category_type(
