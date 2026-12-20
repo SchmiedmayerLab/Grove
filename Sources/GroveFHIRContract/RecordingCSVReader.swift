@@ -113,6 +113,8 @@ public struct RecordingCSVReader: Sendable {
     public enum ReaderError: Error, Equatable {
         /// A field violates its registered type, canonical number form, or absence rule.
         case invalidColumnValue(row: Int, column: String)
+        /// The fields of one nullable group, one optional source object, are neither all empty nor all non-empty.
+        case incompleteNullableGroup(row: Int, group: String)
         /// The format publishes no column set, so it is not a tabular recording.
         case notTabular(RegisteredRecordingFormat)
         /// The payload is not the UTF-8 the registry requires.
@@ -182,6 +184,8 @@ extension RecordingCSVReader.ReaderError: CustomStringConvertible {
         switch self {
         case let .invalidColumnValue(row, column):
             "row \(row): the value of column \(column) violates its registered type, canonical number form or absence rule"
+        case let .incompleteNullableGroup(row, group):
+            "row \(row): the fields of nullable group \(group) are neither all empty nor all present"
         case .notTabular(let format):
             "the format \(format.rawValue) publishes no columns, so it is not a tabular recording"
         case .invalidUTF8:

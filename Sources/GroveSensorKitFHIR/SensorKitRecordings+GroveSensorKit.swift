@@ -239,7 +239,7 @@ extension CMRecordedAccelerometerData.SafeRepresentation: SensorKitTabularSample
     public func groveRecordingFields(deviceProductType: String) -> [RecordingCSVWriter.Field] {
         [
             .timestamp(timestamp),
-            .text(String(identifier)),
+            .unsignedInteger(identifier),
             .number(acceleration.x),
             .number(acceleration.y),
             .number(acceleration.z),
@@ -284,7 +284,7 @@ extension CMRecordedPressureData.SafeRepresentation: SensorKitTabularSample {
     public func groveRecordingFields(deviceProductType: String) -> [RecordingCSVWriter.Field] {
         [
             .timestamp(timestamp),
-            .text(String(identifier)),
+            .unsignedInteger(identifier),
             .number(pressure.converted(to: .kilopascals).value),
             .number(temperature.converted(to: .celsius).value),
             .text(deviceProductType)
