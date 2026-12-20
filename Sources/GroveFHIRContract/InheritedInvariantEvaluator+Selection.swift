@@ -84,75 +84,6 @@ extension InheritedInvariantEvaluator {
         }
     }
 
-    static func selectFixedCodingSlice(_ occurrences: [Occurrence], selector: FixedCodingSlice, remaining: inout Int) -> ReadResult {
-        var selected: [Occurrence] = []
-        for occurrence in occurrences {
-            guard occurrence.representation == .object else {
-                return .unresolved
-            }
-            switch selector.selection(occurrence.members, remaining: &remaining) {
-            case .member:
-                selected.append(occurrence)
-            case .nonmember:
-                continue
-            case .unresolved:
-                return .unresolved
-            }
-        }
-        return .known(selected)
-    }
-
-    static func selectFirstMember(
-        _ occurrences: [Occurrence], field: Field, memberIndex: Int,
-        identifierDiscriminators: inout IdentifierDiscriminators, remaining: inout Int
-    ) -> ReadResult {
-        if let bindingIndex = field.identifierSliceBindingField {
-            guard let selector = GeneratedProfileValidation.requiredBindingFields[bindingIndex].identifierSlice else {
-                return .unresolved
-            }
-            if field.identifierExtensionSlice {
-                return selectIdentifierExtensionSlice(
-                    occurrences,
-                    selector: selector,
-                    extensionMember: GeneratedProfileValidation.inheritedInvariantMembers[field.target],
-                    remaining: &remaining
-                )
-            }
-            return identifierDiscriminators.select(occurrences, memberIndex: memberIndex, selector: selector)
-        }
-        if let pattern = field.componentPattern {
-            return selectComponentSlice(occurrences, pattern: pattern)
-        }
-        if let choiceType = field.choiceType {
-            guard occurrences.allSatisfy({ $0.typeCode != nil }) else {
-                return .unresolved
-            }
-            return .known(occurrences.filter { $0.typeCode == choiceType })
-        }
-        return .known(occurrences)
-    }
-
-    static func selectComponentSlice(_ occurrences: [Occurrence], pattern: ComponentPattern) -> ReadResult {
-        let names = GeneratedProfileValidation.inheritedInvariantShapes[pattern.shape].knownNames
-        var selected: [Occurrence] = []
-        for occurrence in occurrences {
-            let members = occurrence.members
-            guard occurrence.representation == .object, members.count <= 512,
-                  members.keys.allSatisfy(names.contains), members["_modifierExtension"] == nil else {
-                return .unresolved
-            }
-            switch pattern.selection(members) {
-            case .member:
-                selected.append(occurrence)
-            case .nonmember:
-                continue
-            case .unresolved:
-                return .unresolved
-            }
-        }
-        return .known(selected)
-    }
-
     /// Scoped to one original root and populated only after a successful member read.
     /// Different generated root members retain independent discriminator evidence.
     struct IdentifierDiscriminators {
@@ -205,6 +136,78 @@ extension InheritedInvariantEvaluator {
             }
             return .known(selected)
         }
+    }
+
+    static func selectFixedCodingSlice(_ occurrences: [Occurrence], selector: FixedCodingSlice, remaining: inout Int) -> ReadResult {
+        var selected: [Occurrence] = []
+        for occurrence in occurrences {
+            guard occurrence.representation == .object else {
+                return .unresolved
+            }
+            switch selector.selection(occurrence.members, remaining: &remaining) {
+            case .member:
+                selected.append(occurrence)
+            case .nonmember:
+                continue
+            case .unresolved:
+                return .unresolved
+            }
+        }
+        return .known(selected)
+    }
+
+    static func selectFirstMember(
+        _ occurrences: [Occurrence],
+        field: Field,
+        memberIndex: Int,
+        identifierDiscriminators: inout IdentifierDiscriminators,
+        remaining: inout Int
+    ) -> ReadResult {
+        if let bindingIndex = field.identifierSliceBindingField {
+            guard let selector = GeneratedProfileValidation.requiredBindingFields[bindingIndex].identifierSlice else {
+                return .unresolved
+            }
+            if field.identifierExtensionSlice {
+                return selectIdentifierExtensionSlice(
+                    occurrences,
+                    selector: selector,
+                    extensionMember: GeneratedProfileValidation.inheritedInvariantMembers[field.target],
+                    remaining: &remaining
+                )
+            }
+            return identifierDiscriminators.select(occurrences, memberIndex: memberIndex, selector: selector)
+        }
+        if let pattern = field.componentPattern {
+            return selectComponentSlice(occurrences, pattern: pattern)
+        }
+        if let choiceType = field.choiceType {
+            guard occurrences.allSatisfy({ $0.typeCode != nil }) else {
+                return .unresolved
+            }
+            return .known(occurrences.filter { $0.typeCode == choiceType })
+        }
+        return .known(occurrences)
+    }
+
+    static func selectComponentSlice(_ occurrences: [Occurrence], pattern: ComponentPattern) -> ReadResult {
+        let names = GeneratedProfileValidation.inheritedInvariantShapes[pattern.shape].knownNames
+        var selected: [Occurrence] = []
+        for occurrence in occurrences {
+            let members = occurrence.members
+            guard occurrence.representation == .object, members.count <= 512,
+                  members.keys.allSatisfy(names.contains), members["_modifierExtension"] == nil else {
+                return .unresolved
+            }
+            switch pattern.selection(members) {
+            case .member:
+                selected.append(occurrence)
+            case .nonmember:
+                continue
+            case .unresolved:
+                return .unresolved
+            }
+        }
+        return .known(selected)
     }
 
     /// The signed selector still checks all original non-extension fields. Only an established
