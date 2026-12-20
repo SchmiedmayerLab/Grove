@@ -113,10 +113,27 @@ enum PairRules {
 
     static func object(_ resource: some Encodable) throws -> FHIRJSONObject {
         let data = try JSONEncoder().encode(resource)
-        guard let object = try JSONSerialization.jsonObject(with: data) as? FHIRJSONObject else {
+        guard case let .object(members) = try LosslessJSONValue(parsing: data) else {
             throw ContractError.invalidQuestionnaireCanonical("non-object FHIR JSON")
         }
-        return object
+        return members.mapValues(foundationValue)
+    }
+
+    private static func foundationValue(_ value: LosslessJSONValue) -> Any {
+        switch value {
+        case let .object(members):
+            members.mapValues(foundationValue)
+        case let .array(elements):
+            elements.map(foundationValue)
+        case let .string(string):
+            string
+        case let .number(digits):
+            NSDecimalNumber(string: digits, locale: Locale(identifier: "en_US_POSIX"))
+        case let .boolean(boolean):
+            boolean
+        case .null:
+            NSNull()
+        }
     }
 
     // Validation is accumulated before one deterministic sort so callers can compare reports.

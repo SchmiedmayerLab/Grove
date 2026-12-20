@@ -305,10 +305,20 @@ struct FHIRDateExportTests {
     @Test
     func pairValidationComparesTimesByValue() {
         // A bound is inclusive, however its seconds are spelled.
-        #expect(PairRules.lessThanOrEqual("11:30:00.0", "11:30:00") == true)
-        #expect(PairRules.lessThanOrEqual("11:30:00", "11:30:00.0") == true)
-        #expect(PairRules.lessThanOrEqual("11:30:00.5", "11:30:00") == false)
+        #expect(PairRules.lessThanOrEqual("11:30:00.0", "11:30:00", valueKey: "valueTime") == true)
+        #expect(PairRules.lessThanOrEqual("11:30:00", "11:30:00.0", valueKey: "valueTime") == true)
+        #expect(PairRules.lessThanOrEqual("11:30:00.5", "11:30:00", valueKey: "valueTime") == false)
         // A leap second is the last second of its minute, not the first of the next.
-        #expect(PairRules.lessThanOrEqual("13:00:00", "12:59:60") == false)
+        #expect(PairRules.lessThanOrEqual("13:00:00", "12:59:60", valueKey: "valueTime") == false)
+    }
+
+    @Test
+    func inclusiveDateTimeBoundsCompareInstants() {
+        let bound = "2026-12-03T10:00:00Z"
+        let sameInstant = "2026-12-03T11:00:00.0+01:00"
+        let later = "2026-12-03T11:00:00.5+01:00"
+        #expect(PairRules.lessThanOrEqual(sameInstant, bound, valueKey: "valueDateTime") == true)
+        #expect(PairRules.lessThanOrEqual(bound, sameInstant, valueKey: "valueDateTime") == true)
+        #expect(PairRules.lessThanOrEqual(later, bound, valueKey: "valueDateTime") == false)
     }
 }
