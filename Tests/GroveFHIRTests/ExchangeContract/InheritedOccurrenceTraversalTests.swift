@@ -167,8 +167,11 @@ struct InheritedOccurrenceTraversalTests {
                     selected = matching
                 } else if position == 0 {
                     guard case .known(let matching) = Evaluator.selectFirstMember(
-                        occurrences, field: field, memberIndex: index,
-                        identifierDiscriminators: &identifierDiscriminators, remaining: &remaining
+                        occurrences,
+                        field: field,
+                        memberIndex: index,
+                        identifierDiscriminators: &identifierDiscriminators,
+                        remaining: &remaining
                     ) else {
                         return .unresolved
                     }

@@ -13,6 +13,21 @@ import Testing
 
 struct InheritedIdentifierDiscriminatorTests {
     private typealias Evaluator = InheritedInvariantEvaluator
+
+    private enum SelectionSnapshot<Element: Equatable>: Equatable {
+        case known([Element])
+        case unresolved
+    }
+
+    private struct LocatedSnapshot: Equatable {
+        let indices: [Int]
+        let members: [String: LosslessJSONValue]
+        let hasValue: Bool
+        let representation: Evaluator.Representation
+        let shape: Int?
+        let typeCode: String?
+    }
+
     private let roleSystem = "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
 
     private func identifier(_ code: String, system: String? = nil, extra: [String: LosslessJSONValue] = [:]) -> LosslessJSONValue {
@@ -27,9 +42,11 @@ struct InheritedIdentifierDiscriminatorTests {
         }
     }
 
-    private func indices(_ result: Evaluator.ReadResult) -> [Int]? {
-        guard case .known(let selected) = result else { return nil }
-        return selected.map(\.index)
+    private func indices(_ result: Evaluator.ReadResult) -> SelectionSnapshot<Int> {
+        guard case .known(let selected) = result else {
+            return .unresolved
+        }
+        return .known(selected.map(\.index))
     }
 
     @Test
@@ -43,12 +60,12 @@ struct InheritedIdentifierDiscriminatorTests {
         var discriminators = Evaluator.IdentifierDiscriminators()
         for (binding, expected) in [(40, [2, 3]), (41, [1]), (42, [0]), (40, [2, 3])] {
             let selector = try #require(GeneratedProfileValidation.requiredBindingFields[binding].identifierSlice)
-            #expect(indices(discriminators.select(values, memberIndex: 415, selector: selector)) == expected)
+            #expect(indices(discriminators.select(values, memberIndex: 415, selector: selector)) == .known(expected))
         }
         let unicode = RequiredBindingEvaluator.IdentifierSlice(name: "unicode", system: roleSystem, code: "é")
-        #expect(indices(discriminators.select(values, memberIndex: 415, selector: unicode)) == [7])
+        #expect(indices(discriminators.select(values, memberIndex: 415, selector: unicode)) == .known([7]))
         let urn = RequiredBindingEvaluator.IdentifierSlice(name: "urn", system: "urn:iso:std:iso:11073:10101", code: "source-record")
-        #expect(indices(discriminators.select(values, memberIndex: 415, selector: urn)) == [5])
+        #expect(indices(discriminators.select(values, memberIndex: 415, selector: urn)) == .known([5]))
     }
 
     @Test
@@ -75,26 +92,25 @@ struct InheritedIdentifierDiscriminatorTests {
             var discriminators = Evaluator.IdentifierDiscriminators()
             for binding in [40, 41, 42, 40] {
                 let selector = try #require(GeneratedProfileValidation.requiredBindingFields[binding].identifierSlice)
-                #expect(indices(discriminators.select(values, memberIndex: 415, selector: selector)) == nil)
+                #expect(indices(discriminators.select(values, memberIndex: 415, selector: selector)) == .unresolved)
             }
         }
     }
 
-    private struct LocatedSnapshot: Equatable {
-        let indices: [Int]
-        let members: [String: LosslessJSONValue]
-        let hasValue: Bool
-        let representation: Evaluator.Representation
-        let shape: Int?
-        let typeCode: String?
-    }
-
-    private func snapshot(_ result: Evaluator.LocatedResult) -> [LocatedSnapshot]? {
-        guard case .known(let values) = result else { return nil }
-        return values.map {
-            .init(indices: $0.indices.indices, members: $0.occurrence.members, hasValue: $0.occurrence.hasValue,
-                  representation: $0.occurrence.representation, shape: $0.occurrence.shape, typeCode: $0.occurrence.typeCode)
+    private func snapshot(_ result: Evaluator.LocatedResult) -> SelectionSnapshot<LocatedSnapshot> {
+        guard case .known(let values) = result else {
+            return .unresolved
         }
+        return .known(values.map {
+            LocatedSnapshot(
+                indices: $0.indices.indices,
+                members: $0.occurrence.members,
+                hasValue: $0.occurrence.hasValue,
+                representation: $0.occurrence.representation,
+                shape: $0.occurrence.shape,
+                typeCode: $0.occurrence.typeCode
+            )
+        })
     }
 
     @Test
@@ -107,11 +123,13 @@ struct InheritedIdentifierDiscriminatorTests {
         let extensionValue: LosslessJSONValue = .array([.object(["url": .string("https://example.org/a"), "valueCode": .string("yes")])])
         let roots: [[String: LosslessJSONValue]] = [
             [:], ["identifier": .array([])], ["identifier": .null],
-            ["identifier": .array([
-                identifier("source-output", extra: ["system": .string("https://example.org/output"), "value": .string("one")]),
-                identifier("source-record", extra: ["_use": .object(["id": .string("only")]), "period": .object(["id": .string("only")])]),
-                identifier("writer-record", extra: ["use": .string("official")])
-            ])],
+            [
+                "identifier": .array([
+                    identifier("source-output", extra: ["system": .string("https://example.org/output"), "value": .string("one")]),
+                    identifier("source-record", extra: ["_use": .object(["id": .string("only")]), "period": .object(["id": .string("only")])]),
+                    identifier("writer-record", extra: ["use": .string("official")])
+                ])
+            ],
             ["identifier": .array([identifier("source-record", extra: ["extension": extensionValue]), identifier("source-output")])],
             ["identifier": .array([identifier("source-record"), .object([:])])]
         ]
@@ -134,8 +152,13 @@ struct InheritedIdentifierDiscriminatorTests {
         let plain = try #require(fields.first { $0.identifierSliceBindingField == 40 && !$0.identifierExtensionSlice && $0.parents.isEmpty })
         var shared = Evaluator.IdentifierDiscriminators()
         var remaining = 4096
-        #expect(snapshot(Evaluator.locate(plain, root: extended, identifierDiscriminators: &shared, remaining: &remaining)) == nil)
-        #expect(snapshot(Evaluator.locate(preserved, root: extended, identifierDiscriminators: &shared, remaining: &remaining))?.map(\.indices) == [[0, 0]])
-        #expect(snapshot(Evaluator.locate(plain, root: extended, identifierDiscriminators: &shared, remaining: &remaining)) == nil)
+        #expect(snapshot(Evaluator.locate(plain, root: extended, identifierDiscriminators: &shared, remaining: &remaining)) == .unresolved)
+        let preservedResult = snapshot(Evaluator.locate(preserved, root: extended, identifierDiscriminators: &shared, remaining: &remaining))
+        if case .known(let snapshots) = preservedResult {
+            #expect(snapshots.map(\.indices) == [[0, 0]])
+        } else {
+            Issue.record("Expected the extension occurrence to be resolved")
+        }
+        #expect(snapshot(Evaluator.locate(plain, root: extended, identifierDiscriminators: &shared, remaining: &remaining)) == .unresolved)
     }
 }

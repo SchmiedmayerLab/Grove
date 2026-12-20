@@ -240,12 +240,23 @@ extension StructuralRuleEvaluator {
 }
 
 extension StructuralRuleEvaluator {
+    struct OrdinaryAbsence: Sendable {
+        let fieldIndex: Int
+        let parentBounds: [GeneratedProfileValidation.Cardinality]
+        let ruleIDs: [Int]
+    }
+
+    struct PresentCardinality: Sendable {
+        let direct: [Int: [Int]]
+        let inherited: [Int: [Int]]
+    }
+
     private static func resolveParents(
         _ path: [Member],
         root: [String: LosslessJSONValue],
         remaining: inout Int,
         requireKnownModifierContext: Bool = false,
-        bounds: [GeneratedProfileValidation.Cardinality]? = nil
+        bounds: [GeneratedProfileValidation.Cardinality] = []
     ) -> ParentResolution {
         var current = [ParentOccurrence(members: root, indices: .init())]
         for (position, step) in path.enumerated() {
@@ -254,7 +265,7 @@ extension StructuralRuleEvaluator {
                 guard case .known(let occurrences) = step.occurrences(in: parent.members, remaining: &remaining) else {
                     return .unresolved
                 }
-                if let bound = bounds?[position],
+                if let bound = bounds.isEmpty ? nil : bounds[position],
                    occurrences.count < bound.minimum || bound.maximum.map({ occurrences.count > $0 }) == true {
                     return .unresolved
                 }
@@ -276,27 +287,23 @@ extension StructuralRuleEvaluator {
         return .known(current)
     }
 
-    struct OrdinaryAbsence: Sendable {
-        let fieldIndex: Int
-        let parentBounds: [GeneratedProfileValidation.Cardinality]
-        let ruleIDs: [Int]
-    }
-
-    struct PresentCardinality: Sendable {
-        let direct: [Int: [Int]]
-        let inherited: [Int: [Int]]
-    }
-
     /// Only generated min=0 or max=* rules use this complete, present occurrence count.
     static func presentCardinalityFindings(
         _ ids: [Int], count: Int, canonicalProfile: String
     ) -> [StructuralProfileEvidence.Finding] {
-        guard count > 0 else { return [] }
+        guard count > 0 else {
+            return []
+        }
         return ids.compactMap { id in
-            guard let rule = GeneratedProfileValidation.presentCardinalityRules[id] else { return nil }
+            guard let rule = GeneratedProfileValidation.presentCardinalityRules[id] else {
+                return nil
+            }
             return .init(
                 rule: .bound(id: id, canonicalRule: rule, canonicalProfile: canonicalProfile),
-                passed: true, occurrenceCount: count, parentIndices: [], failedOccurrenceIndices: []
+                passed: true,
+                occurrenceCount: count,
+                parentIndices: [],
+                failedOccurrenceIndices: []
             )
         }
     }
@@ -325,7 +332,10 @@ extension StructuralRuleEvaluator {
                   application.parentBounds.count == field.parents.count,
                   application.parentBounds.last?.minimum == 0,
                   case .known(let parents) = resolveParents(
-                      field.parents, root: root, remaining: &remaining, requireKnownModifierContext: true,
+                      field.parents,
+                      root: root,
+                      remaining: &remaining,
+                      requireKnownModifierContext: true,
                       bounds: application.parentBounds
                   ), parents.isEmpty, remaining > 0 else {
                 continue
@@ -396,34 +406,8 @@ extension StructuralRuleEvaluator {
         var findings: [FieldOutcome] = []
         var applicable = false
         for parent in parents {
-            let count: Int
-            var failed: [Int] = []
-            if parent.members[field.member.metadataName] != nil {
-                guard case .known(let occurrences) = arm.read(parent.members, remaining: &remaining, allowEmptyObject: false) else {
-                    return .unresolved
-                }
-                do {
-                    for occurrence in occurrences {
-                        try StaticObservationPresenceProjection.proveOccurrence(
-                            occurrence, remaining: &remaining, requireLiteralPrimitiveExtensionPayload: true
-                        )
-                    }
-                } catch {
-                    return .unresolved
-                }
-                count = occurrences.count
-            } else {
-                guard case .known(let occurrences) = field.member.occurrences(in: parent.members, remaining: &remaining) else {
-                    return .unresolved
-                }
-                count = occurrences.count
-                for (index, occurrence) in occurrences.enumerated() {
-                    if !field.wireKind.matches(occurrence) {
-                        failed.append(index)
-                    } else if !arm.provedPrimitiveValue(occurrence) {
-                        return .unresolved
-                    }
-                }
+            guard let (count, failed) = readNestedPrimitive(field, arm: arm, parent: parent, remaining: &remaining) else {
+                return .unresolved
             }
             guard count > 0 else {
                 continue
@@ -436,5 +420,40 @@ extension StructuralRuleEvaluator {
             }
         }
         return applicable ? .findings(findings) : .notApplicable
+    }
+
+    private static func readNestedPrimitive(
+        _ field: Field, arm: InheritedInvariantEvaluator.Arm, parent: ParentOccurrence, remaining: inout Int
+    ) -> (count: Int, failed: [Int])? {
+        let count: Int
+        var failed: [Int] = []
+        if parent.members[field.member.metadataName] != nil {
+            guard case .known(let occurrences) = arm.read(parent.members, remaining: &remaining, allowEmptyObject: false) else {
+                return nil
+            }
+            do {
+                for occurrence in occurrences {
+                    try StaticObservationPresenceProjection.proveOccurrence(
+                        occurrence, remaining: &remaining, requireLiteralPrimitiveExtensionPayload: true
+                    )
+                }
+            } catch {
+                return nil
+            }
+            count = occurrences.count
+        } else {
+            guard case .known(let occurrences) = field.member.occurrences(in: parent.members, remaining: &remaining) else {
+                return nil
+            }
+            count = occurrences.count
+            for (index, occurrence) in occurrences.enumerated() {
+                if !field.wireKind.matches(occurrence) {
+                    failed.append(index)
+                } else if !arm.provedPrimitiveValue(occurrence) {
+                    return nil
+                }
+            }
+        }
+        return (count, failed)
     }
 }
