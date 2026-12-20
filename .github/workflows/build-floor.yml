@@ -14,7 +14,8 @@ name: Deployment Floor
 # regular Tests workflow can't catch a missing annotation — it builds at the current OS wave (OS 26),
 # where every API is available. Build-only: no tests run and the deployment target is never overridden.
 #
-# A pull request that changes nothing these builds compile skips them, and the gate below still passes.
+# A pull request that changes nothing these builds compile skips them, and the gate below still passes. That includes
+# one that only edits this workflow: its builds then run on main.
 
 on:
   push:
@@ -44,7 +45,7 @@ jobs:
       - id: floor
         uses: ./.github/actions/changed-files
         with:
-          pattern: '\.(swift|h|m|modulemap)$|^packages\.toml$|^Scripts/(build-floor|build_support)\.py$|^\.github/(workflows/build-floor\.yml$|actions/changed-files/)'
+          pattern: '\.(swift|h|m|modulemap)$|^packages\.toml$|^Scripts/(build-floor|build_support)\.py$'
 
   build-floor:
     name: ${{matrix.name}}
