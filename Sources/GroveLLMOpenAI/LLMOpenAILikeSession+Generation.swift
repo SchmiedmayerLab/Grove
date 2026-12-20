@@ -47,15 +47,8 @@ extension LLMOpenAILikeSession {
                 let query = try await openAIChatQuery()
                 let response = try await openAiClient.request(for: continuationObserver) { try await $0.createChatCompletion(query) }
 
-                if case let .undocumented(statusCode: statusCode, payload) = response {
+                if case let .undocumented(statusCode: statusCode, _) = response {
                     let llmError = handleErrorCode(statusCode)
-                    #if DEBUG
-                    if let body = payload.body, case let .known(length) = body.length {
-                        let buffer = try await Data(collecting: body, upTo: Int(length))
-                        let text = String(data: buffer, encoding: .utf8) ?? "<non-UTF8 body>"
-                        Self.logger.warning("GroveLLMOpenAI: Undocumented request body:\n\(text)")
-                    }
-                    #endif
                     await finishGenerationWithError(llmError, on: continuationObserver)
                     return
                 }
@@ -115,16 +108,16 @@ extension LLMOpenAILikeSession {
                 continuationObserver.finish(throwing: CancellationError())
                 break
             } catch let error as ClientError {
-                Self.logger.error("GroveLLMOpenAI: Connectivity Issues with the OpenAI API: \(error)")
+                Self.logger.error("GroveLLMOpenAI: Connectivity error during generation.")
                 await finishGenerationWithError(LLMOpenAIError.connectivityIssues(error), on: continuationObserver)
                 return
             } catch let error as LLMOpenAIError {
                 await cleanUpInterruptedStreaming(interactionId: interactionId)
-                Self.logger.error("GroveLLMOpenAI: \(error.localizedDescription)")
+                Self.logger.error("GroveLLMOpenAI: Chat completion generation failed.")
                 await finishGenerationWithError(error, on: continuationObserver)
                 return
             } catch {
-                Self.logger.error("GroveLLMOpenAI: Unknown Generation error occurred - \(error)")
+                Self.logger.error("GroveLLMOpenAI: Unexpected error during generation.")
                 await finishGenerationWithError(LLMOpenAIError.generationError, on: continuationObserver)
                 return
             }
