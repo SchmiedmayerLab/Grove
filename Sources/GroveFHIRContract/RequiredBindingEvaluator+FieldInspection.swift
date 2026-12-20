@@ -5,7 +5,27 @@
 // SPDX-License-Identifier: MIT
 //
 
+extension RequiredBindingEvaluator {
+    struct InspectionMode {
+        let detailed: Bool
+        let optionalRoot: Bool
+        let optionalLeaf: Bool
+
+        init(detailed: Bool, optionalRoot: Bool = false, optionalLeaf: Bool = false) {
+            self.detailed = detailed
+            self.optionalRoot = optionalRoot
+            self.optionalLeaf = optionalLeaf
+        }
+    }
+}
+
 extension RequiredBindingEvaluator.Field {
+    private enum ComponentConcept {
+        case selected(LosslessJSONValue)
+        case skipped
+        case unresolved
+    }
+
     private static func selectedConcept(
         in root: RequiredBindingEvaluator.Object, choice: InheritedInvariantEvaluator.Member, remaining: inout Int
     ) -> LosslessJSONValue? {
@@ -20,13 +40,16 @@ extension RequiredBindingEvaluator.Field {
         in root: RequiredBindingEvaluator.Object,
         table: RequiredBindingEvaluator.Table,
         remaining: inout Int,
-        identifiers: inout RequiredBindingEvaluator.IdentifierUseCollection?
+        identifiers: inout RequiredBindingEvaluator.IdentifierUseCollection?,
+        mode: RequiredBindingEvaluator.InspectionMode = .init(detailed: true)
     ) -> (values: [RequiredBindingEvaluator.Occurrence], unresolved: Bool) {
         if planActionCode != nil || documentRelationship {
             return nestedPrimitiveCodeEvidence(in: root, table: table, remaining: &remaining)
         }
         var values: [RequiredBindingEvaluator.Occurrence] = []
-        let unresolved = inspect(in: root, table: table, remaining: &remaining, detailed: true, identifiers: &identifiers) { values.append($0) }
+        let unresolved = inspect(in: root, table: table, remaining: &remaining, mode: mode, identifiers: &identifiers) {
+            values.append($0)
+        }
         return (values, unresolved)
     }
 
@@ -55,10 +78,13 @@ extension RequiredBindingEvaluator.Field {
         in root: RequiredBindingEvaluator.Object,
         table: RequiredBindingEvaluator.Table,
         remaining: inout Int,
-        detailed: Bool,
+        mode: RequiredBindingEvaluator.InspectionMode,
         identifiers: inout RequiredBindingEvaluator.IdentifierUseCollection?,
         record: (RequiredBindingEvaluator.Occurrence) -> Void
     ) -> Bool {
+        if nestedPrimitive != nil {
+            return inspectOrdinaryNestedCode(in: root, table: table, remaining: &remaining, mode: mode, record: record)
+        }
         if documentRelationship {
             return inspectDocumentRelationships(in: root, table: table, remaining: &remaining, record: record)
         }
@@ -72,13 +98,13 @@ extension RequiredBindingEvaluator.Field {
             return identifiers.inspect(slice: identifierSlice, record: record)
         }
         if let componentAbsencePartition {
-            return componentAbsencePartition.inspect(in: root, table: table, remaining: &remaining, detailed: detailed, record: record)
+            return componentAbsencePartition.inspect(in: root, table: table, remaining: &remaining, detailed: mode.detailed, record: record)
         }
         if componentDataAbsentReason || componentSlice != nil {
-            return inspectComponents(in: root, table: table, remaining: &remaining, detailed: detailed, record: record)
+            return inspectComponents(in: root, table: table, remaining: &remaining, mode: mode, record: record)
         }
         if let rootValueChoice {
-            return inspectChoice(in: root, choice: rootValueChoice, table: table, remaining: &remaining, detailed: detailed, record: record)
+            return inspectChoice(in: root, choice: rootValueChoice, table: table, remaining: &remaining, detailed: mode.detailed, record: record)
         }
         if let quantityComparatorChoice {
             return RequiredBindingEvaluator.inspectQuantityComparator(
@@ -88,11 +114,16 @@ extension RequiredBindingEvaluator.Field {
         if let providerExtension {
             return providerExtension.inspect(in: root, table: table, remaining: &remaining, record: record)
         }
+        if mode.optionalRoot, remaining > 0, root[name] == nil, root[metadataName] == nil {
+            return false
+        }
         guard let values = occurrences(in: root, remaining: &remaining) else {
             return true
         }
         for (position, value) in values.enumerated() {
-            record(RequiredBindingEvaluator.evaluate(value, index: position, kind: kind, table: table, remaining: &remaining, detailed: detailed))
+            record(RequiredBindingEvaluator.evaluate(
+                value, index: position, kind: kind, table: table, remaining: &remaining, detailed: mode.detailed
+            ))
         }
         return false
     }
@@ -113,13 +144,42 @@ extension RequiredBindingEvaluator.Field {
         return false
     }
 
+    private func componentConcept(
+        _ component: RequiredBindingEvaluator.Object,
+        optionalAbsence: Bool,
+        remaining: inout Int
+    ) -> ComponentConcept {
+        if let componentSlice {
+            switch componentSlice.selection(component) {
+            case .unresolved: return .unresolved
+            case .nonmember: return .skipped
+            case .member: break
+            }
+            guard let chosen = Self.selectedConcept(in: component, choice: componentSlice.valueChoice, remaining: &remaining) else {
+                return .unresolved
+            }
+            return .selected(chosen)
+        }
+        if optionalAbsence, remaining > 0, component[name] == nil, component[metadataName] == nil,
+           component["_code"] == nil, RequiredBindingEvaluator.literalConceptDiscriminator(component["code"]) != nil {
+            return .skipped
+        }
+        guard let occurrences = occurrences(in: component, remaining: &remaining), let value = occurrences.first else {
+            return .unresolved
+        }
+        return .selected(value)
+    }
+
     private func inspectComponents(
         in root: RequiredBindingEvaluator.Object,
         table: RequiredBindingEvaluator.Table,
         remaining: inout Int,
-        detailed: Bool,
+        mode: RequiredBindingEvaluator.InspectionMode,
         record: (RequiredBindingEvaluator.Occurrence) -> Void
     ) -> Bool {
+        guard remaining > 0 || !mode.optionalRoot else {
+            return true
+        }
         let member = StructuralRuleEvaluator.Member(name: "component", repeating: true, wireKind: .object)
         guard case .known(let components) = member.occurrences(in: root, remaining: &remaining) else {
             return true
@@ -127,36 +187,22 @@ extension RequiredBindingEvaluator.Field {
         var selected = false
         var unresolved = false
         for (index, value) in components.enumerated() {
-            guard member.wireKind.matches(value), let component = value.object, component["modifierExtension"] == nil else {
+            guard member.wireKind.matches(value), let component = value.object, !StructuralRuleEvaluator.hasUnprovedModifierContext(component) else {
                 unresolved = true
                 continue
             }
-            let concept: LosslessJSONValue
-            if let componentSlice {
-                switch componentSlice.selection(component) {
-                case .unresolved:
-                    unresolved = true
-                    continue
-                case .nonmember:
-                    continue
-                case .member:
-                    break
-                }
-                guard let chosen = Self.selectedConcept(in: component, choice: componentSlice.valueChoice, remaining: &remaining) else {
-                    unresolved = true
-                    continue
-                }
-                concept = chosen
-            } else {
-                guard let occurrences = occurrences(in: component, remaining: &remaining), let value = occurrences.first else {
-                    unresolved = true
-                    continue
-                }
-                concept = value
+            switch componentConcept(component, optionalAbsence: mode.optionalRoot, remaining: &remaining) {
+            case .unresolved:
+                unresolved = true
+            case .skipped:
+                continue
+            case .selected(let concept):
+                selected = true
+                record(RequiredBindingEvaluator.evaluate(
+                    concept, index: index, kind: kind, table: table, remaining: &remaining, detailed: mode.detailed
+                ))
             }
-            selected = true
-            record(RequiredBindingEvaluator.evaluate(concept, index: index, kind: kind, table: table, remaining: &remaining, detailed: detailed))
         }
-        return unresolved || !selected
+        return unresolved || (!selected && (!mode.optionalRoot || remaining <= 0))
     }
 }

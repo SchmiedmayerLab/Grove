@@ -349,6 +349,124 @@ def document_relationship_occurrence(index, snapshot, elements, element):
     return "code", "code", False
 
 
+NESTED_PRIMITIVE_BINDINGS = {
+    "Device.udiCarrier.entryType": ("deviceUDI", "udi-entry-type"),
+    "Device.deviceName.type": ("deviceName", "device-nametype"),
+    "Device.deviceName:applicationName.type": ("deviceApplicationName", "device-nametype"),
+    "Provenance.entity.role": ("provenanceRole", "provenance-entity-role"),
+    "Provenance.entity.what.identifier.use": ("provenanceIdentifierUse", "identifier-use"),
+    "Bundle.identifier.use": ("bundleIdentifierUse", "identifier-use"),
+}
+
+
+def exact_modifier(effective, original):
+    left, right = effective.get("isModifier", False), original.get("isModifier", False)
+    return type(left) is bool and type(right) is bool and left == right
+
+
+def exact_element(resource, identifier, path):
+    selected = [row for row in resource["snapshot"]["element"] if row["id"] == identifier]
+    require(len(selected) == 1 and selected[0]["path"] == path, "ambiguousNestedBindingElement")
+    return selected[0]
+
+
+def nested_primitive_occurrence(index, snapshot, elements, element):
+    identity = snapshot["identity"]
+    resource = index.resources[(*identity, "StructureDefinition")]
+    case, value_set = NESTED_PRIMITIVE_BINDINGS[element["id"]]
+    parts = element["path"].split(".")
+    require(snapshot["kind"] == "resource" and not resource.get("abstract") and resource.get("fhirVersion") == "4.0.1"
+            and resource.get("url") == identity[1] and resource.get("version", "") == identity[2]
+            and resource.get("type") == snapshot["type"] == parts[0] and all(part.isascii() for part in identity), "unsupportedProfileIdentity")
+    core_keys = index.resolve(identity[0], F + parts[0] + "|4.0.1")
+    require(list(core_keys) == [(CORE,F+parts[0],"4.0.1","StructureDefinition")], "unresolvedCoreWireShape")
+    core_resource = index.resources[core_keys[0]]
+    require(core_resource.get("resourceType") == "StructureDefinition" and core_resource.get("url") == F+parts[0]
+            and core_resource.get("version") == "4.0.1" and core_resource.get("type") == parts[0], "unresolvedCoreWireShape")
+    core = base.core_structural_chain(index, identity[0], parts[0], tuple(parts[1:]))
+    require(core is not None and len(core) == len(parts)-1, "unresolvedCoreWireShape")
+    path_parts = element["id"].split(".")
+    members = [exact_element(resource, ".".join(path_parts[:i]), ".".join(parts[:i])) for i in range(2,len(parts)+1)]
+    require(members[-1] == element and element.get("binding") == core[-1].get("binding")
+            and element["binding"].get("valueSet") == "http://hl7.org/fhir/ValueSet/" + value_set + "|4.0.1", "unprovedNestedCodeBinding")
+    for pos, (effective, original, name) in enumerate(zip(members, core, parts[1:])):
+        wire = "string" if pos == len(members)-1 else "object"
+        repeating = pos == 0 and parts[0] != "Bundle"
+        require(effective.get("base") == original.get("base") and effective.get("max") != "0"
+                and exact_modifier(effective, original)
+                and base.structural_wire_shape(effective, original, name) == {"field":name,"repeating":repeating,"wireKind":wire}
+                and base.structural_bounds(effective,repeating) is not None
+                and not any(effective.get(key) or original.get(key) for key in ("contentReference","modifierExtension","extension","representation")), "unresolvedCoreWireShape")
+        actual_type, core_type = effective.get("type"), original.get("type")
+        if name == "what":
+            require(actual_type == [{"code":"Reference","targetProfile":[F+"Resource|4.0.1"]}]
+                    and core_type == [{"code":"Reference","targetProfile":[F+"Resource"]}], "unresolvedReferenceTarget")
+        else:
+            require(actual_type == core_type and len(actual_type) == 1 and set(actual_type[0]) == {"code"}, "unresolvedCoreWireShape")
+        require(not any(effective.get(key) or original.get(key) for key in ("slicing", "sliceName", "sliceIsConstraining"))
+                or (pos == 0 and case in {"deviceName", "deviceApplicationName"}), "sliceOrContentReference")
+        if case not in {"deviceName","deviceApplicationName"}:
+            require(sum(row["path"] == effective["path"] for row in resource["snapshot"]["element"]) == 1,
+                    "ambiguousNestedBindingElement")
+    parent_path = parts[0]+"."+parts[1]
+    slices = [name for name in elements if name.startswith(parent_path+":") and "." not in name[len(parent_path)+1:]]
+    if slices or case == "deviceApplicationName" or members[0].get("slicing"):
+        require(case in {"deviceName","deviceApplicationName"} and slices == [parent_path+":applicationName"], "unsupportedDeviceNameSlice")
+        parent = exact_element(resource,parent_path,parent_path)
+        selector = exact_element(resource,parent_path+":applicationName.type",parent_path+".type")
+        require(parent.get("slicing") == {"discriminator":[{"type":"value","path":"type"}],"rules":"open"}
+                and selector.get("patternCode") == "user-friendly-name" and selector.get("type") == core[-1].get("type")
+                and selector.get("base") == core[-1].get("base") and exact_modifier(selector,core[-1])
+                and selector.get("min") == 1 and selector.get("max") == "1", "unsupportedDeviceNameSlice")
+    require(element.get("min") == core[-1].get("min"), "unprovedNestedCodeMinimum")
+    return parts[-1], "code", False, case
+
+
+def optional_binding_absence(index, report, profiles, fields):
+    snapshots = {tuple(row["identity"]):row for row in report["snapshots"]}
+    result = []
+    for profile in profiles:
+        identity = tuple(profile["identity"])
+        snapshot = snapshots[identity]
+        resource = index.resources[(*identity,"StructureDefinition")]
+        elements = base.rows(resource)
+        selected = []
+        for field_index in profile["fieldIndexes"]:
+            field = fields[field_index]; rule = report["rules"][field["ruleID"]]
+            leaf = elements.get(rule["element"],{})
+            if field["ruleID"] in (1176,1326,2731) and (field["ruleID"] != 1326 or field.get("componentAbsencePartition") is None):
+                require(resource.get("url") == identity[1] and resource.get("version", "") == identity[2]
+                        and resource.get("type") == snapshot["type"] == "Observation"
+                        and exact_element(resource,rule["element"],rule["path"]) == leaf
+                        and rule["value"] == leaf.get("binding") and field["ruleID"] in snapshot["snapshotRules"], "unprovedOptionalBindingIdentity")
+                chain = base.core_structural_chain(index,identity[0],"Observation",tuple(rule["path"].split(".")[1:]))
+                require(chain is not None and exact_modifier(leaf,chain[-1]), "unprovedOptionalBindingModifier")
+                if len(chain) > 1:
+                    require(exact_modifier(elements["Observation.component"],chain[0]), "unprovedOptionalBindingModifier")
+                if field["ruleID"] == 2731:
+                    require(exact_modifier(elements["Observation.component:heartRateMotionContext"],chain[0]), "unprovedOptionalBindingModifier")
+            if field["ruleID"] == 1176 and leaf.get("min") == 0:
+                direct_occurrence(index,snapshot,elements,leaf)
+                selected.append(field_index)
+            elif field["ruleID"] == 1326 and field.get("componentAbsencePartition") is None and leaf.get("min") == 0:
+                component_data_absent_occurrence(index,snapshot,elements,leaf)
+                if elements["Observation.component"].get("min") == 0:
+                    selected.append(field_index)
+            elif field["ruleID"] == 2731:
+                motion_context_occurrence(index,snapshot,elements,leaf)
+                root = "Observation.component"
+                siblings = [row for name,row in elements.items() if name.startswith(root+":") and "." not in name[len(root)+1:]]
+                if elements[root].get("min") == 0 and all(row.get("min") == 0 for row in siblings):
+                    selected.append(field_index)
+            elif field.get("nestedPrimitive") and field["nestedPrimitive"] != "deviceApplicationName":
+                parent = elements.get(".".join(rule["path"].split(".")[:2]),{})
+                if parent.get("min") == 0 and not parent.get("slicing"):
+                    selected.append(field_index)
+        if selected:
+            result.append({"identity":list(identity),"fieldIndexes":selected})
+    return result
+
+
 def component_data_absent_occurrence(index, snapshot, elements, element):
     """Prove one unsliced R4 Observation.component.dataAbsentReason occurrence."""
     resource = index.resources[(*snapshot["identity"], "StructureDefinition")]
@@ -868,6 +986,9 @@ def binding_coverage(index, report, archives, assets):
                 elif rule["element"] == "DocumentReference.relatesTo.code":
                     name, kind, repeating = document_relationship_occurrence(index, snapshot, elements, element)
                     occurrence["documentRelationship"] = True
+                elif rule["element"] in NESTED_PRIMITIVE_BINDINGS:
+                    name, kind, repeating, selector = nested_primitive_occurrence(index, snapshot, elements, element)
+                    occurrence["nestedPrimitive"] = selector
                 elif rule["element"] == "Observation.component.dataAbsentReason":
                     if elements.get("Observation.component", {}).get("slicing"):
                         occurrence["componentAbsencePartition"] = sliced_component_absence_occurrence(index, snapshot, elements, element)
@@ -930,7 +1051,7 @@ def binding_coverage(index, report, archives, assets):
             values.append(value)
         return identifiers[token]
     # Preserve direct mapping/table indices and append the new occurrence family.
-    memberships.sort(key=lambda row: ("planActionCode" in row[5], "documentRelationship" in row[5], "componentAbsencePartition" in row[5], "sourceTypeExtensionChoice" in row[5], "providerExtension" in row[5], "quantityComparatorChoice" in row[5],
+    memberships.sort(key=lambda row: ("nestedPrimitive" in row[5], "planActionCode" in row[5], "documentRelationship" in row[5], "componentAbsencePartition" in row[5], "sourceTypeExtensionChoice" in row[5], "providerExtension" in row[5], "quantityComparatorChoice" in row[5],
                                       "identifierAggregate" in row[5], "rootValueChoice" in row[5], "componentSlice" in row[5],
                                       "componentDataAbsentReason" in row[5], bool(row[5])))
     for profile, rule_id, name, kind, repeating, occurrence, value_set, include, systems, implicit in memberships:
@@ -954,12 +1075,13 @@ def binding_coverage(index, report, archives, assets):
     return {"tables": tables, "fields": fields, "profiles": profiles,
             "selectedSourceTypeExtensions": selected_source_type_extensions(index, report, profiles, fields),
             "ucumComponentApplicability": ucum_component_applicability(index, report),
+            "optionalAbsence": optional_binding_absence(index, report, profiles, fields),
             "counts": {"mappedApplications": mapped, "mappedRuleIDs": len({field["ruleID"] for field in fields}),
                        "unmappedApplications": unmapped, "prohibitedApplications": prohibited,
                        "requiredApplications": mapped + unmapped + prohibited,
                        "mappedProfiles": sum(bool(profile["fieldIndexes"]) for profile in profiles),
                        "tableCount": len(tables), "fieldCount": len(fields), "unmappedReasons": dict(sorted(reasons.items()))},
-            "scope": "Required direct unsliced R4 code, Coding and CodeableConcept and literal Identifier.use slices and proved Observation.component.dataAbsentReason (unsliced or exact sliced partition) and selected motion-context value and unsliced singleton Observation value choices and proved aggregate Identifier.use, direct Quantity comparator and provider URL slice, selected source-type Extension profiles and exact unsliced DocumentReference.relatesTo.code and selected recursive PlanDefinition.action code paths; closed single-system exact whole or explicit concept sets; applicable visible complete versions must agree.",
+            "scope": "Required direct unsliced R4 code, Coding and CodeableConcept and literal Identifier.use slices and proved Observation.component.dataAbsentReason (unsliced or exact sliced partition) and selected motion-context value and unsliced singleton Observation value choices and proved aggregate Identifier.use, direct Quantity comparator and provider URL slice, selected source-type Extension profiles and exact unsliced DocumentReference.relatesTo.code and selected recursive PlanDefinition.action code paths; closed single-system exact whole or explicit concept sets; applicable visible complete versions must agree. Exact direct and nested optional absence and selected ordinary nested primitive bindings use the same finite membership inventory.",
             "fingerprint": "SHA-256 of canonical JSON of profile identity and original inventory rule.",
             "nativeAdmissionQualified": False}
 
@@ -1021,6 +1143,8 @@ def binding_swift(coverage, inventory_rules):
             lines.append(f'              planActionCode: .{field["planActionCode"]},')
         if field.get("documentRelationship"):
             lines.append("              documentRelationship: true,")
+        if field.get("nestedPrimitive"):
+            lines.append(f'              nestedPrimitive: .{field["nestedPrimitive"]},')
         if field.get("componentDataAbsentReason"):
             lines.append("              componentDataAbsentReason: true,")
         partition = field.get("componentAbsencePartition")
@@ -1072,6 +1196,10 @@ def binding_swift(coverage, inventory_rules):
     lines += ["    ]", "", "    static let requiredBindingProfiles: [[String]: Int] = ["]
     for identity, shape in applications:
         lines.append(f'        {array(identity)}: {shape},')
+    lines += ["    ]", ""]
+    lines.append("    static let requiredBindingOptionalAbsence: [[String]: Set<Int>] = [")
+    for application in coverage.get("optionalAbsence", []):
+        lines.append(f'        {array(application["identity"])}: {application["fieldIndexes"]},')
     lines += ["    ]", ""]
     plans, plan_indexes, hosts = [], {}, {}
     for selected in coverage["selectedSourceTypeExtensions"]["selected"]:

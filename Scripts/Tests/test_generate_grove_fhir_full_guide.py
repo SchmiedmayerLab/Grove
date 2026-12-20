@@ -251,10 +251,10 @@ class FullGuideTests(unittest.TestCase):
         script = root / "Scripts/generate-grove-fhir-static-invariants.py"
         function = runpy.run_path(str(script))["verify_static_pins"]
         text = (root / "Sources/GroveFHIRContract/GeneratedStaticMobileObservationInvariants.swift").read_text()
-        coverage = full.DIRECT_PRIMITIVE_COVERAGE
+        coverage = full.REQUIRED_BINDING_COVERAGE
         function(text, coverage)
         with self.assertRaisesRegex(ValueError, "inventory pin"):
-            function(text, full.COMBINED_COVERAGE)
+            function(text, full.DIRECT_PRIMITIVE_COVERAGE)
         marker = "enum GeneratedAudiogramInvariant {"
         prefix, audiogram = text.split(marker)
         marker2 = "\nenum GeneratedAudiogramValues {"
@@ -267,12 +267,12 @@ class FullGuideTests(unittest.TestCase):
         changed_invariant_payload = invariant_payload.replace(invariant_payload.strip()[0], "Z" if invariant_payload.strip()[0] != "Z" else "Y", 1)
         for changed in ("", marker + invariant + marker + audiogram,
                         marker + invariant.replace(invariant_payload, changed_invariant_payload, 1) + marker2 + values,
-                        marker + invariant.replace(coverage, full.COMBINED_COVERAGE) + marker2 + values,
+                        marker + invariant.replace(coverage, full.DIRECT_PRIMITIVE_COVERAGE) + marker2 + values,
                         marker + invariant.replace(f"rule = {RULE}", "rule = 1") + marker2 + values,
                         marker + invariant.replace(KEY, "foreign") + marker2 + values,
                         marker + invariant.replace(PROFILE[1], "foreign") + marker2 + values,
                         marker + invariant.replace(PLAN, "0" * 64) + marker2 + values,
-                        marker + invariant + marker2 + values.replace(coverage, full.COMBINED_COVERAGE)):
+                        marker + invariant + marker2 + values.replace(coverage, full.DIRECT_PRIMITIVE_COVERAGE)):
             with self.assertRaises(ValueError):
                 function(prefix + changed, coverage)
 

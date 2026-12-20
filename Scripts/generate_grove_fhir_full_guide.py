@@ -30,6 +30,12 @@ DIRECT_PRIMITIVE_COVERAGE = "67bdca916b18137ecef79b6ddb65b8834f6cdb15656881f7ac7
 DIRECT_PRIMITIVE_APPLICATIONS = "83738c4674d775b2cc8a22859c5046fedda12847f7b5d630257658178fa0f828"
 DIRECT_PRIMITIVE_FIELDS = "d544b8808b580820abc34cb08625be59f8eca243c3defa30fb0de3f57ae8ef0a"
 COMBINED_BUNDLE_CATALOG = "35c1846c0acfd7b8623abfcc9efc20ef73fed267014e33bfe8c72c1621895d8c"
+REQUIRED_BINDING_COVERAGE = "3acb7b1368ab1bbcaeda7935aac884d32b7b07fa825eef9f027e05dc5778f399"
+REQUIRED_BINDING_APPLICATIONS = "a1635829b9311ca2b94624d05ebb015b3e49e01812c489cb0c104a0acd5d3437"
+REQUIRED_BINDING_FIELDS = "e36295ac111e0be48af321a3e336fbab0ac7e51b82adbcf2374bf9bd7ef55885"
+REQUIRED_BINDING_TABLES = "2efbcec8f60c6babce2c8ba72836e20d74fc84840e415f01e480e93ee819eeab"
+REQUIRED_BINDING_OPTIONAL = "0e3b3553435a921402fd5d2cd63f7b540920304fd6011b342d5602d22dfb1e4b"
+DIRECT_PRIMITIVE_BUNDLE_CATALOG = "cb0eef70708302aee314ef700e09d2cea60efc4933d03849be0307bc40d7e1d1"
 
 
 def require(condition, reason):
@@ -73,6 +79,8 @@ def check_extension(old, new, family, arrays, unmapped_key):
     changing_metadata = set(arrays) | {"profiles", "scope", "counts", "excludedRuleCounts", "nestedExtensionApplications"}
     if family == "inheritedInvariantCoverage":
         changing_metadata.add("extensionRootProfiles")
+    if family == "requiredBindingCoverage":
+        changing_metadata.add("optionalAbsence")
     if family == "nestedStructuralRuleCoverage":
         changing_metadata.update({"primitiveTypeApplications", "complexCardinalityApplications", "directPrimitiveTypeApplications"})
     require({k: v for k, v in previous.items() if k not in changing_metadata} ==
@@ -294,8 +302,46 @@ def verify_direct_primitive_append(prior_raw, current_raw):
     require(plans(old) == plans(new), "opaque predicate ownership changed")
 
 
+def verify_required_binding_append(prior_raw, current_raw):
+    from collections import Counter
+    require(digest(prior_raw) == DIRECT_PRIMITIVE_COVERAGE and digest(current_raw) == REQUIRED_BINDING_COVERAGE,
+            "unexpected required binding applicability transition")
+    old, new = json.loads(prior_raw), json.loads(current_raw)
+    require(current_raw == (canonical_json(new)+"\n").encode(), "noncanonical required binding coverage")
+    family = "requiredBindingCoverage"
+    require({k:v for k,v in old.items() if k != family} == {k:v for k,v in new.items() if k != family}, "unrelated inventory changed")
+    prior, current = old[family], new[family]
+    appended = check_extension(old,new,family,("fields","tables"),"unmapped")
+    require(len(prior["fields"]) == 144 and len(current["fields"]) == 150
+            and len(prior["tables"]) == 85 and len(current["tables"]) == 88
+            and digest(canonical_json(current["fields"][144:]).encode()) == REQUIRED_BINDING_FIELDS
+            and digest(canonical_json(current["tables"][85:]).encode()) == REQUIRED_BINDING_TABLES
+            and digest(canonical_json(sorted((identity,rule_id,index) for identity,rule_id,index,_ in appended)).encode()) == REQUIRED_BINDING_APPLICATIONS
+            and digest(canonical_json(current["optionalAbsence"]).encode()) == REQUIRED_BINDING_OPTIONAL,
+            "unreviewed binding selectors, membership or applicability")
+    require(Counter(rule_id for _,rule_id,_,_ in appended) == {2978:5,3056:5,3091:2,1694:8,1748:7,16750:2}
+            and all(index >= 144 and field.get("nestedPrimitive") and (rule_id not in {1748,16750} or field["table"] == 30)
+                    for _,rule_id,index,field in appended), "nested binding rule or identifier table changed")
+    counts, identities = Counter(), {identity for identity,_,_,_ in appended}
+    profiles = {tuple(row["identity"]):row for row in current["profiles"]}
+    for row in current["optionalAbsence"]:
+        identity = tuple(row["identity"])
+        require(set(row["fieldIndexes"]) <= set(profiles[identity]["fieldIndexes"]), "optional proof has no binding owner")
+        for index in row["fieldIndexes"]:
+            rule_id = current["fields"][index]["ruleID"]
+            if index < 144:
+                counts[rule_id] += 1
+                identities.add(identity)
+    require(counts == {1176:233,1326:116,2731:112} and len(identities) == 251, "optional binding inventory changed")
+    from generate_opaque_identifier_plans import plans
+    require(plans(old) == plans(new), "opaque binding ownership changed")
+
+
 def verify_append_only(prior_raw, current_raw):
     """Gate a reviewed successor against its exact retained predecessor."""
+    if digest(prior_raw) == DIRECT_PRIMITIVE_COVERAGE:
+        verify_required_binding_append(prior_raw,current_raw)
+        return
     if digest(prior_raw) == COMBINED_COVERAGE:
         verify_direct_primitive_append(prior_raw, current_raw)
         return
@@ -373,9 +419,13 @@ def rebind_bundle_catalog(text, coverage_sha):
     """Extend only the exact already-reviewed inventory row; preserve every historical pin."""
     require(len(coverage_sha) == 64 and all(c in "0123456789abcdef" for c in coverage_sha),
             "invalid Bundle coverage digest")
-    require(coverage_sha in {PRIOR_COVERAGE, FULL_COVERAGE, PRIMITIVE_COVERAGE, COMBINED_COVERAGE, DIRECT_PRIMITIVE_COVERAGE},
+    require(coverage_sha in {PRIOR_COVERAGE, FULL_COVERAGE, PRIMITIVE_COVERAGE, COMBINED_COVERAGE, DIRECT_PRIMITIVE_COVERAGE, REQUIRED_BINDING_COVERAGE},
             "unreviewed Bundle coverage transition")
-    if coverage_sha == DIRECT_PRIMITIVE_COVERAGE:
+    if coverage_sha == REQUIRED_BINDING_COVERAGE:
+        prior = f'        "{REVISION}": ["{PRIOR_COVERAGE}", "{FULL_COVERAGE}", "{COMBINED_COVERAGE}", "{DIRECT_PRIMITIVE_COVERAGE}"],'
+        updated = f'        "{REVISION}": ["{PRIOR_COVERAGE}", "{FULL_COVERAGE}", "{COMBINED_COVERAGE}", "{DIRECT_PRIMITIVE_COVERAGE}", "{coverage_sha}"],'
+        expected = DIRECT_PRIMITIVE_BUNDLE_CATALOG
+    elif coverage_sha == DIRECT_PRIMITIVE_COVERAGE:
         prior = f'        "{REVISION}": ["{PRIOR_COVERAGE}", "{FULL_COVERAGE}", "{COMBINED_COVERAGE}"],'
         updated = f'        "{REVISION}": ["{PRIOR_COVERAGE}", "{FULL_COVERAGE}", "{COMBINED_COVERAGE}", "{coverage_sha}"],'
         expected = COMBINED_BUNDLE_CATALOG
