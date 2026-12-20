@@ -61,6 +61,17 @@ struct RecordingCSVRoundTripTests {
         }
     }
 
+    @Test("The description of a missing header leaves out the data row found in its place")
+    func missingHeaderDescriptionOmitsTheData() throws {
+        let payload = Data("1755444600,61,2,Participant's Watch\n".utf8)
+        let error = try #require(throws: RecordingCSVReader.ReaderError.self) {
+            try RecordingCSVReader(payload, format: .heartRateSamples)
+        }
+        #expect(String(describing: error).contains("timestamp"))
+        #expect(!String(describing: error).contains("Participant"))
+        #expect(!String(describing: error).contains("1755444600"))
+    }
+
     @Test("A payload missing its final row terminator is rejected")
     func truncatedPayloadIsRejected() throws {
         let format = RegisteredRecordingFormat.heartRateSamples
