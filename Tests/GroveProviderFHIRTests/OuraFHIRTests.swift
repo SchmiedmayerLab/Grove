@@ -15,8 +15,8 @@ import Testing
 
 @Suite
 struct OuraFHIRTests {
-    static func context() throws -> ProviderConversionContext {
-        let original = try WithingsFHIRTests.context()
+    static func context(namespace: String = "https://study.example.org") throws -> ProviderConversionContext {
+        let original = try WithingsFHIRTests.context(namespace: namespace)
         return try .init(
             producer: original.producer,
             scope: .global(BusinessIdentifier(system: "https://cloud.ouraring.com/document-id", value: "global")),

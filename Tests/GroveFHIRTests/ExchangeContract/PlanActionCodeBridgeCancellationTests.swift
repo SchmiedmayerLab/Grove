@@ -25,6 +25,7 @@ struct PlanActionCodeBridgeCancellationTests {
             nested: .init(ordinary: [], identifierGroups: []),
             inherited: [],
             opaqueFields: [:],
+            identifierBounds: [:],
             presenceLayouts: [],
             bindings: bindings,
             sourceTypePlans: [],

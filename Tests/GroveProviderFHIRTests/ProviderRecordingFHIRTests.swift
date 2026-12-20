@@ -36,7 +36,10 @@ struct ProviderRecordingFHIRTests {
             attachmentPath: "recordings/native.json",
             admission: .callerAuthorizedOpaquePayload
         )
-        let context = try source == .ouraHeartRate ? OuraFHIRTests.context() : WithingsFHIRTests.context()
+        let namespace = "https://grovealliance.org/fhir/testing/identifiers/provider-recording-differential"
+        let context = try source == .ouraHeartRate
+            ? OuraFHIRTests.context(namespace: namespace)
+            : WithingsFHIRTests.context(namespace: namespace)
         let result = try ProviderFHIRConverter.convert(input, context: context)
         try ProviderFixtures.write([result], provider: "recordings")
         let record = try #require(result.record)

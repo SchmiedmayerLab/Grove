@@ -165,6 +165,7 @@ enum ProfileAdmissionEvaluator {
         let nested: StructuralRuleEvaluator.NestedSelection
         let inherited: [Int]
         let opaqueFields: [Int: [Int]]
+        let identifierBounds: [Int: [Int]]
         let presenceLayouts: [Int]
         let bindings: [Int]
         let sourceTypePlans: [Int]
@@ -186,6 +187,7 @@ enum ProfileAdmissionEvaluator {
         guard !applications.isEmpty, !resourceType.isEmpty, resourceType.utf8.allSatisfy({ $0 < 128 }),
               inventoryCoverage == GeneratedProfileValidation.coverageSHA256,
               staticCoverage == inventoryCoverage, GeneratedOpaqueIdentifierPlans.coverage == inventoryCoverage,
+              GeneratedProfileValidation.identifierRootBoundsCoverageSHA256 == inventoryCoverage,
               Set(applications.map(\.identity)).count == applications.count else {
             return nil
         }
@@ -193,6 +195,7 @@ enum ProfileAdmissionEvaluator {
         var nested: [StructuralRuleEvaluator.NestedProfile] = []
         var inherited: [Int] = []
         var opaqueFields: [Int: [Int]] = [:]
+        var identifierBounds: [Int: [Int]] = [:]
         var presenceLayouts: [Int] = []
         var bindings: [Int] = []
         var sourceTypePlans: [Int] = []
@@ -213,6 +216,15 @@ enum ProfileAdmissionEvaluator {
             direct += definition.fields
             nested.append(nestedDefinition)
             inherited += inheritedDefinition.fields
+            if let bounds = GeneratedProfileValidation.identifierRootBoundsProfiles[identity] {
+                guard bounds.allSatisfy({ field, ids in
+                    inheritedDefinition.fields.contains(field) && Set(ids).count == ids.count
+                        && ids.allSatisfy { application.unresolved.contains($0) && GeneratedProfileValidation.identifierRootBoundRules[$0]?.id == $0 }
+                }) else {
+                    return nil
+                }
+                for (field, ids) in bounds { identifierBounds[field, default: []] += ids }
+            }
             for field in application.opaqueFields { opaqueFields[field.field, default: []] += field.rules }
             if let presence = StaticObservationPresenceEvaluator.application(for: identity) { presenceLayouts.append(presence.layout) }
             bindings += GeneratedProfileValidation.requiredBindingProfileShapes[bindingIndex].fields
@@ -227,6 +239,7 @@ enum ProfileAdmissionEvaluator {
             nested: StructuralRuleEvaluator.nestedSelection(nested),
             inherited: unique(inherited),
             opaqueFields: opaqueFields.mapValues(unique),
+            identifierBounds: identifierBounds.mapValues(unique),
             presenceLayouts: unique(presenceLayouts),
             bindings: unique(bindings),
             sourceTypePlans: unique(sourceTypePlans),
@@ -426,7 +439,15 @@ extension ProfileAdmissionEvaluator {
         StructuralRuleEvaluator.collectFailures(
             root, fields: (plan.direct, plan.nested), skipping: skipping, remaining: &remaining, into: &failures
         )
-        InheritedInvariantEvaluator.collectFailures(root, fields: plan.inherited, opaque: plan.opaqueFields, remaining: &remaining, into: &failures)
+        InheritedInvariantEvaluator.collectFailures(
+            root,
+            fields: plan.inherited,
+            opaque: plan.opaqueFields,
+            remaining: &remaining,
+            into: &failures,
+            identifierBounds: plan.identifierBounds,
+            skipping: skipping
+        )
         if !plan.staticRuleIDs.isEmpty {
             StaticMobileInvariantEvaluator.collectFailures(root, ruleIDs: plan.staticRuleIDs, remaining: &remaining, into: &failures)
         }

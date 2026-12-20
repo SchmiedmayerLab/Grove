@@ -141,9 +141,15 @@ extension StructuralRuleEvaluator {
         }
     }
 
+    struct PresentNodeCount {
+        let parent: AdmissionOccurrencePath
+        let count: Int
+    }
+
     struct EmptyEvidence {
         var findings: [StructuralProfileEvidence.Finding] = []
         var notApplicable: [Int] = []
+        var deviceInvariants: [InheritedInvariantFinding] = []
         var mappedCount = 0
 
         mutating func record(
@@ -166,6 +172,58 @@ extension StructuralRuleEvaluator {
                 mappedCount += 1
             }
         }
+
+        mutating func recordPresent(
+            _ ids: [Int], counts: [PresentNodeCount], canonicalProfile: String, accounted: inout Set<Int>
+        ) {
+            for id in ids {
+                guard let rule = StructuralRuleEvaluator.presentNodeCanonicalRule(id), accounted.insert(id).inserted else {
+                    continue
+                }
+                let identity = ProfileRuleIdentity.bound(id: id, canonicalRule: rule, canonicalProfile: canonicalProfile)
+                for occurrence in counts {
+                    findings.append(.init(
+                        rule: identity,
+                        passed: true,
+                        occurrenceCount: occurrence.count,
+                        parentIndices: occurrence.parent.indices,
+                        failedOccurrenceIndices: []
+                    ))
+                }
+                mappedCount += 1
+            }
+        }
+    }
+
+    private static func presentNodeCanonicalRule(_ id: Int) -> String? {
+        GeneratedProfileValidation.emptyOccurrenceBoundRules[id]
+            ?? GeneratedProfileValidation.presentCardinalityRules[id]
+            ?? GeneratedProfileValidation.identifierRootBoundRules[id]?.canonicalRule
+            ?? GeneratedProfileValidation.presentNodeAdditionalBoundRules[id]
+    }
+
+    static func presentNodePlan(_ encoded: String?, nodes: [EmptyNode]) -> [Int: [Int]] {
+        guard let encoded, encoded.utf8.count <= 512 * 1024, let data = Data(base64Encoded: encoded) else {
+            return [:]
+        }
+        var reader = EmptyPlanReader(bytes: Array(data))
+        guard reader.read() == nodes.count, let count = reader.read(), count <= nodes.count else {
+            return [:]
+        }
+        var result: [Int: [Int]] = [:]
+        for _ in 0..<count {
+            guard let index = reader.read(), nodes.indices.contains(index),
+                  case .known(let extra) = reader.rules(), result[index] == nil,
+                  !nodes[index].passed.isEmpty || !extra.isEmpty else {
+                return [:]
+            }
+            let ids = nodes[index].passed + extra
+            guard ids.count <= 2, ids.count != 2 || ids[0] != ids[1] else {
+                return [:]
+            }
+            result[index] = extra
+        }
+        return reader.offset == data.count ? result : [:]
     }
 
     static func emptyPlan(_ encoded: String) -> EmptyRead<[EmptyNode]> {
@@ -194,22 +252,57 @@ extension StructuralRuleEvaluator {
         encoded: String?,
         canonicalProfile: String,
         knownModifierContext: Bool,
-        accounted: inout Set<Int>
+        accounted: inout Set<Int>,
+        presentPlan: String? = nil,
+        devicePlan: [Int: DeviceLiteralPlan] = [:]
     ) -> EmptyEvidence {
         guard knownModifierContext, let encoded, case .known(let nodes) = emptyPlan(encoded) else {
             return .init()
         }
         var walker = EmptyWalker(root: root)
         var evidence = EmptyEvidence()
-        for node in nodes {
+        let present = presentNodePlan(presentPlan, nodes: nodes)
+        var pending: [(ids: [Int], counts: [PresentNodeCount])] = []
+        var pendingDevice: [(DeviceLiteralPlan, [AdmissionOccurrencePath])] = []
+        var deviceCache = DeviceLiteralCache()
+        for (index, node) in nodes.enumerated() {
             guard walker.remaining > 0, !Task.isCancelled else {
                 break
             }
             let step = GeneratedProfileValidation.emptyOccurrenceSteps[node.step]
-            let state = walker.resolve(step, parent: node.parent)
+            let ids = present[index].map { (node.passed + $0).filter { !accounted.contains($0) } } ?? []
+            var counts: [PresentNodeCount] = []
+            let device = devicePlan[index]
+            var devicePaths: [AdmissionOccurrencePath] = []
+            var allLiteral = true
+            let state = walker.resolve(
+                step,
+                parent: node.parent,
+                onPresent: ids.isEmpty ? nil : { parent, count in counts.append(.init(parent: parent, count: count)) },
+                onOccurrence: device.map { plan in
+                    { located in
+                        allLiteral = allLiteral && deviceCache.proves(located, kind: plan.kind)
+                        if allLiteral { devicePaths.append(located.indices) }
+                    }
+                }
+            )
             walker.states.append(state)
             if case .empty(let parents) = state, walker.remaining > 0 {
                 evidence.record(node, parents: parents, canonicalProfile: canonicalProfile, accounted: &accounted)
+            } else if case .present = state, !counts.isEmpty, walker.remaining > 0 {
+                pending.append((ids, counts))
+            }
+            if case .present = state, let device, allLiteral, !devicePaths.isEmpty, walker.remaining > 0 {
+                pendingDevice.append((device, devicePaths))
+            }
+        }
+        // An earlier empty witness retains priority, even when another route reached a populated node.
+        if !Task.isCancelled {
+            for (ids, counts) in pending {
+                evidence.recordPresent(ids, counts: counts, canonicalProfile: canonicalProfile, accounted: &accounted)
+            }
+            for (plan, paths) in pendingDevice {
+                evidence.recordDeviceLiteral(plan, paths: paths, canonicalProfile: canonicalProfile, accounted: &accounted)
             }
         }
         return evidence

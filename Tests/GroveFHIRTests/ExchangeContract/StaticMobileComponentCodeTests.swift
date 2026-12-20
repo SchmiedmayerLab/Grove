@@ -163,7 +163,7 @@ struct StaticMobileComponentCodeTests {
         #expect(Set(presentBounds.map(\.rule.id)) == [1294, 1295])
         #expect(presentBounds.allSatisfy { $0.passed && $0.occurrenceCount == 1 })
         let prior = containmentRuleIDs.union(ordinaryAbsent).union(presentBounds.map(\.rule.id))
-        let empty = try conditionalEmptyEvidenceIDs(evidence, excluding: prior)
+        let empty = try conditionalOccurrenceEvidenceIDs(evidence, excluding: prior)
         #expect(!empty.isEmpty)
         let previousUnmapped = profile.unmappedRuleCount - mapped - containmentRuleIDs.count - ordinaryAbsent.count - presentBounds.count
         #expect(evidence.unmappedRuleCount == previousUnmapped - empty.count)
@@ -178,7 +178,7 @@ struct StaticMobileComponentCodeTests {
         #expect(Set(unresolvedPresent.map(\.rule.id)) == [1294, 1295])
         #expect(unresolvedPresent.allSatisfy { $0.passed && $0.occurrenceCount == 1 })
         let unresolvedPrior = containmentRuleIDs.union(unresolvedOrdinaryAbsent).union(unresolvedPresent.map(\.rule.id))
-        let unresolvedEmpty = try conditionalEmptyEvidenceIDs(unresolved, excluding: unresolvedPrior)
+        let unresolvedEmpty = try conditionalOccurrenceEvidenceIDs(unresolved, excluding: unresolvedPrior)
         #expect(unresolved.unmappedRuleCount + unresolvedOrdinaryAbsent.count + unresolvedPresent.count + unresolvedEmpty.count
             == evidence.unmappedRuleCount + ordinaryAbsent.count + presentBounds.count + empty.count)
     }
