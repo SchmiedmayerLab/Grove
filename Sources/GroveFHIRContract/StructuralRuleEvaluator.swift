@@ -60,7 +60,7 @@ package struct StructuralProfileEvidence: Equatable, Sendable {
     package let findings: [Finding]
     package let invariantFindings: [InheritedInvariantFinding]
     package let unresolvedRuleIDs: [Int]
-    /// A nested path whose complete ancestor collection is absent has no applicable parent occurrence.
+    /// Rules with no applicable occurrence. Ordinary residual rules require complete parent absence.
     package let notApplicableRuleIDs: [Int]
     package let effectiveRuleCount: Int
     package let unmappedRuleCount: Int
@@ -210,7 +210,7 @@ package enum StructuralRuleEvaluator {
 
     private static let identitiesByCanonical = Dictionary(grouping: GeneratedProfileValidation.structuralProfiles.keys) { $0[1] }
     // Work is bounded per selected profile; a field that cannot be fully inspected defers.
-    private static let occurrenceBudget = 4096
+    static let occurrenceBudget = 4096
 
     static func hasUnprovedModifierContext(_ root: [String: LosslessJSONValue]) -> Bool {
         root["implicitRules"] != nil || root["_implicitRules"] != nil
@@ -270,16 +270,23 @@ package enum StructuralRuleEvaluator {
         )
         let staticInvariants = StaticObservationPresenceEvaluator.evaluateAll(root, profileIdentity: profileIdentity, remaining: &remaining)
         let containment = StaticDomainContainmentEvaluator.evaluate(root, profileIdentity: profileIdentity, remaining: &remaining)
+        let invariantFindings = invariants.findings + staticInvariants.findings + containment.findings
+        let unresolvedIDs = unresolved + invariants.unresolved + staticInvariants.unresolved + containment.unresolved
+        let absentIDs = notApplicable + invariants.notApplicable + staticInvariants.notApplicable + containment.notApplicable
+        let priorIDs = Set(findings.map { $0.rule.id } + invariantFindings.map { $0.rule.id } + unresolvedIDs + absentIDs)
+        let unmapped = inherited.unmappedRuleCount - invariants.mappedIdentifiers
+            - staticInvariants.mappedRuleCount - containment.mappedRuleCount
+        let ordinaryAbsent = ordinaryParentAbsence(written, root: root, profileIdentity: profileIdentity, nested: nested)
+            .subtracting(priorIDs).sorted()
         return StructuralProfileEvidence(
             identity: profileIdentity,
             inventorySHA256: GeneratedProfileValidation.coverageSHA256,
             findings: findings,
-            invariantFindings: invariants.findings + staticInvariants.findings + containment.findings,
-            unresolvedRuleIDs: unresolved + invariants.unresolved + staticInvariants.unresolved + containment.unresolved,
-            notApplicableRuleIDs: notApplicable + invariants.notApplicable + staticInvariants.notApplicable + containment.notApplicable,
+            invariantFindings: invariantFindings,
+            unresolvedRuleIDs: unresolvedIDs,
+            notApplicableRuleIDs: absentIDs + ordinaryAbsent,
             effectiveRuleCount: inherited.effectiveRuleCount,
-            unmappedRuleCount: inherited.unmappedRuleCount - invariants.mappedIdentifiers
-                - staticInvariants.mappedRuleCount - containment.mappedRuleCount,
+            unmappedRuleCount: unmapped - ordinaryAbsent.count,
             unresolvedReferenceCount: nested.unresolvedReferenceCount,
             requiredImposedProfiles: nested.requiredImposedProfiles,
             unresolvedProfileReferenceIDs: nested.unresolvedProfileReferenceIDs

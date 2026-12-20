@@ -22255,3 +22255,1086 @@ extension GeneratedProfileValidation {
             ]),
     ]
 }
+
+extension GeneratedProfileValidation {
+    static let ordinaryParentAbsenceCoverageSHA256 = "87a3b141db56109d7b09080881350ad4aac900be00cfe7cf736f4b009f8e28d5"
+    static let ordinaryParentAbsenceProfiles: [[String]: [StructuralRuleEvaluator.OrdinaryAbsence]] = [
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/ActivityDefinition","4.0.1"]: [
+            .init(fieldIndex: 0, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [24452, 24458, 24460, 24461]),
+            .init(fieldIndex: 3, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [24528, 24533, 24536]),
+        ],
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/Bundle","4.0.1"]: [
+            .init(fieldIndex: 5, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [16825, 16830, 16833]),
+            .init(fieldIndex: 8, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [16875, 16879, 16887, 16889, 16890, 16921, 16923, 16924, 16975, 16977, 16978, 27834]),
+            .init(fieldIndex: 11, parentBounds: [.init(minimum: 0, maximum: nil), .init(minimum: 0, maximum: 1)], ruleIDs: [16910, 16912, 16915, 16917]),
+            .init(fieldIndex: 15, parentBounds: [.init(minimum: 0, maximum: nil), .init(minimum: 0, maximum: 1)], ruleIDs: [16944, 16949, 16952, 16954, 16956, 16959, 16961, 16962, 16964, 16966, 16969, 16971]),
+            .init(fieldIndex: 23, parentBounds: [.init(minimum: 0, maximum: nil), .init(minimum: 0, maximum: 1)], ruleIDs: [16997, 17002, 17004, 17005, 17007, 17009, 17012, 17014, 17015]),
+        ],
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/Device","4.0.1"]: [
+            .init(fieldIndex: 28, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [2954, 2956, 2959, 2961, 2962, 2964, 2966, 2967, 2969, 2971, 2972, 2974, 2976, 2980, 2982]),
+            .init(fieldIndex: 35, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [3052, 3058]),
+            .init(fieldIndex: 38, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [3137, 3140, 3142, 3144]),
+            .init(fieldIndex: 41, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [3170, 3172, 3173, 3175, 3177, 3178, 3180]),
+            .init(fieldIndex: 45, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [3289, 3292, 3294, 3296, 3297, 3299, 3301, 3302]),
+        ],
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/DocumentReference","4.0.1"]: [
+            .init(fieldIndex: 47, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [305]),
+            .init(fieldIndex: 53, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [522, 524, 525, 527, 529, 530, 533, 535, 536, 539, 541, 542]),
+        ],
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/MedicationAdministration","4.0.1"]: [
+            .init(fieldIndex: 58, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [14258, 14260, 14261]),
+            .init(fieldIndex: 61, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [14318, 14320, 14324, 14326, 14327, 14330, 14332, 14333, 14336, 14338, 14339]),
+        ],
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/Observation","4.0.1"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/PlanDefinition","4.0.1"]: [
+            .init(fieldIndex: 75, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [24770, 24772, 24773, 24776, 24779, 24782, 24784, 24785, 24788, 24790, 24791, 24794, 24796, 24797, 24799, 24801, 24802, 24804, 24806, 24807]),
+            .init(fieldIndex: 80, parentBounds: [.init(minimum: 0, maximum: nil), .init(minimum: 0, maximum: nil)], ruleIDs: [24827, 24829, 24830, 24837, 24839, 24840]),
+            .init(fieldIndex: 82, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [24865, 24867, 24870, 24872, 24876, 24878, 24881, 24883, 24887, 24889, 24892, 24894, 24895, 24897, 24899, 24900, 24902, 24904, 24905, 24907, 24909, 24924, 24926, 24927, 24967, 24969, 24970, 25010, 25012, 25013, 25045, 25047, 25048, 25051, 25053, 25057, 25059, 25063, 25065, 25069, 25071, 25075, 25077, 25091, 25093, 25094]),
+            .init(fieldIndex: 88, parentBounds: [.init(minimum: 0, maximum: nil), .init(minimum: 0, maximum: nil)], ruleIDs: [24947, 24952, 24954, 24955]),
+            .init(fieldIndex: 90, parentBounds: [.init(minimum: 0, maximum: nil), .init(minimum: 0, maximum: nil)], ruleIDs: [24989, 24995]),
+            .init(fieldIndex: 93, parentBounds: [.init(minimum: 0, maximum: nil), .init(minimum: 0, maximum: nil)], ruleIDs: [25033, 25039, 25041, 25042]),
+            .init(fieldIndex: 103, parentBounds: [.init(minimum: 0, maximum: nil), .init(minimum: 0, maximum: nil)], ruleIDs: [25113, 25115, 25118, 25120, 25121]),
+        ],
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/Provenance","4.0.1"]: [
+            .init(fieldIndex: 109, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1696]),
+        ],
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/Questionnaire","4.0.1"]: [
+            .init(fieldIndex: 112, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [19896, 19902, 19904, 19906, 19910, 19912, 19914, 19916, 19918, 19922, 19924, 19929, 19980, 19982, 19987, 19990, 19995, 19998, 20003, 20005, 20010, 20012, 20024, 20026, 20028, 20168, 20170, 20172]),
+            .init(fieldIndex: 127, parentBounds: [.init(minimum: 0, maximum: nil), .init(minimum: 0, maximum: nil)], ruleIDs: [20161, 20164]),
+        ],
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/QuestionnaireResponse","4.0.1"]: [
+            .init(fieldIndex: 130, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [20657, 20663, 20665, 20666, 20668, 20670, 20674, 20676, 20678]),
+        ],
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/Specimen","4.0.1"]: [
+            .init(fieldIndex: 135, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [2282, 2284, 2285, 2294, 2296, 2297, 2300, 2302, 2303]),
+            .init(fieldIndex: 140, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [2333, 2335, 2339, 2341, 2342]),
+            .init(fieldIndex: 143, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [2376, 2378, 2379, 2381, 2383, 2387, 2389, 2390]),
+        ],
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/Task","4.0.1"]: [
+            .init(fieldIndex: 148, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [25582, 25584, 25587, 25589, 25590]),
+            .init(fieldIndex: 151, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [25622, 25625]),
+            .init(fieldIndex: 153, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [29759, 29762]),
+        ],
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/VisionPrescription","4.0.1"]: [
+            .init(fieldIndex: 161, parentBounds: [.init(minimum: 1, maximum: nil), .init(minimum: 0, maximum: nil)], ruleIDs: [15981, 15987]),
+        ],
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/bodyheight","4.0.1"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/bodytemp","4.0.1"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/bodyweight","4.0.1"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/bp","4.0.1"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/heartrate","4.0.1"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/oxygensat","4.0.1"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/resprate","4.0.1"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/vitalsigns","4.0.1"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["hl7.fhir.uv.sdc#4.0.0","http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire","4.0.0"]: [
+            .init(fieldIndex: 112, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [19896, 19902, 19904, 19906, 19910, 19912, 19914, 19916, 19918, 19922, 19924, 19929, 19980, 19982, 19987, 19990, 19995, 19998, 20003, 20005, 20010, 20012, 20024, 20026, 20028, 20168, 20170, 20172]),
+            .init(fieldIndex: 127, parentBounds: [.init(minimum: 0, maximum: nil), .init(minimum: 0, maximum: nil)], ruleIDs: [20161, 20164]),
+        ],
+        ["hl7.fhir.uv.sdc#4.0.0","http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaireresponse","4.0.0"]: [
+            .init(fieldIndex: 130, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [20657, 20663, 20665, 20666, 20668, 20670, 20674, 20676, 20678]),
+        ],
+        ["org.grovealliance.fhir.clinical-records#0.10.0","https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-attachment","0.10.0"]: [
+            .init(fieldIndex: 53, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [522, 524, 525, 527, 529, 530, 533, 535, 536, 539, 541, 542]),
+        ],
+        ["org.grovealliance.fhir.clinical-records#0.10.0","https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-document","0.10.0"]: [
+            .init(fieldIndex: 47, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [305]),
+            .init(fieldIndex: 53, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [522, 524, 525, 527, 529, 530, 533, 535, 536, 539, 541, 542]),
+        ],
+        ["org.grovealliance.fhir.google-health#0.10.0","https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-daily-resting-heart-rate","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.google-health#0.10.0","https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-observation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-basal-metabolic-rate","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+            .init(fieldIndex: 199, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [1463]),
+        ],
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-capillary-blood-glucose","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+            .init(fieldIndex: 199, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [1463]),
+        ],
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-energy-from-fat","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+            .init(fieldIndex: 199, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [1463]),
+        ],
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-fat-trans","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+            .init(fieldIndex: 199, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [1463]),
+        ],
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-fat-unsaturated","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+            .init(fieldIndex: 199, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [1463]),
+        ],
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-folic-acid","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+            .init(fieldIndex: 199, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [1463]),
+        ],
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-elevation-gained","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+            .init(fieldIndex: 199, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [1463]),
+        ],
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-interstitial-glucose","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+            .init(fieldIndex: 199, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [1463]),
+        ],
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-menstruation-period","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+            .init(fieldIndex: 199, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [1463]),
+        ],
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-observation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+            .init(fieldIndex: 199, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [1463]),
+        ],
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-serum-plasma-glucose","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+            .init(fieldIndex: 199, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [1463]),
+        ],
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-specimen","0.10.0"]: [
+            .init(fieldIndex: 135, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [2282, 2284, 2285, 2294, 2296, 2297, 2300, 2302, 2303]),
+            .init(fieldIndex: 140, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [2333, 2335, 2339, 2341, 2342]),
+            .init(fieldIndex: 143, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [2376, 2378, 2379, 2381, 2383, 2387, 2389, 2390]),
+        ],
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-step-cadence","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+            .init(fieldIndex: 199, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [1463]),
+        ],
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-total-energy","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+            .init(fieldIndex: 199, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [1463]),
+        ],
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-whole-blood-glucose","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+            .init(fieldIndex: 199, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [1463]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-exercise-time","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-move-time","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-stand-hour","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-stand-time","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-application-device","0.10.0"]: [
+            .init(fieldIndex: 28, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [2954, 2956, 2959, 2961, 2962, 2964, 2966, 2967, 2969, 2971, 2972, 2974, 2976, 2980, 2982]),
+            .init(fieldIndex: 38, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [3137, 3140, 3142, 3144]),
+            .init(fieldIndex: 45, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [3289, 3292, 3294, 3296, 3297, 3299, 3301, 3302]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-atrial-fibrillation-burden","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-panel","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-biological-sex","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bladder-incontinence","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bleeding-after-menopause","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bleeding-after-pregnancy","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bleeding-during-pregnancy","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-blood-alcohol-content","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-blood-type","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-cda-document","0.10.0"]: [
+            .init(fieldIndex: 47, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [305]),
+            .init(fieldIndex: 53, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [522, 524, 525, 527, 529, 530, 533, 535, 536, 539, 541, 542]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-clinical-record-attachment","0.10.0"]: [
+            .init(fieldIndex: 53, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [522, 524, 525, 527, 529, 530, 533, 535, 536, 539, 541, 542]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-clinical-record-document","0.10.0"]: [
+            .init(fieldIndex: 47, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [305]),
+            .init(fieldIndex: 53, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [522, 524, 525, 527, 529, 530, 533, 535, 536, 539, 541, 542]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-contraceptive-use","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-cycling-functional-threshold-power","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-date-of-birth","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-ecg-average-heart-rate-observation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-ecg-observation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 244, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [13324, 13328, 13369, 13371]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-environmental-audio-exposure","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-environmental-audio-exposure-notification","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-environmental-sound-reduction","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-fitzpatrick-skin-type","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-food-correlation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-forced-expiratory-volume-1","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-forced-vital-capacity","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-gad7-assessment","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-handwashing-session","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-headphone-audio-exposure","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-headphone-audio-exposure-notification","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-heart-rate-recovery-one-minute","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-high-heart-rate-notification","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-hypertension-notification","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-infrequent-menstrual-cycles","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-inhaler-usage","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-insulin-delivery","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-irregular-heart-rhythm-notification","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-irregular-menstrual-cycles","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-lactation-status","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-low-cardio-fitness-notification","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-low-heart-rate-notification","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-menopausal-state","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-number-of-alcoholic-beverages","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-number-of-times-fallen","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-observation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-peak-expiratory-flow-rate","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-peripheral-perfusion-index","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-persistent-intermenstrual-bleeding","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-phq9-assessment","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-physical-effort","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-pregnancy-status","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-pregnancy-test-result","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-progesterone-test-result","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-prolonged-menstrual-periods","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-recording-document","0.10.0"]: [
+            .init(fieldIndex: 47, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [305]),
+            .init(fieldIndex: 53, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [522, 524, 525, 527, 529, 530, 533, 535, 536, 539, 541, 542]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-running-ground-contact-time","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-running-stride-length","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-running-vertical-oscillation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-six-minute-walk-test-distance","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-sleep-apnea-notification","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-sleeping-breathing-disturbances","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-stair-ascent-speed","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-stair-descent-speed","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-state-of-mind","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-swimming-stroke-count","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-abdominal-cramps","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-acne","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-appetite-changes","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-bloating","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-breast-pain","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-chest-tightness-or-pain","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-chills","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-constipation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-coughing","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-diarrhea","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-dizziness","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-dry-skin","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-fainting","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-fatigue","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-fever","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-generalized-body-ache","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-hair-loss","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-headache","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-heartburn","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-hot-flashes","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-loss-of-smell","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-loss-of-taste","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-lower-back-pain","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-memory-lapse","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-mood-changes","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-nausea","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-night-sweats","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-pelvic-pain","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-rapid-pounding-or-fluttering-heartbeat","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-runny-nose","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-shortness-of-breath","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-sinus-congestion","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-skipped-heartbeat","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-sleep-changes","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-sore-throat","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-vomiting","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-wheezing","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-time-in-daylight","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-toothbrushing-session","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-underwater-depth","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-uv-exposure","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-vaginal-dryness","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-vision-prescription","0.10.0"]: [
+            .init(fieldIndex: 161, parentBounds: [.init(minimum: 1, maximum: 2), .init(minimum: 0, maximum: 2)], ruleIDs: [15981, 15987]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-waist-circumference","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-asymmetry","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-double-support","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-heart-rate-average","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-speed","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-steadiness","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-steadiness-notification","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-step-length","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-water-temperature","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-wheelchair-use","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-workout-effort-score","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-application-device","0.10.0"]: [
+            .init(fieldIndex: 28, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [2954, 2956, 2959, 2961, 2962, 2964, 2966, 2967, 2969, 2971, 2972, 2974, 2976, 2980, 2982]),
+            .init(fieldIndex: 38, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [3137, 3140, 3142, 3144]),
+            .init(fieldIndex: 45, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [3289, 3292, 3294, 3296, 3297, 3299, 3301, 3302]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device","0.10.0"]: [
+            .init(fieldIndex: 28, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [2954, 2956, 2959, 2961, 2962, 2964, 2966, 2967, 2969, 2971, 2972, 2974, 2976, 2980, 2982]),
+            .init(fieldIndex: 35, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [3052, 3058]),
+            .init(fieldIndex: 38, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [3137, 3140, 3142, 3144]),
+            .init(fieldIndex: 45, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [3289, 3292, 3294, 3296, 3297, 3299, 3301, 3302]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-active-energy","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-basal-body-temperature","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-basal-energy","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-glucose-unspecified-specimen","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-fat-percentage","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-height","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-temperature","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-water-mass","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-weight","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-bone-mass","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-cervical-mucus-quality","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-cycling-cadence","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-deep-sleep-duration","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-biotin","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-caffeine","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-calcium","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-carbohydrates","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-chloride","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-cholesterol","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-chromium","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-copper","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-energy","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-monounsaturated","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-polyunsaturated","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-saturated","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-total","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fiber","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-folate","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-iodine","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-iron","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-magnesium","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-manganese","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-molybdenum","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-niacin","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-pantothenic-acid","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-phosphorus","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-potassium","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-protein","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-riboflavin","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-selenium","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-sodium","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-sugar","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-thiamin","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-a","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-b12","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-b6","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-c","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-d","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-e","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-k","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-zinc","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-distance","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-electrodermal-activity","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-exchange-bundle","0.10.0"]: [
+            .init(fieldIndex: 5, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [16825, 16830, 16833]),
+            .init(fieldIndex: 287, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [16764, 16766, 16767, 16769, 16771, 16774, 16776, 16777]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-flights-climbed","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-fluid-intake","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate-variability-rmssd","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate-variability-sdnn","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-intermenstrual-bleeding","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-lean-body-mass","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-light-sleep-duration","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-menstruation-flow","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-mindfulness-session","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-ovulation-test-result","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-oxygen-saturation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-oxygen-saturation-daily-average","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-power","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-rem-sleep-duration","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-respiratory-rate","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-respiratory-rate-average","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-resting-heart-rate","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-retraction-bundle","0.10.0"]: [
+            .init(fieldIndex: 5, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [16825, 16830, 16833]),
+            .init(fieldIndex: 287, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [16764, 16766, 16767, 16769, 16771, 16774, 16776, 16777]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sexual-activity","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-skin-temperature","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-awake-duration","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-duration","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-heart-rate","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-stage","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-speed","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-step-count","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-vo2-max","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-wheelchair-push-count","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-workout","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-workout-segment","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-recording-device","0.10.0"]: [
+            .init(fieldIndex: 28, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [2954, 2956, 2959, 2961, 2962, 2964, 2966, 2967, 2969, 2971, 2972, 2974, 2976, 2980, 2982]),
+            .init(fieldIndex: 35, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [3052, 3058]),
+            .init(fieldIndex: 38, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [3137, 3140, 3142, 3144]),
+            .init(fieldIndex: 45, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [3289, 3292, 3294, 3296, 3297, 3299, 3301, 3302]),
+        ],
+        ["org.grovealliance.fhir.oura#0.10.0","https://grovealliance.org/fhir/oura/StructureDefinition/oura-cardiovascular-age","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.oura#0.10.0","https://grovealliance.org/fhir/oura/StructureDefinition/oura-observation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.oura#0.10.0","https://grovealliance.org/fhir/oura/StructureDefinition/oura-readiness-score","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.providers#0.10.0","https://grovealliance.org/fhir/providers/StructureDefinition/providers-recording-document","0.10.0"]: [
+            .init(fieldIndex: 47, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [305]),
+            .init(fieldIndex: 53, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [522, 524, 525, 527, 529, 530, 533, 535, 536, 539, 541, 542]),
+        ],
+        ["org.grovealliance.fhir.questionnaire#0.10.0","https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire","0.10.0"]: [
+            .init(fieldIndex: 127, parentBounds: [.init(minimum: 1, maximum: nil), .init(minimum: 0, maximum: nil)], ruleIDs: [20161, 20164]),
+        ],
+        ["org.grovealliance.fhir.questionnaire#0.10.0","https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire-response","0.10.0"]: [
+            .init(fieldIndex: 130, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [20657, 20663, 20665, 20666, 20668, 20670, 20674, 20676, 20678]),
+        ],
+        ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-ecg-observation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-recording-document","0.10.0"]: [
+            .init(fieldIndex: 47, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [305]),
+            .init(fieldIndex: 53, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [522, 524, 525, 527, 529, 530, 533, 535, 536, 539, 541, 542]),
+        ],
+        ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-sampled-data-observation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-accelerometer-observation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-device-usage-observation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-ecg-observation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-keyboard-metrics-observation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-messages-usage-observation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-observation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-on-wrist-observation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-phone-usage-observation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-ppg-observation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-recording-document","0.10.0"]: [
+            .init(fieldIndex: 47, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [305]),
+            .init(fieldIndex: 53, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [522, 524, 525, 527, 529, 530, 533, 535, 536, 539, 541, 542]),
+        ],
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-sleep-session-observation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-visit-observation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-wrist-temperature-observation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+        ],
+        ["org.grovealliance.fhir.study#0.10.0","https://grovealliance.org/fhir/study/StructureDefinition/grove-study-component","0.10.0"]: [
+            .init(fieldIndex: 0, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [24452, 24458, 24460, 24461]),
+            .init(fieldIndex: 3, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [24528, 24533, 24536]),
+        ],
+        ["org.grovealliance.fhir.study#0.10.0","https://grovealliance.org/fhir/study/StructureDefinition/grove-study-protocol","0.10.0"]: [
+            .init(fieldIndex: 75, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [24770, 24772, 24773, 24776, 24779, 24782, 24784, 24785, 24788, 24790, 24791, 24794, 24796, 24797, 24799, 24801, 24802, 24804, 24806, 24807]),
+            .init(fieldIndex: 80, parentBounds: [.init(minimum: 0, maximum: nil), .init(minimum: 0, maximum: nil)], ruleIDs: [24827, 24829, 24830, 24837, 24839, 24840]),
+            .init(fieldIndex: 88, parentBounds: [.init(minimum: 1, maximum: nil), .init(minimum: 0, maximum: nil)], ruleIDs: [24947, 24952, 24954, 24955]),
+            .init(fieldIndex: 90, parentBounds: [.init(minimum: 1, maximum: nil), .init(minimum: 0, maximum: nil)], ruleIDs: [24989, 24995]),
+            .init(fieldIndex: 93, parentBounds: [.init(minimum: 1, maximum: nil), .init(minimum: 0, maximum: nil)], ruleIDs: [25033, 25039, 25041, 25042]),
+            .init(fieldIndex: 103, parentBounds: [.init(minimum: 1, maximum: nil), .init(minimum: 0, maximum: nil)], ruleIDs: [25113, 25115, 25118, 25120, 25121]),
+        ],
+        ["org.grovealliance.fhir.study#0.10.0","https://grovealliance.org/fhir/study/StructureDefinition/grove-study-questionnaire-component","0.10.0"]: [
+            .init(fieldIndex: 0, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [24452, 24458, 24460, 24461]),
+            .init(fieldIndex: 3, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [24528, 24533, 24536]),
+        ],
+        ["org.grovealliance.fhir.study#0.10.0","https://grovealliance.org/fhir/study/StructureDefinition/grove-study-questionnaire-task","0.10.0"]: [
+            .init(fieldIndex: 148, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [25582, 25584, 25587, 25589, 25590]),
+            .init(fieldIndex: 346, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [25350, 25354, 25357, 25359]),
+        ],
+        ["org.grovealliance.fhir.study#0.10.0","https://grovealliance.org/fhir/study/StructureDefinition/grove-study-task","0.10.0"]: [
+            .init(fieldIndex: 148, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [25582, 25584, 25587, 25589, 25590]),
+            .init(fieldIndex: 346, parentBounds: [.init(minimum: 0, maximum: 1)], ruleIDs: [25350, 25354, 25357, 25359]),
+        ],
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-atrial-fibrillation-notification-ecg","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-atrial-fibrillation-notification-ppg","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-body-fat-mass","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-corrected-qt-interval","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-extracellular-water-mass","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-intracellular-water-mass","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-muscle-mass","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-nerve-health-score","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-observation","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-pr-interval","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-pulse-wave-velocity","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-qrs-duration","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-qt-interval","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-vascular-age","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-visceral-fat-index","0.10.0"]: [
+            .init(fieldIndex: 67, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1260, 1262, 1263, 1266, 1268, 1269, 1271, 1273, 1274, 1276, 1278]),
+            .init(fieldIndex: 72, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [1317, 1320, 1329, 1331, 1332, 1335, 1337, 1338]),
+        ],
+    ]
+}

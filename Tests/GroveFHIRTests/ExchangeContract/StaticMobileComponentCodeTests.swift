@@ -157,13 +157,16 @@ struct StaticMobileComponentCodeTests {
         #expect(containmentRuleIDs == [620, 622, 623])
         let accounted = Set(evidence.invariantFindings.map(\.rule.id) + evidence.unresolvedRuleIDs + evidence.notApplicableRuleIDs)
         #expect(containmentRuleIDs.isSubset(of: accounted))
-        #expect(evidence.unmappedRuleCount == profile.unmappedRuleCount - mapped - containmentRuleIDs.count)
+        let residualIDs = Set((GeneratedProfileValidation.ordinaryParentAbsenceProfiles[Generated.profile] ?? []).flatMap(\.ruleIDs))
+        let ordinaryAbsent = residualIDs.intersection(evidence.notApplicableRuleIDs)
+        #expect(evidence.unmappedRuleCount == profile.unmappedRuleCount - mapped - containmentRuleIDs.count - ordinaryAbsent.count)
         #expect(!evidence.complete)
 
         let invalidChoice = try observation(components: "[\(component(coding))]", value: #""valueString":"unknown","#)
         let unresolved = try #require(StructuralRuleEvaluator.evaluate(invalidChoice, profileIdentity: Generated.profile))
         #expect(unresolved.unresolvedRuleIDs.contains(rule.id))
         #expect(!unresolved.invariantFindings.contains { $0.rule.id == rule.id })
-        #expect(unresolved.unmappedRuleCount == evidence.unmappedRuleCount)
+        let unresolvedOrdinaryAbsent = residualIDs.intersection(unresolved.notApplicableRuleIDs)
+        #expect(unresolved.unmappedRuleCount + unresolvedOrdinaryAbsent.count == evidence.unmappedRuleCount + ordinaryAbsent.count)
     }
 }

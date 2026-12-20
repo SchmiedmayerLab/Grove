@@ -636,7 +636,7 @@ def structural_rule_coverage(index, report):
             "fingerprint": "SHA-256 of canonical JSON with profile identity and exact inventory rule, as in heartRateRuleCoverage."}
 
 
-def core_structural_chain(index, source, resource_type, parts):
+def core_structural_chain(index, source, resource_type, parts, *, ordinary=False):
     """Follow core inline fields, falling back to an exact R4 datatype snapshot at a typed boundary."""
     def definition(code):
         resolved = index.resolve(source, FHIR + code + "|4.0.1")
@@ -659,6 +659,11 @@ def core_structural_chain(index, source, resource_type, parts):
             element = elements.get(code + "." + field)
         if element is None or element.get("contentReference"):
             return None
+        if ordinary:
+            sliced = {identifier.split(":", 1)[0].split("/", 1)[0] for identifier in elements
+                      if ":" in identifier or "/" in identifier}
+            if not unambiguous_structural_member(element, field, sliced):
+                return None
         chain.append(element)
         previous = element
         original_path = element["id"]
@@ -1780,7 +1785,9 @@ def generate_from_index(index, archives, roots, closure, assets, catalog_files, 
                  structural_coverage, coverage["rules"], nested_coverage, inherited_coverage, source_sha)
     from generate_grove_fhir_full_guide import admission_tables
     admission = admission_tables(index, roots, coverage, coverage_json.encode(), archives, profile_claims, exchange_protocol)
-    return generated + binding_swift(required_bindings, coverage["rules"]) + admission, coverage_json
+    from generate_grove_fhir_ordinary_absence import ordinary_absence_projection, ordinary_absence_swift
+    absence = ordinary_absence_swift(ordinary_absence_projection(index, coverage), digest(coverage_json.encode()))
+    return generated + binding_swift(required_bindings, coverage["rules"]) + admission + absence, coverage_json
 
 
 def generate_from_packages(packages, archives, roots, closure, assets, catalog_files, source_sha=None):

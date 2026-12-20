@@ -237,13 +237,21 @@ extension StructuralRuleEvaluator {
 
 extension StructuralRuleEvaluator {
     private static func resolveParents(
-        _ path: [Member], root: [String: LosslessJSONValue], remaining: inout Int, requireKnownModifierContext: Bool = false
+        _ path: [Member],
+        root: [String: LosslessJSONValue],
+        remaining: inout Int,
+        requireKnownModifierContext: Bool = false,
+        bounds: [GeneratedProfileValidation.Cardinality]? = nil
     ) -> ParentResolution {
         var current = [ParentOccurrence(members: root, indices: .init())]
-        for step in path {
+        for (position, step) in path.enumerated() {
             var next: [ParentOccurrence] = []
             for parent in current {
                 guard case .known(let occurrences) = step.occurrences(in: parent.members, remaining: &remaining) else {
+                    return .unresolved
+                }
+                if let bound = bounds?[position],
+                   occurrences.count < bound.minimum || bound.maximum.map({ occurrences.count > $0 }) == true {
                     return .unresolved
                 }
                 for (index, occurrence) in occurrences.enumerated() {
@@ -262,6 +270,46 @@ extension StructuralRuleEvaluator {
             }
         }
         return .known(current)
+    }
+
+    struct OrdinaryAbsence: Sendable {
+        let fieldIndex: Int
+        let parentBounds: [GeneratedProfileValidation.Cardinality]
+        let ruleIDs: [Int]
+    }
+
+    static func ordinaryParentAbsence(
+        _ written: LosslessJSONValue, root: [String: LosslessJSONValue], profileIdentity: [String], nested: NestedProfile
+    ) -> Set<Int> {
+        guard GeneratedProfileValidation.ordinaryParentAbsenceCoverageSHA256 == GeneratedProfileValidation.coverageSHA256,
+              profileIdentity.allSatisfy({ $0.utf8.allSatisfy { $0 < 128 } }),
+              let applications = GeneratedProfileValidation.ordinaryParentAbsenceProfiles[profileIdentity],
+              modifierContextIsKnown(written) else {
+            return []
+        }
+        let fields = Set(nested.fields)
+        var remaining = occurrenceBudget
+        var absent: Set<Int> = []
+        for application in applications {
+            guard remaining > 0 else {
+                break
+            }
+            guard fields.contains(application.fieldIndex) else {
+                continue
+            }
+            let field = GeneratedProfileValidation.nestedStructuralFields[application.fieldIndex]
+            guard field.identifierSliceBindingField == nil, !field.parents.isEmpty,
+                  application.parentBounds.count == field.parents.count,
+                  application.parentBounds.last?.minimum == 0,
+                  case .known(let parents) = resolveParents(
+                      field.parents, root: root, remaining: &remaining, requireKnownModifierContext: true,
+                      bounds: application.parentBounds
+                  ), parents.isEmpty, remaining > 0 else {
+                continue
+            }
+            absent.formUnion(application.ruleIDs)
+        }
+        return absent
     }
 
     static func evaluateNested(

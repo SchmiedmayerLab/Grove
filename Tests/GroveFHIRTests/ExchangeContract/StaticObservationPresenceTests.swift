@@ -221,7 +221,10 @@ struct StaticObservationPresenceTests {
         #expect(accounted.count == 15)
         let reported = Set(result.invariantFindings.map(\.rule.id) + result.notApplicableRuleIDs + result.unresolvedRuleIDs)
         #expect(accounted.isSubset(of: reported))
-        #expect(result.unmappedRuleCount == definition.unmappedRuleCount - accounted.count)
+        let residualIDs = Set((GeneratedProfileValidation.ordinaryParentAbsenceProfiles[mobile] ?? []).flatMap(\.ruleIDs))
+        let ordinaryAbsent = residualIDs.intersection(result.notApplicableRuleIDs)
+        #expect(accounted.isDisjoint(with: ordinaryAbsent))
+        #expect(result.unmappedRuleCount == definition.unmappedRuleCount - accounted.count - ordinaryAbsent.count)
         #expect(!result.complete)
     }
 }
