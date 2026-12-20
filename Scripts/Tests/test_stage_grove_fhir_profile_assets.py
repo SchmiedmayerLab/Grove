@@ -37,6 +37,29 @@ def write_archive(path, files):
     return PROFILE.digest(path.read_bytes())
 
 
+def synthetic_device_version_catalog():
+    mobile = PROFILE.GROVE + "mobile/StructureDefinition/"
+    concepts = {code: {"display": "Synthetic " + code, "status": "verified"}
+                for code in ("531974", "531975", "531976")}
+    projection = [[PROFILE.MDC_SYSTEM, code, concepts[code]["display"]] for code in sorted(concepts)]
+    return {
+        "schemaVersion": 0, "system": PROFILE.MDC_SYSTEM, "concepts": concepts,
+        "deviceVersion": {
+            "r4Path": "Device.version.type.coding", "edition": "synthetic-edition", "language": "en",
+            "producerRequiresVersion": True, "versionlessDisplayCheck": "exact-match-only",
+            "profiles": {
+                mobile + "grove-recording-device": {"role": "recording-device", "slices": {
+                    "hardwareVersion": "531974", "softwareVersion": "531975", "firmwareVersion": "531976"}},
+                mobile + "grove-application-device": {"role": "application", "slices": {"applicationVersion": "531975"}},
+                PROFILE.GROVE + "healthkit/StructureDefinition/healthkit-application-device": {
+                    "role": "application", "slices": {"applicationVersion": "531975"}},
+            },
+            "source": {"version": "synthetic-source",
+                       "projectionSHA256": PROFILE.digest(PROFILE.canonical_json(projection).encode())},
+        },
+    }
+
+
 class StageProfileAssetsTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
@@ -66,6 +89,8 @@ class StageProfileAssetsTests(unittest.TestCase):
         machine_hash = write_archive(self.evidence / self.machine_name, {
             "catalog/measurement-catalog.json": {}, "catalog/profile-claims.json": {"observationAdapterClaim": {}},
             "catalog/healthkit-adapter.json": {}, "catalog/providers-adapter.json": {},
+            PROFILE.MDC_CATALOG: synthetic_device_version_catalog(),
+            "catalog/exchange-protocol.json": {},
         })
         release_hash = write_json(self.evidence / self.release_name, {
             "releaseVersion": version, "fhirVersion": "4.0.1", "guides": [{"packageId": GUIDE, "directDependencies": []}],
