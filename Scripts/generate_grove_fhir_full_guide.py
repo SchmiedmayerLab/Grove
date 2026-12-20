@@ -26,6 +26,10 @@ NESTED_PRIMITIVE_FIELDS = "e43ad74512678d60992ee6c0ba026c10784bfe5efe5b9694915b7
 COMBINED_COVERAGE = "87a3b141db56109d7b09080881350ad4aac900be00cfe7cf736f4b009f8e28d5"
 NESTED_COMPLEX_APPLICATIONS = "01675dd5e1792c2f568cf240c197c1307c7c8bacca3e2be570d916ad4108e088"
 NESTED_COMPLEX_FIELDS = "ad1515673de295146e3262f9413fe3836542bea607898dfe96d301343d5bee27"
+DIRECT_PRIMITIVE_COVERAGE = "67bdca916b18137ecef79b6ddb65b8834f6cdb15656881f7ac72ab3d65323c5f"
+DIRECT_PRIMITIVE_APPLICATIONS = "83738c4674d775b2cc8a22859c5046fedda12847f7b5d630257658178fa0f828"
+DIRECT_PRIMITIVE_FIELDS = "d544b8808b580820abc34cb08625be59f8eca243c3defa30fb0de3f57ae8ef0a"
+COMBINED_BUNDLE_CATALOG = "35c1846c0acfd7b8623abfcc9efc20ef73fed267014e33bfe8c72c1621895d8c"
 
 
 def require(condition, reason):
@@ -70,7 +74,7 @@ def check_extension(old, new, family, arrays, unmapped_key):
     if family == "inheritedInvariantCoverage":
         changing_metadata.add("extensionRootProfiles")
     if family == "nestedStructuralRuleCoverage":
-        changing_metadata.update({"primitiveTypeApplications", "complexCardinalityApplications"})
+        changing_metadata.update({"primitiveTypeApplications", "complexCardinalityApplications", "directPrimitiveTypeApplications"})
     require({k: v for k, v in previous.items() if k not in changing_metadata} ==
             {k: v for k, v in current.items() if k not in changing_metadata}, f"{family} prior family metadata changed")
     for array in arrays:
@@ -245,8 +249,56 @@ def verify_combined_nested_append(prior_raw, current_raw):
     verify_nested_complex_append(primitive_raw, current_raw)
 
 
+def verify_direct_primitive_append(prior_raw, current_raw):
+    from collections import defaultdict
+    from generate_grove_fhir_nested_primitive_structural import existing_owners, DIRECT_PRIMITIVE_SCOPE, PRIMITIVE_TYPES
+    require(digest(prior_raw) == COMBINED_COVERAGE and digest(current_raw) == DIRECT_PRIMITIVE_COVERAGE,
+            "unexpected direct primitive coverage transition")
+    old, new = json.loads(prior_raw), json.loads(current_raw)
+    require(current_raw == (canonical_json(new) + "\n").encode(), "noncanonical direct primitive successor")
+    changing = {"nestedStructuralRuleCoverage", "inheritedInvariantCoverage"}
+    require({k: v for k, v in old.items() if k not in changing} == {k: v for k, v in new.items() if k not in changing},
+            "raw or unrelated coverage changed")
+    prior, current = old["nestedStructuralRuleCoverage"], new["nestedStructuralRuleCoverage"]
+    ignored = {"fields", "profiles", "directPrimitiveTypeApplications", "scope"}
+    require(current["scope"] == prior["scope"] + DIRECT_PRIMITIVE_SCOPE
+            and {k: v for k, v in prior.items() if k not in ignored} == {k: v for k, v in current.items() if k not in ignored},
+            "direct primitive scope or metadata changed")
+    appended = check_extension(old, new, "nestedStructuralRuleCoverage", ("fields",), "unmappedRuleIDs")
+    require(len(appended) == current.get("directPrimitiveTypeApplications") == 742
+            and len({identity for identity, _, _, _ in appended}) == 305
+            and len(prior["fields"]) == 531 and len(current["fields"]) == 599
+            and digest(canonical_json(current["fields"][531:]).encode()) == DIRECT_PRIMITIVE_FIELDS
+            and digest(canonical_json(sorted((identity, rule_id, index) for identity, rule_id, index, _ in appended)).encode()) == DIRECT_PRIMITIVE_APPLICATIONS,
+            "unreviewed direct primitive identities, fields or count")
+    owners = existing_owners(old)
+    mapped = defaultdict(set)
+    snapshots = {tuple(row["identity"]): row for row in old["snapshots"]}
+    for identity, rule_id, index, field in appended:
+        rule = old["rules"][rule_id]
+        check, = field["checks"]
+        require(index >= 531 and field["parents"] == [] and rule_id not in owners[identity]
+                and rule["kind"] == "type" and rule["element"] == rule["path"] == snapshots[identity]["type"] + "." + field["field"]
+                and check["predicate"] == "primitiveType" and check["value"] in PRIMITIVE_TYPES
+                and rule["value"] == [{"code": check["value"]}] and rule_id in snapshots[identity]["snapshotRules"],
+                "new direct primitive owner disagrees with raw rule")
+        mapped[identity].add(rule_id)
+    before, after = old["inheritedInvariantCoverage"], new["inheritedInvariantCoverage"]
+    require({k: v for k, v in before.items() if k != "profiles"} == {k: v for k, v in after.items() if k != "profiles"}
+            and len(before["profiles"]) == len(after["profiles"]), "existing inherited inventory changed")
+    for former, updated in zip(before["profiles"], after["profiles"], strict=True):
+        require(mapped[tuple(former["identity"])] <= set(former["unmappedRuleIDs"]), "direct primitive was already owned")
+        expected = dict(former, unmappedRuleIDs=sorted(set(former["unmappedRuleIDs"]) - mapped[tuple(former["identity"])]))
+        require(updated == expected, "inherited ownership changed beyond new direct primitive rules")
+    from generate_opaque_identifier_plans import plans
+    require(plans(old) == plans(new), "opaque predicate ownership changed")
+
+
 def verify_append_only(prior_raw, current_raw):
     """Gate a reviewed successor against its exact retained predecessor."""
+    if digest(prior_raw) == COMBINED_COVERAGE:
+        verify_direct_primitive_append(prior_raw, current_raw)
+        return
     if digest(prior_raw) == FULL_COVERAGE:
         if digest(current_raw) == COMBINED_COVERAGE:
             verify_combined_nested_append(prior_raw, current_raw)
@@ -321,9 +373,13 @@ def rebind_bundle_catalog(text, coverage_sha):
     """Extend only the exact already-reviewed inventory row; preserve every historical pin."""
     require(len(coverage_sha) == 64 and all(c in "0123456789abcdef" for c in coverage_sha),
             "invalid Bundle coverage digest")
-    require(coverage_sha in {PRIOR_COVERAGE, FULL_COVERAGE, PRIMITIVE_COVERAGE, COMBINED_COVERAGE},
+    require(coverage_sha in {PRIOR_COVERAGE, FULL_COVERAGE, PRIMITIVE_COVERAGE, COMBINED_COVERAGE, DIRECT_PRIMITIVE_COVERAGE},
             "unreviewed Bundle coverage transition")
-    if coverage_sha in {PRIMITIVE_COVERAGE, COMBINED_COVERAGE}:
+    if coverage_sha == DIRECT_PRIMITIVE_COVERAGE:
+        prior = f'        "{REVISION}": ["{PRIOR_COVERAGE}", "{FULL_COVERAGE}", "{COMBINED_COVERAGE}"],'
+        updated = f'        "{REVISION}": ["{PRIOR_COVERAGE}", "{FULL_COVERAGE}", "{COMBINED_COVERAGE}", "{coverage_sha}"],'
+        expected = COMBINED_BUNDLE_CATALOG
+    elif coverage_sha in {PRIMITIVE_COVERAGE, COMBINED_COVERAGE}:
         prior = f'        "{REVISION}": ["{PRIOR_COVERAGE}", "{FULL_COVERAGE}"],'
         updated = f'        "{REVISION}": ["{PRIOR_COVERAGE}", "{FULL_COVERAGE}", "{coverage_sha}"],'
         expected = FULL_BUNDLE_CATALOG

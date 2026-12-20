@@ -241,6 +241,9 @@ package enum StructuralRuleEvaluator {
     /// Evaluates against the exact profile selected by the caller. The evaluator checks the resource type;
     /// responsibility for profile applicability (explicit, imposed or inherited) remains with the caller.
     package static func evaluate(_ written: LosslessJSONValue, profileIdentity: [String]) -> StructuralProfileEvidence? {
+        guard profileIdentity.count == 3, profileIdentity.allSatisfy({ !$0.isEmpty && $0.utf8.allSatisfy { $0 < 128 } }) else {
+            return nil
+        }
         if GeneratedProfileValidation.inheritedExtensionRootProfiles[profileIdentity] != nil {
             return evaluateExtension(written, profileIdentity: profileIdentity)
         }

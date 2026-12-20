@@ -9,7 +9,7 @@ import json
 import subprocess
 import textwrap
 
-PIN = "87a3b141db56109d7b09080881350ad4aac900be00cfe7cf736f4b009f8e28d5"
+PIN = "67bdca916b18137ecef79b6ddb65b8834f6cdb15656881f7ac72ab3d65323c5f"
 SPECS = {
     "frequency": ("healthkit-audiogram-frequency-1", "Quantity", "value > 0",
                   "71041bc0313e7e5053615aa253ad4e2bbd1c4106247cf567d52e0ef4b18257d0"),

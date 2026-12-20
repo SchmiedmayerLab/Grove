@@ -21,6 +21,7 @@ PRIMITIVE_REGEX = {
 }
 PRIMITIVE_TYPES = PROVED_PRIMITIVES & PRIMITIVE_REGEX.keys()
 PRIMITIVE_SCOPE = " Exact ordinary nested primitive types use bounded literal and paired-primitive occurrence evidence."
+DIRECT_PRIMITIVE_SCOPE = " Exact ordinary direct primitive types use bounded literal and paired-primitive occurrence evidence."
 
 
 def existing_owners(report):
@@ -39,9 +40,10 @@ def existing_owners(report):
     return result
 
 
-def ordinary_primitive_path(index, identity, row, elements, sliced_paths, element, cache):
+def ordinary_primitive_path(index, identity, row, elements, sliced_paths, element, cache, *, direct=False):
     parts = element["path"].split(".")
-    if not 3 <= len(parts) <= 5 or element["id"] != element["path"] or parts[0] != row["type"]:
+    depth = len(parts) == 2 if direct else 3 <= len(parts) <= 5
+    if not depth or element["id"] != element["path"] or parts[0] != row["type"]:
         return None
     prefixes = [".".join(parts[:i]) for i in range(2, len(parts) + 1)]
     members = [elements.get(prefix) for prefix in prefixes]
@@ -51,25 +53,62 @@ def ordinary_primitive_path(index, identity, row, elements, sliced_paths, elemen
         return None
     key = (identity[0], row["type"], tuple(parts[1:]))
     if key not in cache:
-        cache[key] = core_structural_chain(index, *key)
+        if direct:
+            core = core_definition(index, identity[0], row["type"])
+            if core is None:
+                return None
+            core_key, core_elements = core
+            definition = index.resources[core_key]
+            if (core_key != (CORE, "http://hl7.org/fhir/StructureDefinition/" + row["type"], "4.0.1", "StructureDefinition")
+                    or definition.get("resourceType") != "StructureDefinition" or definition.get("url") != core_key[1]
+                    or definition.get("version") != core_key[2] or definition.get("type") != row["type"]):
+                raise ValueError(f"unproved direct primitive core identity: {identity}")
+            original = core_elements.get(element["path"])
+            sliced = {name.split(":", 1)[0].split("/", 1)[0] for name in core_elements if ":" in name or "/" in name}
+            cache[key] = [original] if (original is not None and original["id"] == original["path"] == element["path"]
+                                        and unambiguous_structural_member(original, parts[-1], sliced)) else None
+        else:
+            cache[key] = core_structural_chain(index, *key)
     originals = cache[key]
     if originals is None or len(originals) != len(members):
         return None
     codes = element.get("type", [])
     if len(codes) != 1 or set(codes[0]) != {"code"} or codes[0]["code"] not in PRIMITIVE_TYPES or originals[-1].get("type") != codes:
         return None
+    if direct:
+        effective_modifier = element.get("isModifier", False)
+        core_modifier = originals[-1].get("isModifier", False)
+        if (element.get("base", {}).get("path") != originals[-1].get("base", {}).get("path")
+                or type(effective_modifier) is not bool or type(core_modifier) is not bool
+                or effective_modifier != core_modifier):
+            return None
     code = codes[0]["code"]
     authority = core_definition(index, identity[0], code)
     if authority is None:
         return None
     authority_key, type_elements = authority
     definition = index.resources[authority_key]
-    value_types = type_elements.get(code + ".value", {}).get("type", [])
+    value_path = code + ".value"
+    if direct:
+        # Inspect the original snapshot before the ID-indexed view can collapse duplicates.
+        candidates = [member for member in definition["snapshot"]["element"]
+                      if member["path"] == value_path or member["id"].split(":", 1)[0].split("/", 1)[0] == value_path]
+        if (len(candidates) != 1 or candidates[0]["id"] != value_path or candidates[0]["path"] != value_path
+                or not unambiguous_structural_member(candidates[0], "value", set())):
+            return None
+        value = candidates[0]
+    else:
+        value = type_elements.get(value_path, {})
+    value_types = value.get("type", [])
     regex = [extension.get("valueString") for value_type in value_types for extension in value_type.get("extension", [])
              if extension.get("url") == "http://hl7.org/fhir/StructureDefinition/regex"]
     if (authority_key[0] != CORE or definition.get("kind") != "primitive-type" or definition.get("type") != code
             or regex != [PRIMITIVE_REGEX[code]]):
         return None
+    if direct and (authority_key != (CORE, "http://hl7.org/fhir/StructureDefinition/" + code, "4.0.1", "StructureDefinition")
+                   or definition.get("resourceType") != "StructureDefinition" or definition.get("url") != authority_key[1]
+                   or definition.get("version") != authority_key[2]):
+        raise ValueError(f"unproved direct primitive lexical authority: {identity} {code}")
     shapes = [structural_wire_shape(member, original, field) for member, original, field in zip(members, originals, parts[1:])]
     if any(shape is None for shape in shapes) or any(shape["wireKind"] != "object" for shape in shapes[:-1]):
         return None
@@ -79,6 +118,14 @@ def ordinary_primitive_path(index, identity, row, elements, sliced_paths, elemen
 
 
 def append_nested_primitive_types(index, report):
+    return append_primitive_types(index, report, direct=False)
+
+
+def append_direct_primitive_types(index, report):
+    return append_primitive_types(index, report, direct=True)
+
+
+def append_primitive_types(index, report, *, direct):
     nested = report["nestedStructuralRuleCoverage"]
     inherited_profiles = {tuple(row["identity"]): row for row in report["inheritedInvariantCoverage"]["profiles"]}
     snapshots = {tuple(row["identity"]): row for row in report["snapshots"]}
@@ -91,8 +138,14 @@ def append_nested_primitive_types(index, report):
     for profile in nested["profiles"]:
         identity = tuple(profile["identity"])
         snapshot = snapshots[identity]
-        elements = rows(index.resources[(*identity, "StructureDefinition")])
-        sliced = {element.split(":", 1)[0] for element in elements if ":" in element}
+        resource = index.resources[(*identity, "StructureDefinition")]
+        if direct and (resource.get("resourceType") != "StructureDefinition" or resource.get("url") != identity[1]
+                       or resource.get("version", "") != identity[2] or resource.get("type") != snapshot["type"]
+                       or len(set(snapshot["snapshotRules"])) != len(snapshot["snapshotRules"])):
+            raise ValueError(f"unproved direct primitive profile identity: {identity}")
+        elements = rows(resource)
+        sliced = ({element.split(":", 1)[0].split("/", 1)[0] for element in elements if ":" in element or "/" in element}
+                  if direct else {element.split(":", 1)[0] for element in elements if ":" in element})
         inherited = inherited_profiles[identity]
         pending_nested, pending_inherited = set(profile["unmappedRuleIDs"]), set(inherited["unmappedRuleIDs"])
         mapped = set()
@@ -103,7 +156,7 @@ def append_nested_primitive_types(index, report):
             element = elements.get(rule["element"])
             if element is None:
                 continue
-            path = ordinary_primitive_path(index, identity, snapshot, elements, sliced, element, cache)
+            path = ordinary_primitive_path(index, identity, snapshot, elements, sliced, element, cache, direct=direct)
             if path is None:
                 continue
             shapes, code = path
@@ -123,6 +176,6 @@ def append_nested_primitive_types(index, report):
             mapped.add(identifier)
         profile["unmappedRuleIDs"] = sorted(pending_nested - mapped)
         inherited["unmappedRuleIDs"] = sorted(pending_inherited - mapped)
-    nested["primitiveTypeApplications"] = len(applications)
-    nested["scope"] += PRIMITIVE_SCOPE
+    nested["directPrimitiveTypeApplications" if direct else "primitiveTypeApplications"] = len(applications)
+    nested["scope"] += DIRECT_PRIMITIVE_SCOPE if direct else PRIMITIVE_SCOPE
     return sorted(applications)

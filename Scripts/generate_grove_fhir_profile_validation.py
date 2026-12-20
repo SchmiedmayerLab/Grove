@@ -1778,6 +1778,8 @@ def generate_from_index(index, archives, roots, closure, assets, catalog_files, 
     append_nested_primitive_types(index, coverage)
     from generate_grove_fhir_nested_complex_cardinality import append_complex_cardinalities
     append_complex_cardinalities(index, coverage)
+    from generate_grove_fhir_nested_primitive_structural import append_direct_primitive_types
+    append_direct_primitive_types(index, coverage)
     coverage_json = canonical_json(coverage) + "\n"
     displays = recording_method_displays(index, roots)
     devices = device_facts(index, roots, device_versions)
