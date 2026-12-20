@@ -48,6 +48,9 @@
 # The workflow temporarily passes --ignore-manifest-and-ci-changes to suspend selection from manifest
 # and shared CI edits. Source/test selection and explicit __ALL__ runs remain enabled.
 #
+# The shared _All-<platform> test plans are for running everything in Xcode; no CI job uses them. Editing
+# one schedules the packages whose test targets were added, removed or changed in it.
+#
 # Emits (to stdout, GITHUB_OUTPUT format):
 #   matrix={"include":[{"package":"GroveAccount","platform":"macOS","selfHosted":false,"selfHostedLabels":"[...]"}, ...]}  # unit
 #   ui_matrix={"include":[{"package":"GroveViews","platform":"iOS","selfHosted":true,"selfHostedLabels":"[...]"}, ...]}    # UI
@@ -99,6 +102,9 @@ INFRASTRUCTURE_PREFIXES = (".github/actions/", ".swiftpm/")
 # Declares one UI-test project per top-level table, keyed by logical package, so a change here can
 # be diffed per table instead of fanning out into every package's tests.
 UI_TEST_PROJECTS_PATH = "Tests/UITestProjects.toml"
+
+# The test plans that span every package, diffed per test target for the same reason.
+SHARED_TEST_PLAN_PREFIX = "Tests/TestPlans/_All-"
 
 # Neither runs the FHIR conformance job. A new grove-fhir pin does, as it also edits validate-fhir-conformance.sh.
 INFRASTRUCTURE_PATHS = {
@@ -303,6 +309,7 @@ def parse_args():
     parser.add_argument("changed_files", nargs="?", default="-")
     parser.add_argument("--base-package-dump")
     parser.add_argument("--base-ui-test-projects")
+    parser.add_argument("--base-test-plans", help="Directory with the base revision's Tests/TestPlans files.")
     parser.add_argument("--head-package-dump")
     parser.add_argument("--base-packages")
     parser.add_argument(
@@ -527,6 +534,24 @@ def affected_by_ui_test_projects(base_projects):
     return changed_projects
 
 
+def affected_by_shared_test_plan(base_plan, head_plan):
+    """The packages whose test targets differ between two versions of an _All-<platform> test plan, or None if the change is
+    not limited to test targets that packages.toml knows."""
+    base_targets, head_targets = (
+        {entry["target"]["name"]: entry for entry in plan.get("testTargets", [])} for plan in (base_plan, head_plan)
+    )
+    if {**base_plan, "testTargets": None} != {**head_plan, "testTargets": None}:
+        return None
+    affected_packages = set()
+    for name in changed_keys(base_targets, head_targets):
+        if name in DIR2PKG:
+            affected_packages.add(DIR2PKG[name])
+        elif name in head_targets:
+            return None
+        # A removed test target that no package owns anymore has nothing left to test.
+    return affected_packages
+
+
 def affected_by_package_configuration(base_packages):
     changed_packages = {
         package
@@ -668,6 +693,19 @@ def main():
             run_fhir_conformance |= bool(configuration_affected & FHIR_PACKAGES)
             fhir_components.update(fhir_components_for_packages(configuration_affected))
             continue
+        if path.startswith(SHARED_TEST_PLAN_PREFIX):
+            base_plan = os.path.join(args.base_test_plans, os.path.basename(path)) if args.base_test_plans else None
+            head_plan = os.path.join(ROOT, path)
+            # Without both versions (no base given, or a plan that was added or removed), everything runs.
+            plans_affected = (
+                affected_by_shared_test_plan(load_json(base_plan), load_json(head_plan))
+                if base_plan and os.path.exists(base_plan) and os.path.exists(head_plan) else None
+            )
+            if plans_affected is None:
+                run_all = True
+                continue
+            affected.update(plans_affected)
+            continue
         if path.startswith("Tests/TestPlans/"):
             package = os.path.splitext(os.path.basename(path))[0]
             if package in PKGS:
@@ -675,8 +713,7 @@ def main():
                 run_fhir_conformance |= package in FHIR_PACKAGES
                 fhir_components.update(fhir_components_for_packages({package}))
             else:
-                # The _All-<platform> plans cover multiple packages. Keep this conservative until
-                # the matrix supports a platform-only all-packages selection.
+                # The plan of a package that packages.toml does not know.
                 run_all = True
             continue
         parts = path.split("/")

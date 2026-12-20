@@ -128,12 +128,17 @@ jobs:
           else
             echo "ui_test_projects_changed=false" >> "$GITHUB_OUTPUT"
           fi
+          if grep -q '^Tests/TestPlans/_All-' changed.txt; then
+            echo "shared_test_plans_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "shared_test_plans_changed=false" >> "$GITHUB_OUTPUT"
+          fi
           echo "Changed files:"; cat changed.txt
       - name: Evaluate the head package graph
         # Every source change is resolved through the graph, so the head revision is always dumped.
         run: swift package --manifest-cache none dump-package > "$RUNNER_TEMP/head-package.json"
       - name: Evaluate the base package graph and configuration
-        if: steps.changes.outputs.manifest_changed == 'true' || steps.changes.outputs.packages_changed == 'true' || steps.changes.outputs.ui_test_projects_changed == 'true'
+        if: steps.changes.outputs.manifest_changed == 'true' || steps.changes.outputs.packages_changed == 'true' || steps.changes.outputs.ui_test_projects_changed == 'true' || steps.changes.outputs.shared_test_plans_changed == 'true'
         env:
           BASE_SHA: ${{ steps.changes.outputs.base_sha }}
         run: |
@@ -144,6 +149,9 @@ jobs:
           cp "$BASE_WORKTREE/packages.toml" "$RUNNER_TEMP/base-packages.toml"
           if [ -f "$BASE_WORKTREE/Tests/UITestProjects.toml" ]; then
             cp "$BASE_WORKTREE/Tests/UITestProjects.toml" "$RUNNER_TEMP/base-ui-test-projects.toml"
+          fi
+          if [ -d "$BASE_WORKTREE/Tests/TestPlans" ]; then
+            cp -R "$BASE_WORKTREE/Tests/TestPlans" "$RUNNER_TEMP/base-test-plans"
           fi
           if [ "${{ steps.changes.outputs.manifest_changed }}" = "true" ]; then
             swift package --package-path "$BASE_WORKTREE" --manifest-cache none dump-package > "$RUNNER_TEMP/base-package.json"
@@ -166,6 +174,9 @@ jobs:
           fi
           if [ "${{ steps.changes.outputs.ui_test_projects_changed }}" = "true" ] && [ -f "$RUNNER_TEMP/base-ui-test-projects.toml" ]; then
             ARGS+=(--base-ui-test-projects "$RUNNER_TEMP/base-ui-test-projects.toml")
+          fi
+          if [ "${{ steps.changes.outputs.shared_test_plans_changed }}" = "true" ] && [ -d "$RUNNER_TEMP/base-test-plans" ]; then
+            ARGS+=(--base-test-plans "$RUNNER_TEMP/base-test-plans")
           fi
           # Verifying the release packages is a conformance-lane check, so it runs that lane whatever changed.
           if [ "${{ inputs.fhir_only }}" = "true" ] || [ "${{ inputs.verify_release_packages }}" = "true" ]; then
