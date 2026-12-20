@@ -170,6 +170,23 @@ struct HealthKitContentCompiler {
         }
     }
 
+    /// The plan of a type converted to one structured clinical resource, whose row claims exactly that resource's profile.
+    private static func structured(
+        _ route: HealthKitContentPlan.Route,
+        row: HealthKitContractRow,
+        type: HealthKitSourceType,
+        entry: HealthKitCatalog.Entry
+    ) throws(HealthKitContentDefect) -> HealthKitContentPlan {
+        let (profile, role): (FHIRPrimitive<Canonical>, String) = switch route {
+        case .medicationStatement: (Profile.healthkitUserAnnotatedMedication, "medication-statement")
+        case .medicationAdministration: (Profile.healthkitMedicationDoseEvent, "medication-administration")
+        case .visionPrescription: (Profile.healthkitVisionPrescription, "vision-prescription")
+        default: preconditionFailure("Only a structured clinical route plans one structured output.")
+        }
+        try expectProfile(row, profile)
+        return HealthKitContentPlan(type, entry: entry, route: route, outputs: [.structured(role: role)])
+    }
+
     /// The contract of a row: its first measurement's.
     private func contract(of row: HealthKitContractRow) throws(HealthKitContentDefect) -> MeasurementContract {
         guard let id = row.measurementIDs.first, let contract = contracts[id] else {
@@ -211,6 +228,12 @@ struct HealthKitContentCompiler {
             let observation = try self.observation(rule, contract: contract, type: type)
             let outputs = [HealthKitOutputSlot.primary(role: contract.id)]
             return HealthKitContentPlan(type, entry: entry, route: .observation(observation), outputs: outputs, metadata: observation.metadataRule)
+        case .food:
+            let contract = try contract(of: row)
+            let content = try HealthKitFoodContent(contract: contract)
+            return HealthKitContentPlan(
+                type, entry: entry, route: .food(content), outputs: [.primary(role: contract.id)]
+            )
         case .electrocardiogram:
             let content = try HealthKitECGContent(sourceType: type)
             let outputs = [content.waveformSlot, content.averageHeartRateSlot]
@@ -241,19 +264,14 @@ struct HealthKitContentCompiler {
             )
             return Self.clinical(document, type: type, entry: entry)
         case .medicationStatement:
-            try Self.expectProfile(row, Profile.healthkitUserAnnotatedMedication)
-            let outputs = [HealthKitOutputSlot.structured(role: "medication-statement")]
-            return HealthKitContentPlan(type, entry: entry, route: .medicationStatement, outputs: outputs)
+            return try Self.structured(.medicationStatement, row: row, type: type, entry: entry)
         case .medicationAdministration:
-            try Self.expectProfile(row, Profile.healthkitMedicationDoseEvent)
-            let outputs = [HealthKitOutputSlot.structured(role: "medication-administration")]
-            return HealthKitContentPlan(type, entry: entry, route: .medicationAdministration, outputs: outputs)
+            return try Self.structured(.medicationAdministration, row: row, type: type, entry: entry)
         case .visionPrescription:
-            try Self.expectProfile(row, Profile.healthkitVisionPrescription)
-            let outputs = [HealthKitOutputSlot.structured(role: "vision-prescription")]
-            return HealthKitContentPlan(type, entry: entry, route: .visionPrescription, outputs: outputs)
+            return try Self.structured(.visionPrescription, row: row, type: type, entry: entry)
         }
     }
+
 
     /// The Observation plan of a measurement.
     private mutating func observation(
@@ -389,6 +407,8 @@ extension HealthKitContentCompiler {
             return try Self.protection(contract)
         case .bloodPressure:
             return .bloodPressure(try Self.bloodPressureMembers(contract))
+        case .audiogram:
+            return .audiogram(try HealthKitAudiogramContent(contract))
         case .workout:
             return .workout(try HealthKitWorkoutContent(contract))
         case .stateOfMind:

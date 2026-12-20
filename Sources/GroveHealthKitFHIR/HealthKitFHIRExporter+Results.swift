@@ -16,7 +16,7 @@ public import HealthKit
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension HealthKitFHIRExporter {
-    /// One input of ``export(records:at:receive:)``: a sample, plus the companion data HealthKit keeps
+    /// One input of ``export(records:at:conversionInstants:receive:)``: a sample, plus the companion data HealthKit keeps
     /// outside the sample for the kinds that need it. The exporter never queries HealthKit itself.
     public enum Record: Sendable {
         /// Any sample; an `HKElectrocardiogram`, `HKHeartbeatSeriesSample` or `HKWorkoutRoute` passed here is refused, as
@@ -33,21 +33,31 @@ extension HealthKitFHIRExporter {
         /// back, under the same options. Export it from the build that created it, as a later build states itself.
         ///
         /// A sample whose revision names a source, one the store held, keeps its own. ``UnsavedSample`` lists the kinds
-        /// of sample this takes.
+        /// of sample this takes. A food correlation's members that name no source state the same revision, as HealthKit
+        /// attributes a saved correlation's members to the correlation's source.
         case unsavedSample(UnsavedSample, source: HKSource = .default())
-        /// An electrocardiogram with its voltages and correlated symptom samples; each symptom becomes a
-        /// record of its own.
-        case electrocardiogram(HKElectrocardiogram, voltages: [HKElectrocardiogram.VoltageMeasurement], symptoms: [HKCategorySample])
+        /// An electrocardiogram with its voltages and its correlated symptoms; each symptom sample becomes a record of
+        /// its own, and symptoms the app could not read are stated as unknown.
+        case electrocardiogram(
+            HKElectrocardiogram,
+            voltages: [HKElectrocardiogram.VoltageMeasurement],
+            symptoms: ElectrocardiogramSymptoms
+        )
         /// A heartbeat series with its beats, exported as a recording document.
         case heartbeatSeries(HKHeartbeatSeriesSample, beats: [Heartbeat])
         /// A workout route with its locations, exported as a recording document only under
         /// ``Options/route`` `.authorized`.
         case workoutRoute(HKWorkoutRoute, locations: [CLLocation])
+        /// A complete file-backed route, beat series, clinical record or CDA document, preserving its sample metadata and
+        /// device lineage.
+        case fileRecording(HealthKitRecordingFile)
         #if !os(watchOS)
-        /// A clinical record with the files HealthKit stores with it, each exported as a HealthKit Clinical Record
-        /// Attachment beside the record's clinical-record document. ``sample(_:)`` passes a clinical record without
+        /// A clinical record with the files HealthKit stores with it: its provider-issued FHIR resource staged by
+        /// ``HealthKitRecordingFile/clinicalRecordResource(_:relativePath:maximumByteCount:)``, whose clinical-record
+        /// document references the file as a file recording's does, and each file exported as a HealthKit Clinical Record
+        /// Attachment beside that document. ``sample(_:)`` or ``fileRecording(_:)`` passes a clinical record without
         /// files; a record whose files cannot be read must not be exported without them.
-        case clinicalRecord(HKClinicalRecord, attachments: [ClinicalAttachment])
+        case clinicalRecord(HealthKitRecordingFile, attachments: [ClinicalAttachment])
         #endif
         /// A user-annotated medication, which is not an `HKSample`. An archived medication is refused: archival is
         /// not completed or stopped use. Box the HealthKit object as ``AnnotatedMedication`` on OS 26; the HealthKit
@@ -119,8 +129,9 @@ extension HealthKitFHIRExporter {
             case .electrocardiogram(let ecg, _, _): ecg
             case .heartbeatSeries(let series, _): series
             case .workoutRoute(let route, _): route
+            case .fileRecording(let recording): recording.sample
             #if !os(watchOS)
-            case .clinicalRecord(let record, _): record
+            case .clinicalRecord(let recording, _): recording.sample
             #endif
             case .userAnnotatedMedication: nil
             }
@@ -261,6 +272,35 @@ extension HealthKitFHIRExporter {
         /// The record, when one was produced.
         public var record: ExchangeRecord? {
             if case .record(let record) = outcome { record } else { nil }
+        }
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension HealthKitFHIRExporter.Record {
+    /// The symptoms correlated with an electrocardiogram, as the app could read them.
+    ///
+    /// HealthKit does not reveal that an app may not read a symptom type: a query of it returns no sample. An ECG
+    /// whose symptoms status is present has at least one symptom, so a fetch that returns none for it is the only
+    /// sign that its symptoms are unreadable, and the caller states that explicitly. GroveHealthKit's
+    /// `HKElectrocardiogram.correlatedSymptomSamples(from:)` returns this state. An array literal states samples.
+    public enum ElectrocardiogramSymptoms: Sendable, ExpressibleByArrayLiteral {
+        /// The symptom samples HealthKit returned: at least one for a present symptoms status, none for any other.
+        case samples([HKCategorySample])
+        /// The symptoms status is present, but HealthKit returned no symptom sample, so they could not be read.
+        case unreadable
+
+        /// The symptom samples, none when the symptoms are unreadable.
+        var samples: [HKCategorySample] {
+            guard case .samples(let samples) = self else {
+                return []
+            }
+            return samples
+        }
+
+        public init(arrayLiteral samples: HKCategorySample...) {
+            self = .samples(samples)
         }
     }
 }

@@ -27,6 +27,28 @@ extension HKElectrocardiogram {
         public let voltage: HKQuantity
     }
     
+    /// The symptoms correlated with an electrocardiogram, as this app can read them.
+    ///
+    /// HealthKit does not reveal that an app may not read a symptom type: a query of it returns no sample. An
+    /// electrocardiogram whose `symptomsStatus` is `present` has at least one symptom, so a fetch that returns none
+    /// for it is the only sign that its symptoms are unreadable.
+    public enum CorrelatedSymptoms: Sendable {
+        /// The symptom samples HealthKit returned: at least one for a `present` symptoms status, none for any other.
+        /// When the app may read only some symptom types, these are the samples of those types; HealthKit does not
+        /// reveal the others.
+        case samples([HKCategorySample])
+        /// The symptoms status is `present`, but HealthKit returned no symptom sample, so they could not be read.
+        case unreadable
+
+        /// The symptom samples, none when the symptoms are unreadable.
+        public var samples: [HKCategorySample] {
+            guard case .samples(let samples) = self else {
+                return []
+            }
+            return samples
+        }
+    }
+
     /// All possible `HKCategoryType`s (`HKCategoryTypeIdentifier`s) that can be associated with an `HKElectrocardiogram`.
     public static let correlatedSymptomTypes: [SampleType<HKCategorySample>] = [
         .rapidPoundingOrFlutteringHeartbeat,
@@ -41,9 +63,9 @@ extension HKElectrocardiogram {
     
     /// Load the symptoms of an `HKElectrocardiogram` instance from an `HKHealthStore` instance.
     /// - Parameter healthKit: The ``HealthKit`` instance that should be used to load the `Symptoms`.
-    /// - Returns: The electrocardiogram's associated symptoms
+    /// - Returns: The electrocardiogram's associated symptoms; none when they are unreadable.
     public func symptoms(from healthKit: HealthKit) async throws -> Symptoms {
-        try await correlatedSymptomSamples(from: healthKit).reduce(into: [:]) { symptoms, sample in
+        try await correlatedSymptomSamples(from: healthKit).samples.reduce(into: [:]) { symptoms, sample in
             guard let severity = HKCategoryValueSeverity(rawValue: sample.value) else {
                 return
             }
@@ -58,18 +80,21 @@ extension HKElectrocardiogram {
     /// conversion requires, and reducing to a severity per type discards all of it. Distinct
     /// samples may share a type, so this preserves every sample rather than one per type.
     ///
+    /// A `present` symptoms status for which HealthKit returns no sample is reported as
+    /// ``CorrelatedSymptoms/unreadable``, as HealthKit returns no sample of a type the app may not read.
+    ///
     /// - Parameter healthKit: The ``HealthKit`` instance used to load the samples.
-    /// - Returns: Every symptom sample associated with the electrocardiogram.
-    public func correlatedSymptomSamples(from healthKit: HealthKit) async throws -> [HKCategorySample] {
+    /// - Returns: Every symptom sample associated with the electrocardiogram, or that its symptoms are unreadable.
+    public func correlatedSymptomSamples(from healthKit: HealthKit) async throws -> CorrelatedSymptoms {
         guard symptomsStatus == .present else {
-            return []
+            return .samples([])
         }
         try await healthKit.askForAuthorization(for: .init(
             read: HKElectrocardiogram.correlatedSymptomTypes.map(\.hkSampleType)
         ))
         // SAFETY: the predicate doesn't use a block and therefore is Sendable.
         nonisolated(unsafe) let predicate = HKQuery.predicateForObjectsAssociated(electrocardiogram: self)
-        return try await withThrowingTaskGroup(of: [HKCategorySample].self) { taskGroup in
+        let samples = try await withThrowingTaskGroup(of: [HKCategorySample].self) { taskGroup in
             for categoryType in HKElectrocardiogram.correlatedSymptomTypes {
                 taskGroup.addTask {
                     try await healthKit.query(categoryType, timeRange: .ever, predicate: predicate)
@@ -77,6 +102,7 @@ extension HKElectrocardiogram {
             }
             return try await taskGroup.reduce(into: []) { $0.append(contentsOf: $1) }
         }
+        return samples.isEmpty ? .unreadable : .samples(samples)
     }
 
 

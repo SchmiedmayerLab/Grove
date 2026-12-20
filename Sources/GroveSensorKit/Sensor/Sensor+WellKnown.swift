@@ -41,8 +41,25 @@ extension SensorKit {
             Sensor.mediaEvents
             Sensor.faceMetrics
             Sensor.odometer
-        }
+        } + laterSensors
     }()
+
+    /// The sensors of iOS 26 and later that the running system has.
+    private static var laterSensors: [any AnySensor] {
+        Array {
+            #if os(iOS)
+            if #available(iOS 26, *) {
+                Sensor.sleepSessions
+            }
+            #if compiler(>=6.4)
+            if #available(iOS 27, *) {
+                Sensor.headphoneMotion
+                Sensor.headphoneSettings
+            }
+            #endif
+            #endif
+        }
+    }
 }
 
 

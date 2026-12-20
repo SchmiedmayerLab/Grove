@@ -18,6 +18,78 @@ import XCTGroveQuestionnaire
 /// bar names the page; without it the name heads the content and rises into the bar as the page scrolls, so
 /// ``QuestionnaireSheetNavigator/isTitled(_:)`` reads it from either.
 final class PageLayoutTests: TestAppUITests, @unchecked Sendable {
+    #if os(iOS)
+    @MainActor
+    func testEditingAfterRotationKeepsTheAnswerAboveTheFooter() throws {
+        try XCTSkipUnless(XCUIScreen.screens.count == 1, "This test rotates a single display.")
+        let previousOrientation = XCUIDevice.shared.orientation
+        defer { XCUIDevice.shared.orientation = previousOrientation }
+        XCUIDevice.shared.orientation = .portrait
+        launchAppAndStartExample("Question Kinds", in: .swiftDSL)
+
+        let question = questionnaire.question("website")
+        XCTAssertTrue(question.scrollIntoView())
+        let editor = question.element.textFields.firstMatch
+        let action = questionnaire.primaryAction
+        if editor.frame.maxY > action.frame.minY {
+            app.swipeUp()
+        }
+        editor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let keyboard = app.keyboards.firstMatch
+        let window = app.windows.firstMatch
+        XCTAssertTrue(waitUntil(timeout: 5) { window.frame.height > window.frame.width })
+        let portrait = window.frame
+        XCTAssertTrue(waitUntil(timeout: 5) { keyboard.exists && portrait.intersects(keyboard.frame) })
+        app.typeText("https://example.org")
+        XCTAssertEqual(editor.value as? String, "https://example.org")
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let navigationBar = app.navigationBars.firstMatch
+        func editorIsVisible() -> Bool {
+            let landscape = window.frame
+            return landscape.width > landscape.height && landscape.width > portrait.width && landscape.height < portrait.height
+                && keyboard.exists && landscape.intersects(keyboard.frame) && editor.isHittable && editor.frame.minY >= navigationBar.frame.maxY
+                && editor.frame.maxY <= min(action.frame.minY, keyboard.frame.minY)
+                && window.frame.contains(editor.frame)
+        }
+        XCTAssertTrue(waitUntil(timeout: 10, editorIsVisible), "The focused answer should remain above the page action.")
+        app.typeText("/visit")
+        XCTAssertEqual(editor.value as? String, "https://example.org/visit")
+        XCTAssertTrue(
+            waitUntil(timeout: 5, editorIsVisible),
+            "Editor \(editor.frame) should remain between navigation \(navigationBar.frame) and action \(action.frame) while typing."
+        )
+    }
+
+    /// In a wide window the questions sit in a readable column, and the margins beside them still scroll the page.
+    @MainActor
+    func testMarginsBesideTheQuestionsScrollThePage() throws {
+        let previousOrientation = XCUIDevice.shared.orientation
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = previousOrientation }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launchAppAndStartExample("Question Kinds", in: .swiftDSL)
+
+        let page = questionnaire.navigationBar.frame
+        let form = app.collectionViews["GroveQuestionnaireSection"].firstMatch
+        XCTAssert(form.waitForExistence(timeout: 5))
+        let action = questionnaire.primaryAction.frame
+        try XCTSkipUnless(action.minX - page.minX > 40, "Only a wide page has margins beside the questions.")
+        // Found by its text: an index names another element once the ones above it have scrolled away.
+        let text = app.staticTexts[form.staticTexts.firstMatch.label].firstMatch
+        let before = text.frame
+        XCTAssertGreaterThan(form.frame.width, action.width + 80, "The form should reach into the margins.")
+        XCTAssertGreaterThanOrEqual(before.minX, action.minX, "The questions should line up with the page's action.")
+
+        let margin = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: form.frame.minX + 12, dy: form.frame.midY))
+        margin.press(forDuration: 0.05, thenDragTo: margin.withOffset(CGVector(dx: 0, dy: -form.frame.height / 3)))
+        XCTAssertTrue(
+            waitUntil(timeout: 5) { !text.exists || text.frame.minY < before.minY - 50 },
+            "A drag in the margin should scroll the page."
+        )
+    }
+    #endif
+
+
     /// A group's short name names the page, and the text it stands for still heads the questions.
     @MainActor
     func testAGroupsShortNameNamesTheBar() {

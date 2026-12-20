@@ -113,6 +113,18 @@ MEASUREMENT_CATALOGS = {
         "HealthKitMeasurementCatalog",
         "Machine-generated HealthKit-exclusive measurement contracts owned by the HealthKit adapter.",
     ),
+    "google-health": (
+        "GoogleHealthMeasurementCatalog",
+        "Machine-generated Google Health measurement contracts.",
+    ),
+    "oura": (
+        "OuraMeasurementCatalog",
+        "Machine-generated Oura measurement contracts.",
+    ),
+    "withings": (
+        "WithingsMeasurementCatalog",
+        "Machine-generated Withings measurement contracts.",
+    ),
 }
 # The output roles of the HealthKit ECG claim: the waveform's and the average heart rate's.
 ELECTROCARDIOGRAM_OUTPUT_ROLES = ("electrocardiogram", "average-heart-rate")
@@ -377,6 +389,49 @@ def coding_contract_expression(coding: dict) -> str:
     )
 
 
+def extension_value_expression(value: dict, label: str) -> str:
+    """One member a component fixes in its measurement's component extension, with exactly one value."""
+    member = value.get("member")
+    kinds = [key for key in ("valueCode", "valueBoolean", "valueQuantity") if key in value]
+    if not isinstance(member, str) or len(kinds) != 1 or set(value) != {"member", kinds[0]}:
+        raise ValueError(f"{label} must fix one member with exactly one value: {value!r}")
+    rendered = value[kinds[0]]
+    if kinds[0] == "valueCode":
+        if not isinstance(rendered, str):
+            raise ValueError(f"{label} member {member!r} fixes a code that is not a string")
+        return f"ExtensionValueContract(member: {swift_string(member)}, valueCode: {swift_string(rendered)})"
+    if kinds[0] == "valueBoolean":
+        if not isinstance(rendered, bool):
+            raise ValueError(f"{label} member {member!r} fixes a boolean that is not a boolean")
+        return f"ExtensionValueContract(member: {swift_string(member)}, valueBoolean: {str(rendered).lower()})"
+    number = rendered.get("value") if isinstance(rendered, dict) else None
+    if (
+        not isinstance(rendered, dict)
+        or set(rendered) != {"value", "system", "code"}
+        or isinstance(number, bool)
+        or not isinstance(number, (int, float))
+        or not isinstance(rendered["system"], str)
+        or not isinstance(rendered["code"], str)
+    ):
+        raise ValueError(f"{label} member {member!r} must fix a quantity's value, system and code: {rendered!r}")
+    return (
+        f"ExtensionValueContract(member: {swift_string(member)}, "
+        f"valueQuantity: {swift_string(json.dumps(number, allow_nan=False))}, "
+        f"system: {swift_string(rendered['system'])}, code: {swift_string(rendered['code'])})"
+    )
+
+
+def component_extension_expression(measurement: dict) -> str:
+    """The extension every component of the measurement carries, or `nil` when the catalog names none."""
+    extension = measurement.get("componentExtension")
+    if extension is None:
+        return "nil"
+    url = extension.get("url") if isinstance(extension, dict) else None
+    if not isinstance(url, str):
+        raise ValueError(f"measurement {measurement['id']!r} names a component extension without a url")
+    return f"ComponentExtensionContract(url: {swift_string(url)})"
+
+
 def measurement_lines(
     measurement: dict, access: str = "package", profile_expression: str | None = None
 ) -> list[str]:
@@ -415,6 +470,15 @@ def measurement_lines(
                 for result_code in component.get("resultCodes", [])
             )
             result_code_system = component_result_code_system(component)
+            extension_values = component.get("extensionValues", [])
+            if extension_values and measurement.get("componentExtension") is None:
+                raise ValueError(
+                    f"component {component['id']!r} of {measurement['id']!r} fixes extension values, "
+                    "but its measurement names no component extension"
+                )
+            rendered_extension_values = ", ".join(
+                extension_value_expression(value, f"component {component['id']!r}") for value in extension_values
+            )
             lines.append(
                 "            ComponentContract("
                 f"id: {swift_string(component['id'])}, "
@@ -423,11 +487,13 @@ def measurement_lines(
                 f"quantity: {rendered_quantity}, "
                 f"resultCodeSystem: "
                 f"{swift_string(result_code_system) if result_code_system else 'nil'}, "
-                f"resultCodes: [{rendered_result_codes}]),"
+                f"resultCodes: [{rendered_result_codes}], "
+                f"extensionValues: [{rendered_extension_values}]),"
             )
         lines.append("        ],")
     else:
         lines.append("        components: [],")
+    lines.append(f"        componentExtension: {component_extension_expression(measurement)},")
     result_code_system = measurement.get("resultCodeSystem")
     lines.append(
         f"        resultCodeSystem: {swift_string(result_code_system) if result_code_system else 'nil'},"
@@ -746,6 +812,7 @@ def electrocardiogram_claim_lines(
     ]
     for name in ELECTROCARDIOGRAM_VALUE_MAPPINGS:
         lines.extend(closed_value_mapping_lines(name, mappings[name]))
+    lines.extend(unreadable_symptoms_lines(ecg_claim))
     lines.extend([
         "    /// The symptom source types an ECG may reference through Observation.hasMember.",
         "    static let correlatedSymptomSourceTypes: Set<HealthKitSourceType> = [",
@@ -755,6 +822,67 @@ def electrocardiogram_claim_lines(
         "",
     ])
     return lines
+
+
+# The governed Reference paths at which the Swift exchange-graph validator admits a data-absent-only Reference.
+DATA_ABSENT_REFERENCE_PATHS = {("Observation", "hasMember")}
+
+
+def data_absent_reference_lines(exchange_protocol: dict, profile_reference: Callable[[str], str]) -> list[str]:
+    """The References that carry only a data-absent reason, each admitted at one governed path for its profiles."""
+    policy = exchange_protocol["referencePolicy"]
+    governed = {(path["resourceType"], path["path"]) for path in policy["paths"]}
+    lines = ["    package static let dataAbsentReferences: [DataAbsentReferencePolicy] = ["]
+    for reference in policy.get("dataAbsentReferences", []):
+        location = (reference.get("resourceType"), reference.get("path"))
+        codes = reference.get("codes")
+        if (
+            location not in governed
+            or location not in DATA_ABSENT_REFERENCE_PATHS
+            or not reference.get("profiles")
+            or not isinstance(reference.get("extension"), str)
+            or not isinstance(codes, list)
+            or not codes
+            or not all(isinstance(code, str) for code in codes)
+        ):
+            raise ValueError(
+                f"data-absent reference {reference!r} is not one the exchange graph validates: a governed "
+                f"{sorted(DATA_ABSENT_REFERENCE_PATHS)} path with profiles, an extension and codes"
+            )
+        lines.extend([
+            "        DataAbsentReferencePolicy(",
+            f"            resourceType: {swift_string(reference['resourceType'])},",
+            f"            path: {swift_string(reference['path'])},",
+            f"            profiles: [{', '.join(profile_reference(profile) for profile in reference['profiles'])}],",
+            f"            extensionURL: {swift_string(reference['extension'])},",
+            f"            codes: [{', '.join(swift_string(code) for code in codes)}]",
+            "        ),",
+        ])
+    lines.append("    ]")
+    return lines
+
+
+def unreadable_symptoms_lines(ecg_claim: dict) -> list[str]:
+    """The data-absent reason the waveform's one member states when a present ECG's symptoms could not be read."""
+    unreadable = ecg_claim["correlatedSymptomEvidence"].get("unreadableSymptoms")
+    if (
+        not isinstance(unreadable, dict)
+        or unreadable.get("symptomsStatus") != "present"
+        or unreadable.get("r4Element") != "Observation.hasMember"
+        or unreadable.get("cardinality") != "1..1"
+        or not isinstance(unreadable.get("extension"), str)
+        or not isinstance(unreadable.get("code"), str)
+    ):
+        raise ValueError(
+            "HealthKit ECG unreadable symptoms must be one Observation.hasMember data-absent reason of a present status"
+        )
+    return [
+        "    /// The data-absent reason of the waveform's one member when the symptoms of a present ECG could not be read.",
+        "    static let unreadableSymptomsReason = DataAbsentReasonContract(",
+        f"        extensionURL: {swift_string(unreadable['extension'])},",
+        f"        code: {swift_string(unreadable['code'])}",
+        "    )",
+    ]
 
 
 def load_catalog(path: Path) -> dict:
@@ -781,6 +909,61 @@ def load_concepts(path: Path) -> dict:
     if not isinstance(concepts, dict):
         raise ValueError(f"{path} states no concepts")
     return concepts
+
+
+SOURCE_DOCUMENT_TIME_CLASSES = {"HKClinicalRecord", "HKCDADocumentSample"}
+
+
+def source_document_time_lines(healthkit_catalog: dict) -> list[str]:
+    """The HealthKit source document time extension: its URL, basis system and one basis per document sample class."""
+    time = healthkit_catalog.get("sourceDocumentTimeExtension")
+    if not isinstance(time, dict):
+        raise ValueError("HealthKit adapter must state sourceDocumentTimeExtension")
+    bases = time.get("bases")
+    if (
+        time.get("r4Context") != "Provenance.entity"
+        or time.get("cardinality") != "0..1"
+        or time.get("members") != ["basis", "period"]
+        or not isinstance(time.get("url"), str)
+        or not isinstance(bases, list)
+        or {basis.get("sourceClass") for basis in bases if isinstance(basis, dict)} != SOURCE_DOCUMENT_TIME_CLASSES
+        or len(bases) != len(SOURCE_DOCUMENT_TIME_CLASSES)
+        or not all(isinstance(basis.get("code"), str) and isinstance(basis.get("meaning"), str) for basis in bases)
+    ):
+        raise ValueError(
+            "HealthKit source document time must be one optional basis-and-period extension on Provenance.entity "
+            "with one basis for each of HKClinicalRecord and HKCDADocumentSample"
+        )
+    lines = [
+        "/// The time a HealthKit clinical record or CDA document sample states for itself, carried on the source entity of",
+        "/// its conversion Provenance, generated from healthkit-adapter.json sourceDocumentTimeExtension. It is never the",
+        "/// time of the care the document describes.",
+        "public enum HealthKitSourceDocumentTime {",
+        f"    public static let extensionURL: FHIRPrimitive<FHIRURI> = {swift_string(time['url'])}",
+        "",
+        "    /// What a document sample's start and end dates mean.",
+        "    public enum Basis: String, CaseIterable, Sendable {",
+    ]
+    for basis in bases:
+        lines.append(f"        /// {basis['meaning']}")
+        lines.append(f"        case {swift_name(basis['code'])} = {swift_string(basis['code'])}")
+    lines.extend([
+        "",
+        "        /// The HealthKit class whose sample dates the basis describes.",
+        "        public var sourceClass: String {",
+        "            switch self {",
+    ])
+    for basis in bases:
+        lines.append(f"            case .{swift_name(basis['code'])}: {swift_string(basis['sourceClass'])}")
+    lines.extend([
+        "            }",
+        "        }",
+        "    }",
+        "}",
+        "",
+        "",
+    ])
+    return lines
 
 
 def generate(catalog_directory: Path) -> str:
@@ -1020,6 +1203,53 @@ def generate(catalog_directory: Path) -> str:
         "    package let quantity: QuantityContract?",
         "    package let resultCodeSystem: String?",
         "    package let resultCodes: [ResultCodeContract]",
+        "    /// The members of the measurement's component extension that the component fixes.",
+        "    package let extensionValues: [ExtensionValueContract]",
+        "}",
+        "",
+        "",
+        "/// The extension every component of a measurement carries.",
+        "package struct ComponentExtensionContract: Hashable, Sendable {",
+        "    package let url: String",
+        "",
+        "    package init(url: String) {",
+        "        self.url = url",
+        "    }",
+        "}",
+        "",
+        "",
+        "/// One member of a component extension that the catalog fixes for one component.",
+        "package struct ExtensionValueContract: Hashable, Sendable {",
+        "    /// A fixed member value.",
+        "    package enum Value: Hashable, Sendable {",
+        "        case code(String)",
+        "        case boolean(Bool)",
+        "        case quantity(value: Decimal, system: String, code: String)",
+        "    }",
+        "",
+        "    package let member: String",
+        "    package let value: Value",
+        "",
+        "    package init(member: String, valueCode: String) {",
+        "        self.member = member",
+        "        value = .code(valueCode)",
+        "    }",
+        "",
+        "    package init(member: String, valueBoolean: Bool) {",
+        "        self.member = member",
+        "        value = .boolean(valueBoolean)",
+        "    }",
+        "",
+        "    package init(member: String, valueQuantity lexical: String, system: String, code: String) {",
+        "        guard let decimal = Decimal(",
+        "            string: lexical,",
+        "            locale: .posix",
+        "        ) else {",
+        "            preconditionFailure(\"Generated extension quantity is not a decimal: \\(lexical)\")",
+        "        }",
+        "        self.member = member",
+        "        value = .quantity(value: decimal, system: system, code: code)",
+        "    }",
         "}",
         "",
         "",
@@ -1052,6 +1282,8 @@ def generate(catalog_directory: Path) -> str:
         "    package let requiredCodings: [CodingContract]",
         "    package let quantity: QuantityContract?",
         "    package let components: [ComponentContract]",
+        "    /// The extension every component carries, if the catalog names one.",
+        "    package let componentExtension: ComponentExtensionContract?",
         "    package let resultCodeSystem: String?",
         "    package let allowedValues: [String]",
         "    package let resultCodes: [ResultCodeContract]",
@@ -1327,6 +1559,7 @@ def generate(catalog_directory: Path) -> str:
         "",
         "",
     ])
+    lines.extend(source_document_time_lines(healthkit_catalog))
     lines.extend([
         "/// One closed direct `meta.profile` mode and the Grove identifier roles it requires.",
         "package struct DirectProfileClaim: Sendable {",
@@ -1527,11 +1760,97 @@ def generate(catalog_directory: Path) -> str:
         "",
         "",
     ])
+    provider_statuses = providers_catalog["statusVocabulary"]
+    lines.extend([
+        "/// The statuses of the pinned provider catalog's source rows and elements.",
+        "public enum ProviderImplementationStatus: String, CaseIterable, Sendable {",
+    ])
+    for status in sorted(provider_statuses):
+        lines.append(f"    /// {provider_statuses[status]}")
+        lines.append(f"    case {swift_name(status)} = {swift_string(status)}")
+    lines.extend([
+        "}",
+        "",
+        "",
+        "/// Provider envelope constants from the pinned adapter catalog.",
+        "package enum ProviderContract {",
+        f"    package static let adapterID = {swift_string(providers_catalog['identity']['adapterId'])}",
+        f"    package static let providerExtension: FHIRPrimitive<FHIRURI> = {swift_string(providers_catalog['providerExtension']['url'])}",
+        f"    package static let sourceTypeExtension: FHIRPrimitive<FHIRURI> = {swift_string(providers_catalog['sourceTypeExtension']['url'])}",
+        "",
+        "    /// One source row: a provider's source token, its status and its elements.",
+        "    package struct Source: Sendable {",
+        "        package let provider: String",
+        "        package let token: String",
+        "        package let status: ProviderImplementationStatus",
+        "        package let elements: [Element]",
+        "    }",
+        "",
+        "    /// One element of a source row and the semantic profiles it converts to.",
+        "    package struct Element: Sendable {",
+        "        package let path: String",
+        "        package let status: ProviderImplementationStatus",
+        "        package let outputProfiles: [FHIRPrimitive<Canonical>]",
+        "    }",
+        "",
+        "    package static let sources: [Source] = [",
+    ])
+    measurement_profiles = dict(zip(
+        (measurement["id"] for measurement in measurements),
+        measurement_canonicals(package_graph, measurements), strict=True,
+    ))
+    for provider in providers_catalog["providers"]:
+        for row in provider.get("sourceTypes", []) + provider.get("groupedMappings", []):
+            source_elements = row.get("elements") or [{
+                "path": "measure-group", "status": row["status"], "measurementIds": row.get("measurementIds", [])
+            }]
+            rendered_elements = []
+            for element in source_elements:
+                if element["status"] not in provider_statuses or row["status"] not in provider_statuses:
+                    raise ValueError(f"{provider['id']} {row['token']}: status outside the catalog's vocabulary")
+                profiles = [measurement_profiles[identifier] for identifier in element.get("measurementIds", [])]
+                if element.get("sensorProfile"):
+                    profiles.append(element["sensorProfile"])
+                rendered_profiles = ", ".join(profile_reference(profile) for profile in profiles)
+                rendered_elements.append(
+                    f"Element(path: {swift_string(element['path'])}, status: .{swift_name(element['status'])}, "
+                    f"outputProfiles: [{rendered_profiles}])"
+                )
+            elements = ", ".join(rendered_elements)
+            lines.append(
+                "        Source("
+                f"provider: {swift_string(provider['id'])}, token: {swift_string(row['token'])}, "
+                f"status: .{swift_name(row['status'])}, elements: [{elements}]),"
+            )
+    lines.extend(["    ]", "}", "", ""])
     lines.extend(producer_rule_lines(exchange_protocol))
     lines.extend(context_snapshot_role_lines(exchange_protocol))
     lines.extend(opaque_identity_lines(exchange_protocol))
     vectors = equality_vectors(exchange_protocol)
     lines.extend([
+        "/// A data-absent reason: the standard extension and the code it states.",
+        "package struct DataAbsentReasonContract: Hashable, Sendable {",
+        "    package let extensionURL: FHIRPrimitive<FHIRURI>",
+        "    package let code: String",
+        "",
+        "    package init(extensionURL: FHIRPrimitive<FHIRURI>, code: String) {",
+        "        self.extensionURL = extensionURL",
+        "        self.code = code",
+        "    }",
+        "}",
+        "",
+        "",
+        "/// A governed Reference path at which a Reference of a resource claiming one of `profiles` may carry nothing but",
+        "/// one data-absent reason of `codes`.",
+        "package struct DataAbsentReferencePolicy: Sendable {",
+        "    package let resourceType: String",
+        "    package let path: String",
+        "    package let profiles: [FHIRPrimitive<Canonical>]",
+        "    package let extensionURL: FHIRPrimitive<FHIRURI>",
+        "    package let codes: Set<String>",
+        "}",
+        "",
+        "",
         "/// Frozen exchange-graph values generated from exchange-protocol.json.",
         "package enum ExchangeContract {",
         f"    package static let fullURLNamespace = {swift_string(exchange_protocol['entryIdentity']['fullUrl']['namespace'])}",
@@ -1554,6 +1873,7 @@ def generate(catalog_directory: Path) -> str:
         "    ]",
         "    package static let activeLifecycleResourceType = "
         f"{swift_string(active_entry_policy['lifecycleResourceType'])}",
+        *data_absent_reference_lines(exchange_protocol, profile_reference),
         "}",
         "",
     ])

@@ -22,6 +22,8 @@ import ModelsR4
 struct MetadataRule: Sendable {
     /// The rule of a type whose content reads no metadata key of its own.
     static let noContentKeys = MetadataRule(contentFields: [])
+    /// The rule of a food correlation: every object it contains is a record of its own, which carries the object's metadata.
+    static let separateMembers = MetadataRule(contentFields: [], membersAreRecords: true)
 
     /// The keys the type's content carries when stated, each read where the content reads it: whether protection was
     /// used, a metadata component, an ECG's algorithm version.
@@ -30,11 +32,15 @@ struct MetadataRule: Sendable {
     /// its time zone and manual entry where the correlation states none. Only blood pressure's rule reads members; a
     /// food correlation's objects are records of their own.
     let readsMembers: Bool
+    /// Whether each of the correlation's members is converted to a record of its own, so that the correlation's record
+    /// withholds nothing of theirs.
+    let membersAreRecords: Bool
 
     /// The rule of a type whose content carries `contentFields`, reading its members' metadata when `readsMembers`.
-    init(contentFields: [HealthKitConversionError.MetadataField], readsMembers: Bool = false) {
+    init(contentFields: [HealthKitConversionError.MetadataField], readsMembers: Bool = false, membersAreRecords: Bool = false) {
         self.contentFields = contentFields
         self.readsMembers = readsMembers
+        self.membersAreRecords = membersAreRecords
     }
 }
 
@@ -199,8 +205,8 @@ struct HealthKitSampleMetadata: Sendable {
     nonisolated(unsafe) let values: [String: Any]
     /// The metadata of each member of the correlation, in no particular order; empty unless the rule reads members.
     nonisolated(unsafe) let memberValues: [[String: Any]]
-    /// The metadata of each object the sample contains that states some: a correlation's objects, a workout's events
-    /// and activities, and each activity's events. Only the withheld keys read it; a blood-pressure correlation's
+    /// The metadata of each object the sample contains that states some: a correlation's objects unless they are records
+    /// of their own, a workout's events and activities, and each activity's events. Only the withheld keys read it; a blood-pressure correlation's
     /// zone and manual entry read ``memberValues``.
     nonisolated(unsafe) let containedValues: [[String: Any]]
     /// Whether the record states manual entry: `HKMetadataKeyWasUserEntered` is explicitly `true` on the sample or,
@@ -220,7 +226,7 @@ struct HealthKitSampleMetadata: Sendable {
         values = sample.metadata ?? [:]
         let members = rule.readsMembers ? (sample as? HKCorrelation)?.objects : nil
         memberValues = members?.map { $0.metadata ?? [:] } ?? []
-        containedValues = Self.containedMetadata(of: sample)
+        containedValues = rule.membersAreRecords ? [] : Self.containedMetadata(of: sample)
         wasUserEntered = switch values[HKMetadataKeyWasUserEntered] {
         case let stated as Bool:
             stated
@@ -333,11 +339,12 @@ extension HealthKitSampleMetadata {
     /// representation, or the typed metadata extension on its source output.
     /// A blood-pressure member's zone or manual entry that the record takes, because the correlation states none,
     /// is carried as the record's own would be. A device key in `omittedDeviceKeys`, whose fact the device policy
-    /// omits, is never withheld.
+    /// omits, is never withheld. A key in `sourceKeys` is carried by the conversion Provenance's source entity.
     func withheldKeys(
         in outputs: [ExchangeOutputDraft],
         device: RecordingDevice?,
         omittedDeviceKeys: Set<String> = [],
+        sourceKeys: Set<String> = [],
         preservedSampleKeys: Set<String> = [],
         excludedSampleKeys: Set<String> = []
     ) -> [String] {
@@ -345,7 +352,7 @@ extension HealthKitSampleMetadata {
             return []
         }
         let carried = recordValues.filter { key, value in
-            carries(key, value: value, in: outputs, device: device)
+            sourceKeys.contains(key) || carries(key, value: value, in: outputs, device: device)
         }
         // A blood-pressure member's zone and manual entry count only toward the record's, as the rules above define,
         // so neither is withheld from the member (healthkit mapping.md, Blood-pressure correlation objects).
@@ -366,14 +373,16 @@ extension HealthKitSampleMetadata {
 
     /// Source-sample values without a faithful representation in the mapped content or supporting graph.
     /// Conflicting device metadata remains here; a preferred HKDevice value cannot represent a different source value.
-    /// A device key in `omittedDeviceKeys`, whose fact the device policy omits, is not among them.
+    /// A device key in `omittedDeviceKeys`, whose fact the device policy omits, is not among them, and neither is a key in
+    /// `sourceKeys`, which the conversion Provenance's source entity carries.
     func unmappedValues(
         in outputs: [ExchangeOutputDraft],
         device: RecordingDevice?,
-        omittedDeviceKeys: Set<String> = []
+        omittedDeviceKeys: Set<String> = [],
+        sourceKeys: Set<String> = []
     ) -> [String: Any] {
         values.filter { key, value in
-            guard !omittedDeviceKeys.contains(key) else {
+            guard !omittedDeviceKeys.contains(key), !sourceKeys.contains(key) else {
                 return false
             }
             // The writer-record identity, its version and the readable sync identifier alone represent the sync pair.

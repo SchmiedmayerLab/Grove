@@ -90,14 +90,15 @@ struct ExtractedResponse {
     let measurements: [ExtractedMeasurement]
     let writer: QuestionnaireWriterContext
     let authored: DateTime
-    /// Named by the response's business identifier value.
+    /// Named by the repository's native submission identity when supplied, otherwise by the response identifier value.
     let sourceRecord: SourceRecordIdentity
 
     init(
         questionnaire: ModelsR4.Questionnaire,
         response: ModelsR4.QuestionnaireResponse,
         identityScope: OpaqueIdentityScope,
-        repositoryScope: BusinessIdentifier
+        repositoryScope: BusinessIdentifier,
+        nativeSubmissionID: String? = nil
     ) throws {
         let measurements = try QuestionnaireObservationExtractor(questionnaire: questionnaire, response: response).extract()
         // A record must carry at least one source output; an unmarked instrument, or a response answering none of its
@@ -108,8 +109,11 @@ struct ExtractedResponse {
         guard let writer = try response.writerContext() else {
             throw ObservationExtractionError.writerContextMissing
         }
-        guard let nativeRecordID = response.identifier?.value?.value?.string else {
+        guard let responseIdentifier = response.identifier?.value?.value?.string else {
             throw ObservationExtractionError.responseIdentifierMissing
+        }
+        guard nativeSubmissionID?.isEmpty != true else {
+            throw ObservationExtractionError.exchangeIdentity(.missingIdentifierValue)
         }
         guard QuestionnaireCanonicalIdentity(response.questionnaire) != nil else {
             throw ObservationExtractionError.versionedQuestionnaireCanonicalMissing
@@ -128,7 +132,7 @@ struct ExtractedResponse {
             adapterID: QuestionnaireExchangeProjection.adapterID,
             sourceType: "QuestionnaireResponse",
             repositoryScope: repositoryScope,
-            nativeRecordID: nativeRecordID
+            nativeRecordID: nativeSubmissionID ?? responseIdentifier
         )
     }
 }

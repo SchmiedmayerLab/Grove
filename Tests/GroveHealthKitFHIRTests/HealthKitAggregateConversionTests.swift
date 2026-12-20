@@ -27,6 +27,11 @@ struct HealthKitFHIRAggregateConversionTests {
         var testDescription: String { measurement.id }
     }
 
+    /// The types that convert to a structured clinical output rather than an Observation of their sample.
+    private static let structuredOutputTypes: Set<HealthKitSourceType> = [
+        .visionPrescription, .medicationDoseEvent, .userAnnotatedMedicationConcept
+    ]
+
     static let methodCases: [MethodCase] = [
         MethodCase(
             identifier: .walkingHeartRateAverage,
@@ -192,10 +197,10 @@ struct HealthKitFHIRAggregateConversionTests {
     /// reaches for such a type: it reports that the deletion has nothing to retract.
     @Test("Every registered type a bare sample cannot convert is refused for what its catalog row states")
     func unconvertibleRowsFailClosedWithTheirCatalogReason() throws {
-        let notYetConvertible: Set<HealthKitSourceType> = [
-            .food, .audiogram, .biologicalSex, .bloodType, .dateOfBirth, .fitzpatrickSkinType, .wheelchairUse
-        ]
-        let structured: Set<HealthKitSourceType> = [.visionPrescription, .medicationDoseEvent, .userAnnotatedMedicationConcept]
+        let notYetConvertible = Set<HealthKitSourceType>([
+            .biologicalSex, .bloodType, .dateOfBirth, .fitzpatrickSkinType, .wheelchairUse
+        ]).union(Platform27Fixtures.isAvailable ? [] : Platform27Fixtures.convertibleOnlyWhereAvailable)
+        let structured = Self.structuredOutputTypes
         let recordingDocuments: Set<HealthKitSourceType> = [
             .heartbeatSeries, .workoutRoute, .cda, .allergyRecord, .clinicalNoteRecord, .conditionRecord, .coverageRecord,
             .immunizationRecord, .labResultRecord, .medicationRecord, .procedureRecord, .vitalSignRecord
@@ -221,14 +226,10 @@ struct HealthKitFHIRAggregateConversionTests {
                 nil
             }
             guard let expected else {
-                if structured.contains(type) {
-                    #expect(!HealthKitContentPlan[type].outputs.isEmpty, "\(type) mints no structured output")
-                    #expect(throws: HealthKitConversionError.invalidValue(type, .shapeInvalid), "\(type)") {
-                        try assembly.convert(standIn, plan: HealthKitContentPlan[type], request: request)
-                    }
-                    continue
+                let converts = switch HealthKitContentPlan[type].route {
+                case .observation, .food: true
+                default: structured.contains(type)
                 }
-                let converts = if case .observation = HealthKitContentPlan[type].route { true } else { false }
                 #expect(converts && !HealthKitContentPlan[type].outputs.isEmpty, "\(type) converts no sample of its own")
                 continue
             }
@@ -246,6 +247,18 @@ struct HealthKitFHIRAggregateConversionTests {
         #expect(!intentionallyUnsupported.contains { HealthKitCatalog[$0].requirement?.isEmpty != false })
         let emitsNothing = Set(HealthKitSourceType.allCases.filter { HealthKitContentPlan[$0].outputs.isEmpty })
         #expect(emitsNothing == notYetConvertible.union(members).union(intentionallyUnsupported))
+    }
+
+    @Test("A structured clinical type refuses a sample of another shape as shape-invalid")
+    func structuredOutputTypesRefuseAnotherShape() throws {
+        let standIn = quantitySample(.heartRate, unit: .count().unitDivided(by: .minute()), value: 72)
+        let (assembly, request) = Self.assembly()
+        for type in Self.structuredOutputTypes {
+            #expect(!HealthKitContentPlan[type].outputs.isEmpty, "\(type) mints no structured output")
+            #expect(throws: HealthKitConversionError.invalidValue(type, .shapeInvalid), "\(type)") {
+                try assembly.convert(standIn, plan: HealthKitContentPlan[type], request: request)
+            }
+        }
     }
 }
 
