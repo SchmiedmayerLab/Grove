@@ -5,7 +5,6 @@
 """Focused source orchestration controls; no real generator or compiler is launched."""
 
 from contextlib import ExitStack, redirect_stderr
-import base64
 from copy import deepcopy
 import io
 import json
@@ -267,42 +266,35 @@ class FullGuideTests(unittest.TestCase):
             audiogram.assert_called_once_with(self.coverage, Path("compiler"))
 
     def test_static_payload_gate_rejects_stale_inventory_or_bytes_without_compiler(self):
-        from generate_grove_fhir_audiogram_plan import PROFILE, KEY, RULE
-        script = Path(__file__).resolve().parents[1] / "generate-grove-fhir-static-invariants.py"
+        from generate_grove_fhir_audiogram_plan import PROFILE, KEY, RULE, PLAN
+        root = Path(__file__).resolve().parents[2]
+        script = root / "Scripts/generate-grove-fhir-static-invariants.py"
         function = runpy.run_path(str(script))["verify_static_pins"]
-        payloads = [f"plan-{i}".encode() for i in range(12)]
-        hashes = [profiles.digest(payload) for payload in payloads]
-        text = (f'    static let coverageSHA256 = "{self.sha}"\n' * 2) + "".join(
-            f'.init(sha256: "{pin}", base64: """\n{base64.b64encode(payload).decode()}\n"""),\n'
-            for pin, payload in zip(hashes[:11], payloads[:11], strict=True)
-        )
-        audiogram = (
-            f'enum GeneratedAudiogramInvariant {{\n    static let coverageSHA256 = "{self.sha}"\n'
-            f'    static let profile = {json.dumps(PROFILE)}\n    static let key = "{KEY}"\n'
-            f'    static let rule = {RULE}\n    static let planSHA256 = "{hashes[11]}"\n'
-            f'    static let planBase64 = """\n{base64.b64encode(payloads[11]).decode()}\n"""\n}}\n'
-        )
-        with patch.dict(function.__globals__, {"PLAN_DIGESTS": dict(enumerate(hashes[:4]))}), \
-                patch("generate_grove_fhir_observation_presence.RULES", [(pin,) for pin in hashes[4:8]]), \
-                patch("generate_grove_fhir_domain_containment.EXPRESSIONS", [(pin,) for pin in hashes[8:11]]), \
-                patch("generate_grove_fhir_audiogram_plan.PLAN", hashes[11]):
-            function(text + audiogram, self.sha)
-            with self.assertRaisesRegex(ValueError, "inventory pin"):
-                function(text + audiogram, "0" * 64)
-            with self.assertRaisesRegex(ValueError, "payload"):
-                function(text.replace(base64.b64encode(payloads[0]).decode(), base64.b64encode(b"changed").decode()) + audiogram, self.sha)
-            for changed in (
-                "",
-                audiogram + audiogram,
-                audiogram.replace(f"rule = {RULE}", "rule = 1"),
-                audiogram.replace(KEY, "foreign"),
-                audiogram.replace(PROFILE[1], "foreign"),
-                audiogram.replace(hashes[11], "0" * 64),
-                audiogram.replace(base64.b64encode(payloads[11]).decode(), base64.b64encode(b"changed").decode()),
-                audiogram.replace(self.sha, "0" * 64),
-            ):
-                with self.assertRaises(ValueError):
-                    function(text + changed, self.sha)
+        text = (root / "Sources/GroveFHIRContract/GeneratedStaticMobileObservationInvariants.swift").read_text()
+        coverage = full.COMBINED_COVERAGE
+        function(text, coverage)
+        with self.assertRaisesRegex(ValueError, "inventory pin"):
+            function(text, full.FULL_COVERAGE)
+        marker = "enum GeneratedAudiogramInvariant {"
+        prefix, audiogram = text.split(marker)
+        marker2 = "\nenum GeneratedAudiogramValues {"
+        invariant, values = audiogram.split(marker2)
+        first_payload = prefix.split('base64: """', 1)[1].split('"""', 1)[0]
+        changed_payload = first_payload.replace(first_payload.strip()[0], "Z" if first_payload.strip()[0] != "Z" else "Y", 1)
+        with self.assertRaisesRegex(ValueError, "payload"):
+            function(prefix.replace(first_payload, changed_payload, 1) + marker + audiogram, coverage)
+        invariant_payload = invariant.split('planBase64 = """', 1)[1].split('"""', 1)[0]
+        changed_invariant_payload = invariant_payload.replace(invariant_payload.strip()[0], "Z" if invariant_payload.strip()[0] != "Z" else "Y", 1)
+        for changed in ("", marker + invariant + marker + audiogram,
+                        marker + invariant.replace(invariant_payload, changed_invariant_payload, 1) + marker2 + values,
+                        marker + invariant.replace(coverage, full.FULL_COVERAGE) + marker2 + values,
+                        marker + invariant.replace(f"rule = {RULE}", "rule = 1") + marker2 + values,
+                        marker + invariant.replace(KEY, "foreign") + marker2 + values,
+                        marker + invariant.replace(PROFILE[1], "foreign") + marker2 + values,
+                        marker + invariant.replace(PLAN, "0" * 64) + marker2 + values,
+                        marker + invariant + marker2 + values.replace(coverage, full.FULL_COVERAGE)):
+            with self.assertRaises(ValueError):
+                function(prefix + changed, coverage)
 
     def test_profile_cli_checks_all_generated_members_and_preserves_files_on_failure(self):
         script = Path(__file__).resolve().parents[1] / "generate-grove-fhir-swift-contract.py"
