@@ -102,12 +102,16 @@ try await exporter.export(records: samples.map { .sample($0) }) { export in
 try commitAnchor()
 ```
 
-`receive` is called once per record or refusal, as soon as it is ready: once for most inputs, once plus once per registered symptom for an ECG, and never for a workout route while `route` is `.omit`, which emits nothing and is not a refusal.
+`receive` is called once per record or refusal, as soon as it is ready: once for most inputs, once plus once per registered symptom for an ECG, once plus once per member for a food correlation, and never for a workout route while `route` is `.omit`, which emits nothing and is not a refusal.
 Exporting a sample again at another instant is a new version of the same source record, so feed the exporter from anchored queries, which deliver each sample once, not from overlapping date windows.
-`export(_:at:receive:)` wraps every sample as ``HealthKitFHIRExporter/Record/sample(_:)``; it suits batches without those three kinds, as an ECG, a heartbeat series or a workout route passed that way is refused for want of its companion data, the ECG with ``HealthKitConversionError/ecgEvidence(_:)`` and the other two with ``HealthKitConversionError/platformExclusiveSourceType(_:)``.
+`export(_:at:conversionInstants:receive:)` wraps every sample as ``HealthKitFHIRExporter/Record/sample(_:)``; it suits batches without those three kinds, as an ECG, a heartbeat series or a workout route passed that way is refused for want of its companion data, the ECG with ``HealthKitConversionError/ecgEvidence(_:)`` and the other two with ``HealthKitConversionError/platformExclusiveSourceType(_:)``.
+
+`conversionInstants` supplies the retained conversion instant of a sample by its UUID, a food correlation's members and an ECG's symptoms included; a sample without an entry uses the call's `at` instant. Reusing a sample's first conversion instant keeps its record version when it is exported again, alone or through its correlation. These instants state when Grove converted a sample and change no clinical effective time.
+A food correlation exports as one eating-occasion Observation that references its nutrient members, each exported as a record of its own under the same disclosure options; a member also passed as its own record in the same call is exported twice. Retracting the correlation retracts the eating occasion alone: HealthKit reports the deletion of each member on its own, and each needs its own ``HealthKitFHIRExporter/Deletion``.
+An audiogram exports as one audiogram-panel Observation with a component for each sensitivity test, coded where the guide names its ear and frequency and labeled with its exact frequency otherwise. Before iOS 18.1, macOS 15.1 and watchOS 11.1, HealthKit states only each ear's air-conduction sensitivity, so those components carry no masking state or clamping bounds.
 A blood-pressure reading exports only as its `HKCorrelation`: a systolic or diastolic sample on its own is refused with ``HealthKitConversionError/componentRequiresCorrelation(_:)``.
 A sample your application created but did not save into HealthKit, for example because the user does not let it write the sample's type, names no source until HealthKit saves it.
-Export it as ``HealthKitFHIRExporter/Record/unsavedSample(_:source:)`` from the build that created it, which takes a quantity sample or a correlation for now: the exporter states the source revision HealthKit would stamp on saving it, so the record states the writer, source revision and gateway role it would for the saved sample.
+Export it as ``HealthKitFHIRExporter/Record/unsavedSample(_:source:)`` from the build that created it, which takes a quantity sample or a correlation for now: the exporter states the source revision HealthKit would stamp on saving it, so the record states the writer, source revision and gateway role it would for the saved sample. The members of an unsaved food correlation state the same revision, as HealthKit attributes a saved correlation's members to its source.
 
 To upload, add the staged records to an `ExchangeBundlePacker` and send the `json` of the `ExchangeGraph` that `bundle(packedAt:)` returns.
 Records of one Bundle state each shared node once, and packing or repacking them changes no record.
@@ -121,6 +125,28 @@ What to persist, and why:
 
 > Important: Never change the key or the epoch without deriving new systems.
 > It breaks the promise that one identifier means one thing.
+
+## File-backed recordings
+
+``HealthKitRecordingFile`` converts a complete workout route or heartbeat series directly from an asynchronous sequence into an immutable temporary file. It uses the same registered CSV encoding as the array-based recording inputs, without retaining all samples or the complete encoded payload in memory. ``HealthKitRecordingFile/clinicalRecord(_:from:relativePath:maximumByteCount:)`` and ``HealthKitRecordingFile/cdaDocument(_:relativePath:maximumByteCount:)`` stage a clinical record's FHIR resource or a CDA document's bytes unchanged, so the record references them instead of embedding them.
+
+```swift
+let recording = try await HealthKitRecordingFile.workoutRoute(
+    route,
+    locations: HKWorkoutRouteQueryDescriptor(route).results(for: healthStore),
+    relativePath: "recordings/route.csv",
+    maximumByteCount: recordingByteLimit
+)
+try await exporter.export(records: [.fileRecording(recording)], at: conversionInstant) { result in
+    // Retain the record and recording.file together in the application's durable queue.
+}
+```
+
+The DocumentReference carries the relative attachment URL, byte count and SHA-1 hash. Its source identifiers, device facts, metadata and conversion Provenance follow the same disclosure options as inline recordings. Workout routes still require `options.route = .authorized`; authorize collection before querying their locations.
+
+The workout route and heartbeat series factories require the complete native series count. Query errors, cancellation, invalid rows and byte-limit failures throw instead of returning a partial recording. Supply a demand-driven sequence: the converter cannot bound memory already retained by its producer.
+
+The file is temporary and disappears when its last owner releases it. Copy it into durable queue storage before advancing the HealthKit query anchor. Send its bytes through the receiving service's attachment-transfer contract; the relative URL alone does not upload them. Read the bytes in bounded chunks with `recording.file.readChunks(_:)` or `recording.file.chunks`.
 
 ## Beyond the minimum
 
@@ -153,11 +179,14 @@ Heartbeat series, workout route, clinical record and CDA records state no gatewa
 Some samples keep what their record needs outside the sample, and HealthKit makes you query it separately.
 Pass them as a ``HealthKitFHIRExporter/Record`` with that companion data: an `HKElectrocardiogram` with its voltages and correlated symptoms, each symptom a record of its own; an `HKHeartbeatSeriesSample` with its ``HealthKitFHIRExporter/Record/Heartbeat``s; an `HKWorkoutRoute` with its locations.
 A symptom exported with its ECG has the identities it has when a category query exports it as a plain sample, so exporting it both ways at one instant repeats one record, and at two instants states two versions of one source record. Export each symptom one way, such as with its ECG, to avoid that.
-A CDA document carries its bytes in the sample, so it exports as ``HealthKitFHIRExporter/Record/sample(_:)``.
+Symptom samples need their own read authorization, and HealthKit returns none for a type the app may not read, without saying so. A present symptoms status for which HealthKit returns no sample is therefore the only sign that the symptoms are unreadable, and the record states it explicitly as ``HealthKitFHIRExporter/Record/ElectrocardiogramSymptoms/unreadable``, which GroveHealthKit's `HKElectrocardiogram.correlatedSymptomSamples(from:)` returns. The waveform then keeps its status and carries one member with only the `unknown` data-absent reason. A present status passed with no samples is refused as `symptomsRequired`.
+A CDA document carries its bytes in the sample, so it exports as ``HealthKitFHIRExporter/Record/sample(_:)``, or as a file recording (see <doc:#File-backed-recordings>). Read a CDA document's bytes with GroveHealthKit's `HealthKit.readCDADocument(_:)`.
 A clinical record carries its provider-issued FHIR resource in the sample, but HealthKit keeps the files it stores with the record, such as a clinical note's PDF, in its `HKAttachmentStore`.
-Export a clinical record as ``HealthKitFHIRExporter/Record/clinicalRecord(_:attachments:)`` with one ``HealthKitFHIRExporter/Record/ClinicalAttachment`` per file: each becomes an attachment document that appends to the record's clinical-record document, which stays exactly as it is without files.
+Stage such a record's resource with ``HealthKitRecordingFile/clinicalRecordResource(_:relativePath:maximumByteCount:)`` and export it as ``HealthKitFHIRExporter/Record/clinicalRecord(_:attachments:)`` with one ``HealthKitFHIRExporter/Record/ClinicalAttachment`` per file: the record's clinical-record document references the staged resource exactly as the record's file recording does, so the resource never travels inline, and each file becomes an attachment document that appends to it.
 GroveHealthKit's `HKObject.copyAttachments(from:into:)` streams every file into a directory and states its size and digests, so a file of any size costs no memory; pass each as an inline ``HealthKitFHIRExporter/Record/ClinicalAttachment/Payload/inline(_:)`` or, for a file you send beside the Bundle, a ``HealthKitFHIRExporter/Record/ClinicalAttachment/Payload/sidecar(path:byteCount:sha1:)`` naming where it goes.
 A record whose files cannot be read must not be exported without them: export it once they can be read.
+A clinical record that HealthKit stores no files with can also export as ``HealthKitFHIRExporter/Record/sample(_:)`` or as a file recording, which carries only the record's resource; staging a record with files as a file recording is refused as ``HealthKitRecordingFile/RecordingError/clinicalRecordHasAttachments``, and a resource staged for export with its files is refused as a file recording.
+A clinical record's sample dates state when HealthKit downloaded it, and a CDA document's state the `effectiveTime` of the document, which HealthKit stores in place of the dates the creating app supplied; neither states the time of the care the document describes. The record states them only as the source document time on its conversion Provenance: a clinical record's with the time zone of its sample, a CDA document's in UTC, since the zone of the creating app does not describe them.
 
 ```swift
 try await exporter.export(records: [.electrocardiogram(ecg, voltages: voltages, symptoms: symptoms)]) { export in
@@ -171,7 +200,7 @@ A sample that cannot be exported is refused in place with a ``HealthKitConversio
 ``HealthKitFHIRExporter/Export/warnings`` lists what a record does not carry although its sample did, each a registered `ProducerDiagnostic`; log them with that record.
 `mobile-omission.source-offset` is located at the effective element, such as `Observation.effectiveDateTime`, that is in UTC because the sample named no time zone; a blood-pressure correlation that names none takes the zone its systolic and diastolic members agree on.
 `mobile-omission.unmodeled-metadata` is located at `HKSample.metadata`: the sample, or a correlation member, workout event or workout activity it contains, carried metadata its record does not represent.
-A source-sample key is represented by its clinical mapping or by the typed source-metadata extension on the primary output. The sync identifier and version are represented only by the writer record of the primary output, never by the extension, and are withheld when the source states no bundle identifier. The extension also preserves supported custom keys, a document's time zone and available device metadata that ``HealthKitFHIRExporter/Options/device`` does not omit, even when no recording Device carries it. This preservation does not invent a clinical interpretation or change a mapped value.
+A source-sample key is represented by its clinical mapping or by the typed source-metadata extension on the primary output. The sync identifier and version are represented only by the writer record of the primary output, never by the extension, and are withheld when the source states no bundle identifier. The extension also preserves supported custom keys and available device metadata that ``HealthKitFHIRExporter/Options/device`` does not omit, even when no recording Device carries it. This preservation does not invent a clinical interpretation or change a mapped value.
 Contained metadata remains associated with its owner: a parent key does not represent a same-named key on a correlation member, workout event or activity. A blood-pressure member's zone or manual entry follows the guide's correlation rules; other unrepresented contained keys remain omissions.
 ``HealthKitFHIRExporter/Export/metadata`` reports counts of preserved, unsupported and intentionally excluded source-sample keys without exposing their values. Unsupported classes and quantities without a supported compatible unit remain observable; no value is silently stringified.
 An omission an option chose, such as a route under `.omit`, is never a warning. The keys the metadata option excludes, under `.nonIdentifying` or `.omit`, are reported in the metadata summary separately from conversion failures.
@@ -238,6 +267,7 @@ The conformance lane in `Scripts/validate-fhir-conformance.sh` proves this adapt
 
 - ``HealthKitFHIRExporter``
 - ``HealthKitSourceType``
+- ``HealthKitRecordingFile``
 
 ### Refusals
 

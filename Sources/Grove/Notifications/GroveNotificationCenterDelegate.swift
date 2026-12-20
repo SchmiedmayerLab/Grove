@@ -23,7 +23,7 @@ class GroveNotificationCenterDelegate: NSObject {
         // Declaring the method as @MainActor requires a @preconcurrency inheritance from the delegate to silence Sendable warnings.
 
         await withTaskGroup(of: Void.self) { group in
-            guard let delegate = GroveAppDelegate.appDelegate else {
+            guard let delegate = GroveApplicationDelegate.appDelegate else {
                 return
             }
 
@@ -44,7 +44,7 @@ class GroveNotificationCenterDelegate: NSObject {
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         await withTaskGroup(of: UNNotificationPresentationOptions?.self) { group in
-            guard let delegate = GroveAppDelegate.appDelegate else {
+            guard let delegate = GroveApplicationDelegate.appDelegate else {
                 return []
             }
 
@@ -80,7 +80,7 @@ extension GroveNotificationCenterDelegate: @preconcurrency UNUserNotificationCen
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
-extension GroveAppDelegate {
+extension GroveApplicationDelegate {
     func setupNotificationDelegate() {
         guard !grove.notificationHandler.isEmpty else {
             return

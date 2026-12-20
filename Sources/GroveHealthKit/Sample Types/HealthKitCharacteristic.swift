@@ -21,8 +21,8 @@ public protocol HealthKitCharacteristicProtocol<Value>: Hashable, Sendable {
     /// The characteristic's title, suitable for user-visible display.
     var displayTitle: String { get }
     
-    /// Fetches the characteristic's value from a `HKHealthStore`.
-    @_spi(APISupport)
+    /// Reads the characteristic from the health store.
+    /// Request read authorization for `hkType` before calling this method.
     func value(in healthStore: HKHealthStore) throws -> Value
 }
 
@@ -34,6 +34,9 @@ public protocol HealthKitCharacteristicProtocol<Value>: Hashable, Sendable {
 /// ### Instance Properties
 /// - ``displayTitle``
 /// - ``hkType``
+///
+/// ### Reading the Value
+/// - ``value(in:)``
 ///
 /// ### Characteristic Types
 /// - ``activityMoveMode``
@@ -61,7 +64,6 @@ public struct HealthKitCharacteristic<Value>: HealthKitCharacteristicProtocol, S
         self.accessor = accessor
     }
     
-    @_spi(APISupport)
     public func value(in healthStore: HKHealthStore) throws -> Value {
         try accessor(healthStore)
     }
