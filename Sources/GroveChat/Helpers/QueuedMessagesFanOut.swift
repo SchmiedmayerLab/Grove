@@ -24,6 +24,8 @@ struct QueuedMessagesFanOut: View {
 
     let queue: ChatMessageQueue
     let cornerRadius: CGFloat
+    /// The width of the trailing column the cards sit in, or `nil` where the conversation has one column.
+    let columnWidth: CGFloat?
 
     /// The card being moved, with how far it has been dragged from where it sat.
     @State private var lift: QueuedMessageReorder?
@@ -63,6 +65,10 @@ struct QueuedMessagesFanOut: View {
                     .padding(.top, -Self.blurReach)
                     .allowsHitTesting(false)
             }
+            // Only the cards are held to the column, so a tap anywhere beside them closes the fan-out.
+            .frame(maxWidth: columnWidth)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .conversationWidth()
         }
         .sensoryFeedback(.selection, trigger: reorderCount)
         .accessibilityIdentifier("Queued Messages")

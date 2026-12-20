@@ -42,12 +42,11 @@ struct CompletionPage: View {
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, QuestionnaireColumn.horizontalInset)
+        .questionnairePageWidth()
         // Where the questions' action was, so the page the participant lands on is the page they
         // have been on all along, one screen further.
-        .floatingActions {
-            doneButton
-        }
+        .questionnaireActions { doneButton }
         .makeBackgroundMatchFormBackground()
         .viewStateAlert(state: $viewState)
         #if os(iOS)

@@ -111,7 +111,11 @@ struct HealthKitFHIRExporterBatchRetryTests {
     @Test("A closure answering otherwise for a record the call named before makes the later input another version", arguments: [false, true])
     func changedAnswerWithinACallIsAnotherVersion(throughElectrocardiogram: Bool) async throws {
         let classifier = CountingClassifier(flips: true)
-        let exporter = try Fixtures.exporter { $0.writer = .classify { classifier.classify($0) } }
+        let exporter = try Fixtures.exporter {
+            $0.writer = .classify { classifier.classify($0) }
+            // The classifier answers by the order it is consulted in, which is the inputs' only without concurrency.
+            $0.maximumConcurrency = 1
+        }
         let symptom = try GoldenCase.symptom(uuid: GoldenFixtures.uuid(0xC9))
         let later: HealthKitFHIRExporter.Record = try throughElectrocardiogram
             ? Fixtures.electrocardiogram(uuid: 0xC8, symptoms: [symptom])

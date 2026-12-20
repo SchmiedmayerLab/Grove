@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: MIT
 //
 
+import GroveLocalization
 import SwiftUI
 
 
@@ -27,6 +28,7 @@ struct TaskView: View {
     @Environment(QuestionnaireResponses.self) private var allResponses
     @Environment(\.scrollToNextTask) private var scrollToNextTask
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
     @Environment(\.questionnaireHints) private var hints
     @Environment(\.questionnaireLanguage) private var language
 
@@ -269,13 +271,13 @@ struct TaskView: View {
     @ViewBuilder private var yesNoRows: some View {
         SimpleChoiceRow(
             id: "true",
-            title: String(localized: "Yes", bundle: .module),
+            title: Self.booleanChoiceTitle(true, language: language, sheetLocale: locale),
             subtitle: "",
             isSelected: selection(of: true)
         )
         SimpleChoiceRow(
             id: "false",
-            title: String(localized: "No", bundle: .module),
+            title: Self.booleanChoiceTitle(false, language: language, sheetLocale: locale),
             subtitle: "",
             isSelected: selection(of: false),
             isSeparated: true
@@ -319,6 +321,24 @@ struct TaskView: View {
     /// The room on its way from the last height to the current one.
     private func room(progress: Double) -> CGFloat {
         previousMessageHeight + (messageHeight - previousMessageHeight) * UnitCurve.easeInOut.value(at: progress)
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension TaskView {
+    /// The title of a Yes or No choice, in the language the questions render in.
+    static func booleanChoiceTitle(_ answer: Bool, language: String?, sheetLocale: Locale) -> String {
+        let title = answer
+            ? LocalizedStringResource("Yes", bundle: .atURL(from: .module))
+            : LocalizedStringResource("No", bundle: .atURL(from: .module))
+        return title.localizedString(inQuestionnaireLanguage: language, sheetLocale: sheetLocale)
+    }
+
+    /// The title of the choice that takes an answer of the participant's own, in the language the questions render in.
+    static func otherChoiceTitle(language: String?, sheetLocale: Locale) -> String {
+        LocalizedStringResource("Other", bundle: .atURL(from: .module))
+            .localizedString(inQuestionnaireLanguage: language, sheetLocale: sheetLocale)
     }
 }
 
