@@ -109,6 +109,192 @@ struct IdentifierSliceStructuralTests {
         }
     }
 
+    // Retain the per-pattern reference loop to check the shared discriminator through the structural controls.
+    private func referenceMatches(
+        _ concept: [String: LosslessJSONValue], bindings: [Int], remaining: inout Int
+    ) -> Set<Int>? { // swiftlint:disable:this discouraged_optional_collection
+        guard let codings = concept["coding"]?.array, !codings.isEmpty else {
+            return nil
+        }
+        var matches = Set<Int>()
+        for value in codings {
+            guard let coding = value.object, let system = coding["system"]?.string,
+                  InheritedInvariantEvaluator.literalAbsoluteURL(system), bindings.count <= remaining else {
+                return nil
+            }
+            remaining -= bindings.count
+            var single = concept
+            single["coding"] = .array([value])
+            for binding in bindings {
+                guard let pattern = GeneratedProfileValidation.requiredBindingFields[binding].identifierSlice else {
+                    return nil
+                }
+                switch RequiredBindingEvaluator.literalConceptSelection(.object(single), system: pattern.system, code: pattern.code) {
+                case .member: matches.insert(binding)
+                case .nonmember: continue
+                case .unresolved: return nil
+                }
+            }
+        }
+        return matches
+    }
+
+    private func referenceIndices(
+        _ root: [String: LosslessJSONValue], bindings: [Int], remaining: inout Int
+    ) -> [Int: [Int]]? { // swiftlint:disable:this discouraged_optional_collection
+        let member = StructuralRuleEvaluator.Member(name: "identifier", repeating: true, wireKind: .object)
+        guard !bindings.isEmpty, case .known(let values) = member.occurrences(in: root, remaining: &remaining) else {
+            return nil
+        }
+        var selected: [Int: [Int]] = [:]
+        for binding in bindings {
+            guard selected.updateValue([], forKey: binding) == nil else {
+                return nil
+            }
+        }
+        for (index, value) in values.enumerated() {
+            guard let concept = value.object?["type"]?.object,
+                  let matches = referenceMatches(concept, bindings: bindings, remaining: &remaining), matches.count <= 1 else {
+                return nil
+            }
+            if let binding = matches.first { selected[binding, default: []].append(index) }
+        }
+        return selected
+    }
+
+    private func sliceProfile(fields: [Int], bindings: [Int]) -> StructuralRuleEvaluator.NestedProfile {
+        .init(
+            fields: fields,
+            effectiveRuleCount: 0,
+            unmappedRuleCount: 0,
+            unresolvedReferenceCount: 0,
+            requiredImposedProfiles: [],
+            unresolvedProfileReferenceIDs: [],
+            identifierSliceBindings: bindings
+        )
+    }
+
+    private func checkBounds(
+        _ root: [String: LosslessJSONValue], profile: StructuralRuleEvaluator.NestedProfile, canonical: String, budget: Int
+    ) throws {
+        var referenceRemaining = budget
+        let selected = referenceIndices(root, bindings: profile.identifierSliceBindings, remaining: &referenceRemaining)
+        var expected: [StructuralProfileEvidence.Finding] = []
+        var unresolved: [Int] = []
+        for index in profile.fields {
+            let field = GeneratedProfileValidation.nestedStructuralFields[index]
+            let binding = try #require(field.identifierSliceBindingField)
+            guard let indices = selected?[binding] else {
+                unresolved += field.checks.map(\.id)
+                continue
+            }
+            for rule in field.checks {
+                var outcome = try #require(StructuralRuleEvaluator.evaluateBound(rule, count: indices.count, literalShape: true))
+                outcome.selectedOccurrenceIndices = indices
+                expected.append(outcome.evidence(canonicalProfile: canonical))
+            }
+        }
+
+        var remaining = budget
+        let evidence = StructuralRuleEvaluator.collectNestedEvidence(profile, root: root, remaining: &remaining, canonicalProfile: canonical)
+        #expect(evidence.findings == expected)
+        #expect(evidence.unresolved == unresolved)
+        #expect(evidence.notApplicable.isEmpty)
+        #expect(remaining == referenceRemaining)
+
+        remaining = budget
+        var failures: [AdmissionFailure] = []
+        StructuralRuleEvaluator.collectFailures(
+            root, fields: ([], StructuralRuleEvaluator.nestedSelection([profile])), skipping: [], remaining: &remaining, into: &failures
+        )
+        #expect(failures == expected.filter { !$0.passed }.map {
+            AdmissionFailure(ruleID: $0.rule.id, location: "Observation.identifier", kind: .structural)
+        })
+        #expect(remaining == referenceRemaining)
+    }
+
+    @Test
+    func generatedSliceBoundsAndDiagnosticsMatchRepeatedReference() throws {
+        let nested = try #require(GeneratedProfileValidation.nestedStructuralProfiles[mobile])
+        let canonical = try #require(GeneratedProfileValidation.structuralProfiles[mobile]).canonicalIdentity
+        let bounds = nested.fields.filter {
+            let field = GeneratedProfileValidation.nestedStructuralFields[$0]
+            return field.identifierSliceBindingField != nil && field.parents.isEmpty
+        }
+        let bindings = nested.identifierSliceBindings
+        #expect(bindings.count == 3)
+        #expect(bounds.count == bindings.count)
+
+        let record = #"{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-record"}"#
+        let output = #"{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-output"}"#
+        let other = #"{"system":"http://loinc.org","code":"other","display":"Extra","userSelected":false}"#
+        let malformed = [
+            #"{"system":"http://loinc.org","code":"other","_code":{"id":"metadata"}}"#,
+            #"{"system":"http://loinc.org"}"#,
+            #"{"system":"http://loinc.org","code":" invalid"}"#,
+            #"{"system":"bad uri","code":"other"}"#,
+            #"{"system":"urn:iso:std:iso:11073:10101","code":"other"}"#,
+            "null"
+        ]
+        let valid = "{\"type\":{\"coding\":[\(record)]}}"
+        let cases: [String?] = [
+            nil, "[]", "[\(valid)]", "[\(valid),\(valid)]",
+            "[{\"type\":{\"text\":\"Recorded\",\"coding\":[\(other),\(record),\(record)]}}]",
+            "[{\"type\":{\"coding\":[\(record),\(output)]}}]",
+            "[{\"type\":{\"coding\":[\(other)]}}]",
+            "[{\"type\":{\"coding\":[\(record)],\"text\":\"\"}}]",
+            "[{\"type\":{\"coding\":[]}}]"
+        ] + malformed.map { "[\(valid),{\"type\":{\"coding\":[\(record),\($0)]}}]" }
+        for identifiers in cases {
+            let member = identifiers.map { ",\"identifier\":\($0)" } ?? ""
+            let root = try #require(LosslessJSONValue(parsing: Data("{\"resourceType\":\"Observation\"\(member)}".utf8)).object)
+            for selectors in [[], Array(bindings.prefix(1)), bindings, Array(bindings.reversed())] {
+                let profile = sliceProfile(fields: bounds, bindings: selectors)
+                for budget in 0...13 {
+                    try checkBounds(root, profile: profile, canonical: canonical, budget: budget)
+                }
+            }
+        }
+    }
+
+    @Test
+    func singleSelectorChildPatternPreservesBudgetAndOccurrenceIndices() throws {
+        let root = try #require(LosslessJSONValue(parsing: Data(#"""
+            {"resourceType":"Observation","identifier":[{"type":{"coding":[
+                {"system":"http://loinc.org","code":"other"},
+                {"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-record"}]}}]}
+            """#.utf8)).object)
+        let nested = try #require(GeneratedProfileValidation.nestedStructuralProfiles[mobile])
+        let canonical = try #require(GeneratedProfileValidation.structuralProfiles[mobile]).canonicalIdentity
+        let index = try #require(nested.fields.first {
+            GeneratedProfileValidation.nestedStructuralFields[$0].checks.contains { $0.id == 819 }
+        })
+        let field = GeneratedProfileValidation.nestedStructuralFields[index]
+        let binding = try #require(field.identifierSliceBindingField)
+        let profile = sliceProfile(fields: [index], bindings: [binding])
+        for budget in 0...7 {
+            var remaining = budget
+            let evidence = StructuralRuleEvaluator.collectNestedEvidence(profile, root: root, remaining: &remaining, canonicalProfile: canonical)
+            #expect(remaining == max(0, budget - 6))
+            if budget < 6 {
+                #expect(evidence.findings.isEmpty)
+                #expect(evidence.unresolved == field.checks.map(\.id))
+            } else {
+                #expect(evidence.findings.map(\.rule.id) == field.checks.map(\.id))
+                #expect(evidence.findings.allSatisfy { $0.passed && $0.occurrenceCount == 1 && $0.parentIndices == [0] })
+                #expect(evidence.unresolved.isEmpty)
+            }
+            #expect(evidence.notApplicable.isEmpty)
+            var failureRemaining = budget
+            var failures: [AdmissionFailure] = []
+            StructuralRuleEvaluator.collectFailures(
+                root, fields: ([], StructuralRuleEvaluator.nestedSelection([profile])), skipping: [], remaining: &failureRemaining, into: &failures
+            )
+            #expect(failures.isEmpty)
+            #expect(failureRemaining == remaining)
+        }
+    }
+
     @Test(.enabled(
         if: IdentifierSliceStructuralTests.fixture.map { FileManager.default.fileExists(atPath: $0.path) } ?? false,
         "Requires the pinned guide package example"
