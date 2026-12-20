@@ -153,7 +153,11 @@ struct StaticMobileComponentCodeTests {
         #expect(findings.first?.occurrenceIndices.isEmpty == true)
         #expect(!evidence.unresolvedRuleIDs.contains(rule.id))
         let mapped = Generated.rules.count + GeneratedStaticObservationPresenceInvariants.rules.count + 3
-        #expect(evidence.unmappedRuleCount == profile.unmappedRuleCount - mapped)
+        let containmentRuleIDs = Set(StaticDomainContainmentEvaluator.ruleIDs(for: Generated.profile))
+        #expect(containmentRuleIDs == [620, 622, 623])
+        let accounted = Set(evidence.invariantFindings.map(\.rule.id) + evidence.unresolvedRuleIDs + evidence.notApplicableRuleIDs)
+        #expect(containmentRuleIDs.isSubset(of: accounted))
+        #expect(evidence.unmappedRuleCount == profile.unmappedRuleCount - mapped - containmentRuleIDs.count)
         #expect(!evidence.complete)
 
         let invalidChoice = try observation(components: "[\(component(coding))]", value: #""valueString":"unknown","#)
