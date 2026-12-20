@@ -63,10 +63,17 @@ struct CanonicalJSONTests {
     func unescapedUTF8Values() throws {
         let text = "[\"\u{FEFF}é😀\"]"
         #expect(try Data(Self.canonical(text).utf8) == Data(text.utf8))
-        let malformed = Data([0x22, 0xC0, 0xAF, 0x22])
-        #expect(throws: LosslessJSONValue.ParseError.invalidUTF8) {
-            try LosslessJSONValue(parsing: malformed)
+        for malformed: [UInt8] in [[0xC0, 0xAF], [0xED, 0xA0, 0x80], [0xF0, 0x9F, 0x98], [0x5C, 0x6E, 0xFF]] {
+            #expect(throws: LosslessJSONValue.ParseError.invalidUTF8, "\(malformed)") {
+                try LosslessJSONValue(parsing: Data([0x22] + malformed + [0x22]))
+            }
         }
+    }
+
+    @Test("A slice of a larger buffer is read from its own start")
+    func slice() throws {
+        let text = #"{"a":["é",1.50,true]}"#
+        #expect(try LosslessJSONValue(parsing: Data("xx\(text)".utf8).dropFirst(2)) == LosslessJSONValue(parsing: Data(text.utf8)))
     }
 
     @Test("A number is its lexeme, verbatim")
