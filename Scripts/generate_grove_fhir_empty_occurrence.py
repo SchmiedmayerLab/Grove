@@ -18,6 +18,7 @@ from generate_grove_fhir_profile_validation import FHIR, canonical_json, element
 COVERAGE_SHA256 = "3acb7b1368ab1bbcaeda7935aac884d32b7b07fa825eef9f027e05dc5778f399"
 ROSTER_SHA256 = "03b765e0aa5e27cbd90c01de3979d56bbc90864ebc9ddaf010f131eb79b1102e"
 GUARDED_MODIFIER_ROSTER_SHA256 = "a132ca7f0f842776e7ea5b3d9fdad1a9af2a73d70d964c0ccef7e05e560bbdf9"
+QUALIFIED_ABSENCE_SHA256 = "30b9cfbc3fd505c8f2ac17a05791295e6b4e46ef8f0556b1441e8923f3e815b3"
 GUARDED_MODIFIERS = {
     "Resource.implicitRules": ("uri", "1"),
     "DomainResource.modifierExtension": ("Extension", "*"),
@@ -119,6 +120,23 @@ def family(rule):
     return None
 
 
+def qualified_string(rule, element, original):
+    """Only identical R4 attribute declarations can reuse an existing absence route."""
+    if not original or rule["kind"] != "type" or rule["path"] != element["path"]:
+        return False
+    authority = {"Element.id": ("string", 0), "Extension.url": ("uri", 1)}.get(original["path"])
+    if authority is None:
+        return False
+    code, minimum = authority
+    expected = [{"code": "http://hl7.org/fhirpath/System.String", "extension": [
+        {"url": FHIR + "structuredefinition-fhir-type", "valueUrl": code}
+    ]}]
+    return (element.get("type") == original.get("type") == rule["value"] == expected
+            and element.get("representation") == original.get("representation") == ["xmlAttr"]
+            and bounds(element) == bounds(original) == (minimum, 1)
+            and "sliceName" not in element and "slicing" not in element)
+
+
 def selector(elements, identifier):
     element = elements[identifier]
     if not element.get("sliceName"):
@@ -165,6 +183,7 @@ class EmptyProjection:
         self.profiles, self.roster = [], []
         self.path_indexes = {}
         self.guarded_roster = []
+        self.qualified_roster = []
         self.bound_rules = {}
 
     def original(self, source, element):
@@ -328,6 +347,28 @@ class EmptyProjection:
         self.path_indexes[identity] = indexes
         self.roster.append([list(identity), [[j, p] for j, p in candidates.items()]])
 
+    def append_qualified_absence(self, profile, identity, elements, pending, rules, ordinary):
+        # A sibling on the same exact element already checked the entire ordinary source
+        # chain and selectors. Reuse only its optional prefixes, never guarded-only routes.
+        routes = {rules[i]["element"]: prefixes for i, prefixes in ordinary}
+        additions = []
+        for rule_id in sorted(pending):
+            rule = rules[rule_id]
+            name = rule["element"]
+            if rule["kind"] != "type" or name not in routes:
+                continue
+            element = elements[name]
+            if not qualified_string(rule, element, self.original(identity[0], element)):
+                continue
+            destinations = []
+            for prefix in routes[name]:
+                index = self.path_indexes[identity][prefix]
+                profile["nodes"][index][3].append(rule_id)
+                destinations.append([prefix, index])
+            additions.append([rule_id, destinations])
+        if additions:
+            self.qualified_roster.append([list(identity), additions])
+
     def append_guarded_profile(self, profile, identity, elements, candidates, rules):
         # All previous node and descriptor positions must remain intact. Existing nodes gain
         # only new rule IDs; every new physical traversal comes after the earlier profile plan.
@@ -369,9 +410,11 @@ def empty_occurrence_projection(index, report, *, guarded_modifiers=False):
             deferred.append((identity, snapshot, elements, pending - candidates.keys()))
     # Keep the original interning order across all profiles before introducing new nodes.
     if guarded_modifiers:
-        for profile, (identity, snapshot, elements, pending) in zip(result.profiles, deferred, strict=True):
+        for profile, (_, ordinary), (identity, snapshot, elements, pending) in zip(
+            result.profiles, result.roster, deferred, strict=True):
             candidates = result.candidates(identity, snapshot, elements, pending, rules, allow_guarded=True)
             result.append_guarded_profile(profile, identity, elements, candidates, rules)
+            result.append_qualified_absence(profile, identity, elements, pending - candidates.keys(), rules, ordinary)
     return result
 
 
@@ -430,6 +473,8 @@ def empty_occurrence_swift(projection, coverage_sha):
         if coverage_sha == COVERAGE_SHA256 and guarded_digest != GUARDED_MODIFIER_ROSTER_SHA256:
             raise ValueError("guarded modifier witness roster differs from pinned coverage")
         lines.append(f'    static let guardedModifierAbsenceRosterSHA256 = "{guarded_digest}"')
+        if coverage_sha == COVERAGE_SHA256 and rows_digest(projection.qualified_roster) != QUALIFIED_ABSENCE_SHA256:
+            raise ValueError("qualified absence roster differs from pinned coverage")
     lines.append("    static let emptyOccurrenceMembers: [InheritedInvariantEvaluator.Member] = [")
     for member in projection.members:
         arms = []

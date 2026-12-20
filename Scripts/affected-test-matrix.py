@@ -167,6 +167,7 @@ FHIR_VALIDATION_PATHS = {
     "Scripts/generate_grove_fhir_observation_admission.py",
     "Scripts/generate_grove_fhir_observation_presence.py",
     "Scripts/generate_grove_fhir_ordinary_absence.py",
+    "Scripts/generate_grove_fhir_ordinary_type_evidence.py",
     "Scripts/generate_grove_fhir_present_cardinality.py",
     "Scripts/generate_grove_fhir_present_node_cardinality.py",
     "Scripts/generate_grove_fhir_questionnaire_admission.py",

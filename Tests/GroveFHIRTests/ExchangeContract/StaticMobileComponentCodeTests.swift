@@ -166,7 +166,10 @@ struct StaticMobileComponentCodeTests {
         let empty = try conditionalOccurrenceEvidenceIDs(evidence, excluding: prior)
         #expect(!empty.isEmpty)
         let previousUnmapped = profile.unmappedRuleCount - mapped - containmentRuleIDs.count - ordinaryAbsent.count - presentBounds.count
-        #expect(evidence.unmappedRuleCount == previousUnmapped - empty.count)
+        let metadata = Set(evidence.sourceModifierMetadataRuleIDs)
+        #expect(metadata == [768, 774, 976, 983])
+        #expect(metadata.isDisjoint(with: prior.union(empty)))
+        #expect(evidence.unmappedRuleCount == previousUnmapped - empty.count - metadata.count)
         #expect(!evidence.complete)
 
         let invalidChoice = try observation(components: "[\(component(coding))]", value: #""valueString":"unknown","#)
@@ -179,7 +182,10 @@ struct StaticMobileComponentCodeTests {
         #expect(unresolvedPresent.allSatisfy { $0.passed && $0.occurrenceCount == 1 })
         let unresolvedPrior = containmentRuleIDs.union(unresolvedOrdinaryAbsent).union(unresolvedPresent.map(\.rule.id))
         let unresolvedEmpty = try conditionalOccurrenceEvidenceIDs(unresolved, excluding: unresolvedPrior)
-        #expect(unresolved.unmappedRuleCount + unresolvedOrdinaryAbsent.count + unresolvedPresent.count + unresolvedEmpty.count
-            == evidence.unmappedRuleCount + ordinaryAbsent.count + presentBounds.count + empty.count)
+        let unresolvedMetadata = Set(unresolved.sourceModifierMetadataRuleIDs)
+        #expect(unresolvedMetadata == metadata)
+        #expect(unresolvedMetadata.isDisjoint(with: unresolvedPrior.union(unresolvedEmpty)))
+        #expect(unresolved.unmappedRuleCount + unresolvedOrdinaryAbsent.count + unresolvedPresent.count + unresolvedEmpty.count + unresolvedMetadata.count
+            == evidence.unmappedRuleCount + ordinaryAbsent.count + presentBounds.count + empty.count + metadata.count)
     }
 }

@@ -94,7 +94,12 @@ extension InheritedInvariantEvaluator {
     }
 
     static func evaluateOccurrences(
-        _ occurrences: [Located], checks: [Rule], remaining: inout Int, detailed: Bool, literalStringWitness: inout Bool
+        _ occurrences: [Located],
+        checks: [Rule],
+        remaining: inout Int,
+        detailed: Bool,
+        literalStringWitness: inout Bool,
+        onOccurrence: ((Located) -> Void)? = nil
     ) -> OutcomeRead {
         var outcomes: [FieldOutcome] = []
         literalStringWitness = literalStringWitness && !occurrences.isEmpty
@@ -114,6 +119,7 @@ extension InheritedInvariantEvaluator {
                 }
                 counts = children
             }
+            onOccurrence?(located)
             for rule in checks {
                 let passed: Bool
                 switch rule.predicate {
