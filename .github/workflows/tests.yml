@@ -90,9 +90,11 @@ jobs:
           if [ "${{ inputs.run_all }}" = "true" ]; then
             echo "__ALL__" > changed.txt
           elif [ "${{ github.event_name }}" = "pull_request" ]; then
-            git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
-            BASE_SHA="${{ github.event.pull_request.base.sha }}"
-            git diff --name-only "$BASE_SHA...HEAD" > changed.txt
+            # HEAD is GitHub's test merge of the PR, and its first parent is the commit it was merged onto.
+            # The event's base.sha can be older than that: a stacked PR whose base branch is behind main
+            # would then count everything main gained since as changed.
+            BASE_SHA="$(git rev-parse HEAD^1)"
+            git diff --name-only "$BASE_SHA" HEAD > changed.txt
           elif [ "${{ github.ref }}" != "refs/heads/${{ github.event.repository.default_branch }}" ]; then
             # A branch is measured against where it left the default branch, so its first push, a
             # force-push and a rebase all schedule what the branch changes instead of everything.
