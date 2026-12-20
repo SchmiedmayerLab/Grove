@@ -30,7 +30,7 @@ struct AdmissionOccurrencePath {
 }
 
 enum AdmissionPredicateOutcome {
-    case passed, failed, notApplicable, unresolved
+    case passed, failed, unresolved
 }
 
 struct AdmissionFailure: Hashable, Sendable {
