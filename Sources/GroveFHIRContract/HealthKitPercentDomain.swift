@@ -21,9 +21,9 @@ enum HealthKitPercentDomain {
             return [:]
         }
         let measurements: [(MeasurementContract, Int)] = [
-            (MeasurementCatalog.atrialFibrillationBurden, 3344), (MeasurementCatalog.bloodAlcoholContent, 12908),
-            (MeasurementCatalog.peripheralPerfusionIndex, 14553), (MeasurementCatalog.walkingAsymmetry, 16035),
-            (MeasurementCatalog.walkingDoubleSupport, 16037), (MeasurementCatalog.walkingSteadiness, 16041)
+            (HealthKitMeasurementCatalog.atrialFibrillationBurden, 3344), (HealthKitMeasurementCatalog.bloodAlcoholContent, 12908),
+            (HealthKitMeasurementCatalog.peripheralPerfusionIndex, 14553), (HealthKitMeasurementCatalog.walkingAsymmetry, 16035),
+            (HealthKitMeasurementCatalog.walkingDoubleSupport, 16037), (HealthKitMeasurementCatalog.walkingSteadiness, 16041)
         ]
         var rules: [[String]: Rule] = [:]
         for (measurement, id) in measurements {
