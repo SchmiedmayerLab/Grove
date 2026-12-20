@@ -1057,7 +1057,7 @@ def binding_swift(coverage, inventory_rules):
         lines.append(f'              canonicalRule: {quote(base.canonical_json(inventory_rules[field["ruleID"]]))}),')
     profile_shapes, shape_ids, applications = [], {}, []
     for profile in coverage["profiles"]:
-        if not profile["fieldIndexes"] or profile["resourceType"] == "Extension":
+        if profile["resourceType"] == "Extension":
             # Standalone Extension profiles are reached only through proved host slices.
             continue
         shape = (profile["resourceType"], tuple(profile["fieldIndexes"]),

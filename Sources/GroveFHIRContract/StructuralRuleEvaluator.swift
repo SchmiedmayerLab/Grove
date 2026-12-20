@@ -269,16 +269,17 @@ package enum StructuralRuleEvaluator {
             root, profile: inherited, canonicalIdentity: definition.canonicalIdentity, remaining: &remaining
         )
         let staticInvariants = StaticObservationPresenceEvaluator.evaluateAll(root, profileIdentity: profileIdentity, remaining: &remaining)
+        let containment = StaticDomainContainmentEvaluator.evaluate(root, profileIdentity: profileIdentity, remaining: &remaining)
         return StructuralProfileEvidence(
             identity: profileIdentity,
             inventorySHA256: GeneratedProfileValidation.coverageSHA256,
             findings: findings,
-            invariantFindings: invariants.findings + staticInvariants.findings,
-            unresolvedRuleIDs: unresolved + invariants.unresolved + staticInvariants.unresolved,
-            notApplicableRuleIDs: notApplicable + invariants.notApplicable + staticInvariants.notApplicable,
+            invariantFindings: invariants.findings + staticInvariants.findings + containment.findings,
+            unresolvedRuleIDs: unresolved + invariants.unresolved + staticInvariants.unresolved + containment.unresolved,
+            notApplicableRuleIDs: notApplicable + invariants.notApplicable + staticInvariants.notApplicable + containment.notApplicable,
             effectiveRuleCount: inherited.effectiveRuleCount,
             unmappedRuleCount: inherited.unmappedRuleCount - invariants.mappedIdentifiers
-                - staticInvariants.mappedRuleCount,
+                - staticInvariants.mappedRuleCount - containment.mappedRuleCount,
             unresolvedReferenceCount: nested.unresolvedReferenceCount,
             requiredImposedProfiles: nested.requiredImposedProfiles,
             unresolvedProfileReferenceIDs: nested.unresolvedProfileReferenceIDs
