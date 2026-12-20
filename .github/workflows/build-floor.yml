@@ -13,6 +13,8 @@ name: Deployment Floor
 # `@available(iOS 18, macOS 15, watchOS 11, *)` clause; this job is what proves none was missed. The
 # regular Tests workflow can't catch a missing annotation — it builds at the current OS wave (OS 26),
 # where every API is available. Build-only: no tests run and the deployment target is never overridden.
+#
+# A pull request that changes nothing these builds compile skips them, and the gate below still passes.
 
 on:
   push:
@@ -30,8 +32,25 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Detect floor changes
+    runs-on: ubuntu-latest
+    outputs:
+      floor: ${{ steps.floor.outputs.matched }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: floor
+        uses: ./.github/actions/changed-files
+        with:
+          pattern: '\.(swift|h|m|modulemap)$|^packages\.toml$|^Scripts/(build-floor|build_support)\.py$|^\.github/(workflows/build-floor\.yml$|actions/changed-files/)'
+
   build-floor:
     name: ${{matrix.name}}
+    needs: [changes]
+    # `!= 'false'`, so the builds still run when the detection itself failed.
+    if: ${{ !cancelled() && needs.changes.outputs.floor != 'false' }}
     runs-on: macos-latest
     strategy:
       fail-fast: false
@@ -53,11 +72,15 @@ jobs:
   all-floor-builds-pass:
     name: All floor builds pass
     if: ${{ !cancelled() }}
-    needs: [build-floor]
+    needs: [changes, build-floor]
     runs-on: ubuntu-latest
     steps:
       - name: Verify build-floor results
         run: |
+          if [ "${{needs.changes.outputs.floor}}" = "false" ] && [ "${{needs.build-floor.result}}" = "skipped" ]; then
+            echo "This pull request changes nothing the floor builds compile."
+            exit 0
+          fi
           echo "build-floor = ${{needs.build-floor.result}}"
           if [ "${{needs.build-floor.result}}" != "success" ]; then
             echo "::error::One or more deployment-floor builds did not pass."
