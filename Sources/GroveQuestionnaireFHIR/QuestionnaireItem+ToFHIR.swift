@@ -14,10 +14,7 @@ import ModelsR4
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension ModelsR4.QuestionnaireItem {
     /// Writes a group wrapper, carrying the title and condition once for all the tasks inside it.
-    fileprivate init(
-        _ group: GroveQuestionnaire.Questionnaire.Task.Group,
-        using context: FHIRExportContext
-    ) throws {
+    fileprivate init(_ group: GroveQuestionnaire.Questionnaire.Task.Group) throws {
         self.init(linkId: group.id.asFHIRStringPrimitive(), type: FHIRPrimitive(QuestionnaireItemType.group))
         if !group.title.base.isEmpty {
             self.text = group.title.asFHIRStringPrimitive()
@@ -122,7 +119,7 @@ extension ModelsR4.QuestionnaireItem {
             }
             close(downTo: shared)
             for group in path[shared...] {
-                openGroups.append((group.id, try QuestionnaireItem(group, using: context)))
+                openGroups.append((group.id, try QuestionnaireItem(group)))
             }
             if var last = openGroups.popLast() {
                 last.item.item = (last.item.item ?? []) + [item]

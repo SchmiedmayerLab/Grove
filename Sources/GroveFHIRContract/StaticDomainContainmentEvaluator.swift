@@ -35,7 +35,7 @@ enum StaticDomainContainmentEvaluator {
         }
         visit(root, selected: selected, remaining: &remaining) { rule, outcome in
             switch outcome {
-            case .unresolved, .notApplicable:
+            case .unresolved:
                 result.unresolved.append(rule.id)
             case .passed, .failed:
                 let identity = ProfileRuleIdentity.bound(id: rule.id, canonicalRule: rule.canonicalRule, canonicalProfile: canonical)
