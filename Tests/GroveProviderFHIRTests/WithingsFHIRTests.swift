@@ -22,22 +22,22 @@ import Testing
 struct WithingsFHIRTests {
     static let date = Date(timeIntervalSince1970: 1_800_000_000)
 
-    static func context(account: String = "account-one") throws -> ProviderConversionContext {
+    static func context(account: String = "account-one", namespace: String = "https://study.example.org") throws -> ProviderConversionContext {
         let scope = try OpaqueIdentityScope(
-            root: "https://study.example.org/identity",
+            root: IdentifierSystem("\(namespace)/identity"),
             keyID: "provider-test",
             epoch: KeyEpoch(1),
             key: SymmetricKey(data: Data(repeating: 0x43, count: 32))
         )
         let producer = try ExchangeProducer(
             identityScope: scope,
-            subject: .logical(BusinessIdentifier(system: "https://study.example.org/participant", value: "one")),
+            subject: .logical(BusinessIdentifier(system: IdentifierSystem("\(namespace)/participant"), value: "one")),
             application: ApplicationDevice(name: "Provider worker", bundleIdentifier: "org.example.provider-worker", version: "1"),
             host: HostDevice(operatingSystemVersion: "1", productType: "server", name: "Worker", manufacturer: "Example")
         )
         return try ProviderConversionContext(
             producer: producer,
-            scope: .account(BusinessIdentifier(system: "https://study.example.org/provider-account", value: account)),
+            scope: .account(BusinessIdentifier(system: IdentifierSystem("\(namespace)/provider-account"), value: account)),
             instant: date.addingTimeInterval(60),
             sourceTimeZone: #require(TimeZone(secondsFromGMT: 0))
         )

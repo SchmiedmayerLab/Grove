@@ -217,7 +217,8 @@ enum InheritedInvariantEvaluator {
     struct Evaluation {
         var mappedIdentifiers = 0
         var findings: [InheritedInvariantFinding] = []
-        var presentCardinalityFindings: [StructuralProfileEvidence.Finding] = []
+        var conditionalCardinalityFindings: [StructuralProfileEvidence.Finding] = []
+        var presentTypeFindings: [StructuralProfileEvidence.Finding] = []
         var unresolved: [Int] = []
         var notApplicable: [Int] = []
     }
@@ -226,13 +227,17 @@ enum InheritedInvariantEvaluator {
         case known([FieldOutcome])
         case unresolved
     }
+}
 
+extension InheritedInvariantEvaluator {
     static func evaluate(
         _ root: [String: LosslessJSONValue],
         profile: Profile,
         canonicalIdentity: String,
         remaining: inout Int,
-        presentCardinality: [Int: [Int]] = [:]
+        presentCardinality: [Int: [Int]] = [:],
+        identifierBounds: [Int: [Int]] = [:],
+        identifierValueTypes: [Int: Int] = [:]
     ) -> Evaluation {
         var result = Evaluation()
         var identifierDiscriminators = IdentifierDiscriminators()
@@ -247,18 +252,33 @@ enum InheritedInvariantEvaluator {
                 result.unresolved += field.checks.map(\.id)
                 continue
             }
+            let valueType = identifierValueTypes[index]
+            var literalStringWitness = valueType != nil
+            guard case .known(let outcomes) = evaluateOccurrences(
+                occurrences, checks: field.checks, remaining: &remaining, detailed: true, literalStringWitness: &literalStringWitness
+            ) else {
+                result.unresolved += field.checks.map(\.id)
+                continue
+            }
+            if remaining > 0, let ids = identifierBounds[index], outcomes.allSatisfy(\.passed) {
+                let bounds = StructuralRuleEvaluator.identifierBounds(ids, count: occurrences.count, detailed: true)
+                result.conditionalCardinalityFindings += bounds.map { $0.evidence(canonicalProfile: canonicalIdentity) }
+            }
             guard !occurrences.isEmpty else {
                 result.notApplicable += field.checks.map(\.id)
                 continue
             }
-            guard case .known(let outcomes) = evaluateOccurrences(occurrences, checks: field.checks, remaining: &remaining, detailed: true) else {
-                result.unresolved += field.checks.map(\.id)
-                continue
-            }
             if remaining > 0, let ids = presentCardinality[index], outcomes.allSatisfy(\.passed) {
-                result.presentCardinalityFindings += StructuralRuleEvaluator.presentCardinalityFindings(
+                result.conditionalCardinalityFindings += StructuralRuleEvaluator.presentCardinalityFindings(
                     ids, count: occurrences.count, canonicalProfile: canonicalIdentity
                 )
+            }
+            if literalStringWitness, remaining > 0, !Task.isCancelled, let id = valueType,
+               let canonicalRule = GeneratedProfileValidation.identifierValueTypeRules[id] {
+                let identity = ProfileRuleIdentity.bound(id: id, canonicalRule: canonicalRule, canonicalProfile: canonicalIdentity)
+                result.presentTypeFindings.append(.init(
+                    rule: identity, passed: true, occurrenceCount: occurrences.count, parentIndices: [], failedOccurrenceIndices: []
+                ))
             }
             // Preserve the detailed API's rule-major, occurrence-minor order.
             for rule in field.checks {
