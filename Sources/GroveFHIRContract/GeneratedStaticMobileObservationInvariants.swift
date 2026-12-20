@@ -10,7 +10,7 @@
 // swiftlint:disable all
 
 enum GeneratedStaticMobileObservationInvariants {
-    static let coverageSHA256 = "9f316b01ef2f607aa245a5a6d76873fc30c63bd9003ab4e1a47bd4c028a91c57"
+    static let coverageSHA256 = "87a3b141db56109d7b09080881350ad4aac900be00cfe7cf736f4b009f8e28d5"
     static let profile = ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate","0.10.0"]
     static let canonicalProfile = "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate\",\"0.10.0\"]"
     static let obs7ValueMember = 477
@@ -482,7 +482,7 @@ enum GeneratedStaticObservationPresenceInvariants {
 }
 
 enum GeneratedStaticDomainContainmentInvariants {
-    static let coverageSHA256 = "9f316b01ef2f607aa245a5a6d76873fc30c63bd9003ab4e1a47bd4c028a91c57"
+    static let coverageSHA256 = "87a3b141db56109d7b09080881350ad4aac900be00cfe7cf736f4b009f8e28d5"
     struct Rule: Sendable {
         let id: Int
         let canonicalRule: String
@@ -1041,7 +1041,7 @@ enum GeneratedStaticDomainContainmentInvariants {
 }
 
 enum GeneratedAudiogramInvariant {
-    static let coverageSHA256 = "9f316b01ef2f607aa245a5a6d76873fc30c63bd9003ab4e1a47bd4c028a91c57"
+    static let coverageSHA256 = "87a3b141db56109d7b09080881350ad4aac900be00cfe7cf736f4b009f8e28d5"
     static let profile = ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-panel", "0.10.0"]
     static let key = "healthkit-audiogram-panel-1"
     static let rule = 3350
@@ -1187,4 +1187,64 @@ enum GeneratedAudiogramInvariant {
     fX19fX19fX19fX19fX1dLCJiYXJlSWRlbnRpZmllciI6dHJ1ZSwibmFtZSI6InNlbGVjdCJ9fSwicmVjZWl2ZXIiOnsiaW52b2Nh
     dGlvbiI6eyJvcGVyYXRpb24iOnsibWVtYmVyIjp7Il8wIjoiY29tcG9uZW50In19fX19fX19fX0sInZlcnNpb24iOjJ9
     """
+}
+
+enum GeneratedAudiogramValues {
+    static let profile = ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-sensitivity-test", "0.10.0"]
+    static let coverage = "87a3b141db56109d7b09080881350ad4aac900be00cfe7cf736f4b009f8e28d5"
+    enum Quantity {
+        static let planSHA256 = "71041bc0313e7e5053615aa253ad4e2bbd1c4106247cf567d52e0ef4b18257d0"
+        static let planBase64 = """
+        eyJyb290Ijp7ImJpbmFyeSI6eyJsaHMiOnsiaW52b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsibWVtYmVyIjp7Il8wIjoidmFsdWUi
+        fX19fSwib3BlcmF0aW9uIjoiPiIsInJocyI6eyJsaXRlcmFsIjp7Il8wIjp7Im51bWJlciI6eyJfMCI6IjAifX19fX19LCJ2ZXJz
+        aW9uIjoyfQ==
+        """
+    }
+    enum Range {
+        static let planSHA256 = "fa07bafc4df3b17da7db639998aba3e85dfa6535a3126e42b9904262e7db6eb0"
+        static let planBase64 = """
+        eyJyb290Ijp7ImJpbmFyeSI6eyJsaHMiOnsicGFyZW50aGVzaXplZCI6eyJfMCI6eyJiaW5hcnkiOnsibGhzIjp7Imludm9jYXRp
+        b24iOnsib3BlcmF0aW9uIjp7ImZ1bmN0aW9uIjp7ImFyZ3VtZW50cyI6W10sImJhcmVJZGVudGlmaWVyIjp0cnVlLCJuYW1lIjoi
+        ZXhpc3RzIn19LCJyZWNlaXZlciI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJtZW1iZXIiOnsiXzAiOiJsb3cifX19fX19
+        LCJvcGVyYXRpb24iOiJvciIsInJocyI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJmdW5jdGlvbiI6eyJhcmd1bWVudHMi
+        OltdLCJiYXJlSWRlbnRpZmllciI6dHJ1ZSwibmFtZSI6ImV4aXN0cyJ9fSwicmVjZWl2ZXIiOnsiaW52b2NhdGlvbiI6eyJvcGVy
+        YXRpb24iOnsibWVtYmVyIjp7Il8wIjoiaGlnaCJ9fX19fX19fX19LCJvcGVyYXRpb24iOiJhbmQiLCJyaHMiOnsicGFyZW50aGVz
+        aXplZCI6eyJfMCI6eyJiaW5hcnkiOnsibGhzIjp7InBhcmVudGhlc2l6ZWQiOnsiXzAiOnsiYmluYXJ5Ijp7ImxocyI6eyJpbnZv
+        Y2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJmdW5jdGlvbiI6eyJhcmd1bWVudHMiOltdLCJiYXJlSWRlbnRpZmllciI6dHJ1ZSwibmFt
+        ZSI6ImV4aXN0cyJ9fSwicmVjZWl2ZXIiOnsiaW52b2NhdGlvbiI6eyJvcGVyYXRpb24iOnsibWVtYmVyIjp7Il8wIjoibG93In19
+        fX19fSwib3BlcmF0aW9uIjoiYW5kIiwicmhzIjp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7ImZ1bmN0aW9uIjp7ImFyZ3Vt
+        ZW50cyI6W10sImJhcmVJZGVudGlmaWVyIjp0cnVlLCJuYW1lIjoiZXhpc3RzIn19LCJyZWNlaXZlciI6eyJpbnZvY2F0aW9uIjp7
+        Im9wZXJhdGlvbiI6eyJtZW1iZXIiOnsiXzAiOiJoaWdoIn19fX19fX19fX0sIm9wZXJhdGlvbiI6ImltcGxpZXMiLCJyaHMiOnsi
+        cGFyZW50aGVzaXplZCI6eyJfMCI6eyJiaW5hcnkiOnsibGhzIjp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7Im1lbWJlciI6
+        eyJfMCI6InZhbHVlIn19LCJyZWNlaXZlciI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJtZW1iZXIiOnsiXzAiOiJsb3ci
+        fX19fX19LCJvcGVyYXRpb24iOiI8IiwicmhzIjp7Imludm9jYXRpb24iOnsib3BlcmF0aW9uIjp7Im1lbWJlciI6eyJfMCI6InZh
+        bHVlIn19LCJyZWNlaXZlciI6eyJpbnZvY2F0aW9uIjp7Im9wZXJhdGlvbiI6eyJtZW1iZXIiOnsiXzAiOiJoaWdoIn19fX19fX19
+        fX19fX19fX0sInZlcnNpb24iOjJ9
+        """
+    }
+    static let components: [String: (frequency: Int, clampingRange: Int)] = [
+        "89016-0": (frequency: 5943, clampingRange: 6099),
+        "89017-8": (frequency: 6363, clampingRange: 6519),
+        "89018-6": (frequency: 7623, clampingRange: 7779),
+        "89019-4": (frequency: 8043, clampingRange: 8199),
+        "89020-2": (frequency: 8463, clampingRange: 8619),
+        "89021-0": (frequency: 8883, clampingRange: 9039),
+        "89022-8": (frequency: 9303, clampingRange: 9459),
+        "89023-6": (frequency: 9723, clampingRange: 9879),
+        "89024-4": (frequency: 4263, clampingRange: 4419),
+        "89025-1": (frequency: 4683, clampingRange: 4839),
+        "89026-9": (frequency: 10983, clampingRange: 11139),
+        "89027-7": (frequency: 11403, clampingRange: 11559),
+        "89028-5": (frequency: 11823, clampingRange: 11979),
+        "89029-3": (frequency: 12243, clampingRange: 12399),
+        "91372-3": (frequency: 7203, clampingRange: 7359),
+        "91373-1": (frequency: 6783, clampingRange: 6939),
+        "91374-9": (frequency: 3843, clampingRange: 3999),
+        "91375-6": (frequency: 3423, clampingRange: 3579),
+        "91376-4": (frequency: 10563, clampingRange: 10719),
+        "91377-2": (frequency: 10143, clampingRange: 10299),
+        "91378-0": (frequency: 5523, clampingRange: 5679),
+        "91379-8": (frequency: 5103, clampingRange: 5259),
+    ]
+    static let standalone = (frequency: 12629, clampingRange: 12783)
 }
