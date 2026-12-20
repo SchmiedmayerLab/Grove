@@ -198,13 +198,40 @@ class FHIRConformanceSelectionTests(unittest.TestCase):
     def test_a_provider_change_next_to_a_shared_one_selects_every_lane(self):
         # The provider converters live in the shared GroveFHIR package, so their change must not narrow a shared one.
         provider = "Sources/GroveProviderFHIR/OuraConversion.swift"
-        for shared in ("Sources/GroveFHIRContract/ExchangeGraph.swift", "Scripts/validate-fhir-conformance.sh", ".github/workflows/tests.yml"):
+        for shared in ("Sources/GroveFHIRContract/ExchangeGraph.swift", "Scripts/validate-fhir-conformance.sh"):
             with self.subTest(shared=shared):
                 self.assertEqual(set(run_selector(provider, shared)["fhir_components"].split(",")), MODULE.ALL_FHIR_COMPONENTS)
         both = run_selector(provider, "Sources/GroveHealthKitFHIR/HealthKitFHIRExporter.swift")
         self.assertEqual(both["fhir_components"], "healthkit,providers")
         documented = run_selector(provider, "Sources/GroveProviderFHIR/GroveProviderFHIR.docc/GroveProviderFHIR.md")
         self.assertEqual(documented["fhir_components"], "providers")
+
+    def test_a_ui_only_change_runs_the_package_tests_without_conformance(self):
+        for path, package in (
+            ("Sources/GroveQuestionnaireUI/UI/QuestionnaireSheet.swift", "GroveQuestionnaire"),
+            ("Sources/XCTGroveQuestionnaire/QuestionnaireNavigator.swift", "GroveQuestionnaire"),
+            ("Tests/GroveQuestionnaireTests/UITests/TestAppUITests/QuestionKindTests.swift", "GroveQuestionnaire"),
+            ("Tests/GroveFHIRTests/UITests/TestApp/TestApp.swift", "GroveFHIR"),
+        ):
+            with self.subTest(path=path):
+                result = run_selector(path)
+                self.assertEqual(result["affected"], package)
+                self.assertEqual(result["has_ui_jobs"], "true")
+                self.assertEqual(result["has_fhir_conformance"], "false")
+                self.assertEqual(result["fhir_components"], "(none)")
+
+    def test_a_ui_change_next_to_a_producer_change_keeps_the_producers_lane(self):
+        ui = ("Sources/GroveQuestionnaireUI/UI/QuestionnaireSheet.swift", "Tests/GroveFHIRTests/UITests/TestApp/TestApp.swift")
+        for producer, component in (
+            ("Sources/GroveQuestionnaireFHIR/Response+ToFHIR.swift", "questionnaire"),
+            ("Tests/GroveQuestionnaireTests/ConformanceFixtureTests.swift", "questionnaire"),
+            ("Sources/GroveProviderFHIR/OuraConversion.swift", "providers"),
+        ):
+            for paths in ((*ui, producer), (producer, *ui)):
+                with self.subTest(paths=paths):
+                    result = run_selector(*paths)
+                    self.assertEqual(result["has_fhir_conformance"], "true")
+                    self.assertEqual(result["fhir_components"], component)
 
     def test_every_component_has_its_guides_in_the_workflow_and_the_script(self):
         root = SCRIPT.parents[1]
@@ -302,12 +329,12 @@ class InfrastructureSelectionTests(unittest.TestCase):
         self.assertEqual(result["has_jobs"], "false")
         self.assertEqual(result["affected"], "(none)")
 
-    def test_tests_workflow_runs_the_smoke_set(self):
+    def test_tests_workflow_runs_the_smoke_set_without_conformance(self):
         result = run_selector(".github/workflows/tests.yml")
 
         self.assertEqual(set(result["affected"].split(",")), MODULE.smoke_packages())
-        self.assertEqual(result["has_fhir_conformance"], "true")
-        self.assertEqual(set(result["fhir_components"].split(",")), MODULE.ALL_FHIR_COMPONENTS)
+        self.assertEqual(result["has_fhir_conformance"], "false")
+        self.assertEqual(result["fhir_components"], "(none)")
 
     def test_smoke_set_covers_every_configuration_shape_once(self):
         smoke = MODULE.smoke_packages()
@@ -496,6 +523,7 @@ class IgnoredSharedChangeTests(unittest.TestCase):
             "Package@swift-6.1.swift",
             ".github/actions/setup/action.yml",
             ".swiftpm/xcode/xcshareddata/xcschemes/Grove.xcscheme",
+            ".github/workflows/tests.yml",
             "Scripts/run-package-tests.sh",
         )
         for path in paths:
@@ -508,11 +536,10 @@ class IgnoredSharedChangeTests(unittest.TestCase):
                 self.assertEqual(result["has_fhir_conformance"], "false")
                 self.assertEqual(result["fhir_components"], "(none)")
 
-    def test_a_workflow_edit_still_runs_conformance_when_shared_changes_are_ignored(self):
-        result = run_selector(".github/workflows/tests.yml", extra_arguments=self.ARGUMENTS)
+    def test_a_new_grove_fhir_pin_runs_every_conformance_lane_when_shared_changes_are_ignored(self):
+        # test_grove_fhir_pin.py keeps the workflow's ref and the script's pin the same, so a new pin edits both.
+        result = run_selector(".github/workflows/tests.yml", "Scripts/validate-fhir-conformance.sh", extra_arguments=self.ARGUMENTS)
 
-        self.assertEqual(result["affected"], "(none)")
-        self.assertEqual(json.loads(result["matrix"])["include"], [])
         self.assertEqual(result["has_fhir_conformance"], "true")
         self.assertEqual(set(result["fhir_components"].split(",")), MODULE.ALL_FHIR_COMPONENTS)
 

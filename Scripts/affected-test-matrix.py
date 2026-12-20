@@ -46,8 +46,7 @@
 # exercises every job variant without repeating it for every package. An unknown script under
 # Scripts/ is an error until it is classified below, as a new target must be assigned to a package.
 # The workflow temporarily passes --ignore-manifest-and-ci-changes to suspend selection from manifest
-# and shared CI edits. Source/test selection, explicit __ALL__ runs and FHIR conformance on
-# test-workflow edits remain enabled.
+# and shared CI edits. Source/test selection and explicit __ALL__ runs remain enabled.
 #
 # Emits (to stdout, GITHUB_OUTPUT format):
 #   matrix={"include":[{"package":"GroveAccount","platform":"macOS","selfHosted":false,"selfHostedLabels":"[...]"}, ...]}  # unit
@@ -101,10 +100,10 @@ INFRASTRUCTURE_PREFIXES = (".github/actions/", ".swiftpm/")
 # be diffed per table instead of fanning out into every package's tests.
 UI_TEST_PROJECTS_PATH = "Tests/UITestProjects.toml"
 
+# Neither runs the FHIR conformance job. A new grove-fhir pin does, as it also edits validate-fhir-conformance.sh.
 INFRASTRUCTURE_PATHS = {
-    # value: whether the shared change can also affect the FHIR conformance job
-    ".github/workflows/tests.yml": True,
-    "Scripts/run-package-tests.sh": False,
+    ".github/workflows/tests.yml",
+    "Scripts/run-package-tests.sh",
 }
 
 # These scripts have their own static-analysis or deployment-floor checks. Editing them cannot alter
@@ -152,6 +151,9 @@ FHIR_PACKAGES = {
     "GroveSensorKit",
     "GroveSensorKitFHIR",
 }
+
+# Targets of those packages that only draw UI: no conformance lane emits anything from them.
+FHIR_UI_DIRECTORIES = {"GroveQuestionnaireUI", "XCTGroveQuestionnaire"}
 
 # Each producer validates only the implementation guides it implements; a shared model, generator or
 # tooling change that names no producer validates every lane.
@@ -543,14 +545,22 @@ def fhir_components_for_packages(packages):
     }
 
 
+def is_ui_only(path):
+    """Whether a file under Sources/ or Tests/ belongs to UI tests or to a target that only draws UI, so no FHIR output depends on it."""
+    parts = path.split("/")
+    return parts[1] in FHIR_UI_DIRECTORIES or (parts[0] == "Tests" and parts[2:3] == ["UITests"])
+
+
 def changes_shared_fhir(path):
     """Whether a change to `path` can affect every FHIR producer: a validation input, the manifests, or shared FHIR code."""
-    if path in FHIR_VALIDATION_PATHS or INFRASTRUCTURE_PATHS.get(path, False):
+    if path in FHIR_VALIDATION_PATHS:
         return True
     if path in ("__ALL__", "packages.toml") or path.startswith(("Package.swift", "Package@")):
         return True
     parts = path.split("/")
     if len(parts) < 2 or parts[0] not in ("Sources", "Tests") or any(part.endswith(".docc") for part in parts):
+        return False
+    if is_ui_only(path):
         return False
     return DIR2PKG.get(parts[1]) in FHIR_PACKAGES - set().union(*FHIR_COMPONENT_PACKAGES.values())
 
@@ -587,9 +597,6 @@ def main():
         is_manifest = path == "Package.swift" or path.startswith("Package@")
         is_infrastructure = path in INFRASTRUCTURE_PATHS or path.startswith(INFRASTRUCTURE_PREFIXES)
         if args.ignore_manifest_and_ci_changes and (is_manifest or is_infrastructure):
-            # The package matrix stays suspended, but the conformance job is defined in the workflow itself,
-            # so an edit there still validates.
-            run_fhir_conformance |= INFRASTRUCTURE_PATHS.get(path, False)
             continue
         if path in FHIR_VALIDATION_PATHS:
             affected.update(FHIR_PACKAGES & set(PKGS))
@@ -597,7 +604,6 @@ def main():
             continue
         if is_infrastructure:
             affected.update(smoke_packages())
-            run_fhir_conformance |= INFRASTRUCTURE_PATHS.get(path, False)
             continue
         if path in NON_TEST_SCRIPT_PATHS or path.startswith("Scripts/Tests/"):
             continue
@@ -647,8 +653,6 @@ def main():
                 run_fhir_conformance = True
                 continue
             affected.update(projects_affected)
-            run_fhir_conformance |= bool(projects_affected & FHIR_PACKAGES)
-            fhir_components.update(fhir_components_for_packages(projects_affected))
             continue
         if path == "packages.toml":
             if not args.base_packages:
@@ -691,6 +695,8 @@ def main():
                 run_fhir_conformance = True
                 continue
             affected.update(packages)
+            if is_ui_only(path):
+                continue
             run_fhir_conformance |= bool(packages & FHIR_PACKAGES)
             if parts[1] in FHIR_COMPONENT_DIRECTORIES:
                 directory_components.add(FHIR_COMPONENT_DIRECTORIES[parts[1]])
