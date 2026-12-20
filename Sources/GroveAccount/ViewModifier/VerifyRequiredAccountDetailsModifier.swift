@@ -46,6 +46,16 @@ struct VerifyRequiredAccountDetailsModifier: ViewModifier {
     private var legacyVerifiedAccount: Bool? // swiftlint:disable:this discouraged_optional_boolean
 
     @State private var followUpSession: FollowUpSession?
+    /// Whether the startup window has passed; a later sign-in is the account setup's to complete, not this check's.
+    @State private var startupWindowEnded = false
+
+    @MainActor private var checkState: AccountStartupCheckState {
+        AccountStartupCheckState(
+            verifiedAccount: verifiedAccount,
+            verifiedAccountId: verifiedAccountId,
+            legacyVerifiedAccount: legacyVerifiedAccount
+        )
+    }
 
     @MainActor private var state: DetailsState {
         DetailsState(
@@ -78,12 +88,11 @@ struct VerifyRequiredAccountDetailsModifier: ViewModifier {
                     return
                 }
 
-                var checkState = AccountStartupCheckState(
-                    verifiedAccount: verifiedAccount,
-                    verifiedAccountId: verifiedAccountId,
-                    legacyVerifiedAccount: legacyVerifiedAccount
-                )
+                guard !startupWindowEnded else {
+                    return
+                }
 
+                var checkState = self.checkState
                 let missingKeys = account.configuration.missingRequiredKeys(for: details)
                 let followUpKeys = checkState.evaluate(for: details, missingKeys: missingKeys)
                 if !followUpKeys.isEmpty {
@@ -93,21 +102,19 @@ struct VerifyRequiredAccountDetailsModifier: ViewModifier {
                 syncState(from: checkState)
             }
             .task {
-                var checkState = AccountStartupCheckState(
-                    verifiedAccount: verifiedAccount,
-                    verifiedAccountId: verifiedAccountId,
-                    legacyVerifiedAccount: legacyVerifiedAccount
-                )
-
-                guard !checkState.verifiedAccount else {
-                    if checkState.legacyVerifiedAccount != nil {
-                        checkState.legacyVerifiedAccount = nil
-                        syncState(from: checkState)
-                    }
-                    return
+                var checkState = self.checkState
+                if checkState.verifiedAccount && checkState.legacyVerifiedAccount != nil {
+                    checkState.legacyVerifiedAccount = nil
+                    syncState(from: checkState)
                 }
 
                 try? await Task.sleep(for: .seconds(5)) // we let the initial account setup take up to 5s
+                startupWindowEnded = true
+                // The account may have been verified while this task slept.
+                checkState = self.checkState
+                guard !checkState.verifiedAccount else {
+                    return
+                }
                 checkState.handleStartupTimeout()
                 syncState(from: checkState)
             }
