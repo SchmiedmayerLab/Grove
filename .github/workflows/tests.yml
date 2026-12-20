@@ -41,7 +41,10 @@ on:
 concurrency:
   # A called workflow keeps this group, so a full run (Scheduled Tests, Release Validation) gets its own:
   # a push to the same branch then neither cancels it nor is cancelled by it.
-  group: tests-${{ github.ref }}${{ inputs.run_all && '-all' || '' }}
+  # Every push to main gets a group of its own, so a merge never cancels the run of the merge before it. A run only covers
+  # what its own push changed: with a shared group, PRs merged in quick succession could leave the changes of the earlier
+  # ones untested. Turning off cancel-in-progress would not be enough, as GitHub keeps only one waiting run per group.
+  group: tests-${{ github.event_name == 'push' && github.sha || github.ref }}${{ inputs.run_all && '-all' || '' }}
   cancel-in-progress: true
 
 permissions:
@@ -90,9 +93,11 @@ jobs:
           if [ "${{ inputs.run_all }}" = "true" ]; then
             echo "__ALL__" > changed.txt
           elif [ "${{ github.event_name }}" = "pull_request" ]; then
-            git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
-            BASE_SHA="${{ github.event.pull_request.base.sha }}"
-            git diff --name-only "$BASE_SHA...HEAD" > changed.txt
+            # HEAD is GitHub's test merge of the PR, and its first parent is the commit it was merged onto.
+            # The event's base.sha can be older than that: a stacked PR whose base branch is behind main
+            # would then count everything main gained since as changed.
+            BASE_SHA="$(git rev-parse HEAD^1)"
+            git diff --name-only "$BASE_SHA" HEAD > changed.txt
           elif [ "${{ github.ref }}" != "refs/heads/${{ github.event.repository.default_branch }}" ]; then
             # A branch is measured against where it left the default branch, so its first push, a
             # force-push and a rebase all schedule what the branch changes instead of everything.
@@ -126,12 +131,17 @@ jobs:
           else
             echo "ui_test_projects_changed=false" >> "$GITHUB_OUTPUT"
           fi
+          if grep -q '^Tests/TestPlans/_All-' changed.txt; then
+            echo "shared_test_plans_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "shared_test_plans_changed=false" >> "$GITHUB_OUTPUT"
+          fi
           echo "Changed files:"; cat changed.txt
       - name: Evaluate the head package graph
         # Every source change is resolved through the graph, so the head revision is always dumped.
         run: swift package --manifest-cache none dump-package > "$RUNNER_TEMP/head-package.json"
       - name: Evaluate the base package graph and configuration
-        if: steps.changes.outputs.manifest_changed == 'true' || steps.changes.outputs.packages_changed == 'true' || steps.changes.outputs.ui_test_projects_changed == 'true'
+        if: steps.changes.outputs.manifest_changed == 'true' || steps.changes.outputs.packages_changed == 'true' || steps.changes.outputs.ui_test_projects_changed == 'true' || steps.changes.outputs.shared_test_plans_changed == 'true'
         env:
           BASE_SHA: ${{ steps.changes.outputs.base_sha }}
         run: |
@@ -142,6 +152,9 @@ jobs:
           cp "$BASE_WORKTREE/packages.toml" "$RUNNER_TEMP/base-packages.toml"
           if [ -f "$BASE_WORKTREE/Tests/UITestProjects.toml" ]; then
             cp "$BASE_WORKTREE/Tests/UITestProjects.toml" "$RUNNER_TEMP/base-ui-test-projects.toml"
+          fi
+          if [ -d "$BASE_WORKTREE/Tests/TestPlans" ]; then
+            cp -R "$BASE_WORKTREE/Tests/TestPlans" "$RUNNER_TEMP/base-test-plans"
           fi
           if [ "${{ steps.changes.outputs.manifest_changed }}" = "true" ]; then
             swift package --package-path "$BASE_WORKTREE" --manifest-cache none dump-package > "$RUNNER_TEMP/base-package.json"
@@ -164,6 +177,9 @@ jobs:
           fi
           if [ "${{ steps.changes.outputs.ui_test_projects_changed }}" = "true" ] && [ -f "$RUNNER_TEMP/base-ui-test-projects.toml" ]; then
             ARGS+=(--base-ui-test-projects "$RUNNER_TEMP/base-ui-test-projects.toml")
+          fi
+          if [ "${{ steps.changes.outputs.shared_test_plans_changed }}" = "true" ] && [ -d "$RUNNER_TEMP/base-test-plans" ]; then
+            ARGS+=(--base-test-plans "$RUNNER_TEMP/base-test-plans")
           fi
           # Verifying the release packages is a conformance-lane check, so it runs that lane whatever changed.
           if [ "${{ inputs.fhir_only }}" = "true" ] || [ "${{ inputs.verify_release_packages }}" = "true" ]; then
