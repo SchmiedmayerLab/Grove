@@ -67,6 +67,18 @@ struct WearableProfileValidatorTests {
         #expect(!WearableProfileValidator.admissionQualified)
     }
     @Test(arguments: [
+        ("control-1.a", true), (String(repeating: "a", count: 64), true),
+        ("control\n", false), ("control/1", false), ("contról", false), (String(repeating: "a", count: 65), false)
+    ])
+    func resourceIDUsesExactR4Grammar(value: String, valid: Bool) throws {
+        var root = try #require(JSONSerialization.jsonObject(with: Data(Self.mobile.utf8)) as? [String: Any])
+        root["id"] = value
+        let result = WearableProfileValidator.validate(observationJSON: try JSONSerialization.data(withJSONObject: root))
+        #expect(result.outcome == (valid ? .valid : .invalid), "\(result.diagnostics)")
+        #expect(result.diagnostics.contains { $0.code == "profile.id" && $0.location == "Observation.id" } == !valid)
+    }
+
+    @Test(arguments: [
         ("8867-4", "1234-5", "profile.heart-rate-code"), ("vital-signs", "activity", "profile.vital-sign-category"),
         ("/min", "kg", "profile.quantity-unit"), ("\"unit\": \"beats/minute\", ", "", "profile.quantity-required"),
         ("\"value\": 72", "\"value\": 72, \"comparator\": \"<\"", "profile.quantity-comparator"),

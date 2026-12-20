@@ -12211,7 +12211,7 @@ package enum GeneratedProfileValidation {
                 ],
                 "version": [
                     .init(name: "applicationVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531975", fixedSystem: nil, preferredDisplay: "MDC_ID_PROD_SPEC_SW", preferredVersion: "2024-12-05"),
-                    .init(name: "applicationBuild", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "build", fixedSystem: nil, preferredDisplay: nil, preferredVersion: nil),
+                    .init(name: "applicationBuild", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "build", fixedSystem: nil, preferredDisplay: "Build", preferredVersion: "0.10.0"),
                 ],
             ],
             parent: "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device"
@@ -12243,8 +12243,8 @@ package enum GeneratedProfileValidation {
                 "deviceName": [],
                 "version": [
                     .init(name: "operatingSystemVersion", cardinality: .init(minimum: 1, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-version", fixedSystem: nil, preferredDisplay: "Operating system version", preferredVersion: "0.10.0"),
-                    .init(name: "operatingSystemName", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-name", fixedSystem: nil, preferredDisplay: nil, preferredVersion: nil),
-                    .init(name: "operatingSystemBuild", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-build", fixedSystem: nil, preferredDisplay: nil, preferredVersion: nil),
+                    .init(name: "operatingSystemName", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-name", fixedSystem: nil, preferredDisplay: "Operating system name", preferredVersion: "0.10.0"),
+                    .init(name: "operatingSystemBuild", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-build", fixedSystem: nil, preferredDisplay: "Operating system build", preferredVersion: "0.10.0"),
                 ],
             ],
             parent: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1"
@@ -12280,9 +12280,9 @@ package enum GeneratedProfileValidation {
                     .init(name: "hardwareVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531974", fixedSystem: nil, preferredDisplay: "MDC_ID_PROD_SPEC_HW", preferredVersion: "2024-12-05"),
                     .init(name: "firmwareVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531976", fixedSystem: nil, preferredDisplay: "MDC_ID_PROD_SPEC_FW", preferredVersion: "2024-12-05"),
                     .init(name: "softwareVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531975", fixedSystem: nil, preferredDisplay: "MDC_ID_PROD_SPEC_SW", preferredVersion: "2024-12-05"),
-                    .init(name: "operatingSystemName", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-name", fixedSystem: nil, preferredDisplay: nil, preferredVersion: nil),
+                    .init(name: "operatingSystemName", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-name", fixedSystem: nil, preferredDisplay: "Operating system name", preferredVersion: "0.10.0"),
                     .init(name: "operatingSystemVersion", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-version", fixedSystem: nil, preferredDisplay: "Operating system version", preferredVersion: "0.10.0"),
-                    .init(name: "operatingSystemBuild", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-build", fixedSystem: nil, preferredDisplay: nil, preferredVersion: nil),
+                    .init(name: "operatingSystemBuild", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "os-build", fixedSystem: nil, preferredDisplay: "Operating system build", preferredVersion: "0.10.0"),
                 ],
             ],
             parent: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1"
@@ -12317,7 +12317,7 @@ package enum GeneratedProfileValidation {
                 ],
                 "version": [
                     .init(name: "applicationVersion", cardinality: .init(minimum: 0, maximum: 1), system: "urn:iso:std:iso:11073:10101", code: "531975", fixedSystem: nil, preferredDisplay: "MDC_ID_PROD_SPEC_SW", preferredVersion: "2024-12-05"),
-                    .init(name: "applicationBuild", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "build", fixedSystem: nil, preferredDisplay: nil, preferredVersion: nil),
+                    .init(name: "applicationBuild", cardinality: .init(minimum: 0, maximum: 1), system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-application-version-type", code: "build", fixedSystem: nil, preferredDisplay: "Build", preferredVersion: "0.10.0"),
                 ],
             ],
             parent: "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device"

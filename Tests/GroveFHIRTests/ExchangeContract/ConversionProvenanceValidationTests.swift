@@ -46,6 +46,35 @@ struct ConversionProvenanceValidationTests {
         #expect(!WearableProfileValidator.admissionQualified)
     }
 
+    @Test(arguments: [
+        ("conversion-1.a", true), (String(repeating: "a", count: 64), true),
+        ("conversion\n", false), ("conversion/1", false), ("convérsion", false), (String(repeating: "a", count: 65), false)
+    ])
+    func optionalResourceIDUsesExactR4Grammar(value: String, valid: Bool) throws {
+        let result = try validate { $0["id"] = value }
+        #expect(result.outcome == (valid ? .indeterminate : .invalid))
+        #expect(!result.diagnostics.contains { $0.code == "profile.element-coverage" && $0.location == "Provenance.id" })
+        #expect(result.diagnostics.contains { $0.code == "profile.id" && $0.location == "Provenance.id" } == !valid)
+    }
+
+    @Test(arguments: [true, false])
+    func sourceAuthorDoesNotAssumeTargetConformance(knownAuthor: Bool) throws {
+        let result = try validate { root in
+            var entities = root["entity"] as? [[String: Any]] ?? []
+            let agent = (root["agent"] as? [[String: Any]])?.first ?? [:]
+            let coding = [
+                "system": GeneratedProvenanceValidation.author.system,
+                "code": knownAuthor ? GeneratedProvenanceValidation.author.code : "other-role"
+            ]
+            entities[0]["agent"] = [["type": ["coding": [coding]], "who": agent["who"] ?? [:]]]
+            root["entity"] = entities
+        }
+        #expect(result.outcome == .indeterminate, "\(result.diagnostics)")
+        let expected = knownAuthor ? "profile.source-agent-target" : "profile.source-agent-coverage"
+        #expect(result.diagnostics.contains { $0.code == expected })
+        #expect(!result.diagnostics.contains { $0.code == "profile.element-coverage" && $0.location == "Provenance.entity[0].agent" })
+    }
+
     @Test(arguments: ["source", "quotation", "derivation"])
     func exactSourceEntityRole(role: String) throws {
         let result = try validate { root in

@@ -43,17 +43,25 @@ struct ConversionProvenanceValidation {
         members(
             root,
             allowed: [
-                "resourceType", "meta", "extension", "target", "occurredDateTime", "occurredPeriod",
+                "resourceType", "id", "meta", "extension", "target", "occurredDateTime", "occurredPeriod",
                 "recorded", "activity", "agent", "entity"
             ],
             at: "Provenance"
         )
+        if let id = root["id"] {
+            require(
+                id.string.map(RepositoryID.isValidFHIRID) == true,
+                "profile.id",
+                "Provenance.id",
+                "Invalid R4 id"
+            )
+        }
         members(meta, allowed: ["profile"], at: "Provenance.meta")
         concept(root["activity"], expected: Facts.activity, at: "Provenance.activity")
         checkTimes(root)
         checkVersion(root)
         checkAgents(provenance, root: root)
-        checkEntity(root)
+        checkEntity(provenance, root: root)
         checkTargets(provenance, root: root, expected: supported.value)
     }
 
@@ -114,7 +122,7 @@ struct ConversionProvenanceValidation {
         }
     }
 
-    private mutating func checkEntity(_ root: Object) {
+    private mutating func checkEntity(_ provenance: Provenance, root: Object) {
         let path = "Provenance.entity"
         let entities = root["entity"]?.array ?? []
         require(entities.count == 1, "profile.source-entity-cardinality", path, "Exactly one source entity is required")
@@ -122,7 +130,7 @@ struct ConversionProvenanceValidation {
             return
         }
         let location = path + "[0]"
-        members(entity, allowed: ["role", "what"], at: location)
+        members(entity, allowed: ["role", "what", "agent"], at: location)
         let role = entity["role"]?.string
         if role != nil {
             require(
@@ -145,8 +153,48 @@ struct ConversionProvenanceValidation {
             "The source entity uses an identifier and prohibits a literal reference"
         )
         identifier(what["identifier"], role: Facts.sourceRecord, at: location + ".what.identifier")
+        checkSourceAgents(entity["agent"], typed: provenance.entity?.first?.agent ?? [], at: location + ".agent")
     }
 
+    /// Establish the common producer author edge using the original base Provenance.agent reference.
+    /// Other legal participation types and targets remain eligible for official validation.
+    private mutating func checkSourceAgents(_ written: LosslessJSONValue?, typed: [ProvenanceAgent], at path: String) {
+        guard written != nil || !typed.isEmpty else {
+            return
+        }
+        guard let agents = written?.array, agents.count == typed.count else {
+            deferCheck("profile.source-agent-coverage", path)
+            return
+        }
+        for (index, agent) in agents.enumerated() {
+            let location = path + "[\(index)]"
+            guard let object = agent.object else {
+                deferCheck("profile.source-agent-coverage", location)
+                continue
+            }
+            members(object, allowed: ["type", "who"], at: location)
+            guard hasCoding(object["type"], expected: Facts.author) else {
+                deferCheck("profile.source-agent-coverage", location + ".type")
+                continue
+            }
+            concept(object["type"], expected: Facts.author, at: location + ".type")
+            let resource = matchedReference(object["who"], typed: typed[index].who, at: location + ".who")
+            guard case .device(let device)? = resource, hasClaim(device.meta, in: Facts.assemblerClaims),
+                  inspectTarget(
+                      object["who"],
+                      typed: typed[index].who,
+                      type: .device,
+                      profiles: Facts.assemblerClaims,
+                      at: location + ".who"
+                  ) == .verified else {
+                deferCheck("profile.source-agent-target", location + ".who")
+                continue
+            }
+        }
+    }
+}
+
+extension ConversionProvenanceValidation {
     private mutating func checkTargets(_ provenance: Provenance, root: Object, expected: String) {
         let path = "Provenance.target"
         let rawTargets = root["target"]?.array ?? []

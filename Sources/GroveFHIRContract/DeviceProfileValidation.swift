@@ -77,7 +77,7 @@ struct DeviceProfileValidation {
         for field in ["id", "manufacturer", "modelNumber", "serialNumber"] {
             checkPrimitive(root, field, required: false, at: "Device")
         }
-        if let id = root["id"]?.string, id.range(of: #"\A[A-Za-z0-9\-.]{1,64}\z"#, options: .regularExpression) == nil {
+        if let id = root["id"]?.string, !RepositoryID.isValidFHIRID(id) {
             fail("profile.device-shape", "Device.id", "Invalid R4 id")
         }
         checkPrimitive(root, "status", required: facts.cardinality["status"]?.minimum == 1, at: "Device")

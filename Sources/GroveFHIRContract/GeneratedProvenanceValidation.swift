@@ -21,6 +21,7 @@ enum GeneratedProvenanceValidation {
     static let entityRoleCodes = ["derivation", "quotation", "removal", "revision", "source"]
     static let activity = Coding(system: "http://terminology.hl7.org/CodeSystem/iso-21089-lifecycle", code: "transform", display: "Transform/Translate Record Lifecycle Event")
     static let assembler = Coding(system: "http://terminology.hl7.org/CodeSystem/provenance-participant-type", code: "assembler", display: "Assembler")
+    static let author = Coding(system: "http://terminology.hl7.org/CodeSystem/provenance-participant-type", code: "author", display: "Author")
     static let sourceRecord = Coding(system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role", code: "source-record", display: "Source record")
     static let recordVersion = Coding(system: "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role", code: "record-version", display: "Record version")
     static let observationTargets = [

@@ -42,26 +42,30 @@ def definition(url, elements=(), base=None, imposed=(), version="4.0.1"):
 
 
 class ProfileGenerationTests(unittest.TestCase):
-    def test_device_os_display_requires_one_complete_pinned_edition(self):
+    def test_device_version_display_requires_one_complete_pinned_edition(self):
         source = "org.grovealliance.fhir.mobile#" + generator.VERSION
         index = generator.ResourceIndex({source: package()})
         system = {"resourceType": "CodeSystem", "url": generator.VERSION_SYSTEM, "version": generator.VERSION,
-                  "caseSensitive": True, "content": "complete", "count": 1,
-                  "concept": [{"code": "os-version", "display": "Source display"}]}
+                  "caseSensitive": True, "content": "complete", "count": 2,
+                  "concept": [{"code": "os-version", "display": "Source display"},
+                              {"code": "build", "display": "Build display"}]}
         index.add(source, system)
-        self.assertEqual(generator.device_os_display(index, source), "Source display")
-        for change in ({"content": "not-present"}, {"count": 2}, {"caseSensitive": False},
-                       {"concept": [{"code": "os-version"}]}):
+        self.assertEqual(generator.device_version_display(index, source, "os-version"), "Source display")
+        self.assertEqual(generator.device_version_display(index, source, "build"), "Build display")
+        with self.assertRaises(ValueError):
+            generator.device_version_display(index, source, "missing")
+        for change in ({"content": "not-present"}, {"count": 3}, {"caseSensitive": False},
+                       {"concept": [{"code": "os-version"}, {"code": "build", "display": "Build display"}]}):
             with patch.dict(system, change), self.assertRaises(ValueError):
-                generator.device_os_display(index, source)
+                generator.device_version_display(index, source, "os-version")
         for version in ("", "0.11.0"):
             other = generator.ResourceIndex({source: package()})
             other.add(source, {**system, "version": version})
             with self.assertRaises(ValueError):
-                generator.device_os_display(other, source)
+                generator.device_version_display(other, source, "os-version")
             other.add(source, system)
             with self.assertRaises(ValueError):
-                generator.device_os_display(other, source)
+                generator.device_version_display(other, source, "os-version")
 
     def test_package_dependency_resolution_preserves_versions_and_reports_ties(self):
         packages = {GUIDE: package(CORE, OTHER), CORE: package(), OTHER: package()}
@@ -1527,7 +1531,8 @@ class PinnedScalarTests(unittest.TestCase):
                     self.assertEqual(item["preferredDisplay"], terminology["preferredDisplay"])
                     self.assertEqual(item["preferredVersion"], "2024-12-05")
                 else:
-                    expected = "Operating system version" if item["code"] == "os-version" else None
+                    expected = {"build": "Build", "os-version": "Operating system version",
+                                "os-name": "Operating system name", "os-build": "Operating system build"}.get(item["code"])
                     self.assertEqual(item.get("preferredDisplay"), expected)
                     self.assertEqual(item.get("preferredVersion"), generator.VERSION if expected else None)
         self.assertEqual(recording["cardinality"]["version.type"], [1, 1])

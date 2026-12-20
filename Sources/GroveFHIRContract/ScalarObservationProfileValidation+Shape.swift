@@ -52,7 +52,7 @@ extension ScalarObservationProfileValidation {
         checkMembers(root, allowed: Self.rootMembers, location: location)
         if let id = root["id"]?.string {
             require(
-                id.range(of: #"^[A-Za-z0-9\-.]{1,64}$"#, options: .regularExpression) != nil,
+                RepositoryID.isValidFHIRID(id),
                 "profile.id",
                 location + ".id",
                 "Invalid R4 id"
