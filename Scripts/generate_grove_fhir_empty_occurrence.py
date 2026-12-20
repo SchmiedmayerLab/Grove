@@ -17,6 +17,12 @@ from generate_grove_fhir_profile_validation import FHIR, canonical_json, element
 
 COVERAGE_SHA256 = "3acb7b1368ab1bbcaeda7935aac884d32b7b07fa825eef9f027e05dc5778f399"
 ROSTER_SHA256 = "03b765e0aa5e27cbd90c01de3979d56bbc90864ebc9ddaf010f131eb79b1102e"
+GUARDED_MODIFIER_ROSTER_SHA256 = "a132ca7f0f842776e7ea5b3d9fdad1a9af2a73d70d964c0ccef7e05e560bbdf9"
+GUARDED_MODIFIERS = {
+    "Resource.implicitRules": ("uri", "1"),
+    "DomainResource.modifierExtension": ("Extension", "*"),
+    "BackboneElement.modifierExtension": ("Extension", "*"),
+}
 
 
 def exact_elements(resource, identity, resource_type):
@@ -55,11 +61,31 @@ def codes(element):
     return values
 
 
-def safe(element, original):
+def guarded_modifier(element, original):
+    """Exactly the two literal members refused by the existing whole-resource modifier scan."""
+    if not element or not original:
+        return False
+    authority = GUARDED_MODIFIERS.get(original.get("path"))
+    if authority is None:
+        return False
+    code, maximum = authority
+    base = element.get("base", {})
+    return (original.get("id") == original.get("path")
+            and original.get("isModifier") is True and element.get("isModifier") is True
+            and type(original.get("min")) is int and type(element.get("min")) is int
+            and original["min"] == element["min"] == 0 and original.get("max") == maximum
+            and type(base.get("min")) is int and base == {"path": original["path"], "min": 0, "max": maximum}
+            and original.get("type") == element.get("type") == [{"code": code}]
+            and "sliceName" not in element and "slicing" not in element
+            and element.get("sliceIsConstraining", False) is False)
+
+
+def safe(element, original, *, allow_guarded=False):
     if (not element or not original or "/" in element["id"] or "contentReference" in element
             or element.get("sliceIsConstraining") or "contentReference" in original
-            or original["id"] != original["path"] or original.get("isModifier") is not False
-            or element.get("isModifier") is not False
+            or original["id"] != original["path"]
+            or not (original.get("isModifier") is False and element.get("isModifier") is False
+                    or allow_guarded and guarded_modifier(element, original))
             or element["path"] != ".".join(p.split(":")[0] for p in element["id"].split("."))
             or element["path"].rsplit(".", 1)[-1] != original["path"].rsplit(".", 1)[-1]):
         return False
@@ -137,6 +163,8 @@ class EmptyProjection:
         self.partitions, self.partition_ids = [], {}
         self.steps, self.step_ids = [], {}
         self.profiles, self.roster = [], []
+        self.path_indexes = {}
+        self.guarded_roster = []
         self.bound_rules = {}
 
     def original(self, source, element):
@@ -229,22 +257,29 @@ class EmptyProjection:
             "backingValue": backing,
         })
 
-    def candidates(self, identity, snapshot, elements, pending, rules):
-        available = {}
+    def candidates(self, identity, snapshot, elements, pending, rules, *, allow_guarded=False):
+        available, guarded = {}, set()
         for identifier, element in elements.items():
-            if "." not in identifier or not safe(element, self.original(identity[0], element)):
+            if "." not in identifier:
+                continue
+            original = self.original(identity[0], element)
+            if not safe(element, original, allow_guarded=allow_guarded):
                 continue
             if element.get("sliceName"):
                 aggregate = elements.get(identifier.rsplit(":", 1)[0])
                 if not aggregate or not safe(aggregate, self.original(identity[0], aggregate)) or aggregate["path"] != element["path"]:
                     continue
             available[identifier] = selector(elements, identifier)
+            if allow_guarded and guarded_modifier(element, original):
+                guarded.add(identifier)
         candidates = {}
         for rule_id in sorted(pending):
             rule = rules[rule_id]
             identifier = rule["element"]
             path = chain(identifier)
-            if not family(rule) or not path or len(path) > 5 or not all(n in available for n in path):
+            modifier_declaration = identifier in guarded and rule["kind"] == "isModifier" and rule["value"] is True
+            if (not (family(rule) or modifier_declaration) or not path or len(path) > 5
+                    or not all(n in available for n in path) or allow_guarded and not guarded.intersection(path)):
                 continue
             element = elements[identifier]
             if (element["id"] != identifier or element["path"] != rule["path"]
@@ -264,7 +299,7 @@ class EmptyProjection:
                 candidates[rule_id] = prefixes
         return candidates
 
-    def add_profile(self, identity, elements, candidates, rules):
+    def buckets(self, candidates, rules):
         nodes = {}
         for rule_id, prefixes in candidates.items():
             rule = rules[rule_id]
@@ -277,6 +312,10 @@ class EmptyProjection:
                     self.bound_rules[rule_id] = rule
                 else:
                     absent.append(rule_id)
+        return nodes
+
+    def add_profile(self, identity, elements, candidates, rules):
+        nodes = self.buckets(candidates, rules)
         indexes = {}
         encoded = []
         for name in sorted(nodes, key=lambda n: (n.count("."), n)):
@@ -286,15 +325,36 @@ class EmptyProjection:
             step = self.step(identity[0], elements, name)
             encoded.append([parent + 1, step, sorted(passed), sorted(absent)])
         self.profiles.append({"identity": list(identity), "nodes": encoded})
+        self.path_indexes[identity] = indexes
         self.roster.append([list(identity), [[j, p] for j, p in candidates.items()]])
 
+    def append_guarded_profile(self, profile, identity, elements, candidates, rules):
+        # All previous node and descriptor positions must remain intact. Existing nodes gain
+        # only new rule IDs; every new physical traversal comes after the earlier profile plan.
+        indexes = self.path_indexes[identity]
+        encoded = profile["nodes"]
+        nodes = self.buckets(candidates, rules)
+        for name in sorted(nodes, key=lambda n: (n.count("."), n)):
+            passed, absent = nodes[name]
+            if name in indexes:
+                previous = encoded[indexes[name]]
+                previous[2].extend(sorted(passed))
+                previous[3].extend(sorted(absent))
+                continue
+            parent = indexes.get(name.rsplit(".", 1)[0], -1)
+            indexes[name] = len(encoded)
+            step = self.step(identity[0], elements, name)
+            encoded.append([parent + 1, step, sorted(passed), sorted(absent)])
+        self.guarded_roster.append([list(identity), [[j, p] for j, p in candidates.items()]])
 
-def empty_occurrence_projection(index, report):
+
+def empty_occurrence_projection(index, report, *, guarded_modifiers=False):
     result = EmptyProjection(index)
     inherited = {tuple(r["identity"]): r for r in report["inheritedInvariantCoverage"]["profiles"]}
     snapshots = {tuple(r["identity"]): r for r in report["snapshots"]}
     owners = existing_owners(report)
     rules = report["rules"]
+    deferred = []
     for profile in sorted(report["nestedStructuralRuleCoverage"]["profiles"], key=lambda r: r["identity"]):
         identity = tuple(profile["identity"])
         snapshot = snapshots[identity]
@@ -305,11 +365,22 @@ def empty_occurrence_projection(index, report):
         elements = exact_elements(index.resources[(*identity, "StructureDefinition")], identity, snapshot["type"])
         candidates = result.candidates(identity, snapshot, elements, pending, rules)
         result.add_profile(identity, elements, candidates, rules)
+        if guarded_modifiers:
+            deferred.append((identity, snapshot, elements, pending - candidates.keys()))
+    # Keep the original interning order across all profiles before introducing new nodes.
+    if guarded_modifiers:
+        for profile, (identity, snapshot, elements, pending) in zip(result.profiles, deferred, strict=True):
+            candidates = result.candidates(identity, snapshot, elements, pending, rules, allow_guarded=True)
+            result.append_guarded_profile(profile, identity, elements, candidates, rules)
     return result
 
 
 def roster_digest(projection):
-    return hashlib.sha256("".join(canonical_json(row) + "\n" for row in projection.roster).encode()).hexdigest()
+    return rows_digest(projection.roster)
+
+
+def rows_digest(roster):
+    return hashlib.sha256("".join(canonical_json(row) + "\n" for row in roster).encode()).hexdigest()
 
 
 def swift_bound(value):
@@ -353,8 +424,13 @@ def empty_occurrence_swift(projection, coverage_sha):
         raise ValueError("empty witness roster differs from pinned coverage")
     lines = ["", "extension GeneratedProfileValidation {",
              f'    static let emptyOccurrenceCoverageSHA256 = "{coverage_sha}"',
-             f'    static let emptyOccurrenceRosterSHA256 = "{digest}"',
-             "    static let emptyOccurrenceMembers: [InheritedInvariantEvaluator.Member] = ["]
+             f'    static let emptyOccurrenceRosterSHA256 = "{digest}"']
+    if projection.guarded_roster:
+        guarded_digest = rows_digest(projection.guarded_roster)
+        if coverage_sha == COVERAGE_SHA256 and guarded_digest != GUARDED_MODIFIER_ROSTER_SHA256:
+            raise ValueError("guarded modifier witness roster differs from pinned coverage")
+        lines.append(f'    static let guardedModifierAbsenceRosterSHA256 = "{guarded_digest}"')
+    lines.append("    static let emptyOccurrenceMembers: [InheritedInvariantEvaluator.Member] = [")
     for member in projection.members:
         arms = []
         for arm in member["arms"]:
