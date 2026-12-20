@@ -46,7 +46,8 @@ struct PresentOrdinaryCardinalityTests {
         let present = try evaluate(#"{"resourceType":"Observation","meta":{"profile":["https://example.org/profile"]},"category":[{"text":"first"},{"text":"second"}]}"#)
         let selected = present.findings.filter { [646, 970, 971].contains($0.rule.id) }
         #expect(selected.count == 3)
-        #expect(selected.allSatisfy(\.passed))
+        let allPassed = selected.allSatisfy(\.passed)
+        #expect(allPassed)
         #expect(selected.first { $0.rule.id == 646 }?.occurrenceCount == 1)
         #expect(selected.filter { $0.rule.id != 646 }.map(\.occurrenceCount) == [2, 2])
         #expect(present.findings.contains { !$0.passed })
