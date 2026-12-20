@@ -13,12 +13,12 @@ import tarfile
 from collections import defaultdict, deque
 from pathlib import Path
 
-REVISION = "f6dd37f9a191a2579798bbaff6404097947562d4"
+REVISION = "66a22f1f567b31d8dce43b14ddd4713c34cea135"
 VERSION = "0.10.0"
 VALIDATOR_MANIFEST_SHA = "79ef47010577b80262c03b0e8d96ae3d62d1eb88967ef441598dc56d33539495"
-PROVENANCE_SHA = "d651f44f28633a65ad4934e6ac1c62b03f2d808e1f17ca820364d7a7e3c144ca"
+PROVENANCE_SHA = "817129cce3595c8ed916a995efe4a4007e44d35bdb3cbe582c5f639249e34680"
 # Set only when the new signed guide and its reviewed source-build archive are available.
-SOURCE_EVIDENCE_SHA: str | None = "f541cf14158752317ef88528ed41521a9a20b52d9c450a859b91efb82718f7af"
+SOURCE_EVIDENCE_SHA: str | None = "e8b44ce5303143d29835f4eb3398e9115bc2594167a17dbaba4a713590becb11"
 FHIR = "http://hl7.org/fhir/StructureDefinition/"
 GROVE = "https://grovealliance.org/fhir/"
 IMPOSE = FHIR + "structuredefinition-imposeProfile"
@@ -29,7 +29,11 @@ HEART_RATE = FHIR + "heartrate"
 VITAL_SIGNS = FHIR + "vitalsigns"
 # Retain terminology bodies only for the bindings inspected by the native fact generator.
 RECORDING_METHOD_SYSTEM = GROVE + "mobile/CodeSystem/grove-recording-method"
+VERSION_SYSTEM = GROVE + "mobile/CodeSystem/grove-application-version-type"
+MDC_SYSTEM = "urn:iso:std:iso:11073:10101"
+MDC_CATALOG = "catalog/terminology/iso-11073-10101-concepts.json"
 FACT_TERMINOLOGY = {
+    VERSION_SYSTEM,
     "http://hl7.org/fhir/ValueSet/device-status", "http://hl7.org/fhir/device-status",
     "http://hl7.org/fhir/ValueSet/device-nametype", "http://hl7.org/fhir/device-nametype",
     RECORDING_METHOD_SYSTEM, GROVE + "mobile/ValueSet/grove-recording-method",
@@ -779,6 +783,8 @@ def structural_swift(coverage, rules, quote, array, *, nested=False):
             members = [f'.init(name: {quote(p["field"])}, repeating: {str(p["repeating"]).lower()}, wireKind: .{p["wireKind"]})'
                        for p in field["parents"]]
             parents = "parents: [" + ", ".join(members) + "], "
+        if "identifierSliceBindingField" in field:
+            parents += f'identifierSliceBindingField: {field["identifierSliceBindingField"]}, '
         text = (f'        .init(name: {quote(field["field"])}, repeating: {str(field["repeating"]).lower()}, '
                 f'wireKind: .{field["wireKind"]}, {parents}checks: [')
         lines.append(text)
@@ -797,11 +803,12 @@ def structural_swift(coverage, rules, quote, array, *, nested=False):
         identity = profile["identity"]
         if nested:
             imposed_profiles = "[" + ", ".join(array(identity) for identity in profile["requiredImposedProfiles"]) + "]"
+            slices = f', identifierSliceBindings: {profile["identifierSliceBindings"]}' if "identifierSliceBindings" in profile else ""
             lines.append(f'        {array(identity)}: .init(fields: {profile["fieldIndexes"]}, '
                          f'effectiveRuleCount: {profile["effectiveRuleCount"]}, unmappedRuleCount: {len(profile["unmappedRuleIDs"])}, '
                          f'unresolvedReferenceCount: {len(profile["unresolvedReferenceIDs"])}, '
                          f'requiredImposedProfiles: {imposed_profiles}, '
-                         f'unresolvedProfileReferenceIDs: {profile["unresolvedProfileReferenceIDs"]}),')
+                         f'unresolvedProfileReferenceIDs: {profile["unresolvedProfileReferenceIDs"]}{slices}),')
         else:
             lines.append(f'        {array(identity)}: .init(resourceType: {quote(profile["resourceType"])}, '
                          f'canonicalIdentity: {quote(canonical_json(identity))}, fields: {profile["fieldIndexes"]}),')
@@ -877,10 +884,11 @@ def producer_catalogs(evidence, provenance):
     archive = evidence / machine["archive"]
     archive_bytes = verified(archive, machine["archiveSha256"])
     with tarfile.open(fileobj=io.BytesIO(archive_bytes)) as tar:
-        return catalogs_from_files({name: tar.extractfile(name).read() for name in (
+        files = {name: tar.extractfile(name).read() for name in (
             "catalog/measurement-catalog.json", "catalog/profile-claims.json",
-            "catalog/healthkit-adapter.json", "catalog/providers-adapter.json",
-        )})
+            "catalog/healthkit-adapter.json", "catalog/providers-adapter.json", MDC_CATALOG,
+        )}
+    return catalogs_from_files(files), device_version_catalog(files[MDC_CATALOG])
 
 
 def catalogs_from_files(files):
@@ -1338,7 +1346,73 @@ def recording_method_displays(index, roots):
     return dict(sorted(displays.items()))
 
 
-def device_facts(index, roots):
+def device_os_display(index, source):
+    [key] = index.available(source, VERSION_SYSTEM, "CodeSystem")
+    system = index.resources[key]
+    if (index.resolve(source, VERSION_SYSTEM, "CodeSystem") != [key]
+            or key[0] != "org.grovealliance.fhir.mobile#" + VERSION or key[2] != VERSION
+            or system.get("caseSensitive") is not True or system.get("content") != "complete"
+            or system.get("count") != len(complete_system_codes(system, VERSION_SYSTEM))):
+        raise ValueError("unverified Device version terminology")
+    [concept] = [item for item in system["concept"] if item["code"] == "os-version"]
+    display = concept.get("display")
+    if not isinstance(display, str) or not display:
+        raise ValueError("missing Device OS display")
+    return display
+
+
+def device_version_catalog(raw):
+    """Read only the approved Device.version.type Coding excerpt, from verified machine-contract bytes."""
+    def unique_members(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError("duplicate MDC terminology catalog member")
+        return result
+
+    catalog = json.loads(raw, object_pairs_hook=unique_members)
+    version = catalog["deviceVersion"]
+    if (catalog["schemaVersion"] != 0 or catalog["system"] != MDC_SYSTEM
+            or version.get("r4Path") != "Device.version.type.coding" or "path" in version
+            or version["producerRequiresVersion"] is not True
+            or version["versionlessDisplayCheck"] != "exact-match-only"
+            or version["language"] != "en"):
+        raise ValueError("unsupported Device version terminology contract")
+
+    # These are the supported profile/role/slice boundaries; the catalog supplies the
+    # edition and labels. Check the code mapping against the snapshot in device_facts.
+    mobile = GROVE + "mobile/StructureDefinition/"
+    scopes = {
+        mobile + "grove-recording-device": ("recording-device", {"hardwareVersion", "softwareVersion", "firmwareVersion"}),
+        mobile + "grove-application-device": ("application", {"applicationVersion"}),
+        GROVE + "healthkit/StructureDefinition/healthkit-application-device": ("application", {"applicationVersion"}),
+    }
+    if set(version["profiles"]) != set(scopes) or not isinstance(version["edition"], str) or not version["edition"]:
+        raise ValueError("unexpected Device version terminology scope or edition")
+    result = {}
+    projection = {}
+    for profile, (role, slices) in scopes.items():
+        entry = version["profiles"][profile]
+        if entry["role"] != role or set(entry["slices"]) != slices:
+            raise ValueError("unexpected Device version terminology role or slices")
+        result[profile] = {}
+        for name, code in entry["slices"].items():
+            if code not in {"531974", "531975", "531976"}:
+                raise ValueError("unsupported MDC Device version code")
+            concept = catalog["concepts"][code]
+            display = concept["display"]
+            if concept["status"] != "verified" or not isinstance(display, str) or not display:
+                raise ValueError("unverified MDC Device version display")
+            projection[code] = [catalog["system"], code, display]
+            result[profile][name] = {"system": catalog["system"], "code": code,
+                                     "preferredDisplay": display, "preferredVersion": version["edition"]}
+    if (set(projection) != {"531974", "531975", "531976"}
+            or digest(canonical_json([projection[code] for code in sorted(projection)]).encode())
+            != version["source"]["projectionSHA256"]):
+        raise ValueError("MDC Device version terminology projection differs")
+    return result
+
+
+def device_facts(index, roots, device_versions):
     profiles = [
         GROVE + "mobile/StructureDefinition/" + name
         for name in ("grove-application-device", "grove-host-device", "grove-recording-device")
@@ -1377,29 +1451,52 @@ def device_facts(index, roots):
                         raise ValueError(f"unsupported Device coding pattern: {element['id']}")
                 if field == "identifier":
                     pattern["fixedSystem"] = elements[element["id"] + ".system"].get("fixedUri")
-                selected.append({"name": element["sliceName"], "cardinality": card(element), **pattern})
+                name = element["sliceName"]
+                if field == "version" and pattern == {"system": VERSION_SYSTEM, "code": "os-version"}:
+                    pattern["preferredDisplay"] = device_os_display(index, source[0])
+                    pattern["preferredVersion"] = VERSION
+                if field == "version" and name in device_versions.get(profile, {}):
+                    terminology = device_versions[profile][name]
+                    if pattern != {key: terminology[key] for key in ("system", "code")}:
+                        raise ValueError("MDC Device version catalog disagrees with the snapshot slice")
+                    pattern.update(terminology)
+                selected.append({"name": name, "cardinality": card(element), **pattern})
+            if field == "version" and not set(device_versions.get(profile, {})) <= {item["name"] for item in selected}:
+                raise ValueError("MDC Device version catalog slice is absent from the snapshot")
             slices[field] = selected
         [parent] = elements["Device.parent"]["type"]
         [target] = parent["targetProfile"]
         if parent["code"] != "Reference":
             raise ValueError(f"unsupported Device parent: {profile}")
-        result[profile] = {"cardinality": cardinality, "bindings": bindings, "slices": slices, "parent": target}
+        name_rules = {}
+        for name in ["deviceName"] + ["deviceName:" + item["name"] for item in slices["deviceName"]]:
+            row = elements["Device." + name + ".type"]
+            if row["binding"] != elements["Device.deviceName.type"]["binding"]:
+                raise ValueError("Device name slice binding differs from the base binding")
+            name_rules[name] = {"element": row["id"], "path": row["path"], "kind": "binding",
+                                "value": row["binding"], "executionStatus": "unresolved"}
+        result[profile] = {"identity": list(source[:3]), "nameRules": name_rules, "cardinality": cardinality,
+                           "bindings": bindings, "slices": slices, "parent": target}
     return result
 
 
-def device_swift(devices, quote, array, render):
+def device_swift(devices, quote, array, render, inventory_rules):
     lines = [
         "", "    package struct DeviceSlice: Sendable {",
         "        package let name: String", "        package let cardinality: Cardinality",
         "        package let system: String?", "        package let code: String",
-        "        package let fixedSystem: String?", "    }", "",
+        "        package let fixedSystem: String?", "        package let preferredDisplay: String?",
+        "        package let preferredVersion: String?", "    }", "",
         "    package struct DeviceFacts: Sendable {",
+        "        package let identity: [String]", "        package let nameRules: [String: Int]",
         "        package let cardinality: [String: Cardinality]", "        package let bindings: [String: [String]]",
         "        package let slices: [String: [DeviceSlice]]", "        package let parent: String", "    }", "",
         "    package static let devices: [String: DeviceFacts] = [",
     ]
     for profile, facts in devices.items():
-        lines += [f"        {quote(profile)}: .init(", "            cardinality: ["]
+        rules = ", ".join(f"{quote(name)}: {inventory_rules.index(rule)}" for name, rule in facts["nameRules"].items())
+        lines += [f"        {quote(profile)}: .init(", f"            identity: {array(facts['identity'])},",
+                  f"            nameRules: [{rules}],", "            cardinality: ["]
         for field, cardinality in facts["cardinality"].items():
             lines.append(f"                {quote(field)}: {render('card', cardinality)},")
         lines += ["            ],", "            bindings: ["]
@@ -1415,8 +1512,11 @@ def device_swift(devices, quote, array, render):
                 system = quote(item["system"]) if "system" in item else "nil"
                 card = render("card", item["cardinality"])
                 fixed_system = quote(item["fixedSystem"]) if item.get("fixedSystem") else "nil"
+                display = quote(item["preferredDisplay"]) if "preferredDisplay" in item else "nil"
+                version = quote(item["preferredVersion"]) if "preferredVersion" in item else "nil"
                 lines.append(f"                    .init(name: {quote(item['name'])}, cardinality: {card}, "
-                             f"system: {system}, code: {quote(item['code'])}, fixedSystem: {fixed_system}),")
+                             f"system: {system}, code: {quote(item['code'])}, fixedSystem: {fixed_system}, "
+                             f"preferredDisplay: {display}, preferredVersion: {version}),")
             lines.append("                ],")
         lines += ["            ],", f"            parent: {quote(facts['parent'])}", "        ),"]
     return lines + ["    ]"]
@@ -1611,11 +1711,11 @@ def swift(facts, coverage_sha256, scalars, displays, panel, devices, rule_covera
     lines.extend(structural_swift(nested_coverage, inventory_rules, quote, array, nested=True))
     from generate_grove_fhir_inherited_invariants import inherited_swift
     lines.extend(inherited_swift(inherited_coverage, inventory_rules, quote, array))
-    lines.extend(device_swift(devices, quote, array, render) + ["}", ""])
+    lines.extend(device_swift(devices, quote, array, render, inventory_rules) + ["}", ""])
     return "\n".join(lines)
 
 
-def generate_from_packages(packages, archives, roots, closure, assets, catalogs, source_sha=None):
+def generate_from_packages(packages, archives, roots, closure, assets, catalogs, device_versions, source_sha=None):
     index = load_resources(packages, archives, closure, assets)
     facts = heart_rate_facts(index, roots, catalogs)
     scalars = scalar_profiles(index, roots, catalogs, facts)
@@ -1630,20 +1730,28 @@ def generate_from_packages(packages, archives, roots, closure, assets, catalogs,
     from generate_grove_fhir_required_bindings import binding_coverage, binding_swift
     required_bindings = binding_coverage(index, coverage, archives, assets)
     coverage["requiredBindingCoverage"] = required_bindings
+    from generate_grove_fhir_identifier_structural import append_identifier_slice_structural
+    append_identifier_slice_structural(index, coverage, nested_coverage)
     from generate_grove_fhir_inherited_invariants import generated_inherited_invariants
     inherited_coverage = generated_inherited_invariants(index, coverage, structural_coverage, nested_coverage)
     coverage["inheritedInvariantCoverage"] = inherited_coverage
     coverage_json = canonical_json(coverage) + "\n"
     displays = recording_method_displays(index, roots)
-    devices = device_facts(index, roots)
+    devices = device_facts(index, roots, device_versions)
     generated = swift(facts, digest(coverage_json.encode()), scalars, displays, panel, devices, rule_coverage,
                  structural_coverage, coverage["rules"], nested_coverage, inherited_coverage, source_sha)
-    return generated + binding_swift(required_bindings, coverage["rules"]), coverage_json
+    from generate_grove_fhir_heart_rate_admission import admission_swift, projections
+    opaque_projection, presence_projection = projections(
+        coverage, archives["hl7.fhir.r4.core#4.0.1"], archives["org.grovealliance.fhir.mobile#" + VERSION]
+    )
+    admission = admission_swift(coverage, digest(coverage_json.encode()), opaque_projection, presence_projection)
+    return generated + binding_swift(required_bindings, coverage["rules"]) + admission, coverage_json
 
 
 def generate(evidence, assets):
     packages, archives, roots, closure, provenance = load_packages(evidence, assets)
-    return generate_from_packages(packages, archives, roots, closure, assets, producer_catalogs(evidence, provenance))
+    catalogs, device_versions = producer_catalogs(evidence, provenance)
+    return generate_from_packages(packages, archives, roots, closure, assets, catalogs, device_versions)
 
 
 def verify_public_source(evidence, assets):
@@ -1661,7 +1769,8 @@ def generate_source(evidence, assets):
 
     source, packages, archives, roots, closure, timezone_swift = verify_public_source(evidence, assets)
     profile_swift, coverage = generate_from_packages(
-        packages, archives, roots, closure, assets, catalogs_from_files(source.machine), SOURCE_EVIDENCE_SHA
+        packages, archives, roots, closure, assets, catalogs_from_files(source.machine),
+        device_version_catalog(source.machine[MDC_CATALOG]), SOURCE_EVIDENCE_SHA
     )
     provenance_swift = provenance.generate_from_packages(packages, archives, roots, closure, assets)
     return profile_swift, coverage, timezone_swift, provenance_swift

@@ -7,11 +7,9 @@
 //
 
 import FHIRPathRuntime
-import Foundation
-import Synchronization
 
 
-/// Executes exact, generated root invariants over the proved Coding.system projection.
+/// Executes exact, generated root invariants over proved observation projections.
 enum StaticMobileInvariantEvaluator {
     private static let coding = InheritedInvariantEvaluator.Arm(
         name: "coding", repeating: true, wireKind: .object, representation: .object, typeCode: "Coding", shape: nil
@@ -20,45 +18,55 @@ enum StaticMobileInvariantEvaluator {
         name: "system", repeating: false, wireKind: .string, representation: .primitive, typeCode: "uri", shape: nil
     )
 
-    @available(iOS 18, macOS 15, watchOS 11, *)
-    private static let plans = Mutex<[Int: FHIRPathExpressionPlan]>([:])
-
     static func evaluate(
         _ root: [String: LosslessJSONValue], profileIdentity: [String], remaining: inout Int
     ) -> InheritedInvariantEvaluator.Evaluation {
         var evidence = InheritedInvariantEvaluator.Evaluation()
-        guard profileIdentity.elementsEqual(GeneratedStaticMobileObservationInvariants.profile, by: { $0.utf8.elementsEqual($1.utf8) }),
-              GeneratedProfileValidation.coverageSHA256 == GeneratedStaticMobileObservationInvariants.coverageSHA256 else {
-            return evidence
-        }
-        for rule in GeneratedStaticMobileObservationInvariants.rules {
-            guard #available(iOS 18, macOS 15, watchOS 11, *),
-                  root["resourceType"]?.string?.utf8.elementsEqual("Observation".utf8) == true,
-                  root["modifierExtension"] == nil, root["implicitRules"] == nil,
-                  let passed = try? evaluate(rule, root: root, remaining: &remaining) else {
+        visit(root, profileIdentity: profileIdentity, remaining: &remaining) { rule, outcome in
+            guard outcome == .passed || outcome == .failed else {
                 evidence.unresolved.append(rule.id)
-                continue
+                return
             }
             let identity = ProfileRuleIdentity.bound(
                 id: rule.id, canonicalRule: rule.canonicalRule, canonicalProfile: GeneratedStaticMobileObservationInvariants.canonicalProfile
             )
-            evidence.findings.append(.init(rule: identity, occurrenceIndices: [], passed: passed))
+            evidence.findings.append(.init(rule: identity, occurrenceIndices: [], passed: outcome == .passed))
         }
         return evidence
     }
 
-    @available(iOS 18, macOS 15, watchOS 11, *)
-    private static func plan(_ rule: GeneratedStaticMobileObservationInvariants.Rule) throws -> FHIRPathExpressionPlan {
-        try plans.withLock { cache in
-            if let cached = cache[rule.id] {
-                return cached
+    static func collectFailures(
+        _ root: [String: LosslessJSONValue], profileIdentity: [String], remaining: inout Int, into failures: inout [AdmissionFailure]
+    ) {
+        visit(root, profileIdentity: profileIdentity, remaining: &remaining) { rule, outcome in
+            if outcome == .failed {
+                failures.append(.init(ruleID: rule.id, location: "Observation." + rule.field, kind: .staticInvariant))
             }
-            guard let data = Data(base64Encoded: rule.planBase64, options: .ignoreUnknownCharacters) else {
-                throw FHIRPathEvaluationError.malformedExpression("Invalid generated invariant plan")
+        }
+    }
+
+    private static func visit(
+        _ root: [String: LosslessJSONValue],
+        profileIdentity: [String],
+        remaining: inout Int,
+        record: (GeneratedStaticMobileObservationInvariants.Rule, AdmissionPredicateOutcome) -> Void
+    ) {
+        guard profileIdentity.elementsEqual(GeneratedStaticMobileObservationInvariants.profile, by: { $0.utf8.elementsEqual($1.utf8) }),
+              GeneratedProfileValidation.coverageSHA256 == GeneratedStaticMobileObservationInvariants.coverageSHA256 else {
+                  return
+              }
+        for rule in GeneratedStaticMobileObservationInvariants.rules {
+            guard #available(iOS 18, macOS 15, watchOS 11, *),
+                  root["resourceType"]?.string?.utf8.elementsEqual("Observation".utf8) == true,
+                  !StructuralRuleEvaluator.hasUnprovedModifierContext(root) else {
+                record(rule, .unresolved)
+                continue
             }
-            let plan = try FHIRPathExpressionPlan.decodeVerified(data, expectedSHA256: rule.planSHA256, allowedConstants: [])
-            cache[rule.id] = plan
-            return plan
+            if let passed = try? evaluate(rule, root: root, remaining: &remaining) {
+                record(rule, passed ? .passed : .failed)
+            } else {
+                record(rule, .unresolved)
+            }
         }
     }
 
@@ -67,19 +75,15 @@ enum StaticMobileInvariantEvaluator {
         _ rule: GeneratedStaticMobileObservationInvariants.Rule, root: [String: LosslessJSONValue], remaining: inout Int
     ) throws -> Bool {
         try Task.checkCancellation()
-        guard let projected = project(rule.field, root: root, remaining: &remaining),
-              let utc = TimeZone(secondsFromGMT: 0) else {
+        let projected = rule.field == "component"
+            ? try StaticMobileComponentCodeProjection.project(root, remaining: &remaining)
+            : project(rule.field, root: root, remaining: &remaining)
+        guard let projected else {
             throw FHIRPathEvaluationError.unsupported("Unproved invariant projection")
         }
-        // The verified expressions have no temporal functions or environment constants.
-        let clock = FHIRPathClock(instant: Date(timeIntervalSince1970: 0), timeZone: utc)
-        let context = FHIRPathEvaluationContext(focus: [.object(projected)], clock: clock)
-        let results = try plan(rule).evaluate(context: context)
-        try Task.checkCancellation()
-        guard case .boolean(let passed)? = results.first, results.count == 1 else {
-            throw FHIRPathEvaluationError.unsupported("Non-boolean invariant result")
-        }
-        return passed
+        return try StaticInvariantPlans.evaluate(
+            projected, base64: rule.planBase64, sha256: rule.planSHA256, allowResource: rule.field == "component"
+        )
     }
 
     private static func project(
@@ -94,13 +98,13 @@ enum StaticMobileInvariantEvaluator {
         guard let value = concepts.first else {
             return .object([:])
         }
-        guard value.members["implicitRules"] == nil,
+        guard !StructuralRuleEvaluator.hasUnprovedModifierContext(value.members),
               case .known(let codings) = coding.read(value.members, remaining: &remaining, allowEmptyObject: false) else {
             return nil
         }
         var nodes: [FHIRPathNode] = []
         for occurrence in codings {
-            guard occurrence.members["implicitRules"] == nil,
+            guard !StructuralRuleEvaluator.hasUnprovedModifierContext(occurrence.members),
                   let node = projectSystem(occurrence.members, remaining: &remaining) else {
                 return nil
             }

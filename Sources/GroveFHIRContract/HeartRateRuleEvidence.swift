@@ -47,9 +47,14 @@ package struct HeartRateRuleEvidence: Equatable, Sendable {
     }
 
     struct Recorder {
-        private var checks: [Check: Bool] = [:]
+        private var checks = TypedHeartRateChecks()
+        private let detailed: Bool
+
         private var matchingSourceIndices: [Int] = []
         var modelPreserved = false
+        var admissionChecks: TypedHeartRateChecks? { modelPreserved ? checks : nil }
+
+        init(detailed: Bool = true) { self.detailed = detailed }
 
         private static func nonemptyObjectOrMissing(_ value: LosslessJSONValue?) -> Bool {
             value == nil || value?.object?.isEmpty == false
@@ -62,13 +67,15 @@ package struct HeartRateRuleEvidence: Equatable, Sendable {
                 return
             }
             let statusCardinality = GeneratedProfileValidation.heartRate.status
-            checks[.statusMinimum] = statusCardinality.minimum <= 1
-            checks[.statusMaximum] = statusCardinality.maximum.map { 1 <= $0 } ?? true
-            checks[.statusBinding] = admitted
+            checks.record(.statusMinimum, passed: statusCardinality.minimum <= 1)
+            checks.record(.statusMaximum, passed: statusCardinality.maximum.map { 1 <= $0 } ?? true)
+            checks.record(.statusBinding, passed: admitted)
         }
 
-        mutating func recordPrimary(typedMatches: [Int], written: LosslessJSONValue?, typedCount: Int, primary: CodingContract) {
-            guard let concept = written?.object, !concept.isEmpty else {
+        mutating func recordPrimary(
+            written: LosslessJSONValue?, typedCount: Int, typedPrimaryCount: Int, primary: CodingContract, typedMatches: (Int) -> Bool
+        ) {
+            guard detailed, let concept = written?.object, !concept.isEmpty else {
                 return
             }
             let codings: [LosslessJSONValue]
@@ -84,39 +91,44 @@ package struct HeartRateRuleEvidence: Equatable, Sendable {
                 }
                 codings = []
             }
-            let matching = codings.indices.filter {
-                codings[$0].object?["system"]?.string?.utf8.elementsEqual(primary.system.utf8) == true
-                    && codings[$0].object?["code"]?.string?.utf8.elementsEqual(primary.code.utf8) == true
+            var count = 0
+            var matching: [Int] = []
+            for index in codings.indices {
+                let matches = codings[index].object?["system"]?.string?.utf8.elementsEqual(primary.system.utf8) == true
+                    && codings[index].object?["code"]?.string?.utf8.elementsEqual(primary.code.utf8) == true
+                if matches != typedMatches(index) {
+                    return
+                }
+                if matches {
+                    count += 1
+                    matching.append(index)
+                }
             }
-            guard matching == typedMatches else {
+            guard count == typedPrimaryCount else {
                 return
             }
             matchingSourceIndices = matching
             let slice = GeneratedProfileValidation.heartRate.codeSlice
-            checks[.primaryPattern] = !matching.isEmpty
-            checks[.sliceMinimum] = slice.minimum <= matching.count
-            checks[.sliceMaximum] = slice.maximum.map { matching.count <= $0 } ?? true
-            if !matching.isEmpty {
-                checks[.sliceSystem] = matching.allSatisfy {
-                    codings[$0].object?["system"]?.string?.utf8.elementsEqual(primary.system.utf8) == true
-                }
-                checks[.sliceCode] = matching.allSatisfy {
-                    codings[$0].object?["code"]?.string?.utf8.elementsEqual(primary.code.utf8) == true
-                }
+            checks.record(.primaryPattern, passed: count > 0)
+            checks.record(.sliceMinimum, passed: slice.minimum <= count)
+            checks.record(.sliceMaximum, passed: slice.maximum.map { count <= $0 } ?? true)
+            if count > 0 {
+                checks.record(.sliceSystem, passed: true)
+                checks.record(.sliceCode, passed: true)
             }
         }
 
         mutating func recordResult(mobile: Bool, exclusive: Bool, vital: Bool, root: [String: LosslessJSONValue]) {
             // Ordinary direct-quantity shape only. Component/member evaluation and other choices
             // need their own occurrence proof before these rules can receive an outcome.
-            guard root["component"] == nil, root["hasMember"] == nil,
-                  root.keys.filter({ $0.hasPrefix("value") || $0.hasPrefix("_value") }).allSatisfy({ $0 == "valueQuantity" }),
+            guard detailed, root["component"] == nil, root["hasMember"] == nil,
+                  root.keys.allSatisfy({ (!$0.hasPrefix("value") && !$0.hasPrefix("_value")) || $0 == "valueQuantity" }),
                   Self.nonemptyObjectOrMissing(root["valueQuantity"]), Self.nonemptyObjectOrMissing(root["dataAbsentReason"]) else {
                 return
             }
-            checks[.mobileResult] = mobile
-            checks[.obs6] = exclusive
-            checks[.vs2] = vital
+            checks.record(.mobileResult, passed: mobile)
+            checks.record(.obs6, passed: exclusive)
+            checks.record(.vs2, passed: vital)
         }
 
         func result(original: Data, adapter: ScalarObservationProfileValidation.Adapter) -> HeartRateRuleEvidence {
@@ -132,7 +144,9 @@ package struct HeartRateRuleEvidence: Equatable, Sendable {
                 var executed: [Check: Finding] = [:]
                 if modelPreserved {
                     for (check, rule) in mapping.rules {
-                        if let passed = checks[check] {
+                        let outcome = checks.outcome(check)
+                        if outcome == .passed || outcome == .failed {
+                            let passed = outcome == .passed
                             let indices: [Int]
                             switch check {
                             case .primaryPattern, .sliceMinimum, .sliceMaximum, .sliceSystem, .sliceCode: indices = matchingSourceIndices

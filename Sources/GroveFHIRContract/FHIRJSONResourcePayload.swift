@@ -92,6 +92,7 @@ package struct StrictJSONScanner {
 
     private let bytes: [UInt8]
     private var offset = 0
+    private(set) var maximumContainerDepth = 0
 
     private var current: UInt8? {
         offset < bytes.count ? bytes[offset] : nil
@@ -144,6 +145,7 @@ package struct StrictJSONScanner {
     }
 
     private mutating func parseObject(depth: Int, rejectCanonicalAliases: Bool) throws(ScanError) {
+        maximumContainerDepth = max(maximumContainerDepth, depth)
         offset += 1
         skipWhitespace()
         if current == 0x7D {
@@ -171,6 +173,7 @@ package struct StrictJSONScanner {
     }
 
     private mutating func parseArray(depth: Int, rejectCanonicalAliases: Bool) throws(ScanError) {
+        maximumContainerDepth = max(maximumContainerDepth, depth)
         offset += 1
         skipWhitespace()
         if current == 0x5D {

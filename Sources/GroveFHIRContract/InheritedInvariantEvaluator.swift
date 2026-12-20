@@ -136,6 +136,7 @@ enum InheritedInvariantEvaluator {
         let identifierExtensionSlice: Bool
         let choiceType: String?
         let componentPattern: ComponentPattern?
+        let fixedCodingSlice: FixedCodingSlice?
         let checks: [Rule]
 
         init(
@@ -146,6 +147,7 @@ enum InheritedInvariantEvaluator {
             identifierExtensionSlice: Bool = false,
             choiceType: String? = nil,
             componentPattern: ComponentPattern? = nil,
+            fixedCodingSlice: FixedCodingSlice? = nil,
             checks: [Rule]
         ) {
             self.parents = parents
@@ -155,6 +157,7 @@ enum InheritedInvariantEvaluator {
             self.identifierExtensionSlice = identifierExtensionSlice
             self.choiceType = choiceType
             self.componentPattern = componentPattern
+            self.fixedCodingSlice = fixedCodingSlice
             self.checks = checks
         }
     }
@@ -180,7 +183,7 @@ enum InheritedInvariantEvaluator {
     }
 
     struct Located {
-        let indices: [Int]
+        let indices: AdmissionOccurrencePath
         let occurrence: Occurrence
     }
 
@@ -190,20 +193,15 @@ enum InheritedInvariantEvaluator {
     }
 
     struct Evaluation {
+        var mappedIdentifiers = 0
         var findings: [InheritedInvariantFinding] = []
         var unresolved: [Int] = []
         var notApplicable: [Int] = []
     }
 
     enum OutcomeRead {
-        case known([[Bool]])
+        case known([FieldOutcome])
         case unresolved
-    }
-
-    struct ChildCounts {
-        var nonID = 0
-        var extensionCount = 0
-        var valueCount = 0
     }
 
     static func evaluate(
@@ -213,9 +211,14 @@ enum InheritedInvariantEvaluator {
         remaining: inout Int
     ) -> Evaluation {
         var result = Evaluation()
+        let identifiers = OpaqueIdentifierInvariant.fields(for: canonicalIdentity)
         for index in profile.fields {
             let field = GeneratedProfileValidation.inheritedInvariantFields[index]
-            guard case .known(let occurrences) = locate(field, root: root, remaining: &remaining) else {
+            let located = locate(field, root: root, remaining: &remaining)
+            if let rules = identifiers[index] {
+                result.checkIdentifiers(located, rules: rules, profile: canonicalIdentity, root: root)
+            }
+            guard case .known(let occurrences) = located else {
                 result.unresolved += field.checks.map(\.id)
                 continue
             }
@@ -223,25 +226,28 @@ enum InheritedInvariantEvaluator {
                 result.notApplicable += field.checks.map(\.id)
                 continue
             }
-            guard case .known(let outcomes) = evaluateOccurrences(occurrences, checks: field.checks, remaining: &remaining) else {
+            guard case .known(let outcomes) = evaluateOccurrences(occurrences, checks: field.checks, remaining: &remaining, detailed: true) else {
                 result.unresolved += field.checks.map(\.id)
                 continue
             }
-            for (rule, passes) in zip(field.checks, outcomes) {
+            // Preserve the detailed API's rule-major, occurrence-minor order.
+            for rule in field.checks {
                 let identity = ProfileRuleIdentity.bound(id: rule.id, canonicalRule: rule.canonicalRule, canonicalProfile: canonicalIdentity)
-                for (occurrence, passed) in zip(occurrences, passes) {
-                    result.findings.append(.init(rule: identity, occurrenceIndices: occurrence.indices, passed: passed))
+                for outcome in outcomes where outcome.rule.id == rule.id {
+                    result.findings.append(.init(rule: identity, occurrenceIndices: outcome.indices.indices, passed: outcome.passed))
                 }
             }
         }
         return result
     }
 
-    private static func locate(
+    // The bounded traversal defers any unknown ancestor, selector or occurrence path.
+    // swiftlint:disable:next cyclomatic_complexity
+    static func locate(
         _ field: Field, root: [String: LosslessJSONValue], remaining: inout Int
     ) -> LocatedResult {
         let rootOccurrence = Occurrence(index: 0, members: root, hasValue: false, representation: .object, shape: nil, typeCode: nil)
-        var located = [Located(indices: [], occurrence: rootOccurrence)]
+        var located = [Located(indices: .init(), occurrence: rootOccurrence)]
         for (position, index) in (field.parents + [field.target]).enumerated() {
             let member = GeneratedProfileValidation.inheritedInvariantMembers[index]
             var next: [Located] = []
@@ -252,7 +258,12 @@ enum InheritedInvariantEvaluator {
                     return .unresolved
                 }
                 let selected: [Occurrence]
-                if position == 0 {
+                if let selector = field.fixedCodingSlice, position == selector.position {
+                    guard case .known(let matching) = selectFixedCodingSlice(occurrences, selector: selector, remaining: &remaining) else {
+                        return .unresolved
+                    }
+                    selected = matching
+                } else if position == 0 {
                     guard case .known(let matching) = selectFirstMember(occurrences, field: field, remaining: &remaining) else {
                         return .unresolved
                     }
@@ -260,7 +271,12 @@ enum InheritedInvariantEvaluator {
                 } else {
                     selected = occurrences
                 }
-                next += selected.map { .init(indices: parent.indices + [$0.index], occurrence: $0) }
+                for occurrence in selected {
+                    guard let path = parent.indices.appending(occurrence.index) else {
+                        return .unresolved
+                    }
+                    next.append(.init(indices: path, occurrence: occurrence))
+                }
             }
             located = next
             if located.isEmpty { break }
@@ -269,63 +285,6 @@ enum InheritedInvariantEvaluator {
             return selectURLSlice(located, url: sliceURL)
         }
         return .known(located)
-    }
-}
-
-extension InheritedInvariantEvaluator {
-    private static func evaluateOccurrences(
-        _ occurrences: [Located], checks: [Rule], remaining: inout Int
-    ) -> OutcomeRead {
-        var outcomes = Array(repeating: [Bool](), count: checks.count)
-        for located in occurrences {
-            let occurrence = located.occurrence
-            let counts: ChildCounts
-            if occurrence.representation == .primitive {
-                counts = ChildCounts(
-                    nonID: occurrence.members["extension"] == nil ? 0 : 1,
-                    extensionCount: 0,
-                    valueCount: 0
-                )
-            } else {
-                guard let shape = occurrence.shape,
-                      let children = countChildren(occurrence.members, shape: shape, remaining: &remaining) else {
-                    return .unresolved
-                }
-                counts = children
-            }
-            for (index, rule) in checks.enumerated() {
-                switch rule.predicate {
-                case .element:
-                    outcomes[index].append(occurrence.hasValue || counts.nonID > 0)
-                case .extensionXOR:
-                    guard occurrence.representation == .object else {
-                        return .unresolved
-                    }
-                    outcomes[index].append((counts.extensionCount > 0) != (counts.valueCount > 0))
-                }
-            }
-        }
-        return .known(outcomes)
-    }
-
-    private static func countChildren(
-        _ members: [String: LosslessJSONValue], shape: Int, remaining: inout Int
-    ) -> ChildCounts? {
-        let definition = GeneratedProfileValidation.inheritedInvariantShapes[shape]
-        guard members.count <= 512, members.keys.allSatisfy(definition.knownNames.contains) else {
-            return nil
-        }
-        var result = ChildCounts()
-        for index in definition.children {
-            let child = GeneratedProfileValidation.inheritedInvariantMembers[index]
-            guard case .known(let occurrences) = child.read(members, remaining: &remaining) else {
-                return nil
-            }
-            if child.logical != "id" { result.nonID += occurrences.count }
-            if child.logical == "extension" { result.extensionCount = occurrences.count }
-            if child.logical == "value" { result.valueCount = occurrences.count }
-        }
-        return result
     }
 }
 

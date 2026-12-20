@@ -84,16 +84,18 @@ public enum WearableProfileValidator {
             guard let observation = try? JSONDecoder().decode(Observation.self, from: observationJSON) else {
                 // A model limitation (for example an unusually precise decimal) cannot establish FHIR invalidity.
                 // Required base elements and the closed status binding are independently decidable from the original JSON.
+                var errors: [ProducerDiagnostic] = []
+                var pending: [ProducerDiagnostic] = []
                 if members["code"] == nil || (members["status"] == nil && members["_status"] == nil) {
-                    return invalid("profile.observation-required", "Observation", "R4 requires both code and status")
+                    errors.append(diagnostic("profile.observation-required", "Observation", "R4 requires both code and status"))
+                } else if let status = members["status"]?.string, !GeneratedProfileValidation.heartRate.statusCodes.contains(status) {
+                    errors.append(diagnostic("profile.status-binding", "Observation.status", "The status must be in the required R4 value set"))
+                } else {
+                    errors = writtenPeriodDiagnostics(members, active: false)
+                    pending = [diagnostic("profile.model-decode", "Observation", "Profile is outside native coverage")]
                 }
-                if let status = members["status"]?.string, !GeneratedProfileValidation.heartRate.statusCodes.contains(status) {
-                    return invalid("profile.status-binding", "Observation.status", "The status must be in the required R4 value set")
-                }
-                return ProfileValidationResult(
-                    errors: writtenPeriodDiagnostics(members, active: false),
-                    unresolved: [diagnostic("profile.model-decode", "Observation", "Profile is outside native coverage")]
-                )
+                errors += writtenHeartRateDiagnostics(written, existing: errors)
+                return ProfileValidationResult(errors: errors, unresolved: pending)
             }
             return validate(
                 observation,
@@ -113,8 +115,7 @@ public enum WearableProfileValidator {
     /// A successful graph check alone does not establish full profile conformance of its supporting resources.
     public static func validate(graphJSON: Data, kind: ExchangeGraph.Kind) -> ProfileValidationResult {
         do {
-            let graph = try ExchangeGraph(profileValidating: graphJSON, kind: kind)
-            return validate(graph: graph)
+            return try ExchangeGraph.inspectReceivedProfiles(json: graphJSON, kind: kind)
         } catch {
             switch error {
             case .invalid(let failure):
@@ -135,8 +136,35 @@ public enum WearableProfileValidator {
         validate(graph: graph, original: try? LosslessJSONValue(parsing: graph.json), requiredCodeSets: requiredCodeSets)
     }
 
+    /// Scoped Bundle attribution for the checked graph. A missing evidence value leaves the ordinary fallback intact.
+    package static func validateWithBundleRuleEvidence(
+        graph: ExchangeGraph, requiredCodeSets: [String: Set<Data>] = [:]
+    ) -> (result: ProfileValidationResult, evidence: BundleRuleEvidence?) {
+        var evidence: BundleRuleEvidence?
+        let result = evaluateGraph(
+            graph: graph,
+            original: try? LosslessJSONValue(parsing: graph.json),
+            requiredCodeSets: requiredCodeSets,
+            recordBundleEvidence: { evidence = $0 }
+        )
+        return (result, evidence)
+    }
+
     static func validate(
-        graph: ExchangeGraph, original: LosslessJSONValue?, requiredCodeSets: [String: Set<Data>]
+        graph: ExchangeGraph,
+        original: LosslessJSONValue?,
+        requiredCodeSets: [String: Set<Data>],
+        references: ExchangeGraph.ReferenceResolutionContext? = nil
+    ) -> ProfileValidationResult {
+        evaluateGraph(graph: graph, original: original, requiredCodeSets: requiredCodeSets, references: references)
+    }
+
+    private static func evaluateGraph(
+        graph: ExchangeGraph,
+        original: LosslessJSONValue?,
+        requiredCodeSets: [String: Set<Data>],
+        references: ExchangeGraph.ReferenceResolutionContext? = nil,
+        recordBundleEvidence: ((BundleRuleEvidence) -> Void)? = nil
     ) -> ProfileValidationResult {
         guard case .object(let root) = original,
               case .array(let rawEntries)? = root["entry"], let entries = graph.bundle.entry,
@@ -148,22 +176,28 @@ public enum WearableProfileValidator {
         var pending = [
             diagnostic("profile.graph-coverage", "Bundle", "Full Bundle and supporting resource profiles require official validation")
         ]
-        let references = ExchangeGraph.ReferenceResolutionContext(entries: entries)
-        for (index, entry) in entries.enumerated() {
-            guard case .object(let rawEntry) = rawEntries[index], let written = rawEntry["resource"] else { continue }
-            let result: ProfileValidationResult
-            switch entry.resource {
-            case .observation(let observation):
-                result = validate(observation, written: written, requiredCodeSets: requiredCodeSets, references: references)
-            case .device:
-                result = DeviceProfileValidation.validate(written, references: references)
-            case .provenance(let provenance) where graph.kind == .active:
-                result = ConversionProvenanceValidation.validate(provenance, written: written, references: references)
-            default:
-                continue
-            }
+        var recorder = recordBundleEvidence == nil ? nil : BundleRuleEvidence.Recorder(graph: graph, root: root)
+        let proofs = GraphTargetProfileProofs(
+            graph: graph,
+            rawEntries: rawEntries,
+            requiredCodeSets: requiredCodeSets,
+            references: references ?? ExchangeGraph.ReferenceResolutionContext(entries: entries),
+            recordingTargets: recorder != nil
+        )
+        for index in entries.indices {
+            let result = proofs.result(at: index)
+            recorder?.observe(
+                index: index,
+                written: rawEntries[index],
+                result: result,
+                targets: proofs.provenanceTargets[index] ?? []
+            )
+            guard let result else { continue }
             let findings = indexed(result, at: index)
             if result.outcome == .invalid { errors += findings } else if result.outcome == .indeterminate { pending += findings }
+        }
+        if let recorder {
+            recordBundleEvidence?(recorder.finish())
         }
         return ProfileValidationResult(errors: errors, unresolved: pending)
     }
@@ -189,7 +223,8 @@ public enum WearableProfileValidator {
                 let result = DeviceProfileValidation.validate(written, references: nil)
                 if result.outcome == .invalid { errors += indexed(result, at: index) } else { pending += indexed(result, at: index) }
             } else {
-                let findings = writtenPeriodDiagnostics(resource, active: kind == .active)
+                var findings = writtenPeriodDiagnostics(resource, active: kind == .active)
+                findings += writtenHeartRateDiagnostics(written, existing: findings)
                 errors += indexed(ProfileValidationResult(errors: findings, unresolved: []), at: index)
             }
         }
@@ -220,11 +255,12 @@ public enum WearableProfileValidator {
         validate(graphJSON: record.json, kind: record.kind.graphKind)
     }
 
-    private static func validate(
+    static func validate(
         _ observation: Observation,
         written: LosslessJSONValue,
         requiredCodeSets: [String: Set<Data>],
         references: ExchangeGraph.ReferenceResolutionContext? = nil,
+        targetProofs: GraphTargetProfileProofs? = nil,
         evidenceBytes: Data? = nil,
         recordHeartRateEvidence: ((HeartRateRuleEvidence) -> Void)? = nil
     ) -> ProfileValidationResult {
@@ -234,15 +270,25 @@ public enum WearableProfileValidator {
                 unresolved: [diagnostic("profile.unsupported-claim", "Observation.meta.profile", "This feature requires official validation")]
             )
         }
-        var validation = ScalarObservationProfileValidation(profile: profile, requiredCodeSets: requiredCodeSets, references: references)
-        if evidenceBytes != nil, profile.isHeartRate, root["modifierExtension"] == nil, root["implicitRules"] == nil {
-            validation.ruleEvidence = .init()
+        var validation = ScalarObservationProfileValidation(
+            profile: profile, requiredCodeSets: requiredCodeSets, references: references, targetProofs: targetProofs
+        )
+        if profile.isHeartRate, !StructuralRuleEvaluator.hasUnprovedModifierContext(root) {
+            validation.ruleEvidence = .init(detailed: evidenceBytes != nil)
         }
         validation.validate(observation, root: root, adapter: adapter)
         if let evidenceBytes, let recordHeartRateEvidence, let recorder = validation.ruleEvidence {
             recordHeartRateEvidence(recorder.result(original: evidenceBytes, adapter: adapter))
         }
-        return ProfileValidationResult(errors: validation.errors, unresolved: validation.unresolved)
+        var errors = validation.errors
+        if profile.isHeartRate {
+            var remaining = 4096
+            let admission = HeartRateAdmission.evaluate(
+                written: written, adapter: adapter, typed: validation.ruleEvidence?.admissionChecks, remaining: &remaining
+            )
+            errors += admission.diagnostics(after: errors)
+        }
+        return ProfileValidationResult(errors: errors, unresolved: validation.unresolved)
     }
 
     static func diagnostic(_ code: String, _ location: String, _ reason: String) -> ProducerDiagnostic {
@@ -255,5 +301,15 @@ public enum WearableProfileValidator {
 
     private static func invalid(_ code: String, _ location: String, _ reason: String) -> ProfileValidationResult {
         ProfileValidationResult(errors: [diagnostic(code, location, reason)], unresolved: [])
+    }
+}
+
+extension WearableProfileValidator {
+    private static func writtenHeartRateDiagnostics(_ written: LosslessJSONValue, existing: [ProducerDiagnostic]) -> [ProducerDiagnostic] {
+        guard let root = written.object, let (profile, adapter) = ScalarObservationProfileValidation.claim(in: root), profile.isHeartRate else {
+            return []
+        }
+        var remaining = 4096
+        return HeartRateAdmission.evaluate(written: written, adapter: adapter, typed: nil, remaining: &remaining).diagnostics(after: existing)
     }
 }

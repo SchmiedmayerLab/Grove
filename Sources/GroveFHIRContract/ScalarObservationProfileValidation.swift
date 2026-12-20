@@ -29,13 +29,20 @@ struct ScalarObservationProfileValidation {
     var facts: GeneratedProfileValidation.ObservationProfileFacts { profile.facts }
     let requiredCodeSets: [String: Set<Data>]
     let references: ExchangeGraph.ReferenceResolutionContext?
+    let targetProofs: GraphTargetProfileProofs?
     var ruleEvidence: HeartRateRuleEvidence.Recorder?
     private(set) var errors: [ProducerDiagnostic] = []
     private(set) var unresolved: [ProducerDiagnostic] = []
-    init(profile: ScalarObservationProfile, requiredCodeSets: [String: Set<Data>], references: ExchangeGraph.ReferenceResolutionContext? = nil) {
+    init(
+        profile: ScalarObservationProfile,
+        requiredCodeSets: [String: Set<Data>],
+        references: ExchangeGraph.ReferenceResolutionContext? = nil,
+        targetProofs: GraphTargetProfileProofs? = nil
+    ) {
         self.profile = profile
         self.requiredCodeSets = requiredCodeSets
         self.references = references
+        self.targetProofs = targetProofs
     }
 
     static func claim(in root: [String: LosslessJSONValue]) -> (ScalarObservationProfile, Adapter)? {
@@ -85,10 +92,11 @@ struct ScalarObservationProfileValidation {
         let primary = CodingContract(system: facts.code.system, code: facts.code.code)
         let primaryCount = code.filter { Self.matches($0, primary) }.count
         ruleEvidence?.recordPrimary(
-            typedMatches: code.indices.filter { Self.matches(code[$0], primary) },
             written: root["code"],
             typedCount: code.count,
-            primary: primary
+            typedPrimaryCount: primaryCount,
+            primary: primary,
+            typedMatches: { Self.matches(code[$0], primary) }
         )
         require(
             facts.codeSlice?.admits(primaryCount) ?? (primaryCount > 0),
@@ -127,7 +135,9 @@ struct ScalarObservationProfileValidation {
 
     private mutating func validateBodySiteAndMethod(_ observation: Observation) {
         for (concept, key) in [(observation.bodySite, "bodySite"), (observation.method, "method")] {
-            guard let concept else { continue }
+            guard let concept else {
+                continue
+            }
             let codings = concept.coding ?? []
             require(
                 !codings.isEmpty

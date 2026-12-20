@@ -77,7 +77,7 @@ public struct ExchangeGraph: Sendable {
             } catch {
                 throw .invalidEntries(String(reflecting: type(of: error)))
             }
-            try Self.validate(
+            _ = try Self.validate(
                 kind: kind,
                 bundle: bundle,
                 document: encoded.tree.map { ValidationDocument(bundle: bundle, tree: $0) }
@@ -113,9 +113,9 @@ public struct ExchangeGraph: Sendable {
         }
     }
 
-    init(profileValidating json: Data, kind: Kind) throws(ReceivedJSONFailure) {
+    init(profileValidating json: Data, kind: Kind, preferLiteralPreflight: Bool = true) throws(ReceivedJSONFailure) {
         self = try Self.drainingTemporaries { () throws(ReceivedJSONFailure) in
-            try Self.decodeValidated(kind: kind, jsonData: json) { graph, _ in graph }
+            try Self.decodeValidated(kind: kind, jsonData: json, preferLiteralPreflight: preferLiteralPreflight) { graph, _, _ in graph }
         }
     }
 
@@ -135,11 +135,24 @@ public struct ExchangeGraph: Sendable {
         return (json, tree)
     }
 
+    static func inspectReceivedProfiles(
+        json: Data, kind: Kind
+    ) throws(ReceivedJSONFailure) -> ProfileValidationResult {
+        try Self.drainingTemporaries { () throws(ReceivedJSONFailure) in
+            try Self.decodeValidated(kind: kind, jsonData: json) { graph, original, references in
+                WearableProfileValidator.validate(graph: graph, original: original, requiredCodeSets: [:], references: references)
+            }
+        }
+    }
+
     private static func decodeValidated<Output>(
-        kind: Kind, jsonData: Data, returning: (ExchangeGraph, borrowing LosslessJSONValue) -> Output
+        kind: Kind,
+        jsonData: Data,
+        preferLiteralPreflight: Bool = true,
+        returning: (ExchangeGraph, borrowing LosslessJSONValue, ReferenceResolutionContext) -> Output
     ) throws(ReceivedJSONFailure) -> Output {
+        var scanner = StrictJSONScanner(jsonData)
         do {
-            var scanner = StrictJSONScanner(jsonData)
             try scanner.validate()
         } catch {
             let failure = ExchangeGraphError.invalidEntries("Serialized Bundle is not strict JSON")
@@ -148,20 +161,15 @@ public struct ExchangeGraph: Sendable {
             }
             throw .invalid(failure)
         }
-        let serialized = Result<Any, any Error> { try JSONSerialization.jsonObject(with: jsonData) }
-        if case .failure(let error) = serialized {
-            throw .model(.invalidEntries(String(reflecting: type(of: error))))
+        // Reuse the original tree for pre-model checks and the final retained-content proof.
+        let parsed: Result<LosslessJSONValue, LosslessJSONValue.ParseError>?
+        if preferLiteralPreflight, scanner.maximumContainerDepth <= SerializedGraphObject.maximumContainerDepth {
+            parsed = Result { () throws(LosslessJSONValue.ParseError) in try LosslessJSONValue(parsing: jsonData) }
+        } else {
+            parsed = nil
         }
-        do {
-            try Self.validateSerializedEntryPolicy(kind: kind, json: serialized)
-        } catch {
-            throw .invalid(error)
-        }
-        do {
-            try ExchangeIdentity.validateSerializedIdentifierSystems(inJSON: serialized.get())
-        } catch {
-            throw .invalid(.ruleViolation(.mobileExchangeOpaqueResourceIdentity))
-        }
+        let given = parsed.flatMap { try? $0.get() }
+        let serialized = try validateReceivedPreflight(kind: kind, jsonData: jsonData, given: given)
         let decodedBundle: ModelsR4.Bundle
         do {
             decodedBundle = try JSONDecoder().decode(ModelsR4.Bundle.self, from: jsonData)
@@ -170,16 +178,17 @@ public struct ExchangeGraph: Sendable {
         }
         // The model checks read the decoded model's own encoding, not the stored bytes, and decide over what the
         // graph will hold; the bytes then must carry nothing more.
-        let encoding = try? Self.wireEncoding(of: decodedBundle)
+        let encoding = try? Self.receivedEncoding(of: decodedBundle)
         let document = encoding?.tree.map { ValidationDocument(bundle: decodedBundle, tree: $0) }
             ?? ValidationDocument(bundle: decodedBundle, jsonData: encoding?.json)
+        let references: ReferenceResolutionContext
         do {
-            try Self.validate(kind: kind, bundle: decodedBundle, document: document)
+            references = try Self.validate(kind: kind, bundle: decodedBundle, document: document)
         } catch {
             throw .invalid(error)
         }
-        let original = try Self.validateKeptContent(of: jsonData, serialized: serialized, modelJSON: encoding?.json, decoded: decodedBundle)
-        return returning(Self(validated: decodedBundle, json: jsonData, kind: kind), original)
+        let original = try Self.validateKeptContent(of: jsonData, parsed: parsed, serialized: serialized, model: encoding, decoded: decodedBundle)
+        return returning(Self(validated: decodedBundle, json: jsonData, kind: kind), original, references)
     }
 
     /// Whether the bytes state exactly what the decoded model encodes: the same members, elements and scalars. A number
@@ -188,15 +197,22 @@ public struct ExchangeGraph: Sendable {
     /// rewritten value. Bytes with no `grove-canonical-json-v0` reading are refused at the first resource that has none.
     private static func validateKeptContent(
         of jsonData: Data,
-        serialized: Result<Any, any Error>,
-        modelJSON: Data?,
+        parsed: Result<LosslessJSONValue, LosslessJSONValue.ParseError>?,
+        serialized: Result<Any, any Error>?,
+        model: WireJSONEncoder.RetentionEncoding?,
         decoded bundle: ModelsR4.Bundle
     ) throws(ReceivedJSONFailure) -> LosslessJSONValue {
-        guard let given = try? LosslessJSONValue(parsing: jsonData) else {
-            throw .invalid(diagnostic(.mobileExchangeCanonicalJson, location: firstNonCanonicalResource(in: serialized) ?? "Bundle"))
+        let given = if let parsed {
+            try? parsed.get()
+        } else {
+            try? LosslessJSONValue(parsing: jsonData)
         }
-        guard let modelJSON = modelJSON ?? (try? wireEncoder.encode(bundle)),
-              let kept = try? LosslessJSONValue(parsing: modelJSON), given.isKept(as: kept) else {
+        guard let given else {
+            let location = serialized.flatMap { firstNonCanonicalResource(in: $0) } ?? "Bundle"
+            throw .invalid(diagnostic(.mobileExchangeCanonicalJson, location: location))
+        }
+        let kept = model?.kept ?? (model?.json ?? (try? wireEncoder.encode(bundle))).flatMap { try? LosslessJSONValue(parsing: $0) }
+        guard let kept, given.isKept(as: kept) else {
             throw .model(.invalidEntries("Serialized Bundle carries content the model does not keep"))
         }
         return given
@@ -237,14 +253,16 @@ public struct ExchangeGraph: Sendable {
         kind: Kind,
         bundle: ModelsR4.Bundle,
         document: ValidationDocument
-    ) throws(ExchangeGraphError) {
+    ) throws(ExchangeGraphError) -> ReferenceResolutionContext {
         try validateHeader(bundle)
         let entries = try validatedEntries(bundle, kind: kind)
         try validateEntryResourcePolicy(kind: kind, entries: entries, document: document)
         try validateEntryIdentities(kind: kind, entries: entries, document: document)
-        try validateGovernedReferenceTargets(entries: entries, document: document)
+        let references = ReferenceResolutionContext(entries: entries)
+        try validateGovernedReferenceTargets(entries: entries, document: document, context: references)
         try validatePatientEntries(entries)
         try validateLifecycle(kind: kind, entries: entries, document: document)
+        return references
     }
 
     /// `Bundle.identifier` is an untyped transport id, so any type on it, a Grove identifier role or another, is refused.
@@ -317,6 +335,12 @@ public struct ExchangeGraph: Sendable {
 
 
 extension ExchangeGraph {
+    private struct ReceivedProfileInspection {
+        let graph: ExchangeGraph
+        let original: LosslessJSONValue
+        let references: ReferenceResolutionContext
+    }
+
     /// Inspects a checked received graph synchronously. The nonescaping evaluator reads the exact input
     /// verified against the model. Its lossless tree is released when inspection returns.
     public init(
@@ -324,17 +348,33 @@ extension ExchangeGraph {
         kind: Kind,
         inspectingProfiles inspect: (ExchangeGraph, () -> ProfileValidationResult) -> Void
     ) throws(ExchangeGraphError) {
-        let checked: (graph: ExchangeGraph, original: LosslessJSONValue)
+        let checked: ReceivedProfileInspection
         do {
             checked = try Self.drainingTemporaries { () throws(ReceivedJSONFailure) in
-                try Self.decodeValidated(kind: kind, jsonData: json) { ($0, $1) }
+                try Self.decodeValidated(kind: kind, jsonData: json) { graph, original, references in
+                    ReceivedProfileInspection(graph: graph, original: original, references: references)
+                }
             }
         } catch {
             throw error.graphError
         }
         self = checked.graph
         inspect(self) {
-            WearableProfileValidator.validate(graph: checked.graph, original: checked.original, requiredCodeSets: [:])
+            WearableProfileValidator.validate(
+                graph: checked.graph, original: checked.original, requiredCodeSets: [:], references: checked.references
+            )
         }
+    }
+}
+
+
+extension ExchangeGraph {
+    /// The decoded Bundle's structural tree and retained content for received graph validation.
+    /// Fall back to the same Foundation encoding when the wire encoder cannot encode the model.
+    private static func receivedEncoding(of bundle: ModelsR4.Bundle) throws -> WireJSONEncoder.RetentionEncoding {
+        if let encoded = try WireJSONEncoder.encodeForRetention(bundle) {
+            return encoded
+        }
+        return WireJSONEncoder.RetentionEncoding(json: try wireEncoder.encode(bundle), tree: nil, kept: nil)
     }
 }

@@ -87,7 +87,7 @@ class Projection:
             self.core_cache[key] = core_definition(self.index, source, code)
         return self.core_cache[key]
 
-    def shape(self, source, code, original, elements, *, allow_typed_extension=False):
+    def shape(self, source, code, original, elements, *, allow_typed_extension=False, allow_coding_extension=False):
         if code == "BackboneElement":
             prefix = original["id"]
             child_elements = elements
@@ -103,7 +103,8 @@ class Projection:
                     and child["id"].count(".") == prefix.count(".") + 1):
                 field = child["id"].rsplit(".", 1)[-1]
                 member = self.member(source, field, child, child, child_elements, target=False,
-                                     allow_typed_extension=allow_typed_extension)
+                                     allow_typed_extension=allow_typed_extension,
+                                     allow_coding_extension=allow_coding_extension)
                 if member is None:
                     return None
                 children.append(member)
@@ -111,7 +112,7 @@ class Projection:
             return None
         return self.intern(self.shapes, self.shape_ids, {"children": children})
 
-    def member(self, source, field, element, original, elements, *, target=False, allow_typed_extension=False):
+    def member(self, source, field, element, original, elements, *, target=False, allow_typed_extension=False, allow_coding_extension=False):
         choice = field.endswith("[x]")
         logical = field[:-3] if choice else field
         base_max = original.get("max")
@@ -137,7 +138,9 @@ class Projection:
         )
         # These aggregates are reached through independently proved singleton typed choices.
         typed_extension = (
-            allow_typed_extension and original["id"] in {"Period.extension", "Quantity.extension", "Identifier.extension"} and core_types == ["Extension"]
+            ((allow_typed_extension and original["id"] in {"Period.extension", "Quantity.extension", "Identifier.extension"})
+             or (allow_coding_extension and original["id"] in {"CodeableConcept.extension", "Coding.extension"}))
+            and core_types == ["Extension"]
             and base_max == "*" and original.get("base", {}).get("path") == "Element.extension"
             and original.get("slicing", {}).get("rules") == "open"
             and original["slicing"].get("discriminator") == [{"type": "value", "path": "url"}]
@@ -161,7 +164,8 @@ class Projection:
                 continue
             if target and scalar:
                 continue  # Backing Element.id is not a separately established Element occurrence.
-            child_shape = (self.shape(source, code, original, elements, allow_typed_extension=allow_typed_extension and code in {"Period", "Quantity", "Identifier"})
+            child_shape = (self.shape(source, code, original, elements, allow_typed_extension=allow_typed_extension and code in {"Period", "Quantity", "Identifier"},
+                                      allow_coding_extension=allow_coding_extension and code in {"CodeableConcept", "Coding"})
                            if target and representation == "object" else None)
             if target and representation == "object" and child_shape is None:
                 continue
@@ -887,6 +891,246 @@ def append_identifier_collection_fields(projection, index, report, profiles, sna
     return applications
 
 
+ROOT_QUANTITY = "Observation.value[x]"
+CATEGORY = "Observation.category"
+PRIMARY_CODING = "Observation.code.coding"
+CODING_CHILDREN = ("extension", "system", "version", "code", "display", "userSelected")
+
+
+def explicit_member(element, original, path, *, sliced=False, extension=False):
+    """Prove the exact effective member and original wire identity."""
+    if (element is None or element.get("path") != path or element.get("max") == "0"
+            or element.get("base") != original.get("base") or element.get("contentReference")
+            or element.get("modifierExtension") or element.get("sliceIsConstraining")
+            or (element.get("sliceName") and not sliced)):
+        return False
+    if element.get("slicing") and not sliced:
+        slicing = element["slicing"]
+        if (not extension or slicing.get("discriminator") != [{"type": "value", "path": "url"}]
+                or slicing.get("rules") not in {"open", "closed"} or slicing.get("ordered", False) is not False
+                or set(slicing) - {"discriminator", "ordered", "rules", "description"}):
+            return False
+    return True
+
+
+def has_value_constraint(element):
+    return any(key.startswith(("fixed", "pattern")) for key in element)
+
+
+def direct_slices(elements, root):
+    return [element for element in elements.values()
+            if element["id"].startswith(root + ":") and element["path"] == root]
+
+
+def quantity_roots(index, source, elements):
+    root = elements.get(ROOT_QUANTITY)
+    chain = core_chain(index, source, "Observation", ["value[x]"])
+    if chain is None or not explicit_member(root, chain[0][0], ROOT_QUANTITY, sliced=True):
+        return []
+    if (root.get("sliceName") or root.get("type") != [{"code": "Quantity"}]
+            or root.get("max") != "1" or has_value_constraint(root)):
+        return []
+    slicing = root.get("slicing")
+    siblings = direct_slices(elements, ROOT_QUANTITY)
+    if not slicing:
+        return [ROOT_QUANTITY] if not siblings else []
+    if (slicing.get("rules") != "closed" or slicing.get("ordered", False) is not False
+            or slicing.get("discriminator") != [{"type": "type", "path": "$this"}]
+            or set(slicing) - {"discriminator", "ordered", "rules", "description"}
+            or len(siblings) != 1):
+        return []
+    slice_id = ROOT_QUANTITY + ":valueQuantity"
+    sibling = siblings[0]
+    if (sibling["id"] != slice_id or sibling.get("sliceName") != "valueQuantity"
+            or sibling.get("slicing") or sibling.get("type") != root["type"]
+            or sibling.get("max") != "1" or has_value_constraint(sibling)
+            or not explicit_member(sibling, chain[0][0], ROOT_QUANTITY, sliced=True)):
+        return []
+    return [ROOT_QUANTITY, slice_id]
+
+
+def literal_coding_slices(index, source, elements, root):
+    """Exact R4 value discriminators with mandatory literal system and code on every sibling."""
+    category = root == CATEGORY
+    datatype = "CodeableConcept" if category else "Coding"
+    chain = core_chain(index, source, "Observation", root.split(".")[1:])
+    aggregate = elements.get(root)
+    if chain is None or not explicit_member(aggregate, chain[-1][0], root, sliced=True):
+        return {}
+    slicing = aggregate.get("slicing", {})
+    prefix = "coding." if category else ""
+    if (aggregate.get("type") != [{"code": datatype}] or aggregate.get("sliceName")
+            or has_value_constraint(aggregate) or slicing.get("ordered", False) is not False
+            or slicing.get("rules") not in {"open", "closed"}
+            or set(slicing) - {"discriminator", "ordered", "rules", "description"}
+            or sorted(slicing.get("discriminator", []), key=canonical_json) !=
+               sorted([{"type": "value", "path": prefix + field} for field in ("code", "system")], key=canonical_json)):
+        return {}
+    selectors = {}
+    for sibling in direct_slices(elements, root):
+        name, identifier = sibling.get("sliceName"), sibling["id"]
+        if (not isinstance(name, str) or not name or any(c in name for c in "/:.")
+                or identifier != root + ":" + name or sibling.get("type") != aggregate["type"]
+                or sibling.get("slicing") or has_value_constraint(sibling)
+                or not explicit_member(sibling, chain[-1][0], root, sliced=True)):
+            return {}
+        if category:
+            coding = elements.get(identifier + ".coding")
+            coding_chain = core_chain(index, source, "CodeableConcept", ["coding"])
+            if (coding_chain is None or not explicit_member(coding, coding_chain[0][0], root + ".coding")
+                    or coding.get("type") != [{"code": "Coding"}] or coding.get("min") != 1
+                    or coding.get("max") != "*" or has_value_constraint(coding)
+                    or any(key.startswith(identifier + ".coding:") for key in elements)):
+                return {}
+        pair = {}
+        for field, datatype, fixed in (("system", "uri", "fixedUri"), ("code", "code", "fixedCode")):
+            path = root + "." + prefix + field
+            effective = elements.get(identifier + "." + prefix + field)
+            original = core_chain(index, source, "Coding", [field])
+            if (original is None or not explicit_member(effective, original[0][0], path)
+                    or effective.get("type") != [{"code": datatype}] or effective.get("min") != 1
+                    or effective.get("max") != "1"
+                    or any(key.startswith(identifier + "." + prefix + field + ":") for key in elements)
+                    or {key for key in effective if key.startswith(("fixed", "pattern"))} != {fixed}):
+                return {}
+            value = effective[fixed]
+            if not isinstance(value, str) or not value.isascii() or not 0 < len(value) <= 256 or any(ord(c) < 33 or ord(c) > 126 for c in value):
+                return {}
+            pair[field] = value
+        if pair in selectors.values():
+            return {}
+        selectors[identifier] = pair
+    return selectors
+
+
+def root_occurrence_descriptors(projection, index, source, elements, prohibited, element_id, occurrence_id, kind):
+    """Resolve an explicitly supported root/descendant to its original typed wire members."""
+    path = elements[element_id]["path"]
+    root_path = occurrence_id.split(":")[0]
+    parts = path.split(".")[1:]
+    root_parts = root_path.split(".")[1:]
+    descriptors = []
+    for position, name in enumerate(parts):
+        plain = ".".join(["Observation", *parts[:position + 1]])
+        effective_id = occurrence_id + plain[len(root_path):] if position >= len(root_parts) - 1 else plain
+        effective = elements.get(effective_id)
+        if effective is None or effective_id in prohibited or plain in prohibited:
+            return None
+        if kind == "quantity" and position > 0:
+            chain = core_chain(index, source, "Quantity", [name])
+        else:
+            chain = core_chain(index, source, "Observation", parts[:position + 1])
+        if chain is None:
+            return None
+        original, original_elements = chain[-1]
+        target = position == len(parts) - 1
+        selected_root = position == len(root_parts) - 1
+        if not explicit_member(effective, original, plain, sliced=selected_root and name != "extension", extension=target and name == "extension"):
+            return None
+        if selected_root and name != "extension" and effective.get("max") not in {"1", "*"}:
+            return None
+        member = projection.member(source, name, effective, original, original_elements, target=target,
+                                   allow_typed_extension=kind == "quantity", allow_coding_extension=kind != "quantity")
+        if member is None or not projection.members[member]["arms"]:
+            return None
+        descriptors.append(member)
+    return descriptors
+
+
+def append_root_observation_fields(projection, index, report, profiles, snapshots):
+    """Root Quantity and exact value-discriminated category/Coding occurrences only."""
+    counts = defaultdict(int)
+    rules = report["rules"]
+    for profile in profiles:
+        identity = tuple(profile["identity"])
+        row = snapshots[identity]
+        if row["type"] != "Observation":
+            continue
+        source = identity[0]
+        elements = rows(index.resources[(*identity, "StructureDefinition")])
+        prohibited = set(row["prohibitedElements"])
+        candidates = {}
+        for root in quantity_roots(index, source, elements):
+            candidates[root] = (root, "quantity", None)
+            for leaf in sorted(QUANTITY_CHILDREN):
+                candidates[root + "." + leaf] = (root, "quantity", None)
+        for root, descendants in (
+            (CATEGORY, ("extension", "coding", "text", *("coding." + child for child in CODING_CHILDREN))),
+            (PRIMARY_CODING, CODING_CHILDREN),
+        ):
+            selectors = literal_coding_slices(index, source, elements, root)
+            if not selectors:
+                continue
+            if root == PRIMARY_CODING:
+                candidates["Observation.code.extension"] = ("Observation.code.extension", "coding", None)
+            for occurrence_id, pair in [(root, None), *selectors.items()]:
+                candidates[occurrence_id] = (occurrence_id, "coding", pair)
+                for leaf in descendants:
+                    candidates[occurrence_id + "." + leaf] = (occurrence_id, "coding", pair)
+        unmapped = set(profile["unmappedRuleIDs"])
+        by_element = defaultdict(list)
+        for identifier in row["snapshotRules"]:
+            rule = rules[identifier]
+            if identifier in unmapped and rule["kind"] == "constraint" and rule["value"].get("key") in EXPRESSIONS:
+                by_element[rule["element"]].append(identifier)
+        for element_id, (root, kind, pair) in candidates.items():
+            if element_id not in elements or element_id in prohibited or not by_element[element_id]:
+                continue
+            descriptors = root_occurrence_descriptors(projection, index, source, elements, prohibited, element_id, root, kind)
+            if not descriptors:
+                continue
+            element = elements[element_id]
+            checks = []
+            for identifier in by_element[element_id]:
+                rule = rules[identifier]
+                value = rule["value"]
+                authority, expression, predicate = EXPRESSIONS[value["key"]]
+                if (rule.get("path") != element["path"] or ("constraint", value) not in list(element_rules(element))
+                        or value.get("expression") != expression or value.get("severity") != "error"
+                        or value.get("source") not in {FHIR + authority, FHIR + authority + "|4.0.1"}):
+                    raise ValueError(f"inherited root Observation provenance disagreement: {identity} {element_id}")
+                if predicate == "extension" and [arm["typeCode"] for arm in projection.members[descriptors[-1]]["arms"]] != ["Extension"]:
+                    continue
+                checks.append({"ruleID": identifier, "predicate": predicate})
+            if not checks:
+                continue
+            if ":" in element_id:
+                reason = "sliceRootOrDepth"
+            elif element_id == "Observation.code.extension":
+                reason = "unprovedWirePath"
+            elif element_id == root:
+                reason = "ambiguousTarget"
+            else:
+                reason = "ambiguousOrProhibitedAncestor"
+            family = "rootQuantity" if kind == "quantity" else "categoryCodingOccurrence"
+            field = {"parents": descriptors[:-1], "target": descriptors[-1], "checks": checks,
+                     family: {"element": element_id, "previousExclusion": reason}}
+            if pair:
+                category = root.startswith(CATEGORY + ":")
+                extension_members = []
+                for datatype in (["Coding", "CodeableConcept"] if category else ["Coding"]):
+                    extension_chain = core_chain(index, source, datatype, ["extension"])
+                    if extension_chain is None:
+                        break
+                    original, original_elements = extension_chain[0]
+                    member = projection.member(source, "extension", original, original, original_elements,
+                                               allow_coding_extension=True)
+                    if member is None or len(projection.members[member]["arms"]) != 1:
+                        break
+                    extension_members.append(member)
+                if len(extension_members) != (2 if category else 1):
+                    continue
+                field["fixedCodingSlice"] = {**pair, "position": 0 if category else 1,
+                                             "codingExtension": extension_members[0],
+                                             "conceptExtension": extension_members[1] if category else None}
+            profile["fieldIndexes"].append(projection.intern(projection.fields, projection.field_ids, field))
+            unmapped -= {check["ruleID"] for check in checks}
+            counts[family] += len(checks)
+            projection.reasons[reason] -= len(checks)
+        profile["unmappedRuleIDs"] = sorted(unmapped)
+    return counts
+
+
 def generated_inherited_invariants(index, report, direct, nested):
     for key, (source, expression, _) in EXPRESSIONS.items():
         definition = core_definition(index, CORE, source)
@@ -975,6 +1219,7 @@ def generated_inherited_invariants(index, report, direct, nested):
     effective_choice_applications = append_effective_choice_fields(projection, index, report, profiles, snapshots)
     component_applications = append_component_occurrence_fields(projection, index, report, profiles, snapshots)
     identifier_collection_applications = append_identifier_collection_fields(projection, index, report, profiles, snapshots)
+    root_counts = append_root_observation_fields(projection, index, report, profiles, snapshots)
     return {"profiles": profiles, "members": projection.members, "shapes": projection.shapes,
             "fields": projection.fields, "excludedRuleCounts": dict(sorted(projection.reasons.items())),
             "urlSliceApplications": url_slice_applications,
@@ -982,7 +1227,9 @@ def generated_inherited_invariants(index, report, direct, nested):
             "effectiveChoiceApplications": effective_choice_applications,
             "componentApplications": component_applications,
             "identifierCollectionApplications": identifier_collection_applications,
-            "scope": "Exact inherited ele-1 and ext-1 at proved unsliced paths, selected URL-discriminated Extension and type-pattern Identifier paths and collections, closed effective choice slices, and code-pattern component paths; other slices and references remain unresolved."}
+            "rootQuantityApplications": root_counts["rootQuantity"],
+            "categoryCodingApplications": root_counts["categoryCodingOccurrence"],
+            "scope": "Exact inherited ele-1 and ext-1 at proved unsliced paths, selected URL-discriminated Extension and type-pattern Identifier paths and collections, closed effective choice slices, code-pattern component paths, and root Quantity and literal category/Coding occurrences; other slices and references remain unresolved."}
 
 
 def inherited_swift(coverage, rules, quote, array):
@@ -1016,6 +1263,11 @@ def inherited_swift(coverage, rules, quote, array):
                 selector += f', componentPattern: .binding(field: {pattern["bindingField"]}, shape: {pattern["shape"]})'
             else:
                 selector += f', componentPattern: .literal(system: {quote(pattern["system"])}, code: {quote(pattern["code"])}, shape: {pattern["shape"]})'
+        fixed = field.get("fixedCodingSlice")
+        if fixed is not None:
+            concept = "nil" if fixed["conceptExtension"] is None else str(fixed["conceptExtension"])
+            selector += (f', fixedCodingSlice: .init(system: {quote(fixed["system"])}, code: {quote(fixed["code"])}, '
+                         f'position: {fixed["position"]}, codingExtension: {fixed["codingExtension"]}, conceptExtension: {concept})')
         lines.append(f'        .init(parents: {field["parents"]}, target: {field["target"]}{selector}, checks: [')
         for check in field["checks"]:
             identifier = check["ruleID"]

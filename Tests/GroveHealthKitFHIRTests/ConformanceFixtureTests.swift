@@ -119,6 +119,32 @@ struct ConformanceFixtureTests {
         }
     }
 
+    private func checkHeartRateDevices(_ name: String, _ resource: ModelsR4.Bundle, _ bytes: Data) throws {
+        guard name == "heart-rate" else {
+            return
+        }
+        let result = WearableProfileValidator.validate(graphJSON: bytes, kind: .active)
+        let displays = result.diagnostics.filter { $0.code == "profile.device-coding-display" }
+        var mdcVersionCount = 0
+        var hostCount = 0
+        for entry in resource.entry ?? [] {
+            guard case .device(let device) = entry.resource else { continue }
+            if device.meta?.profile?.contains(Profile.groveHostDevice) == true {
+                hostCount += 1
+                #expect(device.version?.first?.type?.coding?.first?.code?.value?.string == "os-version")
+                #expect(device.version?.first?.type?.coding?.first?.display?.value?.string == "Operating system version")
+            }
+            for item in device.version ?? [] where item.type?.coding?.first?.system == Canonicals.mdc {
+                mdcVersionCount += 1
+                #expect(item.type?.coding?.first?.version?.value?.string == "2024-12-05")
+            }
+        }
+        #expect(hostCount == 1)
+        #expect(mdcVersionCount == 4)
+        #expect(result.outcome == .indeterminate)
+        #expect(displays.isEmpty)
+    }
+
     @Test
     func writeConformanceFixtures() async throws {
         let encoder = JSONEncoder()
@@ -203,7 +229,13 @@ struct ConformanceFixtureTests {
             )
         }
         func add(_ name: String, _ sample: HKSample) async throws {
-            fixtures[name] = try await ExporterFixtures.export(sample, inputs).bundle
+            let exported = try await ExporterFixtures.export(sample, inputs)
+            fixtures[name] = exported.bundle
+            if name == "heart-rate" {
+                let repeated = try await ExporterFixtures.export(sample, inputs)
+                #expect(exported.record.json == repeated.record.json)
+                try TargetProfileHealthKitProducerTests.inspectCanonical(exported.record.json, expectsGateway: true)
+            }
         }
 
         func addQuantityVector(
@@ -483,7 +515,9 @@ struct ConformanceFixtureTests {
         // A minute-long heart rate states a Period, which the validator checks against the heart-rate profile.
         let studyDates = try dates(.dateTime("2026-08-20T08:20:00-07:00"))
         let studyZone = TimeZone(identifier: Self.sourceTimeZoneIdentifier)
-        #expect(studyQuantity.observation.effective == .period(try HealthKitEffectiveTime.period(start: studyDates.start, end: studyDates.end, zone: studyZone)))
+        #expect(studyQuantity.observation.effective == .period(
+            try HealthKitEffectiveTime.period(start: studyDates.start, end: studyDates.end, zone: studyZone)
+        ))
         let quantityStudies = studyQuantity.observation.extension?.filter { $0.url == Canonicals.researchStudy } ?? []
         #expect(quantityStudies.count == 2)
         #expect(studyQuantity.observation.extension?.contains { $0.url == Canonicals.instantiatesCanonical } != true)
@@ -578,7 +612,9 @@ struct ConformanceFixtureTests {
         let directory = Self.fixtureDirectory
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         for (name, resource) in fixtures {
-            try encoder.encode(resource).write(to: directory.appendingPathComponent("\(name).json"))
+            let bytes = try encoder.encode(resource)
+            try checkHeartRateDevices(name, resource, bytes)
+            try bytes.write(to: directory.appendingPathComponent("\(name).json"))
         }
         try encoder.encode(ecgConversion.bundle).write(
             to: directory.appendingPathComponent("electrocardiogram.json")

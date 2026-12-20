@@ -14,15 +14,19 @@ struct ConversionProvenanceValidation {
     private typealias Facts = GeneratedProvenanceValidation
     private typealias Object = [String: LosslessJSONValue]
     private let references: ExchangeGraph.ReferenceResolutionContext
+    private let targetProofs: GraphTargetProfileProofs?
+    private let recordTarget: ((BundleRuleEvidence.Target) -> Void)?
     private var errors: [ProducerDiagnostic] = []
     private var pending: [ProducerDiagnostic] = []
 
     static func validate(
         _ provenance: Provenance,
         written: LosslessJSONValue,
-        references: ExchangeGraph.ReferenceResolutionContext
+        references: ExchangeGraph.ReferenceResolutionContext,
+        targetProofs: GraphTargetProfileProofs? = nil,
+        recordTarget: ((BundleRuleEvidence.Target) -> Void)? = nil
     ) -> ProfileValidationResult {
-        var validator = Self(references: references)
+        var validator = Self(references: references, targetProofs: targetProofs, recordTarget: recordTarget)
         validator.validate(provenance, written: written)
         return ProfileValidationResult(errors: validator.errors, unresolved: validator.pending)
     }
@@ -78,6 +82,7 @@ struct ConversionProvenanceValidation {
         let raw = root["agent"]?.array ?? []
         guard raw.count == provenance.agent.count else {
             deferCheck("profile.model-content", path)
+            recordTarget?(.init(location: path, expectedProfiles: Facts.assemblerClaims, entryIndex: nil, status: .mismatched))
             return
         }
         let assemblers = raw.enumerated().filter { _, agent in
@@ -86,18 +91,26 @@ struct ConversionProvenanceValidation {
         require(assemblers.count == 1, "profile.assembler-cardinality", path, "Exactly one assembler slice is required")
         if raw.count != assemblers.count { deferCheck("profile.agent-coverage", path) }
         guard let (index, element) = assemblers.first, let agent = element.object else {
+            recordTarget?(.init(location: path, expectedProfiles: Facts.assemblerClaims, entryIndex: nil, status: .missing))
             return
+        }
+        if assemblers.count != 1 {
+            recordTarget?(.init(location: path, expectedProfiles: Facts.assemblerClaims, entryIndex: nil, status: .ambiguous))
         }
         let location = path + "[\(index)]"
         members(agent, allowed: ["type", "who"], at: location)
         concept(agent["type"], expected: Facts.assembler, at: location + ".type")
-        if let resource = matchedReference(agent["who"], typed: provenance.agent[index].who, at: location + ".who"),
-           case .device(let device) = resource {
-            if !hasClaim(device.meta, in: Facts.assemblerClaims) {
-                deferCheck("profile.provenance-assembler-target", location + ".who")
-            }
-        } else {
+        let resource = matchedReference(agent["who"], typed: provenance.agent[index].who, at: location + ".who")
+        let proof = inspectTarget(
+            agent["who"],
+            typed: provenance.agent[index].who,
+            type: .device,
+            profiles: Facts.assemblerClaims,
+            at: location + ".who"
+        )
+        guard case .device(let device)? = resource, hasClaim(device.meta, in: Facts.assemblerClaims), proof == .verified else {
             deferCheck("profile.provenance-assembler-target", location + ".who")
+            return
         }
     }
 
@@ -138,21 +151,23 @@ struct ConversionProvenanceValidation {
         let path = "Provenance.target"
         let rawTargets = root["target"]?.array ?? []
         require(!rawTargets.isEmpty, "profile.provenance-target-cardinality", path, "A conversion requires a target")
+        if rawTargets.isEmpty {
+            recordTarget?(.init(location: path, expectedProfiles: [expected], entryIndex: nil, status: .missing))
+        }
         guard rawTargets.count == provenance.target.count else {
             deferCheck("profile.model-content", path)
+            recordTarget?(.init(location: path, expectedProfiles: [expected], entryIndex: nil, status: .mismatched))
             return
         }
         for (index, target) in provenance.target.enumerated() {
             let location = path + "[\(index)]"
-            guard let resource = matchedReference(rawTargets[index], typed: target, at: location),
-                  case .observation(let observation) = resource
-            else {
+            let resource = matchedReference(rawTargets[index], typed: target, at: location)
+            let proof = inspectTarget(rawTargets[index], typed: target, type: .observation, profiles: [expected], at: location)
+            guard case .observation(let observation)? = resource,
+                  exact(expected, "http://hl7.org/fhir/StructureDefinition/Observation") || hasClaim(observation.meta, in: [expected]),
+                  proof == .verified else {
                 deferCheck("profile.provenance-target-coverage", location)
                 continue
-            }
-            if !exact(expected, "http://hl7.org/fhir/StructureDefinition/Observation"),
-               !hasClaim(observation.meta, in: [expected]) {
-                deferCheck("profile.provenance-target-coverage", location)
             }
         }
     }
@@ -290,5 +305,23 @@ extension ConversionProvenanceValidation {
         case .unavailable:
             deferCheck("profile.time-precision", path)
         }
+    }
+}
+
+extension ConversionProvenanceValidation {
+    private func inspectTarget(
+        _ written: LosslessJSONValue?, typed: Reference, type: ResourceType, profiles: [String], at location: String
+    ) -> BundleRuleEvidence.Target.Status {
+        let literal = typed.reference?.value?.string
+        let original = written?.object?["reference"]?.string
+        let proof = targetProofs?.target(literal: literal, written: original, type: type, profiles: profiles, location: location)
+            ?? .init(
+                location: location,
+                expectedProfiles: profiles,
+                entryIndex: nil,
+                status: literal == nil || original == nil ? .missing : .unresolved
+            )
+        recordTarget?(proof)
+        return proof.status
     }
 }

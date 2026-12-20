@@ -154,7 +154,7 @@ struct RequiredBindingEvaluatorTests {
         let result = try evidence("""
             {"resourceType":"Observation","identifier":[
               {"type":{"coding":[{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-output"}]},"use":"usual"},
-              {"type":{"coding":[{"system":"urn:foreign","code":"source-record"}]},"use":"wrong"},
+              {"type":{"coding":[{"system":"https://example.org/foreign","code":"source-record"}]},"use":"wrong"},
               {"type":{"coding":[{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-record","display":"Record"}]},"use":"official"},
               {"type":{"coding":[{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-record"}]},"use":"Official"}
             ]}
@@ -186,10 +186,61 @@ struct RequiredBindingEvaluatorTests {
         #expect(record.occurrences.map(\.membership) == [.unresolved, .member])
         #expect(result.unresolvedRuleIDs.contains(806))
         #expect(result.unresolvedRuleIDs.contains(859))
-        #expect(result.outcome == .indeterminate)
+        // Ambiguous slice selection cannot hide a nonmember of the aggregate binding.
+        let aggregate = try finding("identifier.use", in: result)
+        #expect(aggregate.occurrences.map(\.index) == [0, 1, 2, 3])
+        #expect(aggregate.occurrences.map(\.membership) == [.nonmember, .nonmember, .unresolved, .member])
+        #expect(result.outcome == .invalid)
         let malformed = try evidence(#"{"resourceType":"Observation","identifier":{}}"#)
         #expect(malformed.findings.allSatisfy { !$0.field.hasPrefix("identifier:") })
         #expect(malformed.unresolvedRuleIDs.contains(806))
+    }
+
+    @Test
+    func aggregateIdentifierUseIncludesOpenSliceAndProvesAbsence() throws {
+        let result = try evidence("""
+            {"resourceType":"Observation","identifier":[
+              {"type":{"coding":[{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-record"}]},"use":"usual"},
+              {"type":{"coding":[{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-output"}]},"value":"without-use"},
+              {"type":{"coding":[{"system":"https://example.org/other","code":"unmatched"}]},"use":"invalid"},
+              {"type":{"coding":[{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-record"}]},"_use":{"extension":[{"url":"urn:x"}]}}
+            ]}
+            """)
+        let aggregate = try finding("identifier.use", in: result)
+        #expect(aggregate.ruleID == 754)
+        #expect(aggregate.fingerprint == "0a338db1513fb31213f29116ad7c57366b0b647528c011224d3336336888342d")
+        #expect(aggregate.tableIndex == 30)
+        #expect(aggregate.occurrences.map(\.index) == [0, 2, 3])
+        #expect(aggregate.occurrences.map(\.membership) == [.member, .nonmember, .unresolved])
+        #expect(try finding("identifier:sourceRecord.use", in: result).occurrences.map(\.index) == [0, 3])
+        #expect(result.notApplicableRuleIDs.contains(859))
+        #expect(result.notApplicableRuleIDs.contains(912))
+        #expect(result.unresolvedRuleIDs.contains(754))
+        #expect(result.outcome == .invalid)
+    }
+
+    @Test
+    func identifierAbsenceRequiresCompleteLiteralOccurrenceProof() throws {
+        let absent = try evidence("""
+            {"resourceType":"Observation","identifier":[
+              {"type":{"coding":[{"system":"https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role","code":"source-record"}]},"value":"one"}
+            ]}
+            """)
+        for id in [754, 806, 859, 912] {
+            #expect(absent.notApplicableRuleIDs.contains(id))
+            #expect(!absent.unresolvedRuleIDs.contains(id))
+        }
+        let ambiguous = try evidence("""
+            {"resourceType":"Observation","identifier":[
+              {"type":{"coding":[{"system":"urn:foreign","code":"one"},{"system":"urn:foreign","code":"two"}]},"value":"one"}
+            ]}
+            """)
+        #expect(ambiguous.notApplicableRuleIDs.contains(754))
+        #expect(!ambiguous.notApplicableRuleIDs.contains(806))
+        #expect(ambiguous.unresolvedRuleIDs.contains(806))
+        let malformed = try evidence(#"{"resourceType":"Observation","identifier":[null]}"#)
+        #expect(!malformed.notApplicableRuleIDs.contains(754))
+        #expect(malformed.unresolvedRuleIDs.contains(754))
     }
 
     @Test
@@ -267,6 +318,139 @@ struct RequiredBindingEvaluatorTests {
     }
 
     @Test
+    func slicedComponentAbsenceUsesOpenPartitionAndPhysicalIndices() throws {
+        let profile = [
+            "org.grovealliance.fhir.healthkit#0.10.0",
+            "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-high-heart-rate-notification",
+            "0.10.0"
+        ]
+        let motion = #"{"coding":[{"system":"https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-metadata-key","code":"HKMetadataKeyHeartRateMotionContext"}]}"#
+        let threshold = #"{"coding":[{"system":"https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-measurement","code":"high-heart-rate-threshold"}]}"#
+        let other = #"{"coding":[{"system":"https://example.org/other","code":"other"}]}"#
+        let member = #"{"coding":[{"system":"http://terminology.hl7.org/CodeSystem/data-absent-reason","code":"unknown","version":"2.0.0"}]}"#
+        let nonmember = #"{"coding":[{"system":"http://terminology.hl7.org/CodeSystem/data-absent-reason","code":"Unknown"}]}"#
+        let unknown = #"{"coding":[{"system":"http://terminology.hl7.org/CodeSystem/data-absent-reason","code":"unknown","version":"9"}]}"#
+        let result = try evidence("""
+            {"resourceType":"Observation","component":[
+              {"code":\(motion),"valueCodeableConcept":{"text":"motion"}},
+              {"code":\(threshold),"dataAbsentReason":\(member)},
+              {"code":\(other),"valueQuantity":{"value":1}},
+              {"code":\(other),"dataAbsentReason":\(nonmember)},
+              {"code":\(other),"dataAbsentReason":\(unknown)}
+            ]}
+            """, profile: profile)
+        let found = try finding("component.dataAbsentReason", in: result)
+        #expect(found.ruleID == 1326)
+        #expect(found.tableIndex == 17)
+        #expect(found.occurrences.map(\.index) == [1, 3, 4])
+        #expect(found.occurrences.map(\.membership) == [.member, .nonmember, .unresolved])
+        #expect(result.unresolvedRuleIDs.contains(1326))
+        #expect(!result.notApplicableRuleIDs.contains(1326))
+        #expect(result.outcome == .invalid)
+        let absent = try evidence("""
+            {"resourceType":"Observation","component":[{"code":\(motion)},{"code":\(threshold)},{"code":\(other)}]}
+            """, profile: profile)
+        #expect(absent.notApplicableRuleIDs.contains(1326))
+        #expect(!absent.unresolvedRuleIDs.contains(1326))
+        let prohibited = try evidence("""
+            {"resourceType":"Observation","component":[{"code":\(motion),"dataAbsentReason":\(member)},{"code":\(other),"dataAbsentReason":\(nonmember)}]}
+            """, profile: profile)
+        #expect(try finding("component.dataAbsentReason", in: prohibited).occurrences.map(\.index) == [1])
+        #expect(prohibited.unresolvedRuleIDs.contains(1326))
+        #expect(!prohibited.notApplicableRuleIDs.contains(1326))
+    }
+
+    @Test
+    func slicedComponentAbsenceDefersMalformedOpenRemainderAndKeepsValidSiblings() throws {
+        let profile = Self.ecg
+        let member = #"{"coding":[{"system":"http://terminology.hl7.org/CodeSystem/data-absent-reason","code":"unknown"}]}"#
+        for system in ["not a URI", "https://bad host", "/relative", "https://example.org/%ZZ", "urn:oid:1.2.3"] {
+            for reason in ["", ",\"dataAbsentReason\":\(member)"] {
+                let result = try evidence("""
+                    {"resourceType":"Observation","component":[
+                      {"code":{"coding":[{"system":"\(system)","code":"other"}]}\(reason)},
+                      {"code":{"coding":[{"system":"urn:iso:std:iso:11073:10101","code":"131329"}]}},
+                      {"code":{"coding":[{"system":"http://example.org/other","code":"other"}]},"dataAbsentReason":\(member)}
+                    ]}
+                    """, profile: profile)
+                let finding = try finding("component.dataAbsentReason", in: result)
+                #expect(finding.occurrences.map(\.index) == [2])
+                #expect(finding.occurrences.map(\.membership) == [.member])
+                #expect(result.unresolvedRuleIDs.contains(1326))
+                #expect(!result.notApplicableRuleIDs.contains(1326))
+            }
+        }
+        let iso = try evidence("""
+            {"resourceType":"Observation","component":[{"code":{"coding":[{"system":"urn:iso:std:iso:11073:10101","code":"131329"}]}}]}
+            """, profile: profile)
+        #expect(iso.notApplicableRuleIDs.contains(1326))
+        #expect(!iso.unresolvedRuleIDs.contains(1326))
+        let malformedOnly = try evidence(#"{"resourceType":"Observation","component":[{"code":{"coding":[{"system":"not a URI","code":"other"}]}}]}"#, profile: profile)
+        #expect(malformedOnly.unresolvedRuleIDs.contains(1326))
+        #expect(!malformedOnly.notApplicableRuleIDs.contains(1326))
+    }
+
+    @Test
+    func slicedComponentAbsenceDefersClosedUnmatchedAndAmbiguousSelectors() throws {
+        let profile = [
+            "org.grovealliance.fhir.sensorkit#0.10.0",
+            "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-accelerometer-observation",
+            "0.10.0"
+        ]
+        let system = "https://grovealliance.org/fhir/sensorkit/CodeSystem/sensorkit-concept"
+        let code = """
+            {"coding":[{"system":"\(system)","code":"sample-count"}]}
+            """
+        let absent = try evidence("""
+            {"resourceType":"Observation","component":[{"code":\(code)}]}
+            """, profile: profile)
+        #expect(absent.notApplicableRuleIDs.contains(1326))
+        #expect(!absent.unresolvedRuleIDs.contains(1326))
+        for members in [
+            #""code":{"coding":[{"system":"https://example.org/other","code":"other"}]}"#,
+            #""code":{"text":"unknown"}"#,
+            """
+            "code":{"coding":[{"system":"\(system)","code":"sample-count"},{"system":"\(system)","code":"batch-count"}]}
+            """,
+            """
+            "code":\(code),"dataAbsentReason":{"coding":[{"system":"http://terminology.hl7.org/CodeSystem/data-absent-reason","code":"unknown"}]}
+            """,
+            """
+            "code":\(code),"_dataAbsentReason":{"id":"unknown"}
+            """
+        ] {
+            let result = try evidence("""
+                {"resourceType":"Observation","component":[{\(members)}]}
+                """, profile: profile)
+            #expect(result.findings.allSatisfy { $0.ruleID != 1326 })
+            #expect(result.unresolvedRuleIDs.contains(1326))
+            #expect(!result.notApplicableRuleIDs.contains(1326))
+        }
+    }
+
+    @Test
+    func slicedComponentAbsenceUsesNamedMobileBloodPressureSlices() throws {
+        let profile = [
+            "org.grovealliance.fhir.mobile#0.10.0",
+            "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure",
+            "0.10.0"
+        ]
+        let result = try evidence("""
+            {"resourceType":"Observation","component":[
+              {"code":{"coding":[{"system":"http://loinc.org","code":"8480-6"}]},"dataAbsentReason":{"coding":[{"system":"http://terminology.hl7.org/CodeSystem/data-absent-reason","code":"not-performed"}]}},
+              {"code":{"coding":[{"system":"http://loinc.org","code":"8462-4"}]},"valueQuantity":{"value":76}}
+            ]}
+            """, profile: profile)
+        let found = try finding("component.dataAbsentReason", in: result)
+        #expect(found.ruleID == 1326)
+        #expect(found.tableIndex == 17)
+        #expect(found.occurrences.map(\.index) == [0])
+        #expect(found.occurrences.map(\.membership) == [.member])
+        #expect(!result.unresolvedRuleIDs.contains(1326))
+        #expect(!result.notApplicableRuleIDs.contains(1326))
+    }
+
+    @Test
     func motionContextBindsSelectedTypedValueAtPhysicalIndex() throws {
         let profile = [
             "org.grovealliance.fhir.healthkit#0.10.0",
@@ -278,7 +462,7 @@ struct RequiredBindingEvaluatorTests {
         let role = #"{"coding":[{"system":"\#(metadata)","code":"HKMetadataKeyHeartRateMotionContext"}]}"#
         let result = try evidence("""
             {"resourceType":"Observation","component":[
-              {"code":{"coding":[{"system":"urn:other","code":"HKMetadataKeyHeartRateMotionContext"}]},"valueCodeableConcept":{"text":"ignored"}},
+              {"code":{"coding":[{"system":"https://example.org/other","code":"HKMetadataKeyHeartRateMotionContext"}]},"valueCodeableConcept":{"text":"ignored"}},
               {"code":\(role),"valueCodeableConcept":{"coding":[{"system":"urn:translation","code":"active"},{"system":"\(motion)","code":"active","version":"0.10.0"}]}},
               {"code":\(role),"valueCodeableConcept":{"coding":[{"system":"\(motion)","code":"Active"}]}},
               {"code":\(role),"valueCodeableConcept":{"text":"bad"},"valueQuantity":{"value":1}},
@@ -371,6 +555,165 @@ struct RequiredBindingEvaluatorTests {
             #expect(result.findings.allSatisfy { $0.field != "valueCodeableConcept" })
             #expect(result.unresolvedRuleIDs.contains(12901))
             #expect(result.outcome == .indeterminate)
+        }
+    }
+
+    @Test
+    func quantityComparatorBindingAccountsForAbsentAndWrittenComparator() throws {
+        let profile = ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/heartrate", "4.0.1"]
+        let absent = try evidence(#"{"resourceType":"Observation","valueQuantity":{"value":72}}"#, profile: profile)
+        #expect(absent.notApplicableRuleIDs.contains(27693))
+        let present = try evidence(#"{"resourceType":"Observation","valueQuantity":{"value":72,"comparator":"<="}}"#, profile: profile)
+        let found = try finding("valueQuantity.comparator", in: present)
+        #expect(found.ruleID == 27693)
+        #expect(found.tableIndex == 73)
+        #expect(found.occurrences.map(\.membership) == [.member])
+        let negative = try evidence(#"{"resourceType":"Observation","valueQuantity":{"value":72,"comparator":"="}}"#, profile: profile)
+        #expect(try finding("valueQuantity.comparator", in: negative).occurrences.map(\.membership) == [.nonmember])
+        for malformed in [
+            #"{"resourceType":"Observation","valueCodeableConcept":{"text":"other"}}"#,
+            #"{"resourceType":"Observation","valueQuantity":{"value":72},"valueString":"other"}"#,
+            #"{"resourceType":"Observation","valueQuantity":{"value":72,"_comparator":{"extension":[{"url":"urn:x"}]}}}"#
+        ] {
+            let unresolved = try evidence(malformed, profile: profile)
+            #expect(unresolved.unresolvedRuleIDs.contains(27693))
+            #expect(!unresolved.notApplicableRuleIDs.contains(27693))
+        }
+    }
+
+    @Test
+    func providerBindingUsesExactURLAndPrimitiveChoice() throws {
+        let profile = [
+            "org.grovealliance.fhir.withings#0.10.0",
+            "https://grovealliance.org/fhir/withings/StructureDefinition/withings-observation",
+            "0.10.0"
+        ]
+        let provider = "https://grovealliance.org/fhir/providers/StructureDefinition/provider"
+        let source = "https://grovealliance.org/fhir/providers/StructureDefinition/provider-source-type"
+        let accepted = try evidence("""
+            {"resourceType":"Observation","extension":[
+              {"url":"\(source)","valueCode":"withings/getmeas:11"},
+              {"url":"\(provider)","valueCode":"withings"}
+            ]}
+            """, profile: profile)
+        let found = try finding("extension:provider.valueCode", in: accepted)
+        #expect(found.ruleID == 1368)
+        #expect(found.tableIndex == 74)
+        #expect(found.occurrences.map(\.index) == [1])
+        #expect(found.occurrences.map(\.membership) == [.member])
+        let invalid = try evidence("""
+            {"resourceType":"Observation","extension":[{"url":"\(provider)","valueCode":"Withings"}]}
+            """, profile: profile)
+        #expect(try finding("extension:provider.valueCode", in: invalid).occurrences.map(\.membership) == [.nonmember])
+        for members in [
+            #""valueString":"withings""#,
+            #""valueCode":"withings","valueString":"other""#,
+            #""valueCode":"withings","_valueCode":{"extension":[{"url":"urn:x"}]}"#
+        ] {
+            let unknown = try evidence("""
+                {"resourceType":"Observation","extension":[{"url":"\(provider)",\(members)}]}
+                """, profile: profile)
+            #expect(unknown.unresolvedRuleIDs.contains(1368))
+            #expect(!unknown.notApplicableRuleIDs.contains(1368))
+        }
+    }
+
+    @Test
+    func sourceTypeEvidenceBelongsToSelectedExtensionProfile() throws {
+        let base = "https://grovealliance.org/fhir/healthkit/StructureDefinition/"
+        let host = ["org.grovealliance.fhir.healthkit#0.10.0", base + "healthkit-observation", "0.10.0"]
+        let url = base + "healthkit-source-type"
+        let owner = [host[0], url, host[2]]
+        func selected(_ extensionMembers: String) throws -> SelectedSourceTypeHostEvidence.Selection {
+            let bytes = Data("""
+                {"resourceType":"Observation","extension":[{"url":"https://example.org/other","valueString":"other"},{"url":"\(url)"\(extensionMembers)}]}
+                """.utf8)
+            let value = try LosslessJSONValue(parsing: bytes)
+            return try #require(RequiredBindingEvaluator.evaluateSourceTypeExtensions(value, hostIdentity: host)?.extensions.first)
+        }
+        let accepted = try selected(#", "valueCode":"HKQuantityTypeIdentifierHeartRate""#)
+        #expect(accepted.hostIdentity == host)
+        #expect(accepted.evidence.identity == owner)
+        #expect(!accepted.evidence.complete)
+        let found = try finding("valueCode", in: accepted.evidence)
+        #expect(found.ruleID == 14823)
+        #expect(found.fingerprint == "eb1bf54a9cc5f8d6d6e92f82ad90b8be0a6aa37d9fb856a8061c1546039ff48b")
+        #expect(found.tableIndex == 75)
+        #expect(found.occurrences.map(\.index) == [1])
+        #expect(found.occurrences.map(\.membership) == [.member])
+        let rejected = try selected(#", "valueCode":"hkQuantityTypeIdentifierHeartRate""#)
+        #expect(try finding("valueCode", in: rejected.evidence).occurrences.map(\.membership) == [.nonmember])
+        for members in [
+            "", #", "valueString":"HKQuantityTypeIdentifierHeartRate""#,
+            #", "valueCode":"HKQuantityTypeIdentifierHeartRate","valueString":"other""#,
+            #", "valueCode":"HKQuantityTypeIdentifierHeartRate","_valueCode":{"id":"x"}"#
+        ] {
+            let unknown = try selected(members).evidence
+            #expect(unknown.unresolvedRuleIDs.contains(14823))
+            #expect(!unknown.notApplicableRuleIDs.contains(14823))
+        }
+        let ambiguous = try LosslessJSONValue(parsing: Data("""
+            {"resourceType":"Observation","extension":[{"url":"urn:unknown"},{"url":"\(url)","valueCode":"HKQuantityTypeIdentifierHeartRate"}]}
+            """.utf8))
+        let deferred = try #require(RequiredBindingEvaluator.evaluateSourceTypeExtensions(ambiguous, hostIdentity: host)?.extensions.first)
+        #expect(deferred.evidence.unresolvedRuleIDs == [14823])
+        let wrongHost = try LosslessJSONValue(parsing: Data(#"{"resourceType":"Observation"}"#.utf8))
+        #expect(RequiredBindingEvaluator.evaluateSourceTypeExtensions(wrongHost, hostIdentity: Self.mobile) == nil)
+        #expect(RequiredBindingEvaluator.evaluate(wrongHost, profileIdentity: owner) == nil)
+        let absent = try #require(RequiredBindingEvaluator.evaluateSourceTypeExtensions(wrongHost, hostIdentity: host)?.extensions.first)
+        #expect(absent.evidence.notApplicableRuleIDs == [14823])
+    }
+
+    @Test
+    func providerSourceTypeEvidenceUsesItsOwnRuleAndTable() throws {
+        let host = [
+            "org.grovealliance.fhir.withings#0.10.0",
+            "https://grovealliance.org/fhir/withings/StructureDefinition/withings-observation", "0.10.0"
+        ]
+        let url = "https://grovealliance.org/fhir/providers/StructureDefinition/provider-source-type"
+        let bytes = Data("""
+            {"resourceType":"Observation","extension":[{"url":"\(url)","valueCode":"withings/getmeas:11"}]}
+            """.utf8)
+        let selected = try #require(RequiredBindingEvaluator.evaluateSourceTypeExtensions(
+            LosslessJSONValue(parsing: bytes), hostIdentity: host
+        )?.extensions.first)
+        #expect(selected.evidence.identity == ["org.grovealliance.fhir.providers#0.10.0", url, "0.10.0"])
+        let result = try finding("valueCode", in: selected.evidence)
+        #expect(result.ruleID == 19181)
+        #expect(result.fingerprint == "700eba61524b507ebd07774fb649a899dc0fe06d130ef386482b5fcecf26111e")
+        #expect(result.tableIndex == 76)
+        #expect(result.occurrences.map(\.membership) == [.member])
+    }
+
+    @Test
+    func ucumApplicabilityDoesNotResolvePresentQuantityOrCodeableConcept() throws {
+        for canonical in ["heartrate", "vitalsigns"] {
+            let profile = ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/" + canonical, "4.0.1"]
+            let present = try evidence(#"{"resourceType":"Observation","component":[{"code":{"text":"empty"}},{"valueQuantity":{"value":72}},{"valueCodeableConcept":{"text":"motion"}}]}"#, profile: profile)
+            let choice = try #require(present.choiceApplicability.first)
+            #expect(choice.ruleID == 27282)
+            #expect(choice.occurrences.map(\.index) == [1, 2])
+            #expect(choice.occurrences.map(\.type) == ["Quantity", "CodeableConcept"])
+            #expect(!choice.unresolved)
+            #expect(present.unresolvedRuleIDs.contains(27282))
+            #expect(!present.notApplicableRuleIDs.contains(27282))
+            for absent in [#"{"resourceType":"Observation"}"#, #"{"resourceType":"Observation","component":[{"code":{"text":"empty"}}]}"#] {
+                let result = try evidence(absent, profile: profile)
+                #expect(result.notApplicableRuleIDs.contains(27282))
+                #expect(!result.unresolvedRuleIDs.contains(27282))
+            }
+            for unknown in [
+                #"{"resourceType":"Observation","component":[{"valueString":"other"}]}"#,
+                #"{"resourceType":"Observation","component":[{"valueUnknown":"other"}]}"#,
+                #"{"resourceType":"Observation","component":[{"valueQuantity":{"value":72},"valueCodeableConcept":{"text":"motion"}}]}"#,
+                #"{"resourceType":"Observation","component":[{"_valueQuantity":{"id":"x"}}]}"#,
+                #"{"resourceType":"Observation","component":[null]}"#
+            ] {
+                let result = try evidence(unknown, profile: profile)
+                #expect(result.choiceApplicability.first?.unresolved == true)
+                #expect(result.unresolvedRuleIDs.contains(27282))
+                #expect(!result.notApplicableRuleIDs.contains(27282))
+            }
         }
     }
 

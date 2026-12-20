@@ -14,6 +14,8 @@ struct DeviceProfileValidation {
     private typealias Facts = GeneratedProfileValidation.DeviceFacts
     private typealias Slice = GeneratedProfileValidation.DeviceSlice
 
+    private var identity: [String] = []
+    private var nameBindings: [Evidence.NameBinding] = []
     private var errors: [ProducerDiagnostic] = []
     private var pending: [ProducerDiagnostic] = []
 
@@ -21,17 +23,31 @@ struct DeviceProfileValidation {
         _ written: LosslessJSONValue,
         references: ExchangeGraph.ReferenceResolutionContext?
     ) -> ProfileValidationResult {
+        evaluate(written, references: references).result
+    }
+
+    static func evaluate(
+        _ written: LosslessJSONValue,
+        references: ExchangeGraph.ReferenceResolutionContext?,
+        parentConforms: ((String, String) -> Bool)? = nil
+    ) -> Evidence {
         var validation = Self()
         if let root = written.object {
-            validation.validate(root, references: references)
+            validation.validate(root, references: references, parentConforms: parentConforms)
         } else {
             validation.fail("profile.device-shape", "Device", "Expected a Device resource object")
         }
-        return ProfileValidationResult(errors: validation.errors, unresolved: validation.pending)
+        return Evidence(
+            result: ProfileValidationResult(errors: validation.errors, unresolved: validation.pending),
+            identity: validation.identity,
+            nameBindings: validation.nameBindings
+        )
     }
 
     private mutating func validate(
-        _ root: [String: LosslessJSONValue], references: ExchangeGraph.ReferenceResolutionContext?
+        _ root: [String: LosslessJSONValue],
+        references: ExchangeGraph.ReferenceResolutionContext?,
+        parentConforms: ((String, String) -> Bool)?
     ) {
         guard exact(root["resourceType"]?.string, "Device") else {
             fail("profile.device-shape", "Device.resourceType", "Expected the Device resourceType")
@@ -45,6 +61,7 @@ struct DeviceProfileValidation {
             deferCheck("profile.device-claim", "Device")
             return
         }
+        if profiles.count == 1 { identity = facts.identity }
         checkMembers(
             root,
             allowed: [
@@ -67,28 +84,36 @@ struct DeviceProfileValidation {
         checkBinding(root["status"], codes: facts.bindings["status"] ?? [], at: "Device.status")
         let identifiers = checkArray(root, "identifier", facts: facts)
         checkIdentifiers(identifiers, facts: facts)
-        let names = checkArray(root, "deviceName", facts: facts)
-        checkNames(names, facts: facts)
-        let versions = checkArray(root, "version", facts: facts)
-        checkVersions(versions, facts: facts)
         checkSlices(identifiers, field: "identifier", facts: facts)
-        checkSlices(names, field: "deviceName", facts: facts)
-        checkSlices(versions, field: "version", facts: facts)
-        if let parent = root["parent"] { checkParent(parent, target: facts.parent, references: references) }
+        let names = checkArray(root, "deviceName", facts: facts)
+        let nameSlices = checkSlices(names, field: "deviceName", facts: facts)
+        checkNames(names, facts: facts, memberships: nameSlices)
+        let versions = checkArray(root, "version", facts: facts)
+        let memberships = checkSlices(versions, field: "version", facts: facts)
+        checkVersions(versions, facts: facts, memberships: memberships)
+        if let parent = root["parent"] {
+            checkParent(parent, target: facts.parent, references: references, parentConforms: parentConforms)
+        }
     }
 
-    private mutating func checkNames(_ names: [LosslessJSONValue], facts: Facts) {
+    private mutating func checkNames(_ names: [LosslessJSONValue], facts: Facts, memberships: [[Slice]]) {
         for (index, value) in names.enumerated() {
             let at = "Device.deviceName[\(index)]"
             guard let members = value.object else { continue }
             checkMembers(members, allowed: ["name", "type"], at: at)
             checkPrimitive(members, "name", required: facts.cardinality["deviceName.name"]?.minimum == 1, at: at)
             checkPrimitive(members, "type", required: facts.cardinality["deviceName.type"]?.minimum == 1, at: at)
-            checkBinding(members["type"], codes: facts.bindings["deviceName.type"] ?? [], at: at + ".type")
+            guard checkBinding(members["type"], codes: facts.bindings["deviceName.type"] ?? [], at: at + ".type"),
+                  !identity.isEmpty, let rule = facts.nameRules["deviceName"] else { continue }
+            nameBindings.append(.init(index: index, ruleID: rule))
+            let selected = memberships[index]
+            if selected.count == 1, let slice = selected.first, let rule = facts.nameRules["deviceName:" + slice.name] {
+                nameBindings.append(.init(index: index, ruleID: rule))
+            }
         }
     }
 
-    private mutating func checkVersions(_ versions: [LosslessJSONValue], facts: Facts) {
+    private mutating func checkVersions(_ versions: [LosslessJSONValue], facts: Facts, memberships: [[Slice]]) {
         for (index, value) in versions.enumerated() {
             let at = "Device.version[\(index)]"
             guard let members = value.object else { continue }
@@ -97,7 +122,11 @@ struct DeviceProfileValidation {
             if members["type"] == nil && facts.cardinality["version.type"]?.minimum == 1 {
                 fail("profile.device-required", at + ".type", "The Device version requires a type")
             }
-            if let concept = members["type"] { checkConcept(concept, at: at + ".type") }
+            if let concept = members["type"] {
+                let selected = memberships[index]
+                let slice = selected.count == 1 ? selected.first : nil
+                checkConcept(concept, at: at + ".type", preferredDisplay: slice?.preferredDisplay, preferredVersion: slice?.preferredVersion)
+            }
         }
     }
 
@@ -148,10 +177,11 @@ struct DeviceProfileValidation {
         }
     }
 
-    private mutating func checkSlices(_ values: [LosslessJSONValue], field: String, facts: Facts) {
+    @discardableResult
+    private mutating func checkSlices(_ values: [LosslessJSONValue], field: String, facts: Facts) -> [[Slice]] {
         let slices = facts.slices[field] ?? []
         guard !slices.isEmpty else {
-            return
+            return Array(repeating: [], count: values.count)
         }
         let memberships = values.map { value in slices.filter { matches(value, slice: $0) } }
         for slice in slices {
@@ -173,6 +203,7 @@ struct DeviceProfileValidation {
                 deferCheck("profile.device-open-slice", "Device.\(field)[\(index)]")
             }
         }
+        return memberships
     }
 
     private func matches(_ value: LosslessJSONValue, slice: Slice) -> Bool {
@@ -189,7 +220,12 @@ struct DeviceProfileValidation {
         type?.object?["coding"]?.array ?? []
     }
 
-    private mutating func checkConcept(_ value: LosslessJSONValue, at: String) {
+    private mutating func checkConcept(
+        _ value: LosslessJSONValue,
+        at: String,
+        preferredDisplay: String? = nil,
+        preferredVersion: String? = nil
+    ) {
         guard let concept = value.object else {
             fail("profile.device-shape", at, "Expected CodeableConcept")
             return
@@ -199,24 +235,38 @@ struct DeviceProfileValidation {
         if let array = concept["coding"], array.array == nil {
             fail("profile.device-shape", at + ".coding", "Expected a Coding array")
         }
-        for (index, value) in codings(value).enumerated() {
+        let entries = codings(value)
+        for (index, value) in entries.enumerated() {
             let location = at + ".coding[\(index)]"
             guard let coding = value.object else {
                 fail("profile.device-shape", location, "Expected Coding")
                 continue
             }
-            checkMembers(coding, allowed: ["system", "code", "display"], at: location)
-            for key in ["system", "code", "display"] { checkPrimitive(coding, key, required: false, at: location) }
-            // Patterns verify slice membership. The terminology edition and additional designations still need validation.
-            if coding["display"] != nil { deferCheck("profile.device-coding-display", location + ".display") }
+            let single = entries.count == 1 && preferredDisplay != nil && preferredVersion != nil
+            let fields: Set<String> = single ? ["system", "code", "display", "version"] : ["system", "code", "display"]
+            checkMembers(coding, allowed: fields, at: location)
+            for key in fields.sorted() { checkPrimitive(coding, key, required: false, at: location) }
+            // An absent version allows the scoped display check. It states no sender edition.
+            let edition = coding["version"] == nil || preferredVersion.map { exact(coding["version"]?.string, $0) } == true
+            if single && !edition { deferCheck("profile.device-terminology", location + ".version") }
+            if let display = coding["display"]?.string,
+               !single || !edition || !exact(preferredDisplay, display) || coding.keys.contains(where: { !fields.contains($0) }) {
+                deferCheck("profile.device-coding-display", location + ".display")
+            }
             if coding["system"] == nil || coding["code"] == nil {
                 deferCheck("profile.device-terminology", location)
             }
         }
     }
+}
 
+
+extension DeviceProfileValidation {
     private mutating func checkParent(
-        _ value: LosslessJSONValue, target: String, references: ExchangeGraph.ReferenceResolutionContext?
+        _ value: LosslessJSONValue,
+        target: String,
+        references: ExchangeGraph.ReferenceResolutionContext?,
+        parentConforms: ((String, String) -> Bool)?
     ) {
         let at = "Device.parent"
         guard let parent = value.object else {
@@ -232,17 +282,18 @@ struct DeviceProfileValidation {
             deferCheck("profile.device-parent-coverage", at)
             return
         }
-        if target == Profile.groveHostDevice.value?.url.absoluteString && device.meta?.profile?.contains(Profile.groveHostDevice) != true {
+        guard target == Profile.groveHostDevice.value?.url.absoluteString else {
+            deferCheck("profile.device-parent-coverage", at)
+            return
+        }
+        if device.meta?.profile?.contains(Profile.groveHostDevice) != true {
             fail("profile.device-parent-target", at, "Application parent must target the Grove Host Device")
-        } else {
-            // Resolution and a profile claim establish the relationship. Target conformance still needs evidence.
+        } else if identity.isEmpty || parent.count != 1 || parentConforms?(literal, target) != true {
+            // The graph can supply an independently checked Host for a literal-only reference.
             deferCheck("profile.device-parent-coverage", at)
         }
     }
-}
 
-
-extension DeviceProfileValidation {
     private mutating func checkMembers(_ members: [String: LosslessJSONValue], allowed: Set<String>, at: String) {
         for key in members.keys.sorted() {
             guard let value = members[key] else { continue }
@@ -274,10 +325,16 @@ extension DeviceProfileValidation {
         }
     }
 
-    private mutating func checkBinding(_ value: LosslessJSONValue?, codes: [String], at: String) {
-        if let token = value?.string, !codes.contains(where: { exact(token, $0) }) {
-            fail("profile.device-binding", at, "Code is outside the required case-sensitive R4 value set")
+    @discardableResult
+    private mutating func checkBinding(_ value: LosslessJSONValue?, codes: [String], at: String) -> Bool {
+        guard let token = value?.string else {
+            return false
         }
+        guard codes.contains(where: { exact(token, $0) }) else {
+            fail("profile.device-binding", at, "Code is outside the required case-sensitive R4 value set")
+            return false
+        }
+        return true
     }
 
     private func exact(_ first: String?, _ second: String) -> Bool {
@@ -290,5 +347,24 @@ extension DeviceProfileValidation {
 
     private mutating func deferCheck(_ code: String, _ at: String) {
         pending.append(WearableProfileValidator.diagnostic(code, at, "Device element requires additional profile or terminology evidence"))
+    }
+}
+
+
+extension DeviceProfileValidation {
+    struct Evidence {
+        struct NameBinding {
+            let index: Int
+            let ruleID: Int
+        }
+
+        let result: ProfileValidationResult
+        let identity: [String]
+        let nameBindings: [NameBinding]
+
+        /// The graph owns the entry index and the lifetime of this result.
+        func establishes(profile: String) -> Bool {
+            result.outcome == .valid && identity.count == 3 && identity[1].utf8.elementsEqual(profile.utf8)
+        }
     }
 }

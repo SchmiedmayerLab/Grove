@@ -9,6 +9,18 @@
 import Foundation
 import ModelsR4
 
+extension LosslessJSONValue {
+    /// The emitted model content for the profile retention check. Keep the prior Foundation
+    /// round trip for encodings outside the audited direct path.
+    init(retainedEncoding observation: Observation) throws {
+        if let tree = WireJSONEncoder.losslessTree(observation) {
+            self = tree
+        } else {
+            self = try LosslessJSONValue(parsing: ExchangeGraph.wireEncoder.encode(observation))
+        }
+    }
+}
+
 extension ScalarObservationProfileValidation {
     static func valueChoices(_ members: [String: LosslessJSONValue]) -> Set<String> {
         Set(members.keys.compactMap { key in
@@ -71,7 +83,7 @@ extension ScalarObservationProfileValidation {
         if adapter == .healthKit { checkMotionComponentShapes(root, components: observation.component ?? []) }
         if !facts.componentSlices.isEmpty { checkPanelComponentShapes(root, components: observation.component ?? []) }
         checkExtensionShapes(root["extension"], typed: observation.extension ?? [], adapter: adapter)
-        if let kept = try? LosslessJSONValue(parsing: ExchangeGraph.wireEncoder.encode(observation)),
+        if let kept = try? LosslessJSONValue(retainedEncoding: observation),
             LosslessJSONValue.object(root).isKept(as: kept) {
             ruleEvidence?.modelPreserved = true
             return

@@ -39,7 +39,10 @@ struct ConversionProvenanceValidationTests {
     @Test
     func ordinaryMobileConversionUsesExactRolesAndGraphTargets() throws {
         let result = try validate()
-        #expect(result.outcome == .valid, "\(result.diagnostics)")
+        #expect(result.outcome == .indeterminate, "\(result.diagnostics)")
+        #expect(Set(result.diagnostics.map(\.code)) == [
+            "profile.provenance-assembler-target", "profile.provenance-target-coverage"
+        ])
         #expect(!WearableProfileValidator.admissionQualified)
     }
 
@@ -50,7 +53,7 @@ struct ConversionProvenanceValidationTests {
             entities[0]["role"] = role
             root["entity"] = entities
         }
-        #expect(result.outcome == (role == "source" ? .valid : .invalid))
+        #expect(result.outcome == (role == "source" ? .indeterminate : .invalid))
         if role != "source" {
             #expect(result.diagnostics.contains { $0.code == "profile.source-entity-role" })
         }
@@ -125,11 +128,7 @@ struct ConversionProvenanceValidationTests {
         let result = WearableProfileValidator.validate(graph: graph)
         #expect(graph.json == record.json)
         #expect(result.outcome == .indeterminate)
-        #expect(result.diagnostics.contains { $0.code == "profile.device-parent-coverage" && $0.location.hasSuffix(".parent") })
-        let remaining = result.diagnostics.filter {
-            !["profile.device-coding-display", "profile.device-parent-coverage"].contains($0.code)
-        }
-        #expect(remaining.map(\.code) == ["profile.graph-coverage"], "\(result.diagnostics)")
+        WearableGraphReferenceTests.expectSupportingDeferrals(result)
     }
 
     @Test
@@ -189,7 +188,7 @@ struct ConversionProvenanceValidationTests {
 
     @Test
     func provenanceOrdersAllFractionDigits() throws {
-        let record = try Fixtures.record()
+        let record = try recordForChronology()
         let prefix = String(repeating: "0", count: 110)
         let ordered = try Fixtures.json(of: record, changing: "Provenance") { root in
             root.removeValue(forKey: "occurredDateTime")
@@ -198,11 +197,27 @@ struct ConversionProvenanceValidationTests {
                 "end": "2026-01-01T09:00:00.\(prefix)2+01:00"
             ]
         }
-        let graph = try ExchangeGraph(validating: ordered, kind: .active)
-        let result = WearableProfileValidator.validate(graph: graph)
-        #expect(result.outcome == .indeterminate)
+        // The original graph cannot be decoded by the pinned FMCore scanner at this precision.
+        let result = WearableProfileValidator.validate(graphJSON: ordered, kind: .active)
+        #expect(result.outcome == .indeterminate, "\(result.diagnostics)")
+        #expect(result.diagnostics.contains { $0.code == "profile.graph-model-decode" })
         #expect(!result.diagnostics.contains { $0.code == "per-1" || $0.code == "profile.period-precision" })
-        #expect(graph.json == ordered)
+
+        let representable = try Fixtures.json(of: record, changing: "Provenance") { root in
+            root.removeValue(forKey: "occurredDateTime")
+            root["occurredPeriod"] = [
+                "start": "2026-01-01T08:00:00.0001Z",
+                "end": "2026-01-01T09:00:00.0002+01:00"
+            ]
+        }
+        let graph = try ExchangeGraph(validating: representable, kind: .active)
+        let typedResult = WearableProfileValidator.validate(graph: graph)
+        #expect(typedResult.outcome == .indeterminate, "\(typedResult.diagnostics)")
+        #expect(typedResult == WearableProfileValidator.validate(graphJSON: representable, kind: .active))
+        #expect(!typedResult.diagnostics.contains {
+            $0.code == "per-1" || $0.code == "profile.period-precision" || $0.code == "profile.graph-model-decode"
+        })
+        #expect(graph.json == representable)
 
         let reversed = try Fixtures.json(of: record, changing: "Provenance") { root in
             root.removeValue(forKey: "occurredDateTime")
@@ -255,11 +270,7 @@ struct ConversionProvenanceValidationTests {
         let result = WearableProfileValidator.validate(graph: graph)
         #expect(graph.json == bytes)
         #expect(result.outcome == .indeterminate)
-        #expect(result.diagnostics.contains { $0.code == "profile.device-parent-coverage" && $0.location.hasSuffix(".parent") })
-        let remaining = result.diagnostics.filter {
-            !["profile.device-coding-display", "profile.device-parent-coverage"].contains($0.code)
-        }
-        #expect(remaining.map(\.code) == ["profile.graph-coverage"], "\(result.diagnostics)")
+        WearableGraphReferenceTests.expectSupportingDeferrals(result)
     }
 
     /// The synthetic repository scope stands for the Withings account when exercising the provider adapter.
@@ -273,5 +284,28 @@ struct ConversionProvenanceValidationTests {
             )
         }
         return try scope.sourceRecord(sourceType: "heart-rate", nativeRecordID: "record-1")
+    }
+}
+
+extension ConversionProvenanceValidationTests {
+    private func recordForChronology() throws -> ExchangeRecord {
+        // The shared assembler fixture omits the required vital-signs category. Keep that negative separate from chronology.
+        let assembler = try Fixtures.assembler()
+        var draft = try Fixtures.draft(assembler: assembler)
+        let incompleteRecord = try assembler.assemble(draft).record
+        let incomplete = WearableProfileValidator.validate(graphJSON: incompleteRecord.json, kind: .active)
+        #expect(incomplete.outcome == .invalid, "\(incomplete.diagnostics)")
+        #expect(incomplete.diagnostics.contains { $0.code == "profile.vital-sign-category" && $0.location.hasSuffix(".resource.category") })
+        guard case .observation(var observation) = draft.outputs[0].resource else {
+            throw ExchangeAssemblyError.noOutputs
+        }
+        observation.category = [
+            CodeableConcept(coding: [Coding(code: "vital-signs", system: "http://terminology.hl7.org/CodeSystem/observation-category")])
+        ]
+        draft.outputs[0].resource = .observation(observation)
+        let record = try assembler.assemble(draft).record
+        let unmodified = WearableProfileValidator.validate(graphJSON: record.json, kind: .active)
+        #expect(unmodified.outcome == .indeterminate, "\(unmodified.diagnostics)")
+        return record
     }
 }

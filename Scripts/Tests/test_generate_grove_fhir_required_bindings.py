@@ -6,6 +6,9 @@
 """Mutation controls for the exact required-binding projection."""
 
 import copy
+import json
+import os
+import tarfile
 from pathlib import Path
 import sys
 import unittest
@@ -218,7 +221,8 @@ class RequiredBindingGenerationTests(unittest.TestCase):
         core_identifier = definition(base.FHIR + "Identifier", core_use, "4.0.1")
         core_identifier.update(type="Identifier", kind="complex-type")
         core_identifier["snapshot"]["element"].append(core_type)
-        data = [root_element]
+        aggregate_use = member(root + ".use", root + ".use", "code", "Identifier.use", binding=core_use["binding"])
+        data = [root_element, aggregate_use]
         for name, code in (("sourceRecord", "source-record"), ("sourceOutput", "source-output")):
             slice_id = root + ":" + name
             data += [member(slice_id, root, "Identifier", root, sliceName=name),
@@ -239,6 +243,23 @@ class RequiredBindingGenerationTests(unittest.TestCase):
 
         elements = base.rows(profile)
         self.assertEqual(prove(elements), ("use", "code", False, {"name": "sourceRecord", "system": SYSTEM, "code": "source-record"}))
+        def prove_aggregate(edited):
+            return bindings.identifier_aggregate_occurrence(index, row, edited, edited[root + ".use"])
+
+        self.assertEqual(prove_aggregate(elements), ("use", "code", False))
+        for changed in (
+            {"binding": {"strength": "required", "valueSet": VALUE_SET}},
+            {"max": "0"},
+            {"base": {"path": "Identifier.use", "max": "*"}},
+        ):
+            edited = copy.deepcopy(elements)
+            edited[root + ":sourceOutput.use"].update(changed)
+            with self.assertRaises(bindings.Unproved):
+                prove_aggregate(edited)
+        edited = copy.deepcopy(elements)
+        del edited[root + ":sourceOutput.use"]
+        with self.assertRaises(bindings.Unproved):
+            prove_aggregate(edited)
         siblings = root + ":sourceOutput.type"
         mutations = (
             (root, {"slicing": {"rules": "open", "discriminator": [{"type": "value", "path": "system"}]}}),
@@ -308,6 +329,67 @@ class RequiredBindingGenerationTests(unittest.TestCase):
             edited[sliced_id] = {**edited[member], "id": sliced_id, "sliceName": "extra"}
             with self.assertRaises(bindings.Unproved):
                 prove(edited)
+
+    def test_sliced_component_absence_proves_all_named_slice_bindings_and_prohibitions(self):
+        root = "Observation.component"
+        path = root + ".dataAbsentReason"
+        binding = {"strength": "required", "valueSet": "http://hl7.org/fhir/ValueSet/data-absent-reason"}
+        parent = {"id": root, "path": root, "type": [{"code": "BackboneElement"}], "min": 0, "max": "*",
+                  "base": {"path": root, "min": 0, "max": "*"}}
+        leaf = {"id": path, "path": path, "type": [{"code": "CodeableConcept"}], "min": 0, "max": "1",
+                "base": {"path": path, "min": 0, "max": "1"}, "binding": binding}
+        code = {**leaf, "id": root + ".code", "path": root + ".code", "min": 1,
+                "base": {"path": root + ".code", "min": 1, "max": "1"}}
+        del code["binding"]
+        core = definition(base.FHIR + "Observation", parent, "4.0.1")
+        core["snapshot"]["element"] += [leaf, code]
+        sliced = {**parent, "slicing": {"rules": "open", "discriminator": [{"type": "pattern", "path": "code"}]}}
+        profile = definition(PROFILE, sliced)
+        profile["snapshot"]["element"] += [leaf]
+        for name, maximum in (("allowed", "1"), ("prohibited", "0")):
+            identifier = root + ":" + name
+            profile["snapshot"]["element"] += [
+                {**parent, "id": identifier, "sliceName": name, "max": "1"},
+                {**code, "id": identifier + ".code", "patternCodeableConcept": {"coding": [{"system": SYSTEM, "code": name}]}},
+                {**leaf, "id": identifier + ".dataAbsentReason", "max": maximum},
+            ]
+        index = base.ResourceIndex({GUIDE: package(bindings.CORE), bindings.CORE: package()})
+        index.add(bindings.CORE, core)
+        index.add(GUIDE, profile)
+        allowed = root + ":allowed.dataAbsentReason"
+        forbidden = root + ":prohibited.dataAbsentReason"
+        row = {"identity": [GUIDE, PROFILE, "1"], "kind": "resource", "type": "Observation", "prohibitedElements": [forbidden]}
+        fields = base.rows(profile)
+        def prove(edited, snapshot=row):
+            return bindings.sliced_component_absence_occurrence(index, snapshot, edited, edited[path])
+        self.assertEqual(prove(fields), {"open": True, "patterns": [
+            {"system": SYSTEM, "code": "allowed", "prohibited": False},
+            {"system": SYSTEM, "code": "prohibited", "prohibited": True},
+        ]})
+        closed = copy.deepcopy(fields)
+        closed[root]["slicing"]["rules"] = "closed"
+        self.assertFalse(prove(closed)["open"])
+        for target, update in (
+            (root, {"slicing": {**sliced["slicing"], "ordered": True}}),
+            (root + ":prohibited.code", {"patternCodeableConcept": fields[root + ":allowed.code"]["patternCodeableConcept"]}),
+            (root + ":allowed", {"max": "0"}),
+            (allowed, {"binding": {"strength": "required", "valueSet": VALUE_SET}}),
+            (allowed, {"type": [{"code": "Coding"}]}),
+            (allowed, {"base": {"path": path, "min": 0, "max": "*"}}),
+            (allowed, {"contentReference": "#other"}),
+            (forbidden, {"max": "1"}),
+            (allowed, {"max": "0"}),
+        ):
+            edited = copy.deepcopy(fields)
+            edited[target].update(update)
+            with self.subTest(target=target, update=update), self.assertRaises(bindings.Unproved):
+                prove(edited)
+        missing = copy.deepcopy(fields)
+        del missing[forbidden]
+        with self.assertRaises(bindings.Unproved):
+            prove(missing)
+        with self.assertRaises(bindings.Unproved):
+            prove(fields, {**row, "prohibitedElements": []})
 
     def test_motion_context_proves_complete_component_partition_and_choice(self):
         parent_id = "Observation.component"
@@ -400,6 +482,148 @@ class RequiredBindingGenerationTests(unittest.TestCase):
                     bindings.root_value_choice_occurrence(index, snapshot, {path: changed}, changed)
         with self.assertRaises(bindings.Unproved):
             bindings.root_value_choice_occurrence(index, snapshot, {path: leaf, path + ":other": {"id": path + ":other"}}, leaf)
+
+    def test_quantity_comparator_proves_exact_closed_or_unsliced_quantity_choice(self):
+        path = "Observation.value[x]"
+        choice = {"id": path, "path": path, "min": 0, "max": "1",
+                  "type": [{"code": "Quantity"}, {"code": "CodeableConcept"}],
+                  "base": {"path": path, "min": 0, "max": "1"}}
+        binding = {"strength": "required", "valueSet": "http://hl7.org/fhir/ValueSet/quantity-comparator|4.0.1"}
+        comparator = {"id": "Quantity.comparator", "path": "Quantity.comparator", "min": 0, "max": "1",
+                      "type": [{"code": "code"}], "base": {"path": "Quantity.comparator", "min": 0, "max": "1"}, "binding": binding}
+        core = definition(base.FHIR + "Observation", choice, "4.0.1")
+        quantity = definition(base.FHIR + "Quantity", comparator, "4.0.1")
+        quantity.update(type="Quantity", kind="complex-type")
+        root = {**choice, "type": [{"code": "Quantity"}],
+                "slicing": {"rules": "closed", "discriminator": [{"type": "type", "path": "$this"}]}}
+        slice_id = path + ":valueQuantity"
+        leaf_id = slice_id + ".comparator"
+        sibling = {**choice, "id": slice_id, "type": [{"code": "Quantity"}], "sliceName": "valueQuantity"}
+        leaf = {**comparator, "id": leaf_id, "path": path + ".comparator"}
+        profile = definition(PROFILE, root)
+        profile["snapshot"]["element"] += [sibling, leaf]
+        index = base.ResourceIndex({GUIDE: package(bindings.CORE), bindings.CORE: package()})
+        for resource in (core, quantity):
+            index.add(bindings.CORE, resource)
+        index.add(GUIDE, profile)
+        row = {"identity": [GUIDE, PROFILE, "1"], "type": "Observation", "kind": "resource"}
+        fields = base.rows(profile)
+        result = bindings.quantity_comparator_occurrence(index, row, fields, leaf)
+        self.assertEqual(result, ("comparator", "code", False, ["_valueCodeableConcept", "_valueQuantity", "valueCodeableConcept", "valueQuantity"]))
+        unsliced = {path: {**choice, "type": [{"code": "Quantity"}]}, path + ".comparator": {**leaf, "id": path + ".comparator"}}
+        self.assertEqual(bindings.quantity_comparator_occurrence(index, row, unsliced, unsliced[path + ".comparator"]), result)
+        for target, mutation in (
+            (path, {"slicing": {"rules": "open", "discriminator": [{"type": "type", "path": "$this"}]}}),
+            (path, {"slicing": {**root["slicing"], "ordered": True}}),
+            (slice_id, {"type": [{"code": "CodeableConcept"}]}),
+            (leaf_id, {"base": {"path": "Quantity.comparator", "max": "*"}}),
+            (leaf_id, {"binding": {"strength": "required", "valueSet": VALUE_SET}}),
+        ):
+            edited = copy.deepcopy(fields)
+            edited[target].update(mutation)
+            with self.subTest(target=target, mutation=mutation), self.assertRaises(bindings.Unproved):
+                bindings.quantity_comparator_occurrence(index, row, edited, edited[leaf_id])
+        edited = {**fields, path + ":other": {**sibling, "id": path + ":other"}}
+        with self.assertRaises(bindings.Unproved):
+            bindings.quantity_comparator_occurrence(index, row, edited, leaf)
+
+    def test_provider_extension_reuses_exact_url_profile_and_binding(self):
+        url = "https://grovealliance.org/fhir/providers/StructureDefinition/provider"
+        binding = {"strength": "required", "valueSet": "https://grovealliance.org/fhir/providers/ValueSet/provider"}
+        extension_url = {"id": "Extension.url", "path": "Extension.url", "min": 1, "max": "1",
+                         "type": [{"code": "uri"}], "base": {"path": "Extension.url", "min": 1, "max": "1"}}
+        extension_value = {"id": "Extension.value[x]", "path": "Extension.value[x]", "min": 0, "max": "1",
+                           "type": [{"code": "code"}, {"code": "string"}], "base": {"path": "Extension.value[x]", "min": 0, "max": "1"}}
+        core = definition(base.FHIR + "Extension", {"id": "Extension", "path": "Extension"}, "4.0.1")
+        core.update(type="Extension", kind="complex-type")
+        core["snapshot"]["element"] += [extension_url, extension_value]
+        extension = definition(url, {"id": "Extension", "path": "Extension"}, base_definition=base.FHIR + "Extension|4.0.1")
+        extension.update(type="Extension", kind="complex-type", derivation="constraint")
+        extension["snapshot"]["element"] += [{**extension_url, "fixedUri": url},
+                                               {**extension_value, "type": [{"code": "code"}], "binding": binding}]
+        root = "Observation.extension"
+        aggregate = {"id": root, "path": root, "max": "*", "type": [{"code": "Extension"}],
+                     "base": {"path": "DomainResource.extension", "min": 0, "max": "*"},
+                     "slicing": {"rules": "open", "discriminator": [{"type": "value", "path": "url"}]}}
+        parent = root + ":provider"
+        leaf_id = parent + ".value[x]"
+        sibling = {**aggregate, "id": parent, "sliceName": "provider", "max": "1", "type": [{"code": "Extension", "profile": [url]}]}
+        del sibling["slicing"]
+        leaf = {**extension_value, "id": leaf_id, "path": root + ".value[x]", "type": [{"code": "code"}], "binding": binding}
+        profile = definition(PROFILE, aggregate)
+        profile["snapshot"]["element"] += [sibling, leaf]
+        index = base.ResourceIndex({GUIDE: package(bindings.CORE), bindings.CORE: package()})
+        index.add(bindings.CORE, core)
+        index.add(GUIDE, extension)
+        index.add(GUIDE, profile)
+        row = {"identity": [GUIDE, PROFILE, "1"], "type": "Observation", "kind": "resource"}
+        fields = base.rows(profile)
+        self.assertEqual(bindings.provider_extension_occurrence(index, row, fields, leaf),
+                         ("valueCode", "code", False, {"url": url, "knownNames": ["_valueCode", "_valueString", "valueCode", "valueString"]}))
+        for target, mutation in (
+            (root, {"slicing": {"rules": "open", "discriminator": [{"type": "pattern", "path": "url"}]}}),
+            (parent, {"type": [{"code": "Extension", "profile": ["https://example.org/unknown"]}]}),
+            (leaf_id, {"type": [{"code": "string"}]}),
+            (leaf_id, {"binding": {"strength": "required", "valueSet": VALUE_SET}}),
+        ):
+            edited = copy.deepcopy(fields)
+            edited[target].update(mutation)
+            with self.subTest(target=target, mutation=mutation), self.assertRaises(bindings.Unproved):
+                bindings.provider_extension_occurrence(index, row, edited, edited[leaf_id])
+
+    @unittest.skipUnless(os.getenv("GROVE_PROFILE_VALIDATOR_ASSETS"), "exact offline package evidence is not configured")
+    def test_healthkit_documentation_exception_requires_exact_verified_body(self):
+        archive = Path(os.environ["GROVE_PROFILE_VALIDATOR_ASSETS"]) / "packages" / "org.grovealliance.fhir.healthkit-0.10.0.tgz"
+        with tarfile.open(archive) as package_file:
+            system = json.load(package_file.extractfile("package/CodeSystem-healthkit-source-type.json"))
+        canonical = bindings.HEALTHKIT_DOCUMENTATION_SYSTEM
+        self.assertEqual(base.resource_fingerprints(system)[0], bindings.HEALTHKIT_DOCUMENTATION_FINGERPRINT)
+        codes = bindings.closed_codes(system, canonical)
+        self.assertEqual(len(codes), 221)
+        self.assertIn("HKQuantityTypeIdentifierHeartRate", codes)
+        for changed in (
+            {**system, "description": "Different definition"},
+            {**system, "property": [{**system["property"][0], "uri": "urn:other"}]},
+            {**system, "caseSensitive": False},
+            {**system, "concept": [{**system["concept"][0], "code": "changed"}, *system["concept"][1:]]},
+        ):
+            with self.subTest(changed=changed.keys()), self.assertRaises(bindings.Unproved):
+                bindings.closed_codes(changed, canonical)
+        with self.assertRaises(bindings.Unproved):
+            bindings.closed_codes(system, SYSTEM)
+
+    def test_source_type_extension_requires_own_fixed_url_and_singleton_required_code(self):
+        url = next(iter(bindings.SOURCE_TYPE_BINDINGS))
+        binding = {"strength": "required", "valueSet": bindings.SOURCE_TYPE_BINDINGS[url]}
+        root = {"id": "Extension", "path": "Extension"}
+        uri = {"id": "Extension.url", "path": "Extension.url", "min": 1, "max": "1",
+               "type": [{"code": "uri"}], "base": {"path": "Extension.url", "min": 1, "max": "1"}}
+        path = "Extension.value[x]"
+        value = {"id": path, "path": path, "min": 0, "max": "1",
+                 "type": [{"code": "code"}, {"code": "string"}], "base": {"path": path, "min": 0, "max": "1"}}
+        core = definition(base.FHIR + "Extension", root, "4.0.1")
+        core.update(type="Extension", kind="complex-type")
+        core["snapshot"]["element"] += [uri, value]
+        extension = definition(url, root, base_definition=base.FHIR + "Extension|4.0.1")
+        extension.update(type="Extension", kind="complex-type", derivation="constraint")
+        extension["snapshot"]["element"] += [{**uri, "fixedUri": url}, {**value, "min": 1, "type": [{"code": "code"}], "binding": binding}]
+        index = base.ResourceIndex({GUIDE: package(bindings.CORE), bindings.CORE: package()})
+        index.add(bindings.CORE, core)
+        index.add(GUIDE, extension)
+        row = {"identity": [GUIDE, url, "1"], "type": "Extension", "kind": "complex-type"}
+        fields = base.rows(extension)
+        self.assertEqual(bindings.source_type_extension_occurrence(index, row, fields, fields[path]),
+                         ("valueCode", "code", False, ["_valueCode", "_valueString", "valueCode", "valueString"]))
+        for target, mutation in (
+            ("Extension.url", {"fixedUri": "urn:wrong"}),
+            (path, {"min": 0}), (path, {"max": "*"}), (path, {"type": [{"code": "string"}]}),
+            (path, {"binding": {"strength": "required", "valueSet": VALUE_SET}}),
+            (path, {"contentReference": "#other"}),
+        ):
+            changed = copy.deepcopy(fields)
+            changed[target].update(mutation)
+            with self.subTest(target=target, mutation=mutation), self.assertRaises(bindings.Unproved):
+                bindings.source_type_extension_occurrence(index, row, changed, changed[path])
 
     def test_non_r4_profile_remains_unmapped(self):
         core, profile, value_set, system = resources()
