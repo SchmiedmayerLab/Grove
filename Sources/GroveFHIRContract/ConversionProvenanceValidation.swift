@@ -43,11 +43,17 @@ struct ConversionProvenanceValidation {
         members(
             root,
             allowed: [
-                "resourceType", "meta", "extension", "target", "occurredDateTime", "occurredPeriod",
+                "resourceType", "id", "meta", "extension", "target", "occurredDateTime", "occurredPeriod",
                 "recorded", "activity", "agent", "entity"
             ],
             at: "Provenance"
         )
+        if let id = root["id"] {
+            require(
+                id.string.map(RepositoryID.isValidFHIRID) == true,
+                "profile.id", "Provenance.id", "Invalid R4 id"
+            )
+        }
         members(meta, allowed: ["profile"], at: "Provenance.meta")
         concept(root["activity"], expected: Facts.activity, at: "Provenance.activity")
         checkTimes(root)
