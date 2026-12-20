@@ -39,20 +39,14 @@ extension Zstd {
         ///   - compressedByteCount: The exact number of compressed bytes, at least one.
         ///   - decompressedByteCount: The exact number of decompressed bytes.
         ///   - maximumWindowByteCount: The largest history window the decoder allocates. The effective window is the
-        ///     largest power of two within this budget, and a frame that needs a larger window fails.
+        ///     largest power of two within this budget, and a frame that needs a larger window fails. A small frame that
+        ///     arrives whole in one write decodes without a history buffer, so it can pass although it declares a larger
+        ///     window; the memory stays within the budget either way.
         public init(compressedByteCount: Int, decompressedByteCount: Int, maximumWindowByteCount: Int) throws(StreamError) {
             guard compressedByteCount > 0, decompressedByteCount >= 0 else {
                 throw .invalidByteCount
             }
-            guard maximumWindowByteCount > 0 else {
-                throw .invalidWindowLimit
-            }
-            let bounds = ZSTD_dParam_getBounds(ZSTD_d_windowLogMax)
-            try Zstd.checkStream(bounds.error)
-            let windowLog = Int32(Int.bitWidth - maximumWindowByteCount.leadingZeroBitCount - 1)
-            guard (bounds.lowerBound...bounds.upperBound).contains(windowLog) else {
-                throw .invalidWindowLimit
-            }
+            let windowLog = try Zstd.windowLog(within: maximumWindowByteCount, bounds: ZSTD_dParam_getBounds(ZSTD_d_windowLogMax))
             guard let context = ZSTD_createDCtx() else {
                 throw .notEnoughMemory
             }

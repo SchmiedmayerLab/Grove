@@ -70,6 +70,12 @@ struct HealthKitFoodContentTests {
                 Issue.record("An invalid explicit conversion instant must not produce partial exports")
             }
         }
+        // An entry of a sample this call doesn't export decides nothing.
+        var exported = 0
+        try await exporter.export(
+            records: [.sample(correlation)], at: later, conversionInstants: [UUID(): Date(timeIntervalSince1970: .nan)]
+        ) { _ in exported += 1 }
+        #expect(exported == 3)
     }
 
     @Test("An unchanged food query retries identically and each nutrient keeps its own metadata")
@@ -83,6 +89,9 @@ struct HealthKitFoodContentTests {
         #expect(first.compactMap { $0.record?.json } == retry.compactMap { $0.record?.json })
         let parent = try Self.observation(#require(first[0].record)), nutrient = try Self.observation(#require(first[1].record))
         #expect(parent.extension != nutrient.extension)
+        // The nutrient's record carries its metadata, so the eating occasion withholds nothing of it.
+        #expect(member.metadata?.isEmpty == false)
+        #expect(first[0].warnings.isEmpty, "\(first[0].warnings)")
         #expect(nutrient.extension?.contains { $0.url.value?.url.absoluteString == HealthKitContract.metadataExtensionURL } == true)
     }
 

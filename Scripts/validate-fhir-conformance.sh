@@ -24,8 +24,8 @@ GUIDES="${GROVE_FHIR_GUIDES:-$(pwd)/.fhir/grove-fhir}"
 # can be moved, as grove-fhir's 0.6.0 was, and a moved tag would change the contract checked here without any change to
 # Grove. An unreleased contract is pinned by its commit alone, with an empty version.
 # .github/workflows/tests.yml defaults to the same ref.
-PINNED_GROVE_FHIR_VERSION=
-PINNED_GROVE_FHIR_COMMIT=a894fbfa78ed1870ffa44d244ee22d5a3d5c8eec
+PINNED_GROVE_FHIR_VERSION=0.10.0
+PINNED_GROVE_FHIR_COMMIT=9c640937afaae15933bd40e08262b739cd663ceb
 GROVE_FHIR_REF="${GROVE_FHIR_REF:-${PINNED_GROVE_FHIR_VERSION:-$PINNED_GROVE_FHIR_COMMIT}}"
 GUIDE_SOURCE="${GROVE_FHIR_GUIDE_SOURCE:-}"
 

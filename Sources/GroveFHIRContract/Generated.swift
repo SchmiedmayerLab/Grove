@@ -321,6 +321,13 @@ public enum Profile {
     // MARK: google-health
     public static let googleHealthDailyRestingHeartRate: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-daily-resting-heart-rate"
     public static let googleHealthObservation: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-observation"
+
+    // MARK: study
+    public static let groveStudyComponent: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-component"
+    public static let groveStudyProtocol: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-protocol"
+    public static let groveStudyQuestionnaireComponent: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-questionnaire-component"
+    public static let groveStudyQuestionnaireTask: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-questionnaire-task"
+    public static let groveStudyTask: FHIRPrimitive<Canonical> = "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-task"
 }
 
 

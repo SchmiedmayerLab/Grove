@@ -115,6 +115,7 @@ With ``SensorKitECGProcessingLimits`` and a sample-count batch size, ECG session
 - Sessions are held only while the latest fetch result of the unfinished sessions is at most one hour older than the sensor's quarantine cutoff when the fetch starts. Otherwise they are delivered without their end state or skipped, as if another session had followed them. If SensorKit returns more data of such a session afterwards, a restart or replay of its batch fails as described above.
 - A fetch result that doesn't fit the limits together with the sessions retained so far ends the batch at its last boundary, and the fetch goes on with the next batch. The limits count the batch's delivered sessions and the unfinished ones; the session limit also counts the skipped ones. The fetch fails with ``SensorKitECGSession/ProcessingError/assemblyCapacityExceeded`` when a fetch result doesn't fit the limits together with the sessions that no batch can end before, such as a single session larger than the limits; the cursor stays, so a retry with larger limits can assemble it.
 
+Without the limits, or with a time-interval batch size, an ECG fetch covers the whole time range as one batch, so that no batch's edge cuts a session.
 A time-range fetch keeps a session without its end state and skips a session without its begin state or voltage samples, or with inconsistent facts.
 
 ### Performance Considerations

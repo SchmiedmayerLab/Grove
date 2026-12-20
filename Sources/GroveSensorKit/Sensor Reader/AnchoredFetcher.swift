@@ -85,8 +85,9 @@ public struct AnchoredFetcher<Sample: SensorKitSampleProtocol>: AsyncSequence {
     ///     `ecgProcessingLimits`, a sample-count batch size counts sessions.
     ///   - initialStartDate: Where an empty cursor starts. It never changes an established cursor.
     ///   - ecgProcessingLimits: For the ECG sensor with a sample-count batch size, the limits within which ECG sessions
-    ///     are assembled across native callbacks. A batch also ends where the limits are reached. Without them, the ECG
-    ///     sensor keeps its time-range cursor; a pending cursor never changes its mode implicitly.
+    ///     are assembled across native callbacks. A batch also ends where the limits are reached. Without them, or with a
+    ///     time-interval batch size, the ECG sensor keeps its time-range cursor and fetches the whole range as one batch, as
+    ///     the edge of a shorter one would cut a session; a pending cursor never changes its mode implicitly.
     ///   - queryAnchorProvider: The cursor of each sensor and device.
     public init(
         sensor: some AnySensor<Sample>,
@@ -110,9 +111,9 @@ public struct AnchoredFetcher<Sample: SensorKitSampleProtocol>: AsyncSequence {
     
     @_AsyncIteratorBuilder<Element, Failure>
     public consuming func makeAsyncIterator() -> some AsyncIteratorProtocol<Element, Failure> {
-        if sensor.id == Sensor.ecg.id && ecgProcessingLimits == nil {
-            // Without an explicit assembly budget, ECG uses a time-range cursor. Supplying limits
-            // enables sample-count batches that retain unfinished sessions across native callbacks.
+        if sensor.id == Sensor.ecg.id && !batchSize.assemblesECGSessions(within: ecgProcessingLimits) {
+            // ECG uses a time-range cursor over the whole range: a window's edge would cut the sessions that cross it.
+            // Only sample-count batches with an explicit assembly budget retain unfinished sessions across native callbacks.
             timeIntervalBasedIterator(batchDuration: Duration(secondsComponent: .max, attosecondsComponent: 0))
         } else {
             switch batchSize {

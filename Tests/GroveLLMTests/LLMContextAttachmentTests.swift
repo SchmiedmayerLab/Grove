@@ -117,6 +117,10 @@ struct LLMContextAttachmentTests {
         #expect(file.filename == "source.pdf")
         #expect(file.file_data == "data:application/pdf;base64,AAH/")
         #expect(chatCompletionsCompatibilityError(in: context) == .fileAttachmentsRequireResponsesAPI)
+        let chat = context.chat
+        #expect(chat.map(\.content.text) == ["source.pdf"], "the chat names the document")
+        context.chat = chat
+        #expect(context.count == 1 && context.first?._fileContent != nil, "writing the chat back keeps the document")
     }
 
     @Test("A file-only message carries the chat entity's identity on its last attachment")

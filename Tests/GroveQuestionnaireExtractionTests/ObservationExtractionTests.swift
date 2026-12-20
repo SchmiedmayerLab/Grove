@@ -380,7 +380,7 @@ struct ObservationExtractionTests {
         let record = try ExchangeRecord(validating: json)
         #expect(record.kind == .active)
         #expect(record.subject == (try QuestionnaireExportFixtures.pseudonym))
-        #expect(record.version.identifier.identifier.value == "v0:test-key:1:RIiSEVoX9fCoWyNMZvL3QAPxmelpxzePPzRbQOfPtb0")
+        #expect(record.version.identifier.identifier.value == "v0:test-key:1:H_iEPBKNxgb-K0JbTwCz6mVOwPfYE_5v7eed793rkfk")
         try record.verifyVersion(in: scope)
         let graph = try ExchangeGraph(validating: json, kind: .active)
         try graph.validateDerivedKeys(in: scope)
@@ -394,7 +394,7 @@ struct ObservationExtractionTests {
             "v0:test-key:1:BJ68B1Ln-JzOKPDWOevEmnjQNsX0BheIosEdSGgRV1A",
             "v0:test-key:1:fZBQIWIeM0SUmHvsH68yGnBNNNz_jdJ9SFkWOMGuxKw",
             "v0:test-key:1:0Bqdjt59Tx6RlSNPK625TzKjLgrZiw6OHtnobZsfskk",
-            "v0:test-key:1:fE9dYA07a6yqebbrEAnnljfpr727wsDXFFvPxDPLuPI"
+            "v0:test-key:1:vWEnqVYPn6NbY1B5nX_YLI1qCplp7GrCquUM2owmsRU"
         ]))
     }
 
