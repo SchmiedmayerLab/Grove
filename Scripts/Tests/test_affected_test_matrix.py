@@ -442,14 +442,14 @@ class SourceChangeSelectionTests(unittest.TestCase):
 
     def test_a_shared_module_without_an_owner_uses_full_fallback_unless_consumers_are_enabled(self):
         head = package_dump([
-            target("GroveLegacyIdentifiers", path="Sources/GroveLegacyIdentifiers"),
-            target("GroveFoundation", ["GroveLegacyIdentifiers"], path="Sources/GroveFoundation"),
+            target("GroveUnownedModule", path="Sources/GroveUnownedModule"),
+            target("GroveFoundation", ["GroveUnownedModule"], path="Sources/GroveFoundation"),
             target("GroveChat", ["GroveFoundation"], path="Sources/GroveChat"),
         ])
         for enabled in (False, True):
             with self.subTest(include_transitive_consumers=enabled):
                 result = self.run_with_head(
-                    "Sources/GroveLegacyIdentifiers/Identifiers.swift",
+                    "Sources/GroveUnownedModule/Module.swift",
                     head=head, include_transitive_consumers=enabled,
                 )
 
@@ -460,6 +460,13 @@ class SourceChangeSelectionTests(unittest.TestCase):
                         self.assertEqual({job["package"] for job in json.loads(result[matrix])["include"]}, expected)
                 else:
                     self.assertEqual(result, run_selector("__ALL__"))
+
+    def test_legacy_identifiers_schedule_only_their_own_package(self):
+        result = run_selector("Sources/GroveLegacyIdentifiers/LegacyStorage.swift")
+
+        self.assertEqual(result["affected"], "GroveLegacyIdentifiers")
+        self.assertEqual(result["has_ui_jobs"], "false")
+        self.assertEqual(result["has_fhir_conformance"], "false")
 
     def test_shared_target_schedules_its_consumers_and_no_more(self):
         """A target every package does not consume must not schedule every package."""

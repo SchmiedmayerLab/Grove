@@ -924,11 +924,6 @@ var targets: [Target] = [
         providers: [.apt(["zlib1g-dev"])]
     ),
     .target(
-        name: "GroveLegacyIdentifiers",
-        swiftSettings: defaultSwiftSettings,
-        plugins: [] + defaultPlugins
-    ),
-    .target(
         name: "GroveFoundation",
         dependencies: [
             .target(name: "GroveFoundationObjC"),
@@ -964,8 +959,7 @@ var targets: [Target] = [
     .testTarget(
         name: "GroveFoundationTests",
         dependencies: [
-            .target(name: "GroveFoundation"),
-            .target(name: "GroveLegacyIdentifiers")
+            .target(name: "GroveFoundation")
         ],
         exclude: testTargetExcludes("GroveFoundationTests", additional: ["UITests"]),
         swiftSettings: defaultSwiftSettings,
@@ -1196,6 +1190,20 @@ var targets: [Target] = [
             .target(name: "GroveLLMOpenAIRealtime")
         ],
         exclude: testTargetExcludes("GroveLLMTests", additional: ["UITests"]),
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    // MARK: GroveLegacyIdentifiers
+    .target(
+        name: "GroveLegacyIdentifiers",
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    .testTarget(
+        name: "GroveLegacyIdentifiersTests",
+        dependencies: [
+            .target(name: "GroveLegacyIdentifiers")
+        ],
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins
     ),
