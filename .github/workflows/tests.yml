@@ -41,7 +41,10 @@ on:
 concurrency:
   # A called workflow keeps this group, so a full run (Scheduled Tests, Release Validation) gets its own:
   # a push to the same branch then neither cancels it nor is cancelled by it.
-  group: tests-${{ github.ref }}${{ inputs.run_all && '-all' || '' }}
+  # Every push to main gets a group of its own, so a merge never cancels the run of the merge before it. A run only covers
+  # what its own push changed: with a shared group, PRs merged in quick succession could leave the changes of the earlier
+  # ones untested. Turning off cancel-in-progress would not be enough, as GitHub keeps only one waiting run per group.
+  group: tests-${{ github.event_name == 'push' && github.sha || github.ref }}${{ inputs.run_all && '-all' || '' }}
   cancel-in-progress: true
 
 permissions:

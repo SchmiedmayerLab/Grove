@@ -26,7 +26,10 @@ on:
   workflow_call:
 
 concurrency:
-  group: deployment-floor-${{github.ref}}
+  # Every push to main gets a group of its own, so a merge never cancels the run of the merge before it. A run only covers
+  # what its own push changed: with a shared group, PRs merged in quick succession could leave the changes of the earlier
+  # ones untested. Turning off cancel-in-progress would not be enough, as GitHub keeps only one waiting run per group.
+  group: deployment-floor-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 permissions:
