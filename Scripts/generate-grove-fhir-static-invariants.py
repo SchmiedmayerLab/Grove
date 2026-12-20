@@ -249,6 +249,11 @@ def verify_static_pins(text, coverage_sha):
     marker = "enum GeneratedAudiogramInvariant {"
     require(text.count(marker) == 1, "audiogram plan roster changed")
     tail = text.split(marker, 1)[1]
+    marker = "\nenum GeneratedAudiogramValues {"
+    require(tail.count(marker) == 1, "audiogram value declaration missing or repeated")
+    tail, values = tail.split(marker)
+    # The exact projection binds both compiled plans and all effective slice identities to this guide.
+    require(digest((marker + values).encode()) == "c79e4e2b26ce1ab2fa36f518dc7eebc70dfbb90eeb66e5cdbc73d6f4e7036366", "audiogram value projection changed")
     audiogram = re.fullmatch(
         r'\s*static let coverageSHA256 = "([a-f0-9]{64})"\s*'
         r'static let profile = (\[[^\n]+\])\s*static let key = "([^"]+)"\s*'

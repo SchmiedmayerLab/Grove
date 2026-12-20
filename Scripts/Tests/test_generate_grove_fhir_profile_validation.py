@@ -270,9 +270,19 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertEqual(timezone_swift, checked_in.with_name("GeneratedTimezoneRules.swift").read_text())
         self.assertEqual(provenance_swift, checked_in.with_name("GeneratedProvenanceValidation.swift").read_text())
         prior = Path(os.environ["GROVE_PROFILE_PRIOR_COVERAGE"]).read_bytes()
-        self.assert_profile_inventory(coverage.encode(), prior, swift)
+        full_prior = Path(os.environ["GROVE_PROFILE_FULL_PRIOR_COVERAGE"]).read_bytes()
+        self.assert_profile_inventory(coverage.encode(), prior, swift, full_prior=full_prior)
 
-    def assert_profile_inventory(self, coverage, prior, swift):
+    def assert_profile_inventory(self, coverage, prior, swift, *, full_prior=None):
+        from generate_grove_fhir_full_guide import verify_append_only
+
+        self.assertIn(f'coverageSHA256 = "{generator.digest(coverage)}"', swift)
+        if full_prior is not None:
+            verify_append_only(full_prior, coverage)
+            coverage = full_prior
+        self.assert_historical_profile_inventory(coverage, prior)
+
+    def assert_historical_profile_inventory(self, coverage, prior):
         from generate_grove_fhir_full_guide import verify_append_only
 
         self.assertEqual(generator.digest(prior), "4332229810baafeda3359aeb05653a21d6d9ce41d5b836321a18b1e4f655a05a")
@@ -635,7 +645,6 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertEqual(facts["imposedProfiles"], [generator.HEART_RATE])
         self.assertEqual(facts["inheritedProfiles"], [generator.VITAL_SIGNS])
         self.assertEqual(facts["quantityUnit"], [1, 1])
-        self.assertIn(f'coverageSHA256 = "{generator.digest(coverage)}"', swift)
         questionnaire = "org.grovealliance.fhir.questionnaire#0.10.0"
         reachable = generator.distances(questionnaire, report["packages"])
         for kind, url in (("CodeSystem", "http://hl7.org/fhir/version-algorithm"),

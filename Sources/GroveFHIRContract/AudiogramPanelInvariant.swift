@@ -30,7 +30,7 @@ enum AudiogramPanelInvariant {
                   !outer.keys.contains(where: { $0.hasPrefix("value") }),
                   let frequency = matching(outer, url: "frequency"), let ear = matching(outer, url: "ear"),
                   let quantity = choice(frequency, "valueQuantity")?.object, plain(quantity), quantity["comparator"] == nil,
-                  case .number(let lexeme)? = quantity["value"], let number = exactFrequency(lexeme),
+                  case .number(let lexeme)? = quantity["value"], let number = boundedDecimal(lexeme),
                   let side = choice(ear, "valueCode")?.string, ascii(side) else {
                 return nil
             }
@@ -109,7 +109,7 @@ enum AudiogramPanelInvariant {
         return fields[name]
     }
 
-    private static func exactFrequency(_ lexeme: String) -> Decimal? {
+    static func boundedDecimal(_ lexeme: String) -> Decimal? {
         // Bounded ordinary decimal lexemes multiply exactly and truncate inside the FHIRPath Integer range.
         guard lexeme.utf8.count <= 16, !lexeme.contains("e"), !lexeme.contains("E"),
               let value = Decimal(string: lexeme, locale: Locale(identifier: "en_US_POSIX")),

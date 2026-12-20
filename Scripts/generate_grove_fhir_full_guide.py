@@ -17,6 +17,16 @@ NESTED_EXTENSION_APPLICATIONS = "5e9598540a557f85bbe099422f45084ebf4fe7b5d864071
 # Exact direct Extension identities, reused root shape, checks, and residual obligations.
 EXTENSION_ROOT_PLANS = "0830a893fe31ef48d4719a611ddfacb1937ed4c462e66d596c0b919fb2202df3"
 
+# Exact generated full-guide predecessor, before the nested primitive type append.
+FULL_COVERAGE = "9f316b01ef2f607aa245a5a6d76873fc30c63bd9003ab4e1a47bd4c028a91c57"
+PRIMITIVE_COVERAGE = "8d07ab176c6468ea7751c2028a41762c345aa3604a7fd5fda8b5a13979a8fbd3"
+FULL_BUNDLE_CATALOG = "4b34a148864e18fc24269c938973a940926bbe220be67d3ade592aed9746abb0"
+NESTED_PRIMITIVE_APPLICATIONS = "cf1261b03a0a01c16b30edd728dc9f5140b8fddb62a1cfedd619be7ce550867b"
+NESTED_PRIMITIVE_FIELDS = "e43ad74512678d60992ee6c0ba026c10784bfe5efe5b9694915b70b5acad14f7"
+COMBINED_COVERAGE = "87a3b141db56109d7b09080881350ad4aac900be00cfe7cf736f4b009f8e28d5"
+NESTED_COMPLEX_APPLICATIONS = "01675dd5e1792c2f568cf240c197c1307c7c8bacca3e2be570d916ad4108e088"
+NESTED_COMPLEX_FIELDS = "ad1515673de295146e3262f9413fe3836542bea607898dfe96d301343d5bee27"
+
 
 def require(condition, reason):
     if not condition:
@@ -59,6 +69,8 @@ def check_extension(old, new, family, arrays, unmapped_key):
     changing_metadata = set(arrays) | {"profiles", "scope", "counts", "excludedRuleCounts", "nestedExtensionApplications"}
     if family == "inheritedInvariantCoverage":
         changing_metadata.add("extensionRootProfiles")
+    if family == "nestedStructuralRuleCoverage":
+        changing_metadata.update({"primitiveTypeApplications", "complexCardinalityApplications"})
     require({k: v for k, v in previous.items() if k not in changing_metadata} ==
             {k: v for k, v in current.items() if k not in changing_metadata}, f"{family} prior family metadata changed")
     for array in arrays:
@@ -121,8 +133,126 @@ def verify_extension_roots(inherited):
             "reviewed direct Extension root application or unresolved inventory changed")
 
 
+def verify_nested_primitive_append(prior_raw, current_raw):
+    from collections import defaultdict
+    from generate_grove_fhir_nested_primitive_structural import existing_owners, PRIMITIVE_SCOPE, PRIMITIVE_TYPES
+    require(digest(prior_raw) == FULL_COVERAGE, "unexpected full-guide primitive predecessor")
+    require(digest(current_raw) == PRIMITIVE_COVERAGE, "unexpected primitive successor coverage")
+    old, new = json.loads(prior_raw), json.loads(current_raw)
+    require(current_raw == (canonical_json(new) + "\n").encode(), "noncanonical primitive successor")
+    changing = {"nestedStructuralRuleCoverage", "inheritedInvariantCoverage"}
+    require({k: v for k, v in old.items() if k not in changing} == {k: v for k, v in new.items() if k not in changing},
+            "raw or unrelated coverage changed in primitive successor")
+    prior, current = old["nestedStructuralRuleCoverage"], new["nestedStructuralRuleCoverage"]
+    ignored = {"fields", "profiles", "primitiveTypeApplications", "scope"}
+    require(current.get("scope") == prior["scope"] + PRIMITIVE_SCOPE, "primitive structural scope changed")
+    require({k: v for k, v in prior.items() if k not in ignored} == {k: v for k, v in current.items() if k not in ignored},
+            "nested structural metadata changed")
+    appended = check_extension(old, new, "nestedStructuralRuleCoverage", ("fields",), "unmappedRuleIDs")
+    require(len(appended) == current.get("primitiveTypeApplications") == 602
+            and len(current["fields"]) == len(prior["fields"]) + 132
+            and digest(canonical_json(current["fields"][len(prior["fields"]):]).encode()) == NESTED_PRIMITIVE_FIELDS
+            and digest(canonical_json(sorted((identity, rule_id, index) for identity, rule_id, index, _ in appended)).encode()) == NESTED_PRIMITIVE_APPLICATIONS,
+            "unreviewed nested primitive identities, fields or count")
+    owners = existing_owners(old)
+    mapped = defaultdict(set)
+    for identity, rule_id, _, field in appended:
+        rule = old["rules"][rule_id]
+        check, = field["checks"]
+        require(rule_id not in owners[identity] and rule["kind"] == "type" and rule["element"] == rule["path"]
+                and check["predicate"] == "primitiveType" and check["value"] in PRIMITIVE_TYPES
+                and rule["value"] == [{"code": check["value"]}], "new primitive owner disagrees with raw rule")
+        mapped[identity].add(rule_id)
+    before, after = old["inheritedInvariantCoverage"], new["inheritedInvariantCoverage"]
+    require({k: v for k, v in before.items() if k != "profiles"} == {k: v for k, v in after.items() if k != "profiles"},
+            "existing inherited tables or direct Extension rules changed")
+    require(len(before["profiles"]) == len(after["profiles"]), "inherited profile count changed")
+    for former, updated in zip(before["profiles"], after["profiles"], strict=True):
+        expected = dict(former, unmappedRuleIDs=sorted(set(former["unmappedRuleIDs"]) - mapped[tuple(former["identity"])]))
+        require(updated == expected, "inherited ownership changed beyond new primitive rules")
+    from generate_opaque_identifier_plans import plans
+    require(plans(old) == plans(new), "opaque predicate ownership changed")
+
+
+def verify_nested_complex_append(prior_raw, current_raw):
+    from collections import defaultdict
+    from generate_grove_fhir_nested_complex_cardinality import existing_owners, COMPLEX_SCOPE
+    require(digest(prior_raw) == PRIMITIVE_COVERAGE, "unexpected primitive cardinality predecessor")
+    require(digest(current_raw) == COMBINED_COVERAGE, "unexpected combined successor coverage")
+    old, new = json.loads(prior_raw), json.loads(current_raw)
+    require(current_raw == (canonical_json(new) + "\n").encode(), "noncanonical complex cardinality successor")
+    changing = {"nestedStructuralRuleCoverage", "inheritedInvariantCoverage"}
+    require({k: v for k, v in old.items() if k not in changing} == {k: v for k, v in new.items() if k not in changing},
+            "raw or unrelated coverage changed in complex cardinality successor")
+    prior, current = old["nestedStructuralRuleCoverage"], new["nestedStructuralRuleCoverage"]
+    ignored = {"fields", "profiles", "complexCardinalityApplications", "scope"}
+    require(current.get("scope") == prior["scope"] + COMPLEX_SCOPE, "complex cardinality structural scope changed")
+    require({k: v for k, v in prior.items() if k not in ignored} == {k: v for k, v in current.items() if k not in ignored},
+            "nested structural metadata changed")
+    appended = check_extension(old, new, "nestedStructuralRuleCoverage", ("fields",), "unmappedRuleIDs")
+    require(len(appended) == current.get("complexCardinalityApplications") == 271
+            and len(current["fields"]) == len(prior["fields"]) + 6
+            and digest(canonical_json(current["fields"][len(prior["fields"]):]).encode()) == NESTED_COMPLEX_FIELDS
+            and digest(canonical_json(sorted((identity, rule_id, index) for identity, rule_id, index, _ in appended)).encode()) == NESTED_COMPLEX_APPLICATIONS,
+            "unreviewed nested complex cardinality identities, fields or count")
+    owners = existing_owners(old)
+    mapped = defaultdict(set)
+    for identity, rule_id, _, field in appended:
+        rule = old["rules"][rule_id]
+        check = next(check for check in field["checks"] if check["ruleID"] == rule_id)
+        kind = rule["kind"]
+        require(rule_id not in owners[identity] and rule["element"] == rule["path"]
+                and ((kind == "min" and check["predicate"] == "minimum" and rule["value"] == check["bound"]
+                      and check["bound"] > 0)
+                     or (kind == "max" and check["predicate"] == "maximum" and rule["value"] == str(check["bound"]))),
+                "new complex cardinality owner disagrees with raw rule")
+        mapped[identity].add(rule_id)
+    before, after = old["inheritedInvariantCoverage"], new["inheritedInvariantCoverage"]
+    require({k: v for k, v in before.items() if k != "profiles"} == {k: v for k, v in after.items() if k != "profiles"},
+            "existing inherited tables or direct Extension rules changed")
+    require(len(before["profiles"]) == len(after["profiles"]), "inherited profile count changed")
+    for former, updated in zip(before["profiles"], after["profiles"], strict=True):
+        expected = dict(former, unmappedRuleIDs=sorted(set(former["unmappedRuleIDs"]) - mapped[tuple(former["identity"])]))
+        require(updated == expected, "inherited ownership changed beyond new complex cardinality rules")
+    from generate_opaque_identifier_plans import plans
+    require(plans(old) == plans(new), "opaque predicate ownership changed")
+
+
+
+def verify_combined_nested_append(prior_raw, current_raw):
+    """Replay both exact append transitions without publishing an intermediate coverage artifact."""
+    from generate_grove_fhir_nested_complex_cardinality import COMPLEX_SCOPE
+    require(digest(current_raw) == COMBINED_COVERAGE, "unexpected combined coverage")
+    intermediate = json.loads(current_raw)
+    nested = intermediate["nestedStructuralRuleCoverage"]
+    fields = nested["fields"]
+    cutoff = len(fields) - 6
+    require(cutoff == 525 and nested.pop("complexCardinalityApplications") == 271
+            and nested["scope"].endswith(COMPLEX_SCOPE), "combined cardinality suffix differs")
+    nested["scope"] = nested["scope"].removesuffix(COMPLEX_SCOPE)
+    mapped = {}
+    for profile in nested["profiles"]:
+        added = [i for i in profile["fieldIndexes"] if i >= cutoff]
+        rules = {check["ruleID"] for i in added for check in fields[i]["checks"]}
+        mapped[tuple(profile["identity"])] = rules
+        profile["fieldIndexes"] = [i for i in profile["fieldIndexes"] if i < cutoff]
+        profile["unmappedRuleIDs"] = sorted(set(profile["unmappedRuleIDs"]) | rules)
+    nested["fields"] = fields[:cutoff]
+    for profile in intermediate["inheritedInvariantCoverage"]["profiles"]:
+        profile["unmappedRuleIDs"] = sorted(set(profile["unmappedRuleIDs"]) | mapped[tuple(profile["identity"])])
+    primitive_raw = (canonical_json(intermediate) + "\n").encode()
+    verify_nested_primitive_append(prior_raw, primitive_raw)
+    verify_nested_complex_append(primitive_raw, current_raw)
+
+
 def verify_append_only(prior_raw, current_raw):
-    """Gate the first unified successor against the exact reviewed wearable report."""
+    """Gate a reviewed successor against its exact retained predecessor."""
+    if digest(prior_raw) == FULL_COVERAGE:
+        if digest(current_raw) == COMBINED_COVERAGE:
+            verify_combined_nested_append(prior_raw, current_raw)
+        else:
+            verify_nested_primitive_append(prior_raw, current_raw)
+        return
     require(digest(prior_raw) == PRIOR_COVERAGE, "unexpected prior wearable coverage")
     old, new = json.loads(prior_raw), json.loads(current_raw)
     require(current_raw == (canonical_json(new) + "\n").encode(), "noncanonical unified coverage")
@@ -191,11 +321,17 @@ def rebind_bundle_catalog(text, coverage_sha):
     """Extend only the exact already-reviewed inventory row; preserve every historical pin."""
     require(len(coverage_sha) == 64 and all(c in "0123456789abcdef" for c in coverage_sha),
             "invalid Bundle coverage digest")
-    prior = f'        "{REVISION}": ["{PRIOR_COVERAGE}"],'
-    updated = f'        "{REVISION}": ["{PRIOR_COVERAGE}", "{coverage_sha}"],'
-    if coverage_sha == PRIOR_COVERAGE:
-        updated = prior
+    require(coverage_sha in {PRIOR_COVERAGE, FULL_COVERAGE, PRIMITIVE_COVERAGE, COMBINED_COVERAGE},
+            "unreviewed Bundle coverage transition")
+    if coverage_sha in {PRIMITIVE_COVERAGE, COMBINED_COVERAGE}:
+        prior = f'        "{REVISION}": ["{PRIOR_COVERAGE}", "{FULL_COVERAGE}"],'
+        updated = f'        "{REVISION}": ["{PRIOR_COVERAGE}", "{FULL_COVERAGE}", "{coverage_sha}"],'
+        expected = FULL_BUNDLE_CATALOG
+    else:
+        prior = f'        "{REVISION}": ["{PRIOR_COVERAGE}"],'
+        updated = prior if coverage_sha == PRIOR_COVERAGE else f'        "{REVISION}": ["{PRIOR_COVERAGE}", "{FULL_COVERAGE}"],'
+        expected = PRIOR_BUNDLE_CATALOG
     original = text.replace(updated, prior) if text.count(updated) == 1 else text
-    require(digest(original.encode()) == PRIOR_BUNDLE_CATALOG and original.count(prior) == 1,
-            "Bundle attribution source differs from the reviewed catalog")
+    require(digest(original.encode()) == expected and original.count(prior) == 1,
+            "Bundle attribution source differs from the exact reviewed predecessor")
     return original.replace(prior, updated)

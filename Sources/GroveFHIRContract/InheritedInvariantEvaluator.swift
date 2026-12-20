@@ -351,7 +351,7 @@ extension InheritedInvariantEvaluator.Arm {
     }
 
     /// A bounded lexical subset establishes an actual typed value; other representations defer.
-    private func provedPrimitiveValue(_ value: LosslessJSONValue) -> Bool {
+    func provedPrimitiveValue(_ value: LosslessJSONValue) -> Bool {
         guard member.wireKind.matches(value) else {
             return false
         }

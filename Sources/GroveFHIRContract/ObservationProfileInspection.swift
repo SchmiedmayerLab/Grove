@@ -178,12 +178,19 @@ package enum ObservationProfileInspection {
         )
         var findings = summary.diagnostics(after: [])
         if identities.contains(GeneratedAudiogramInvariant.profile),
-           GeneratedAudiogramInvariant.coverageSHA256 == GeneratedProfileValidation.coverageSHA256,
-           let failure = try AudiogramPanelInvariant.failure(root, remaining: &remaining) {
-            findings.append(failure)
+           GeneratedAudiogramInvariant.coverageSHA256 == GeneratedProfileValidation.coverageSHA256 {
+            if let failure = try AudiogramPanelInvariant.failure(root, remaining: &remaining) {
+                findings.append(failure)
+            }
+            findings += try AudiogramValueInvariants.panel(root, remaining: &remaining)
         }
         try _Concurrency.Task<Never, Never>.checkCancellation()
         var seen: Set<ProducerDiagnostic> = []
+        for identity in identities {
+            if let failure = HealthKitPercentDomain.failure(root, identity: identity, remaining: &remaining) {
+                findings.append(failure)
+            }
+        }
         return Evidence(direct: identities, imposed: imposed, inherited: inherited, result: .init(
             errors: findings.filter { seen.insert($0).inserted },
             unresolved: [diagnostic(remaining > 0 ? "profile.graph-coverage" : "profile.occurrence-budget")]

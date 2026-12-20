@@ -74,8 +74,8 @@ extension StructuralRuleEvaluator {
                 return nil
             }
             failures = occurrences.indices.filter { !WireKind.boolean.matches(occurrences[$0]) }
-        case .identifierRolePattern:
-            return nil  // Executed only under the exact slice partition.
+        case .identifierRolePattern, .primitiveType:
+            return nil  // Executed only under their exact nested selection.
         case .literalCode(let expected):
             guard count > 0, literalShape, occurrences.allSatisfy(Self.plainCode) else {
                 return nil
@@ -237,7 +237,7 @@ extension StructuralRuleEvaluator {
 
 extension StructuralRuleEvaluator {
     private static func resolveParents(
-        _ path: [Member], root: [String: LosslessJSONValue], remaining: inout Int
+        _ path: [Member], root: [String: LosslessJSONValue], remaining: inout Int, requireKnownModifierContext: Bool = false
     ) -> ParentResolution {
         var current = [ParentOccurrence(members: root, indices: .init())]
         for step in path {
@@ -248,7 +248,9 @@ extension StructuralRuleEvaluator {
                 }
                 for (index, occurrence) in occurrences.enumerated() {
                     guard step.wireKind.matches(occurrence), let object = occurrence.object,
-                          object["modifierExtension"] == nil, let indices = parent.indices.appending(index) else {
+                          object["modifierExtension"] == nil,
+                          !requireKnownModifierContext || !hasUnprovedModifierContext(object),
+                          let indices = parent.indices.appending(index) else {
                         return .unresolved
                     }
                     next.append(ParentOccurrence(members: object, indices: indices))
@@ -265,6 +267,14 @@ extension StructuralRuleEvaluator {
     static func evaluateNested(
         _ field: Field, root: [String: LosslessJSONValue], remaining: inout Int, detailed: Bool
     ) -> NestedResolution {
+        if field.checks.count == 1, let rule = field.checks.first, case .primitiveType = rule.predicate {
+            guard !hasUnprovedModifierContext(root), case .known(let parents) = resolveParents(
+                field.parents, root: root, remaining: &remaining, requireKnownModifierContext: true
+            ) else {
+                return .unresolved
+            }
+            return evaluateNestedPrimitiveType(field, rule: rule, parents: parents, remaining: &remaining, detailed: detailed)
+        }
         guard case .known(let parents) = resolveParents(field.parents, root: root, remaining: &remaining) else {
             return .unresolved
         }
@@ -294,5 +304,66 @@ extension StructuralRuleEvaluator {
             }
         }
         return .findings(findings)
+    }
+
+    /// An ordinary nested primitive uses the same bounded lexical and companion reader as inherited predicates.
+    /// Lexical representations outside that reader's proved subset remain unresolved.
+    private static func evaluateNestedPrimitiveType(
+        _ field: Field, rule: Rule, parents: [ParentOccurrence], remaining: inout Int, detailed: Bool
+    ) -> NestedResolution {
+        guard case .primitiveType(let code) = rule.predicate else {
+            return .unresolved
+        }
+        let arm = InheritedInvariantEvaluator.Arm(
+            name: field.name,
+            repeating: field.member.repeating,
+            wireKind: field.wireKind,
+            representation: .primitive,
+            typeCode: code,
+            shape: nil
+        )
+        var findings: [FieldOutcome] = []
+        var applicable = false
+        for parent in parents {
+            let count: Int
+            var failed: [Int] = []
+            if parent.members[field.member.metadataName] != nil {
+                guard case .known(let occurrences) = arm.read(parent.members, remaining: &remaining, allowEmptyObject: false) else {
+                    return .unresolved
+                }
+                do {
+                    for occurrence in occurrences {
+                        try StaticObservationPresenceProjection.proveOccurrence(
+                            occurrence, remaining: &remaining, requireLiteralPrimitiveExtensionPayload: true
+                        )
+                    }
+                } catch {
+                    return .unresolved
+                }
+                count = occurrences.count
+            } else {
+                guard case .known(let occurrences) = field.member.occurrences(in: parent.members, remaining: &remaining) else {
+                    return .unresolved
+                }
+                count = occurrences.count
+                for (index, occurrence) in occurrences.enumerated() {
+                    if !field.wireKind.matches(occurrence) {
+                        failed.append(index)
+                    } else if !arm.provedPrimitiveValue(occurrence) {
+                        return .unresolved
+                    }
+                }
+            }
+            guard count > 0 else {
+                continue
+            }
+            applicable = true
+            if detailed || !failed.isEmpty {
+                findings.append(.init(
+                    rule: rule, passed: failed.isEmpty, occurrenceCount: count, parents: parent.indices, failures: failed
+                ))
+            }
+        }
+        return applicable ? .findings(findings) : .notApplicable
     }
 }

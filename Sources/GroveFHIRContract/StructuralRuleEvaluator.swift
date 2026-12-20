@@ -96,7 +96,7 @@ package enum StructuralRuleEvaluator {
     }
 
     enum Predicate: Equatable, Sendable {
-        case minimum(Int), maximum(Int), booleanType, literalCode(String), identifierRolePattern
+        case minimum(Int), maximum(Int), booleanType, literalCode(String), identifierRolePattern, primitiveType(String)
     }
 
     struct Rule: Sendable {

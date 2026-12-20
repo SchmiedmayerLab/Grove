@@ -50,7 +50,9 @@ enum StaticObservationPresenceProjection {
         return occurrences
     }
 
-    static func proveOccurrence(_ occurrence: InheritedInvariantEvaluator.Occurrence, remaining: inout Int) throws {
+    static func proveOccurrence(
+        _ occurrence: InheritedInvariantEvaluator.Occurrence, remaining: inout Int, requireLiteralPrimitiveExtensionPayload: Bool = false
+    ) throws {
         try Task.checkCancellation()
         guard !StructuralRuleEvaluator.hasUnprovedModifierContext(occurrence.members) else {
             throw FHIRPathEvaluationError.unsupported("Unproved observation occurrence modifiers")
@@ -65,11 +67,13 @@ enum StaticObservationPresenceProjection {
             throw FHIRPathEvaluationError.unsupported("Unproved empty primitive")
         }
         for value in extensions {
-            try provePrimitiveExtension(value, remaining: &remaining)
+            try provePrimitiveExtension(value, remaining: &remaining, requireLiteralPrimitivePayload: requireLiteralPrimitiveExtensionPayload)
         }
     }
 
-    private static func provePrimitiveExtension(_ value: LosslessJSONValue, remaining: inout Int) throws {
+    private static func provePrimitiveExtension(
+        _ value: LosslessJSONValue, remaining: inout Int, requireLiteralPrimitivePayload: Bool
+    ) throws {
         // Prove simple value-bearing extensions with the same bounded datatype readers.
         // Nested extensions and their unknown payload shapes defer.
         let valueMember = GeneratedProfileValidation.inheritedInvariantMembers[Generated.extensionValueMember]
@@ -83,7 +87,9 @@ enum StaticObservationPresenceProjection {
               urls.count == 1, urls[0].hasValue,
               let payload = try readMember(valueMember, object, remaining: &remaining).first,
               payload.members["implicitRules"] == nil, payload.members["modifierExtension"] == nil,
-              payload.representation != .primitive || (payload.hasValue && payload.members.isEmpty) else {
+              payload.representation != .primitive || (payload.hasValue && payload.members.isEmpty),
+              !requireLiteralPrimitivePayload || (payload.representation == .primitive
+                  && object["url"]?.string.map(InheritedInvariantEvaluator.literalAbsoluteURL) == true) else {
             throw FHIRPathEvaluationError.unsupported("Unproved primitive extension")
         }
     }

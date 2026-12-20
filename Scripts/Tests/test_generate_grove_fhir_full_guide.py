@@ -197,12 +197,43 @@ class FullGuideTests(unittest.TestCase):
 
     def test_bundle_rebind_only_exact_allowlist_entry(self):
         text = f'prefix\n        "{profiles.REVISION}": ["{full.PRIOR_COVERAGE}"],\nsuffix\n'
-        with patch.object(full, "PRIOR_BUNDLE_CATALOG", profiles.digest(text.encode())):
+        with patch.object(full, "PRIOR_BUNDLE_CATALOG", profiles.digest(text.encode())), \
+                patch.object(full, "FULL_COVERAGE", self.sha):
             result = full.rebind_bundle_catalog(text, self.sha)
             self.assertEqual(result, text.replace(full.PRIOR_COVERAGE + '"', full.PRIOR_COVERAGE + '", "' + self.sha + '"'))
             self.assertEqual(full.rebind_bundle_catalog(result, self.sha), result)
             with self.assertRaises(ValueError):
                 full.rebind_bundle_catalog(text + "changed", self.sha)
+
+    def test_bundle_rebind_requires_intermediate_full_guide_pin(self):
+        one = f'prefix\n        "{profiles.REVISION}": ["{full.PRIOR_COVERAGE}"],\nsuffix\n'
+        two = one.replace(full.PRIOR_COVERAGE + '"', full.PRIOR_COVERAGE + '", "' + full.FULL_COVERAGE + '"')
+        with patch.object(full, "PRIOR_BUNDLE_CATALOG", profiles.digest(one.encode())), \
+                patch.object(full, "FULL_BUNDLE_CATALOG", profiles.digest(two.encode())):
+            self.assertEqual(full.rebind_bundle_catalog(one, full.FULL_COVERAGE), two)
+            with self.assertRaises(ValueError):
+                full.rebind_bundle_catalog(one, full.PRIMITIVE_COVERAGE)
+            three = full.rebind_bundle_catalog(two, full.PRIMITIVE_COVERAGE)
+            self.assertEqual(full.rebind_bundle_catalog(three, full.PRIMITIVE_COVERAGE), three)
+            for invalid in (two + "changed", three + "changed"):
+                with self.assertRaises(ValueError):
+                    full.rebind_bundle_catalog(invalid, full.PRIMITIVE_COVERAGE)
+            with self.assertRaises(ValueError):
+                full.rebind_bundle_catalog(one, "0" * 64)
+
+    def test_combined_bundle_rebind_preserves_exact_full_guide_pin(self):
+        one = f'prefix\n        "{profiles.REVISION}": ["{full.PRIOR_COVERAGE}"],\nsuffix\n'
+        two = one.replace(full.PRIOR_COVERAGE + '"', full.PRIOR_COVERAGE + '", "' + full.FULL_COVERAGE + '"')
+        with patch.object(full, "PRIOR_BUNDLE_CATALOG", profiles.digest(one.encode())), \
+                patch.object(full, "FULL_BUNDLE_CATALOG", profiles.digest(two.encode())):
+            three = full.rebind_bundle_catalog(two, full.COMBINED_COVERAGE)
+            self.assertIn(full.FULL_COVERAGE, three)
+            self.assertIn(full.COMBINED_COVERAGE, three)
+            self.assertNotIn(full.PRIMITIVE_COVERAGE, three)
+            self.assertEqual(full.rebind_bundle_catalog(three, full.COMBINED_COVERAGE), three)
+            for invalid in (one, two + "changed", three + "changed"):
+                with self.assertRaises(ValueError):
+                    full.rebind_bundle_catalog(invalid, full.COMBINED_COVERAGE)
 
     def test_static_output_uses_same_coverage_and_compiler_for_all_plan_families(self):
         path = Path(__file__).resolve().parents[1] / "generate-grove-fhir-static-invariants.py"

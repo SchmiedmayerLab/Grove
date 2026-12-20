@@ -9,6 +9,7 @@ import json
 import subprocess
 import textwrap
 
+from generate_grove_fhir_audiogram_values import value_swift
 from generate_grove_fhir_profile_validation import canonical_json, digest
 
 PROFILE = ["org.grovealliance.fhir.healthkit#0.10.0",
@@ -36,7 +37,8 @@ def audiogram_swift(coverage, compiler):
         raise ValueError("Audiogram expression plan changed")
     lines = textwrap.wrap(base64.b64encode(plan).decode(), 100)
     coverage_sha = digest((canonical_json(coverage) + "\n").encode())
-    return "\n".join(["", "enum GeneratedAudiogramInvariant {", f'    static let coverageSHA256 = "{coverage_sha}"',
+    root = "\n".join(["", "enum GeneratedAudiogramInvariant {", f'    static let coverageSHA256 = "{coverage_sha}"',
                      f"    static let profile = {json.dumps(PROFILE)}",
                      f'    static let key = "{KEY}"', f"    static let rule = {RULE}", f'    static let planSHA256 = "{PLAN}"',
                      '    static let planBase64 = """', *["    " + line for line in lines], '    """', "}", ""])
+    return root + value_swift(coverage, compiler, coverage_sha, PROFILE)
