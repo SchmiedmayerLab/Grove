@@ -220,6 +220,10 @@ package enum StructuralRuleEvaluator {
             priorIDs: findings.map(\.rule.id) + invariants.findings.map(\.rule.id) + unresolvedIDs + absentIDs,
             remaining: &remaining
         )
+        let staticInvariants = StaticMobileInvariantEvaluator.evaluate(
+            root, profileIdentity: profileIdentity, remaining: &remaining
+        )
+        let staticMappedCount = staticInvariants.findings.count + staticInvariants.unresolved.count
         // Preserve the traversal budget available to the existing rule families.
         let fixedCodes = collectComponentFixedCodes(
             GeneratedProfileValidation.componentFixedCodes[profileIdentity] ?? [],
@@ -232,11 +236,11 @@ package enum StructuralRuleEvaluator {
             identity: profileIdentity,
             inventorySHA256: GeneratedProfileValidation.coverageSHA256,
             findings: findings + empty.findings + fixedCodes.findings,
-            invariantFindings: invariants.findings,
-            unresolvedRuleIDs: unresolvedIDs + fixedCodes.unresolved,
+            invariantFindings: invariants.findings + staticInvariants.findings,
+            unresolvedRuleIDs: unresolvedIDs + staticInvariants.unresolved + fixedCodes.unresolved,
             notApplicableRuleIDs: absentIDs + empty.notApplicable + fixedCodes.notApplicable,
             effectiveRuleCount: nested.effectiveRuleCount,
-            unmappedRuleCount: inherited.unmappedRuleCount - empty.mappedCount,
+            unmappedRuleCount: inherited.unmappedRuleCount - empty.mappedCount - staticMappedCount,
             unresolvedReferenceCount: nested.unresolvedReferenceCount,
             requiredImposedProfiles: nested.requiredImposedProfiles,
             unresolvedProfileReferenceIDs: nested.unresolvedProfileReferenceIDs

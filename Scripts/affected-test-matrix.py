@@ -143,6 +143,7 @@ FHIR_VALIDATION_PATHS = {
     "Scripts/generate-grove-fhir-guide-example-fixtures.py",
     "Scripts/generate-grove-fhir-producer-manifest.py",
     "Scripts/generate-grove-fhir-semantic-vector-fixtures.py",
+    "Scripts/generate-grove-fhir-static-invariants.py",
     "Scripts/generate-grove-fhir-swift-contract.py",
     "Scripts/generate_grove_fhir_profile_validation.py",
     "Scripts/generate_grove_fhir_empty_occurrence.py",

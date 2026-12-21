@@ -16,10 +16,10 @@ from collections import defaultdict, deque
 import grove_fhir_source_evidence as source_evidence
 
 # The offline source candidate is independent of the released producer conformance pin.
-REVISION = "66a22f1f567b31d8dce43b14ddd4713c34cea135"
+REVISION = "67cdc0bbd97b6881a185a9847279a149b3be6df8"
 VERSION = "0.10.0"
-SOURCE_EVIDENCE_SHA = "e8b44ce5303143d29835f4eb3398e9115bc2594167a17dbaba4a713590becb11"
-PROVENANCE_SHA = "817129cce3595c8ed916a995efe4a4007e44d35bdb3cbe582c5f639249e34680"
+SOURCE_EVIDENCE_SHA = "b8e5eb699b4ad84d382f9da5c38247fe159e4f47070afa342bb3e786991c2371"
+PROVENANCE_SHA = "6ede820675f73d38b75b8efb9c1a2664ba54f48f40c9ce192a3d04cd844f3e32"
 FHIR = "http://hl7.org/fhir/StructureDefinition/"
 GROVE = "https://grovealliance.org/fhir/"
 IMPOSE = FHIR + "structuredefinition-imposeProfile"
