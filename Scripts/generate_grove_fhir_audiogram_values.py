@@ -10,6 +10,7 @@ import subprocess
 import textwrap
 
 PIN = "d89a2ce8ee26b67cbe2a479d4c1cabc0282a39445b604a96eb670c1ab0523f8e"
+STUDY_CONDITION_PIN = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
 SPECS = {
     "frequency": ("healthkit-audiogram-frequency-1", "Quantity", "value > 0",
                   "71041bc0313e7e5053615aa253ad4e2bbd1c4106247cf567d52e0ef4b18257d0"),
@@ -20,11 +21,11 @@ SPECS = {
 
 
 def value_swift(coverage, compiler, coverage_sha, panel):
-    if coverage_sha != PIN:
+    if coverage_sha not in {PIN, STUDY_CONDITION_PIN}:
         raise ValueError("Unreviewed audiogram value inventory")
     extension = [panel[0], panel[1].replace("-panel", "-sensitivity-test"), panel[2]]
     lines = ["", "enum GeneratedAudiogramValues {", f"    static let profile = {json.dumps(extension)}",
-             f'    static let coverage = "{PIN}"']
+             f'    static let coverage = "{coverage_sha}"']
     for _, kind, expr, expected in SPECS.values():
         plan = subprocess.run([str(compiler.resolve())], input=expr.encode(), stdout=subprocess.PIPE, check=True, timeout=20).stdout
         if hashlib.sha256(plan).hexdigest() != expected:

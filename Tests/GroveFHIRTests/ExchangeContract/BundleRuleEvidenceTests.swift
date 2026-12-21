@@ -20,6 +20,17 @@ import Testing
 struct BundleRuleEvidenceTests {
     private typealias Fixtures = ExchangeRecordFixtures
 
+    private static let absentEntryBranchRules = [
+        16892, 16893, 16894, 16895, 16896, 16898, 16899, 16900, 16901, 16902, 16905, 16906,
+        16907, 16908, 16909, 16911, 16912, 16913, 16914, 16916, 16917, 16918, 16926, 16927,
+        16928, 16929, 16930, 16932, 16933, 16934, 16935, 16936, 16939, 16940, 16941, 16942,
+        16943, 16945, 16946, 16947, 16948, 16950, 16951, 16952, 16953, 16955, 16956, 16957,
+        16958, 16960, 16961, 16962, 16963, 16965, 16966, 16967, 16968, 16970, 16971, 16972,
+        16980, 16981, 16982, 16983, 16984, 16986, 16987, 16988, 16989, 16990, 16993, 16994,
+        16995, 16996, 16998, 16999, 17000, 17001, 17003, 17004, 17005, 17006, 17008, 17009,
+        17010, 17011, 17013, 17014, 17015, 17017, 17018, 17019
+    ]
+
     private func record() throws -> ExchangeRecord {
         let assembler = try Fixtures.assembler()
         var draft = try Fixtures.draft(assembler: assembler)
@@ -167,20 +178,23 @@ struct BundleRuleEvidenceTests {
             16836, 16842, 16850, 16851, 16852, 16853, 16855, 16856, 16858, 16859,
             16872, 16873, 16874, 16876, 16877, 16879, 16881, 16882, 16884
         ]
-        let absentLinks = [16869, 16870]
-        let expectedRules = Array(16686...16709) + [16834, 16835] + headerRules + entryRules + absentLinks
+        let absentRootRules = [16716, 16728, 16742, 16748, 16757, 16782, 16810]
+        let absentEntryRules = [16846, 16869, 16870] + Self.absentEntryBranchRules
+        let expectedRules = Array(16686...16709) + [16834, 16835] + headerRules + entryRules + absentRootRules + absentEntryRules
         #expect(evidence.bundle.findings.map(\.rule.id) == expectedRules.sorted())
         for finding in evidence.bundle.findings {
             if headerRules.contains(finding.rule.id) {
                 #expect(finding.status == .verified && finding.entryIndices.isEmpty)
             } else if entryRules.contains(finding.rule.id) {
                 #expect(finding.status == .verified && finding.entryIndices == Array(entries.indices))
-            } else if absentLinks.contains(finding.rule.id) {
+            } else if absentRootRules.contains(finding.rule.id) {
+                #expect(finding.status == .notApplicable && finding.entryIndices.isEmpty)
+            } else if absentEntryRules.contains(finding.rule.id) {
                 #expect(finding.status == .notApplicable && finding.entryIndices == Array(entries.indices))
             }
         }
         #expect(evidence.bundle.effectiveRuleCount == 339)
-        #expect(evidence.bundle.unmappedRuleCount == 282)
+        #expect(evidence.bundle.unmappedRuleCount == 182)
         #expect(evidence.bundle.effectiveReferenceCount == 58)
         let expectedAbsent = Array(4163...4174) + Array(4176...4208) + [4210, 4212]
         #expect(evidence.bundle.inapplicableReferences.map(\.id) == expectedAbsent)
@@ -195,6 +209,27 @@ struct BundleRuleEvidenceTests {
         #expect(!evidence.complete)
         #expect(inspected.result.diagnostics.contains { $0.code == "profile.graph-coverage" })
         #expect(!WearableProfileValidator.admissionQualified)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["GROVE_ENTRY_BRANCH_PROOF_DIR"] != nil))
+    func rejectsOfficialCollectionEntryOperationControls() throws {
+        let directory = try #require(ProcessInfo.processInfo.environment["GROVE_ENTRY_BRANCH_PROOF_DIR"])
+        let corpus = [
+            ("search", "8d50746f7a7913df1730d805251d0d568ec7a96061e33bed32370db66b36d7e1"),
+            ("request", "9cd4e4516f9f1ebf17d1d6682f1e241e015f3d07609702f578c5fc11e065c549"),
+            ("response", "a58074e427804258fac7ae60009ab7b4281122e59e18d355b5ef697000f96dfe")
+        ]
+        for (branch, digest) in corpus {
+            let file = URL(fileURLWithPath: directory).appendingPathComponent("healthkit-collection-entry-\(branch).json")
+            let bytes = try Data(contentsOf: file)
+            try #require(SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined() == digest)
+            #expect(throws: ExchangeGraphError.self) {
+                _ = try ExchangeGraph(validating: bytes, kind: .active)
+            }
+            let result = WearableProfileValidator.validate(graphJSON: bytes, kind: .active)
+            #expect(result.outcome == .invalid)
+            #expect(result.diagnostics.contains { $0.code == "mobile-exchange.collection-entry-operation" })
+        }
     }
 
     @Test(.enabled(if: ProcessInfo.processInfo.environment["GROVE_ACTIVE_BUNDLE_PROOF_DIR"] != nil))
@@ -264,6 +299,15 @@ struct BundleRuleEvidenceTests {
             #expect(!standalone.invariantFindings.contains { $0.rule.id == 16836 })
             #expect(structure.unmappedRuleCount == standalone.unmappedRuleCount)
             #expect(structure.unresolvedReferenceCount == standalone.unresolvedReferenceCount)
+            let absentRules: Set<Int> = [16716, 16728, 16742, 16748, 16757, 16782, 16810, 16846, 16894, 16908, 16928, 16942, 16982]
+            let absenceFindings = evidence.bundle.findings.filter { absentRules.contains($0.rule.id) }
+            #expect(Set(absenceFindings.map(\.rule.id)) == absentRules)
+            #expect(absenceFindings.count == absentRules.count)
+            let allAbsent = absenceFindings.allSatisfy { $0.status == .notApplicable }
+            #expect(allAbsent)
+            let entryBranchFindings = evidence.bundle.findings.filter { Self.absentEntryBranchRules.contains($0.rule.id) }
+            #expect(entryBranchFindings.map(\.rule.id) == Self.absentEntryBranchRules)
+            #expect(entryBranchFindings.allSatisfy { $0.status == .notApplicable && $0.entryIndices == Array(0..<10) })
             let fullURLValues = structure.invariantFindings.filter { $0.rule.id == 16874 }
             #expect(fullURLValues.map(\.occurrenceIndices) == (0..<10).map { [$0, 0] })
             let fullURLsPassed = fullURLValues.allSatisfy(\.passed)
@@ -363,11 +407,23 @@ struct BundleRuleEvidenceTests {
         #expect(identifier?.isAbsent(in: ["_identifier": .object([:])]) == false)
         #expect(use?.isAbsent(in: ["identifier": .object(["_use": .object([:])])]) == false)
         #expect(extensions?.isAbsent(in: ["identifier": .object(["extension": .array([])])]) == false)
+        let absentID = GeneratedProfileValidation.exchangeRuleAbsenceGroups.first {
+            $0.rules.contains { $0.id == 16846 }
+        }
+        #expect(absentID?.isAbsent(in: ["entry": .array([.object([:]), .object([:])])]) == true)
+        #expect(absentID?.isAbsent(in: ["entry": .array([.object([:]), .object(["_id": .object([:])])])]) == false)
+        #expect(absentID?.isAbsent(in: ["entry": .array([.object([:]), .object(["id": .null])])]) == false)
         let request = current.first { $0.member == "request" }
         #expect(request?.isAbsent(in: ["entry": .array([.object([:]), .object([:])])]) == true)
         #expect(request?.isAbsent(in: ["entry": .array([.object([:]), .object(["request": .object([:])])])]) == false)
         #expect(request?.isAbsent(in: ["entry": .array([.object([:]), .null])]) == false)
         #expect(request?.isAbsent(in: ["entry": .array([.object([:])]), "_entry": .object([:])]) == false)
+        for member in ["search", "request", "response"] {
+            let group = GeneratedProfileValidation.exchangeRuleAbsenceGroups.first { $0.member == member }
+            #expect(group?.isAbsent(in: ["entry": .array([.object([:]), .object([:])])]) == true)
+            #expect(group?.isAbsent(in: ["entry": .array([.object([:]), .object([member: .null])])]) == false)
+            #expect(group?.isAbsent(in: ["entry": .array([.object([:]), .object(["_" + member: .object([:])])])]) == false)
+        }
         let modifiers = current.first { $0.member == "modifierExtension" }
         #expect(modifiers?.isAbsent(in: ["entry": .array([.object([:]), .object(["modifierExtension": .array([])])])]) == false)
     }

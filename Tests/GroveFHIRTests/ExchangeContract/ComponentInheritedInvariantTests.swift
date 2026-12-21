@@ -121,7 +121,7 @@ struct ComponentInheritedInvariantTests {
         let motionBytes = try Data(contentsOf: root.appendingPathComponent("Observation-HealthKitHeartRateObservationExample.json"))
         let panelBytes = try Data(contentsOf: root.appendingPathComponent("Observation-HealthkitAudiogramPanelExample.json"))
         #expect(SHA256.hash(data: motionBytes).map { String(format: "%02x", $0) }.joined()
-            == "47adc66711a4a9b64a2e973982425fc94b0bfe1997d67ff684a2cc3cafe5c3ee")
+            == "e2835679f0a2f6e1cbce4056ff5e08c4219c36d9f3eb41f36ab74abb9faff344")
         #expect(SHA256.hash(data: panelBytes).map { String(format: "%02x", $0) }.joined()
             == "16f8923df6992d982f136fca28916c26d961607e794463908eb1aded19ba0e3a")
         let motion = try #require(StructuralRuleEvaluator.evaluate(LosslessJSONValue(parsing: motionBytes), profileIdentity: healthKit))
@@ -134,7 +134,11 @@ struct ComponentInheritedInvariantTests {
             Issue.record("Expected the signed motion-context binding selector")
             return
         }
-        #expect(field == 63)
+        try #require(GeneratedProfileValidation.requiredBindingFields.indices.contains(field))
+        let motionBinding = GeneratedProfileValidation.requiredBindingFields[field]
+        #expect(motionBinding.ruleID == 2731)
+        #expect(motionBinding.componentSlice?.name == "heartRateMotionContext")
+        #expect(motionBinding.name == "valueCodeableConcept")
         #expect(motion.invariantFindings.filter { $0.rule.id == motionValue }.map(\.occurrenceIndices) == [[0, 0]])
         #expect(motion.invariantFindings.first { $0.rule.id == motionValue }?.passed == true)
         for (index, code) in ["91375-6", "91374-9"].enumerated() {

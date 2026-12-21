@@ -31,7 +31,7 @@ struct ActiveConversionInspectionTests {
         ("sensorkit", "SensorKitECGProvenanceExample", 21623,
          "07bcfceaae8f09e29c89a2e8966198a84559f5a7e7e75cbce3d57f88fedf5102"),
         ("withings", "WithingsBloodPressureProvenanceExample", 19182,
-         "a0949a41a3d8a06ee1a9ecaf73692aef70639f98fd9c73fc288aa17d1b9e80ce")
+         "f584c6627b6100da7eb4a7a42d090f47d2cd756cec99c8991ae420cbd18bdfa0")
     ])
     func inspectExample(package: String, name: String, rule: Int, digest: String) throws {
         let assets = try #require(ProcessInfo.processInfo.environment["GROVE_PROFILE_VALIDATOR_ASSETS"])

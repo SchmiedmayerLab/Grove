@@ -12,6 +12,10 @@ import ModelsR4
 /// result before the normal entry iteration reaches its target. Results are evaluated once,
 /// including their target obligations, and emitted in original entry order by the caller.
 final class GraphTargetProfileProofs {
+    private let clinical: ClinicalInspection?
+    private let questionnaire: Bool
+    private let studyContext: Bool
+    private let recordingDocuments: Bool
     private let retractionProfiles: Bool
     private(set) var retractionEvidence: [Int: RetractionProfileInspection.Checked] = [:]
     private var inspectedResults: [Int: ProfileValidationResult] = [:]
@@ -32,8 +36,16 @@ final class GraphTargetProfileProofs {
         requiredCodeSets: [String: Set<Data>],
         references: ExchangeGraph.ReferenceResolutionContext,
         recordingTargets: Bool = false,
+        clinical: ClinicalInspection? = nil,
+        questionnaire: Bool = false,
+        studyContext: Bool = false,
+        recordingDocuments: Bool = false,
         retractionProfiles: Bool = false
     ) {
+        self.clinical = clinical
+        self.questionnaire = questionnaire
+        self.studyContext = studyContext
+        self.recordingDocuments = recordingDocuments
         self.retractionProfiles = retractionProfiles
         self.kind = graph.kind
         self.rawEntries = rawEntries
@@ -128,15 +140,7 @@ final class GraphTargetProfileProofs {
                 targetProofs: self
             )
         case .device:
-            let evidence = DeviceProfileValidation.evaluate(
-                written,
-                references: references,
-                parentConforms: { literal, profile in
-                    self.establishes(literal: literal, written: literal, type: .device, profiles: [profile])
-                }
-            )
-            deviceEvidence[index] = evidence
-            result = evidence.result
+            result = inspectDevice(written, at: index)
         case .provenance(let provenance) where kind == .active:
             result = ConversionProvenanceValidation.validate(
                 provenance,
@@ -145,11 +149,28 @@ final class GraphTargetProfileProofs {
                 targetProofs: self,
                 recordTarget: targetRecorder(at: index)
             )
+        case .planDefinition, .researchStudy, .researchSubject:
+            guard kind == .active, let inspected = StudyProfileInspection.inspectUnprofiledContext(written) else {
+                return nil
+            }
+            result = inspected
         default:
             return nil
         }
         results[index] = result
         return result
+    }
+
+    private func inspectDevice(_ written: LosslessJSONValue, at index: Int) -> ProfileValidationResult {
+        let evidence = DeviceProfileValidation.evaluate(
+            written,
+            references: references,
+            parentConforms: { literal, profile in
+                self.establishes(literal: literal, written: literal, type: .device, profiles: [profile])
+            }
+        )
+        deviceEvidence[index] = evidence
+        return evidence.result
     }
 
     private func targetRecorder(at index: Int) -> ((BundleRuleEvidence.Target) -> Void)? {
@@ -199,7 +220,100 @@ extension GraphTargetProfileProofs {
             inspectedResults[index] = checked.result
             return checked.result
         }
-        return result(at: index)
+        if questionnaire, kind == .active, entries.indices.contains(index),
+           case .questionnaireResponse = entries[index].resource {
+            if let cached = inspectedResults[index] {
+                return cached
+            }
+            guard let written = originalResource(at: index) else {
+                return result(at: index)
+            }
+            let inspection = try QuestionnaireProfileInspection.inspect(written, expectedType: "QuestionnaireResponse")
+            try _Concurrency.Task<Never, Never>.checkCancellation()
+            inspectedResults[index] = inspection.result
+            return inspection.result
+        }
+        if studyContext, kind == .active, entries.indices.contains(index), case .planDefinition = entries[index].resource {
+            if let cached = inspectedResults[index] {
+                return cached
+            }
+            guard let written = originalResource(at: index), let members = written.object,
+                  !BundleWrittenEntryChecks.claims(in: members).isEmpty else {
+                // A StudyContext snapshot is often an unprofiled protocol identity stub.
+                return result(at: index)
+            }
+            let inspection = try StudyProfileInspection.inspect(written, expectedType: "PlanDefinition")
+            try _Concurrency.Task<Never, Never>.checkCancellation()
+            inspectedResults[index] = inspection.result
+            return inspection.result
+        }
+        return try inspectDocumentEntry(at: index)
+    }
+
+    private func inspectDocumentEntry(at index: Int) throws -> ProfileValidationResult? {
+        guard recordingDocuments || clinical != nil, kind == .active, entries.indices.contains(index),
+              case .documentReference = entries[index].resource,
+              let written = originalResource(at: index), let members = written.object else {
+            return result(at: index)
+        }
+        if let cached = inspectedResults[index] {
+            return cached
+        }
+        let claims = BundleWrittenEntryChecks.claims(in: members)
+        guard BundleWrittenEntryChecks.matchesMode(claims, type: "DocumentReference") else {
+            return result(at: index)
+        }
+        let inspected: ProfileValidationResult
+        let recording = ExchangeGraph.canonicalStrings([Profile.groveSensorRecordingDocument])
+        let document = ExchangeGraph.canonicalStrings([Profile.groveClinicalRecordDocument, Profile.groveClinicalRecordAttachment])
+        if recordingDocuments, claims.contains(where: recording.contains) {
+            inspected = try RecordingDocumentInspection.inspect(written)
+        } else if let clinical, claims.contains(where: document.contains) {
+            let link = attachmentLink(in: members, claims: claims)
+            inspected = try clinical.inspect(written, claims: claims, link: link)
+        } else {
+            return result(at: index)
+        }
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        inspectedResults[index] = inspected
+        return inspected
+    }
+
+    /// The validated graph already enforces unique source records and prohibits cross-record literal references.
+    private func attachmentLink(in members: [String: LosslessJSONValue], claims: [String]) -> ClinicalAttachmentLink {
+        let attachment = ExchangeGraph.canonicalStrings([Profile.groveClinicalRecordAttachment])
+        guard claims.contains(where: attachment.contains) else {
+            return .notRequired
+        }
+        guard let relations = members["relatesTo"]?.array, relations.count == 1,
+              let relation = relations.first?.object, let code = relation["code"]?.string,
+              let reference = relation["target"]?.object else {
+            return .unresolved
+        }
+        guard code == "appends", reference["identifier"] == nil else {
+            return .malformedRelationship
+        }
+        guard let literal = reference["reference"]?.string, let index = references.entryIndex(for: literal), rawEntries.indices.contains(index),
+              let rawURL = rawEntries[index].object?["fullUrl"]?.string, rawURL.utf8.elementsEqual(literal.utf8),
+              let target = originalResource(at: index)?.object else {
+            // No affirmative relationship proof is available. Clinical coverage stays unresolved.
+            return .unresolved
+        }
+        guard target["resourceType"]?.string == "DocumentReference" else {
+            return .wrongPrimary
+        }
+        let targetClaims = BundleWrittenEntryChecks.claims(in: target)
+        guard BundleWrittenEntryChecks.matchesMode(targetClaims, type: "DocumentReference") else {
+            return .unresolved
+        }
+        var required = [Profile.groveClinicalRecordDocument]
+        if claims.contains(where: ExchangeGraph.canonicalStrings([Profile.healthkitClinicalRecordAttachment]).contains) {
+            required.append(Profile.healthkitClinicalRecordDocument)
+        }
+        guard ExchangeGraph.canonicalStrings(required).allSatisfy(targetClaims.contains) else {
+            return .wrongPrimary
+        }
+        return .matched
     }
 }
 

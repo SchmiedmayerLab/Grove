@@ -16,7 +16,7 @@ package enum GeneratedProfileValidation {
     package static let fhirVersion = "4.0.1"
     package static let buildProvenanceSHA256 = "6ede820675f73d38b75b8efb9c1a2664ba54f48f40c9ce192a3d04cd844f3e32"
     package static let sourceEvidenceSHA256 = "b8e5eb699b4ad84d382f9da5c38247fe159e4f47070afa342bb3e786991c2371"
-    package static let coverageSHA256 = "d89a2ce8ee26b67cbe2a479d4c1cabc0282a39445b604a96eb670c1ab0523f8e"
+    package static let coverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
     package static let nativeAdmissionQualified = false
 
     package struct Cardinality: Hashable, Sendable {
@@ -14338,6 +14338,12 @@ extension GeneratedProfileValidation {
             "revision",
             "source",
         ]),
+        .init(system: "http://hl7.org/fhir/action-condition-kind", versions: ["4.0.1"],
+              allowsImplicitVersion: true, codes: [
+            "applicability",
+            "start",
+            "stop",
+        ]),
     ]
 
     static let requiredBindingRootValueChoice = InheritedInvariantEvaluator.Member(
@@ -15074,6 +15080,10 @@ extension GeneratedProfileValidation {
               table: 32, ruleID: 16750,
               nestedPrimitive: .bundleIdentifierUse,
               canonicalRule: "{\"element\":\"Bundle.identifier.use\",\"executionStatus\":\"unresolved\",\"kind\":\"binding\",\"path\":\"Bundle.identifier.use\",\"value\":{\"description\":\"Identifies the purpose for this identifier, if known .\",\"extension\":[{\"url\":\"http://hl7.org/fhir/StructureDefinition/elementdefinition-bindingName\",\"valueString\":\"IdentifierUse\"}],\"strength\":\"required\",\"valueSet\":\"http://hl7.org/fhir/ValueSet/identifier-use|4.0.1\"}}"),
+        .init(name: "kind", kind: .code, repeating: false,
+              table: 90, ruleID: 24945,
+              planActionCode: .condition,
+              canonicalRule: "{\"element\":\"PlanDefinition.action.condition.kind\",\"executionStatus\":\"unresolved\",\"kind\":\"binding\",\"path\":\"PlanDefinition.action.condition.kind\",\"value\":{\"description\":\"Defines the kinds of conditions that can appear on actions.\",\"extension\":[{\"url\":\"http://hl7.org/fhir/StructureDefinition/elementdefinition-bindingName\",\"valueString\":\"ActionConditionKind\"}],\"strength\":\"required\",\"valueSet\":\"http://hl7.org/fhir/ValueSet/action-condition-kind|4.0.1\"}}"),
     ]
 
     static let requiredBindingProfileShapes: [RequiredBindingEvaluator.Profile] = [
@@ -15109,7 +15119,7 @@ extension GeneratedProfileValidation {
         .init(resourceType: "Observation", fields: [10], unmapped: []),
         .init(resourceType: "ParameterDefinition", fields: [], unmapped: [29643, 29664]),
         .init(resourceType: "Period", fields: [], unmapped: []),
-        .init(resourceType: "PlanDefinition", fields: [11, 138, 139, 140, 141, 142, 143, 144, 145], unmapped: [24945]),
+        .init(resourceType: "PlanDefinition", fields: [11, 138, 139, 140, 141, 142, 143, 144, 145, 152], unmapped: []),
         .init(resourceType: "Provenance", fields: [148], unmapped: []),
         .init(resourceType: "Quantity", fields: [], unmapped: [26592]),
         .init(resourceType: "Questionnaire", fields: [12, 13], unmapped: [19927, 19964, 19977]),
@@ -16030,7 +16040,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let heartRateAdmissionCoverageSHA256 = "d89a2ce8ee26b67cbe2a479d4c1cabc0282a39445b604a96eb670c1ab0523f8e"
+    static let heartRateAdmissionCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
     static let snapshotRuleDispositions: [[String]: ProfileAdmissionEvaluator.RuleDisposition] = [
         ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/ActivityDefinition", "4.0.1"]: .init(annotations: [24197, 24225, 24265, 24414, 24446, 24523], actorPolicy: []),
         ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Address", "4.0.1"]: .init(annotations: [29335, 29355], actorPolicy: []),
@@ -16846,7 +16856,564 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let observationAdmissionCoverageSHA256 = "d89a2ce8ee26b67cbe2a479d4c1cabc0282a39445b604a96eb670c1ab0523f8e"
+    static let clinicalAdmissionCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let clinicalPayloadCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let clinicalProfileSelections: [DocumentProfileSelection] = [
+        .init(direct: [.init(package: "org.grovealliance.fhir.clinical-records#0.10.0", canonical: "https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-document", version: "0.10.0")], imposed: [], unresolvedProfileReferenceIDs: [42]),
+        .init(direct: [.init(package: "org.grovealliance.fhir.clinical-records#0.10.0", canonical: "https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-attachment", version: "0.10.0")], imposed: [], unresolvedProfileReferenceIDs: [42]),
+        .init(direct: [.init(package: "org.grovealliance.fhir.clinical-records#0.10.0", canonical: "https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-document", version: "0.10.0"), .init(package: "org.grovealliance.fhir.healthkit#0.10.0", canonical: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-clinical-record-document", version: "0.10.0")], imposed: [], unresolvedProfileReferenceIDs: [42]),
+        .init(direct: [.init(package: "org.grovealliance.fhir.clinical-records#0.10.0", canonical: "https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-document", version: "0.10.0"), .init(package: "org.grovealliance.fhir.healthkit#0.10.0", canonical: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-cda-document", version: "0.10.0")], imposed: [], unresolvedProfileReferenceIDs: [42]),
+        .init(direct: [.init(package: "org.grovealliance.fhir.clinical-records#0.10.0", canonical: "https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-attachment", version: "0.10.0"), .init(package: "org.grovealliance.fhir.healthkit#0.10.0", canonical: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-clinical-record-attachment", version: "0.10.0")], imposed: [], unresolvedProfileReferenceIDs: [42]),
+    ]
+    static let clinicalAdmissionApplications: [ProfileAdmissionEvaluator.Application] = [
+        .init(
+            identity: ["org.grovealliance.fhir.clinical-records#0.10.0", "https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-document", "0.10.0"],
+            effectiveCount: 570,
+            typed: [],
+            structural: [9, 14, 26, 31, 53, 230, 231, 236, 242, 243, 254, 255, 260, 261, 271, 276, 351, 362, 363, 495],
+            nested: [28, 232, 238, 286, 306, 307, 308, 311, 312, 353, 367, 386, 387, 390, 403, 404, 406, 410, 412, 415, 420, 425, 426, 428, 431, 432, 438, 441, 444, 451, 452, 457, 469, 474, 479, 481, 485, 487, 490, 492, 499, 528, 534, 540, 545],
+            inherited: [12, 24, 29, 38, 39, 51, 56, 63, 73, 74, 81, 88, 94, 100, 107, 112, 117, 127, 128, 135, 142, 148, 154, 161, 166, 171, 181, 182, 189, 196, 202, 208, 215, 220, 226, 234, 240, 247, 252, 258, 264, 269, 274, 279, 289, 290, 303, 309, 349, 355, 360, 370, 371, 383, 393, 394, 401, 408, 418, 423, 435, 442, 449, 460, 461, 467, 477, 482, 488, 493, 502, 503, 515, 521, 526, 532, 538, 543, 548, 560, 570, 571, 578, 585, 591, 597, 604, 609],
+            binding: [80, 134, 188, 225, 233, 302, 577],
+            opaque: [557, 558, 559, 598],
+            presence: [],
+            staticInvariant: [],
+            annotations: [19, 47, 83, 137, 191, 229, 298, 379, 511, 580],
+            actorPolicy: [60, 67, 98, 105, 121, 152, 159, 175, 206, 213, 244, 256, 262, 364, 405, 427, 433, 440, 453, 552, 564, 595, 602, 614],
+            unresolved: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 15, 16, 17, 18, 20, 21, 22, 23, 25, 27, 30, 32, 33, 34, 35, 36, 37, 40, 41, 42, 43, 44, 45, 46, 48, 49, 50, 52, 54, 55, 57, 59, 62, 64, 65, 66, 68, 69, 70, 71, 72, 75, 76, 77, 78, 79, 82, 84, 85, 86, 87, 89, 90, 91, 92, 93, 95, 96, 97, 99, 102, 103, 104, 106, 108, 109, 110, 111, 113, 114, 115, 116, 118, 119, 120, 122, 123, 124, 125, 126, 129, 130, 131, 132, 133, 136, 138, 139, 140, 141, 143, 144, 145, 146, 147, 149, 150, 151, 153, 156, 157, 158, 160, 162, 163, 164, 165, 167, 168, 169, 170, 172, 173, 174, 176, 177, 178, 179, 180, 183, 184, 185, 186, 187, 190, 192, 193, 194, 195, 197, 198, 199, 200, 201, 203, 204, 205, 207, 210, 211, 212, 214, 216, 217, 218, 219, 221, 222, 223, 224, 228, 235, 237, 239, 241, 245, 246, 248, 249, 250, 251, 253, 257, 259, 263, 265, 266, 267, 268, 270, 272, 273, 275, 277, 278, 280, 284, 285, 287, 288, 291, 292, 293, 294, 295, 296, 297, 299, 300, 301, 305, 310, 350, 352, 354, 356, 357, 358, 359, 361, 365, 366, 368, 369, 372, 373, 374, 375, 376, 377, 378, 380, 381, 382, 385, 388, 389, 391, 392, 395, 396, 397, 398, 399, 400, 402, 407, 409, 411, 413, 414, 416, 417, 419, 421, 422, 424, 429, 430, 434, 436, 437, 439, 443, 445, 447, 450, 455, 456, 458, 459, 462, 463, 464, 465, 466, 468, 470, 471, 472, 473, 475, 476, 478, 480, 483, 484, 486, 489, 491, 494, 496, 497, 498, 500, 501, 504, 505, 506, 507, 508, 509, 510, 512, 513, 514, 516, 517, 518, 519, 520, 522, 523, 524, 525, 527, 529, 530, 531, 533, 535, 536, 537, 539, 541, 542, 544, 546, 547, 549, 550, 551, 553, 554, 555, 556, 561, 562, 563, 565, 566, 567, 568, 569, 572, 573, 574, 575, 576, 579, 581, 582, 583, 584, 586, 587, 588, 589, 590, 592, 593, 594, 596, 599, 600, 601, 603, 605, 606, 607, 608, 610, 611, 612, 613, 615, 616, 617, 618, 619],
+            typedFallback: [],
+            sourceTypes: [],
+            choiceApplicability: [],
+            identifierSliceBindings: [],
+            opaqueFields: [.init(field: 822, rules: [557]), .init(field: 829, rules: [558]), .init(field: 836, rules: [559]), .init(field: 843, rules: [598])],
+            typedPresenceOverlap: []
+        ),
+        .init(
+            identity: ["org.grovealliance.fhir.clinical-records#0.10.0", "https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-attachment", "0.10.0"],
+            effectiveCount: 554,
+            typed: [],
+            structural: [9, 14, 26, 31, 53, 227, 230, 231, 236, 242, 243, 254, 255, 260, 261, 271, 276, 281, 282, 351, 362, 363, 495],
+            nested: [28, 232, 238, 286, 306, 307, 308, 311, 312, 315, 328, 329, 331, 335, 340, 346, 348, 353, 367, 386, 387, 390, 403, 404, 406, 410, 412, 415, 420, 425, 426, 428, 431, 432, 438, 441, 444, 451, 452, 457, 469, 474, 479, 481, 485, 487, 490, 492, 499, 528, 534, 540, 545],
+            inherited: [12, 24, 29, 38, 39, 51, 56, 63, 73, 74, 81, 88, 94, 100, 107, 112, 117, 127, 128, 135, 142, 148, 154, 161, 166, 171, 181, 182, 189, 196, 202, 208, 215, 220, 226, 234, 240, 247, 252, 258, 264, 269, 274, 279, 289, 290, 303, 309, 318, 319, 326, 333, 343, 349, 355, 360, 370, 371, 383, 393, 394, 401, 408, 418, 423, 435, 442, 449, 460, 461, 467, 477, 482, 488, 493, 502, 503, 515, 521, 526, 532, 538, 543, 548],
+            binding: [80, 134, 188, 225, 233, 302],
+            opaque: [101, 155, 209],
+            presence: [],
+            staticInvariant: [],
+            annotations: [19, 47, 83, 137, 191, 229, 298, 379, 511],
+            actorPolicy: [60, 67, 98, 105, 121, 152, 159, 175, 206, 213, 244, 256, 262, 283, 330, 364, 405, 427, 433, 440, 446, 453, 552],
+            unresolved: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 15, 16, 17, 18, 20, 21, 22, 23, 25, 27, 30, 32, 33, 34, 35, 36, 37, 40, 41, 42, 43, 44, 45, 46, 48, 49, 50, 52, 54, 55, 57, 58, 59, 61, 62, 64, 65, 66, 68, 69, 70, 71, 72, 75, 76, 77, 78, 79, 82, 84, 85, 86, 87, 89, 90, 91, 92, 93, 95, 96, 97, 99, 102, 103, 104, 106, 108, 109, 110, 111, 113, 114, 115, 116, 118, 119, 120, 122, 123, 124, 125, 126, 129, 130, 131, 132, 133, 136, 138, 139, 140, 141, 143, 144, 145, 146, 147, 149, 150, 151, 153, 156, 157, 158, 160, 162, 163, 164, 165, 167, 168, 169, 170, 172, 173, 174, 176, 177, 178, 179, 180, 183, 184, 185, 186, 187, 190, 192, 193, 194, 195, 197, 198, 199, 200, 201, 203, 204, 205, 207, 210, 211, 212, 214, 216, 217, 218, 219, 221, 222, 223, 224, 228, 235, 237, 239, 241, 245, 246, 248, 249, 250, 251, 253, 257, 259, 263, 265, 266, 267, 268, 270, 272, 273, 275, 277, 278, 280, 284, 285, 287, 288, 291, 292, 293, 294, 295, 296, 297, 299, 300, 301, 304, 305, 310, 313, 314, 316, 317, 320, 321, 322, 323, 324, 325, 327, 332, 334, 336, 337, 338, 339, 341, 342, 344, 345, 347, 350, 352, 354, 356, 357, 358, 359, 361, 365, 366, 368, 369, 372, 373, 374, 375, 376, 377, 378, 380, 381, 382, 384, 385, 388, 389, 391, 392, 395, 396, 397, 398, 399, 400, 402, 407, 409, 411, 413, 414, 416, 417, 419, 421, 422, 424, 429, 430, 434, 436, 437, 439, 443, 445, 447, 448, 450, 454, 455, 456, 458, 459, 462, 463, 464, 465, 466, 468, 470, 471, 472, 473, 475, 476, 478, 480, 483, 484, 486, 489, 491, 494, 496, 497, 498, 500, 501, 504, 505, 506, 507, 508, 509, 510, 512, 513, 514, 516, 517, 518, 519, 520, 522, 523, 524, 525, 527, 529, 530, 531, 533, 535, 536, 537, 539, 541, 542, 544, 546, 547, 549, 550, 551, 553],
+            typedFallback: [],
+            sourceTypes: [],
+            choiceApplicability: [],
+            identifierSliceBindings: [],
+            opaqueFields: [.init(field: 822, rules: [101]), .init(field: 829, rules: [155]), .init(field: 836, rules: [209])],
+            typedPresenceOverlap: []
+        ),
+        .init(
+            identity: ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-clinical-record-document", "0.10.0"],
+            effectiveCount: 654,
+            typed: [],
+            structural: [9, 14, 26, 31, 53, 230, 231, 236, 242, 243, 254, 255, 260, 261, 271, 276, 351, 362, 363, 495],
+            nested: [28, 232, 238, 286, 306, 307, 308, 311, 312, 353, 367, 386, 387, 390, 403, 404, 406, 410, 412, 415, 420, 425, 426, 428, 431, 432, 438, 441, 444, 451, 452, 457, 469, 474, 479, 481, 485, 487, 490, 492, 499, 528, 534, 540, 545],
+            inherited: [12, 24, 29, 38, 39, 51, 56, 63, 73, 74, 81, 88, 94, 100, 107, 112, 117, 127, 128, 135, 142, 148, 154, 161, 166, 171, 181, 182, 189, 196, 202, 208, 215, 220, 226, 234, 240, 247, 252, 258, 264, 269, 274, 279, 289, 290, 303, 309, 349, 355, 360, 370, 371, 383, 401, 408, 418, 423, 435, 442, 449, 467, 477, 482, 488, 493, 502, 503, 515, 521, 526, 532, 538, 543, 548, 560, 570, 571, 578, 585, 591, 597, 604, 609, 12917, 12918, 12925, 12926, 12933, 12934, 12940, 12950, 12951, 12958, 12965, 12972, 12979, 12985, 12990],
+            binding: [80, 134, 188, 225, 233, 302, 577, 12957, 12999],
+            opaque: [557, 558, 559, 598],
+            presence: [],
+            staticInvariant: [],
+            annotations: [19, 47, 83, 137, 191, 229, 298, 379, 511, 580, 12916, 12924, 12932, 12960],
+            actorPolicy: [60, 67, 98, 105, 121, 152, 159, 175, 206, 213, 244, 256, 262, 364, 405, 427, 433, 440, 453, 552, 564, 595, 602, 614, 12922, 12930, 12938, 12944, 12969, 12977, 12983],
+            unresolved: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 15, 16, 17, 18, 20, 21, 22, 23, 25, 27, 30, 32, 33, 34, 35, 36, 37, 40, 41, 43, 44, 45, 46, 48, 49, 50, 52, 54, 55, 57, 59, 62, 64, 65, 66, 68, 69, 70, 71, 72, 75, 76, 77, 78, 79, 82, 84, 85, 86, 87, 89, 90, 91, 92, 93, 95, 96, 97, 99, 102, 103, 104, 106, 108, 109, 110, 111, 113, 114, 115, 116, 118, 119, 120, 122, 123, 124, 125, 126, 129, 130, 131, 132, 133, 136, 138, 139, 140, 141, 143, 144, 145, 146, 147, 149, 150, 151, 153, 156, 157, 158, 160, 162, 163, 164, 165, 167, 168, 169, 170, 172, 173, 174, 176, 177, 178, 179, 180, 183, 184, 185, 186, 187, 190, 192, 193, 194, 195, 197, 198, 199, 200, 201, 203, 204, 205, 207, 210, 211, 212, 214, 216, 217, 218, 219, 221, 222, 223, 224, 228, 235, 237, 241, 245, 246, 248, 249, 250, 251, 253, 257, 259, 263, 265, 266, 267, 268, 270, 272, 273, 275, 277, 278, 280, 284, 285, 287, 288, 291, 292, 293, 294, 295, 296, 297, 299, 300, 301, 305, 310, 350, 352, 354, 356, 357, 358, 359, 361, 365, 366, 368, 369, 372, 373, 374, 375, 376, 377, 378, 380, 381, 382, 385, 388, 389, 391, 392, 393, 394, 395, 396, 397, 398, 399, 400, 402, 407, 409, 411, 413, 414, 416, 417, 419, 421, 422, 424, 429, 430, 434, 436, 437, 439, 443, 445, 447, 450, 455, 456, 458, 459, 460, 461, 462, 463, 464, 465, 466, 468, 470, 471, 472, 473, 475, 476, 478, 480, 483, 484, 486, 489, 491, 494, 496, 497, 498, 500, 501, 504, 505, 506, 507, 508, 509, 510, 512, 513, 514, 516, 517, 518, 519, 520, 522, 523, 524, 525, 527, 529, 530, 531, 533, 535, 536, 537, 539, 541, 542, 544, 546, 547, 549, 550, 551, 553, 554, 555, 556, 561, 562, 563, 565, 566, 567, 568, 569, 572, 573, 574, 575, 576, 579, 581, 582, 583, 584, 586, 587, 588, 589, 590, 592, 593, 594, 596, 599, 600, 601, 603, 605, 606, 607, 608, 610, 611, 612, 613, 615, 616, 617, 618, 619, 12914, 12915, 12919, 12920, 12921, 12923, 12927, 12928, 12929, 12931, 12935, 12936, 12937, 12939, 12941, 12942, 12943, 12945, 12946, 12947, 12948, 12949, 12952, 12953, 12954, 12955, 12956, 12959, 12961, 12962, 12963, 12964, 12966, 12967, 12968, 12970, 12971, 12974, 12975, 12976, 12978, 12980, 12981, 12982, 12984, 12986, 12987, 12988, 12989, 12991, 12992, 12993, 12994, 13001, 13002, 13003, 13004, 13005],
+            typedFallback: [],
+            sourceTypes: [.init(identity: ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type", "0.10.0"], url: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type", fieldIndex: 112, ruleID: 14823)],
+            choiceApplicability: [],
+            identifierSliceBindings: [],
+            opaqueFields: [.init(field: 822, rules: [557]), .init(field: 829, rules: [558]), .init(field: 836, rules: [559]), .init(field: 843, rules: [598])],
+            typedPresenceOverlap: []
+        ),
+        .init(
+            identity: ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-cda-document", "0.10.0"],
+            effectiveCount: 653,
+            typed: [],
+            structural: [9, 14, 26, 31, 53, 230, 231, 236, 242, 243, 254, 255, 260, 261, 271, 276, 351, 362, 363, 495],
+            nested: [28, 232, 238, 286, 306, 307, 308, 311, 312, 353, 367, 386, 387, 390, 403, 404, 406, 410, 412, 415, 420, 425, 426, 428, 431, 432, 438, 441, 444, 451, 452, 457, 469, 474, 479, 481, 485, 487, 490, 492, 499, 528, 534, 540, 545],
+            inherited: [12, 24, 29, 38, 39, 51, 56, 63, 73, 74, 81, 88, 94, 100, 107, 112, 117, 127, 128, 135, 142, 148, 154, 161, 166, 171, 181, 182, 189, 196, 202, 208, 215, 220, 226, 234, 240, 247, 252, 258, 264, 269, 274, 279, 289, 290, 303, 309, 349, 355, 360, 370, 371, 383, 401, 408, 418, 423, 435, 442, 449, 467, 477, 482, 488, 493, 502, 503, 515, 521, 526, 532, 538, 543, 548, 560, 570, 571, 578, 585, 591, 597, 604, 609, 12917, 12918, 12925, 12926, 12933, 12934, 12940, 12950, 12951, 12958, 12965, 12972, 12979, 12985, 12990],
+            binding: [80, 134, 188, 225, 233, 302, 577, 12957],
+            opaque: [557, 558, 559, 598],
+            presence: [],
+            staticInvariant: [],
+            annotations: [19, 47, 83, 137, 191, 229, 298, 379, 511, 580, 12916, 12924, 12932, 12960],
+            actorPolicy: [60, 67, 98, 105, 121, 152, 159, 175, 206, 213, 244, 256, 262, 364, 405, 427, 433, 440, 453, 552, 564, 595, 602, 614, 12922, 12930, 12938, 12944, 12969, 12977, 12983],
+            unresolved: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 15, 16, 17, 18, 20, 21, 22, 23, 25, 27, 30, 32, 33, 34, 35, 36, 37, 40, 41, 43, 44, 45, 46, 48, 49, 50, 52, 54, 55, 57, 59, 62, 64, 65, 66, 68, 69, 70, 71, 72, 75, 76, 77, 78, 79, 82, 84, 85, 86, 87, 89, 90, 91, 92, 93, 95, 96, 97, 99, 102, 103, 104, 106, 108, 109, 110, 111, 113, 114, 115, 116, 118, 119, 120, 122, 123, 124, 125, 126, 129, 130, 131, 132, 133, 136, 138, 139, 140, 141, 143, 144, 145, 146, 147, 149, 150, 151, 153, 156, 157, 158, 160, 162, 163, 164, 165, 167, 168, 169, 170, 172, 173, 174, 176, 177, 178, 179, 180, 183, 184, 185, 186, 187, 190, 192, 193, 194, 195, 197, 198, 199, 200, 201, 203, 204, 205, 207, 210, 211, 212, 214, 216, 217, 218, 219, 221, 222, 223, 224, 228, 235, 237, 239, 241, 245, 246, 248, 249, 250, 251, 253, 257, 259, 263, 265, 266, 267, 268, 270, 272, 273, 275, 277, 278, 280, 284, 285, 287, 288, 291, 292, 293, 294, 295, 296, 297, 299, 300, 301, 305, 310, 350, 352, 354, 356, 357, 358, 359, 361, 365, 366, 368, 369, 372, 373, 374, 375, 376, 377, 378, 380, 381, 382, 385, 388, 389, 391, 392, 393, 394, 395, 396, 397, 398, 399, 400, 402, 407, 409, 411, 413, 414, 416, 417, 419, 421, 422, 424, 429, 430, 434, 436, 437, 439, 443, 445, 447, 450, 455, 456, 458, 459, 460, 461, 462, 463, 464, 465, 466, 468, 470, 471, 472, 473, 475, 476, 478, 480, 483, 484, 486, 489, 491, 494, 496, 497, 498, 500, 501, 504, 505, 506, 507, 508, 509, 510, 512, 513, 514, 516, 517, 518, 519, 520, 522, 523, 524, 525, 527, 529, 530, 531, 533, 535, 536, 537, 539, 541, 542, 544, 546, 547, 549, 550, 551, 553, 554, 555, 556, 561, 562, 563, 565, 566, 567, 568, 569, 572, 573, 574, 575, 576, 579, 581, 582, 583, 584, 586, 587, 588, 589, 590, 592, 593, 594, 596, 599, 600, 601, 603, 605, 606, 607, 608, 610, 611, 612, 613, 615, 616, 617, 618, 619, 12912, 12913, 12914, 12915, 12919, 12920, 12921, 12923, 12927, 12928, 12929, 12931, 12935, 12936, 12937, 12939, 12941, 12942, 12943, 12945, 12946, 12947, 12948, 12949, 12952, 12953, 12954, 12955, 12956, 12959, 12961, 12962, 12963, 12964, 12966, 12967, 12968, 12970, 12971, 12973, 12974, 12975, 12976, 12978, 12980, 12981, 12982, 12984, 12986, 12987, 12988, 12989, 12991, 12992, 12993, 12994, 12995],
+            typedFallback: [],
+            sourceTypes: [.init(identity: ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type", "0.10.0"], url: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type", fieldIndex: 112, ruleID: 14823)],
+            choiceApplicability: [],
+            identifierSliceBindings: [],
+            opaqueFields: [.init(field: 822, rules: [557]), .init(field: 829, rules: [558]), .init(field: 836, rules: [559]), .init(field: 843, rules: [598])],
+            typedPresenceOverlap: []
+        ),
+        .init(
+            identity: ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-clinical-record-attachment", "0.10.0"],
+            effectiveCount: 574,
+            typed: [],
+            structural: [9, 14, 26, 31, 53, 227, 230, 231, 236, 242, 243, 254, 255, 260, 261, 271, 276, 281, 282, 351, 362, 363, 495],
+            nested: [28, 232, 238, 286, 306, 307, 308, 311, 312, 315, 328, 329, 331, 335, 340, 346, 348, 353, 367, 386, 387, 390, 403, 404, 406, 410, 412, 415, 420, 425, 426, 428, 431, 432, 438, 441, 444, 451, 452, 457, 469, 474, 479, 481, 485, 487, 490, 492, 499, 528, 534, 540, 545],
+            inherited: [12, 24, 29, 38, 39, 51, 56, 63, 73, 74, 81, 88, 94, 100, 107, 112, 117, 127, 128, 135, 142, 148, 154, 161, 166, 171, 181, 182, 189, 196, 202, 208, 215, 220, 226, 234, 240, 247, 252, 258, 264, 269, 274, 279, 289, 290, 303, 309, 326, 333, 343, 349, 355, 360, 370, 371, 383, 401, 408, 418, 423, 435, 442, 449, 467, 477, 482, 488, 493, 502, 503, 515, 521, 526, 532, 538, 543, 548, 12917, 12918, 12933, 12934],
+            binding: [80, 134, 188, 225, 233, 302, 12999],
+            opaque: [101, 155, 209, 12996, 12997, 12998],
+            presence: [],
+            staticInvariant: [],
+            annotations: [19, 47, 83, 137, 191, 229, 298, 379, 511, 12916, 12932],
+            actorPolicy: [60, 67, 98, 105, 121, 152, 159, 175, 206, 213, 244, 256, 262, 283, 330, 364, 405, 427, 433, 440, 446, 453, 552, 12922, 12938],
+            unresolved: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 15, 16, 17, 18, 20, 21, 22, 23, 25, 27, 30, 32, 33, 34, 35, 36, 37, 40, 41, 43, 44, 45, 46, 48, 49, 50, 52, 54, 55, 57, 58, 59, 61, 62, 64, 65, 66, 68, 69, 70, 71, 72, 75, 76, 77, 78, 79, 82, 84, 85, 86, 87, 89, 90, 91, 92, 93, 95, 96, 97, 99, 102, 103, 104, 106, 108, 109, 110, 111, 113, 114, 115, 116, 118, 119, 120, 122, 123, 124, 125, 126, 129, 130, 131, 132, 133, 136, 138, 139, 140, 141, 143, 144, 145, 146, 147, 149, 150, 151, 153, 156, 157, 158, 160, 162, 163, 164, 165, 167, 168, 169, 170, 172, 173, 174, 176, 177, 178, 179, 180, 183, 184, 185, 186, 187, 190, 192, 193, 194, 195, 197, 198, 199, 200, 201, 203, 204, 205, 207, 210, 211, 212, 214, 216, 217, 218, 219, 221, 222, 223, 224, 228, 235, 237, 241, 245, 246, 248, 249, 250, 251, 253, 257, 259, 263, 265, 266, 267, 268, 270, 272, 273, 275, 277, 278, 280, 284, 285, 287, 288, 291, 292, 293, 294, 295, 296, 297, 299, 300, 301, 304, 305, 310, 314, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 327, 332, 334, 336, 337, 338, 339, 341, 342, 344, 345, 347, 350, 352, 354, 356, 357, 358, 359, 361, 365, 366, 368, 369, 372, 373, 374, 375, 376, 377, 378, 380, 381, 382, 384, 385, 388, 389, 391, 392, 393, 394, 395, 396, 397, 398, 399, 400, 402, 407, 409, 411, 413, 414, 416, 417, 419, 421, 422, 424, 429, 430, 434, 436, 437, 439, 443, 445, 447, 448, 450, 454, 455, 456, 458, 459, 460, 461, 462, 463, 464, 465, 466, 468, 470, 471, 472, 473, 475, 476, 478, 480, 483, 484, 486, 489, 491, 494, 496, 497, 498, 500, 501, 504, 505, 506, 507, 508, 509, 510, 512, 513, 514, 516, 517, 518, 519, 520, 522, 523, 524, 525, 527, 529, 530, 531, 533, 535, 536, 537, 539, 541, 542, 544, 546, 547, 549, 550, 551, 553, 12914, 12915, 12919, 12920, 12921, 12923, 12935, 12936, 12937, 12939, 13000],
+            typedFallback: [],
+            sourceTypes: [.init(identity: ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type", "0.10.0"], url: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type", fieldIndex: 112, ruleID: 14823)],
+            choiceApplicability: [],
+            identifierSliceBindings: [],
+            opaqueFields: [.init(field: 822, rules: [101, 12996]), .init(field: 829, rules: [155, 12997]), .init(field: 836, rules: [209, 12998])],
+            typedPresenceOverlap: []
+        ),
+    ]
+    static let clinicalAdmissionRegistrations: [ClinicalAdmissionRegistration] = [
+        .init(identity: .init(package: "org.grovealliance.fhir.clinical-records#0.10.0", canonical: "https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-document", version: "0.10.0"), payloadRule: 618, containmentRules: [0,2,3]),
+        .init(identity: .init(package: "org.grovealliance.fhir.clinical-records#0.10.0", canonical: "https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-attachment", version: "0.10.0"), payloadRule: 384, containmentRules: [0,2,3]),
+        .init(identity: .init(package: "org.grovealliance.fhir.healthkit#0.10.0", canonical: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-clinical-record-document", version: "0.10.0"), payloadRule: nil, containmentRules: [0,2,3]),
+        .init(identity: .init(package: "org.grovealliance.fhir.healthkit#0.10.0", canonical: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-cda-document", version: "0.10.0"), payloadRule: nil, containmentRules: [0,2,3]),
+        .init(identity: .init(package: "org.grovealliance.fhir.healthkit#0.10.0", canonical: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-clinical-record-attachment", version: "0.10.0"), payloadRule: nil, containmentRules: [0,2,3]),
+    ]
+    static let clinicalPayloadPlans: [[String]: ClinicalPayloadPresence.Plan] = [
+        ["org.grovealliance.fhir.clinical-records#0.10.0","https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-document","0.10.0"]: .init(rule: .init(id: 618, fingerprint: "562fad7e4d7cae90b0edc396b1d84be9cebc112dc19709b976ad8ec2131da9fc"), contentMember: 206, attachmentMember: 211, urlMember: 60, attachmentShape: 29),
+        ["org.grovealliance.fhir.clinical-records#0.10.0","https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-attachment","0.10.0"]: .init(rule: .init(id: 384, fingerprint: "a07f71e03d1b20b78a2f352ea256eab1f1b6f9c892cb50f715b03a3c88094c93"), contentMember: 206, attachmentMember: 211, urlMember: 60, attachmentShape: 29),
+    ]
+}
+
+extension GeneratedProfileValidation {
+    static let recordingAdmissionCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let recordingProfileSelections: [DocumentProfileSelection] = [
+        .init(direct: [.init(package: "org.grovealliance.fhir.sensor#0.10.0", canonical: "https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-recording-document", version: "0.10.0")], imposed: [], unresolvedProfileReferenceIDs: [42]),
+        .init(direct: [.init(package: "org.grovealliance.fhir.sensor#0.10.0", canonical: "https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-recording-document", version: "0.10.0"), .init(package: "org.grovealliance.fhir.healthkit#0.10.0", canonical: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-recording-document", version: "0.10.0")], imposed: [], unresolvedProfileReferenceIDs: [42]),
+        .init(direct: [.init(package: "org.grovealliance.fhir.sensor#0.10.0", canonical: "https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-recording-document", version: "0.10.0"), .init(package: "org.grovealliance.fhir.sensorkit#0.10.0", canonical: "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-recording-document", version: "0.10.0")], imposed: [], unresolvedProfileReferenceIDs: [42]),
+        .init(direct: [.init(package: "org.grovealliance.fhir.sensor#0.10.0", canonical: "https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-recording-document", version: "0.10.0"), .init(package: "org.grovealliance.fhir.providers#0.10.0", canonical: "https://grovealliance.org/fhir/providers/StructureDefinition/providers-recording-document", version: "0.10.0")], imposed: [], unresolvedProfileReferenceIDs: [42]),
+    ]
+    static let recordingAdmissionApplications: [ProfileAdmissionEvaluator.Application] = [
+        .init(
+            identity: ["org.grovealliance.fhir.sensor#0.10.0", "https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-recording-document", "0.10.0"],
+            effectiveCount: 569,
+            typed: [],
+            structural: [9, 14, 26, 31, 53, 230, 231, 236, 242, 243, 254, 255, 260, 261, 271, 276, 351, 362, 363, 495],
+            nested: [28, 232, 238, 286, 306, 307, 308, 311, 312, 353, 367, 386, 387, 390, 403, 404, 406, 410, 412, 415, 420, 425, 426, 428, 431, 432, 438, 441, 444, 451, 452, 457, 469, 474, 479, 481, 485, 487, 490, 492, 499, 528, 534, 540, 545],
+            inherited: [12, 24, 29, 38, 39, 51, 56, 63, 73, 74, 81, 88, 94, 100, 107, 112, 117, 127, 128, 135, 142, 148, 154, 161, 166, 171, 181, 182, 189, 196, 202, 208, 215, 220, 226, 234, 240, 247, 252, 258, 264, 269, 274, 279, 289, 290, 303, 309, 349, 355, 360, 370, 371, 383, 401, 408, 418, 423, 435, 442, 449, 467, 477, 482, 488, 493, 502, 503, 515, 521, 526, 532, 538, 543, 548, 560, 570, 571, 578, 585, 591, 597, 604, 609],
+            binding: [80, 134, 188, 225, 233, 302, 577],
+            opaque: [14570, 14571, 14572, 14573],
+            presence: [],
+            staticInvariant: [],
+            annotations: [19, 47, 83, 137, 191, 229, 298, 379, 511, 580],
+            actorPolicy: [60, 67, 98, 105, 121, 152, 159, 175, 206, 213, 244, 256, 262, 364, 405, 427, 433, 440, 453, 552, 564, 595, 602, 614],
+            unresolved: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 15, 16, 17, 18, 20, 21, 22, 23, 25, 27, 30, 32, 33, 34, 35, 36, 37, 40, 41, 42, 43, 44, 45, 46, 48, 49, 50, 52, 54, 55, 57, 59, 62, 64, 65, 66, 68, 69, 70, 71, 72, 75, 76, 77, 78, 79, 82, 84, 85, 86, 87, 89, 90, 91, 92, 93, 95, 96, 97, 99, 102, 103, 104, 106, 108, 109, 110, 111, 113, 114, 115, 116, 118, 119, 120, 122, 123, 124, 125, 126, 129, 130, 131, 132, 133, 136, 138, 139, 140, 141, 143, 144, 145, 146, 147, 149, 150, 151, 153, 156, 157, 158, 160, 162, 163, 164, 165, 167, 168, 169, 170, 172, 173, 174, 176, 177, 178, 179, 180, 183, 184, 185, 186, 187, 190, 192, 193, 194, 195, 197, 198, 199, 200, 201, 203, 204, 205, 207, 210, 211, 212, 214, 216, 217, 218, 219, 221, 222, 223, 224, 228, 235, 237, 239, 241, 245, 246, 248, 249, 250, 251, 253, 257, 259, 263, 265, 266, 267, 268, 270, 272, 273, 275, 277, 278, 280, 284, 285, 287, 288, 291, 292, 293, 294, 295, 296, 297, 299, 300, 301, 305, 310, 350, 352, 354, 356, 357, 358, 359, 361, 365, 366, 368, 369, 372, 373, 374, 375, 376, 377, 378, 380, 381, 382, 385, 388, 389, 391, 392, 393, 394, 395, 396, 397, 398, 399, 402, 407, 409, 411, 413, 414, 416, 417, 419, 421, 422, 424, 429, 430, 434, 436, 437, 439, 443, 445, 447, 450, 455, 456, 458, 459, 460, 461, 462, 463, 464, 465, 466, 468, 470, 471, 472, 473, 475, 476, 478, 480, 483, 484, 486, 489, 491, 494, 496, 497, 498, 500, 501, 504, 505, 506, 507, 508, 509, 510, 512, 513, 514, 516, 517, 518, 519, 520, 522, 523, 524, 525, 527, 529, 530, 531, 533, 535, 536, 537, 539, 541, 542, 544, 546, 547, 549, 550, 551, 553, 555, 556, 561, 562, 563, 565, 566, 567, 568, 569, 572, 573, 574, 575, 576, 579, 581, 582, 583, 584, 586, 587, 588, 589, 590, 592, 593, 594, 596, 599, 600, 601, 603, 605, 606, 607, 608, 610, 611, 612, 613, 615, 616, 617, 14575, 14576, 14577],
+            typedFallback: [],
+            sourceTypes: [],
+            choiceApplicability: [],
+            identifierSliceBindings: [],
+            opaqueFields: [.init(field: 822, rules: [14570]), .init(field: 829, rules: [14571]), .init(field: 836, rules: [14572]), .init(field: 843, rules: [14573])],
+            typedPresenceOverlap: []
+        ),
+        .init(
+            identity: ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-recording-document", "0.10.0"],
+            effectiveCount: 651,
+            typed: [],
+            structural: [9, 14, 26, 31, 53, 230, 231, 236, 242, 243, 254, 255, 260, 261, 271, 276, 351, 362, 363, 495],
+            nested: [28, 232, 238, 286, 306, 307, 308, 311, 312, 353, 367, 386, 387, 390, 403, 404, 406, 410, 412, 415, 420, 425, 426, 428, 431, 432, 438, 441, 444, 451, 452, 457, 469, 474, 479, 481, 485, 487, 490, 492, 499, 528, 534, 540, 545],
+            inherited: [12, 24, 29, 38, 39, 51, 56, 63, 73, 74, 81, 88, 94, 100, 107, 112, 117, 127, 128, 135, 142, 148, 154, 161, 166, 171, 181, 182, 189, 196, 202, 208, 215, 220, 226, 234, 240, 247, 252, 258, 264, 269, 274, 279, 289, 290, 303, 309, 349, 355, 360, 370, 371, 383, 401, 408, 418, 423, 435, 442, 449, 467, 477, 482, 488, 493, 502, 503, 515, 521, 526, 532, 538, 543, 548, 560, 570, 571, 578, 585, 591, 597, 604, 609, 12917, 12918, 12925, 12926, 12933, 12934, 12940, 12950, 12951, 12958, 12965, 12972, 12979, 12985, 12990],
+            binding: [80, 134, 188, 225, 233, 302, 577, 12957],
+            opaque: [14570, 14571, 14572, 14573],
+            presence: [],
+            staticInvariant: [],
+            annotations: [19, 47, 83, 137, 191, 229, 298, 379, 511, 580, 12916, 12924, 12932, 12960],
+            actorPolicy: [60, 67, 98, 105, 121, 152, 159, 175, 206, 213, 244, 256, 262, 364, 405, 427, 433, 440, 453, 552, 564, 595, 602, 614, 12922, 12930, 12938, 12944, 12969, 12977, 12983],
+            unresolved: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 15, 16, 17, 18, 20, 21, 22, 23, 25, 27, 30, 32, 33, 34, 35, 36, 37, 40, 41, 43, 44, 45, 46, 48, 49, 50, 52, 54, 55, 57, 59, 62, 64, 65, 66, 68, 69, 70, 71, 72, 75, 76, 77, 78, 79, 82, 84, 85, 86, 87, 89, 90, 91, 92, 93, 95, 96, 97, 99, 102, 103, 104, 106, 108, 109, 110, 111, 113, 114, 115, 116, 118, 119, 120, 122, 123, 124, 125, 126, 129, 130, 131, 132, 133, 136, 138, 139, 140, 141, 143, 144, 145, 146, 147, 149, 150, 151, 153, 156, 157, 158, 160, 162, 163, 164, 165, 167, 168, 169, 170, 172, 173, 174, 176, 177, 178, 179, 180, 183, 184, 185, 186, 187, 190, 192, 193, 194, 195, 197, 198, 199, 200, 201, 203, 204, 205, 207, 210, 211, 212, 214, 216, 217, 218, 219, 221, 222, 223, 224, 228, 235, 237, 239, 241, 245, 246, 248, 249, 250, 251, 253, 257, 259, 263, 265, 266, 267, 268, 270, 272, 273, 275, 277, 278, 280, 284, 285, 287, 288, 291, 292, 293, 294, 295, 296, 297, 299, 300, 301, 305, 310, 350, 352, 354, 356, 357, 358, 359, 361, 365, 366, 368, 369, 372, 373, 374, 375, 376, 377, 378, 380, 381, 382, 385, 388, 389, 391, 392, 393, 394, 395, 396, 397, 398, 399, 402, 407, 409, 411, 413, 414, 416, 417, 419, 421, 422, 424, 429, 430, 434, 436, 437, 439, 443, 445, 447, 450, 455, 456, 458, 459, 460, 461, 462, 463, 464, 465, 466, 468, 470, 471, 472, 473, 475, 476, 478, 480, 483, 484, 486, 489, 491, 494, 496, 497, 498, 500, 501, 504, 505, 506, 507, 508, 509, 510, 512, 513, 514, 516, 517, 518, 519, 520, 522, 523, 524, 525, 527, 529, 530, 531, 533, 535, 536, 537, 539, 541, 542, 544, 546, 547, 549, 550, 551, 553, 555, 556, 561, 562, 563, 565, 566, 567, 568, 569, 572, 573, 574, 575, 576, 579, 581, 582, 583, 584, 586, 587, 588, 589, 590, 592, 593, 594, 596, 599, 600, 601, 603, 605, 606, 607, 608, 610, 611, 612, 613, 615, 616, 617, 12914, 12915, 12919, 12920, 12921, 12923, 12927, 12928, 12929, 12931, 12935, 12936, 12937, 12939, 12941, 12942, 12943, 12945, 12946, 12947, 12948, 12949, 12952, 12953, 12954, 12955, 12956, 12959, 12961, 12962, 12963, 12964, 12966, 12967, 12968, 12970, 12971, 12974, 12975, 12976, 12978, 12980, 12981, 12982, 12984, 12986, 12987, 12988, 12989, 12991, 12992, 12993, 12994, 14568, 14569, 14574, 14575, 14576, 14577],
+            typedFallback: [],
+            sourceTypes: [.init(identity: ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type", "0.10.0"], url: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type", fieldIndex: 112, ruleID: 14823)],
+            choiceApplicability: [],
+            identifierSliceBindings: [],
+            opaqueFields: [.init(field: 822, rules: [14570]), .init(field: 829, rules: [14571]), .init(field: 836, rules: [14572]), .init(field: 843, rules: [14573])],
+            typedPresenceOverlap: []
+        ),
+        .init(
+            identity: ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-recording-document", "0.10.0"],
+            effectiveCount: 578,
+            typed: [],
+            structural: [9, 14, 26, 31, 53, 230, 231, 236, 242, 243, 254, 255, 260, 261, 271, 276, 351, 362, 363, 495],
+            nested: [28, 232, 238, 286, 306, 307, 308, 311, 312, 353, 367, 386, 387, 390, 403, 404, 406, 410, 412, 415, 420, 425, 426, 428, 431, 432, 438, 441, 444, 451, 452, 457, 469, 474, 479, 481, 485, 487, 490, 492, 499, 528, 534, 540, 545],
+            inherited: [12, 24, 29, 38, 39, 51, 56, 63, 73, 74, 81, 88, 94, 100, 107, 112, 117, 127, 128, 135, 142, 148, 154, 161, 166, 171, 181, 182, 189, 196, 202, 208, 215, 220, 226, 234, 240, 247, 252, 258, 264, 269, 274, 279, 289, 290, 303, 309, 349, 355, 360, 370, 371, 383, 401, 408, 418, 423, 435, 442, 449, 467, 477, 482, 488, 493, 502, 503, 515, 521, 526, 532, 538, 543, 548, 560, 570, 571, 578, 585, 591, 597, 604, 609, 23800, 23801],
+            binding: [80, 134, 188, 225, 233, 302, 577],
+            opaque: [14570, 14571, 14572, 14573],
+            presence: [],
+            staticInvariant: [],
+            annotations: [19, 47, 83, 137, 191, 229, 298, 379, 511, 580, 23799],
+            actorPolicy: [60, 67, 98, 105, 121, 152, 159, 175, 206, 213, 244, 256, 262, 364, 405, 427, 433, 440, 453, 552, 564, 595, 602, 614, 23805],
+            unresolved: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 15, 16, 17, 18, 20, 21, 22, 23, 25, 27, 30, 32, 33, 34, 35, 36, 37, 40, 41, 43, 44, 45, 46, 48, 49, 50, 52, 54, 55, 57, 59, 62, 64, 65, 66, 68, 69, 70, 71, 72, 75, 76, 77, 78, 79, 82, 84, 85, 86, 87, 89, 90, 91, 92, 93, 95, 96, 97, 99, 102, 103, 104, 106, 108, 109, 110, 111, 113, 114, 115, 116, 118, 119, 120, 122, 123, 124, 125, 126, 129, 130, 131, 132, 133, 136, 138, 139, 140, 141, 143, 144, 145, 146, 147, 149, 150, 151, 153, 156, 157, 158, 160, 162, 163, 164, 165, 167, 168, 169, 170, 172, 173, 174, 176, 177, 178, 179, 180, 183, 184, 185, 186, 187, 190, 192, 193, 194, 195, 197, 198, 199, 200, 201, 203, 204, 205, 207, 210, 211, 212, 214, 216, 217, 218, 219, 221, 222, 223, 224, 228, 235, 237, 239, 241, 245, 246, 248, 249, 250, 251, 253, 257, 259, 263, 265, 266, 267, 268, 270, 272, 273, 275, 277, 278, 280, 284, 285, 287, 288, 291, 292, 293, 294, 295, 296, 297, 299, 300, 301, 305, 310, 350, 352, 354, 356, 357, 358, 359, 361, 365, 366, 368, 369, 372, 373, 374, 375, 376, 377, 378, 380, 381, 382, 385, 388, 389, 391, 392, 393, 394, 395, 396, 397, 398, 399, 402, 407, 409, 411, 413, 414, 416, 417, 419, 421, 422, 424, 429, 430, 434, 436, 437, 439, 443, 445, 447, 450, 455, 456, 458, 459, 460, 461, 462, 463, 464, 465, 466, 468, 470, 471, 472, 473, 475, 476, 478, 480, 483, 484, 486, 489, 491, 494, 496, 497, 498, 500, 501, 504, 505, 506, 507, 508, 509, 510, 512, 513, 514, 516, 517, 518, 519, 520, 522, 523, 524, 525, 527, 529, 530, 531, 533, 535, 536, 537, 539, 541, 542, 544, 546, 547, 549, 550, 551, 553, 555, 556, 561, 562, 563, 565, 566, 567, 568, 569, 572, 573, 574, 575, 576, 579, 581, 582, 583, 584, 586, 587, 588, 589, 590, 592, 593, 594, 596, 599, 600, 601, 603, 605, 606, 607, 608, 610, 611, 612, 613, 615, 616, 617, 12914, 12915, 14575, 14576, 14577, 23802, 23803, 23804, 23806],
+            typedFallback: [],
+            sourceTypes: [],
+            choiceApplicability: [],
+            identifierSliceBindings: [],
+            opaqueFields: [.init(field: 822, rules: [14570]), .init(field: 829, rules: [14571]), .init(field: 836, rules: [14572]), .init(field: 843, rules: [14573])],
+            typedPresenceOverlap: []
+        ),
+        .init(
+            identity: ["org.grovealliance.fhir.providers#0.10.0", "https://grovealliance.org/fhir/providers/StructureDefinition/providers-recording-document", "0.10.0"],
+            effectiveCount: 586,
+            typed: [],
+            structural: [9, 14, 26, 31, 53, 230, 231, 236, 242, 243, 254, 255, 260, 261, 271, 276, 351, 362, 363, 495],
+            nested: [28, 232, 238, 286, 306, 307, 308, 311, 312, 353, 367, 386, 387, 390, 403, 404, 406, 410, 412, 415, 420, 425, 426, 428, 431, 432, 438, 441, 444, 451, 452, 457, 469, 474, 479, 481, 485, 487, 490, 492, 499, 528, 534, 540, 545],
+            inherited: [12, 24, 29, 38, 39, 51, 56, 63, 73, 74, 81, 88, 94, 100, 107, 112, 117, 127, 128, 135, 142, 148, 154, 161, 166, 171, 181, 182, 189, 196, 202, 208, 215, 220, 226, 234, 240, 247, 252, 258, 264, 269, 274, 279, 289, 290, 303, 309, 349, 355, 360, 370, 371, 383, 401, 408, 418, 423, 435, 442, 449, 467, 477, 482, 488, 493, 502, 503, 515, 521, 526, 532, 538, 543, 548, 560, 570, 571, 578, 585, 591, 597, 604, 609, 19185, 19186, 19193, 19194],
+            binding: [80, 134, 188, 225, 233, 302, 577],
+            opaque: [14570, 14571, 14572, 14573],
+            presence: [],
+            staticInvariant: [],
+            annotations: [19, 47, 83, 137, 191, 229, 298, 379, 511, 580, 19184, 19192],
+            actorPolicy: [60, 67, 98, 105, 121, 152, 159, 175, 206, 213, 244, 256, 262, 364, 405, 427, 433, 440, 453, 552, 564, 595, 602, 614, 19190, 19198],
+            unresolved: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 15, 16, 17, 18, 20, 21, 22, 23, 25, 27, 30, 32, 33, 34, 35, 36, 37, 40, 41, 43, 44, 45, 46, 48, 49, 50, 52, 54, 55, 57, 59, 62, 64, 65, 66, 68, 69, 70, 71, 72, 75, 76, 77, 78, 79, 82, 84, 85, 86, 87, 89, 90, 91, 92, 93, 95, 96, 97, 99, 102, 103, 104, 106, 108, 109, 110, 111, 113, 114, 115, 116, 118, 119, 120, 122, 123, 124, 125, 126, 129, 130, 131, 132, 133, 136, 138, 139, 140, 141, 143, 144, 145, 146, 147, 149, 150, 151, 153, 156, 157, 158, 160, 162, 163, 164, 165, 167, 168, 169, 170, 172, 173, 174, 176, 177, 178, 179, 180, 183, 184, 185, 186, 187, 190, 192, 193, 194, 195, 197, 198, 199, 200, 201, 203, 204, 205, 207, 210, 211, 212, 214, 216, 217, 218, 219, 221, 222, 223, 224, 228, 235, 237, 239, 241, 245, 246, 248, 249, 250, 251, 253, 257, 259, 263, 265, 266, 267, 268, 270, 272, 273, 275, 277, 278, 280, 284, 285, 287, 288, 291, 292, 293, 294, 295, 296, 297, 299, 300, 301, 305, 310, 350, 352, 354, 356, 357, 358, 359, 361, 365, 366, 368, 369, 372, 373, 374, 375, 376, 377, 378, 380, 381, 382, 385, 388, 389, 391, 392, 393, 394, 395, 396, 397, 398, 399, 402, 407, 409, 411, 413, 414, 416, 417, 419, 421, 422, 424, 429, 430, 434, 436, 437, 439, 443, 445, 447, 450, 455, 456, 458, 459, 460, 461, 462, 463, 464, 465, 466, 468, 470, 471, 472, 473, 475, 476, 478, 480, 483, 484, 486, 489, 491, 494, 496, 497, 498, 500, 501, 504, 505, 506, 507, 508, 509, 510, 512, 513, 514, 516, 517, 518, 519, 520, 522, 523, 524, 525, 527, 529, 530, 531, 533, 535, 536, 537, 539, 541, 542, 544, 546, 547, 549, 550, 551, 553, 555, 556, 561, 562, 563, 565, 566, 567, 568, 569, 572, 573, 574, 575, 576, 579, 581, 582, 583, 584, 586, 587, 588, 589, 590, 592, 593, 594, 596, 599, 600, 601, 603, 605, 606, 607, 608, 610, 611, 612, 613, 615, 616, 617, 12915, 14575, 14576, 14577, 19183, 19187, 19188, 19189, 19191, 19195, 19196, 19197, 19199],
+            typedFallback: [],
+            sourceTypes: [.init(identity: ["org.grovealliance.fhir.providers#0.10.0", "https://grovealliance.org/fhir/providers/StructureDefinition/provider-source-type", "0.10.0"], url: "https://grovealliance.org/fhir/providers/StructureDefinition/provider-source-type", fieldIndex: 113, ruleID: 19181)],
+            choiceApplicability: [],
+            identifierSliceBindings: [],
+            opaqueFields: [.init(field: 822, rules: [14570]), .init(field: 829, rules: [14571]), .init(field: 836, rules: [14572]), .init(field: 843, rules: [14573])],
+            typedPresenceOverlap: []
+        ),
+    ]
+}
+
+extension GeneratedProfileValidation {
+    static let questionnaireAdmissionCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let questionnaireAdmissionModes: [QuestionnaireProfileInspection.Mode] = [
+        .init(resourceType: "Questionnaire", direct: .init(package: "org.grovealliance.fhir.questionnaire#0.10.0", canonical: "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire", version: "0.10.0"), sdcBase: .init(package: "hl7.fhir.uv.sdc#4.0.0", canonical: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire", version: "4.0.0"), unresolvedProfileReferenceIDs: [4665], containmentRules: [19200,19202,19203]),
+        .init(resourceType: "QuestionnaireResponse", direct: .init(package: "org.grovealliance.fhir.questionnaire#0.10.0", canonical: "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire-response", version: "0.10.0"), sdcBase: .init(package: "hl7.fhir.uv.sdc#4.0.0", canonical: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaireresponse", version: "4.0.0"), unresolvedProfileReferenceIDs: [], containmentRules: [20204,20206,20207]),
+    ]
+    static let questionnaireAdmissionApplications: [ProfileAdmissionEvaluator.Application] = [
+        .init(
+            identity: ["org.grovealliance.fhir.questionnaire#0.10.0", "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire", "0.10.0"],
+            effectiveCount: 1004,
+            typed: [],
+            structural: [19233, 19238, 19250, 19251, 19256, 19462, 19463, 19473, 19474, 19480, 19485, 19498, 19499, 19504, 19506, 19509, 19511, 19512, 19539, 19544, 19554, 19570, 19575, 19580, 19585, 19590, 19619],
+            nested: [19253, 19476, 19482, 19488, 19501, 19514, 19546, 19556, 19572, 19577, 19623, 19897, 19898, 19900, 19903, 19917, 19920, 19923, 19926, 19930, 19931, 19933, 19943, 19961, 19962, 19963, 19967, 19968, 19969, 19981, 19984, 19988, 19992, 19996, 20000, 20004, 20007, 20011, 20014, 20018, 20030, 20162, 20165, 20174],
+            inherited: [19236, 19248, 19254, 19263, 19264, 19271, 19272, 19278, 19279, 19353, 19354, 19359, 19360, 19365, 19366, 19372, 19373, 19379, 19380, 19445, 19446, 19459, 19466, 19471, 19478, 19483, 19489, 19495, 19502, 19508, 19519, 19520, 19527, 19528, 19537, 19542, 19547, 19552, 19557, 19563, 19568, 19573, 19588, 19594, 19600, 19626, 19627, 19634, 19635, 19642, 19643, 19649, 19650, 19656, 19657, 19662, 19663, 19668, 19669, 19674, 19675, 19740, 19741, 19747, 19748, 19754, 19755, 19761, 19762, 19768, 19769, 19775, 19776, 19782, 19783, 19789, 19790, 19796, 19797, 19803, 19804, 19810, 19811, 19817, 19818, 19824, 19825, 19831, 19832, 19838, 19839, 19845, 19846, 19852, 19853, 19859, 19860, 19866, 19867, 19873, 19874, 19880, 19881, 19894, 19901, 19909, 19915, 19921, 19928, 19934, 19946, 19947, 19959, 19965, 19972, 19979, 19986, 19994, 20002, 20009, 20016, 20023, 20033, 20034, 20041, 20042, 20049, 20050, 20160, 20167, 20177, 20178, 20191],
+            binding: [19507],
+            opaque: [],
+            presence: [],
+            staticInvariant: [],
+            annotations: [19243, 19270, 19277, 19352, 19455, 19497, 19599, 19890, 19908, 19937, 19955, 19971, 19978, 19985, 19993, 20001, 20008, 20015, 20022, 20059, 20166, 20186, 20197],
+            actorPolicy: [19252, 19283, 19370, 19377, 19384, 19427, 19450, 19464, 19475, 19487, 19500, 19513, 19620, 19639, 19679, 19722, 19745, 19752, 19759, 19766, 19773, 19780, 19787, 19794, 19801, 19808, 19815, 19822, 19829, 19836, 19843, 19850, 19857, 19864, 19871, 19878, 19885, 19899, 19905, 19913, 19919, 19925, 19932, 19940, 19983, 19991, 19999, 20006, 20013, 20020, 20027, 20046, 20054, 20068, 20078, 20096, 20129, 20136, 20143, 20150, 20158, 20171, 20195, 20203],
+            unresolved: [19200, 19201, 19202, 19203, 19204, 19205, 19206, 19207, 19208, 19209, 19210, 19211, 19212, 19213, 19214, 19215, 19216, 19217, 19218, 19219, 19220, 19221, 19222, 19223, 19224, 19225, 19226, 19227, 19228, 19229, 19230, 19231, 19232, 19234, 19235, 19237, 19239, 19240, 19241, 19242, 19244, 19245, 19246, 19247, 19249, 19255, 19257, 19258, 19259, 19260, 19261, 19262, 19265, 19266, 19267, 19268, 19269, 19273, 19274, 19275, 19276, 19280, 19281, 19282, 19284, 19285, 19286, 19287, 19288, 19289, 19290, 19291, 19292, 19293, 19294, 19295, 19296, 19297, 19298, 19299, 19300, 19301, 19302, 19303, 19304, 19305, 19306, 19307, 19308, 19309, 19310, 19311, 19312, 19313, 19314, 19315, 19316, 19317, 19318, 19319, 19320, 19321, 19322, 19323, 19324, 19325, 19326, 19327, 19328, 19329, 19330, 19331, 19332, 19333, 19334, 19335, 19336, 19337, 19338, 19339, 19340, 19341, 19342, 19343, 19344, 19345, 19346, 19347, 19348, 19349, 19350, 19351, 19355, 19356, 19357, 19358, 19361, 19362, 19363, 19364, 19367, 19368, 19369, 19371, 19374, 19375, 19376, 19378, 19381, 19382, 19383, 19385, 19386, 19387, 19388, 19389, 19390, 19391, 19392, 19393, 19394, 19395, 19396, 19397, 19398, 19399, 19400, 19401, 19402, 19403, 19404, 19405, 19406, 19407, 19408, 19409, 19410, 19411, 19412, 19413, 19414, 19415, 19416, 19417, 19418, 19419, 19420, 19421, 19422, 19423, 19424, 19425, 19426, 19428, 19429, 19430, 19431, 19432, 19433, 19434, 19435, 19436, 19437, 19438, 19439, 19440, 19441, 19442, 19443, 19444, 19447, 19448, 19449, 19451, 19452, 19453, 19454, 19456, 19457, 19458, 19460, 19461, 19465, 19467, 19468, 19469, 19470, 19472, 19477, 19479, 19481, 19484, 19486, 19490, 19491, 19492, 19493, 19494, 19496, 19503, 19505, 19510, 19515, 19516, 19517, 19518, 19521, 19522, 19523, 19524, 19525, 19526, 19529, 19530, 19531, 19532, 19533, 19534, 19535, 19536, 19538, 19540, 19541, 19543, 19545, 19548, 19549, 19550, 19551, 19553, 19555, 19558, 19559, 19560, 19561, 19562, 19564, 19565, 19566, 19567, 19569, 19571, 19574, 19576, 19578, 19579, 19581, 19582, 19583, 19584, 19586, 19587, 19589, 19591, 19592, 19593, 19595, 19596, 19597, 19598, 19601, 19602, 19603, 19604, 19605, 19606, 19607, 19608, 19609, 19610, 19611, 19612, 19613, 19614, 19615, 19616, 19617, 19618, 19621, 19622, 19624, 19625, 19628, 19629, 19630, 19631, 19632, 19633, 19636, 19637, 19638, 19640, 19641, 19644, 19645, 19646, 19647, 19648, 19651, 19652, 19653, 19654, 19655, 19658, 19659, 19660, 19661, 19664, 19665, 19666, 19667, 19670, 19671, 19672, 19673, 19676, 19677, 19678, 19680, 19681, 19682, 19683, 19684, 19685, 19686, 19687, 19688, 19689, 19690, 19691, 19692, 19693, 19694, 19695, 19696, 19697, 19698, 19699, 19700, 19701, 19702, 19703, 19704, 19705, 19706, 19707, 19708, 19709, 19710, 19711, 19712, 19713, 19714, 19715, 19716, 19717, 19718, 19719, 19720, 19721, 19723, 19724, 19725, 19726, 19727, 19728, 19729, 19730, 19731, 19732, 19733, 19734, 19735, 19736, 19737, 19738, 19739, 19742, 19743, 19744, 19746, 19749, 19750, 19751, 19753, 19756, 19757, 19758, 19760, 19763, 19764, 19765, 19767, 19770, 19771, 19772, 19774, 19777, 19778, 19779, 19781, 19784, 19785, 19786, 19788, 19791, 19792, 19793, 19795, 19798, 19799, 19800, 19802, 19805, 19806, 19807, 19809, 19812, 19813, 19814, 19816, 19819, 19820, 19821, 19823, 19826, 19827, 19828, 19830, 19833, 19834, 19835, 19837, 19840, 19841, 19842, 19844, 19847, 19848, 19849, 19851, 19854, 19855, 19856, 19858, 19861, 19862, 19863, 19865, 19868, 19869, 19870, 19872, 19875, 19876, 19877, 19879, 19882, 19883, 19884, 19886, 19887, 19888, 19889, 19891, 19892, 19893, 19895, 19896, 19902, 19904, 19906, 19907, 19910, 19911, 19912, 19914, 19916, 19918, 19922, 19924, 19927, 19929, 19935, 19936, 19938, 19939, 19941, 19942, 19944, 19945, 19948, 19949, 19950, 19951, 19952, 19953, 19954, 19956, 19957, 19958, 19960, 19964, 19966, 19970, 19973, 19974, 19975, 19976, 19977, 19980, 19982, 19987, 19989, 19990, 19995, 19997, 19998, 20003, 20005, 20010, 20012, 20017, 20019, 20021, 20024, 20025, 20026, 20028, 20029, 20031, 20032, 20035, 20036, 20037, 20038, 20039, 20040, 20043, 20044, 20045, 20047, 20048, 20051, 20052, 20053, 20055, 20056, 20057, 20058, 20060, 20061, 20062, 20063, 20064, 20065, 20066, 20067, 20069, 20070, 20071, 20072, 20073, 20074, 20075, 20076, 20077, 20079, 20080, 20081, 20082, 20083, 20084, 20085, 20086, 20087, 20088, 20089, 20090, 20091, 20092, 20093, 20094, 20095, 20097, 20098, 20099, 20100, 20101, 20102, 20103, 20104, 20105, 20106, 20107, 20108, 20109, 20110, 20111, 20112, 20113, 20114, 20115, 20116, 20117, 20118, 20119, 20120, 20121, 20122, 20123, 20124, 20125, 20126, 20127, 20128, 20130, 20131, 20132, 20133, 20134, 20135, 20137, 20138, 20139, 20140, 20141, 20142, 20144, 20145, 20146, 20147, 20148, 20149, 20151, 20152, 20153, 20154, 20155, 20156, 20157, 20159, 20161, 20163, 20164, 20168, 20169, 20170, 20172, 20173, 20175, 20176, 20179, 20180, 20181, 20182, 20183, 20184, 20185, 20187, 20188, 20189, 20190, 20192, 20193, 20194, 20196, 20198, 20199, 20200, 20201, 20202],
+            typedFallback: [],
+            sourceTypes: [],
+            choiceApplicability: [],
+            identifierSliceBindings: [],
+            opaqueFields: [],
+            typedPresenceOverlap: []
+        ),
+        .init(
+            identity: ["org.grovealliance.fhir.questionnaire#0.10.0", "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire-response", "0.10.0"],
+            effectiveCount: 658,
+            typed: [],
+            structural: [20219, 20224, 20236, 20237, 20242, 20429, 20430, 20491, 20492, 20522, 20523, 20528, 20529, 20534, 20539, 20540, 20545, 20551],
+            nested: [20239, 20434, 20448, 20450, 20454, 20459, 20460, 20465, 20466, 20468, 20471, 20476, 20525, 20556, 20596, 20598, 20602, 20607, 20613, 20615, 20625, 20658, 20659, 20661, 20664, 20669, 20672, 20680],
+            inherited: [20222, 20234, 20240, 20249, 20250, 20257, 20258, 20285, 20286, 20313, 20314, 20320, 20321, 20413, 20414, 20427, 20437, 20438, 20445, 20452, 20457, 20463, 20469, 20474, 20479, 20484, 20489, 20499, 20500, 20507, 20508, 20519, 20526, 20532, 20537, 20543, 20549, 20594, 20600, 20605, 20610, 20616, 20628, 20629, 20636, 20637, 20643, 20644, 20656, 20662, 20667, 20673, 20683, 20684, 20691, 20692, 20698, 20699],
+            binding: [],
+            opaque: [],
+            presence: [],
+            staticInvariant: [],
+            annotations: [20229, 20256, 20284, 20312, 20319, 20423, 20447, 20521, 20652, 20707],
+            actorPolicy: [20238, 20325, 20364, 20382, 20394, 20418, 20431, 20461, 20467, 20493, 20512, 20524, 20530, 20541, 20547, 20553, 20622, 20660, 20671, 20677, 20716, 20724, 20742, 20775, 20782, 20789, 20796, 20803, 20810, 20818, 20826, 20833, 20841, 20848, 20855, 20861],
+            unresolved: [20204, 20205, 20206, 20207, 20208, 20209, 20210, 20211, 20212, 20213, 20214, 20215, 20216, 20217, 20218, 20220, 20221, 20223, 20225, 20226, 20227, 20228, 20230, 20231, 20232, 20233, 20235, 20241, 20243, 20244, 20245, 20246, 20247, 20248, 20251, 20252, 20253, 20254, 20255, 20259, 20260, 20261, 20262, 20263, 20264, 20265, 20266, 20267, 20268, 20269, 20270, 20271, 20272, 20273, 20274, 20275, 20276, 20277, 20278, 20279, 20280, 20281, 20282, 20283, 20287, 20288, 20289, 20290, 20291, 20292, 20293, 20294, 20295, 20296, 20297, 20298, 20299, 20300, 20301, 20302, 20303, 20304, 20305, 20306, 20307, 20308, 20309, 20310, 20311, 20315, 20316, 20317, 20318, 20322, 20323, 20324, 20326, 20327, 20328, 20329, 20330, 20331, 20332, 20333, 20334, 20335, 20336, 20337, 20338, 20339, 20340, 20341, 20342, 20343, 20344, 20345, 20346, 20347, 20348, 20349, 20350, 20351, 20352, 20353, 20354, 20355, 20356, 20357, 20358, 20359, 20360, 20361, 20362, 20363, 20365, 20366, 20367, 20368, 20369, 20370, 20371, 20372, 20373, 20374, 20375, 20376, 20377, 20378, 20379, 20380, 20381, 20383, 20384, 20385, 20386, 20387, 20388, 20389, 20390, 20391, 20392, 20393, 20395, 20396, 20397, 20398, 20399, 20400, 20401, 20402, 20403, 20404, 20405, 20406, 20407, 20408, 20409, 20410, 20411, 20412, 20415, 20416, 20417, 20419, 20420, 20421, 20422, 20424, 20425, 20426, 20428, 20432, 20433, 20435, 20436, 20439, 20440, 20441, 20442, 20443, 20444, 20446, 20449, 20451, 20453, 20455, 20456, 20458, 20462, 20464, 20470, 20472, 20473, 20475, 20477, 20478, 20480, 20481, 20482, 20483, 20485, 20486, 20487, 20488, 20490, 20494, 20495, 20496, 20497, 20498, 20501, 20502, 20503, 20504, 20505, 20506, 20509, 20510, 20511, 20513, 20514, 20515, 20516, 20517, 20518, 20520, 20527, 20531, 20533, 20535, 20536, 20538, 20542, 20544, 20546, 20548, 20550, 20552, 20554, 20555, 20557, 20558, 20559, 20560, 20561, 20562, 20563, 20564, 20565, 20566, 20567, 20568, 20569, 20570, 20571, 20572, 20573, 20574, 20575, 20576, 20577, 20578, 20579, 20580, 20581, 20582, 20583, 20584, 20585, 20586, 20587, 20588, 20589, 20590, 20591, 20592, 20593, 20595, 20597, 20599, 20601, 20603, 20604, 20606, 20608, 20609, 20611, 20612, 20614, 20617, 20618, 20619, 20620, 20621, 20623, 20624, 20626, 20627, 20630, 20631, 20632, 20633, 20634, 20635, 20638, 20639, 20640, 20641, 20642, 20645, 20646, 20647, 20648, 20649, 20650, 20651, 20653, 20654, 20655, 20657, 20663, 20665, 20666, 20668, 20670, 20674, 20675, 20676, 20678, 20679, 20681, 20682, 20685, 20686, 20687, 20688, 20689, 20690, 20693, 20694, 20695, 20696, 20697, 20700, 20701, 20702, 20703, 20704, 20705, 20706, 20708, 20709, 20710, 20711, 20712, 20713, 20714, 20715, 20717, 20718, 20719, 20720, 20721, 20722, 20723, 20725, 20726, 20727, 20728, 20729, 20730, 20731, 20732, 20733, 20734, 20735, 20736, 20737, 20738, 20739, 20740, 20741, 20743, 20744, 20745, 20746, 20747, 20748, 20749, 20750, 20751, 20752, 20753, 20754, 20755, 20756, 20757, 20758, 20759, 20760, 20761, 20762, 20763, 20764, 20765, 20766, 20767, 20768, 20769, 20770, 20771, 20772, 20773, 20774, 20776, 20777, 20778, 20779, 20780, 20781, 20783, 20784, 20785, 20786, 20787, 20788, 20790, 20791, 20792, 20793, 20794, 20795, 20797, 20798, 20799, 20800, 20801, 20802, 20804, 20805, 20806, 20807, 20808, 20809, 20811, 20812, 20813, 20814, 20815, 20816, 20817, 20819, 20820, 20821, 20822, 20823, 20824, 20825, 20827, 20828, 20829, 20830, 20831, 20832, 20834, 20835, 20836, 20837, 20838, 20839, 20840, 20842, 20843, 20844, 20845, 20846, 20847, 20849, 20850, 20851, 20852, 20853, 20854, 20856, 20857, 20858, 20859, 20860],
+            typedFallback: [],
+            sourceTypes: [],
+            choiceApplicability: [],
+            identifierSliceBindings: [],
+            opaqueFields: [],
+            typedPresenceOverlap: []
+        ),
+    ]
+}
+
+extension GeneratedProfileValidation {
+    static let studyAdmissionCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let studyAdmissionModes: [StudyProfileInspection.Mode] = [
+        .init(resourceType: "PlanDefinition", direct: .init(package: "org.grovealliance.fhir.study#0.10.0", canonical: "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-protocol", version: "0.10.0"), base: .init(package: "hl7.fhir.r4.core#4.0.1", canonical: "http://hl7.org/fhir/StructureDefinition/PlanDefinition", version: "4.0.1"), unresolvedProfileReferenceIDs: [], unresolvedCrossVersionBindingRuleIDs: [24885,24945,24993,25031,25049,25055,25061,25067,25073], containmentRules: [24537,24539,24540]),
+        .init(resourceType: "ActivityDefinition", direct: .init(package: "org.grovealliance.fhir.study#0.10.0", canonical: "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-component", version: "0.10.0"), base: .init(package: "hl7.fhir.r4.core#4.0.1", canonical: "http://hl7.org/fhir/StructureDefinition/ActivityDefinition", version: "4.0.1"), unresolvedProfileReferenceIDs: [], unresolvedCrossVersionBindingRuleIDs: [], containmentRules: [24177,24179,24180]),
+        .init(resourceType: "ActivityDefinition", direct: .init(package: "org.grovealliance.fhir.study#0.10.0", canonical: "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-questionnaire-component", version: "0.10.0"), base: .init(package: "org.grovealliance.fhir.study#0.10.0", canonical: "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-component", version: "0.10.0"), unresolvedProfileReferenceIDs: [], unresolvedCrossVersionBindingRuleIDs: [], containmentRules: [24177,24179,24180]),
+        .init(resourceType: "Task", direct: .init(package: "org.grovealliance.fhir.study#0.10.0", canonical: "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-task", version: "0.10.0"), base: .init(package: "hl7.fhir.r4.core#4.0.1", canonical: "http://hl7.org/fhir/StructureDefinition/Task", version: "4.0.1"), unresolvedProfileReferenceIDs: [], unresolvedCrossVersionBindingRuleIDs: [25262], containmentRules: [25187,25189,25190]),
+        .init(resourceType: "Task", direct: .init(package: "org.grovealliance.fhir.study#0.10.0", canonical: "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-questionnaire-task", version: "0.10.0"), base: .init(package: "org.grovealliance.fhir.study#0.10.0", canonical: "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-task", version: "0.10.0"), unresolvedProfileReferenceIDs: [], unresolvedCrossVersionBindingRuleIDs: [25262], containmentRules: [25187,25189,25190]),
+    ]
+    static let studyAdmissionApplications: [ProfileAdmissionEvaluator.Application] = [
+        .init(
+            identity: ["org.grovealliance.fhir.study#0.10.0", "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-protocol", "0.10.0"],
+            effectiveCount: 591,
+            typed: [],
+            structural: [24548, 24553, 24565, 24570, 24592, 24593, 24603, 24604, 24610, 24615, 24620, 24626, 24633, 24634, 24639, 24641, 24651, 24656, 24666, 24682, 24687, 24692, 24697, 24702, 24707, 24844],
+            nested: [24567, 24606, 24612, 24617, 24622, 24636, 24658, 24668, 24684, 24689, 24694, 24752, 24771, 24777, 24778, 24783, 24789, 24809, 24828, 24838, 24848, 24866, 24868, 24871, 24874, 24877, 24879, 24882, 24884, 24888, 24890, 24910, 24929, 24948, 24949, 24950, 24953, 24972, 24990, 24991, 24992, 24996, 24997, 24998, 25015, 25034, 25035, 25036, 25040, 25046, 25052, 25054, 25058, 25060, 25064, 25066, 25070, 25072, 25076, 25078, 25087, 25096, 25114, 25116, 25119],
+            inherited: [24551, 24563, 24568, 24577, 24578, 24590, 24596, 24601, 24608, 24613, 24618, 24624, 24630, 24637, 24643, 24649, 24654, 24659, 24664, 24669, 24675, 24680, 24685, 24690, 24705, 24711, 24716, 24721, 24726, 24731, 24736, 24741, 24746, 24755, 24756, 24769, 24775, 24781, 24787, 24793, 24798, 24803, 24812, 24813, 24826, 24831, 24841, 24851, 24852, 24864, 24869, 24875, 24880, 24886, 24891, 24896, 24901, 24906, 24912, 24923, 24932, 24933, 24946, 24966, 24975, 24976, 24988, 24994, 25004, 25009, 25018, 25019, 25032, 25038, 25044, 25050, 25056, 25062, 25068, 25074, 25079, 25085, 25090, 25099, 25100, 25112],
+            binding: [],
+            opaque: [],
+            presence: [],
+            staticInvariant: [],
+            annotations: [24558, 24586, 24632, 24764, 24821, 24860, 24941, 24984, 25027, 25108],
+            actorPolicy: [24594, 24605, 24635, 24845, 24873, 25083],
+            unresolved: [24175, 24537, 24538, 24539, 24540, 24541, 24542, 24543, 24544, 24545, 24546, 24547, 24549, 24550, 24552, 24554, 24555, 24556, 24557, 24559, 24560, 24561, 24562, 24564, 24566, 24569, 24571, 24572, 24573, 24574, 24575, 24576, 24579, 24580, 24581, 24582, 24583, 24584, 24585, 24587, 24588, 24589, 24591, 24595, 24597, 24598, 24599, 24600, 24602, 24607, 24609, 24611, 24614, 24616, 24619, 24621, 24623, 24625, 24627, 24628, 24629, 24631, 24638, 24640, 24642, 24644, 24645, 24646, 24647, 24648, 24650, 24652, 24653, 24655, 24657, 24660, 24661, 24662, 24663, 24665, 24667, 24670, 24671, 24672, 24673, 24674, 24676, 24677, 24678, 24679, 24681, 24683, 24686, 24688, 24691, 24693, 24695, 24696, 24698, 24699, 24700, 24701, 24703, 24704, 24706, 24708, 24709, 24710, 24712, 24713, 24714, 24715, 24717, 24718, 24719, 24720, 24722, 24723, 24724, 24725, 24727, 24728, 24729, 24730, 24732, 24733, 24734, 24735, 24737, 24738, 24739, 24740, 24742, 24743, 24744, 24745, 24747, 24748, 24749, 24750, 24751, 24753, 24754, 24757, 24758, 24759, 24760, 24761, 24762, 24763, 24765, 24766, 24767, 24768, 24770, 24772, 24773, 24774, 24776, 24779, 24780, 24782, 24784, 24785, 24786, 24788, 24790, 24791, 24792, 24794, 24795, 24796, 24797, 24799, 24800, 24801, 24802, 24804, 24805, 24806, 24807, 24808, 24810, 24811, 24814, 24815, 24816, 24817, 24818, 24819, 24820, 24822, 24823, 24824, 24825, 24827, 24829, 24830, 24832, 24833, 24834, 24835, 24836, 24837, 24839, 24840, 24842, 24843, 24846, 24847, 24849, 24850, 24853, 24854, 24855, 24856, 24857, 24858, 24859, 24861, 24862, 24863, 24865, 24867, 24870, 24872, 24876, 24878, 24881, 24883, 24885, 24887, 24889, 24892, 24893, 24894, 24895, 24897, 24898, 24899, 24900, 24902, 24903, 24904, 24905, 24907, 24908, 24909, 24911, 24913, 24914, 24915, 24916, 24917, 24918, 24919, 24920, 24921, 24922, 24924, 24925, 24926, 24927, 24928, 24930, 24931, 24934, 24935, 24936, 24937, 24938, 24939, 24940, 24942, 24943, 24944, 24945, 24947, 24951, 24952, 24954, 24955, 24956, 24957, 24958, 24959, 24960, 24961, 24962, 24963, 24964, 24965, 24967, 24968, 24969, 24970, 24971, 24973, 24974, 24977, 24978, 24979, 24980, 24981, 24982, 24983, 24985, 24986, 24987, 24989, 24993, 24995, 24999, 25000, 25001, 25002, 25003, 25005, 25006, 25007, 25008, 25010, 25011, 25012, 25013, 25014, 25016, 25017, 25020, 25021, 25022, 25023, 25024, 25025, 25026, 25028, 25029, 25030, 25031, 25033, 25037, 25039, 25041, 25042, 25043, 25045, 25047, 25048, 25049, 25051, 25053, 25055, 25057, 25059, 25061, 25063, 25065, 25067, 25069, 25071, 25073, 25075, 25077, 25080, 25081, 25082, 25084, 25086, 25088, 25089, 25091, 25092, 25093, 25094, 25095, 25097, 25098, 25101, 25102, 25103, 25104, 25105, 25106, 25107, 25109, 25110, 25111, 25113, 25115, 25117, 25118, 25120, 25121, 25122, 25123, 25124, 25125, 25126],
+            typedFallback: [],
+            sourceTypes: [],
+            choiceApplicability: [],
+            identifierSliceBindings: [],
+            opaqueFields: [],
+            typedPresenceOverlap: []
+        ),
+        .init(
+            identity: ["org.grovealliance.fhir.study#0.10.0", "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-component", "0.10.0"],
+            effectiveCount: 362,
+            typed: [],
+            structural: [24187, 24192, 24204, 24209, 24231, 24232, 24242, 24243, 24249, 24254, 24259, 24266, 24267, 24272, 24274, 24284, 24289, 24299, 24315, 24320, 24325, 24330, 24335, 24340, 24381, 24383, 24384, 24389, 24395, 24400, 24402, 24403, 24409, 24415, 24417, 24425, 24471, 24502],
+            nested: [24206, 24245, 24251, 24256, 24261, 24269, 24291, 24301, 24317, 24322, 24327, 24386, 24405, 24411, 24434, 24453, 24454, 24455, 24459, 24511, 24529, 24530, 24531, 24534, 24535],
+            inherited: [24190, 24202, 24207, 24216, 24217, 24229, 24235, 24240, 24247, 24252, 24257, 24263, 24270, 24276, 24282, 24287, 24292, 24297, 24302, 24308, 24313, 24318, 24323, 24338, 24344, 24349, 24354, 24359, 24364, 24369, 24374, 24380, 24387, 24393, 24399, 24407, 24412, 24418, 24423, 24428, 24437, 24438, 24451, 24457, 24463, 24468, 24474, 24480, 24485, 24490, 24495, 24500, 24505, 24514, 24515, 24527],
+            binding: [24379],
+            opaque: [],
+            presence: [],
+            staticInvariant: [],
+            annotations: [24197, 24225, 24265, 24414, 24446, 24523],
+            actorPolicy: [24233, 24244, 24268, 24385, 24404],
+            unresolved: [24175, 24176, 24177, 24178, 24179, 24180, 24181, 24182, 24183, 24184, 24185, 24186, 24188, 24189, 24191, 24193, 24194, 24195, 24196, 24198, 24199, 24200, 24201, 24203, 24205, 24208, 24210, 24211, 24212, 24213, 24214, 24215, 24218, 24219, 24220, 24221, 24222, 24223, 24224, 24226, 24227, 24228, 24230, 24234, 24236, 24237, 24238, 24239, 24241, 24246, 24248, 24250, 24253, 24255, 24258, 24260, 24262, 24264, 24271, 24273, 24275, 24277, 24278, 24279, 24280, 24281, 24283, 24285, 24286, 24288, 24290, 24293, 24294, 24295, 24296, 24298, 24300, 24303, 24304, 24305, 24306, 24307, 24309, 24310, 24311, 24312, 24314, 24316, 24319, 24321, 24324, 24326, 24328, 24329, 24331, 24332, 24333, 24334, 24336, 24337, 24339, 24341, 24342, 24343, 24345, 24346, 24347, 24348, 24350, 24351, 24352, 24353, 24355, 24356, 24357, 24358, 24360, 24361, 24362, 24363, 24365, 24366, 24367, 24368, 24370, 24371, 24372, 24373, 24375, 24376, 24377, 24378, 24382, 24388, 24390, 24391, 24392, 24394, 24396, 24397, 24398, 24401, 24406, 24408, 24410, 24413, 24416, 24419, 24420, 24421, 24422, 24424, 24426, 24427, 24429, 24430, 24431, 24432, 24433, 24435, 24436, 24439, 24440, 24441, 24442, 24443, 24444, 24445, 24447, 24448, 24449, 24450, 24452, 24456, 24458, 24460, 24461, 24462, 24464, 24465, 24466, 24467, 24469, 24470, 24472, 24473, 24475, 24476, 24477, 24478, 24479, 24481, 24482, 24483, 24484, 24486, 24487, 24488, 24489, 24491, 24492, 24493, 24494, 24496, 24497, 24498, 24499, 24501, 24503, 24504, 24506, 24507, 24508, 24509, 24510, 24512, 24513, 24516, 24517, 24518, 24519, 24520, 24521, 24522, 24524, 24525, 24526, 24528, 24532, 24533, 24536],
+            typedFallback: [],
+            sourceTypes: [],
+            choiceApplicability: [],
+            identifierSliceBindings: [],
+            opaqueFields: [],
+            typedPresenceOverlap: []
+        ),
+        .init(
+            identity: ["org.grovealliance.fhir.study#0.10.0", "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-questionnaire-component", "0.10.0"],
+            effectiveCount: 420,
+            typed: [],
+            structural: [24187, 24192, 24204, 24209, 24231, 24232, 24242, 24243, 24249, 24254, 24259, 24266, 24267, 24272, 24274, 24284, 24289, 24299, 24315, 24320, 24325, 24330, 24335, 24340, 24381, 24383, 24384, 24389, 24395, 24400, 24402, 24403, 24409, 24415, 24417, 24425, 24471, 24502, 25184],
+            nested: [24206, 24245, 24251, 24256, 24261, 24269, 24291, 24301, 24317, 24322, 24327, 24386, 24405, 24411, 24434, 24453, 24454, 24455, 24459, 24511, 24529, 24530, 24531, 24534, 24535],
+            inherited: [24190, 24202, 24207, 24216, 24217, 24229, 24235, 24240, 24247, 24252, 24257, 24263, 24270, 24276, 24282, 24287, 24292, 24297, 24302, 24308, 24313, 24318, 24323, 24338, 24344, 24349, 24354, 24359, 24364, 24374, 24380, 24387, 24393, 24399, 24407, 24412, 24418, 24423, 24428, 24437, 24438, 24451, 24457, 24463, 24468, 24474, 24480, 24485, 24490, 24495, 24500, 24505, 24514, 24515, 24527],
+            binding: [24379],
+            opaque: [],
+            presence: [],
+            staticInvariant: [],
+            annotations: [24197, 24225, 24265, 24414, 24446, 24523],
+            actorPolicy: [24233, 24244, 24268, 24385, 24404, 25133, 25182, 25185],
+            unresolved: [24175, 24176, 24177, 24178, 24179, 24180, 24181, 24182, 24183, 24184, 24185, 24186, 24188, 24189, 24191, 24193, 24194, 24195, 24196, 24198, 24199, 24200, 24201, 24203, 24205, 24208, 24210, 24211, 24212, 24213, 24214, 24215, 24218, 24219, 24220, 24221, 24222, 24223, 24224, 24226, 24227, 24228, 24230, 24234, 24236, 24237, 24238, 24239, 24241, 24246, 24248, 24250, 24253, 24255, 24258, 24260, 24262, 24264, 24271, 24273, 24275, 24277, 24278, 24279, 24280, 24281, 24283, 24285, 24286, 24288, 24290, 24293, 24294, 24295, 24296, 24298, 24300, 24303, 24304, 24305, 24306, 24307, 24309, 24310, 24311, 24312, 24314, 24316, 24319, 24321, 24324, 24326, 24328, 24329, 24331, 24332, 24333, 24334, 24336, 24337, 24339, 24341, 24342, 24343, 24345, 24346, 24347, 24348, 24350, 24351, 24352, 24353, 24355, 24356, 24357, 24358, 24360, 24361, 24362, 24363, 24365, 24366, 24367, 24368, 24369, 24370, 24371, 24373, 24375, 24376, 24377, 24378, 24382, 24388, 24390, 24391, 24392, 24394, 24397, 24398, 24401, 24406, 24408, 24410, 24413, 24416, 24419, 24420, 24421, 24422, 24424, 24426, 24427, 24429, 24430, 24431, 24432, 24433, 24435, 24436, 24439, 24440, 24441, 24442, 24443, 24444, 24445, 24447, 24448, 24449, 24450, 24452, 24456, 24458, 24460, 24461, 24462, 24464, 24465, 24466, 24467, 24469, 24470, 24472, 24473, 24475, 24476, 24477, 24478, 24479, 24481, 24482, 24483, 24484, 24486, 24487, 24488, 24489, 24491, 24492, 24493, 24494, 24496, 24497, 24498, 24499, 24501, 24503, 24504, 24506, 24507, 24508, 24509, 24510, 24512, 24513, 24516, 24517, 24518, 24519, 24520, 24521, 24522, 24524, 24525, 24526, 24528, 24532, 24533, 24536, 25127, 25128, 25129, 25130, 25131, 25132, 25134, 25135, 25136, 25137, 25138, 25139, 25140, 25141, 25142, 25143, 25144, 25145, 25146, 25147, 25148, 25149, 25150, 25151, 25152, 25153, 25154, 25155, 25156, 25157, 25158, 25159, 25160, 25161, 25162, 25163, 25164, 25165, 25166, 25167, 25168, 25169, 25170, 25171, 25172, 25173, 25174, 25175, 25176, 25177, 25178, 25179, 25180, 25181, 25183, 25186],
+            typedFallback: [],
+            sourceTypes: [],
+            choiceApplicability: [],
+            identifierSliceBindings: [],
+            opaqueFields: [],
+            typedPresenceOverlap: []
+        ),
+        .init(
+            identity: ["org.grovealliance.fhir.study#0.10.0", "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-task", "0.10.0"],
+            effectiveCount: 634,
+            typed: [],
+            structural: [25203, 25208, 25220, 25225, 25247, 25248, 25299, 25300, 25305, 25315, 25327, 25328, 25334, 25364, 25369, 25371, 25372, 25378, 25385, 25392, 25397, 25402, 25403, 25489, 25494, 25501, 25502, 25508, 25509, 25514, 25525, 25530, 25536, 25541, 25561],
+            nested: [25222, 25252, 25266, 25268, 25272, 25277, 25278, 25283, 25284, 25286, 25289, 25294, 25330, 25339, 25351, 25352, 25358, 25360, 25374, 25381, 25394, 25407, 25420, 25422, 25426, 25431, 25432, 25436, 25450, 25452, 25456, 25461, 25462, 25467, 25468, 25470, 25473, 25478, 25484, 25486, 25565, 25583, 25585, 25588],
+            inherited: [25206, 25218, 25223, 25232, 25233, 25245, 25255, 25256, 25263, 25270, 25275, 25281, 25287, 25292, 25297, 25303, 25308, 25313, 25318, 25324, 25332, 25342, 25343, 25349, 25355, 25362, 25368, 25376, 25383, 25390, 25395, 25400, 25410, 25411, 25418, 25424, 25429, 25439, 25440, 25447, 25454, 25459, 25465, 25471, 25476, 25481, 25487, 25492, 25499, 25506, 25512, 25518, 25523, 25528, 25534, 25539, 25544, 25549, 25554, 25559, 25568, 25569, 25581, 25586, 25591],
+            binding: [25323, 25331],
+            opaque: [],
+            presence: [],
+            staticInvariant: [],
+            annotations: [25213, 25241, 25265, 25326, 25449, 25498, 25505, 25577, 25616, 25650, 25685, 25744, 25801],
+            actorPolicy: [25249, 25279, 25285, 25301, 25329, 25336, 25353, 25373, 25404, 25433, 25463, 25469, 25496, 25503, 25510, 25600, 25635, 25670, 25728, 25758, 25764, 25786, 25856],
+            unresolved: [24175, 25187, 25188, 25189, 25190, 25191, 25192, 25193, 25194, 25195, 25196, 25199, 25200, 25201, 25202, 25204, 25205, 25207, 25209, 25210, 25211, 25212, 25214, 25215, 25216, 25217, 25219, 25221, 25224, 25226, 25227, 25228, 25229, 25230, 25231, 25234, 25235, 25236, 25237, 25238, 25239, 25240, 25242, 25243, 25244, 25246, 25250, 25251, 25253, 25254, 25257, 25258, 25259, 25260, 25261, 25262, 25264, 25267, 25269, 25271, 25273, 25274, 25276, 25280, 25282, 25288, 25290, 25291, 25293, 25295, 25296, 25298, 25304, 25306, 25307, 25309, 25310, 25311, 25312, 25314, 25316, 25317, 25319, 25320, 25321, 25322, 25325, 25333, 25335, 25337, 25338, 25340, 25341, 25344, 25345, 25346, 25347, 25348, 25350, 25354, 25356, 25357, 25359, 25361, 25363, 25365, 25366, 25367, 25370, 25375, 25377, 25379, 25380, 25382, 25384, 25389, 25391, 25393, 25396, 25398, 25399, 25401, 25405, 25406, 25408, 25409, 25412, 25413, 25414, 25415, 25416, 25417, 25419, 25421, 25423, 25425, 25427, 25428, 25430, 25434, 25435, 25437, 25438, 25441, 25442, 25443, 25444, 25445, 25446, 25448, 25451, 25453, 25455, 25457, 25458, 25460, 25464, 25466, 25472, 25474, 25475, 25477, 25479, 25480, 25482, 25483, 25485, 25488, 25490, 25491, 25493, 25495, 25497, 25500, 25504, 25507, 25511, 25513, 25515, 25516, 25517, 25519, 25520, 25521, 25522, 25524, 25526, 25527, 25529, 25531, 25532, 25533, 25535, 25537, 25538, 25540, 25542, 25543, 25545, 25546, 25547, 25548, 25550, 25551, 25552, 25553, 25555, 25556, 25557, 25558, 25560, 25562, 25563, 25564, 25566, 25567, 25570, 25571, 25572, 25573, 25574, 25575, 25576, 25578, 25579, 25580, 25582, 25584, 25587, 25589, 25590, 25592, 25593, 25594, 25595, 25596, 25597, 25602, 25603, 25604, 25605, 25606, 25607, 25608, 25609, 25610, 25611, 25612, 25613, 25614, 25615, 25617, 25618, 25619, 25620, 25621, 25622, 25623, 25624, 25625, 25626, 25627, 25628, 25629, 25630, 25631, 25632, 25633, 25634, 25636, 25637, 25638, 25639, 25640, 25641, 25642, 25643, 25644, 25645, 25646, 25647, 25648, 25649, 25651, 25652, 25653, 25654, 25655, 25656, 25657, 25658, 25659, 25660, 25661, 25662, 25663, 25664, 25665, 25666, 25667, 25668, 25669, 25671, 25672, 25673, 25674, 25675, 25676, 25677, 25678, 25679, 25680, 25681, 25682, 25683, 25684, 25686, 25687, 25688, 25689, 25690, 25691, 25692, 25693, 25694, 25695, 25696, 25697, 25698, 25699, 25700, 25701, 25702, 25703, 25704, 25705, 25706, 25707, 25708, 25709, 25710, 25711, 25712, 25713, 25714, 25715, 25716, 25717, 25718, 25719, 25720, 25721, 25722, 25723, 25724, 25725, 25726, 25727, 25729, 25730, 25731, 25732, 25733, 25734, 25735, 25736, 25737, 25738, 25739, 25740, 25741, 25742, 25743, 25745, 25746, 25747, 25748, 25749, 25750, 25751, 25752, 25753, 25754, 25755, 25756, 25757, 25759, 25760, 25761, 25762, 25763, 25765, 25766, 25767, 25768, 25769, 25770, 25771, 25772, 25773, 25774, 25775, 25776, 25777, 25778, 25779, 25780, 25781, 25782, 25783, 25784, 25785, 25787, 25788, 25789, 25790, 25791, 25792, 25793, 25794, 25795, 25796, 25797, 25798, 25799, 25800, 25802, 25803, 25804, 25805, 25806, 25807, 25808, 25809, 25810, 25811, 25812, 25813, 25814, 25815, 25816, 25852, 25853, 25855, 25858, 25929, 25930, 25931, 25932, 25933, 25934, 25935],
+            typedFallback: [],
+            sourceTypes: [],
+            choiceApplicability: [],
+            identifierSliceBindings: [],
+            opaqueFields: [],
+            typedPresenceOverlap: []
+        ),
+        .init(
+            identity: ["org.grovealliance.fhir.study#0.10.0", "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-questionnaire-task", "0.10.0"],
+            effectiveCount: 743,
+            typed: [],
+            structural: [25203, 25208, 25220, 25225, 25247, 25248, 25299, 25300, 25305, 25315, 25327, 25328, 25334, 25364, 25369, 25371, 25372, 25378, 25385, 25386, 25392, 25397, 25402, 25403, 25489, 25494, 25501, 25502, 25508, 25509, 25514, 25525, 25530, 25536, 25541, 25561],
+            nested: [25222, 25252, 25266, 25268, 25272, 25277, 25278, 25283, 25284, 25286, 25289, 25294, 25330, 25339, 25351, 25352, 25358, 25360, 25374, 25381, 25394, 25407, 25420, 25422, 25426, 25431, 25432, 25436, 25450, 25452, 25456, 25461, 25462, 25467, 25468, 25470, 25473, 25478, 25484, 25486, 25565, 25583, 25585, 25588],
+            inherited: [25206, 25218, 25223, 25232, 25233, 25245, 25255, 25256, 25263, 25270, 25275, 25281, 25287, 25292, 25297, 25303, 25308, 25313, 25318, 25324, 25332, 25342, 25343, 25349, 25355, 25362, 25368, 25376, 25383, 25390, 25395, 25400, 25410, 25411, 25418, 25424, 25429, 25439, 25440, 25447, 25454, 25459, 25465, 25471, 25476, 25481, 25487, 25492, 25499, 25506, 25512, 25518, 25523, 25528, 25534, 25539, 25544, 25549, 25554, 25559, 25568, 25569, 25581, 25586, 25591],
+            binding: [25323, 25331],
+            opaque: [],
+            presence: [],
+            staticInvariant: [],
+            annotations: [25213, 25241, 25265, 25326, 25449, 25498, 25505, 25577, 25616, 25650, 25685, 25744, 25801, 25836, 25878],
+            actorPolicy: [25249, 25279, 25285, 25301, 25329, 25336, 25353, 25373, 25387, 25404, 25433, 25463, 25469, 25496, 25503, 25510, 25600, 25635, 25670, 25728, 25758, 25764, 25786, 25821, 25856, 25863, 25910],
+            unresolved: [24175, 25187, 25188, 25189, 25190, 25191, 25192, 25193, 25194, 25195, 25196, 25197, 25198, 25199, 25200, 25201, 25202, 25204, 25205, 25207, 25209, 25210, 25211, 25212, 25214, 25215, 25216, 25217, 25219, 25221, 25224, 25226, 25227, 25228, 25229, 25230, 25231, 25234, 25235, 25236, 25237, 25238, 25239, 25240, 25242, 25243, 25244, 25246, 25250, 25251, 25253, 25254, 25257, 25258, 25259, 25260, 25261, 25262, 25264, 25267, 25269, 25271, 25273, 25274, 25276, 25280, 25282, 25288, 25290, 25291, 25293, 25295, 25296, 25298, 25302, 25304, 25306, 25307, 25309, 25310, 25311, 25312, 25314, 25316, 25317, 25319, 25320, 25321, 25322, 25325, 25333, 25335, 25337, 25338, 25340, 25341, 25344, 25345, 25346, 25347, 25348, 25350, 25354, 25356, 25357, 25359, 25361, 25363, 25365, 25366, 25367, 25370, 25375, 25377, 25379, 25380, 25382, 25384, 25388, 25389, 25391, 25393, 25396, 25398, 25399, 25401, 25405, 25406, 25408, 25409, 25412, 25413, 25414, 25415, 25416, 25417, 25419, 25421, 25423, 25425, 25427, 25428, 25430, 25434, 25435, 25437, 25438, 25441, 25442, 25443, 25444, 25445, 25446, 25448, 25451, 25453, 25455, 25457, 25458, 25460, 25464, 25466, 25472, 25474, 25475, 25477, 25479, 25480, 25482, 25483, 25485, 25488, 25490, 25491, 25493, 25495, 25497, 25500, 25504, 25507, 25511, 25513, 25515, 25516, 25517, 25519, 25520, 25521, 25522, 25524, 25526, 25527, 25529, 25531, 25532, 25533, 25535, 25537, 25538, 25540, 25542, 25543, 25545, 25546, 25547, 25548, 25550, 25551, 25552, 25553, 25555, 25556, 25557, 25558, 25560, 25562, 25563, 25564, 25566, 25567, 25570, 25571, 25572, 25573, 25574, 25575, 25576, 25578, 25579, 25580, 25582, 25584, 25587, 25589, 25590, 25592, 25593, 25594, 25595, 25596, 25597, 25598, 25599, 25601, 25602, 25603, 25604, 25605, 25606, 25607, 25608, 25609, 25610, 25611, 25612, 25613, 25614, 25615, 25617, 25618, 25619, 25620, 25621, 25622, 25623, 25624, 25625, 25626, 25627, 25628, 25629, 25630, 25631, 25632, 25633, 25634, 25636, 25637, 25638, 25639, 25640, 25641, 25642, 25643, 25644, 25645, 25646, 25647, 25648, 25649, 25651, 25652, 25653, 25654, 25655, 25656, 25657, 25658, 25659, 25660, 25661, 25662, 25663, 25664, 25665, 25666, 25667, 25668, 25669, 25671, 25672, 25673, 25674, 25675, 25676, 25677, 25678, 25679, 25680, 25681, 25682, 25683, 25684, 25686, 25687, 25688, 25689, 25690, 25691, 25692, 25693, 25694, 25695, 25696, 25697, 25698, 25699, 25700, 25701, 25702, 25703, 25704, 25705, 25706, 25707, 25708, 25709, 25710, 25711, 25712, 25713, 25714, 25715, 25716, 25717, 25718, 25719, 25720, 25721, 25722, 25723, 25724, 25725, 25726, 25727, 25729, 25730, 25731, 25732, 25733, 25734, 25735, 25736, 25737, 25738, 25739, 25740, 25741, 25742, 25743, 25745, 25746, 25747, 25748, 25749, 25750, 25751, 25752, 25753, 25754, 25755, 25756, 25757, 25759, 25760, 25761, 25762, 25763, 25765, 25766, 25767, 25768, 25769, 25770, 25771, 25772, 25773, 25774, 25775, 25776, 25777, 25778, 25779, 25780, 25781, 25782, 25783, 25784, 25785, 25787, 25788, 25789, 25790, 25791, 25792, 25793, 25794, 25795, 25796, 25797, 25798, 25799, 25800, 25802, 25803, 25804, 25805, 25806, 25807, 25808, 25809, 25810, 25811, 25812, 25813, 25814, 25815, 25816, 25817, 25818, 25819, 25820, 25822, 25823, 25824, 25825, 25826, 25827, 25828, 25829, 25830, 25831, 25832, 25833, 25834, 25835, 25837, 25838, 25839, 25840, 25841, 25842, 25843, 25844, 25845, 25846, 25847, 25848, 25849, 25850, 25851, 25852, 25853, 25854, 25855, 25857, 25858, 25859, 25860, 25861, 25862, 25864, 25865, 25866, 25867, 25868, 25869, 25870, 25871, 25872, 25873, 25874, 25875, 25876, 25877, 25879, 25880, 25881, 25882, 25883, 25884, 25885, 25886, 25887, 25888, 25889, 25890, 25891, 25892, 25893, 25894, 25895, 25896, 25897, 25898, 25899, 25900, 25901, 25902, 25903, 25904, 25905, 25906, 25907, 25908, 25909, 25911, 25912, 25913, 25914, 25915, 25916, 25917, 25918, 25919, 25920, 25921, 25922, 25923, 25924, 25925, 25926, 25927, 25928],
+            typedFallback: [],
+            sourceTypes: [],
+            choiceApplicability: [],
+            identifierSliceBindings: [],
+            opaqueFields: [],
+            typedPresenceOverlap: []
+        ),
+    ]
+    static let baseStudyContextApplications: [ProfileAdmissionEvaluator.Application] = [
+        .init(
+            identity: ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/PlanDefinition", "4.0.1"],
+            effectiveCount: 588,
+            typed: [],
+            structural: [24548, 24553, 24565, 24570, 24592, 24603, 24610, 24615, 24620, 24626, 24633, 24634, 24639, 24641, 24651, 24656, 24666, 24682, 24687, 24692, 24697, 24702, 24707],
+            nested: [24567, 24606, 24612, 24617, 24622, 24636, 24658, 24668, 24684, 24689, 24694, 24752, 24771, 24777, 24778, 24783, 24789, 24809, 24828, 24838, 24848, 24866, 24868, 24871, 24874, 24877, 24879, 24882, 24884, 24888, 24890, 24910, 24929, 24948, 24949, 24950, 24953, 24972, 24990, 24991, 24992, 24996, 24997, 24998, 25015, 25034, 25035, 25036, 25040, 25046, 25052, 25054, 25058, 25060, 25064, 25066, 25070, 25072, 25076, 25078, 25087, 25096, 25114, 25116, 25119],
+            inherited: [24551, 24563, 24568, 24577, 24578, 24590, 24596, 24601, 24608, 24613, 24618, 24624, 24630, 24637, 24643, 24649, 24654, 24659, 24664, 24669, 24675, 24680, 24685, 24690, 24705, 24711, 24716, 24721, 24726, 24731, 24736, 24741, 24746, 24755, 24756, 24769, 24775, 24781, 24787, 24793, 24798, 24803, 24812, 24813, 24826, 24831, 24841, 24851, 24852, 24864, 24869, 24875, 24880, 24886, 24891, 24896, 24901, 24906, 24912, 24923, 24932, 24933, 24946, 24966, 24975, 24976, 24988, 24994, 25004, 25009, 25018, 25019, 25032, 25038, 25044, 25050, 25056, 25062, 25068, 25074, 25079, 25085, 25090, 25099, 25100, 25112],
+            binding: [24885, 24945, 24993, 25031, 25049, 25055, 25061, 25067, 25073, 29127],
+            opaque: [],
+            presence: [],
+            staticInvariant: [],
+            annotations: [24558, 24586, 24632, 24764, 24821, 24860, 24941, 24984, 25027, 25108],
+            actorPolicy: [],
+            unresolved: [24537, 24538, 24539, 24540, 24541, 24544, 24545, 24546, 24547, 24549, 24552, 24554, 24555, 24556, 24557, 24559, 24560, 24561, 24564, 24566, 24569, 24571, 24572, 24573, 24574, 24575, 24576, 24579, 24580, 24581, 24582, 24583, 24584, 24585, 24587, 24588, 24589, 24591, 24595, 24597, 24598, 24599, 24600, 24602, 24607, 24609, 24611, 24614, 24616, 24619, 24621, 24625, 24627, 24628, 24631, 24638, 24640, 24644, 24645, 24646, 24647, 24650, 24652, 24653, 24655, 24657, 24660, 24661, 24662, 24663, 24665, 24667, 24670, 24671, 24672, 24673, 24676, 24677, 24678, 24679, 24681, 24683, 24686, 24688, 24691, 24693, 24695, 24696, 24698, 24699, 24700, 24701, 24703, 24704, 24706, 24708, 24709, 24712, 24713, 24714, 24715, 24717, 24718, 24719, 24720, 24722, 24723, 24724, 24725, 24727, 24728, 24729, 24730, 24732, 24733, 24734, 24735, 24737, 24738, 24739, 24740, 24742, 24743, 24744, 24747, 24748, 24749, 24750, 24751, 24753, 24754, 24757, 24758, 24759, 24760, 24761, 24762, 24763, 24765, 24766, 24767, 24770, 24772, 24773, 24776, 24779, 24782, 24784, 24785, 24788, 24790, 24791, 24794, 24795, 24796, 24797, 24799, 24800, 24801, 24802, 24804, 24805, 24806, 24807, 24808, 24810, 24811, 24814, 24815, 24816, 24817, 24818, 24819, 24820, 24822, 24823, 24824, 24827, 24829, 24830, 24832, 24833, 24834, 24835, 24836, 24837, 24839, 24840, 24842, 24843, 24846, 24847, 24849, 24850, 24853, 24854, 24855, 24856, 24857, 24858, 24859, 24861, 24862, 24863, 24865, 24867, 24870, 24872, 24876, 24878, 24881, 24883, 24887, 24889, 24892, 24893, 24894, 24895, 24897, 24898, 24899, 24900, 24902, 24903, 24904, 24905, 24907, 24908, 24909, 24913, 24914, 24915, 24916, 24918, 24919, 24920, 24921, 24922, 24924, 24925, 24926, 24927, 24928, 24930, 24931, 24934, 24935, 24936, 24937, 24938, 24939, 24940, 24942, 24943, 24944, 24947, 24951, 24952, 24954, 24955, 24956, 24957, 24958, 24959, 24960, 24961, 24962, 24963, 24964, 24965, 24967, 24968, 24969, 24970, 24971, 24973, 24974, 24977, 24978, 24979, 24980, 24981, 24982, 24983, 24985, 24986, 24987, 24989, 24995, 24999, 25000, 25001, 25002, 25003, 25005, 25006, 25007, 25008, 25010, 25011, 25012, 25013, 25014, 25016, 25017, 25020, 25021, 25022, 25023, 25024, 25025, 25026, 25028, 25029, 25030, 25033, 25039, 25041, 25042, 25045, 25047, 25048, 25051, 25053, 25057, 25059, 25063, 25065, 25069, 25071, 25075, 25077, 25080, 25081, 25086, 25088, 25091, 25092, 25093, 25094, 25095, 25097, 25098, 25101, 25102, 25103, 25104, 25105, 25106, 25107, 25109, 25110, 25111, 25113, 25115, 25117, 25118, 25120, 25121, 25122, 25124, 25125, 25126, 25955, 26764, 27132, 28053, 28598, 29121, 29122, 29123, 29124, 29125, 29126, 29128, 29129, 29130, 29131, 29132, 29133, 29134, 29135, 29136, 29137, 29138, 29139, 29140, 29141, 29142, 29143, 29144, 29145, 29146, 29147],
+            typedFallback: [],
+            sourceTypes: [],
+            choiceApplicability: [],
+            identifierSliceBindings: [],
+            opaqueFields: [],
+            typedPresenceOverlap: []
+        ),
+        .init(
+            identity: ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/ResearchStudy", "4.0.1"],
+            effectiveCount: 246,
+            typed: [],
+            structural: [29870, 29875, 29887, 29892, 29919, 29936, 29937, 29942, 29948, 29993, 30003, 30008, 30013, 30024],
+            nested: [29889, 29921, 29938, 29995, 30038, 30056, 30057, 30058, 30061, 30066, 30068, 30075, 30093, 30095, 30099],
+            inherited: [29873, 29885, 29890, 29899, 29900, 29912, 29917, 29922, 29927, 29933, 29940, 29946, 29952, 29958, 29964, 29969, 29974, 29980, 29986, 29991, 29996, 30001, 30006, 30011, 30016, 30022, 30027, 30032, 30041, 30042, 30054, 30059, 30064, 30069, 30078, 30079, 30091, 30097],
+            binding: [29932],
+            opaque: [],
+            presence: [],
+            staticInvariant: [],
+            annotations: [29880, 29908, 29935, 30050, 30087],
+            actorPolicy: [],
+            unresolved: [25955, 27132, 28054, 29859, 29860, 29861, 29862, 29863, 29864, 29865, 29866, 29867, 29868, 29869, 29871, 29872, 29874, 29876, 29877, 29878, 29879, 29881, 29882, 29883, 29884, 29886, 29888, 29891, 29893, 29894, 29895, 29896, 29897, 29898, 29901, 29902, 29903, 29904, 29905, 29906, 29907, 29909, 29910, 29911, 29913, 29914, 29915, 29916, 29918, 29920, 29923, 29924, 29925, 29926, 29928, 29929, 29930, 29931, 29934, 29939, 29941, 29943, 29944, 29945, 29947, 29949, 29950, 29951, 29953, 29954, 29955, 29956, 29957, 29959, 29960, 29961, 29962, 29963, 29965, 29966, 29967, 29968, 29970, 29971, 29972, 29973, 29975, 29976, 29977, 29978, 29979, 29981, 29982, 29983, 29984, 29985, 29987, 29988, 29989, 29990, 29992, 29994, 29997, 29998, 29999, 30000, 30002, 30004, 30005, 30007, 30009, 30010, 30012, 30014, 30015, 30017, 30018, 30019, 30020, 30021, 30023, 30025, 30026, 30028, 30029, 30030, 30031, 30033, 30034, 30035, 30036, 30037, 30039, 30040, 30043, 30044, 30045, 30046, 30047, 30048, 30049, 30051, 30052, 30053, 30055, 30060, 30062, 30063, 30065, 30067, 30070, 30071, 30072, 30073, 30074, 30076, 30077, 30080, 30081, 30082, 30083, 30084, 30085, 30086, 30088, 30089, 30090, 30092, 30094, 30096, 30098, 30100, 30101],
+            typedFallback: [],
+            sourceTypes: [],
+            choiceApplicability: [],
+            identifierSliceBindings: [],
+            opaqueFields: [],
+            typedPresenceOverlap: []
+        ),
+        .init(
+            identity: ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/ResearchSubject", "4.0.1"],
+            effectiveCount: 98,
+            typed: [],
+            structural: [30111, 30116, 30128, 30133, 30162, 30163, 30167, 30172, 30173, 30177, 30178, 30182, 30187, 30192],
+            nested: [30130, 30164, 30184, 30189],
+            inherited: [30114, 30126, 30131, 30140, 30141, 30153, 30159, 30165, 30170, 30175, 30180, 30185, 30190],
+            binding: [30158],
+            opaque: [],
+            presence: [],
+            staticInvariant: [],
+            annotations: [30121, 30149, 30161],
+            actorPolicy: [],
+            unresolved: [25955, 26533, 28054, 29859, 29860, 30102, 30103, 30104, 30105, 30106, 30107, 30108, 30109, 30110, 30112, 30113, 30115, 30117, 30118, 30119, 30120, 30122, 30123, 30124, 30125, 30127, 30129, 30132, 30134, 30135, 30136, 30137, 30138, 30139, 30142, 30143, 30144, 30145, 30146, 30147, 30148, 30150, 30151, 30152, 30154, 30155, 30156, 30157, 30160, 30166, 30168, 30169, 30171, 30174, 30176, 30179, 30181, 30183, 30186, 30188, 30191, 30193, 30194],
+            typedFallback: [],
+            sourceTypes: [],
+            choiceApplicability: [],
+            identifierSliceBindings: [],
+            opaqueFields: [],
+            typedPresenceOverlap: []
+        ),
+    ]
+}
+
+extension GeneratedProfileValidation {
+    static let adapterResourceCoverage = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let adapterResourceApplications: [ProfileAdmissionEvaluator.Application] = [
+        .init(
+            identity: ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-medication-dose-event", "0.10.0"],
+            effectiveCount: 590,
+            typed: [],
+            structural: [13822, 13827, 13839, 13844, 14080, 14081, 14093, 14188, 14189, 14194, 14236, 14280, 14296],
+            nested: [13841, 14083, 14301, 14319, 14325, 14331, 14337, 14343, 14344, 14348, 14360, 14361, 14363, 14368, 14375, 14377, 14382, 14383, 14388, 14389, 14391],
+            inherited: [13825, 13837, 13842, 13851, 13852, 13859, 13860, 13867, 13868, 13875, 13876, 13883, 13884, 13897, 13904, 13914, 13915, 13922, 13929, 13935, 13941, 13948, 13953, 13958, 13968, 13969, 13976, 13983, 13989, 13995, 14002, 14007, 14012, 14022, 14023, 14030, 14037, 14043, 14049, 14056, 14061, 14066, 14071, 14077, 14085, 14091, 14096, 14186, 14192, 14197, 14202, 14268, 14273, 14283, 14288, 14293, 14304, 14305, 14340, 14358, 14372, 14379, 14386, 14397],
+            binding: [13921, 13975, 14029, 14076],
+            opaque: [13942, 13996, 14050],
+            presence: [],
+            staticInvariant: [],
+            annotations: [13832, 13858, 13866, 13874, 13882, 13893, 13924, 13978, 14032, 14079, 14145, 14252, 14313, 14367],
+            actorPolicy: [13864, 13872, 13880, 13888, 13901, 13908, 13939, 13946, 13962, 13993, 14000, 14016, 14047, 14054, 14082, 14100, 14129, 14154, 14161, 14168, 14190, 14206, 14224, 14232, 14298, 14345, 14362, 14384, 14390],
+            unresolved: [13812, 13813, 13814, 13815, 13816, 13817, 13818, 13819, 13820, 13821, 13823, 13824, 13826, 13828, 13829, 13830, 13831, 13833, 13834, 13835, 13836, 13838, 13840, 13843, 13845, 13846, 13847, 13848, 13849, 13850, 13853, 13854, 13855, 13856, 13857, 13861, 13862, 13863, 13865, 13869, 13870, 13871, 13873, 13877, 13878, 13879, 13881, 13885, 13886, 13887, 13889, 13890, 13891, 13892, 13894, 13895, 13896, 13898, 13899, 13900, 13902, 13903, 13905, 13906, 13907, 13909, 13910, 13911, 13912, 13913, 13916, 13917, 13918, 13919, 13920, 13923, 13925, 13926, 13927, 13928, 13930, 13931, 13932, 13933, 13934, 13936, 13937, 13938, 13940, 13943, 13944, 13945, 13947, 13949, 13950, 13951, 13952, 13954, 13955, 13956, 13957, 13959, 13960, 13961, 13963, 13964, 13965, 13966, 13967, 13970, 13971, 13972, 13973, 13974, 13977, 13979, 13980, 13981, 13982, 13984, 13985, 13986, 13987, 13988, 13990, 13991, 13992, 13994, 13997, 13998, 13999, 14001, 14003, 14004, 14005, 14006, 14008, 14009, 14010, 14011, 14013, 14014, 14015, 14017, 14018, 14019, 14020, 14021, 14024, 14025, 14026, 14027, 14028, 14031, 14033, 14034, 14035, 14036, 14038, 14039, 14040, 14041, 14042, 14044, 14045, 14046, 14048, 14051, 14052, 14053, 14055, 14057, 14058, 14059, 14060, 14062, 14063, 14064, 14065, 14067, 14068, 14069, 14070, 14072, 14073, 14074, 14075, 14078, 14084, 14086, 14087, 14088, 14089, 14090, 14092, 14094, 14095, 14097, 14098, 14099, 14101, 14102, 14103, 14104, 14105, 14106, 14107, 14108, 14109, 14110, 14111, 14112, 14113, 14114, 14115, 14116, 14117, 14118, 14119, 14120, 14121, 14122, 14123, 14124, 14125, 14126, 14127, 14128, 14130, 14131, 14132, 14133, 14134, 14135, 14136, 14137, 14138, 14139, 14140, 14141, 14142, 14143, 14144, 14146, 14147, 14148, 14149, 14150, 14151, 14152, 14153, 14155, 14156, 14157, 14158, 14159, 14160, 14162, 14163, 14164, 14165, 14166, 14167, 14169, 14170, 14171, 14172, 14173, 14174, 14175, 14176, 14177, 14178, 14179, 14180, 14181, 14182, 14183, 14184, 14185, 14187, 14191, 14193, 14195, 14196, 14198, 14199, 14200, 14201, 14203, 14204, 14205, 14207, 14208, 14209, 14210, 14211, 14212, 14213, 14214, 14215, 14216, 14217, 14218, 14219, 14220, 14221, 14222, 14223, 14225, 14226, 14227, 14228, 14229, 14230, 14231, 14233, 14234, 14235, 14237, 14238, 14239, 14240, 14241, 14242, 14243, 14244, 14245, 14246, 14247, 14248, 14249, 14250, 14251, 14253, 14254, 14255, 14256, 14257, 14258, 14259, 14260, 14261, 14262, 14263, 14264, 14265, 14266, 14267, 14269, 14270, 14271, 14272, 14274, 14275, 14276, 14277, 14278, 14279, 14281, 14282, 14284, 14285, 14286, 14287, 14289, 14290, 14291, 14292, 14294, 14295, 14297, 14299, 14300, 14302, 14303, 14306, 14307, 14308, 14309, 14310, 14311, 14312, 14314, 14315, 14316, 14317, 14318, 14320, 14321, 14322, 14323, 14324, 14326, 14327, 14328, 14329, 14330, 14332, 14333, 14334, 14335, 14336, 14338, 14339, 14341, 14342, 14346, 14347, 14349, 14350, 14351, 14352, 14353, 14354, 14355, 14356, 14357, 14359, 14364, 14365, 14366, 14369, 14370, 14371, 14373, 14374, 14376, 14378, 14380, 14381, 14385, 14387, 14392, 14393, 14394, 14395, 14396, 14398, 14399, 14400, 14401],
+            typedFallback: [],
+            sourceTypes: [.init(identity: ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type", "0.10.0"], url: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type", fieldIndex: 112, ruleID: 14823)],
+            choiceApplicability: [],
+            identifierSliceBindings: [],
+            opaqueFields: [.init(field: 913, rules: [13942]), .init(field: 920, rules: [13996]), .init(field: 927, rules: [14050])],
+            typedPresenceOverlap: []
+        ),
+        .init(
+            identity: ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-user-annotated-medication", "0.10.0"],
+            effectiveCount: 430,
+            typed: [],
+            structural: [15111, 15116, 15128, 15133, 15429, 15432, 15433, 15444, 15480, 15481, 15486, 15496, 15501, 15527],
+            nested: [15130, 15434],
+            inherited: [15114, 15126, 15131, 15140, 15141, 15148, 15149, 15156, 15157, 15164, 15165, 15172, 15173, 15180, 15181, 15194, 15201, 15211, 15212, 15219, 15226, 15232, 15238, 15245, 15250, 15255, 15265, 15266, 15273, 15280, 15286, 15292, 15299, 15304, 15309, 15319, 15320, 15327, 15334, 15340, 15346, 15353, 15358, 15363, 15373, 15374, 15381, 15388, 15394, 15400, 15407, 15412, 15417, 15422, 15428, 15436, 15442, 15448, 15478, 15484, 15489, 15494, 15499, 15504, 15510, 15515, 15520],
+            binding: [15218, 15272, 15326, 15380, 15427],
+            opaque: [15239, 15293, 15347, 15401],
+            presence: [],
+            staticInvariant: [],
+            annotations: [15121, 15147, 15155, 15163, 15171, 15179, 15190, 15221, 15275, 15329, 15383, 15431],
+            actorPolicy: [15153, 15161, 15169, 15177, 15185, 15198, 15205, 15236, 15243, 15259, 15290, 15297, 15313, 15344, 15351, 15367, 15398, 15405, 15452, 15469, 15476, 15482],
+            unresolved: [15100, 15101, 15102, 15103, 15104, 15105, 15106, 15107, 15108, 15109, 15110, 15112, 15113, 15115, 15117, 15118, 15119, 15120, 15122, 15123, 15124, 15125, 15127, 15129, 15132, 15134, 15135, 15136, 15137, 15138, 15139, 15142, 15143, 15144, 15145, 15146, 15150, 15151, 15152, 15154, 15158, 15159, 15160, 15162, 15166, 15167, 15168, 15170, 15174, 15175, 15176, 15178, 15182, 15183, 15184, 15186, 15187, 15188, 15189, 15191, 15192, 15193, 15195, 15196, 15197, 15199, 15200, 15202, 15203, 15204, 15206, 15207, 15208, 15209, 15210, 15213, 15214, 15215, 15216, 15217, 15220, 15222, 15223, 15224, 15225, 15227, 15228, 15229, 15230, 15231, 15233, 15234, 15235, 15237, 15240, 15241, 15242, 15244, 15246, 15247, 15248, 15249, 15251, 15252, 15253, 15254, 15256, 15257, 15258, 15260, 15261, 15262, 15263, 15264, 15267, 15268, 15269, 15270, 15271, 15274, 15276, 15277, 15278, 15279, 15281, 15282, 15283, 15284, 15285, 15287, 15288, 15289, 15291, 15294, 15295, 15296, 15298, 15300, 15301, 15302, 15303, 15305, 15306, 15307, 15308, 15310, 15311, 15312, 15314, 15315, 15316, 15317, 15318, 15321, 15322, 15323, 15324, 15325, 15328, 15330, 15331, 15332, 15333, 15335, 15336, 15337, 15338, 15339, 15341, 15342, 15343, 15345, 15348, 15349, 15350, 15352, 15354, 15355, 15356, 15357, 15359, 15360, 15361, 15362, 15364, 15365, 15366, 15368, 15369, 15370, 15371, 15372, 15375, 15376, 15377, 15378, 15379, 15382, 15384, 15385, 15386, 15387, 15389, 15390, 15391, 15392, 15393, 15395, 15396, 15397, 15399, 15402, 15403, 15404, 15406, 15408, 15409, 15410, 15411, 15413, 15414, 15415, 15416, 15418, 15419, 15420, 15421, 15423, 15424, 15425, 15426, 15430, 15435, 15437, 15438, 15439, 15440, 15441, 15443, 15445, 15446, 15447, 15449, 15450, 15451, 15453, 15454, 15455, 15456, 15457, 15458, 15459, 15460, 15461, 15462, 15463, 15464, 15465, 15466, 15467, 15468, 15470, 15471, 15472, 15473, 15474, 15475, 15477, 15479, 15483, 15485, 15487, 15488, 15490, 15491, 15492, 15493, 15495, 15497, 15498, 15500, 15502, 15503, 15505, 15506, 15507, 15508, 15509, 15511, 15512, 15513, 15514, 15516, 15517, 15518, 15519, 15521, 15522, 15523, 15524, 15525, 15526, 15528, 15529],
+            typedFallback: [],
+            sourceTypes: [.init(identity: ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type", "0.10.0"], url: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type", fieldIndex: 112, ruleID: 14823)],
+            choiceApplicability: [],
+            identifierSliceBindings: [],
+            opaqueFields: [.init(field: 934, rules: [15239]), .init(field: 941, rules: [15293]), .init(field: 948, rules: [15347]), .init(field: 955, rules: [15401])],
+            typedPresenceOverlap: []
+        ),
+        .init(
+            identity: ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-specimen", "0.10.0"],
+            effectiveCount: 379,
+            typed: [],
+            structural: [2051, 2056, 2068, 2073, 2210, 2217, 2219, 2224, 2225, 2230, 2231, 2236, 2251],
+            nested: [2070, 2220, 2255, 2273, 2283, 2289, 2295, 2301, 2316, 2334, 2336, 2340, 2359, 2382, 2384, 2388, 2394, 2400],
+            inherited: [2054, 2066, 2071, 2080, 2081, 2093, 2100, 2110, 2111, 2118, 2125, 2131, 2137, 2144, 2149, 2154, 2164, 2165, 2172, 2179, 2185, 2191, 2198, 2203, 2208, 2214, 2222, 2228, 2234, 2239, 2244, 2249, 2258, 2259, 2271, 2276, 2286, 2293, 2299, 2305, 2310, 2319, 2320, 2332, 2338, 2343, 2348, 2353, 2362, 2363, 2375, 2380, 2386, 2391, 2397, 2404, 2410, 2415],
+            binding: [2117, 2171, 2213],
+            opaque: [2138, 2192],
+            presence: [],
+            staticInvariant: [],
+            annotations: [2061, 2089, 2120, 2174, 2216, 2267, 2328, 2371],
+            actorPolicy: [2097, 2104, 2135, 2142, 2158, 2189, 2196, 2226, 2232],
+            unresolved: [2041, 2042, 2043, 2044, 2045, 2046, 2047, 2048, 2049, 2050, 2052, 2053, 2055, 2057, 2058, 2059, 2060, 2062, 2063, 2064, 2065, 2067, 2069, 2072, 2074, 2075, 2076, 2077, 2078, 2079, 2082, 2083, 2084, 2085, 2086, 2087, 2088, 2090, 2091, 2092, 2094, 2095, 2096, 2098, 2099, 2101, 2102, 2103, 2105, 2106, 2107, 2108, 2109, 2112, 2113, 2114, 2115, 2116, 2119, 2121, 2122, 2123, 2124, 2126, 2127, 2128, 2129, 2130, 2132, 2133, 2134, 2136, 2139, 2140, 2141, 2143, 2145, 2146, 2147, 2148, 2150, 2151, 2152, 2153, 2155, 2156, 2157, 2159, 2160, 2161, 2162, 2163, 2166, 2167, 2168, 2169, 2170, 2173, 2175, 2176, 2177, 2178, 2180, 2181, 2182, 2183, 2184, 2186, 2187, 2188, 2190, 2193, 2194, 2195, 2197, 2199, 2200, 2201, 2202, 2204, 2205, 2206, 2207, 2209, 2211, 2212, 2215, 2218, 2221, 2223, 2227, 2229, 2233, 2235, 2237, 2238, 2240, 2241, 2242, 2243, 2245, 2246, 2247, 2248, 2250, 2252, 2253, 2254, 2256, 2257, 2260, 2261, 2262, 2263, 2264, 2265, 2266, 2268, 2269, 2270, 2272, 2274, 2275, 2277, 2278, 2279, 2280, 2281, 2282, 2284, 2285, 2287, 2288, 2290, 2291, 2292, 2294, 2296, 2297, 2298, 2300, 2302, 2303, 2304, 2306, 2307, 2308, 2309, 2311, 2312, 2313, 2314, 2315, 2317, 2318, 2321, 2322, 2323, 2324, 2325, 2326, 2327, 2329, 2330, 2331, 2333, 2335, 2337, 2339, 2341, 2342, 2344, 2345, 2346, 2347, 2349, 2350, 2351, 2352, 2354, 2355, 2356, 2357, 2358, 2360, 2361, 2364, 2365, 2366, 2367, 2368, 2369, 2370, 2372, 2373, 2374, 2376, 2377, 2378, 2379, 2381, 2383, 2385, 2387, 2389, 2390, 2392, 2393, 2395, 2396, 2398, 2399, 2401, 2402, 2403, 2405, 2406, 2407, 2408, 2409, 2411, 2412, 2413, 2414, 2416, 2417, 2418, 2419],
+            typedFallback: [],
+            sourceTypes: [],
+            choiceApplicability: [],
+            identifierSliceBindings: [],
+            opaqueFields: [.init(field: 871, rules: [2138]), .init(field: 878, rules: [2192])],
+            typedPresenceOverlap: []
+        ),
+        .init(
+            identity: ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-vision-prescription", "0.10.0"],
+            effectiveCount: 499,
+            typed: [],
+            structural: [15543, 15548, 15560, 15565, 15781, 15784, 15785, 15789, 15790, 15795, 15796, 15801, 15806, 15807, 15812, 15813, 15881, 15882],
+            nested: [15562, 15786, 15816, 15859, 15865, 15870, 15876, 15886, 15930, 15931, 15937, 15938, 15940, 15943, 15944, 15946, 15949, 15951, 15954, 15956, 15959, 15964, 15982, 15983, 15984, 15988, 15989, 15990, 15993, 15995, 15998, 16003, 16005, 16008, 16010, 16014, 16019, 16024, 16026, 16029],
+            inherited: [15546, 15558, 15563, 15572, 15573, 15580, 15581, 15588, 15589, 15596, 15597, 15610, 15617, 15627, 15628, 15635, 15642, 15648, 15654, 15661, 15666, 15671, 15681, 15682, 15689, 15696, 15702, 15708, 15715, 15720, 15725, 15735, 15736, 15743, 15750, 15756, 15762, 15769, 15774, 15780, 15787, 15793, 15799, 15804, 15810, 15863, 15879, 15889, 15890, 15897, 15898, 15905, 15906, 15913, 15914, 15928, 15935, 15941, 15947, 15952, 15957, 15967, 15968, 15980, 15986, 15991, 16001, 16006, 16022],
+            binding: [15634, 15688, 15742, 15779],
+            opaque: [15655, 15709, 15763],
+            presence: [],
+            staticInvariant: [],
+            annotations: [15553, 15579, 15587, 15595, 15606, 15637, 15691, 15745, 15783, 15923, 15976],
+            actorPolicy: [15585, 15593, 15601, 15614, 15621, 15652, 15659, 15675, 15706, 15713, 15729, 15760, 15767, 15791, 15797, 15808, 15831, 15883, 15902, 15910, 15918, 15932, 15939, 15945, 15961],
+            unresolved: [15533, 15534, 15535, 15536, 15537, 15538, 15539, 15540, 15541, 15542, 15544, 15545, 15547, 15549, 15550, 15551, 15552, 15554, 15555, 15556, 15557, 15559, 15561, 15564, 15566, 15567, 15568, 15569, 15570, 15571, 15574, 15575, 15576, 15577, 15578, 15582, 15583, 15584, 15586, 15590, 15591, 15592, 15594, 15598, 15599, 15600, 15602, 15603, 15604, 15605, 15607, 15608, 15609, 15611, 15612, 15613, 15615, 15616, 15618, 15619, 15620, 15622, 15623, 15624, 15625, 15626, 15629, 15630, 15631, 15632, 15633, 15636, 15638, 15639, 15640, 15641, 15643, 15644, 15645, 15646, 15647, 15649, 15650, 15651, 15653, 15656, 15657, 15658, 15660, 15662, 15663, 15664, 15665, 15667, 15668, 15669, 15670, 15672, 15673, 15674, 15676, 15677, 15678, 15679, 15680, 15683, 15684, 15685, 15686, 15687, 15690, 15692, 15693, 15694, 15695, 15697, 15698, 15699, 15700, 15701, 15703, 15704, 15705, 15707, 15710, 15711, 15712, 15714, 15716, 15717, 15718, 15719, 15721, 15722, 15723, 15724, 15726, 15727, 15728, 15730, 15731, 15732, 15733, 15734, 15737, 15738, 15739, 15740, 15741, 15744, 15746, 15747, 15748, 15749, 15751, 15752, 15753, 15754, 15755, 15757, 15758, 15759, 15761, 15764, 15765, 15766, 15768, 15770, 15771, 15772, 15773, 15775, 15776, 15777, 15778, 15782, 15788, 15792, 15794, 15798, 15800, 15802, 15803, 15805, 15809, 15811, 15814, 15815, 15817, 15818, 15819, 15820, 15821, 15822, 15823, 15824, 15825, 15826, 15827, 15828, 15829, 15830, 15832, 15833, 15834, 15835, 15836, 15837, 15838, 15839, 15840, 15841, 15842, 15843, 15844, 15845, 15846, 15847, 15848, 15849, 15850, 15851, 15852, 15853, 15854, 15855, 15856, 15857, 15858, 15860, 15861, 15862, 15864, 15866, 15867, 15868, 15869, 15871, 15872, 15873, 15874, 15875, 15877, 15878, 15880, 15884, 15885, 15887, 15888, 15891, 15892, 15893, 15894, 15895, 15896, 15899, 15900, 15901, 15903, 15904, 15907, 15908, 15909, 15911, 15912, 15915, 15916, 15917, 15919, 15920, 15921, 15922, 15924, 15925, 15926, 15927, 15929, 15933, 15934, 15936, 15942, 15948, 15950, 15953, 15955, 15958, 15960, 15962, 15963, 15965, 15966, 15969, 15970, 15971, 15972, 15973, 15974, 15975, 15977, 15978, 15979, 15981, 15985, 15987, 15992, 15994, 15996, 15997, 15999, 16000, 16002, 16004, 16007, 16009, 16011, 16012, 16013, 16015, 16016, 16017, 16018, 16020, 16021, 16023, 16025, 16027, 16028, 16030, 16031],
+            typedFallback: [],
+            sourceTypes: [.init(identity: ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type", "0.10.0"], url: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type", fieldIndex: 112, ruleID: 14823)],
+            choiceApplicability: [],
+            identifierSliceBindings: [],
+            opaqueFields: [.init(field: 962, rules: [15655]), .init(field: 969, rules: [15709]), .init(field: 976, rules: [15763])],
+            typedPresenceOverlap: []
+        ),
+    ]
+    static let adapterInvariants: [[String]: [AdapterInvariant]] = [
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-medication-dose-event","0.10.0"]: [.init(id: 13817, operation: .writer, key: "healthkit-writer-record-1", location: "MedicationAdministration"), .init(id: 14294, operation: .dosage, key: "mad-1", location: "MedicationAdministration.dosage")],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-user-annotated-medication","0.10.0"]: [.init(id: 15105, operation: .writer, key: "healthkit-writer-record-1", location: "MedicationStatement"), .init(id: 15106, operation: .concept, key: "healthkit-medication-concept-identity-1", location: "MedicationStatement")],
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-specimen","0.10.0"]: [.init(id: 2046, operation: .specimen, key: "health-connect-specimen-type-1", location: "Specimen")],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-vision-prescription","0.10.0"]: [.init(id: 15538, operation: .writer, key: "healthkit-writer-record-1", location: "VisionPrescription")],
+    ]
+}
+
+extension GeneratedProfileValidation {
+    static let observationAdmissionCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
     static let observationAdmissionSelections: [ObservationProfileInspection.Selection] = [
         .init(identity: ["org.grovealliance.fhir.google-health#0.10.0", "https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-daily-resting-heart-rate", "0.10.0"], selectable: true, imposed: [], inherited: [["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/DomainResource", "4.0.1"], ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Observation", "4.0.1"], ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Resource", "4.0.1"], ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-observation", "0.10.0"]]),
         .init(identity: ["org.grovealliance.fhir.google-health#0.10.0", "https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-observation", "0.10.0"], selectable: true, imposed: [], inherited: [["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/DomainResource", "4.0.1"], ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Observation", "4.0.1"], ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Resource", "4.0.1"], ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-observation", "0.10.0"], ["org.grovealliance.fhir.providers#0.10.0", "https://grovealliance.org/fhir/providers/StructureDefinition/providers-observation", "0.10.0"]]),
@@ -22459,7 +23026,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let activeConversionCoverage = "d89a2ce8ee26b67cbe2a479d4c1cabc0282a39445b604a96eb670c1ab0523f8e"
+    static let activeConversionCoverage = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
     static let activeConversionApplications: [ProfileAdmissionEvaluator.Application] = [
         .init(
             identity: ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance", "0.10.0"],
@@ -22600,7 +23167,7 @@ extension GeneratedProfileValidation {
 
 extension GeneratedProfileValidation {
     static let exchangeEnvelopeIdentity = ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-exchange-bundle","0.10.0"]
-    static let exchangeEnvelopeCoverageSHA256 = "d89a2ce8ee26b67cbe2a479d4c1cabc0282a39445b604a96eb670c1ab0523f8e"
+    static let exchangeEnvelopeCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
     static let exchangeEnvelopeFingerprints: [Int: String] = [
         16850: "4b551299bf3e29cd37b963bf66bab91c2bce6548c067ff5fefad574d5aa06f5b",
         16851: "83757f49c3b7bc088154826754b5bade93a8c93f4895e82b23ab37411687e186",
@@ -22615,6 +23182,130 @@ extension GeneratedProfileValidation {
         16872: "a86c921a6c516d0101096b8b6f0e319bc75e6493a040a3a9ccf6e999745864d9",
         16873: "df76338047fc02ce6aea6d234e2d22da95574646f65629e5cd40ac12bd1ed092",
         16874: "012e14f4c0a5545ea10ac90e6b79dca7dc51af17f9c6b6549ad746a8eb3a3cb0",
+    ]
+    static let exchangeRuleAbsenceGroups: [BundleRuleEvidence.RuleAbsenceGroup] = [
+        .init(scope: .root, member: "id", rules: [
+            .init(id: 16716, fingerprint: "36ca752b52dbd991ba8058930085173933d110ce138e32370eeffcab70b6233f"),
+        ]),
+        .init(scope: .root, member: "language", rules: [
+            .init(id: 16728, fingerprint: "5495840a54ac8cf7c5dc785787361d14ada75e783b3d8e41bace9ddd3cc01b26"),
+        ]),
+        .init(scope: .root, member: "link", rules: [
+            .init(id: 16810, fingerprint: "793c3074019d73454f36136b31d889d8933af8565a9bf8037ecd30480a14bbde"),
+        ]),
+        .init(scope: .identifier, member: "id", rules: [
+            .init(id: 16742, fingerprint: "8b6c9d614c284372e243c05b7c194f09a4746d37111d0bc4ab14359612ea8832"),
+        ]),
+        .init(scope: .identifier, member: "extension", rules: [
+            .init(id: 16748, fingerprint: "37b6c0a485c05a635218d2732f027955a61c37cb3e7651d34c833401fe952dcd"),
+        ]),
+        .init(scope: .identifier, member: "type", rules: [
+            .init(id: 16757, fingerprint: "11efb0a88ceb9558cbadc48c8439a6aad524a9f1adcf45bfb7731acd4040adea"),
+        ]),
+        .init(scope: .identifier, member: "assigner", rules: [
+            .init(id: 16782, fingerprint: "c193dadbdda8e96c2991b446807705440f882673732a8c3831b7321ce347b61b"),
+        ]),
+        .init(scope: .entry, member: "id", rules: [
+            .init(id: 16846, fingerprint: "475ae25384cfe64aff47b02b069289e7503f3bc31fbefc1fd4a0bc35fc9f42ad"),
+        ]),
+        .init(scope: .entry, member: "search", rules: [
+            .init(id: 16892, fingerprint: "8c3acc4d447be3d3093c6d498d30a82efc4e27b5a78c1f10802d999d5b0a8998"),
+            .init(id: 16893, fingerprint: "b1c40f11e568849f306c3f924240aade04236a976b78b85446d57325ccfd1e41"),
+            .init(id: 16894, fingerprint: "c53f4353c1300dba917d0b83aeca96d247366ef1c7a537d021284d764a13a7ed"),
+            .init(id: 16895, fingerprint: "08180c2ab672a6311d1ffd2d6b14e3129b06d8fa7572b7df80edd673f696e6e6"),
+            .init(id: 16896, fingerprint: "a6e3f4076bea6f74312fdc2189a26f9db9d8abd94c73afcb528613fb22e204dd"),
+            .init(id: 16898, fingerprint: "11f693c748dbcb16879dec005d333ac8a3afd27b7c296a2c1c41b6c6c23d2f12"),
+            .init(id: 16899, fingerprint: "987d8aee1073bc273d4d225575466b2219b57a2ba315e78d202e558e3f6f3f04"),
+            .init(id: 16900, fingerprint: "f2ad3957cd441b5161ad9561905e035bcfe03e4e1a519ef73a2e89790e4e555b"),
+            .init(id: 16901, fingerprint: "9baa3595a48e9cf0fd23c0f4f24e70ee0690ce582a781964a155a5dd21d7d5b3"),
+            .init(id: 16902, fingerprint: "83736f6d12b647057f7692ba247daa8d55f1ea0584822b4c023fbe94fe557a06"),
+            .init(id: 16905, fingerprint: "c8066f88c5c8cec28d00b830ec90067f1ae14b42bfd9cd20948b8f161385290f"),
+            .init(id: 16906, fingerprint: "8c602d6c803ae3825e8c644953d3888ab7aad533de904cdd9900e60c65b2b22d"),
+            .init(id: 16907, fingerprint: "53e7486f747bcf268ad32c62ff2c0bf0fc1210bd092ef4541fef9f0b5d305878"),
+            .init(id: 16908, fingerprint: "7d83eec2e43cc99b028a15b8ed258287a2a17cb08d47f6574c788b2da2e051bf"),
+            .init(id: 16909, fingerprint: "768ccc2f919589054524569e9e7b98955d8df4589f4de37c7b7413fa5c6aeed3"),
+            .init(id: 16911, fingerprint: "2b32297bd5553b7fd8b5f04537bb09db711f17d86349944d83a48a7052533003"),
+            .init(id: 16912, fingerprint: "79c036f3f037e4658bae3cbe69fc9efd75b24c63b59508642c4db926b5101aa0"),
+            .init(id: 16913, fingerprint: "f135c04acf5e3d6c12ca8f4052dda7b99ee10c571700a15ce4ebb029a1f266f6"),
+            .init(id: 16914, fingerprint: "5ac440f83c3b9cdc90b8f584f96b8543168555bdec82901ef1fd2f524e571db0"),
+            .init(id: 16916, fingerprint: "19c183343cd50d4c8b4d3549d39db5fdd8b50ce1556399c87350dfb7bbecbb64"),
+            .init(id: 16917, fingerprint: "3c255c4f3f19185de9c3eb8b41e2728cbefa8ca1c3ff4c535a158c7b58a02bef"),
+            .init(id: 16918, fingerprint: "f9bcfe9331be609ff18aa24d48f1d6d48d469bce793c79d9029b853b39d61da3"),
+        ]),
+        .init(scope: .entry, member: "request", rules: [
+            .init(id: 16926, fingerprint: "4d0ed7dd30f4fafb327b452bb6d4cfee517cef490cc79713dc5e06503934fd8a"),
+            .init(id: 16927, fingerprint: "f93fb99da6fa0c8447ae83828a3fb8a5a4c74fc878f456c7c0671f2cbe7e99b4"),
+            .init(id: 16928, fingerprint: "78e928ab1ba735e41598bf253466d0a949efbee39e76fde678cdfa4368404ce5"),
+            .init(id: 16929, fingerprint: "a38cebf7755077e365098ad8ffe1bef73eef4b864436f97d3c04f0dd051bbbfc"),
+            .init(id: 16930, fingerprint: "aff7dbc640b4c4271957fc5e019ac2febc788f8afd8c03bea9b69b8cf300518c"),
+            .init(id: 16932, fingerprint: "9d86d716abb072673ea6a9ac3f431cc2472971692dcddfdfbd5bb1c240a4a4d9"),
+            .init(id: 16933, fingerprint: "6e542f4fddfc211017434911475f369ea1f104497f5f9139ca713e83d487c563"),
+            .init(id: 16934, fingerprint: "3ad03bcac501b0e98ffe57019ab9418f8527eaa484d8fc9f9d1feca21cbb147b"),
+            .init(id: 16935, fingerprint: "0453ea1e8740b3eee90f4515efe8eb1e7c8e2731af5f471163eaefd0ca99a550"),
+            .init(id: 16936, fingerprint: "ff8c20b2485ecace48c60eb6dd5e772f93efd786fa62a6c56094430317ae1f78"),
+            .init(id: 16939, fingerprint: "3ddf51b201bd7af56df6f97b52f53fbe2d4a8b0c2ab0e5be15965744bbfdf23b"),
+            .init(id: 16940, fingerprint: "88de132085d03c9b8c0a4c616e6ba58812da04a79fa0306bd3bd85bb3894c6bb"),
+            .init(id: 16941, fingerprint: "ba12b07f6827470dd1b1d0df05e5d6e807620f750bada965cece381f870d9ae2"),
+            .init(id: 16942, fingerprint: "2a4a90a65be5c83f1c0616528bde5debaa8b1187701de6d700c9f740bd78a991"),
+            .init(id: 16943, fingerprint: "54f64b133c1b0a0a1447c1c7b73a13829f873351c3e66f9c18743b4fd4378160"),
+            .init(id: 16945, fingerprint: "1cd0aebfddcbade8f2dcf32904e46050deedc237cf7fa0428b95fea79e4247b5"),
+            .init(id: 16946, fingerprint: "7cac5656001ebade40d299ad076e3ea71fc692c3bb5d40a52c3c3e8d12851558"),
+            .init(id: 16947, fingerprint: "7b3f3c0f9bbbdb3bb4e5cc6979435c0370fde79fe7e8b72b1ca2b602d72bdea2"),
+            .init(id: 16948, fingerprint: "32a7f56dd4f56370daf2ba47becbf6eefebc36a25458bac0fa2d348d616f8795"),
+            .init(id: 16950, fingerprint: "5498191bad82ceea845e9d6ad7518d4b34cf6ffbd8093f22a31f4f6005661702"),
+            .init(id: 16951, fingerprint: "fd2ae4d242e03acf0ff79fe62ee90c469ab8677a9ac7197ea8b94b40df994ebe"),
+            .init(id: 16952, fingerprint: "55954629e20da8ddb3a72282a10cf4f25786571aeb4db0b92e48de6267bbb706"),
+            .init(id: 16953, fingerprint: "dc2f1934ef667f7ad0e07c74c3aeba0b9279e178297dc97685be21a474474b9f"),
+            .init(id: 16955, fingerprint: "6a6268196cdde54e02fbd9e81a0d310d1865f905b5f7a3fdf0a6681a169c1fb2"),
+            .init(id: 16956, fingerprint: "ec70e9800d114d136f77193dbcfce0869748a601ac2b4edee7c66cb3c9b08268"),
+            .init(id: 16957, fingerprint: "3928cec2fac1289b6370b449b19e5295ae806fccb09dab9db788efe31356ea3c"),
+            .init(id: 16958, fingerprint: "a0473ddf9e967f4ad131c463095f566ba63c029a1ab41f42960f4ef7b630ab63"),
+            .init(id: 16960, fingerprint: "69d26bdc191e904d7469e2227f7098ca1d23d873d6c358cc99738bc477741207"),
+            .init(id: 16961, fingerprint: "904382c51e7dfb8ea7d60445c0094b06ad194c9413acecad0415dfcfe8e8623a"),
+            .init(id: 16962, fingerprint: "a60c916266fed33ceed403b22ff197e9a8ddaaf9fad836f92f7aaca2931997a0"),
+            .init(id: 16963, fingerprint: "f8173d43e8f76e9e35c7cae880da7f7a6496c9da19ce419f33bc0d7527aeca86"),
+            .init(id: 16965, fingerprint: "6507d494dd1f5faf879bca4c997fde60506a3b733afe739e939ae1a522f83c36"),
+            .init(id: 16966, fingerprint: "9916b2a65e5b6720242c477adfe58dfe10e4f5b8b9c238d53b2dbda39af3d7d5"),
+            .init(id: 16967, fingerprint: "84569f5562bad3e963faad17d76bfa83dc8c6fbda60fb1514607fcbb5176e578"),
+            .init(id: 16968, fingerprint: "4e8c0f3e75001a44e2a5bec8d09c8312c11b6451df2047a8491d131e759128f9"),
+            .init(id: 16970, fingerprint: "9803321a827328e7a3ed9403d31dc28ca37d013a5eff658fa015b08190df0649"),
+            .init(id: 16971, fingerprint: "87c82c7c92172e4e886947c3977c70612f8c41f95c20f21b08c7bd2968d95a09"),
+            .init(id: 16972, fingerprint: "16528b7c35952e32a9cf46a2a3695d5a3b3402e2b96691f086dae58bd72e2415"),
+        ]),
+        .init(scope: .entry, member: "response", rules: [
+            .init(id: 16980, fingerprint: "7acee9ced39333ba326e281d7e7954d3c20f6c5ab506979765945a4886c0ea45"),
+            .init(id: 16981, fingerprint: "231e2e738b8ec04cc7cbb191905e501372b5740a83f46d47b4beb9e777da3aef"),
+            .init(id: 16982, fingerprint: "96cd78b9e918b8d79c8e6f78fe48e19e6398b32b757c79292a46a89ac7c5bc9d"),
+            .init(id: 16983, fingerprint: "9748d33359b835ba1f3770dd5a7d0ecf4e4540333efaf8e570763350ea59fb6e"),
+            .init(id: 16984, fingerprint: "9cf09894d3ee36c232ac6acf9b3cea58d85f5572c1889d5cd9a961765e836bc1"),
+            .init(id: 16986, fingerprint: "e728fe0aacaa7f94f1e827e1c402b3d14430a1e6a492f30dac06edfb0ea9cc7c"),
+            .init(id: 16987, fingerprint: "c4dc90d32be6614369b41fafa9f7047d352538495dc3d58aad17d4667e2ed53a"),
+            .init(id: 16988, fingerprint: "cd630148ac462a6e516df1355335451df2754d56cf42a5196cf1c75cce8d464b"),
+            .init(id: 16989, fingerprint: "427dc2899b0e3553d53a5f522f83b96372f9b18b2679fd82026ed18c79b268ea"),
+            .init(id: 16990, fingerprint: "c506ac1600368546e9065c1d08d3495207e1a253cdd69e02b5fe0cdbacf8f5db"),
+            .init(id: 16993, fingerprint: "9f5827dd5b3303ef688c4a76962e4ac2904bcdf323f33baa68b72198ad9fb6aa"),
+            .init(id: 16994, fingerprint: "21772899c442f4958b92dce9acd2d3a1db6dd8b5a109d7daffc9f4856b460e32"),
+            .init(id: 16995, fingerprint: "ec00b60194ecdf2e4c0f7126ceb6573b9542826a60c033eb43f21b9c7599bb09"),
+            .init(id: 16996, fingerprint: "a0da7f3da483802ca06bbad934c39407782c04fef72da49b6b3bb42f6ca8c7d4"),
+            .init(id: 16998, fingerprint: "9711e5f9c1ae21074a122e72b65f375de66aa1429da957090cf5ccfeabe8b7da"),
+            .init(id: 16999, fingerprint: "665ece1250a5b04f66cf4e92cb7bb4af7337ffece261dafe5aae0f842bd4a7ee"),
+            .init(id: 17000, fingerprint: "67a1f1b04e77a6a6fc90cb0eb37c240ecfc18faf3e0a54f0bf31f2a003e93053"),
+            .init(id: 17001, fingerprint: "33c88e7ebaad3893b38b8c9e85875e30352a981acdfa670ba913ce4fc1ba5915"),
+            .init(id: 17003, fingerprint: "b5a0a8afca602368e0609570308e61fbd25e4a07905e9f2b6611637708297f3d"),
+            .init(id: 17004, fingerprint: "9261a8b3ad64c0591f6573d2b76aa1412e1d686bb95116c005a8288918d03784"),
+            .init(id: 17005, fingerprint: "c29bd05067e4102f91895c885273202eed3e42991b2cfdedbe7d80969581f39c"),
+            .init(id: 17006, fingerprint: "14508c35aa77f034475d1193ee80405fbac8995d987a896f8daec949abb8ca9d"),
+            .init(id: 17008, fingerprint: "54d6a4c71058f854ed4cc4e5d48a305ffa3e0de8bb2ea097d0301440170d155a"),
+            .init(id: 17009, fingerprint: "37c0944369d2f6cd68831d063cacc1872bf3de8d0cedc72eb7c8c993c8feb084"),
+            .init(id: 17010, fingerprint: "d23ffecb677a7d78b2c5e57d2748eb9df510fe4295c497da5db64e9060246c53"),
+            .init(id: 17011, fingerprint: "f5532749500b49edd7b08e9867be29eeba27d23749edad8d4c3c9e6ec911aa71"),
+            .init(id: 17013, fingerprint: "82df7a180342a76ef8d9e1600d2a0cc59d43a28f63fb66764907169a5a844627"),
+            .init(id: 17014, fingerprint: "c9460cba0cace1b7fa5706d84be39368450130374ffe8efdc469d11750fd572a"),
+            .init(id: 17015, fingerprint: "e956755b4684babd9430cc9b6c5b99b40fe5c4ad728b02550dc13d91997aa154"),
+            .init(id: 17017, fingerprint: "6bda2db2ac9f18537b6e481783a80c46048f9f3d681763a660eb40ba23b2fec1"),
+            .init(id: 17018, fingerprint: "b7759e5b63851d4a6fbf490eae866f4d03372a74dcb7925b0bca96278d4e8106"),
+            .init(id: 17019, fingerprint: "4a54360e085f0c13e3b4787a7e9d8c08387999162e4cf5c0122ce5452eb66977"),
+        ]),
     ]
     static let exchangeReferenceAbsenceGroups: [BundleRuleEvidence.ReferenceAbsenceGroup] = [
         .init(scope: .entry, member: "link", references: [
@@ -22722,7 +23413,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let retractionAdmissionCoverageSHA256 = "d89a2ce8ee26b67cbe2a479d4c1cabc0282a39445b604a96eb670c1ab0523f8e"
+    static let retractionAdmissionCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
     static let retractionAdmissionApplications: [ProfileAdmissionEvaluator.Application] = [
         .init(
             identity: ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-retraction-bundle", "0.10.0"],
@@ -22977,7 +23668,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let ordinaryParentAbsenceCoverageSHA256 = "d89a2ce8ee26b67cbe2a479d4c1cabc0282a39445b604a96eb670c1ab0523f8e"
+    static let ordinaryParentAbsenceCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
     static let ordinaryParentAbsenceProfiles: [[String]: [StructuralRuleEvaluator.OrdinaryAbsence]] = [
         ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/ActivityDefinition","4.0.1"]: [
             .init(fieldIndex: 0, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [24452, 24458, 24460, 24461]),
@@ -24064,7 +24755,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let presentCardinalityCoverageSHA256 = "d89a2ce8ee26b67cbe2a479d4c1cabc0282a39445b604a96eb670c1ab0523f8e"
+    static let presentCardinalityCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
     static let presentCardinalityRules: [Int: String] = [
         10: "{\"element\":\"DocumentReference.id\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.id\",\"value\":0}",
         15: "{\"element\":\"DocumentReference.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.meta\",\"value\":0}",
@@ -24777,7 +25468,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let emptyOccurrenceCoverageSHA256 = "d89a2ce8ee26b67cbe2a479d4c1cabc0282a39445b604a96eb670c1ab0523f8e"
+    static let emptyOccurrenceCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
     static let emptyOccurrenceRosterSHA256 = "f13ed1a7adfc45e730e91f849416d5c917e5a1a100c30dc2c816e30d18a35844"
     static let guardedModifierAbsenceRosterSHA256 = "544c91db3d340fc276f608a1d42633da1af0eda51d37b73c01bcd0e1283ae7ce"
     static let emptyOccurrenceMembers: [InheritedInvariantEvaluator.Member] = [
@@ -29922,7 +30613,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let identifierRootBoundsCoverageSHA256 = "d89a2ce8ee26b67cbe2a479d4c1cabc0282a39445b604a96eb670c1ab0523f8e"
+    static let identifierRootBoundsCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
     static let identifierRootBoundRules: [Int: StructuralRuleEvaluator.Rule] = [
         58: .init(id: 58, canonicalRule: "{\"element\":\"DocumentReference.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.identifier\",\"value\":\"3\"}", predicate: .maximum(3)),
         59: .init(id: 59, canonicalRule: "{\"element\":\"DocumentReference.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.identifier\",\"value\":3}", predicate: .minimum(3)),
@@ -30211,7 +30902,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let identifierValueTypesCoverageSHA256 = "d89a2ce8ee26b67cbe2a479d4c1cabc0282a39445b604a96eb670c1ab0523f8e"
+    static let identifierValueTypesCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
     static let identifierValueTypeRules: [Int: String] = [
         106: "{\"element\":\"DocumentReference.identifier:sourceRecord.value\",\"executionStatus\":\"unresolved\",\"kind\":\"type\",\"path\":\"DocumentReference.identifier.value\",\"value\":[{\"code\":\"string\"}]}",
         160: "{\"element\":\"DocumentReference.identifier:sourceOutput.value\",\"executionStatus\":\"unresolved\",\"kind\":\"type\",\"path\":\"DocumentReference.identifier.value\",\"value\":[{\"code\":\"string\"}]}",
@@ -30512,7 +31203,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let presentNodeCardinalityCoverageSHA256 = "d89a2ce8ee26b67cbe2a479d4c1cabc0282a39445b604a96eb670c1ab0523f8e"
+    static let presentNodeCardinalityCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
     static let presentNodeCardinalityEmptyRosterSHA256 = "f13ed1a7adfc45e730e91f849416d5c917e5a1a100c30dc2c816e30d18a35844"
     static let presentNodeCardinalityGuardedRosterSHA256 = "544c91db3d340fc276f608a1d42633da1af0eda51d37b73c01bcd0e1283ae7ce"
     static let presentNodeAdditionalBoundRules: [Int: String] = [
@@ -31066,7 +31757,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let deviceLiteralCoverageSHA256 = "d89a2ce8ee26b67cbe2a479d4c1cabc0282a39445b604a96eb670c1ab0523f8e"
+    static let deviceLiteralCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
     static let deviceLiteralEmptyRosterSHA256 = "f13ed1a7adfc45e730e91f849416d5c917e5a1a100c30dc2c816e30d18a35844"
     static let deviceLiteralGuardedRosterSHA256 = "544c91db3d340fc276f608a1d42633da1af0eda51d37b73c01bcd0e1283ae7ce"
     static let deviceLiteralRules: [Int: String] = [

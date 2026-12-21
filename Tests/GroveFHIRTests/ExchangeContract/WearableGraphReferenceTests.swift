@@ -80,7 +80,7 @@ struct WearableGraphReferenceTests {
         let result = WearableProfileValidator.validate(graph: graph)
         #expect(graph.json == record.json)
         #expect(result.outcome == .indeterminate)
-        WearableGraphReferenceTests.expectSupportingDeferrals(result)
+        WearableGraphReferenceTests.expectSupportingDeferrals(result, in: graph)
         #expect(!WearableProfileValidator.admissionQualified)
     }
 
@@ -137,7 +137,7 @@ struct WearableGraphReferenceTests {
             requiredCodeSets: ["http://hl7.org/fhir/ValueSet/timezones": [Data("Etc/UTC".utf8)]]
         )
         #expect(withEvidence.outcome == .indeterminate)
-        WearableGraphReferenceTests.expectSupportingDeferrals(withEvidence)
+        WearableGraphReferenceTests.expectSupportingDeferrals(withEvidence, in: graph)
         #expect(missingEvidence == withEvidence)
         #expect(graph.json == bytes)
     }
@@ -296,20 +296,38 @@ extension WearableGraphReferenceTests {
 
 
 extension WearableGraphReferenceTests {
+    private static let supportingDeferrals: Set<String> = [
+        "profile.device-coding-display", "profile.device-parent-coverage",
+        "profile.recording-device-target-coverage", "profile.gateway-application-target-coverage",
+        "profile.provenance-assembler-target", "profile.provenance-target-coverage"
+    ]
+
     static func expectSupportingDeferrals(_ result: ProfileValidationResult) {
-        let supporting: Set<String> = [
-            "profile.device-coding-display", "profile.device-parent-coverage",
-            "profile.recording-device-target-coverage", "profile.gateway-application-target-coverage",
-            "profile.provenance-assembler-target", "profile.provenance-target-coverage"
-        ]
         #expect(result.outcome == .indeterminate)
-        let remaining = result.diagnostics.filter { !supporting.contains($0.code) }
-        expectBundleCoverageDeferral(remaining)
+        let remaining = result.diagnostics.filter { !supportingDeferrals.contains($0.code) }
+        #expect(remaining.map(\.code) == ["profile.graph-coverage"], "\(remaining)")
+        #expect(remaining.map(\.location) == ["Bundle"])
     }
 
-    private static func expectBundleCoverageDeferral(_ diagnostics: [ProducerDiagnostic]) {
-        #expect(diagnostics.map(\.code) == ["profile.graph-coverage"], "\(diagnostics)")
-        #expect(diagnostics.map(\.location) == ["Bundle"])
+    private static func expectSupportingDeferrals(_ result: ProfileValidationResult, in graph: ExchangeGraph) {
+        #expect(result.outcome == .indeterminate)
+        let remaining = result.diagnostics.filter { !supportingDeferrals.contains($0.code) }
+        expectStudyCoverageDeferrals(remaining, in: graph)
+    }
+
+    private static func expectStudyCoverageDeferrals(_ diagnostics: [ProducerDiagnostic], in graph: ExchangeGraph) {
+        let entries = graph.bundle.entry ?? []
+        let studyLocations = entries.indices.compactMap { index -> String? in
+            switch entries[index].resource {
+            case .researchStudy, .planDefinition, .researchSubject:
+                "Bundle.entry[\(index)].resource"
+            default:
+                nil
+            }
+        }
+        #expect(studyLocations.count == 3)
+        #expect(diagnostics.allSatisfy { $0.code == "profile.graph-coverage" }, "\(diagnostics)")
+        #expect(diagnostics.map(\.location) == ["Bundle"] + studyLocations)
     }
 
     private func withoutDeviceDisplays() throws -> [[String: Any]] {
@@ -350,7 +368,7 @@ extension WearableGraphReferenceTests {
         #expect(graph.json == input)
         #expect(result == WearableProfileValidator.validate(graph: graph))
         #expect(result.outcome == .indeterminate)
-        Self.expectBundleCoverageDeferral(result.diagnostics)
+        Self.expectStudyCoverageDeferrals(result.diagnostics, in: graph)
         _ = try ExchangeGraph(validating: input, kind: .active) { _, evaluate in
             #expect(evaluate() == result)
         }

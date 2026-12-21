@@ -28,7 +28,8 @@ enum BundleRuleAttributionCatalog {
         ],
         "67cdc0bbd97b6881a185a9847279a149b3be6df8": [
             "abc3282750d790713f7e6c9b840608eabe3ed1ae9e2bdc65035a0d0bfc1c2c47",
-            "d89a2ce8ee26b67cbe2a479d4c1cabc0282a39445b604a96eb670c1ab0523f8e"
+            "d89a2ce8ee26b67cbe2a479d4c1cabc0282a39445b604a96eb670c1ab0523f8e",
+            "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
         ],
         "f6dd37f9a191a2579798bbaff6404097947562d4": [
             "3e55f2fb62f265c0a70f7261a276737d9ed6181ac24562a2ddd82cffb2e759e8",

@@ -237,7 +237,8 @@ def identifier_aggregate_occurrence(index, snapshot, elements, element):
 
 
 
-# Only these exact PlanDefinition.action primitive-code occurrences are projected.
+# Keep the original action roster for verifying the retained coverage transition.
+PLAN_ACTION_CONDITION = "PlanDefinition.action.condition.kind"
 PLAN_ACTION_CODE_BINDINGS = {
     "PlanDefinition.action.priority": ("action", "request-priority", 0),
     "PlanDefinition.action.relatedAction.relationship": ("relatedAction", "action-relationship-type", 1),
@@ -258,10 +259,11 @@ def plan_action_code_occurrence(index, snapshot, elements, element, references):
     root = "PlanDefinition.action"
     recursive = root + ".action"
     core_identity = [CORE, F + "PlanDefinition", "4.0.1"]
-    require(path in PLAN_ACTION_CODE_BINDINGS and element.get("path") == path, "nonDirectOrChoice")
+    require((path in PLAN_ACTION_CODE_BINDINGS or path == PLAN_ACTION_CONDITION)
+            and element.get("path") == path, "nonDirectOrChoice")
     require(snapshot["kind"] == "resource" and snapshot["type"] == "PlanDefinition" and not resource.get("abstract")
             and resource.get("fhirVersion") == "4.0.1" and all(part.isascii() for part in identity), "notConcreteResource")
-    case, value_set, minimum = PLAN_ACTION_CODE_BINDINGS[path]
+    case, value_set, minimum = ("condition", "action-condition-kind", 1) if path == PLAN_ACTION_CONDITION else PLAN_ACTION_CODE_BINDINGS[path]
     parts = path.split(".")[1:]
     core = base.core_structural_chain(index, identity[0], "PlanDefinition", parts)
     core_key = (*core_identity, "StructureDefinition")
@@ -981,7 +983,8 @@ def binding_coverage(index, report, archives, assets):
                 if rule["element"].startswith(snapshot["type"] + ".identifier:") and rule["element"].endswith(".use"):
                     name, kind, repeating, identifier_slice = identifier_slice_occurrence(index, snapshot, elements, element)
                     occurrence["identifierSlice"] = identifier_slice
-                elif rule["element"] in PLAN_ACTION_CODE_BINDINGS:
+                elif (rule["element"] in PLAN_ACTION_CODE_BINDINGS
+                      or (rule["element"] == PLAN_ACTION_CONDITION and report.get("guideRevision") == base.REVISION)):
                     name, kind, repeating, case = plan_action_code_occurrence(index, snapshot, elements, element, report["references"])
                     occurrence["planActionCode"] = case
                 elif rule["element"] == "DocumentReference.relatesTo.code":
@@ -1052,7 +1055,7 @@ def binding_coverage(index, report, archives, assets):
             values.append(value)
         return identifiers[token]
     # Preserve direct mapping/table indices and append the new occurrence family.
-    memberships.sort(key=lambda row: ("nestedPrimitive" in row[5], "planActionCode" in row[5], "documentRelationship" in row[5], "componentAbsencePartition" in row[5], "sourceTypeExtensionChoice" in row[5], "providerExtension" in row[5], "quantityComparatorChoice" in row[5],
+    memberships.sort(key=lambda row: (row[5].get("planActionCode") == "condition", "nestedPrimitive" in row[5], "planActionCode" in row[5], "documentRelationship" in row[5], "componentAbsencePartition" in row[5], "sourceTypeExtensionChoice" in row[5], "providerExtension" in row[5], "quantityComparatorChoice" in row[5],
                                       "identifierAggregate" in row[5], "rootValueChoice" in row[5], "componentSlice" in row[5],
                                       "componentDataAbsentReason" in row[5], bool(row[5])))
     for profile, rule_id, name, kind, repeating, occurrence, value_set, include, systems, implicit in memberships:
