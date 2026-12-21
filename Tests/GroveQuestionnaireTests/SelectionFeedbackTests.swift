@@ -19,26 +19,30 @@ import Testing
 @MainActor
 struct SelectionFeedbackTests {
     @Test
-    func theAnswerLandsAsTheParticipantTaps() {
+    func theAnswerLandsAsTheParticipantTaps() async throws {
         var events: [String] = []
 
-        SelectionFeedback.record(
+        let scheduledAdvance = SelectionFeedback.record(
             reduceMotion: false,
             { events.append("recorded") },
             thenAdvance: { events.append("advanced") }
         )
 
-        #expect(events.first == "recorded", "The answer has to land as the participant taps, not once the confirmation ends.")
-        #expect(events.count(where: { $0 == "advanced" }) <= 1, "The page should be moved on at most once.")
+        #expect(events == ["recorded"], "The answer must land as the participant taps.")
+        let advance = try #require(scheduledAdvance)
+        await advance.value
+        #expect(events == ["recorded", "advanced"], "The page must move on exactly once.")
     }
 
     /// Nothing animates here, so a completion handler would never run; the page has to move on all the same.
+    ///
     @Test
     func thePageMovesOnWithoutAnAnimationToComplete() async throws {
         var advanced = false
 
-        SelectionFeedback.record(reduceMotion: false, {}, thenAdvance: { advanced = true })
-        try await Task.sleep(for: SelectionFeedback.advanceDelay * 5)
+        let scheduledAdvance = SelectionFeedback.record(reduceMotion: false, {}, thenAdvance: { advanced = true })
+        let advance = try #require(scheduledAdvance)
+        await advance.value
 
         #expect(advanced)
     }

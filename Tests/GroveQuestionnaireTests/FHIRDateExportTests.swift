@@ -185,6 +185,60 @@ struct FHIRDateExportTests {
         }
     }
 
+    /// A condition on a date and time question may name only a date. The export writes it as a `dateTime`, which is
+    /// what the question's answers are, so the pair rules decide it as the form does.
+    @Test
+    func aDateConditionOnADateTimeQuestionExportsAsADateTime() throws {
+        let threshold = DateComponents(year: 2026, month: 12, day: 2)
+        let condition = GroveQuestionnaire.Questionnaire.Condition.all([
+            .responseValueComparison(taskId: "seen", operator: .greaterThan, value: .date(threshold)),
+            .responseValueComparison(taskId: "born", operator: .lessThan, value: .date(threshold))
+        ])
+        let tasks: [GroveQuestionnaire.Questionnaire.Task] = [
+            .init(id: "seen", title: "Seen", kind: .dateTime(.init(style: .dateAndTime))),
+            .init(id: "born", title: "Born", kind: .dateTime(.init(style: .dateOnly))),
+            .init(id: "note", title: "Note", kind: .freeText(.init()), enabledCondition: condition)
+        ]
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(
+                id: "dates",
+                url: try #require(URL(string: "https://example.org/fhir/Questionnaire/dates")),
+                version: "1.0.0",
+                language: "en-US",
+                title: "Dates",
+                explainer: ""
+            ),
+            sections: [.init(id: "section", tasks: tasks)]
+        )
+        let (json, imported) = try Self.roundTrip(questionnaire, in: Self.utc)
+        let conditions = try #require(Self.item("note", in: json)?["enableWhen"] as? [JSONObject])
+        #expect(Set(conditions.compactMap { $0["answerDateTime"] as? String }) == ["2026-12-02"])
+        #expect(Set(conditions.compactMap { $0["answerDate"] as? String }) == ["2026-12-02"])
+
+        func responses(to questionnaire: GroveQuestionnaire.Questionnaire, seenOn day: Int, note text: String?) -> QuestionnaireResponses {
+            let responses = QuestionnaireResponses(questionnaire: questionnaire)
+            let seen = DateComponents(timeZone: Self.utc, year: 2026, month: 12, day: day, hour: 10, minute: 30, second: 0)
+            responses.responses["seen"] = .init(value: .date(seen))
+            responses.responses["born"] = .init(value: .date(DateComponents(year: 1990, month: 5, day: 4)))
+            if let text {
+                responses.responses["note"] = .init(value: .string(text))
+            }
+            return responses
+        }
+        for (day, text) in [(3, "Shown"), (2, nil), (1, nil)] {
+            for source in [questionnaire, imported] {
+                let responses = responses(to: source, seenOn: day, note: text)
+                #expect(responses.shouldEnable(task: try Self.task("note", in: source)) == (text != nil))
+                _ = try ResourceBuilder().pair(
+                    from: responses,
+                    renderedIn: questionnaireResponseTestLocale,
+                    authored: questionnaireResponseTestAuthoredAt,
+                    authoredTimeZone: Self.utc
+                )
+            }
+        }
+    }
+
     @Test
     func pairValidationOrdersDateTimeBoundsByInstant() throws {
         // At most 10:00 UTC.
@@ -251,10 +305,20 @@ struct FHIRDateExportTests {
     @Test
     func pairValidationComparesTimesByValue() {
         // A bound is inclusive, however its seconds are spelled.
-        #expect(PairRules.lessThanOrEqual("11:30:00.0", "11:30:00") == true)
-        #expect(PairRules.lessThanOrEqual("11:30:00", "11:30:00.0") == true)
-        #expect(PairRules.lessThanOrEqual("11:30:00.5", "11:30:00") == false)
+        #expect(PairRules.lessThanOrEqual("11:30:00.0", "11:30:00", valueKey: "valueTime") == true)
+        #expect(PairRules.lessThanOrEqual("11:30:00", "11:30:00.0", valueKey: "valueTime") == true)
+        #expect(PairRules.lessThanOrEqual("11:30:00.5", "11:30:00", valueKey: "valueTime") == false)
         // A leap second is the last second of its minute, not the first of the next.
-        #expect(PairRules.lessThanOrEqual("13:00:00", "12:59:60") == false)
+        #expect(PairRules.lessThanOrEqual("13:00:00", "12:59:60", valueKey: "valueTime") == false)
+    }
+
+    @Test
+    func inclusiveDateTimeBoundsCompareInstants() {
+        let bound = "2026-12-03T10:00:00Z"
+        let sameInstant = "2026-12-03T11:00:00.0+01:00"
+        let later = "2026-12-03T11:00:00.5+01:00"
+        #expect(PairRules.lessThanOrEqual(sameInstant, bound, valueKey: "valueDateTime") == true)
+        #expect(PairRules.lessThanOrEqual(bound, sameInstant, valueKey: "valueDateTime") == true)
+        #expect(PairRules.lessThanOrEqual(later, bound, valueKey: "valueDateTime") == false)
     }
 }

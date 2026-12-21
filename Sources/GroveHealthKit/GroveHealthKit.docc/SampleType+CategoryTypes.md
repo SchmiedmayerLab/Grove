@@ -34,6 +34,8 @@ Well-known category sample types
 - ``SampleType/lactation``
 - ``SampleType/bleedingAfterPregnancy``
 - ``SampleType/bleedingDuringPregnancy``
+- ``SampleType/bleedingAfterMenopause``
+- ``SampleType/menopausalState``
 
 ### Hearing
 - ``SampleType/environmentalAudioExposureEvent``
@@ -43,6 +45,7 @@ Well-known category sample types
 - ``SampleType/lowHeartRateEvent``
 - ``SampleType/highHeartRateEvent``
 - ``SampleType/irregularHeartRhythmEvent``
+- ``SampleType/hypertensionEvent``
 
 ### Mobility
 - ``SampleType/appleWalkingSteadinessEvent``

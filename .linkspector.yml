@@ -18,6 +18,8 @@ ignorePatterns:
   - pattern: '^https://api\.reuse\.software/info/github\.com/SchmiedmayerLab/Grove$'
   # bluetooth.com answers GitHub-hosted runners with 403; the pages load everywhere else.
   - pattern: '^https://www\.bluetooth\.com/'
+  # biosemi.com often breaks the connection to GitHub-hosted runners with an HTTP/2 error; the page loads elsewhere.
+  - pattern: '^https://www\.biosemi\.com/faq/file_format\.htm$'
 replacementPatterns:
   - pattern: '(.*)#gh-dark-mode-only'
     replacement: '$1'

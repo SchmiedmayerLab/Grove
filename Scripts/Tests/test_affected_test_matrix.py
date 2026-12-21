@@ -12,6 +12,7 @@ import importlib.util
 import io
 import json
 import pathlib
+import re
 import sys
 import tempfile
 import unittest
@@ -185,12 +186,68 @@ class FHIRConformanceSelectionTests(unittest.TestCase):
             ("Sources/GroveHealthKitFHIR/HealthKitFHIRExporter.swift", "healthkit"),
             ("Sources/GroveQuestionnaire/Model/Questionnaire.swift", "questionnaire"),
             ("Sources/GroveSensorKitFHIR/SensorKitConverter.swift", "sensor"),
+            ("Sources/GroveProviderFHIR/OuraConversion.swift", "providers"),
+            ("Tests/GroveProviderFHIRTests/OuraFHIRTests.swift", "providers"),
         ):
             with self.subTest(path=path):
                 result = run_selector(path)
 
                 self.assertEqual(result["has_fhir_conformance"], "true")
                 self.assertEqual(result["fhir_components"], component)
+
+    def test_a_provider_change_next_to_a_shared_one_selects_every_lane(self):
+        # The provider converters live in the shared GroveFHIR package, so their change must not narrow a shared one.
+        provider = "Sources/GroveProviderFHIR/OuraConversion.swift"
+        for shared in ("Sources/GroveFHIRContract/ExchangeGraph.swift", "Scripts/validate-fhir-conformance.sh"):
+            with self.subTest(shared=shared):
+                self.assertEqual(set(run_selector(provider, shared)["fhir_components"].split(",")), MODULE.ALL_FHIR_COMPONENTS)
+        both = run_selector(provider, "Sources/GroveHealthKitFHIR/HealthKitFHIRExporter.swift")
+        self.assertEqual(both["fhir_components"], "healthkit,providers")
+        documented = run_selector(provider, "Sources/GroveProviderFHIR/GroveProviderFHIR.docc/GroveProviderFHIR.md")
+        self.assertEqual(documented["fhir_components"], "providers")
+
+    def test_a_ui_only_change_runs_the_package_tests_without_conformance(self):
+        for path, package in (
+            ("Sources/GroveQuestionnaireUI/UI/QuestionnaireSheet.swift", "GroveQuestionnaire"),
+            ("Sources/XCTGroveQuestionnaire/QuestionnaireNavigator.swift", "GroveQuestionnaire"),
+            ("Tests/GroveQuestionnaireTests/UITests/TestAppUITests/QuestionKindTests.swift", "GroveQuestionnaire"),
+            ("Tests/GroveFHIRTests/UITests/TestApp/TestApp.swift", "GroveFHIR"),
+        ):
+            with self.subTest(path=path):
+                result = run_selector(path)
+                self.assertEqual(result["affected"], package)
+                self.assertEqual(result["has_ui_jobs"], "true")
+                self.assertEqual(result["has_fhir_conformance"], "false")
+                self.assertEqual(result["fhir_components"], "(none)")
+
+    def test_a_ui_change_next_to_a_producer_change_keeps_the_producers_lane(self):
+        ui = ("Sources/GroveQuestionnaireUI/UI/QuestionnaireSheet.swift", "Tests/GroveFHIRTests/UITests/TestApp/TestApp.swift")
+        for producer, component in (
+            ("Sources/GroveQuestionnaireFHIR/Response+ToFHIR.swift", "questionnaire"),
+            ("Tests/GroveQuestionnaireTests/ConformanceFixtureTests.swift", "questionnaire"),
+            ("Sources/GroveProviderFHIR/OuraConversion.swift", "providers"),
+        ):
+            for paths in ((*ui, producer), (producer, *ui)):
+                with self.subTest(paths=paths):
+                    result = run_selector(*paths)
+                    self.assertEqual(result["has_fhir_conformance"], "true")
+                    self.assertEqual(result["fhir_components"], component)
+
+    def test_every_component_has_its_guides_in_the_workflow_and_the_script(self):
+        root = SCRIPT.parents[1]
+        workflow = (root / ".github/workflows/tests.yml").read_text()
+        script = (root / "Scripts/validate-fhir-conformance.sh").read_text()
+        for component in MODULE.ALL_FHIR_COMPONENTS:
+            with self.subTest(component=component):
+                names = re.search(rf"^    {component}\)\s+TEST_PACKAGE=.*GUIDE_NAMES=\(([^)]*)\)", script, re.MULTILINE)
+                built = re.search(rf"^\s+{component}\) (add_guide .*?);;", workflow, re.MULTILINE)
+                self.assertIsNotNone(names)
+                self.assertIsNotNone(built)
+                guides = names.group(1).split()
+                self.assertEqual(re.findall(r"add_guide ([\w-]+)", built.group(1)), guides)
+                for guide in guides:
+                    self.assertEqual(workflow.count(f".fhir/grove-fhir/{guide}/output/package.tgz"), 2, guide)
+                    self.assertIn(f"'.fhir/grove-fhir/{guide}/**'", workflow)
 
     def test_explicit_all_selects_every_conformance_lane(self):
         result = run_selector("__ALL__")
@@ -209,7 +266,7 @@ class FHIRConformanceSelectionTests(unittest.TestCase):
         self.assertEqual(result["has_jobs"], "false")
         self.assertEqual(result["has_ui_jobs"], "false")
         self.assertEqual(result["has_fhir_conformance"], "true")
-        self.assertEqual(result["fhir_components"], "healthkit,questionnaire,sensor")
+        self.assertEqual(result["fhir_components"], "healthkit,providers,questionnaire,sensor")
         self.assertEqual(result["affected"], "(none)")
 
     def test_fhir_workflow_builds_each_selected_guide_set_once(self):
@@ -272,12 +329,12 @@ class InfrastructureSelectionTests(unittest.TestCase):
         self.assertEqual(result["has_jobs"], "false")
         self.assertEqual(result["affected"], "(none)")
 
-    def test_tests_workflow_runs_the_smoke_set(self):
+    def test_tests_workflow_runs_the_smoke_set_without_conformance(self):
         result = run_selector(".github/workflows/tests.yml")
 
         self.assertEqual(set(result["affected"].split(",")), MODULE.smoke_packages())
-        self.assertEqual(result["has_fhir_conformance"], "true")
-        self.assertEqual(set(result["fhir_components"].split(",")), MODULE.ALL_FHIR_COMPONENTS)
+        self.assertEqual(result["has_fhir_conformance"], "false")
+        self.assertEqual(result["fhir_components"], "(none)")
 
     def test_smoke_set_covers_every_configuration_shape_once(self):
         smoke = MODULE.smoke_packages()
@@ -306,11 +363,75 @@ class InfrastructureSelectionTests(unittest.TestCase):
         self.assertEqual(result["has_fhir_conformance"], "true")
         self.assertEqual(set(result["fhir_components"].split(",")), MODULE.ALL_FHIR_COMPONENTS)
 
-    def test_shared_all_platform_test_plan_runs_every_package(self):
-        result = run_selector("Tests/TestPlans/_All-iOS.xctestplan")
 
+class SharedTestPlanSelectionTests(unittest.TestCase):
+    """The _All-<platform> test plans are diffed per test target, so a targeted change stays targeted."""
+
+    PLAN = "Tests/TestPlans/_All-iOS.xctestplan"
+    HEAD = json.loads((pathlib.Path(MODULE.ROOT) / PLAN).read_text())
+
+    def run_with_base(self, base_plan):
+        with tempfile.TemporaryDirectory() as base_directory:
+            (pathlib.Path(base_directory) / pathlib.Path(self.PLAN).name).write_text(json.dumps(base_plan))
+            return run_selector(self.PLAN, extra_arguments=("--base-test-plans", base_directory))
+
+    def head_without(self, *names):
+        remaining = [entry for entry in self.HEAD["testTargets"] if entry["target"]["name"] not in names]
+        self.assertEqual(len(remaining), len(self.HEAD["testTargets"]) - len(names))
+        return {**self.HEAD, "testTargets": remaining}
+
+    def entry(self, name, **values):
+        return {"target": {"containerPath": "container:", "identifier": name, "name": name}, **values}
+
+    def assert_runs_everything(self, result):
         self.assertEqual(set(result["affected"].split(",")), set(MODULE.PKGS))
         self.assertEqual(result["has_fhir_conformance"], "false")
+
+    def test_an_added_test_target_affects_only_its_package(self):
+        result = self.run_with_base(self.head_without("GroveLegacyIdentifiersTests"))
+
+        self.assertEqual(result["affected"], "GroveLegacyIdentifiers")
+        self.assertEqual(result["has_fhir_conformance"], "false")
+
+    def test_a_removed_test_target_affects_the_package_that_still_owns_it(self):
+        # ThreadLocalTests stands in for a target that the head plan no longer lists.
+        head = self.head_without("ThreadLocalTests")
+        self.assertEqual(MODULE.affected_by_shared_test_plan(self.HEAD, head), {"ThreadLocal"})
+
+    def test_a_removed_test_target_without_an_owner_affects_nothing(self):
+        base = {**self.HEAD, "testTargets": [*self.HEAD["testTargets"], self.entry("GroveRemovedTests")]}
+
+        self.assertEqual(self.run_with_base(base)["affected"], "(none)")
+
+    def test_changed_options_of_a_test_target_affect_only_its_package(self):
+        base = self.head_without("ThreadLocalTests")
+        base["testTargets"].append(self.entry("ThreadLocalTests", skippedTests=["ThreadLocalTests"]))
+
+        self.assertEqual(self.run_with_base(base)["affected"], "ThreadLocal")
+
+    def test_reordered_test_targets_affect_nothing(self):
+        base = {**self.HEAD, "testTargets": self.HEAD["testTargets"][::-1]}
+
+        self.assertEqual(self.run_with_base(base)["affected"], "(none)")
+
+    def test_an_added_test_target_without_an_owner_stays_conservative(self):
+        head = {**self.HEAD, "testTargets": [*self.HEAD["testTargets"], self.entry("GroveUnownedTests")]}
+
+        self.assertIsNone(MODULE.affected_by_shared_test_plan(self.HEAD, head))
+
+    def test_changed_plan_options_stay_conservative(self):
+        self.assert_runs_everything(self.run_with_base({**self.HEAD, "defaultOptions": {"codeCoverage": True}}))
+
+    def test_without_a_base_version_stays_conservative(self):
+        self.assert_runs_everything(run_selector(self.PLAN))
+        with tempfile.TemporaryDirectory() as empty_directory:
+            self.assert_runs_everything(run_selector(self.PLAN, extra_arguments=("--base-test-plans", empty_directory)))
+
+    def test_a_removed_plan_stays_conservative(self):
+        with tempfile.TemporaryDirectory() as base_directory:
+            plan = "_All-removed.xctestplan"
+            (pathlib.Path(base_directory) / plan).write_text(json.dumps(self.HEAD))
+            self.assert_runs_everything(run_selector(f"Tests/TestPlans/{plan}", extra_arguments=("--base-test-plans", base_directory)))
 
 
 class UITestProjectsSelectionTests(unittest.TestCase):
@@ -412,14 +533,14 @@ class SourceChangeSelectionTests(unittest.TestCase):
 
     def test_a_shared_module_without_an_owner_uses_full_fallback_unless_consumers_are_enabled(self):
         head = package_dump([
-            target("GroveLegacyIdentifiers", path="Sources/GroveLegacyIdentifiers"),
-            target("GroveFoundation", ["GroveLegacyIdentifiers"], path="Sources/GroveFoundation"),
+            target("GroveUnownedModule", path="Sources/GroveUnownedModule"),
+            target("GroveFoundation", ["GroveUnownedModule"], path="Sources/GroveFoundation"),
             target("GroveChat", ["GroveFoundation"], path="Sources/GroveChat"),
         ])
         for enabled in (False, True):
             with self.subTest(include_transitive_consumers=enabled):
                 result = self.run_with_head(
-                    "Sources/GroveLegacyIdentifiers/Identifiers.swift",
+                    "Sources/GroveUnownedModule/Module.swift",
                     head=head, include_transitive_consumers=enabled,
                 )
 
@@ -430,6 +551,13 @@ class SourceChangeSelectionTests(unittest.TestCase):
                         self.assertEqual({job["package"] for job in json.loads(result[matrix])["include"]}, expected)
                 else:
                     self.assertEqual(result, run_selector("__ALL__"))
+
+    def test_legacy_identifiers_schedule_only_their_own_package(self):
+        result = run_selector("Sources/GroveLegacyIdentifiers/LegacyStorage.swift")
+
+        self.assertEqual(result["affected"], "GroveLegacyIdentifiers")
+        self.assertEqual(result["has_ui_jobs"], "false")
+        self.assertEqual(result["has_fhir_conformance"], "false")
 
     def test_shared_target_schedules_its_consumers_and_no_more(self):
         """A target every package does not consume must not schedule every package."""
@@ -466,6 +594,7 @@ class IgnoredSharedChangeTests(unittest.TestCase):
             "Package@swift-6.1.swift",
             ".github/actions/setup/action.yml",
             ".swiftpm/xcode/xcshareddata/xcschemes/Grove.xcscheme",
+            ".github/workflows/tests.yml",
             "Scripts/run-package-tests.sh",
         )
         for path in paths:
@@ -478,11 +607,10 @@ class IgnoredSharedChangeTests(unittest.TestCase):
                 self.assertEqual(result["has_fhir_conformance"], "false")
                 self.assertEqual(result["fhir_components"], "(none)")
 
-    def test_a_workflow_edit_still_runs_conformance_when_shared_changes_are_ignored(self):
-        result = run_selector(".github/workflows/tests.yml", extra_arguments=self.ARGUMENTS)
+    def test_a_new_grove_fhir_pin_runs_every_conformance_lane_when_shared_changes_are_ignored(self):
+        # test_grove_fhir_pin.py keeps the workflow's ref and the script's pin the same, so a new pin edits both.
+        result = run_selector(".github/workflows/tests.yml", "Scripts/validate-fhir-conformance.sh", extra_arguments=self.ARGUMENTS)
 
-        self.assertEqual(result["affected"], "(none)")
-        self.assertEqual(json.loads(result["matrix"])["include"], [])
         self.assertEqual(result["has_fhir_conformance"], "true")
         self.assertEqual(set(result["fhir_components"].split(",")), MODULE.ALL_FHIR_COMPONENTS)
 
