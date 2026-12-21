@@ -474,9 +474,15 @@ extension InheritedInvariantEvaluator.Arm {
     }
 
     private func provedString(_ value: String) -> Bool {
+        if typeCode == "dateTime" || typeCode == "instant" {
+            guard case .exact = WrittenFHIRInstant.parse(value) else {
+                return false
+            }
+            return true
+        }
         guard value.utf8.prefix(4097).count <= 4096, !value.isEmpty else {
             return false
-            }
+        }
         switch typeCode {
         case "id":
             return value.utf8.prefix(65).count <= 64 && value.utf8.allSatisfy {
