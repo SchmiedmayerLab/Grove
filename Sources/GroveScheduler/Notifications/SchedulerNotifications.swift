@@ -488,13 +488,13 @@ extension SchedulerNotifications {
     ) async throws -> [Event] {
         let now = range.lowerBound
         let constraint = standard as? any SchedulerNotificationsConstraint
-        var upcomingEventsByTask: [[Event]] = try tasks
-            .filter { task in
-                constraint?.shouldScheduleNotifications(for: task) ?? true
+        var upcomingEventsByTask: [[Event]] = []
+        for task in tasks {
+            if let constraint, await !constraint.shouldScheduleNotifications(for: task) {
+                continue
             }
-            .map { task in
-                try scheduler.queryEvents(for: task, in: range).filter { !$0.isCompleted }
-            }
+            upcomingEventsByTask.append(try scheduler.queryEvents(for: task, in: range).filter { !$0.isCompleted })
+        }
         var numScheduledNotificationRequests = 0
 
         /// Adds a request, logging instead of throwing if it fails (e.g., because iOS rejects its content).

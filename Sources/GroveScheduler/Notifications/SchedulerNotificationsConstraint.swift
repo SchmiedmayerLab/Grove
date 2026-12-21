@@ -32,10 +32,14 @@ public protocol SchedulerNotificationsConstraint: Standard {
     /// ``SchedulerNotifications`` asks every time it rebuilds the pending notifications.
     /// If the answer for a task changes, call ``Scheduler/manuallyScheduleNotificationRefresh()``,
     /// so that the change takes effect right away rather than with the next rebuild.
+    ///
+    /// The method runs on the main actor, like the rest of the rebuild, but it is `async`, so that it can `await` state isolated to the Standard.
+    /// `Task` isn't `Sendable`, so read what you need from it (e.g., its ``Task/id``) before you leave the main actor.
+    /// A synchronous implementation satisfies this requirement as well.
     /// - Parameter task: The ``Task`` whose notifications are about to be scheduled.
     /// - Returns: Whether to schedule notifications for the task's upcoming events.
     @MainActor
-    func shouldScheduleNotifications(for task: borrowing Task) -> Bool
+    func shouldScheduleNotifications(for task: borrowing Task) async -> Bool
 
     /// Customize the notification content of a notification for a `Task`.
     /// - Parameters:
@@ -50,7 +54,7 @@ public protocol SchedulerNotificationsConstraint: Standard {
 extension SchedulerNotificationsConstraint {
     /// Schedules notifications for every task.
     @MainActor
-    public func shouldScheduleNotifications(for task: borrowing Task) -> Bool {
+    public func shouldScheduleNotifications(for task: borrowing Task) async -> Bool {
         true
     }
 }

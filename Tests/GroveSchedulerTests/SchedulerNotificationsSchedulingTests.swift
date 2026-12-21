@@ -14,8 +14,34 @@ import Testing
 import UserNotifications
 
 
-private actor VetoingStandard: Standard, SchedulerNotificationsConstraint {
-    let vetoedTaskIds: Set<String>
+/// Vetoes based on state isolated to the Standard, which it can only reach by awaiting it.
+private actor AsyncVetoingStandard: Standard, SchedulerNotificationsConstraint {
+    private var vetoedTaskIds: Set<String>
+
+    init(vetoedTaskIds: Set<String>) {
+        self.vetoedTaskIds = vetoedTaskIds
+    }
+
+    @MainActor
+    func shouldScheduleNotifications(for task: borrowing GroveScheduler.Task) async -> Bool {
+        let taskId = task.id
+        return await !isVetoed(taskId)
+    }
+
+    @MainActor
+    func notificationContent(for task: borrowing GroveScheduler.Task, content: borrowing UNMutableNotificationContent) {
+        content.subtitle = "Customized"
+    }
+
+    private func isVetoed(_ taskId: String) -> Bool {
+        vetoedTaskIds.contains(taskId)
+    }
+}
+
+
+/// Vetoes based on main-actor state, with a synchronous implementation of the asynchronous requirement.
+private actor SyncVetoingStandard: Standard, SchedulerNotificationsConstraint {
+    @MainActor private let vetoedTaskIds: Set<String>
 
     init(vetoedTaskIds: Set<String>) {
         self.vetoedTaskIds = vetoedTaskIds
@@ -129,9 +155,13 @@ struct SchedulerNotificationsSchedulingTests {
     }
 
 
-    @Test
-    func vetoedTasksGetNoNotifications() async throws {
-        let setup = makeSetup(standard: VetoingStandard(vetoedTaskIds: ["daily-vetoed", "once-vetoed"]))
+    @Test(arguments: [false, true])
+    func vetoedTasksGetNoNotifications(synchronousVeto: Bool) async throws {
+        let vetoedTaskIds: Set<String> = ["daily-vetoed", "once-vetoed"]
+        let standard: any Standard = synchronousVeto
+            ? SyncVetoingStandard(vetoedTaskIds: vetoedTaskIds)
+            : AsyncVetoingStandard(vetoedTaskIds: vetoedTaskIds)
+        let setup = makeSetup(standard: standard)
         let tasks = [
             try createDailyTask(id: "daily-vetoed", in: setup),
             try createDailyTask(id: "daily", in: setup),
