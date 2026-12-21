@@ -114,10 +114,11 @@ extension HealthKitAssembly.SourceFacts {
     /// The basis is the one whose source class the sample is: a clinical record's download, or the `effectiveTime` a
     /// CDA document states, which HealthKit stores in place of the dates the creating app supplied. The period states
     /// the sample's start and end at the half-even millisecond. A clinical record's has the offset of the zone the sample
-    /// states, which both endpoints then name in a `timezone` extension. A CDA document's is in UTC: the zone of the
-    /// creating app does not describe the time the document states, so it stays source metadata. An endpoint with no FHIR
-    /// date-time or an end before the start is refused. The dates describe the source document, never the care it
-    /// records, so no other element of the record states them.
+    /// states, which both endpoints then name in a `timezone` extension. A zone that cannot be read costs neither the
+    /// record nor its period: the period is in UTC, and the zone stays source metadata. A CDA document's is always in UTC:
+    /// the zone of the creating app does not describe the time the document states, so it stays source metadata too. An
+    /// endpoint with no FHIR date-time or an end before the start is refused. The dates describe the source document,
+    /// never the care it records, so no other element of the record states them.
     static func sourceDocumentTime(
         of sample: HKSample,
         metadata: HealthKitSampleMetadata
@@ -130,7 +131,7 @@ extension HealthKitAssembly.SourceFacts {
         switch sample {
         case is HKClinicalRecord:
             basis = .clinicalRecordDownload
-            zone = try metadata.timeZone()
+            zone = try? metadata.timeZone()
         case is HKCDADocumentSample:
             basis = .cdaDocumentEffectiveTime
             zone = nil

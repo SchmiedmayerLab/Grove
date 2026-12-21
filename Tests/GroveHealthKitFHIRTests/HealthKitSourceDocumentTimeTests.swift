@@ -80,6 +80,12 @@ struct HealthKitSourceDocumentTimeTests {
         return (basis.value?.string, period)
     }
 
+    private static func documentText(_ record: ExportedRecord) throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .withoutEscapingSlashes
+        return String(decoding: try encoder.encode(record.document), as: UTF8.self)
+    }
+
     /// The time zone the document preserves as source metadata.
     private static func metadataTimeZones(_ record: ExportedRecord) throws -> Int {
         let containers = (record.document.extension ?? []).filter { $0.url.value?.url.absoluteString == HealthKitContract.metadataExtensionURL }
@@ -152,14 +158,17 @@ struct HealthKitSourceDocumentTimeTests {
         #expect(Self.dateTime(period.end) == ("2026-08-17T22:31:30Z", []))
     }
 
-    @Test("An unreadable time zone refuses a clinical record as an Observation's would be")
+    /// The download time is provenance of the record, so a zone it cannot be stated in must not cost the record.
+    @Test("A clinical record with an unreadable time zone states its period in UTC and keeps the zone as metadata")
     func unreadableTimeZone() async throws {
-        let exports = try await ExporterFixtures.exports(.sample(try Self.clinicalRecord(metadata: [HKMetadataKeyTimeZone: "Mars/Olympus"])))
-        guard case .refused(let reason)? = exports.first?.outcome else {
-            Issue.record("expected a refusal")
-            return
-        }
-        #expect(reason == .invalidValue(.labResultRecord, .unsupportedMetadataValue(.timeZone)))
+        let record = try await ExporterFixtures.export(try Self.clinicalRecord(metadata: [HKMetadataKeyTimeZone: "Mars/Olympus"]))
+        let (basis, period) = try Self.sourceDocumentTime(record)
+        #expect(basis == "clinical-record-download")
+        #expect(Self.dateTime(period.start) == ("2026-08-17T22:30:00.250Z", []))
+        #expect(Self.dateTime(period.end) == ("2026-08-17T22:31:30Z", []))
+        #expect(try Self.metadataTimeZones(record) == 1)
+        #expect(try Self.documentText(record).contains("Mars/Olympus"))
+        #expect(record.warnings.isEmpty)
     }
 
     @Test("Only clinical records and CDA documents state a source document time")
