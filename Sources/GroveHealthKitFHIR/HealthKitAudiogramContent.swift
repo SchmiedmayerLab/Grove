@@ -19,8 +19,7 @@ import ModelsR4
 /// Each component carries the contract's component extension with the test's frequency, ear, conduction method,
 /// masking state when the source exposes it, and clamping bounds when the source states any. A test at an ear and
 /// frequency the contract codes uses that component's code and states the frequency as the contract fixes it; any
-/// other test keeps its exact frequency under a text-only code. Frequencies are compared as whole millihertz, as the
-/// panel invariant `healthkit-audiogram-panel-1` compares them.
+/// other test keeps its exact frequency under a text-only code. Frequencies are compared by their exact decimal value.
 @available(iOS 18, macOS 15, watchOS 11, *)
 struct HealthKitAudiogramContent: Sendable {
     /// The ear a sensitivity test was presented to, spelled as the guide's `healthkit-audiogram-ear` codes.
@@ -29,10 +28,10 @@ struct HealthKitAudiogramContent: Sendable {
         case right
     }
 
-    /// An ear and a frequency in whole millihertz.
+    /// An ear and a frequency in hertz.
     struct Coordinate: Hashable, Sendable {
         let ear: Ear
-        let millihertz: Int64
+        let hertz: Decimal
     }
 
     /// A coded component: its code and sensitivity quantity, and the frequency the contract fixes for it.
@@ -115,18 +114,6 @@ struct HealthKitAudiogramContent: Sendable {
         frequency = Quantity(code: "Hz", system: Canonicals.ucum, unit: "Hz")
     }
 
-    /// The whole millihertz of the decimal `hertz`, its value times 1000 truncated as the panel invariant truncates
-    /// it, or `nil` for a frequency that is not positive or that no 64-bit integer holds.
-    static func millihertz(_ hertz: Decimal) -> Int64? {
-        var scaled = hertz * 1000
-        var truncated = Decimal()
-        NSDecimalRound(&truncated, &scaled, 0, .down)
-        guard hertz > 0, truncated < Decimal(Int64.max) else {
-            return nil
-        }
-        return NSDecimalNumber(decimal: truncated).int64Value
-    }
-
     /// The ear and frequency a component fixes.
     private static func fixedCoordinate(of component: ComponentContract) throws(HealthKitContentDefect) -> FixedCoordinate {
         var ear: Ear?
@@ -144,10 +131,10 @@ struct HealthKitAudiogramContent: Sendable {
                 throw HealthKitContentDefect("fixes audiogram component \(component.id) member \(fixed.member) unexpectedly")
             }
         }
-        guard let ear, case let .quantity(value, system, code)? = frequency, let millihertz = millihertz(value) else {
+        guard let ear, case let .quantity(value, system, code)? = frequency, value > 0 else {
             throw HealthKitContentDefect("states audiogram component \(component.id) without one ear and positive frequency")
         }
-        return FixedCoordinate(coordinate: Coordinate(ear: ear, millihertz: millihertz), frequency: value, system: system, code: code)
+        return FixedCoordinate(coordinate: Coordinate(ear: ear, hertz: value), frequency: value, system: system, code: code)
     }
 
     /// The sensitivity tests of one point: each test from iOS 18.1, else the point's ear sensitivities. A conduction
@@ -193,17 +180,17 @@ struct HealthKitAudiogramContent: Sendable {
     }
 
     /// The components of `points`, ordered by frequency and then ear. No point, a point without a test, a frequency
-    /// that is not positive, a second test of one ear at one frequency (by whole millihertz), and a clamping range
+    /// that is not positive, a second test of one ear at exactly one frequency, and a clamping range
     /// whose lower bound is not below its upper bound are an invalid shape.
     func components(_ points: [Point]) throws -> [ObservationComponent] {
         var tests: [PlacedReading] = []
         var coordinates: Set<Coordinate> = []
         for point in points {
-            guard let millihertz = Self.millihertz(point.frequency.decimal), !point.readings.isEmpty else {
+            guard point.frequency.decimal > 0, !point.readings.isEmpty else {
                 throw HealthKitConversionError.ValueFailure.shapeInvalid
             }
             for reading in point.readings {
-                let coordinate = Coordinate(ear: reading.ear, millihertz: millihertz)
+                let coordinate = Coordinate(ear: reading.ear, hertz: point.frequency.decimal)
                 guard coordinates.insert(coordinate).inserted else {
                     throw HealthKitConversionError.ValueFailure.shapeInvalid
                 }
@@ -214,8 +201,8 @@ struct HealthKitAudiogramContent: Sendable {
             throw HealthKitConversionError.ValueFailure.shapeInvalid
         }
         tests.sort { first, second in
-            first.coordinate.millihertz != second.coordinate.millihertz
-                ? first.coordinate.millihertz < second.coordinate.millihertz
+            first.coordinate.hertz != second.coordinate.hertz
+                ? first.coordinate.hertz < second.coordinate.hertz
                 : first.coordinate.ear.rawValue < second.coordinate.ear.rawValue
         }
         return try tests.map { try component($0.reading, at: $0.coordinate, frequency: $0.frequency) }
