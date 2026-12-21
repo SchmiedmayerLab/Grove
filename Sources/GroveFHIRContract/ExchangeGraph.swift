@@ -71,6 +71,17 @@ public struct ExchangeGraph: Sendable {
     /// Validates a graph an adapter assembled, keeping its canonical encoding as ``json``.
     package init(kind: Kind, bundle: ModelsR4.Bundle) throws(ExchangeGraphError) {
         self.json = try Self.drainingTemporaries { () throws(ExchangeGraphError) in
+            // Reject modeled containment before ResourceProxy can recursively encode the invalid subtree.
+            if let index = bundle.entry?.firstIndex(where: { ($0.resource?.get() as? any DomainResource)?.contained != nil }) {
+                try Self.validateHeader(bundle)
+                let entries = try Self.validatedEntries(bundle, kind: kind)
+                try Self.validateEntryResourcePolicy(
+                    kind: kind,
+                    entries: entries,
+                    document: ValidationDocument(standaloneResourcesOf: bundle),
+                    firstModeledContainment: index
+                )
+            }
             let encoded: (json: Data, tree: Any?)
             do {
                 encoded = try Self.wireEncoding(of: bundle)

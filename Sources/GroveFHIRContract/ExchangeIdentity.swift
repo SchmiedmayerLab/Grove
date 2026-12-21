@@ -48,46 +48,77 @@ package enum ExchangeIdentity {
         }
     }
 
+    private enum JSONChildren {
+        case object(Dictionary<String, Any>.Values.Iterator)
+        case array(IndexingIterator<[Any]>)
+
+        mutating func next() -> Any? {
+            switch self {
+            case .object(var iterator):
+                let value = iterator.next()
+                self = .object(iterator)
+                return value
+            case .array(var iterator):
+                let value = iterator.next()
+                self = .array(iterator)
+                return value
+            }
+        }
+    }
+
     /// Visits every JSON object of a decoded resource tree, parents before children.
     static func walkJSONObjects<E: Error>(
         _ value: Any,
         visit: ([String: Any]) throws(E) -> Void
     ) throws(E) {
-        // The native containers and strings `WireJSONEncoder` builds are told apart by their exact type, which is far
-        // cheaper than a failed cast; anything else, `JSONSerialization`'s objects among them, is cast.
+        // Keep one iterator per ancestor so deep decoded input does not consume the native stack.
+        var pending: [JSONChildren] = []
+        var current: Any? = value
+        while let node = current {
+            if let children = try jsonChildren(of: node, visit: visit) {
+                pending.append(children)
+            }
+            current = nil
+            while let index = pending.indices.last {
+                if let child = pending[index].next() {
+                    current = child
+                    break
+                }
+                pending.removeLast()
+            }
+        }
+    }
+
+    private static func jsonChildren<E: Error>(
+        of value: Any,
+        visit: ([String: Any]) throws(E) -> Void
+    ) throws(E) -> JSONChildren? {
+        // WireJSONEncoder produces native containers. Check their exact types before trying Foundation bridging.
         let valueType = type(of: value)
         if valueType == String.self {
-            return
+            return nil
         }
         if valueType == [String: Any].self {
             // swiftlint:disable:next force_cast
             let object = value as! [String: Any]
             try visit(object)
-            for child in object.values {
-                try walkJSONObjects(child, visit: visit)
-            }
-            return
+            return .object(object.values.makeIterator())
         }
         if valueType == [Any].self {
             // swiftlint:disable:next force_cast
-            for child in value as! [Any] {
-                try walkJSONObjects(child, visit: visit)
-            }
-            return
+            return .array((value as! [Any]).makeIterator())
         }
         if value is NSNumber || value is NSNull {
-            return
+            return nil
         }
         if let object = value as? [String: Any] {
             try visit(object)
-            for child in object.values {
-                try walkJSONObjects(child, visit: visit)
-            }
-        } else if let array = value as? [Any] {
-            for child in array {
-                try walkJSONObjects(child, visit: visit)
-            }
+            return .object(object.values.makeIterator())
         }
+        if let array = value as? [Any] {
+            return .array(array.makeIterator())
+        }
+        return nil
     }
 
     /// Validates the exact, pre-decoding namespace text of every Grove-typed Identifier in JSON.

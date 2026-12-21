@@ -64,8 +64,8 @@ extension ExchangeGraph {
             .union(ExchangeContract.activeSupportingResourceTypes)
             .union([ExchangeContract.activeLifecycleResourceType])
         let entries = root.objects("entry") ?? []
-        for entry in entries {
-            try validateLiteralEntry(entry, kind: kind, activeTypes: activeTypes)
+        for (index, entry) in entries.enumerated() {
+            try validateLiteralEntry(entry, at: index, kind: kind, activeTypes: activeTypes)
         }
         // Checked before decoding: a re-typed output need not decode as its claimed resource.
         if kind == .active, !entries.isEmpty, !entries.contains(where: { entry in
@@ -78,6 +78,7 @@ extension ExchangeGraph {
 
     private static func validateLiteralEntry(
         _ entry: SerializedGraphObject,
+        at index: Int,
         kind: Kind,
         activeTypes: Set<String>
     ) throws(ExchangeGraphError) {
@@ -91,8 +92,10 @@ extension ExchangeGraph {
         case .retraction:
             try validateLiteralRetractionResource(resource, resourceType: resourceType)
         }
-        guard !resource.contains("contained"),
-              !containsLiteralContainedReference(resource) else {
+        if resource.contains("contained") {
+            throw diagnostic(.mobileExchangeContainedResourceProhibited, location: "Bundle.entry[\(index)].resource.contained")
+        }
+        guard !containsLiteralContainedReference(resource) else {
             throw .ruleViolation(.mobileExchangeContainedResourceProhibited)
         }
     }

@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import ModelsR4
 import Testing
 
 @testable import GroveFHIRContract
@@ -105,6 +106,37 @@ struct ReceivedPreflightParityTests {
     }
 
     @Test
+    func modeledContainmentPreservesEarlierResourceFailures() throws {
+        let original = try ExchangeRecordFixtures.record().json
+        let contained = try changeObservation(original) {
+            $0["contained"] = .array([.object(["resourceType": .string("Patient"), "id": .string("hidden")])])
+        }
+        let fragment = try changeObservation(original) {
+            $0["subject"] = .object(["reference": .string("#hidden")])
+        }
+        func outputEntry(_ data: Data) throws -> LosslessJSONValue {
+            let entries = try #require(LosslessJSONValue(parsing: data).object?["entry"]?.array)
+            return try #require(entries.first { $0.object?["resource"]?.object?["resourceType"] == .string("Observation") })
+        }
+
+        var active = try #require(LosslessJSONValue(parsing: original).object)
+        active["entry"] = .array([try outputEntry(fragment), try outputEntry(contained)])
+        var retraction = try #require(LosslessJSONValue(parsing: ExchangeRecordFixtures.retraction().json).object)
+        retraction["entry"] = .array([try outputEntry(contained)])
+
+        let cases: [(root: [String: LosslessJSONValue], kind: ExchangeGraph.Kind, failure: ExchangeGraphError)] = [
+            (active, .active, .ruleViolation(.mobileExchangeContainedResourceProhibited)),
+            (retraction, .retraction, .ruleViolation(.mobileRetractionNoClinicalCopy))
+        ]
+        for (root, kind, failure) in cases {
+            let bytes = LosslessJSONValue.object(root).canonicalBytes()
+            #expect(try check(bytes, eligible: true, kind: kind) == .invalid(failure))
+            let model = try JSONDecoder().decode(ModelsR4.Bundle.self, from: bytes)
+            #expect(throws: failure) { try ExchangeGraph(kind: kind, bundle: model) }
+        }
+    }
+
+    @Test
     func retentionAndFallbackPreserveErrorOrder() throws {
         let original = try ExchangeRecordFixtures.record().json
         let unknown = try changeObservation(original) { $0["unknown"] = .string("not a model member") }
@@ -177,7 +209,12 @@ struct ReceivedPreflightParityTests {
         }
         let original = try ExchangeRecordFixtures.record().json
         let nullContained = try changeObservation(original) { $0["contained"] = .null }
-        #expect(try check(nullContained, eligible: true) == .invalid(.ruleViolation(.mobileExchangeContainedResourceProhibited)))
+        let entries = try #require(LosslessJSONValue(parsing: nullContained).object?["entry"]?.array)
+        let outputIndex = try #require(entries.firstIndex { $0.object?["resource"]?.object?["contained"] == .null })
+        let contained = ExchangeGraphRule.mobileExchangeContainedResourceProhibited.diagnostic(
+            at: "Bundle.entry[\(outputIndex)].resource.contained"
+        )
+        #expect(try check(nullContained, eligible: true) == .invalid(.contractViolation(contained)))
         let nullReference = try changeObservation(original) { $0["unknown"] = .object(["reference": .null]) }
         _ = try check(nullReference, eligible: false)
         let nullResourceType = try changeObservation(original) { $0["resourceType"] = .null }
