@@ -226,6 +226,43 @@ struct SchedulerNotificationsSchedulingTests {
     }
 
     @Test
+    func repeatingTriggerWithoutNextDateFallsBackToSingleEvents() async throws {
+        let setup = makeSetup(standard: ContentOnlyStandard())
+        let time = Calendar.current.dateComponents([.hour, .minute], from: setup.range.lowerBound.addingTimeInterval(60 * 60))
+        let hour = try #require(time.hour)
+        let minute = try #require(time.minute)
+        let daily = Schedule.daily(hour: hour, minute: minute, startingAt: .yesterday, duration: .minutes(5))
+        // A matching hint for day 32 of a month, so that the repeating calendar trigger has no next date.
+        // (A date that merely doesn't exist, such as February 30, doesn't do: the trigger rolls it over into the next month.)
+        let hint = Schedule.NotificationMatchingHint.components(month: nil, day: 32, hour: hour, minute: minute, second: 0, weekday: nil)
+        let triggerComponents = try #require(
+            hint.dateComponents(calendar: .current, preferredNotificationTime: nil, allDayNotificationTime: NotificationTime(hour: 9))
+        )
+        try #require(UNCalendarNotificationTrigger(dateMatching: triggerComponents, repeats: true).nextTriggerDate() == nil)
+        let task = try setup.scheduler.createOrUpdateTask(
+            id: "daily",
+            title: "Daily Task",
+            instructions: "",
+            schedule: Schedule(startingAt: daily.start, duration: daily.duration, recurrence: daily.recurrence, notificationIntervalHint: hint)
+        ).task
+        let events = try setup.scheduler.queryEvents(for: task, in: setup.range)
+        try #require(events.count > 1)
+
+        var recorder = NotificationCenterRecorder()
+        let unscheduledEvents = try await setup.schedulerNotifications.addNotificationRequests(
+            for: [task],
+            using: setup.scheduler,
+            in: setup.range,
+            limit: 64
+        ) { try recorder.add($0) }
+
+        // Each event gets its own request, rather than the loop never finishing.
+        #expect(recorder.added.count == events.count)
+        #expect(recorder.added.allSatisfy { $0.trigger is UNTimeIntervalNotificationTrigger })
+        #expect(unscheduledEvents.isEmpty)
+    }
+
+    @Test
     func cancellationStopsScheduling() async throws {
         let setup = makeSetup(standard: ContentOnlyStandard())
         let tasks = [

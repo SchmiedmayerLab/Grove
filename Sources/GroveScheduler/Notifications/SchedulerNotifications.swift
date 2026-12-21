@@ -581,11 +581,9 @@ extension SchedulerNotifications {
                     } else {
                         event.occurrence.start
                     }
-                    guard let nextNotificationTriggerDate = trigger.nextTriggerDate() else {
-                        // this should probably be practically unreachable.
-                        continue
-                    }
-                    if nextNotificationTriggerDate == nextTriggerDate {
+                    // (A trigger without a next date should be practically unreachable. It takes the individual scheduling branch below,
+                    // which, unlike skipping the task, removes the event from our workset and therefore can't stall the loop.)
+                    if let nextNotificationTriggerDate = trigger.nextTriggerDate(), nextNotificationTriggerDate == nextTriggerDate {
                         // ... if the notification would actually get delivered at the date of the next event, we can use this trigger ...
                         // reasons why this wouldn't work: we have a daily event, but its supposed to start only 2 days from now.
                         // the UNUserNotificationRequest API doesn't let us express this (you can't specify a start and/or end date),
