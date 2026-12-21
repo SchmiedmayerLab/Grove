@@ -1900,6 +1900,8 @@ def main() -> int:
     parser.add_argument("--catalog-directory", type=Path)
     parser.add_argument("--profile-source-evidence", type=Path)
     parser.add_argument("--profile-timezone-output", type=Path, default=Path("Sources/GroveFHIRContract/GeneratedTimezoneRules.swift"))
+    parser.add_argument("--profile-provenance-output", type=Path,
+                        default=Path("Sources/GroveFHIRContract/GeneratedProvenanceValidation.swift"))
     parser.add_argument("--profile-validator-assets", type=Path)
     parser.add_argument(
         "--profile-validation-output", type=Path,
@@ -1943,18 +1945,22 @@ def main() -> int:
         if not arguments.check and not (arguments.profile_prior_coverage and arguments.profile_plan_compiler):
             parser.error("profile generation requires the reviewed prior coverage and the pinned plan compiler")
         import generate_grove_fhir_profile_validation as profiles
-        from generate_grove_fhir_full_guide import verify_append_only
+        from generate_grove_fhir_full_guide import rebind_bundle_catalog, verify_append_only
         from generate_opaque_identifier_plans import render as render_opaque
-        profile_swift, coverage, timezone_swift = profiles.generate_source(
+        profile_swift, coverage, timezone_swift, provenance_swift = profiles.generate_source(
             arguments.profile_source_evidence, arguments.profile_validator_assets
         )
         outputs[arguments.profile_timezone_output] = timezone_swift
+        outputs[arguments.profile_provenance_output] = provenance_swift
         raw = coverage.encode()
         if arguments.profile_prior_coverage:
             verify_append_only(arguments.profile_prior_coverage.read_bytes(), raw)
         outputs[arguments.profile_validation_output] = profile_swift
         coverage_sha = profiles.digest(raw)
         outputs[arguments.profile_opaque_output] = render_opaque(raw, expected_coverage=coverage_sha)
+        outputs[arguments.profile_bundle_catalog] = rebind_bundle_catalog(
+            arguments.profile_bundle_catalog.read_text(encoding="utf-8"), coverage_sha
+        )
         import runpy
         static = runpy.run_path(str(Path(__file__).with_name("generate-grove-fhir-static-invariants.py")))
         if arguments.profile_plan_compiler:

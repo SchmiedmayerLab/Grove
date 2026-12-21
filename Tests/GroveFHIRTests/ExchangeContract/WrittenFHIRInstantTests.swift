@@ -85,4 +85,62 @@ struct WrittenFHIRInstantTests {
             #expect(period.diagnostics(strict: true, location: "Period").isEmpty)
         }
     }
+
+    @Test
+    func timezonePrimitiveCompanionWithoutValueDefers() {
+        let json = WearableProfileValidatorTests.withings.replacingOccurrences(
+            of: #""effectiveDateTime": "2026-08-19T10:30:00.251-07:00""#,
+            with: """
+                "effectivePeriod": {
+                    "_start": {"extension":[{"url":"http://hl7.org/fhir/StructureDefinition/timezone","valueCode":"Etc/UTC"}]},
+                    "end": "2026-08-19T17:30:00Z"
+                }
+                """
+        )
+        let result = WearableProfileValidator.validate(observationJSON: Data(json.utf8))
+        #expect(result.outcome == .indeterminate, "\(result.diagnostics)")
+        #expect(result.diagnostics.contains { $0.code == "profile.timezone-offset" })
+        #expect(!result.diagnostics.contains { $0.code == "per-1" || $0.code == "profile.period-precision" })
+    }
+
+    @Test
+    func scalarPathsUseAllWrittenFractionDigits() {
+        let first = "2026-08-19T10:30:00.\(prefix)1-07:00"
+        let second = "2026-08-19T17:30:00.\(prefix)2Z"
+        let equal = "2026-08-19T17:30:00.\(prefix)100Z"
+        func heartRate(_ start: String, _ end: String) -> ProfileValidationResult {
+            let json = WearableProfileValidatorTests.withings.replacingOccurrences(
+                of: #""effectiveDateTime": "2026-08-19T10:30:00.251-07:00""#,
+                with: "\"effectivePeriod\":{\"start\":\"\(start)\",\"end\":\"\(end)\"}"
+            )
+            return WearableProfileValidator.validate(observationJSON: Data(json.utf8))
+        }
+        func steps(_ start: String, _ end: String) -> ProfileValidationResult {
+            let json = ScalarObservationProfileValidationTests.Sample.steps.observation(adapter: .withings)
+                .replacingOccurrences(of: "2026-08-19T10:30:00.251-07:00", with: start)
+                .replacingOccurrences(of: "2026-08-19T10:30:01.251-07:00", with: end)
+            return WearableProfileValidator.validate(observationJSON: Data(json.utf8))
+        }
+        // Short fractions exercise the typed model path as well as the written chronology.
+        let shortFirst = "2026-08-19T10:30:00.0001-07:00"
+        let shortSecond = "2026-08-19T17:30:00.0002Z"
+        let shortEqual = "2026-08-19T17:30:00.000100Z"
+        for result in [heartRate(shortFirst, shortSecond), heartRate(shortFirst, shortEqual), steps(shortFirst, shortSecond)] {
+            #expect(result.outcome == .valid, "\(result.diagnostics)")
+        }
+        // The pinned FMCore scanner cannot decode a 111-digit fraction. Written chronology
+        // remains decidable, but the unavailable typed model requires official validation.
+        for result in [heartRate(first, second), heartRate(first, equal), steps(first, second)] {
+            #expect(result.outcome == .indeterminate, "\(result.diagnostics)")
+            #expect(result.diagnostics.contains { $0.code == "profile.model-decode" })
+            #expect(!result.diagnostics.contains {
+                $0.code == "per-1" || $0.code == "profile.period-precision" || $0.code == "grove-step-count-period-1"
+            })
+        }
+        #expect(heartRate(second, first).diagnostics.contains { $0.code == "per-1" })
+        #expect(steps(second, first).diagnostics.contains { $0.code == "per-1" })
+        #expect(steps(first, equal).diagnostics.contains { $0.code == "grove-step-count-period-1" })
+        #expect(heartRate(first, "2026-08-19T24:00:00Z").diagnostics.contains { $0.code == "profile.period-precision" })
+        #expect(heartRate(first, "2026-08-19T17:30:00+14:01").diagnostics.contains { $0.code == "profile.period-precision" })
+    }
 }

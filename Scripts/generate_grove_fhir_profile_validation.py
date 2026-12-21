@@ -956,8 +956,19 @@ def heart_rate_facts(index, roots, catalogs):
                  "Observation.dataAbsentReason"):
         if card(m[name]) != card(r[name]):
             raise ValueError(f"Mobile and imposed cardinalities disagree: {name}")
-    if card(v["Observation.category:VSCat"]) != card(r["Observation.category:VSCat"]):
-        raise ValueError("R4 Vital Signs category slice changed")
+    category_path = "Observation.category"
+    category_slice = category_path + ":VSCat"
+    if (m[category_path].get("type") != [{"code": "CodeableConcept"}]
+            or m[category_path].get("patternCodeableConcept") != {"coding": [category]}
+            or m[category_path].get("slicing") is not None):
+        raise ValueError("Mobile heart-rate category pattern changed")
+    from generate_grove_fhir_inherited_invariants import literal_coding_slices
+
+    for profile, key in ((r, heart_key), (v, vital_key)):
+        if (literal_coding_slices(index, key[0], profile, category_path) != {category_slice: category}
+                or profile[category_path]["slicing"].get("rules") != "open"
+                or card(profile[category_path]) != [1, None] or card(profile[category_slice]) != [1, 1]):
+            raise ValueError("R4 Vital Signs category slice changed")
     if (claims["cardinality"] != 2 or not claims["inheritedProfilesAreNotDeclared"]
             or not {HEALTHKIT, WITHINGS} <= set(claims["adapterProfiles"])
             or HEART_RATE not in claims["forbiddenExplicitProfiles"]):
@@ -1502,7 +1513,7 @@ def device_swift(devices, quote, array, render, inventory_rules):
     return lines + ["    ]"]
 
 
-def swift(facts, coverage_sha256, scalars, displays, panel, devices, structural_coverage, inventory_rules, nested_coverage, inherited_coverage, source_sha=SOURCE_EVIDENCE_SHA):
+def swift(facts, coverage_sha256, scalars, displays, panel, devices, rule_coverage, structural_coverage, inventory_rules, nested_coverage, inherited_coverage, source_sha=SOURCE_EVIDENCE_SHA):
     def quote(value):
         return json.dumps(value, ensure_ascii=False)
     def array(values):
@@ -1678,6 +1689,14 @@ def swift(facts, coverage_sha256, scalars, displays, panel, devices, structural_
         lines.append(f"        Array({quote(code)}.utf8): {quote(display)},")
     lines.extend(["    ]", "", "    package static func recordingMethodPreferredDisplay(for code: String) -> String? {",
                   "        recordingMethodDisplays[Array(code.utf8)]", "    }"])
+    lines.extend(["", "    // Only typed, individually mapped predicates are emitted into the runtime module.",
+                  "    static let heartRateRuleMappings: [HeartRateRuleEvidence.ProfileMapping] = ["])
+    for profile in rule_coverage:
+        lines.extend(["        .init(identity: " + array(profile["identity"]) + ", rules: ["])
+        for check, rule in profile["mapped"].items():
+            lines.append(f'            .{check}: .init(id: {rule["ruleID"]}, fingerprint: {quote(rule["fingerprint"])}),')
+        lines.extend(["        ]),"])
+    lines.extend(["    ]"])
     lines.extend(structural_swift(structural_coverage, inventory_rules, quote, array))
     lines.extend(structural_swift(nested_coverage, inventory_rules, quote, array, nested=True))
     from generate_grove_fhir_inherited_invariants import inherited_swift
@@ -1723,8 +1742,10 @@ def generate_from_index(index, archives, roots, closure, assets, catalog_files, 
     coverage_json = canonical_json(coverage) + "\n"
     displays = recording_method_displays(index, roots)
     devices = device_facts(index, roots, device_versions)
-    generated = swift(facts, digest(coverage_json.encode()), scalars, displays, panel, devices,
+    generated = swift(facts, digest(coverage_json.encode()), scalars, displays, panel, devices, rule_coverage,
                  structural_coverage, coverage["rules"], nested_coverage, inherited_coverage, source_sha)
+    from generate_grove_fhir_full_guide import admission_tables
+    admission = admission_tables(index, roots, coverage, coverage_json.encode(), archives, profile_claims, exchange_protocol)
     from generate_grove_fhir_ordinary_absence import ordinary_absence_projection, ordinary_absence_swift
     absence = ordinary_absence_swift(ordinary_absence_projection(index, coverage), digest(coverage_json.encode()))
     from generate_grove_fhir_present_cardinality import present_cardinality_projection, present_cardinality_swift
@@ -1749,7 +1770,7 @@ def generate_from_index(index, archives, roots, closure, assets, catalog_files, 
     device_literals = device_literal_evidence_swift(
         device_literal_evidence(index, coverage, empty_projection), coverage, empty_projection, digest(coverage_json.encode())
     )
-    return generated + binding_swift(required_bindings, coverage["rules"]) + absence + present + empty + identifier_bounds + identifier_types + present_nodes + device_literals, coverage_json
+    return generated + binding_swift(required_bindings, coverage["rules"]) + admission + absence + present + empty + identifier_bounds + identifier_types + present_nodes + device_literals, coverage_json
 
 
 def verify_public_source(evidence, assets):
@@ -1763,9 +1784,12 @@ def verify_public_source(evidence, assets):
 
 
 def generate_source(evidence, assets):
+    import generate_grove_fhir_provenance_validation as provenance
+
     source, packages, archives, roots, closure, timezone_swift = verify_public_source(evidence, assets)
-    index = load_resources(packages, archives, closure, assets)
+    index = load_resources(packages, archives, closure, assets, additional_terminology=provenance.TERMINOLOGY)
     profile_swift, coverage = generate_from_index(
         index, archives, roots, closure, assets, source.machine, SOURCE_EVIDENCE_SHA
     )
-    return profile_swift, coverage, timezone_swift
+    provenance_swift = provenance.swift(*provenance.facts(index, roots))
+    return profile_swift, coverage, timezone_swift, provenance_swift

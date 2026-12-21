@@ -124,4 +124,68 @@ struct StructuralRuleEvaluatorTests {
             #expect(StructuralRuleEvaluator.evaluate(resource, profileIdentity: bundle) == nil)
         }
     }
+
+    @Test
+    func evidenceLeavesWrittenTemporalAndTimezoneDiagnosticsIntact() {
+        let text = WearableProfileValidatorTests.mobile
+        let invalidPeriod = text.replacingOccurrences(
+            of: #""effectiveDateTime": "2026-08-19T10:30:00.251-07:00""#,
+            with: #""effectivePeriod":{"start":"2026-08-19T10:30:00.251-07:00","end":"2026-08-19T24:00:00Z"}"#
+        )
+        let metadata = #"{"extension":[{"url":"http://hl7.org/fhir/StructureDefinition/timezone","valueCode":"America/Los_Angeles"}]}"#
+        let wrongZone = text.replacingOccurrences(of: #""status": "final","#, with: #""_effectiveDateTime":\#(metadata), "status": "final","#)
+            .replacingOccurrences(of: "251-07:00", with: "251-06:00")
+        for (input, expected) in [(invalidPeriod, "profile.period-precision"), (wrongZone, "profile.timezone-offset")] {
+            let original = Data(input.utf8)
+            let ordinary = WearableProfileValidator.validate(observationJSON: original)
+            let structural = WearableProfileValidator.validateWithStructuralRuleEvidence(observationJSON: original, requiredCodeSets: [:])
+            let typed = WearableProfileValidator.validateWithHeartRateRuleEvidence(observationJSON: original, requiredCodeSets: [:])
+            #expect(ordinary.outcome == .invalid)
+            #expect(ordinary.diagnostics.contains { $0.code == expected })
+            #expect(structural.result == ordinary)
+            #expect(typed.result == ordinary)
+            #expect(structural.evidence?.observationSHA256 == Data(SHA256.hash(data: original)))
+        }
+    }
+
+    @Test
+    func exactProfileAndExistingWearableEntryPoint() throws {
+        let text = WearableProfileValidatorTests.healthKit
+        let original = Data(text.utf8)
+        let general = WearableProfileValidator.validateWithStructuralRuleEvidence(observationJSON: original, requiredCodeSets: [:])
+        let specialized = WearableProfileValidator.validateWithHeartRateRuleEvidence(observationJSON: original, requiredCodeSets: [:])
+        #expect(general.result == specialized.result)
+        #expect(general.result == WearableProfileValidator.validate(observationJSON: original))
+        let structural = try #require(general.evidence)
+        let typed = try #require(specialized.evidence)
+        #expect(structural.observationSHA256 == Data(SHA256.hash(data: original)))
+        #expect(Set(structural.profiles.map(\.identity)) == Set(typed.profiles.map(\.identity)))
+        for profile in structural.profiles {
+            let typedProfile = try #require(typed.profiles.first { $0.identity == profile.identity })
+            let status = try #require(typedProfile.findings[.statusMinimum])
+            let derived = try #require(profile.findings.first { $0.rule.id == status.rule.id })
+            #expect(derived.rule == status.rule)
+            #expect(derived.passed == status.passed)
+            #expect(!profile.complete)
+        }
+        let missingText = text.replacingOccurrences(of: #""status": "final","#, with: "")
+        let missing = WearableProfileValidator.validateWithStructuralRuleEvidence(
+            observationJSON: Data(missingText.utf8), requiredCodeSets: [:]
+        )
+        #expect(missing.result.outcome == .invalid)
+        let missingEvidence = try #require(missing.evidence)
+        let first = try #require(missingEvidence.profiles.first)
+        let status = try identity("status", predicate: .minimum(1), profile: first.identity)
+        #expect(first.findings.first { $0.rule.id == status }?.passed == false)
+
+        let resource = try LosslessJSONValue(parsing: original)
+        #expect(StructuralRuleEvaluator.evaluate(resource, profileIdentity: questionnaire) == nil)
+        #expect(StructuralRuleEvaluator.evaluate(resource, profileIdentity: ["unknown", questionnaire[1], "0.10.0"]) == nil)
+        let metaCompanion = text.replacingOccurrences(of: #""meta": {"profile":"#, with: #""meta": {"_profile":[{"id":"extra"}],"profile":"#)
+        #expect(metaCompanion != text)
+        #expect(WearableProfileValidator.validateWithStructuralRuleEvidence(
+            observationJSON: Data(metaCompanion.utf8), requiredCodeSets: [:]
+        ).evidence == nil)
+        #expect(!WearableProfileValidator.admissionQualified)
+    }
 }

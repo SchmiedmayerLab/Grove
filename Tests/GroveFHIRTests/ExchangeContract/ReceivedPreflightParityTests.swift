@@ -13,7 +13,7 @@ import Testing
 
 struct ReceivedPreflightParityTests {
     private enum Outcome: Equatable {
-        case accepted(Data, [Data])
+        case accepted(Data, ProfileValidationResult, [Data])
         case invalid(ExchangeGraphError)
         case model(ExchangeGraphError)
         case parserLimit(ExchangeGraphError)
@@ -30,7 +30,7 @@ struct ReceivedPreflightParityTests {
             case .parserLimit(let failure): return .parserLimit(failure)
             }
         }
-        return .accepted(graph.json, try graph.records().map(\.json))
+        return .accepted(graph.json, WearableProfileValidator.validate(graph: graph), try graph.records().map(\.json))
     }
 
     private func literalEligible(_ bytes: Data) -> Bool {
@@ -48,8 +48,9 @@ struct ReceivedPreflightParityTests {
         let baseline = try outcome(bytes, literal: false, kind: kind)
         let candidate = try outcome(bytes, literal: true, kind: kind)
         #expect(candidate == baseline)
-        if case let .accepted(retained, _) = candidate {
+        if case let .accepted(retained, profile, _) = candidate {
             #expect(retained == bytes)
+            #expect(WearableProfileValidator.validate(graphJSON: bytes, kind: kind) == profile)
         }
         return candidate
     }

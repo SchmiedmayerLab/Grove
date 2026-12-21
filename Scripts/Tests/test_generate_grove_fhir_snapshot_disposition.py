@@ -9,6 +9,8 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from generate_grove_fhir_snapshot_disposition import dispositions, disposition_swift, profile_disposition
+import test_generate_grove_fhir_heart_rate_admission as shared_tests
+import generate_grove_fhir_heart_rate_admission as admission
 
 
 def rule(kind, value, element, path=None):
@@ -76,6 +78,27 @@ class DispositionTests(unittest.TestCase):
         report["snapshotRuleDispositions"]["profiles"][0]["annotations"].append(6)
         with self.assertRaisesRegex(ValueError, "unproved snapshot rule disposition table"):
             disposition_swift(report)
+
+    def test_shared_admission_partition_preserves_every_rule_and_policy(self):
+        harness = shared_tests.HeartRateAdmissionTests()
+        harness.setUp()
+        coverage = harness.coverage
+        sample = fixture()["rules"]
+        offset = len(coverage["rules"])
+        coverage["rules"] += sample
+        for snapshot in coverage["snapshots"]:
+            snapshot["snapshotRules"] += list(range(offset, offset + len(sample)))
+        coverage["snapshotRuleDispositions"] = dispositions(coverage)
+        rows = list(admission.applications(coverage, harness.opaque, harness.presence))
+        for _, count, owner, *_ in rows:
+            self.assertEqual(owner["annotations"], {offset + i for i in (1, 7)})
+            self.assertEqual(owner["actorPolicy"], {offset + 9})
+            self.assertTrue({offset + i for i in (0, 6, 12, 13, 16, 17)} <= owner["unresolved"])
+            self.assertEqual(count, len(set().union(*owner.values())))
+            self.assertEqual(count, sum(map(len, owner.values())))
+        coverage["snapshotRuleDispositions"]["profiles"][0]["annotations"].append(offset + 6)
+        with self.assertRaisesRegex(ValueError, "unproved snapshot rule disposition"):
+            list(admission.applications(coverage, harness.opaque, harness.presence))
 
 
 if __name__ == "__main__":

@@ -162,6 +162,16 @@ public struct ExchangeGraph: Sendable {
         return (json, tree)
     }
 
+    static func inspectReceivedProfiles(
+        json: Data, kind: Kind
+    ) throws(ReceivedJSONFailure) -> ProfileValidationResult {
+        try Self.drainingTemporaries { () throws(ReceivedJSONFailure) in
+            try Self.decodeValidated(kind: kind, jsonData: json) { graph, original, references in
+                WearableProfileValidator.validate(graph: graph, original: original, requiredCodeSets: [:], references: references)
+            }
+        }
+    }
+
     private static func decodeValidated<Output>(
         kind: Kind,
         jsonData: Data,
@@ -234,7 +244,8 @@ public struct ExchangeGraph: Sendable {
         let entries = try validatedEntries(bundle, kind: kind)
         try validateEntryResourcePolicy(kind: kind, entries: entries, document: document)
         try validateEntryIdentities(kind: kind, entries: entries, document: document)
-        let references = try validateGovernedReferenceTargets(entries: entries, document: document)
+        let references = ReferenceResolutionContext(entries: entries)
+        try validateGovernedReferenceTargets(entries: entries, document: document, context: references)
         try validatePatientEntries(entries)
         try validateLifecycle(kind: kind, entries: entries, document: document)
         return references
@@ -350,7 +361,36 @@ extension ExchangeGraph {
         }
         return nil
     }
+}
 
+extension ExchangeGraph {
+    private struct ReceivedProfileInspection {
+        let graph: ExchangeGraph
+        let original: LosslessJSONValue
+        let references: ReferenceResolutionContext
+    }
+
+    /// Inspects a checked received graph synchronously. The nonescaping evaluator reads the exact input
+    /// verified against the model. Its lossless tree is released when inspection returns.
+    public init(
+        validating json: Data,
+        kind: Kind,
+        inspectingProfiles inspect: (ExchangeGraph, () -> ProfileValidationResult) -> Void
+    ) throws(ExchangeGraphError) {
+        let checked = try Self.withCheckedReceivedGraph(validating: json, kind: kind) { graph, original, references in
+            ReceivedProfileInspection(graph: graph, original: original, references: references)
+        }
+        self = checked.graph
+        inspect(self) {
+            WearableProfileValidator.validate(
+                graph: checked.graph, original: checked.original, requiredCodeSets: [:], references: checked.references
+            )
+        }
+    }
+}
+
+
+extension ExchangeGraph {
     /// The decoded Bundle's structural tree and retained content for received graph validation.
     /// Fall back to the same Foundation encoding when the wire encoder cannot encode the model.
     private static func receivedEncoding(of bundle: ModelsR4.Bundle) throws -> WireJSONEncoder.RetentionEncoding {
@@ -358,5 +398,44 @@ extension ExchangeGraph {
             return encoded
         }
         return WireJSONEncoder.RetentionEncoding(json: try wireEncoder.encode(bundle), tree: nil, kept: nil)
+    }
+}
+
+extension ExchangeGraph {
+    package static func inspectReceivedActiveConversionProfiles(json: Data) throws -> ProfileValidationResult {
+        try inspectReceivedLifecycleProfiles(json: json, kind: .active).0
+    }
+
+    /// Preserves typed graph validation and inspects original retraction profiles only after it succeeds.
+    package static func inspectReceivedRetractionProfiles(json: Data) throws -> (ProfileValidationResult, BundleRuleEvidence?) {
+        try inspectReceivedLifecycleProfiles(json: json, kind: .retraction)
+    }
+
+    private static func inspectReceivedLifecycleProfiles(json: Data, kind: Kind) throws -> (ProfileValidationResult, BundleRuleEvidence?) {
+        try inspectReceivedScopedProfiles(json: json, kind: kind) { graph, original, references in
+            try WearableProfileValidator.inspectLifecycleGraph(graph: graph, original: original, references: references)
+        }
+    }
+
+    private static func inspectReceivedScopedProfiles<Output>(
+        json: Data,
+        kind: Kind,
+        inspect: (ExchangeGraph, borrowing LosslessJSONValue, ReferenceResolutionContext) throws -> Output
+    ) throws -> Output {
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        do {
+            let inspected = try Self.drainingTemporaries {
+                try Self.decodeValidated(kind: kind, jsonData: json) { graph, original, references in
+                    Result { try inspect(graph, original, references) }
+                }
+            }
+            try _Concurrency.Task<Never, Never>.checkCancellation()
+            let result = try inspected.get()
+            try _Concurrency.Task<Never, Never>.checkCancellation()
+            return result
+        } catch {
+            try _Concurrency.Task<Never, Never>.checkCancellation()
+            throw error
+        }
     }
 }

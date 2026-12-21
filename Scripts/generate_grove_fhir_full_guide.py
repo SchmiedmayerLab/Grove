@@ -49,6 +49,145 @@ def require(condition, reason):
         raise ValueError(reason)
 
 
+def admission_tables(index, roots, coverage, raw, archives, claims, protocol):
+    from generate_grove_fhir_heart_rate_admission import admission_swift, projections
+    from generate_grove_fhir_observation_admission import observation_swift
+    from generate_grove_fhir_active_provenance import active_provenance_swift
+    from generate_grove_fhir_retraction_admission import retraction_swift
+
+    require(raw == (canonical_json(coverage) + "\n").encode()
+            and coverage["guideRevision"] == REVISION
+            and coverage["nativeAdmissionQualified"] is False, "unbound full-guide coverage")
+    coverage_sha = digest(raw)
+    core, mobile = archives[CORE], archives[MOBILE]
+    opaque, presence = projections(coverage, core, mobile)
+    return "".join((
+        admission_swift(coverage, coverage_sha, opaque, presence),
+        observation_swift(coverage, coverage_sha, opaque, presence),
+        active_provenance_swift(coverage, claims, opaque, presence, coverage_sha),
+        exchange_envelope_swift(coverage, coverage_sha),
+        retraction_swift(index, roots, coverage, protocol, opaque, presence, REVISION, coverage_sha),
+    ))
+
+
+def exchange_envelope_swift(coverage, coverage_sha):
+    """Bind the original-entry evidence to the effective exchange Bundle snapshot."""
+    from generate_grove_fhir_retraction_admission import fingerprint
+    profile, = (row for row in coverage["snapshots"]
+                if row["identity"][1] == "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-exchange-bundle")
+    identity = profile["identity"]
+    require(profile["type"] == "Bundle" and profile["snapshotPresent"], "missing exact exchange Bundle snapshot")
+    ele = ("ele-1", "hasValue() or (children().count() > id.count())", "error")
+    ext = ("ext-1", "extension.exists() != value.exists()", "error")
+    expected = {
+        16850: ("Bundle.entry.extension", "max", "*"),
+        16851: ("Bundle.entry.extension", "min", 1),
+        16852: ("Bundle.entry.extension", "slicing", {
+            "discriminator": [{"path": "url", "type": "value"}], "ordered": False, "rules": "open",
+        }),
+        16853: ("Bundle.entry.extension", "type", [{"code": "Extension"}]),
+        16855: ("Bundle.entry.extension:entryKey", "constraint", ele),
+        16856: ("Bundle.entry.extension:entryKey", "constraint", ext),
+        16858: ("Bundle.entry.extension:entryKey", "max", "1"),
+        16859: ("Bundle.entry.extension:entryKey", "min", 1),
+        16869: ("Bundle.entry.link", "constraint", ele),
+        16870: ("Bundle.entry.link", "contentReference", "http://hl7.org/fhir/StructureDefinition/Bundle#Bundle.link"),
+        16872: ("Bundle.entry.link", "max", "*"),
+        16873: ("Bundle.entry.link", "min", 0),
+        16874: ("Bundle.entry.fullUrl", "constraint", ele),
+    }
+    rows = []
+    for identifier, (path, kind, expected_value) in expected.items():
+        require(identifier in profile["snapshotRules"], f"exchange Bundle rule is outside snapshot: {identifier}")
+        rule = coverage["rules"][identifier]
+        value = rule["value"]
+        actual = tuple(value.get(key) for key in ("key", "expression", "severity")) if kind == "constraint" else value
+        require((rule["element"], rule["kind"], actual) == (path, kind, expected_value),
+                f"exchange Bundle rule changed: {identifier}")
+        rows.append(f'        {identifier}: "{fingerprint(identity, "rule", rule)}",')
+    absence_rows = exchange_reference_absence_rows(coverage, profile)
+    primitive_rows = exchange_primitive_reference_rows(coverage, profile)
+    return "\n".join([
+        "", "extension GeneratedProfileValidation {",
+        f"    static let exchangeEnvelopeIdentity = {canonical_json(identity)}",
+        f'    static let exchangeEnvelopeCoverageSHA256 = "{coverage_sha}"',
+        "    static let exchangeEnvelopeFingerprints: [Int: String] = [", *rows, "    ]",
+        "    static let exchangeReferenceAbsenceGroups: [BundleRuleEvidence.ReferenceAbsenceGroup] = [",
+        *absence_rows, "    ]",
+        "    static let exchangePrimitiveReferences: [BundleRuleEvidence.PrimitiveReferenceCheck] = [",
+        *primitive_rows, "    ]", "}", "",
+    ])
+
+
+def exchange_reference_absence_rows(coverage, profile):
+    """Assign conditional and prohibited references to an exact original JSON member."""
+    from generate_grove_fhir_retraction_admission import fingerprint
+    groups = {}
+    root = {"implicitRules", "language", "link", "signature", "total"}
+    identifier = {"assigner", "extension", "period", "system", "type", "use", "value"}
+    entry = {"link", "modifierExtension", "request", "response", "search"}
+    for number in profile["references"]:
+        ref = coverage["references"][number]
+        if ref["applicability"] not in {"conditional", "prohibited"} or ref["resolution"] != "resolved":
+            continue
+        path = ref["element"].split(".")
+        require(path[0] == "Bundle" and len(path) >= 2, "unexpected exchange Bundle reference path")
+        if path[1] in root or path == ["Bundle", "identifier"]:
+            scope, field = "root", path[1]
+        elif len(path) >= 3 and path[1] == "identifier" and path[2] in identifier:
+            scope, field = "identifier", path[2]
+        elif len(path) >= 3 and path[1] == "entry" and path[2] in entry:
+            scope, field = "entry", path[2]
+        else:
+            continue
+        groups.setdefault((scope, field), []).append((
+            number, ref["canonical"], fingerprint(profile["identity"], "reference", ref)
+        ))
+    lines = []
+    for (scope, field), refs in sorted(groups.items()):
+        lines.append(f"        .init(scope: .{scope}, member: {canonical_json(field)}, references: [")
+        for number, canonical, digest in refs:
+            lines.append(f"            .init(id: {number}, canonical: {canonical_json(canonical)}, fingerprint: {canonical_json(digest)}, resolution: \"resolved\"),")
+        lines.append("        ]),")
+    return lines
+
+
+def exchange_primitive_reference_rows(coverage, profile):
+    """Tie each literal primitive to the exact pinned source rule and target."""
+    from generate_grove_fhir_retraction_admission import fingerprint
+    core = "http://hl7.org/fhir/"
+    expected = (
+        (4162, 16879, "Bundle.entry.fullUrl", "datatype", "StructureDefinition/uri", False, "uri"),
+        (4211, 16795, "Bundle.timestamp", "datatype", "StructureDefinition/instant", False, "instant"),
+        (4213, 16783, "Bundle.type", "binding", "ValueSet/bundle-type", True, None),
+        (4214, 16789, "Bundle.type", "datatype", "StructureDefinition/code", False, "code"),
+    )
+    rows = []
+    for reference_id, rule_id, element, relation, target, versioned, primitive in expected:
+        require(reference_id in profile["references"] and rule_id in profile["snapshotRules"], "primitive reference outside Bundle snapshot")
+        ref = coverage["references"][reference_id]
+        canonical = core + target + ("|4.0.1" if versioned else "")
+        require(ref["element"] == element and ref["relation"] == relation and ref["canonical"] == canonical
+                and ref["applicability"] == "conditional" and ref["resolution"] == "resolved"
+                and ref["candidates"] == [["hl7.fhir.r4.core#4.0.1", core + target, "4.0.1"]], "primitive reference changed")
+        rule = coverage["rules"][rule_id]
+        require(rule["element"] == rule["path"] == element, "primitive source rule path changed")
+        if primitive:
+            require(rule["kind"] == "type" and rule["value"] == [{"code": primitive}], "primitive datatype changed")
+        else:
+            require(rule["kind"] == "binding" and rule["value"].get("strength") == "required"
+                    and rule["value"].get("valueSet") == canonical, "primitive binding changed")
+        digest = fingerprint(profile["identity"], "reference", ref)
+        scope = "entryFullURL" if element == "Bundle.entry.fullUrl" else "root"
+        rows += [
+            f"        .init(scope: .{scope}, member: {canonical_json(element.split('.')[-1])}, ruleID: {rule_id}, reference: .init(",
+            f"            id: {reference_id}, canonical: {canonical_json(canonical)},",
+            f"            fingerprint: {canonical_json(digest)}, resolution: \"resolved\"",
+            "        )),",
+        ]
+    return rows
+
+
 def check_extension(old, new, family, arrays, unmapped_key):
     previous, current = old[family], new[family]
     changing_metadata = set(arrays) | {"profiles", "scope", "counts", "excludedRuleCounts", "nestedExtensionApplications"}

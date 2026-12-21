@@ -15,6 +15,9 @@ extension RequiredBindingEvaluator {
         let tableIndex: Int
         let entries: [Entry]
         let unresolved: Bool
+        private lazy var discriminators = entries.map { entry in
+            entry.identifier.flatMap { RequiredBindingEvaluator.literalConceptDiscriminator($0["type"]) }
+        }
 
         init(in root: Object, table: Table, tableIndex: Int, remaining: inout Int) {
             self.tableIndex = tableIndex
@@ -47,15 +50,16 @@ extension RequiredBindingEvaluator {
             Set(object.keys).isSubset(of: ["id", "use", "_use", "type", "system", "value", "period", "assigner"])
         }
 
-        func inspect(slice: IdentifierSlice?, record: (Occurrence) -> Void) -> Bool {
+        mutating func inspect(slice: IdentifierSlice?, record: (Occurrence) -> Void) -> Bool {
+            let selectedDiscriminators = slice == nil ? [] : discriminators
             var unknown = unresolved
-            for entry in entries {
-                guard let identifier = entry.identifier else {
+            for (index, entry) in entries.enumerated() {
+                guard entry.identifier != nil else {
                     unknown = true
                     continue
                 }
                 if let slice {
-                    switch slice.selection(identifier) {
+                    switch selectedDiscriminators[index]?.membership(system: slice.system, code: slice.code) ?? .unresolved {
                     case .unresolved:
                         unknown = true
                         continue
