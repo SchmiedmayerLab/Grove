@@ -63,7 +63,7 @@ public struct ExchangeGraph: Sendable {
             } catch {
                 throw .invalidEntries(String(reflecting: type(of: error)))
             }
-            try Self.validate(
+            _ = try Self.validate(
                 kind: kind,
                 bundle: bundle,
                 document: encoded.tree.map { ValidationDocument(bundle: bundle, tree: $0) }
@@ -92,12 +92,26 @@ public struct ExchangeGraph: Sendable {
         validating json: Data,
         kind: Kind
     ) throws(ExchangeGraphError) {
-        self.bundle = try Self.drainingTemporaries { () throws(ExchangeGraphError) in
-            try Self.decodeValidated(kind: kind, jsonData: json)
-        }
+        self = try Self.withCheckedReceivedGraph(validating: json, kind: kind) { graph, _, _ in graph }
+    }
+
+    private init(validated bundle: ModelsR4.Bundle, json: Data, kind: Kind) {
+        self.bundle = bundle
         self.kind = kind
         self.transportIdentifier = bundle.identifier.flatMap { try? BusinessIdentifier($0) }
         self.json = json
+    }
+
+    /// Runs the caller after graph validation and retention checks, using the original parsed bytes
+    /// and the reference context already used to validate the model.
+    static func withCheckedReceivedGraph<Output>(
+        validating json: Data,
+        kind: Kind,
+        _ inspect: (ExchangeGraph, borrowing LosslessJSONValue, ReferenceResolutionContext) -> Output
+    ) throws(ExchangeGraphError) -> Output {
+        try Self.drainingTemporaries { () throws(ExchangeGraphError) in
+            try Self.decodeValidated(kind: kind, jsonData: json, inspect: inspect)
+        }
     }
 
     /// The canonical encoding of `value`: ``WireJSONEncoder``'s bytes, which are `wireEncoder`'s, written directly, and
@@ -109,7 +123,11 @@ public struct ExchangeGraph: Sendable {
         return (json, tree)
     }
 
-    private static func decodeValidated(kind: Kind, jsonData: Data) throws(ExchangeGraphError) -> ModelsR4.Bundle {
+    private static func decodeValidated<Output>(
+        kind: Kind,
+        jsonData: Data,
+        inspect: (ExchangeGraph, borrowing LosslessJSONValue, ReferenceResolutionContext) -> Output
+    ) throws(ExchangeGraphError) -> Output {
         do {
             var scanner = StrictJSONScanner(jsonData)
             try scanner.validate()
@@ -131,9 +149,11 @@ public struct ExchangeGraph: Sendable {
         }
         // The model checks read the decoded model's own encoding, not the stored bytes, and decide over what the
         // graph will hold; the bytes then must carry nothing more.
-        try Self.validate(kind: kind, bundle: decodedBundle, document: ValidationDocument(bundle: decodedBundle, jsonData: nil))
-        try Self.validateKeptContent(of: jsonData, serialized: serialized, decoded: decodedBundle)
-        return decodedBundle
+        let references = try Self.validate(
+            kind: kind, bundle: decodedBundle, document: ValidationDocument(bundle: decodedBundle, jsonData: nil)
+        )
+        let original = try Self.validateKeptContent(of: jsonData, serialized: serialized, decoded: decodedBundle)
+        return inspect(Self(validated: decodedBundle, json: jsonData, kind: kind), original, references)
     }
 
     /// Whether the bytes state exactly what the decoded model encodes: the same members, elements and scalars. A number
@@ -144,13 +164,14 @@ public struct ExchangeGraph: Sendable {
         of jsonData: Data,
         serialized: Result<Any, any Error>,
         decoded bundle: ModelsR4.Bundle
-    ) throws(ExchangeGraphError) {
+    ) throws(ExchangeGraphError) -> LosslessJSONValue {
         guard let given = try? LosslessJSONValue(parsing: jsonData) else {
             throw diagnostic(.mobileExchangeCanonicalJson, location: firstNonCanonicalResource(in: serialized) ?? "Bundle")
         }
         guard let kept = try? LosslessJSONValue(parsing: wireEncoder.encode(bundle)), given.isKept(as: kept) else {
             throw .invalidEntries("Serialized Bundle carries content the model does not keep")
         }
+        return given
     }
 
     /// Where the first entry resource without a canonical reading sits, or `nil` when every one has one.
@@ -188,14 +209,15 @@ public struct ExchangeGraph: Sendable {
         kind: Kind,
         bundle: ModelsR4.Bundle,
         document: ValidationDocument
-    ) throws(ExchangeGraphError) {
+    ) throws(ExchangeGraphError) -> ReferenceResolutionContext {
         try validateHeader(bundle)
         let entries = try validatedEntries(bundle, kind: kind)
         try validateEntryResourcePolicy(kind: kind, entries: entries, document: document)
         try validateEntryIdentities(kind: kind, entries: entries, document: document)
-        try validateGovernedReferenceTargets(entries: entries, document: document)
+        let references = try validateGovernedReferenceTargets(entries: entries, document: document)
         try validatePatientEntries(entries)
         try validateLifecycle(kind: kind, entries: entries, document: document)
+        return references
     }
 
     /// `Bundle.identifier` is an untyped transport id, so any type on it, a Grove identifier role or another, is refused.

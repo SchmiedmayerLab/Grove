@@ -16,6 +16,63 @@ import Testing
 struct ExchangeRecordTests {
     private typealias Fixtures = ExchangeRecordFixtures
 
+    @Test("A checked received graph shares its original tokens and reference indexes")
+    func checkedReceivedGraphKeepsOriginalTokensAndReferences() throws {
+        let active = try Fixtures.record()
+        let retraction = try Fixtures.retraction()
+        let decimal = String(decoding: active.json, as: UTF8.self)
+            .replacingOccurrences(of: #""value":72"#, with: #""value":72.0"#)
+        let decimalBytes = Data(decimal.utf8)
+        try #require(decimalBytes != active.json)
+
+        for (bytes, kind) in [(decimalBytes, ExchangeGraph.Kind.active), (retraction.json, .retraction)] {
+            let original = try LosslessJSONValue(parsing: bytes)
+            let wire = try ExchangeGraph.withCheckedReceivedGraph(validating: bytes, kind: kind) { graph, written, references in
+                #expect(written == original)
+                #expect(graph.kind == kind)
+                for (index, entry) in (graph.bundle.entry ?? []).enumerated() {
+                    if let fullURL = entry.fullUrl?.value?.url.absoluteString {
+                        #expect(references.entryIndex(for: fullURL) == index)
+                        #expect(references.resourceType(for: fullURL) == entry.resource?.resourceType)
+                    } else {
+                        Issue.record("Checked graph entry has no full URL")
+                    }
+                }
+                return graph.json
+            }
+            #expect(wire == bytes)
+            #expect(try ExchangeGraph(validating: bytes, kind: kind).json == bytes)
+        }
+    }
+
+    @Test("An ambiguous or missing reference has no checked entry index")
+    func ambiguousReferencesHaveNoEntryIndex() throws {
+        let record = try Fixtures.record()
+        let graph = try ExchangeGraph(validating: record.json, kind: .active)
+        let entries = try #require(graph.bundle.entry)
+        let entry = try #require(entries.first)
+        let duplicate = try #require(entry.fullUrl?.value?.url.absoluteString)
+        let references = ExchangeGraph.ReferenceResolutionContext(entries: entries + [entry])
+        #expect(references.entryIndex(for: duplicate) == nil)
+        #expect(references.resource(for: duplicate) != nil)
+        #expect(references.entryIndex(for: "urn:uuid:00000000-0000-0000-0000-000000000000") == nil)
+    }
+
+    @Test("Received inspection starts only after retention succeeds")
+    func checkedReceivedGraphRefusesUnretainedContentBeforeInspection() throws {
+        let record = try Fixtures.record()
+        let bytes = try Fixtures.json(of: record, changing: "Observation") { $0["unmodeled"] = true }
+        let error = ExchangeGraphError.invalidEntries("Serialized Bundle carries content the model does not keep")
+        #expect(throws: error) {
+            try ExchangeGraph.withCheckedReceivedGraph(validating: bytes, kind: .active) { _, _, _ in
+                Issue.record("Inspection ran before the graph was checked")
+            }
+        }
+        #expect(throws: error) {
+            try ExchangeGraph(validating: bytes, kind: .active)
+        }
+    }
+
     @Test("A conversion Provenance repeats its record version, keyed as its entry")
     func recordVersionIsRepeated() throws {
         let record = try Fixtures.record()
