@@ -70,6 +70,13 @@ enum ExtractedValue: Equatable {
     case codeableConcept(CodeableConcept)
     case boolean(Bool)
 
+    /// One component's fixed code and the value answered for it.
+    struct Component: Equatable {
+        let linkID: String
+        let code: CodingContract
+        let value: Quantity
+    }
+
     var observationContent: QuestionnaireObservationPreview.Content {
         switch self {
         case .quantity(let quantity):
@@ -86,13 +93,6 @@ enum ExtractedValue: Equatable {
                 )
             })
         }
-    }
-
-    /// One component's fixed code and the value answered for it.
-    struct Component: Equatable {
-        let linkID: String
-        let code: CodingContract
-        let value: Quantity
     }
 }
 
