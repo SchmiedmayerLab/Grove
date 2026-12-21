@@ -145,14 +145,11 @@ FHIR_VALIDATION_PATHS = {
     "Scripts/generate-grove-fhir-semantic-vector-fixtures.py",
     "Scripts/generate-grove-fhir-static-invariants.py",
     "Scripts/generate-grove-fhir-swift-contract.py",
-    "Scripts/generate_grove_fhir_profile_validation.py",
-    "Scripts/generate_grove_fhir_empty_occurrence.py",
-    "Scripts/generate_grove_fhir_inherited_invariants.py",
-    "Scripts/generate_grove_fhir_required_bindings.py",
-    "Scripts/generate_grove_timezone_rules.py",
     "Scripts/grove_fhir_source_evidence.py",
     "Scripts/stage_grove_fhir_profile_assets.py",
     "Scripts/generate-grove-sensor-swift-contract.py",
+    "Scripts/generate_grove_timezone_rules.py",
+    "Scripts/generate_opaque_identifier_plans.py",
     "Scripts/validate-fhir-conformance.sh",
 }
 # The end-to-end validator is expensive, so its CI job runs only when one of these FHIR-producing or
@@ -584,9 +581,16 @@ def is_ui_only(path):
     return parts[1] in FHIR_UI_DIRECTORIES or (parts[0] == "Tests" and parts[2:3] == ["UITests"])
 
 
+def is_fhir_validation_path(path):
+    # Shared native profile generators all contribute to the conformance evidence.
+    return path in FHIR_VALIDATION_PATHS or (
+        path.startswith("Scripts/generate_grove_fhir_") and path.endswith(".py") and path.count("/") == 1
+    )
+
+
 def changes_shared_fhir(path):
     """Whether a change to `path` can affect every FHIR producer: a validation input, the manifests, or shared FHIR code."""
-    if path in FHIR_VALIDATION_PATHS:
+    if is_fhir_validation_path(path):
         return True
     if path in ("__ALL__", "packages.toml") or path.startswith(("Package.swift", "Package@")):
         return True
@@ -631,7 +635,7 @@ def main():
         is_infrastructure = path in INFRASTRUCTURE_PATHS or path.startswith(INFRASTRUCTURE_PREFIXES)
         if args.ignore_manifest_and_ci_changes and (is_manifest or is_infrastructure):
             continue
-        if path in FHIR_VALIDATION_PATHS:
+        if is_fhir_validation_path(path):
             affected.update(FHIR_PACKAGES & set(PKGS))
             run_fhir_conformance = True
             continue

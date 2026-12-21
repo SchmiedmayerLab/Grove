@@ -10,7 +10,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from generate_grove_fhir_empty_occurrence import (
-    CORE, FHIR, empty_occurrence_projection, empty_occurrence_swift, encode_nodes, family, guarded_modifier, qualified_string, safe,
+    CORE, FHIR, empty_occurrence_projection, empty_occurrence_swift, encode_nodes, family, safe,
 )
 
 
@@ -63,7 +63,9 @@ class EmptyOccurrenceTests(unittest.TestCase):
         self.report = {"snapshots": [{"identity": list(IDENTITY), "kind": "resource", "type": "Device",
                                      "snapshotRules": list(range(len(rules)))}],
                        "rules": rules, "structuralRuleCoverage": deepcopy(section),
-                       "nestedStructuralRuleCoverage": deepcopy(section), "inheritedInvariantCoverage": deepcopy(section)}
+                       "nestedStructuralRuleCoverage": deepcopy(section), "inheritedInvariantCoverage": deepcopy(section),
+                       "requiredBindingCoverage": deepcopy(section), "heartRateRuleCoverage": [],
+                       "snapshotRuleDispositions": {"profiles": [{"identity": list(IDENTITY), "annotations": [], "actorPolicy": []}]}}
 
     def project(self):
         return empty_occurrence_projection(self.index, self.report)
@@ -71,38 +73,38 @@ class EmptyOccurrenceTests(unittest.TestCase):
     def test_reached_bounds_and_descendant_required_min(self):
         projection = self.project()
         self.assertEqual(projection.roster[0][1], [[i, ["Device.contact"]] for i in range(6)])
-        self.assertEqual(projection.profiles[0]["nodes"], [[0, 0, [0, 1], [2, 3, 4, 5], [0, 1]]])
+        self.assertEqual(projection.profiles[0]["nodes"], [[0, 0, [0, 1], [2, 3, 4, 5]]])
         self.assertEqual(projection.members[0]["repeating"], True)
         self.assertEqual(projection.steps[0]["selected"], (0, None))
         self.assertEqual(empty_occurrence_swift(projection, "a"*64), empty_occurrence_swift(self.project(), "a"*64))
         self.assertEqual(base64.b64decode(encode_nodes(projection.profiles[0]["nodes"])),
-                         bytes([1, 0, 0, 2, 0, 1, 4, 2, 3, 4, 5, 2, 0, 1]))
+                         bytes([1, 0, 0, 2, 0, 1, 4, 2, 3, 4, 5]))
 
-    def test_populated_bounds_reuse_exact_existing_node_and_exclude_prior_owners(self):
-        self.index.root.update(min=1, max="1")
-        self.report["rules"][0]["value"] = 1
-        self.report["rules"][1]["value"] = "1"
-        # Without an existing optional route, the collection does not create a new node.
-        self.assertEqual(self.project().profiles, [])
-        self.index.leaf.update(min=0)
-        self.index.child.update(min=0)
-        self.index.leaf["base"]["min"] = 0
-        self.report["rules"][2]["value"] = 0
-        for owner in ("nestedStructuralRuleCoverage", "inheritedInvariantCoverage"):
-            with self.subTest(owner=owner):
-                profile = self.report[owner]["profiles"][0]
-                profile["unmappedRuleIDs"].remove(0)
-                projection = self.project()
-                self.assertEqual(projection.profiles[0]["nodes"][0][4], [1])
-                self.assertEqual(projection.steps[0]["selected"], (1, 1))
-                self.assertNotIn(0, projection.bound_rules)
-                profile["unmappedRuleIDs"].append(0)
+    def test_prohibited_binding_uses_the_existing_empty_occurrence_witness(self):
+        binding = {"strength": "required", "valueSet": FHIR + "example"}
+        leaf = self.index.leaf
+        leaf["binding"] = binding
+        rule = {"element": leaf["id"], "path": leaf["path"], "kind": "binding", "value": deepcopy(binding)}
+        position = len(self.report["rules"])
+        self.report["rules"].append(rule)
+        self.report["snapshots"][0]["snapshotRules"].append(position)
+        for key in ("nestedStructuralRuleCoverage", "inheritedInvariantCoverage"):
+            self.report[key]["profiles"][0]["unmappedRuleIDs"].append(position)
 
-    def test_sliced_collection_keeps_empty_but_not_populated_bounds(self):
-        self.index.root["slicing"] = {"rules": "open"}
-        node = self.project().profiles[0]["nodes"][0]
-        self.assertEqual(node[2], [0, 1])
-        self.assertEqual(node[4], [])
+        profile = self.report["requiredBindingCoverage"]["profiles"][0]
+        profile["inapplicable"] = [position]
+        self.assertNotIn(position, dict(self.project().roster[0][1]))
+        self.index.root["max"] = "0"
+        self.report["rules"][1]["value"] = "0"
+        projection = self.project()
+        self.assertEqual(dict(projection.roster[0][1])[position], ["Device.contact"])
+        self.assertIn(position, projection.profiles[0]["nodes"][0][3])
+
+        profile["inapplicable"] = []
+        self.assertNotIn(position, dict(self.project().roster[0][1]))
+        profile["inapplicable"] = [position]
+        leaf["isModifier"] = True
+        self.assertNotIn(position, dict(self.project().roster[0][1]))
 
     def test_snapshot_identity_duplicate_and_rule_source_fail(self):
         for mutate in (
@@ -137,35 +139,9 @@ class EmptyOccurrenceTests(unittest.TestCase):
         changed = deepcopy(self.report["rules"][5])
         changed["value"]["source"] = "https://example.test/Element"
         self.assertIsNone(family(changed))
-        for owner in ("nestedStructuralRuleCoverage", "inheritedInvariantCoverage"):
-            with self.subTest(owner=owner):
-                self.setUp()
-                self.report[owner]["profiles"][0]["unmappedRuleIDs"].remove(2)
-                self.assertNotIn(2, dict(self.project().roster[0][1]))
-
-    def test_qualified_attribute_requires_exact_authority_and_ordinary_route(self):
-        core = member("Extension.url", "http://hl7.org/fhirpath/System.String", minimum=1)
-        core["type"] = [{"code": "http://hl7.org/fhirpath/System.String", "extension": [
-            {"url": FHIR + "structuredefinition-fhir-type", "valueUrl": "uri"}
-        ]}]
-        core["representation"] = ["xmlAttr"]
-        local = deepcopy(core)
-        local.update(id="Device.contact.url", path="Device.contact.url")
-        rule = {"element": local["id"], "path": local["path"], "kind": "type", "value": deepcopy(local["type"])}
-        self.assertTrue(qualified_string(rule, local, core))
-        self.assertFalse(qualified_string(rule, local, {**core, "representation": []}))
-        self.assertFalse(qualified_string(rule, local, {**core, "path": "Resource.id"}))
-        self.assertFalse(qualified_string(rule, {**local, "min": 0}, core))
-
-    def test_guarded_modifier_requires_exact_core_declaration(self):
-        core = member("Resource.implicitRules", "uri")
-        core["isModifier"] = True
-        effective = dict(core, id="Device.implicitRules", path="Device.implicitRules")
-        self.assertTrue(guarded_modifier(effective, core))
-        self.assertTrue(safe(effective, core, allow_guarded=True))
-        self.assertFalse(safe(effective, core))
-        for mutation in ({"isModifier": False}, {"sliceName": "derived"}, {"type": [{"code": "string"}]}, {"min": 1}):
-            self.assertFalse(guarded_modifier({**effective, **mutation}, core))
+        self.report["requiredBindingCoverage"]["fields"] = [{"ruleID": 2}]
+        self.report["requiredBindingCoverage"]["profiles"][0]["fieldIndexes"] = [0]
+        self.assertNotIn(2, dict(self.project().roster[0][1]))
 
     def test_unsupported_slice_is_not_a_route_and_core_shape_is_exact(self):
         root = self.index.root

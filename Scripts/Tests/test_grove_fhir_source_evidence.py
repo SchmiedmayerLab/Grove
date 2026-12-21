@@ -11,11 +11,11 @@ import sys
 import tarfile
 import tempfile
 import unittest
-from unittest import mock
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 import grove_fhir_source_evidence as public
-import stage_grove_fhir_profile_assets as stage
+import stage_grove_fhir_profile_assets as staging
 
 
 VERSION = "0.10.0"
@@ -71,10 +71,9 @@ class SourceEvidenceTests(unittest.TestCase):
         self.provenance_name = f"build-provenance-{VERSION}.json"
         extension_file = EXTENSION + "-5.4.0.tgz"
         extension_digest = "3" * 64
-        self.wheel_bytes = b"opaque timezone wheel fixture"
         self.wheel = self.root / "tzdata-2026.6-py2.py3-none-any.whl"
-        self.wheel.write_bytes(self.wheel_bytes)
-        wheel = {"file": self.wheel.name, "sha256": public.sha(self.wheel_bytes)}
+        self.wheel.write_bytes(b"synthetic wheel payload")
+        wheel = {"file": self.wheel.name, "sha256": public.sha(self.wheel.read_bytes())}
         catalog = json_bytes({"source": {"wheel": wheel["file"], "wheelSHA256": wheel["sha256"]},
                               "extension": {"package": EXTENSION + "#5.4.0", "packageSHA256": extension_digest}})
         release = {"releaseVersion": VERSION, "fhirVersion": "4.0.1",
@@ -114,6 +113,61 @@ class SourceEvidenceTests(unittest.TestCase):
     def read(self):
         return public.read_source(self.path, self.write(), public.sha(self.files[self.provenance_name]), REVISION, VERSION)
 
+    def test_active_stage_verifies_cache_and_preserves_existing_output(self):
+        archive_sha = self.write()
+        provenance_sha = public.sha(self.files[self.provenance_name])
+        output = self.root / "candidate"
+
+        def install_package(_guides, cache, archive_path):
+            raw = public.package_metadata(archive_path.read_bytes(), archive_path.name)
+            manifest = json.loads(raw)
+            target = cache / (manifest["name"] + "#" + manifest["version"]) / "package/package.json"
+            target.parent.mkdir(parents=True)
+            target.write_bytes(raw)
+
+        def stage(destination):
+            staging.stage_source(self.root / "guides", self.path, self.bootstrap, self.wheel, destination)
+
+        with (patch.multiple(
+            staging.profile, REVISION=REVISION, SOURCE_EVIDENCE_SHA=archive_sha, PROVENANCE_SHA=provenance_sha
+        ), patch.object(staging, "verify_guides_checkout"),
+            patch.object(staging, "install_package", side_effect=install_package),
+            patch.object(public, "timezone_swift", return_value="compiled timezone rules"),
+            patch.object(staging.profile, "catalogs_from_files")):
+            stage(output)
+            assets = output / "validator-assets"
+            receipt = (output / "receipt.json").read_bytes()
+            self.assertEqual(json.loads(receipt)["closureCount"], 2)
+            self.assertEqual(json.loads(receipt)["sourceEvidenceSHA256"], archive_sha)
+            self.assertEqual(set(file.name for file in (assets / "packages").iterdir()), {self.guide, self.core})
+            with self.assertRaises(FileExistsError):
+                stage(output)
+            self.assertEqual((output / "receipt.json").read_bytes(), receipt)
+            with patch.object(staging, "install_package"):
+                bad_cache = self.root / "bad-cache"
+                with self.assertRaises(ValueError):
+                    stage(bad_cache)
+                self.assertFalse(bad_cache.exists())
+            self.wheel.write_bytes(b"wrong wheel")
+            bad_wheel = self.root / "bad-wheel"
+            with self.assertRaisesRegex(ValueError, "checksum mismatch"):
+                stage(bad_wheel)
+            self.assertFalse(bad_wheel.exists())
+
+    def test_stage_refuses_unpinned_checkout(self):
+        with patch.object(staging.subprocess, "check_output", return_value=b"wrong\n"):
+            with self.assertRaisesRegex(ValueError, "not the pinned guide revision"):
+                staging.verify_guides_checkout(self.root)
+
+    def test_stage_refuses_modified_cache_helper(self):
+        script = self.root / "Scripts/cache-fhir-package.cjs"
+        script.parent.mkdir()
+        script.write_text("changed")
+        commits = [(staging.profile.REVISION + "\n").encode(), b"pinned"]
+        with patch.object(staging.subprocess, "check_output", side_effect=commits):
+            with self.assertRaisesRegex(ValueError, "cache helper checkout has changed"):
+                staging.verify_guides_checkout(self.root)
+
     def test_closure_stages_only_reachable_packages(self):
         source = self.read()
         packages, archives, roots, closure, metadata = public.package_closure(source, self.bootstrap, self.staged)
@@ -142,32 +196,6 @@ class SourceEvidenceTests(unittest.TestCase):
         (self.staged / self.core).write_bytes(b"wrong")
         with self.assertRaisesRegex(ValueError, "checksum mismatch"):
             public.package_closure(source, self.staged)
-
-    def test_stager_produces_assets_verified_by_the_profile_generator(self):
-        source = self.read()
-        output = self.root / "candidate"
-
-        def install_package(_guides, cache, archive_path):
-            raw = public.package_metadata(archive_path.read_bytes(), archive_path.name)
-            manifest = json.loads(raw)
-            target = cache / (manifest["name"] + "#" + manifest["version"]) / "package/package.json"
-            target.parent.mkdir(parents=True)
-            target.write_bytes(raw)
-
-        with (mock.patch.object(stage, "verify_guides_checkout"),
-              mock.patch.object(stage.profile, "read_source", return_value=source),
-              mock.patch.object(stage, "install_package", side_effect=install_package)):
-            stage.stage_source(self.root / "guides", self.path, self.bootstrap, self.wheel, output)
-            assets = output / "validator-assets"
-            self.assertEqual(stage.profile.verified_inputs(source, assets)[3], {GUIDE + "#" + VERSION, CORE + "#4.0.1"})
-            receipt = json.loads((output / "receipt.json").read_bytes())
-            self.assertEqual(receipt["closureCount"], 2)
-            self.assertEqual(receipt["timezoneWheelSHA256"], public.sha(self.wheel_bytes))
-            self.wheel.write_bytes(b"changed")
-            rejected = self.root / "rejected"
-            with self.assertRaisesRegex(ValueError, "checksum mismatch"):
-                stage.stage_source(self.root / "guides", self.path, self.bootstrap, self.wheel, rejected)
-            self.assertFalse(rejected.exists())
 
     def test_pin_and_revision_are_required(self):
         digest = self.write()

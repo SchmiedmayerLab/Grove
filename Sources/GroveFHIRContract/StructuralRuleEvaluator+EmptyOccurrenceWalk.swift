@@ -11,7 +11,7 @@ extension StructuralRuleEvaluator {
 
         enum State {
             case present([Located])
-            case empty([[Int]])
+            case empty([AdmissionOccurrencePath])
             case unresolved
         }
 
@@ -26,15 +26,14 @@ extension StructuralRuleEvaluator {
             let partition: Int
         }
 
-        var remaining: Int
+        var remaining = StructuralRuleEvaluator.occurrenceBudget
         var states: [State]
         private var physical: [ReadKey: EmptyRead<[[Occurrence]]>] = [:]
         private var partitions: [PartitionKey: EmptyRead<[[Int?]]>] = [:]
 
-        init(root: [String: LosslessJSONValue], remaining: Int) {
-            self.remaining = remaining
+        init(root: [String: LosslessJSONValue]) {
             let occurrence = Occurrence(index: 0, members: root, hasValue: false, representation: .object, shape: nil, typeCode: nil)
-            states = [.present([.init(indices: [], occurrence: occurrence)])]
+            states = [.present([.init(indices: .init(), occurrence: occurrence)])]
         }
 
         private mutating func read(
@@ -99,9 +98,18 @@ extension StructuralRuleEvaluator {
             guard let slice = step.slice else {
                 return .known(groups)
             }
-            guard let partition = step.partition,
+            if let partition = step.partition {
+                guard GeneratedProfileValidation.emptyOccurrencePartitions.indices.contains(partition),
+                      GeneratedProfileValidation.emptyOccurrencePartitions[partition].selectors.indices.contains(slice) else {
+                    return .unresolved
+                }
+            }
+            // No discriminator is needed when all reached aggregate collections are empty.
+            if groups.allSatisfy(\.isEmpty) {
+                return .known(groups)
+            }
+            guard slice >= 0, let partition = step.partition,
                   GeneratedProfileValidation.emptyOccurrencePartitions.indices.contains(partition),
-                  GeneratedProfileValidation.emptyOccurrencePartitions[partition].selectors.indices.contains(slice),
                   case .known(let classified) = classified(.init(read: key, partition: partition), groups: groups) else {
                 return .unresolved
             }
@@ -111,7 +119,10 @@ extension StructuralRuleEvaluator {
         }
 
         mutating func resolve(
-            _ step: EmptyStep, parent: Int, onPresent: (([OccurrenceCount]) -> Void)? = nil
+            _ step: EmptyStep,
+            parent: Int,
+            onPresent: ((AdmissionOccurrencePath, Int) -> Void)? = nil,
+            onOccurrence: ((Located) -> Void)? = nil
         ) -> State {
             guard remaining > 0, states.indices.contains(parent),
                   case .present(let parents) = states[parent], !parents.isEmpty,
@@ -121,9 +132,9 @@ extension StructuralRuleEvaluator {
             let key = ReadKey(parent: parent, member: memberIndex, backingValue: step.backingValue)
             let member = GeneratedProfileValidation.emptyOccurrenceMembers[memberIndex]
             guard case .known(let groups) = read(key, parents: parents, member: member),
-                  groups.allSatisfy({ step.aggregate.containsCount($0.count) }),
+                  groups.allSatisfy({ step.aggregate.admits($0.count) }),
                   case .known(let selection) = selected(groups, step: step, key: key), remaining > 0,
-                  selection.allSatisfy({ step.selected.containsCount($0.count) }) else {
+                  selection.allSatisfy({ step.selected.admits($0.count) }) else {
                 return .unresolved
             }
             if selection.allSatisfy(\.isEmpty) {
@@ -136,22 +147,16 @@ extension StructuralRuleEvaluator {
             var located: [Located] = []
             for (parent, occurrences) in zip(parents, selection) {
                 for occurrence in occurrences {
-                    guard parent.indices.count < 5 else {
+                    guard let indices = parent.indices.appending(occurrence.index) else {
                         return .unresolved
                     }
-                    located.append(.init(indices: parent.indices + [occurrence.index], occurrence: occurrence))
+                    let value = Located(indices: indices, occurrence: occurrence)
+                    located.append(value)
+                    onOccurrence?(value)
                 }
-            }
-            if let onPresent {
-                onPresent(zip(parents, selection).map { .init(parent: $0.indices, count: $1.count) })
+                onPresent?(parent.indices, occurrences.count)
             }
             return .present(located)
         }
-    }
-}
-
-extension GeneratedProfileValidation.Cardinality {
-    fileprivate func containsCount(_ count: Int) -> Bool {
-        count >= minimum && maximum.map { count <= $0 } != false
     }
 }

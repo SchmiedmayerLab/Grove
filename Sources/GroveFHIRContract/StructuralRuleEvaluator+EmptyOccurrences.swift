@@ -25,26 +25,37 @@ extension StructuralRuleEvaluator {
     enum EmptySelector: Sendable {
         case choice(String)
         case extensionURL(String)
+        case typeCode(String)
+        case pattern(field: String, system: String, code: String)
 
-        enum Membership {
-            case member, nonmember, unresolved
-        }
-
-        func membership(_ occurrence: InheritedInvariantEvaluator.Occurrence) -> Membership {
-            let actual: String?
-            let expected: String
+        func membership(_ occurrence: InheritedInvariantEvaluator.Occurrence) -> RequiredBindingEvaluator.Membership {
             switch self {
             case .choice(let type):
-                actual = occurrence.typeCode
-                expected = type
+                guard let actual = occurrence.typeCode else {
+                    return .unresolved
+                }
+                return actual.utf8.elementsEqual(type.utf8) ? .member : .nonmember
             case .extensionURL(let url):
-                actual = InheritedInvariantEvaluator.extensionSliceURL(occurrence)
-                expected = url
+                guard occurrence.representation == .object, occurrence.members["_url"] == nil,
+                      let written = occurrence.members["url"]?.string, InheritedInvariantEvaluator.literalAbsoluteURL(written) else {
+                    return .unresolved
+                }
+                return written.utf8.elementsEqual(url.utf8) ? .member : .nonmember
+            case .typeCode(let type):
+                let member = InheritedInvariantEvaluator.Arm(
+                    name: "type", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil
+                )
+                guard occurrence.representation == .object, occurrence.members["_type"] == nil,
+                      let written = occurrence.members["type"], member.provedPrimitiveValue(written) else {
+                    return .unresolved
+                }
+                return written.hasExactString(type) ? .member : .nonmember
+            case let .pattern(field, system, code):
+                guard occurrence.representation == .object, occurrence.members["_" + field] == nil else {
+                    return .unresolved
+                }
+                return RequiredBindingEvaluator.literalConceptSelection(occurrence.members[field], system: system, code: code)
             }
-            guard let actual else {
-                return .unresolved
-            }
-            return actual.utf8.elementsEqual(expected.utf8) ? .member : .nonmember
         }
     }
 
@@ -92,12 +103,6 @@ extension StructuralRuleEvaluator {
         let step: Int
         let passed: [Int]
         let absent: [Int]
-        let populated: [Int]
-    }
-
-    struct OccurrenceCount {
-        let parent: [Int]
-        let count: Int
     }
 
     private struct EmptyPlanReader {
@@ -136,21 +141,31 @@ extension StructuralRuleEvaluator {
         }
     }
 
+    struct PresentNodeCount {
+        let parent: AdmissionOccurrencePath
+        let count: Int
+    }
+
     struct EmptyEvidence {
         var findings: [StructuralProfileEvidence.Finding] = []
         var notApplicable: [Int] = []
+        var deviceInvariants: [InheritedInvariantFinding] = []
         var mappedCount = 0
 
         mutating func record(
-            _ node: EmptyNode, parents: [[Int]], canonicalProfile: String, accounted: inout Set<Int>
+            _ node: EmptyNode, parents: [AdmissionOccurrencePath], canonicalProfile: String, accounted: inout Set<Int>
         ) {
-            if !node.passed.isEmpty {
-                recordBounds(
-                    node.passed,
-                    counts: parents.map { .init(parent: $0, count: 0) },
-                    canonicalProfile: canonicalProfile,
-                    accounted: &accounted
-                )
+            for id in node.passed {
+                guard let rule = GeneratedProfileValidation.emptyOccurrenceBoundRules[id], accounted.insert(id).inserted else {
+                    continue
+                }
+                let identity = ProfileRuleIdentity.bound(id: id, canonicalRule: rule, canonicalProfile: canonicalProfile)
+                for parent in parents {
+                    findings.append(.init(
+                        rule: identity, passed: true, occurrenceCount: 0, parentIndices: parent.indices, failedOccurrenceIndices: []
+                    ))
+                }
+                mappedCount += 1
             }
             for id in node.absent where accounted.insert(id).inserted {
                 notApplicable.append(id)
@@ -158,20 +173,20 @@ extension StructuralRuleEvaluator {
             }
         }
 
-        mutating func recordBounds(
-            _ ids: [Int], counts: [OccurrenceCount], canonicalProfile: String, accounted: inout Set<Int>
+        mutating func recordPresent(
+            _ ids: [Int], counts: [PresentNodeCount], canonicalProfile: String, accounted: inout Set<Int>
         ) {
             for id in ids {
-                guard let rule = GeneratedProfileValidation.emptyOccurrenceBoundRules[id], accounted.insert(id).inserted else {
+                guard let rule = StructuralRuleEvaluator.presentNodeCanonicalRule(id), accounted.insert(id).inserted else {
                     continue
                 }
                 let identity = ProfileRuleIdentity.bound(id: id, canonicalRule: rule, canonicalProfile: canonicalProfile)
-                for count in counts {
+                for occurrence in counts {
                     findings.append(.init(
                         rule: identity,
                         passed: true,
-                        occurrenceCount: count.count,
-                        parentIndices: count.parent,
+                        occurrenceCount: occurrence.count,
+                        parentIndices: occurrence.parent.indices,
                         failedOccurrenceIndices: []
                     ))
                 }
@@ -180,12 +195,43 @@ extension StructuralRuleEvaluator {
         }
     }
 
+    private static func presentNodeCanonicalRule(_ id: Int) -> String? {
+        GeneratedProfileValidation.emptyOccurrenceBoundRules[id]
+            ?? GeneratedProfileValidation.presentCardinalityRules[id]
+            ?? GeneratedProfileValidation.identifierRootBoundRules[id]?.canonicalRule
+            ?? GeneratedProfileValidation.presentNodeAdditionalBoundRules[id]
+    }
+
+    static func presentNodePlan(_ encoded: String?, nodes: [EmptyNode]) -> [Int: [Int]] {
+        guard let encoded, encoded.utf8.count <= 512 * 1024, let data = Data(base64Encoded: encoded) else {
+            return [:]
+        }
+        var reader = EmptyPlanReader(bytes: Array(data))
+        guard reader.read() == nodes.count, let count = reader.read(), count <= nodes.count else {
+            return [:]
+        }
+        var result: [Int: [Int]] = [:]
+        for _ in 0..<count {
+            guard let index = reader.read(), nodes.indices.contains(index),
+                  case .known(let extra) = reader.rules(), result[index] == nil,
+                  !nodes[index].passed.isEmpty || !extra.isEmpty else {
+                return [:]
+            }
+            let ids = nodes[index].passed + extra
+            guard ids.count <= 2, ids.count != 2 || ids[0] != ids[1] else {
+                return [:]
+            }
+            result[index] = extra
+        }
+        return reader.offset == data.count ? result : [:]
+    }
+
     static func emptyPlan(_ encoded: String) -> EmptyRead<[EmptyNode]> {
         guard encoded.utf8.count <= 512 * 1024, let data = Data(base64Encoded: encoded) else {
             return .unresolved
         }
         var reader = EmptyPlanReader(bytes: Array(data))
-        guard let count = reader.read(), count <= occurrenceBudget, count <= (data.count - reader.offset) / 5 else {
+        guard let count = reader.read(), count <= occurrenceBudget, count <= (data.count - reader.offset) / 4 else {
             return .unresolved
         }
         var nodes: [EmptyNode] = []
@@ -193,87 +239,70 @@ extension StructuralRuleEvaluator {
         for index in 0..<count {
             guard let parent = reader.read(), parent <= index,
                   let step = reader.read(), GeneratedProfileValidation.emptyOccurrenceSteps.indices.contains(step),
-                  case .known(let passed) = reader.rules(), case .known(let absent) = reader.rules(),
-                  case .known(let populated) = reader.rules(), populated.count <= 2 else {
+                  case .known(let passed) = reader.rules(), case .known(let absent) = reader.rules() else {
                 return .unresolved
             }
-            nodes.append(.init(parent: parent, step: step, passed: passed, absent: absent, populated: populated))
+            nodes.append(.init(parent: parent, step: step, passed: passed, absent: absent))
         }
         return reader.offset == data.count ? .known(nodes) : .unresolved
-    }
-
-    static func hasUnprovedModifierContext(_ object: [String: LosslessJSONValue]) -> Bool {
-        object["modifierExtension"] != nil || object["_modifierExtension"] != nil
-            || object["implicitRules"] != nil || object["_implicitRules"] != nil
-    }
-
-    // Independent bounded scan, including subtrees outside the selected member routes.
-    static func modifierContextIsKnown(_ value: LosslessJSONValue, remaining: inout Int, depth: Int = 0) -> Bool {
-        guard remaining > 0, depth <= 128, !Task.isCancelled else {
-            return false
-        }
-        remaining -= 1
-        if let object = value.object {
-            return !hasUnprovedModifierContext(object) && object.values.allSatisfy {
-                modifierContextIsKnown($0, remaining: &remaining, depth: depth + 1)
-            }
-        }
-        return value.array?.allSatisfy {
-            modifierContextIsKnown($0, remaining: &remaining, depth: depth + 1)
-        } ?? true
-    }
-
-    static func conditionalEvidence(
-        root: [String: LosslessJSONValue],
-        identity: [String],
-        canonicalProfile: String,
-        priorIDs: [Int],
-        remaining: inout Int
-    ) -> EmptyEvidence {
-        var modifierBudget = occurrenceBudget
-        guard remaining > 0, GeneratedProfileValidation.emptyOccurrenceCoverageSHA256 == GeneratedProfileValidation.coverageSHA256,
-              let plan = GeneratedProfileValidation.emptyOccurrenceProfiles[identity],
-              modifierContextIsKnown(.object(root), remaining: &modifierBudget) else {
-            return .init()
-        }
-        var accounted = Set(priorIDs)
-        let evidence = emptyOccurrenceEvidence(
-            root: root, encoded: plan, canonicalProfile: canonicalProfile, remaining: &remaining, accounted: &accounted
-        )
-        return Task.isCancelled ? .init() : evidence
     }
 
     static func emptyOccurrenceEvidence(
         root: [String: LosslessJSONValue],
         encoded: String?,
         canonicalProfile: String,
-        remaining: inout Int,
-        accounted: inout Set<Int>
+        knownModifierContext: Bool,
+        accounted: inout Set<Int>,
+        presentPlan: String? = nil,
+        devicePlan: [Int: DeviceLiteralPlan] = [:]
     ) -> EmptyEvidence {
-        guard let encoded, case .known(let nodes) = emptyPlan(encoded) else {
+        guard knownModifierContext, let encoded, case .known(let nodes) = emptyPlan(encoded) else {
             return .init()
         }
-        var walker = EmptyWalker(root: root, remaining: remaining)
-        defer { remaining = walker.remaining }
+        var walker = EmptyWalker(root: root)
         var evidence = EmptyEvidence()
-        var populated: [(ids: [Int], counts: [OccurrenceCount])] = []
-        for node in nodes {
+        let present = presentNodePlan(presentPlan, nodes: nodes)
+        var pending: [(ids: [Int], counts: [PresentNodeCount])] = []
+        var pendingDevice: [(DeviceLiteralPlan, [AdmissionOccurrencePath])] = []
+        var deviceCache = DeviceLiteralCache()
+        for (index, node) in nodes.enumerated() {
             guard walker.remaining > 0, !Task.isCancelled else {
                 break
             }
             let step = GeneratedProfileValidation.emptyOccurrenceSteps[node.step]
-            let state = walker.resolve(step, parent: node.parent, onPresent: node.populated.isEmpty ? nil : { counts in
-                populated.append((node.populated, counts))
-            })
+            let ids = present[index].map { (node.passed + $0).filter { !accounted.contains($0) } } ?? []
+            var counts: [PresentNodeCount] = []
+            let device = devicePlan[index]
+            var devicePaths: [AdmissionOccurrencePath] = []
+            var allLiteral = true
+            let state = walker.resolve(
+                step,
+                parent: node.parent,
+                onPresent: ids.isEmpty ? nil : { parent, count in counts.append(.init(parent: parent, count: count)) },
+                onOccurrence: device.map { plan in
+                    { located in
+                        allLiteral = allLiteral && deviceCache.proves(located, kind: plan.kind)
+                        if allLiteral { devicePaths.append(located.indices) }
+                    }
+                }
+            )
             walker.states.append(state)
             if case .empty(let parents) = state, walker.remaining > 0 {
                 evidence.record(node, parents: parents, canonicalProfile: canonicalProfile, accounted: &accounted)
+            } else if case .present = state, !counts.isEmpty, walker.remaining > 0 {
+                pending.append((ids, counts))
+            }
+            if case .present = state, let device, allLiteral, !devicePaths.isEmpty, walker.remaining > 0 {
+                pendingDevice.append((device, devicePaths))
             }
         }
-        // Empty witnesses and earlier owners retain precedence over populated evidence.
+        // An earlier empty witness retains priority, even when another route reached a populated node.
         if !Task.isCancelled {
-            for (ids, counts) in populated {
-                evidence.recordBounds(ids, counts: counts, canonicalProfile: canonicalProfile, accounted: &accounted)
+            for (ids, counts) in pending {
+                evidence.recordPresent(ids, counts: counts, canonicalProfile: canonicalProfile, accounted: &accounted)
+            }
+            for (plan, paths) in pendingDevice {
+                evidence.recordDeviceLiteral(plan, paths: paths, canonicalProfile: canonicalProfile, accounted: &accounted)
             }
         }
         return evidence

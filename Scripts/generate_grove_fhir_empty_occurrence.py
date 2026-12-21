@@ -2,18 +2,22 @@
 # SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
 # SPDX-License-Identifier: MIT
 
-"""Snapshot-bound witnesses for empty occurrences and populated ordinary collections."""
+"""Snapshot-bound conditional witnesses for completely empty optional occurrences."""
 
 import base64
 from collections import defaultdict
 import hashlib
 
 from generate_grove_fhir_inherited_invariants import (
-    CORE, EXPRESSIONS, PROVED_PRIMITIVES, Projection, effective_choice_slices, extension_slice_selectors, wire_kind,
+    CORE, EXPRESSIONS, PROVED_PRIMITIVES, Projection, extension_slice_selectors, wire_kind,
 )
+from generate_grove_fhir_nested_primitive_structural import existing_owners
 from generate_grove_fhir_profile_validation import FHIR, canonical_json, element_rules
 
 
+COVERAGE_SHA256 = "d89a2ce8ee26b67cbe2a479d4c1cabc0282a39445b604a96eb670c1ab0523f8e"
+ROSTER_SHA256 = "f13ed1a7adfc45e730e91f849416d5c917e5a1a100c30dc2c816e30d18a35844"
+GUARDED_MODIFIER_ROSTER_SHA256 = "544c91db3d340fc276f608a1d42633da1af0eda51d37b73c01bcd0e1283ae7ce"
 GUARDED_MODIFIERS = {
     "Resource.implicitRules": ("uri", "1"),
     "DomainResource.modifierExtension": ("Extension", "*"),
@@ -79,7 +83,6 @@ def guarded_modifier(element, original):
 def safe(element, original, *, allow_guarded=False):
     if (not element or not original or "/" in element["id"] or "contentReference" in element
             or element.get("sliceIsConstraining") or "contentReference" in original
-            or any(e.get("modifierExtension") for e in (element, original))
             or original["id"] != original["path"]
             or not (original.get("isModifier") is False and element.get("isModifier") is False
                     or allow_guarded and guarded_modifier(element, original))
@@ -116,32 +119,52 @@ def family(rule):
     return None
 
 
-def qualified_string(rule, element, original):
-    """Only identical R4 attribute declarations can reuse an existing absence route."""
-    if not original or rule["kind"] != "type" or rule["path"] != element["path"]:
-        return False
-    authority = {"Element.id": ("string", 0), "Extension.url": ("uri", 1)}.get(original["path"])
-    if authority is None:
-        return False
-    code, minimum = authority
-    expected = [{"code": "http://hl7.org/fhirpath/System.String", "extension": [
-        {"url": FHIR + "structuredefinition-fhir-type", "valueUrl": code}
-    ]}]
-    return (element.get("type") == original.get("type") == rule["value"] == expected
-            and element.get("representation") == original.get("representation") == ["xmlAttr"]
-            and bounds(element) == bounds(original) == (minimum, 1)
-            and "sliceName" not in element and "slicing" not in element)
+def selector(elements, identifier):
+    element = elements[identifier]
+    if not element.get("sliceName"):
+        return {}
+    base = identifier.rsplit(":", 1)[0]
+    name = element["sliceName"]
+    if not isinstance(name, str) or not name or any(c in name for c in "/:.") or identifier != base + ":" + name:
+        return None
+    aggregate = elements.get(base, {})
+    slicing = aggregate.get("slicing", {})
+    if slicing.get("rules") not in ("open", "closed") or slicing.get("ordered", False) is not False:
+        return None
+    discriminators = slicing.get("discriminator", [])
+    if len(discriminators) != 1:
+        return None
+    discriminator = discriminators[0]
+    if discriminator == {"type": "type", "path": "$this"} and identifier.rsplit(":", 1)[0].endswith("[x]"):
+        if len(element["type"]) == 1:
+            return {"arm": element["type"][0]["code"]}
+    if discriminator == {"type": "value", "path": "url"} and aggregate.get("path", "").endswith(".extension"):
+        if len(element["type"]) == 1 and element["type"][0]["code"] == "Extension":
+            profiles = element["type"][0].get("profile", [])
+            if len(profiles) == 1:
+                return {"extensionProfile": profiles[0]}
+    path = discriminator["path"]
+    child = elements.get(identifier + "." + path, {})
+    if discriminator == {"type": "value", "path": "type"} and "patternCode" in child:
+        return {"typeCode": child["patternCode"]}
+    pattern = child.get("patternCodeableConcept", {})
+    if discriminator["type"] == "pattern" and path in ("code", "type") and set(pattern) == {"coding"} and len(pattern["coding"]) == 1:
+        code = pattern["coding"][0]
+        if set(code) == {"system", "code"}:
+            return {"patternField": path, "coding": code}
+    return None
 
 
 class EmptyProjection:
     def __init__(self, index):
         self.index = index
         self.core = {}
-        self.slice_plans = {}
         self.members, self.member_ids = [], {}
         self.partitions, self.partition_ids = [], {}
         self.steps, self.step_ids = [], {}
         self.profiles, self.roster = [], []
+        self.path_indexes = {}
+        self.guarded_roster = []
         self.bound_rules = {}
 
     def original(self, source, element):
@@ -177,125 +200,110 @@ class EmptyProjection:
         })
 
     def partition(self, source, elements, aggregate):
-        name = aggregate["id"]
-        if name in self.slice_plans:
-            return self.slice_plans[name]
-        choice = effective_choice_slices(self.index, source, elements) if name == "Observation.effective[x]" else None
-        selectors = {key: {"arm": code} for key, code in choice[2].items()} if choice else {
-            key: {"url": row["url"]}
-            for key, row in extension_slice_selectors(self.index, source, aggregate, elements).items()
-        }
-        if not selectors:
-            result = None, {}
-        else:
-            ordered = sorted(selectors)
-            runtime = {"closed": aggregate["slicing"]["rules"] == "closed",
-                       "selectors": [selectors[key] for key in ordered]}
-            result = Projection.intern(self.partitions, self.partition_ids, runtime), {
-                key: i for i, key in enumerate(ordered)
-            }
-        self.slice_plans[name] = result
-        return result
+        slicing = aggregate.get("slicing", {})
+        if slicing.get("rules") not in ("open", "closed") or slicing.get("ordered", False) is not False:
+            return None, {}
+        siblings = sorted((e for e in elements.values()
+                           if e["id"].startswith(aggregate["id"] + ":") and e["path"] == aggregate["path"]),
+                          key=lambda e: e["id"])
+        if not siblings:
+            return None, {}
+        definitions = []
+        extension_selectors = None
+        for sibling in siblings:
+            selected = selector(elements, sibling["id"])
+            if (not selected or not safe(sibling, self.original(source, sibling)) or sibling.get("slicing")
+                    or sibling.get("base") != aggregate.get("base")
+                    or not set(codes(sibling)) <= set(codes(aggregate))):
+                return None, {}
+            if "typeCode" in selected or "patternField" in selected:
+                field = selected.get("patternField", "type")
+                child = elements.get(sibling["id"] + "." + field)
+                expected = "patternCodeableConcept" if "patternField" in selected else "patternCode"
+                expected_type = "CodeableConcept" if "patternField" in selected else "code"
+                if (child is None or child["path"] != aggregate["path"] + "." + field
+                        or not safe(child, self.original(source, child))
+                        or codes(child) != [expected_type]
+                        or {k for k in child if k.startswith(("fixed", "pattern"))} != {expected}):
+                    return None, {}
+            if "extensionProfile" in selected:
+                if extension_selectors is None:
+                    extension_selectors = extension_slice_selectors(self.index, source, aggregate, elements)
+                ext = extension_selectors.get(sibling["id"])
+                if ext is None:
+                    return None, {}
+                selected = {"url": ext["url"], "profile": ext["profile"]}
+            definitions.append(selected)
+        if len({canonical_json(d) for d in definitions}) != len(definitions):
+            return None, {}
+        runtime = {"closed": slicing["rules"] == "closed", "selectors": definitions}
+        partition_id = Projection.intern(self.partitions, self.partition_ids, runtime)
+        return partition_id, {e["id"]: i for i, e in enumerate(siblings)}
 
     def step(self, source, elements, identifier):
         element = elements[identifier]
         aggregate = elements[identifier.rsplit(":", 1)[0]] if element.get("sliceName") else element
         original = self.original(source, aggregate)
-        partition, slices = self.partition(source, elements, aggregate) if element.get("sliceName") else (None, {})
-        backing = (original.get("representation") == ["xmlAttr"]
+        member_id = self.member(aggregate, original)
+        partition_id, selected = (None, {})
+        if element.get("sliceName"):
+            partition_id, selected = self.partition(source, elements, aggregate)
+        backing = ("xmlAttr" in original.get("representation", [])
                    and original["path"].endswith(".value")
                    and original["path"].split(".")[0] in PROVED_PRIMITIVES)
         return Projection.intern(self.steps, self.step_ids, {
-            "member": self.member(aggregate, original), "aggregate": bounds(aggregate), "selected": bounds(element),
-            "partition": partition, "slice": slices.get(identifier), "backingValue": backing,
+            "member": member_id, "aggregate": bounds(aggregate), "selected": bounds(element),
+            "partition": partition_id, "slice": selected.get(identifier, -1) if element.get("sliceName") else None,
+            "backingValue": backing,
         })
 
-    @staticmethod
-    def follows_core_path(resource_type, path, elements, originals):
-        root = originals[path[0]]["path"].rsplit(".", 1)[0]
-        if root not in {resource_type, "Resource", "DomainResource", "Element"}:
-            return False
-        for parent, child in zip(path, path[1:]):
-            origin = originals[child]["path"].rsplit(".", 1)[0]
-            types = codes(elements[parent])
-            if origin != originals[parent]["path"] and origin not in types and origin != "Element":
-                return False
-        return True
-
-    def candidates(self, identity, snapshot, elements, pending, rules):
-        source = identity[0]
-        self.slice_plans.clear()
+    def candidates(self, identity, snapshot, elements, pending, rules, *, allow_guarded=False, prohibited_bindings=()):
         available, guarded = {}, set()
         for identifier, element in elements.items():
             if "." not in identifier:
                 continue
-            original = self.original(source, element)
-            if not safe(element, original, allow_guarded=True):
+            original = self.original(identity[0], element)
+            if not safe(element, original, allow_guarded=allow_guarded):
                 continue
             if element.get("sliceName"):
                 aggregate = elements.get(identifier.rsplit(":", 1)[0])
-                if (not aggregate or not safe(aggregate, self.original(source, aggregate))
-                        or aggregate["path"] != element["path"]
-                        or identifier not in self.partition(source, elements, aggregate)[1]):
+                if not aggregate or not safe(aggregate, self.original(identity[0], aggregate)) or aggregate["path"] != element["path"]:
                     continue
-            elif ":" in identifier.rsplit(".", 1)[-1]:
-                continue
-            available[identifier] = original
-            if guarded_modifier(element, original):
+            available[identifier] = selector(elements, identifier)
+            if allow_guarded and guarded_modifier(element, original):
                 guarded.add(identifier)
-        candidates, qualified, populated = {}, [], defaultdict(dict)
+        candidates = {}
         for rule_id in sorted(pending):
             rule = rules[rule_id]
             identifier = rule["element"]
             path = chain(identifier)
-            if (not path or len(path) > 5 or not all(name in available for name in path)
-                    or identifier.split(".")[0] != snapshot["type"]
-                    or any(name in guarded for name in path[:-1])
-                    or not self.follows_core_path(snapshot["type"], path, elements, available)):
+            modifier_declaration = identifier in guarded and rule["kind"] == "isModifier" and rule["value"] is True
+            prohibited_binding = rule_id in prohibited_bindings and rule["kind"] == "binding"
+            if (not (family(rule) or modifier_declaration or prohibited_binding) or not path or len(path) > 5
+                    or not all(n in available for n in path) or allow_guarded and not guarded.intersection(path)):
                 continue
             element = elements[identifier]
-            if qualified_string(rule, element, available[identifier]):
-                qualified.append(rule_id)
-                continue
-            if not (family(rule) or identifier in guarded and rule["kind"] == "isModifier" and rule["value"] is True):
-                continue
-            if (element["path"] != rule["path"]
+            if (element["id"] != identifier or element["path"] != rule["path"]
+                    or identifier.split(".")[0] != snapshot["type"]
                     or sum(canonical_json(value) == canonical_json(rule["value"])
                            for kind, value in element_rules(element) if kind == rule["kind"]) != 1):
                 raise ValueError(f"empty witness rule disagrees with source: {identity} {rule_id}")
-            if (rule["kind"] in {"min", "max"} and available[identifier]["max"] != "1"
-                    and all(name not in guarded and ":" not in name and "[x]" not in name
-                            and not elements[name].get("slicing") and len(codes(elements[name])) == 1
-                            for name in path)):
-                by_kind = populated[identifier]
-                if rule["kind"] in by_kind:
-                    raise ValueError(f"duplicate populated bound: {identity} {identifier}")
-                by_kind[rule["kind"]] = rule_id
+            # A prohibited binding contributes only an absence witness for its exact safe path.
+            if prohibited_binding and not any(elements[name]["max"] == "0" for name in path):
+                continue
             prefixes = []
-            for i, name in enumerate(path):
-                current = elements[name]
-                if i:
-                    parent_id = path[i - 1]
-                    parent = elements[parent_id]
-                    child_root = available[name]["path"].rsplit(".", 1)[0]
-                    parent_types = codes(parent)
-                    if parent.get("slicing") or (len(parent_types) != 1 and child_root != "Element"):
-                        break
-                if current["min"] == 0:
+            for name in path:
+                if available[name] is None:
+                    break
+                if elements[name]["min"] == 0:
                     prefixes.append(name)
-                if current["max"] == "0":
+                if elements[name]["max"] == "0":
                     break
             if prefixes:
                 candidates[rule_id] = prefixes
-        # Reuse a validated ordinary sibling's destinations for exact R4 attributes.
-        routes = {rules[i]["element"]: prefixes for i, prefixes in candidates.items()
-                  if rules[i]["element"] not in guarded}
-        for rule_id in qualified:
-            if (prefixes := routes.get(rules[rule_id]["element"])) is not None:
-                candidates[rule_id] = prefixes
-        return candidates, populated
+        return candidates
 
-    def add_profile(self, identity, elements, candidates, populated, rules):
+    def buckets(self, candidates, rules):
         nodes = {}
         for rule_id, prefixes in candidates.items():
             rule = rules[rule_id]
@@ -308,6 +316,10 @@ class EmptyProjection:
                     self.bound_rules[rule_id] = rule
                 else:
                     absent.append(rule_id)
+        return nodes
+
+    def add_profile(self, identity, elements, candidates, rules):
+        nodes = self.buckets(candidates, rules)
         indexes = {}
         encoded = []
         for name in sorted(nodes, key=lambda n: (n.count("."), n)):
@@ -315,40 +327,73 @@ class EmptyProjection:
             indexes[name] = len(indexes)
             passed, absent = nodes[name]
             step = self.step(identity[0], elements, name)
-            # Only attach evidence to a node already reached by the signed plan.
-            descriptor = self.steps[step]
-            member = descriptor["member"]
-            present = []
-            if (member is not None and not descriptor["backingValue"]
-                    and len(self.members[member]["arms"]) == 1):
-                present = sorted(populated.get(name, {}).values())
-                self.bound_rules.update((rule_id, rules[rule_id]) for rule_id in present)
-            encoded.append([parent + 1, step, sorted(passed), sorted(absent), present])
-        if encoded:
-            self.profiles.append({"identity": list(identity), "nodes": encoded})
+            encoded.append([parent + 1, step, sorted(passed), sorted(absent)])
+        self.profiles.append({"identity": list(identity), "nodes": encoded})
+        self.path_indexes[identity] = indexes
         self.roster.append([list(identity), [[j, p] for j, p in candidates.items()]])
 
+    def append_guarded_profile(self, profile, identity, elements, candidates, rules):
+        # All previous node and descriptor positions must remain intact. Existing nodes gain
+        # only new rule IDs; every new physical traversal comes after the earlier profile plan.
+        indexes = self.path_indexes[identity]
+        encoded = profile["nodes"]
+        nodes = self.buckets(candidates, rules)
+        for name in sorted(nodes, key=lambda n: (n.count("."), n)):
+            passed, absent = nodes[name]
+            if name in indexes:
+                previous = encoded[indexes[name]]
+                previous[2].extend(sorted(passed))
+                previous[3].extend(sorted(absent))
+                continue
+            parent = indexes.get(name.rsplit(".", 1)[0], -1)
+            indexes[name] = len(encoded)
+            step = self.step(identity[0], elements, name)
+            encoded.append([parent + 1, step, sorted(passed), sorted(absent)])
+        self.guarded_roster.append([list(identity), [[j, p] for j, p in candidates.items()]])
 
-def empty_occurrence_projection(index, report):
+
+def empty_occurrence_projection(index, report, *, guarded_modifiers=False):
     result = EmptyProjection(index)
     inherited = {tuple(r["identity"]): r for r in report["inheritedInvariantCoverage"]["profiles"]}
     snapshots = {tuple(r["identity"]): r for r in report["snapshots"]}
+    owners = existing_owners(report)
+    prohibited_bindings = {
+        tuple(profile["identity"]): set(profile.get("inapplicable", []))
+        for profile in report["requiredBindingCoverage"]["profiles"]
+    }
     rules = report["rules"]
+    deferred = []
     for profile in sorted(report["nestedStructuralRuleCoverage"]["profiles"], key=lambda r: r["identity"]):
         identity = tuple(profile["identity"])
         snapshot = snapshots[identity]
         effective = set(snapshot["snapshotRules"])
-        pending = (set(profile["unmappedRuleIDs"]) & set(inherited[identity]["unmappedRuleIDs"]))
+        pending = (set(profile["unmappedRuleIDs"]) & set(inherited[identity]["unmappedRuleIDs"])) - owners[identity]
         if snapshot["kind"] != "resource" or len(effective) != len(snapshot["snapshotRules"]) or not pending <= effective:
             raise ValueError(f"empty witness profile residual: {identity}")
         elements = exact_elements(index.resources[(*identity, "StructureDefinition")], identity, snapshot["type"])
-        candidates, populated = result.candidates(identity, snapshot, elements, pending, rules)
-        result.add_profile(identity, elements, candidates, populated, rules)
+        candidates = result.candidates(
+            identity, snapshot, elements, pending, rules, prohibited_bindings=prohibited_bindings.get(identity, ())
+        )
+        result.add_profile(identity, elements, candidates, rules)
+        if guarded_modifiers:
+            deferred.append((identity, snapshot, elements, pending - candidates.keys()))
+    # Keep the original interning order across all profiles before introducing new nodes.
+    if guarded_modifiers:
+        for profile, (identity, snapshot, elements, pending) in zip(result.profiles, deferred, strict=True):
+            candidates = result.candidates(
+                identity, snapshot, elements, pending, rules, allow_guarded=True,
+                prohibited_bindings=prohibited_bindings.get(identity, ())
+            )
+            result.append_guarded_profile(profile, identity, elements, candidates, rules)
     return result
 
 
 def roster_digest(projection):
-    return hashlib.sha256("".join(canonical_json(row) + "\n" for row in projection.roster).encode()).hexdigest()
+    return rows_digest(projection.roster)
+
+
+def rows_digest(roster):
+    return hashlib.sha256("".join(canonical_json(row) + "\n" for row in roster).encode()).hexdigest()
 
 
 def swift_bound(value):
@@ -365,12 +410,16 @@ def swift_selector(selector):
         return f'.choice({canonical_json(selector["arm"])})'
     if "url" in selector:
         return f'.extensionURL({canonical_json(selector["url"])})'
-    raise ValueError("unsupported empty selector")
+    if "typeCode" in selector:
+        return f'.typeCode({canonical_json(selector["typeCode"])})'
+    coding = selector["coding"]
+    return f'.pattern(field: {canonical_json(selector["patternField"])}, system: {canonical_json(coding["system"])}, code: {canonical_json(coding["code"])})'
+
 
 def encode_nodes(nodes):
     values = [len(nodes)]
-    for parent, step, passed, absent, present in nodes:
-        values += [parent, step, len(passed), *passed, len(absent), *absent, len(present), *present]
+    for parent, step, passed, absent in nodes:
+        values += [parent, step, len(passed), *passed, len(absent), *absent]
     encoded = bytearray()
     for value in values:
         if not 0 <= value <= 2147483647:
@@ -384,10 +433,17 @@ def encode_nodes(nodes):
 
 def empty_occurrence_swift(projection, coverage_sha):
     digest = roster_digest(projection)
+    if coverage_sha == COVERAGE_SHA256 and digest != ROSTER_SHA256:
+        raise ValueError("empty witness roster differs from pinned coverage")
     lines = ["", "extension GeneratedProfileValidation {",
              f'    static let emptyOccurrenceCoverageSHA256 = "{coverage_sha}"',
-             f'    static let emptyOccurrenceRosterSHA256 = "{digest}"',
-             "    static let emptyOccurrenceMembers: [InheritedInvariantEvaluator.Member] = ["]
+             f'    static let emptyOccurrenceRosterSHA256 = "{digest}"']
+    if projection.guarded_roster:
+        guarded_digest = rows_digest(projection.guarded_roster)
+        if coverage_sha == COVERAGE_SHA256 and guarded_digest != GUARDED_MODIFIER_ROSTER_SHA256:
+            raise ValueError("guarded modifier witness roster differs from pinned coverage")
+        lines.append(f'    static let guardedModifierAbsenceRosterSHA256 = "{guarded_digest}"')
+    lines.append("    static let emptyOccurrenceMembers: [InheritedInvariantEvaluator.Member] = [")
     for member in projection.members:
         arms = []
         for arm in member["arms"]:

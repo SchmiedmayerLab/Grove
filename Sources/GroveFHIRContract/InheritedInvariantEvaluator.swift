@@ -6,6 +6,9 @@
 // SPDX-License-Identifier: MIT
 //
 
+import Foundation
+import enum ModelsR4.ResourceType
+
 /// One independently proved inherited invariant outcome at an exact physical source occurrence.
 package struct InheritedInvariantFinding: Equatable, Sendable {
     package let rule: ProfileRuleIdentity
@@ -63,7 +66,7 @@ enum InheritedInvariantEvaluator {
             var result: [Occurrence] = []
             for (index, value) in values.enumerated() {
                 if representation == .object {
-                    guard let object = value.object, InheritedInvariantEvaluator.isUnmodifiedObject(object) else {
+                    guard let object = value.object, object["resourceType"] == nil, object["modifierExtension"] == nil else {
                         return .unresolved
                     }
                     result.append(.init(
@@ -85,33 +88,55 @@ enum InheritedInvariantEvaluator {
         let choice: Bool
         let knownNames: Set<String>
         let arms: [Arm]
+        let ordinary: Bool
+        private let metadataPrefix: String
 
         init(logical: String, choice: Bool, knownNames: [String], arms: [Arm]) {
             self.logical = logical
             self.choice = choice
-            self.knownNames = Set(knownNames)
+            let names = Set(knownNames)
+            self.knownNames = names
             self.arms = arms
+            metadataPrefix = choice ? "_" + logical : ""
+            if !choice, arms.count == 1, let arm = arms.first,
+               names == [arm.member.name, arm.member.metadataName] {
+                ordinary = true
+            } else {
+                ordinary = false
+            }
         }
 
         func read(
             _ members: [String: LosslessJSONValue], remaining: inout Int, allowEmptyObject: Bool = false
         ) -> ReadResult {
+            if ordinary {
+                let arm = arms[0]
+                guard members[arm.member.name] != nil || members[arm.member.metadataName] != nil else {
+                    return .known([])
+                }
+                return arm.read(members, remaining: &remaining, allowEmptyObject: allowEmptyObject)
+            }
             if choice {
                 guard members.count <= 512 else {
                     return .unresolved
                 }
-                let prefix = "_" + logical
-                if members.keys.contains(where: { ($0.hasPrefix(logical) || $0.hasPrefix(prefix)) && !knownNames.contains($0) }) {
+                if members.keys.contains(where: { ($0.hasPrefix(logical) || $0.hasPrefix(metadataPrefix)) && !knownNames.contains($0) }) {
                     return .unresolved
                 }
             }
-            let present = knownNames.filter { members[$0] != nil }
-            if present.isEmpty {
+            guard knownNames.contains(where: { members[$0] != nil }) else {
                 return .known([])
             }
-            let matching = arms.filter { members[$0.member.name] != nil || members[$0.member.metadataName] != nil }
-            guard matching.count == 1, let arm = matching.first,
-                  present.allSatisfy({ $0 == arm.member.name || $0 == arm.member.metadataName }) else {
+            var matching: Arm?
+            for arm in arms where members[arm.member.name] != nil || members[arm.member.metadataName] != nil {
+                guard matching == nil else {
+                    return .unresolved
+                }
+                matching = arm
+            }
+            guard let arm = matching, !knownNames.contains(where: {
+                members[$0] != nil && $0 != arm.member.name && $0 != arm.member.metadataName
+            }) else {
                 return .unresolved
             }
             return arm.read(members, remaining: &remaining, allowEmptyObject: allowEmptyObject)
@@ -119,12 +144,45 @@ enum InheritedInvariantEvaluator {
     }
 
     struct Shape: Sendable {
+        struct ChildSelection: Sendable {
+            let byMember: [String: UInt64]
+            let always: UInt64
+
+            func selected(_ members: Dictionary<String, LosslessJSONValue>.Keys) -> UInt64? {
+                var result = always
+                for name in members {
+                    guard let positions = byMember[name] else { return nil }
+                    result |= positions
+                }
+                return result
+            }
+        }
+
         let children: [Int]
         let knownNames: Set<String>
+        let childSelection: ChildSelection?
 
         init(children: [Int], knownNames: [String]) {
             self.children = children
-            self.knownNames = Set(knownNames)
+            let names = Set(knownNames)
+            self.knownNames = names
+            guard children.count <= UInt64.bitWidth else {
+                childSelection = nil
+                return
+            }
+            var byMember = Dictionary(uniqueKeysWithValues: names.map { ($0, UInt64(0)) })
+            var always: UInt64 = 0
+            for (position, index) in children.enumerated() {
+                let child = GeneratedProfileValidation.inheritedInvariantMembers[index]
+                let bit = UInt64(1) << position
+                if child.ordinary, child.knownNames.allSatisfy(names.contains) {
+                    for name in child.knownNames { byMember[name, default: 0] |= bit }
+                } else {
+                    // Choice and special readers can refuse even when their own recognized fields are absent.
+                    always |= bit
+                }
+            }
+            childSelection = .init(byMember: byMember, always: always)
         }
     }
 
@@ -133,8 +191,10 @@ enum InheritedInvariantEvaluator {
         let target: Int
         let sliceURL: String?
         let identifierSliceBindingField: Int?
+        let identifierExtensionSlice: Bool
         let choiceType: String?
-        let component: ComponentSelection?
+        let componentPattern: ComponentPattern?
+        let fixedCodingSlice: FixedCodingSlice?
         let checks: [Rule]
 
         init(
@@ -142,22 +202,27 @@ enum InheritedInvariantEvaluator {
             target: Int,
             sliceURL: String? = nil,
             identifierSliceBindingField: Int? = nil,
+            identifierExtensionSlice: Bool = false,
             choiceType: String? = nil,
-            component: ComponentSelection? = nil,
+            componentPattern: ComponentPattern? = nil,
+            fixedCodingSlice: FixedCodingSlice? = nil,
             checks: [Rule]
         ) {
             self.parents = parents
             self.target = target
             self.sliceURL = sliceURL
             self.identifierSliceBindingField = identifierSliceBindingField
+            self.identifierExtensionSlice = identifierExtensionSlice
             self.choiceType = choiceType
-            self.component = component
+            self.componentPattern = componentPattern
+            self.fixedCodingSlice = fixedCodingSlice
             self.checks = checks
         }
     }
 
     struct Profile: Sendable {
         let fields: [Int]
+        let effectiveRuleCount: Int
         let unmappedRuleCount: Int
     }
 
@@ -176,7 +241,7 @@ enum InheritedInvariantEvaluator {
     }
 
     struct Located {
-        let indices: [Int]
+        let indices: AdmissionOccurrencePath
         let occurrence: Occurrence
     }
 
@@ -186,167 +251,78 @@ enum InheritedInvariantEvaluator {
     }
 
     struct Evaluation {
-        let componentModifierContextIsKnown: Bool
+        var mappedIdentifiers = 0
         var findings: [InheritedInvariantFinding] = []
+        var conditionalCardinalityFindings: [StructuralProfileEvidence.Finding] = []
+        var presentTypeFindings: [StructuralProfileEvidence.Finding] = []
         var unresolved: [Int] = []
         var notApplicable: [Int] = []
     }
 
     enum OutcomeRead {
-        case known([[Bool]])
+        case known([FieldOutcome])
         case unresolved
     }
+}
 
-    struct ChildCounts {
-        var nonID = 0
-        var extensionCount = 0
-        var valueCount = 0
-    }
-
-    fileprivate static func isUnmodifiedObject(_ object: [String: LosslessJSONValue]) -> Bool {
-        object["resourceType"] == nil && object["modifierExtension"] == nil
-    }
-
+extension InheritedInvariantEvaluator {
     static func evaluate(
         _ root: [String: LosslessJSONValue],
         profile: Profile,
         canonicalIdentity: String,
-        remaining: inout Int
+        remaining: inout Int,
+        presentCardinality: [Int: [Int]] = [:],
+        identifierBounds: [Int: [Int]] = [:],
+        identifierValueTypes: [Int: Int] = [:]
     ) -> Evaluation {
-        var modifierBudget = StructuralRuleEvaluator.occurrenceBudget
-        let hasComponentFields = profile.fields.contains {
-            GeneratedProfileValidation.inheritedInvariantFields[$0].component != nil
-        }
-        let componentModifierContextIsKnown = hasComponentFields
-            && StructuralRuleEvaluator.modifierContextIsKnown(.object(root), remaining: &modifierBudget)
-        var result = Evaluation(componentModifierContextIsKnown: componentModifierContextIsKnown)
+        var result = Evaluation()
+        var identifierDiscriminators = IdentifierDiscriminators()
+        let identifiers = OpaqueIdentifierInvariant.fields(for: canonicalIdentity)
         for index in profile.fields {
             let field = GeneratedProfileValidation.inheritedInvariantFields[index]
-            guard field.component == nil || componentModifierContextIsKnown,
-                  case .known(let occurrences) = locate(field, root: root, remaining: &remaining) else {
+            let located = locate(field, root: root, identifierDiscriminators: &identifierDiscriminators, remaining: &remaining)
+            if let rules = identifiers[index] {
+                result.checkIdentifiers(located, rules: rules, profile: canonicalIdentity, root: root)
+            }
+            guard case .known(let occurrences) = located else {
                 result.unresolved += field.checks.map(\.id)
                 continue
+            }
+            let valueType = identifierValueTypes[index]
+            var literalStringWitness = valueType != nil
+            guard case .known(let outcomes) = evaluateOccurrences(
+                occurrences, checks: field.checks, remaining: &remaining, detailed: true, literalStringWitness: &literalStringWitness
+            ) else {
+                result.unresolved += field.checks.map(\.id)
+                continue
+            }
+            if remaining > 0, let ids = identifierBounds[index], outcomes.allSatisfy(\.passed) {
+                let bounds = StructuralRuleEvaluator.identifierBounds(ids, count: occurrences.count, detailed: true)
+                result.conditionalCardinalityFindings += bounds.map { $0.evidence(canonicalProfile: canonicalIdentity) }
             }
             guard !occurrences.isEmpty else {
                 result.notApplicable += field.checks.map(\.id)
                 continue
             }
-            guard case .known(let outcomes) = evaluateOccurrences(occurrences, checks: field.checks, remaining: &remaining) else {
-                result.unresolved += field.checks.map(\.id)
-                continue
-            }
-            for (rule, passes) in zip(field.checks, outcomes) {
-                let identity = ProfileRuleIdentity.bound(id: rule.id, canonicalRule: rule.canonicalRule, canonicalProfile: canonicalIdentity)
-                for (occurrence, passed) in zip(occurrences, passes) {
-                    result.findings.append(.init(rule: identity, occurrenceIndices: occurrence.indices, passed: passed))
-                }
-            }
-        }
-        return result
-    }
-
-    static func locate(
-        _ field: Field, root: [String: LosslessJSONValue], remaining: inout Int, includeTarget: Bool = true
-    ) -> LocatedResult {
-        let rootOccurrence = Occurrence(index: 0, members: root, hasValue: false, representation: .object, shape: nil, typeCode: nil)
-        var located = [Located(indices: [], occurrence: rootOccurrence)]
-        for (position, index) in (includeTarget ? field.parents + [field.target] : field.parents).enumerated() {
-            let member = GeneratedProfileValidation.inheritedInvariantMembers[index]
-            var next: [Located] = []
-            for parent in located {
-                guard case .known(let occurrences) = member.read(
-                    parent.occurrence.members, remaining: &remaining, allowEmptyObject: position == field.parents.count
-                ) else {
-                    return .unresolved
-                }
-                let selected: [Occurrence]
-                if position == 0, let bindingIndex = field.identifierSliceBindingField {
-                    guard let selector = GeneratedProfileValidation.requiredBindingFields[bindingIndex].identifierSlice,
-                          case .known(let matching) = selector.select(occurrences, remaining: &remaining, members: { $0.members }) else {
-                        return .unresolved
-                    }
-                    selected = matching
-                } else if position == 0, let component = field.component {
-                    guard case .known(let matching) = component.select(occurrences, remaining: &remaining) else {
-                        return .unresolved
-                    }
-                    selected = matching
-                } else if position == 0, let choiceType = field.choiceType {
-                    selected = occurrences.filter { $0.typeCode == choiceType }
-                } else {
-                    selected = occurrences
-                }
-                next += selected.map { .init(indices: parent.indices + [$0.index], occurrence: $0) }
-            }
-            located = next
-            if located.isEmpty { break }
-        }
-        if let sliceURL = field.sliceURL {
-            return selectURLSlice(located, url: sliceURL)
-        }
-        return .known(located)
-    }
-}
-
-extension InheritedInvariantEvaluator {
-    private static func evaluateOccurrences(
-        _ occurrences: [Located], checks: [Rule], remaining: inout Int
-    ) -> OutcomeRead {
-        var outcomes = Array(repeating: [Bool](), count: checks.count)
-        for located in occurrences {
-            let occurrence = located.occurrence
-            let counts: ChildCounts
-            if occurrence.representation == .primitive {
-                counts = ChildCounts(
-                    nonID: occurrence.members["extension"] == nil ? 0 : 1,
-                    extensionCount: 0,
-                    valueCount: 0
+            if remaining > 0, let ids = presentCardinality[index], outcomes.allSatisfy(\.passed) {
+                result.conditionalCardinalityFindings += StructuralRuleEvaluator.presentCardinalityFindings(
+                    ids, count: occurrences.count, canonicalProfile: canonicalIdentity
                 )
-            } else {
-                guard let shape = occurrence.shape,
-                      let children = countChildren(occurrence.members, shape: shape, remaining: &remaining) else {
-                    return .unresolved
-                }
-                counts = children
             }
-            for (index, rule) in checks.enumerated() {
-                switch rule.predicate {
-                case .element:
-                    outcomes[index].append(occurrence.hasValue || counts.nonID > 0)
-                case .extensionXOR:
-                    guard occurrence.representation == .object else {
-                        return .unresolved
-                    }
-                    outcomes[index].append((counts.extensionCount > 0) != (counts.valueCount > 0))
+            if literalStringWitness, remaining > 0, !Task.isCancelled, let id = valueType,
+               let canonicalRule = GeneratedProfileValidation.identifierValueTypeRules[id] {
+                let identity = ProfileRuleIdentity.bound(id: id, canonicalRule: canonicalRule, canonicalProfile: canonicalIdentity)
+                result.presentTypeFindings.append(.init(
+                    rule: identity, passed: true, occurrenceCount: occurrences.count, parentIndices: [], failedOccurrenceIndices: []
+                ))
+            }
+            // Preserve the detailed API's rule-major, occurrence-minor order.
+            for rule in field.checks {
+                let identity = ProfileRuleIdentity.bound(id: rule.id, canonicalRule: rule.canonicalRule, canonicalProfile: canonicalIdentity)
+                for outcome in outcomes where outcome.rule.id == rule.id {
+                    result.findings.append(.init(rule: identity, occurrenceIndices: outcome.indices.indices, passed: outcome.passed))
                 }
             }
-        }
-        return .known(outcomes)
-    }
-
-    static func countChildren(
-        _ members: [String: LosslessJSONValue], shape: Int, remaining: inout Int, validateDescendants: Bool = false
-    ) -> ChildCounts? {
-        let definition = GeneratedProfileValidation.inheritedInvariantShapes[shape]
-        guard members.count <= 512, members.keys.allSatisfy(definition.knownNames.contains) else {
-            return nil
-        }
-        var result = ChildCounts()
-        for index in definition.children {
-            let child = GeneratedProfileValidation.inheritedInvariantMembers[index]
-            guard case .known(let occurrences) = child.read(members, remaining: &remaining) else {
-                return nil
-            }
-            if validateDescendants && !occurrences.allSatisfy({ occurrence in
-                occurrence.shape.map {
-                    countChildren(occurrence.members, shape: $0, remaining: &remaining, validateDescendants: true) != nil
-                } ?? true
-            }) {
-                return nil
-            }
-            if child.logical != "id" { result.nonID += occurrences.count }
-            if child.logical == "extension" { result.extensionCount = occurrences.count }
-            if child.logical == "value" { result.valueCount = occurrences.count }
         }
         return result
     }
@@ -414,9 +390,7 @@ extension InheritedInvariantEvaluator.Arm {
                     return nil
                 }
                 remaining -= array.count
-                guard array.allSatisfy({ value in
-                    value.object.map { !$0.isEmpty && InheritedInvariantEvaluator.isUnmodifiedObject($0) } == true
-                }) else {
+                guard array.allSatisfy({ $0.object?.isEmpty == false && $0.object?["resourceType"] == nil }) else {
                     return nil
                 }
             }
@@ -440,7 +414,7 @@ extension InheritedInvariantEvaluator.Arm {
     }
 
     /// A bounded lexical subset establishes an actual typed value; other representations defer.
-    private func provedPrimitiveValue(_ value: LosslessJSONValue) -> Bool {
+    func provedPrimitiveValue(_ value: LosslessJSONValue) -> Bool {
         guard member.wireKind.matches(value) else {
             return false
         }
@@ -454,11 +428,19 @@ extension InheritedInvariantEvaluator.Arm {
                 return false
             }
             return lexeme.utf8.allSatisfy { (48...57).contains($0) || $0 == 45 || $0 == 46 }
+        case "dateTime", "instant":
+            guard let text = value.string, text.utf8.prefix(4097).count <= 4096 else {
+                return false
+            }
+            if case .exact = WrittenFHIRInstant.parse(text) {
+                return true
+            }
+            return false
         default:
             guard let text = value.string else {
                 return false
             }
-            return provedString(text)
+            return typeCode == "base64Binary" ? Self.canonicalBase64(text) : provedString(text)
         }
     }
 
@@ -474,15 +456,9 @@ extension InheritedInvariantEvaluator.Arm {
     }
 
     private func provedString(_ value: String) -> Bool {
-        if typeCode == "dateTime" || typeCode == "instant" {
-            guard case .exact = WrittenFHIRInstant.parse(value) else {
+        guard value.utf8.prefix(4097).count <= 4096, !value.isEmpty else {
                 return false
             }
-            return true
-        }
-        guard value.utf8.prefix(4097).count <= 4096, !value.isEmpty else {
-            return false
-        }
         switch typeCode {
         case "id":
             return value.utf8.prefix(65).count <= 64 && value.utf8.allSatisfy {
@@ -490,9 +466,15 @@ extension InheritedInvariantEvaluator.Arm {
             }
         case "code":
             return value.utf8.allSatisfy { (33...126).contains($0) }
+        case "uri" where member.name == "type" && value.utf8.allSatisfy({ $0 < 128 }) && ResourceType(rawValue: value) != nil:
+            // Reference.type writes a known R4 resource name as a relative URI.
+            return true
+        case "uri" where value.hasPrefix("urn:uuid:"):
+            return value.utf8.count == 45 && UUID(uuidString: String(value.dropFirst("urn:uuid:".count))) != nil
         case "uri", "url", "canonical":
             // A plain absolute HTTP(S) URI is an unambiguous supported literal subset.
-            return InheritedInvariantEvaluator.literalAbsoluteURL(value)
+            return (value.hasPrefix("https://") || value.hasPrefix("http://"))
+                && value.utf8.allSatisfy { (33...126).contains($0) } && value.count > (value.hasPrefix("https://") ? 8 : 7)
         case "string", "markdown":
             return value.unicodeScalars.allSatisfy {
                 let code = $0.value

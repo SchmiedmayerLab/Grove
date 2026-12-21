@@ -1760,6 +1760,19 @@ def generate(catalog_directory: Path) -> str:
         "",
         "",
     ])
+    canonicalization = measurement_catalog.get("effectiveCanonicalization")
+    precision = canonicalization.get("sourcePrecisionOverrides") if isinstance(canonicalization, dict) else None
+    if not isinstance(precision, dict):
+        raise ValueError("measurement catalog requires provider sourcePrecisionOverrides")
+    source_precision_adapters = precision.get("adapters")
+    provider_ids = {row["id"] for row in providers_catalog["providers"]}
+    if (precision.get("precision") != "source" or precision.get("rounding") != "none"
+            or not isinstance(source_precision_adapters, list)
+            or not all(isinstance(adapter, str) for adapter in source_precision_adapters)
+            or set(source_precision_adapters) != provider_ids
+            or len(source_precision_adapters) != len(provider_ids)
+            or not isinstance(precision.get("rule"), str) or not precision["rule"]):
+        raise ValueError("provider effective timestamps must preserve the source precision of every provider")
     provider_statuses = providers_catalog["statusVocabulary"]
     lines.extend([
         "/// The statuses of the pinned provider catalog's source rows and elements.",
@@ -1774,6 +1787,8 @@ def generate(catalog_directory: Path) -> str:
         "",
         "/// Provider envelope constants from the pinned adapter catalog.",
         "package enum ProviderContract {",
+        "    package static let sourcePrecisionAdapters: Set<String> = ["
+        + ", ".join(swift_string(adapter) for adapter in sorted(source_precision_adapters)) + "]",
         f"    package static let adapterID = {swift_string(providers_catalog['identity']['adapterId'])}",
         f"    package static let providerExtension: FHIRPrimitive<FHIRURI> = {swift_string(providers_catalog['providerExtension']['url'])}",
         f"    package static let sourceTypeExtension: FHIRPrimitive<FHIRURI> = {swift_string(providers_catalog['sourceTypeExtension']['url'])}",
@@ -1884,12 +1899,21 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--catalog-directory", type=Path)
     parser.add_argument("--profile-source-evidence", type=Path)
+    parser.add_argument("--profile-timezone-output", type=Path, default=Path("Sources/GroveFHIRContract/GeneratedTimezoneRules.swift"))
     parser.add_argument("--profile-validator-assets", type=Path)
     parser.add_argument(
         "--profile-validation-output", type=Path,
         default=Path("Sources/GroveFHIRContract/GeneratedProfileValidation.swift"),
     )
     parser.add_argument("--profile-coverage-output", type=Path)
+    parser.add_argument("--profile-prior-coverage", type=Path)
+    parser.add_argument("--profile-plan-compiler", type=Path)
+    parser.add_argument("--profile-opaque-output", type=Path,
+                        default=Path("Sources/GroveFHIRContract/GeneratedOpaqueIdentifierPlans.swift"))
+    parser.add_argument("--profile-static-output", type=Path,
+                        default=Path("Sources/GroveFHIRContract/GeneratedStaticMobileObservationInvariants.swift"))
+    parser.add_argument("--profile-bundle-catalog", type=Path,
+                        default=Path("Sources/GroveFHIRContract/BundleRuleAttributionCatalog.swift"))
     parser.add_argument(
         "--output",
         type=Path,
@@ -1902,7 +1926,9 @@ def main() -> int:
     )
     parser.add_argument("--check", action="store_true")
     arguments = parser.parse_args()
-    profile_mode = arguments.profile_source_evidence or arguments.profile_validator_assets or arguments.profile_coverage_output
+    profile_mode = (arguments.profile_source_evidence
+                    or arguments.profile_validator_assets or arguments.profile_coverage_output
+                    or arguments.profile_prior_coverage or arguments.profile_plan_compiler)
     if arguments.catalog_directory and profile_mode:
         parser.error("catalog and candidate profile generation use separate guide revisions; run each mode separately")
     outputs = {}
@@ -1912,11 +1938,35 @@ def main() -> int:
             arguments.healthkit_output: generate_healthkit(arguments.catalog_directory),
         })
     if profile_mode:
-        if not arguments.profile_source_evidence or not arguments.profile_validator_assets:
-            parser.error("profile generation requires both --profile-source-evidence and --profile-validator-assets")
-        from generate_grove_fhir_profile_validation import generate as generate_profiles
-        profile_swift, coverage = generate_profiles(arguments.profile_source_evidence, arguments.profile_validator_assets)
+        if not arguments.profile_validator_assets or not arguments.profile_source_evidence:
+            parser.error("profile generation requires the public source evidence and offline validator assets")
+        if not arguments.check and not (arguments.profile_prior_coverage and arguments.profile_plan_compiler):
+            parser.error("profile generation requires the reviewed prior coverage and the pinned plan compiler")
+        import generate_grove_fhir_profile_validation as profiles
+        from generate_grove_fhir_full_guide import verify_append_only
+        from generate_opaque_identifier_plans import render as render_opaque
+        profile_swift, coverage, timezone_swift = profiles.generate_source(
+            arguments.profile_source_evidence, arguments.profile_validator_assets
+        )
+        outputs[arguments.profile_timezone_output] = timezone_swift
+        raw = coverage.encode()
+        if arguments.profile_prior_coverage:
+            verify_append_only(arguments.profile_prior_coverage.read_bytes(), raw)
         outputs[arguments.profile_validation_output] = profile_swift
+        coverage_sha = profiles.digest(raw)
+        outputs[arguments.profile_opaque_output] = render_opaque(raw, expected_coverage=coverage_sha)
+        import runpy
+        static = runpy.run_path(str(Path(__file__).with_name("generate-grove-fhir-static-invariants.py")))
+        if arguments.profile_plan_compiler:
+            packages = arguments.profile_validator_assets / "packages"
+            static_swift = static["render_all"](
+                raw, packages / "hl7.fhir.r4.core-4.0.1.tgz",
+                packages / f"org.grovealliance.fhir.mobile-{profiles.VERSION}.tgz", arguments.profile_plan_compiler
+            )
+            static["verify_static_pins"](static_swift, coverage_sha)
+            outputs[arguments.profile_static_output] = static_swift
+        else:
+            static["verify_static_pins"](arguments.profile_static_output.read_text(encoding="utf-8"), coverage_sha)
         if arguments.profile_coverage_output:
             outputs[arguments.profile_coverage_output] = coverage
     if not outputs:
