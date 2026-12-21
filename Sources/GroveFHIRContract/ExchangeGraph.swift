@@ -34,6 +34,20 @@ public struct ExchangeGraph: Sendable {
         }
     }
 
+    /// Distinguishes known graph-policy failures from limits or model limitations for profile fallback.
+    /// The existing receiver initializer continues to reject every one of these failures.
+    enum ReceivedJSONFailure: Error {
+        case invalid(ExchangeGraphError)
+        case parserLimit(ExchangeGraphError)
+        case model(ExchangeGraphError)
+
+        var graphError: ExchangeGraphError {
+            switch self {
+            case .invalid(let error), .parserLimit(let error), .model(let error): error
+            }
+        }
+    }
+
     /// Sorted members and unescaped slashes: the same tokens the default encoder emits, in one
     /// member order in every process, so a retry reproduces the bytes and a stored graph diffs by content.
     static var wireEncoder: JSONEncoder {
@@ -92,7 +106,17 @@ public struct ExchangeGraph: Sendable {
         validating json: Data,
         kind: Kind
     ) throws(ExchangeGraphError) {
-        self = try Self.withCheckedReceivedGraph(validating: json, kind: kind) { graph, _, _ in graph }
+        do {
+            self = try Self(profileValidating: json, kind: kind)
+        } catch {
+            throw error.graphError
+        }
+    }
+
+    init(profileValidating json: Data, kind: Kind, preferLiteralPreflight: Bool = true) throws(ReceivedJSONFailure) {
+        self = try Self.drainingTemporaries { () throws(ReceivedJSONFailure) in
+            try Self.decodeValidated(kind: kind, jsonData: json, preferLiteralPreflight: preferLiteralPreflight) { graph, _, _ in graph }
+        }
     }
 
     private init(validated bundle: ModelsR4.Bundle, json: Data, kind: Kind) {
@@ -109,8 +133,12 @@ public struct ExchangeGraph: Sendable {
         kind: Kind,
         _ inspect: (ExchangeGraph, borrowing LosslessJSONValue, ReferenceResolutionContext) -> Output
     ) throws(ExchangeGraphError) -> Output {
-        try Self.drainingTemporaries { () throws(ExchangeGraphError) in
-            try Self.decodeValidated(kind: kind, jsonData: json, inspect: inspect)
+        do {
+            return try Self.drainingTemporaries { () throws(ReceivedJSONFailure) in
+                try Self.decodeValidated(kind: kind, jsonData: json, returning: inspect)
+            }
+        } catch {
+            throw error.graphError
         }
     }
 
@@ -126,34 +154,47 @@ public struct ExchangeGraph: Sendable {
     private static func decodeValidated<Output>(
         kind: Kind,
         jsonData: Data,
-        inspect: (ExchangeGraph, borrowing LosslessJSONValue, ReferenceResolutionContext) -> Output
-    ) throws(ExchangeGraphError) -> Output {
+        preferLiteralPreflight: Bool = true,
+        returning: (ExchangeGraph, borrowing LosslessJSONValue, ReferenceResolutionContext) -> Output
+    ) throws(ReceivedJSONFailure) -> Output {
+        var scanner = StrictJSONScanner(jsonData)
         do {
-            var scanner = StrictJSONScanner(jsonData)
             try scanner.validate()
         } catch {
-            throw .invalidEntries("Serialized Bundle is not strict JSON")
+            let failure = ExchangeGraphError.invalidEntries("Serialized Bundle is not strict JSON")
+            if error == .nestingLimit || error == .nonFiniteNumber {
+                throw .parserLimit(failure)
+            }
+            throw .invalid(failure)
         }
-        let serialized = Result<Any, any Error> { try JSONSerialization.jsonObject(with: jsonData) }
-        try Self.validateSerializedEntryPolicy(kind: kind, json: serialized)
-        do {
-            try ExchangeIdentity.validateSerializedIdentifierSystems(inJSON: serialized.get())
-        } catch {
-            throw .ruleViolation(.mobileExchangeOpaqueResourceIdentity)
+        // Reuse the original tree for pre-model checks and the final retained-content proof.
+        let parsed: Result<LosslessJSONValue, LosslessJSONValue.ParseError>?
+        if preferLiteralPreflight, scanner.maximumContainerDepth <= SerializedGraphObject.maximumContainerDepth {
+            parsed = Result { () throws(LosslessJSONValue.ParseError) in try LosslessJSONValue(parsing: jsonData) }
+        } else {
+            parsed = nil
         }
+        let given = parsed.flatMap { try? $0.get() }
+        let serialized = try validateReceivedPreflight(kind: kind, jsonData: jsonData, given: given)
         let decodedBundle: ModelsR4.Bundle
         do {
             decodedBundle = try JSONDecoder().decode(ModelsR4.Bundle.self, from: jsonData)
         } catch {
-            throw .invalidEntries(String(reflecting: type(of: error)))
+            throw .model(.invalidEntries(String(reflecting: type(of: error))))
         }
         // The model checks read the decoded model's own encoding, not the stored bytes, and decide over what the
         // graph will hold; the bytes then must carry nothing more.
-        let references = try Self.validate(
-            kind: kind, bundle: decodedBundle, document: ValidationDocument(bundle: decodedBundle, jsonData: nil)
-        )
-        let original = try Self.validateKeptContent(of: jsonData, serialized: serialized, decoded: decodedBundle)
-        return inspect(Self(validated: decodedBundle, json: jsonData, kind: kind), original, references)
+        let encoding = try? Self.receivedEncoding(of: decodedBundle)
+        let document = encoding?.tree.map { ValidationDocument(bundle: decodedBundle, tree: $0) }
+            ?? ValidationDocument(bundle: decodedBundle, jsonData: encoding?.json)
+        let references: ReferenceResolutionContext
+        do {
+            references = try Self.validate(kind: kind, bundle: decodedBundle, document: document)
+        } catch {
+            throw .invalid(error)
+        }
+        let original = try Self.validateKeptContent(of: jsonData, parsed: parsed, serialized: serialized, model: encoding, decoded: decodedBundle)
+        return returning(Self(validated: decodedBundle, json: jsonData, kind: kind), original, references)
     }
 
     /// Whether the bytes state exactly what the decoded model encodes: the same members, elements and scalars. A number
@@ -162,14 +203,23 @@ public struct ExchangeGraph: Sendable {
     /// rewritten value. Bytes with no `grove-canonical-json-v0` reading are refused at the first resource that has none.
     private static func validateKeptContent(
         of jsonData: Data,
-        serialized: Result<Any, any Error>,
+        parsed: Result<LosslessJSONValue, LosslessJSONValue.ParseError>?,
+        serialized: Result<Any, any Error>?,
+        model: WireJSONEncoder.RetentionEncoding?,
         decoded bundle: ModelsR4.Bundle
-    ) throws(ExchangeGraphError) -> LosslessJSONValue {
-        guard let given = try? LosslessJSONValue(parsing: jsonData) else {
-            throw diagnostic(.mobileExchangeCanonicalJson, location: firstNonCanonicalResource(in: serialized) ?? "Bundle")
+    ) throws(ReceivedJSONFailure) -> LosslessJSONValue {
+        let given = if let parsed {
+            try? parsed.get()
+        } else {
+            try? LosslessJSONValue(parsing: jsonData)
         }
-        guard let kept = try? LosslessJSONValue(parsing: wireEncoder.encode(bundle)), given.isKept(as: kept) else {
-            throw .invalidEntries("Serialized Bundle carries content the model does not keep")
+        guard let given else {
+            let location = serialized.flatMap { firstNonCanonicalResource(in: $0) } ?? "Bundle"
+            throw .invalid(diagnostic(.mobileExchangeCanonicalJson, location: location))
+        }
+        let kept = model?.kept ?? (model?.json ?? (try? wireEncoder.encode(bundle))).flatMap { try? LosslessJSONValue(parsing: $0) }
+        guard let kept, given.isKept(as: kept) else {
+            throw .model(.invalidEntries("Serialized Bundle carries content the model does not keep"))
         }
         return given
     }
@@ -191,13 +241,13 @@ public struct ExchangeGraph: Sendable {
     /// Runs `body` in its own autorelease pool where there is one, so the Foundation temporaries of
     /// encoding, parsing and validating one graph are released with that graph rather than with the
     /// caller's pool, which a batch conversion may not drain until thousands of graphs later.
-    static func drainingTemporaries<T>(
-        _ body: () throws(ExchangeGraphError) -> T
-    ) throws(ExchangeGraphError) -> T {
+    static func drainingTemporaries<T, Failure: Error>(
+        _ body: () throws(Failure) -> T
+    ) throws(Failure) -> T {
         #if canImport(ObjectiveC)
         // `autoreleasepool` rethrows untyped errors, so the typed error crosses it inside a Result.
         let result = autoreleasepool {
-            Result<T, ExchangeGraphError> { () throws(ExchangeGraphError) in try body() }
+            Result<T, Failure> { () throws(Failure) in try body() }
         }
         return try result.get()
         #else
@@ -285,5 +335,17 @@ public struct ExchangeGraph: Sendable {
     /// Returns the one entry with this fullUrl, if present.
     public func entry(fullURL: FHIRPrimitive<FHIRURI>) -> BundleEntry? {
         bundle.entry?.first { $0.fullUrl == fullURL }
+    }
+}
+
+
+extension ExchangeGraph {
+    /// The decoded Bundle's structural tree and retained content for received graph validation.
+    /// Fall back to the same Foundation encoding when the wire encoder cannot encode the model.
+    private static func receivedEncoding(of bundle: ModelsR4.Bundle) throws -> WireJSONEncoder.RetentionEncoding {
+        if let encoded = try WireJSONEncoder.encodeForRetention(bundle) {
+            return encoded
+        }
+        return WireJSONEncoder.RetentionEncoding(json: try wireEncoder.encode(bundle), tree: nil, kept: nil)
     }
 }
