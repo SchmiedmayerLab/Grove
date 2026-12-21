@@ -58,6 +58,17 @@ struct FHIRPathPlanLimitsTests {
     }
 
     @Test
+    func flatQuestionnaireDisjunctionFitsWithoutRaisingDepth() throws {
+        let filters = (0..<48).map { "linkId='p\($0).q1'" }.joined(separator: " or ")
+        let source = "%resource.descendants().where(\(filters)).answer.value.where(code='yes').exists()"
+        let plan = try FHIRPathExpression.parse(source).plan
+        try plan.validateSupportedSyntax(allowedConstants: ["resource"])
+
+        let overDepth = Array(repeating: "true", count: FHIRPathPlanLimits.depth + 1).joined(separator: " or ")
+        try Self.checkLimit("depth") { _ = try FHIRPathExpression.parse(overDepth) }
+    }
+
+    @Test
     func parseOnlyDepthAndNodeBoundaries() throws {
         let spine = "a" + String(repeating: ".a", count: FHIRPathPlanLimits.depth - 1)
         _ = try FHIRPathExpression.parse(spine)
