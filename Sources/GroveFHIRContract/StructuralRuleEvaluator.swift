@@ -17,6 +17,12 @@ import Foundation
 package struct ProfileRuleIdentity: Equatable, Sendable {
     package let id: Int
     package let fingerprint: String
+
+    static func bound(id: Int, canonicalRule: String, canonicalProfile: String) -> ProfileRuleIdentity {
+        let canonical = "{\"profile\":\(canonicalProfile),\"rule\":\(canonicalRule)}"
+        let fingerprint = SHA256.hash(data: Data(canonical.utf8)).map { String(format: "%02x", $0) }.joined()
+        return ProfileRuleIdentity(id: id, fingerprint: fingerprint)
+    }
 }
 
 /// Structural checks against one explicitly selected effective resource profile.
@@ -34,6 +40,7 @@ package struct StructuralProfileEvidence: Equatable, Sendable {
     package let identity: [String]
     package let inventorySHA256: String
     package let findings: [Finding]
+    package let invariantFindings: [InheritedInvariantFinding]
     package let unresolvedRuleIDs: [Int]
     /// A nested path whose complete ancestor collection is absent has no applicable parent occurrence.
     package let notApplicableRuleIDs: [Int]
@@ -42,7 +49,7 @@ package struct StructuralProfileEvidence: Equatable, Sendable {
     package let unresolvedReferenceCount: Int
     package let requiredImposedProfiles: [[String]]
     package let unresolvedProfileReferenceIDs: [Int]
-    package var executedRuleCount: Int { Set(findings.map { $0.rule.id }).count }
+    package var executedRuleCount: Int { Set(findings.map { $0.rule.id } + invariantFindings.map { $0.rule.id }).count }
 }
 
 /// Bounded traversal of already parsed direct and nested wire members. Unmapped rules and references remain unresolved.
@@ -70,9 +77,7 @@ package enum StructuralRuleEvaluator {
         let predicate: Predicate
 
         func identity(canonicalProfile: String) -> ProfileRuleIdentity {
-            let canonical = "{\"profile\":\(canonicalProfile),\"rule\":\(canonicalRule)}"
-            let fingerprint = SHA256.hash(data: Data(canonical.utf8)).map { String(format: "%02x", $0) }.joined()
-            return ProfileRuleIdentity(id: id, fingerprint: fingerprint)
+            ProfileRuleIdentity.bound(id: id, canonicalRule: canonicalRule, canonicalProfile: canonicalProfile)
         }
     }
 
@@ -103,7 +108,9 @@ package enum StructuralRuleEvaluator {
             }
         }
 
-        func occurrences(in root: [String: LosslessJSONValue], remaining: inout Int) -> Occurrences {
+        func occurrences(
+            in root: [String: LosslessJSONValue], remaining: inout Int, allowEmptyObjects: Bool = false
+        ) -> Occurrences {
             guard root[metadataName] == nil else {
                 return .unresolved
             }
@@ -126,8 +133,8 @@ package enum StructuralRuleEvaluator {
                 return .unresolved
             }
             remaining -= occurrences.count
-            // Never count an empty, null or nested array placeholder as a FHIR occurrence.
-            guard occurrences.allSatisfy(Self.nonempty) else {
+            // Invariant targets may inspect empty objects. Structural counting still defers them.
+            guard occurrences.allSatisfy({ (allowEmptyObjects && $0.object != nil) || Self.nonempty($0) }) else {
                 return .unresolved
             }
             return .known(occurrences)
@@ -187,6 +194,7 @@ package enum StructuralRuleEvaluator {
     package static func evaluate(_ written: LosslessJSONValue, profileIdentity: [String]) -> StructuralProfileEvidence? {
         guard let definition = GeneratedProfileValidation.structuralProfiles[profileIdentity],
               let nested = GeneratedProfileValidation.nestedStructuralProfiles[profileIdentity],
+              let inherited = GeneratedProfileValidation.inheritedInvariantProfiles[profileIdentity],
               let root = written.object, root["resourceType"]?.string?.utf8.elementsEqual(definition.resourceType.utf8) == true,
               root["modifierExtension"] == nil, root["implicitRules"] == nil, root["_implicitRules"] == nil else {
             return nil
@@ -211,25 +219,22 @@ package enum StructuralRuleEvaluator {
                 }
             }
         }
-        for index in nested.fields {
-            let field = GeneratedProfileValidation.nestedStructuralFields[index]
-            switch evaluateNested(field, root: root, remaining: &remaining, canonicalProfile: definition.canonicalIdentity) {
-            case .findings(let results):
-                findings += results
-            case .notApplicable:
-                notApplicable += field.checks.map(\.id)
-            case .unresolved:
-                unresolved += field.checks.map(\.id)
-            }
-        }
+        let nestedEvidence = collectNestedFields(nested, root: root, remaining: &remaining, canonicalProfile: definition.canonicalIdentity)
+        findings += nestedEvidence.findings
+        unresolved += nestedEvidence.unresolved
+        notApplicable += nestedEvidence.notApplicable
+        let invariants = InheritedInvariantEvaluator.evaluate(
+            root, profile: inherited, canonicalIdentity: definition.canonicalIdentity, remaining: &remaining
+        )
         return StructuralProfileEvidence(
             identity: profileIdentity,
             inventorySHA256: GeneratedProfileValidation.coverageSHA256,
             findings: findings,
-            unresolvedRuleIDs: unresolved,
-            notApplicableRuleIDs: notApplicable,
+            invariantFindings: invariants.findings,
+            unresolvedRuleIDs: unresolved + invariants.unresolved,
+            notApplicableRuleIDs: notApplicable + invariants.notApplicable,
             effectiveRuleCount: nested.effectiveRuleCount,
-            unmappedRuleCount: nested.unmappedRuleCount,
+            unmappedRuleCount: inherited.unmappedRuleCount,
             unresolvedReferenceCount: nested.unresolvedReferenceCount,
             requiredImposedProfiles: nested.requiredImposedProfiles,
             unresolvedProfileReferenceIDs: nested.unresolvedProfileReferenceIDs
@@ -294,6 +299,30 @@ package enum StructuralRuleEvaluator {
 }
 
 extension StructuralRuleEvaluator {
+    private struct NestedEvidence {
+        var findings: [StructuralProfileEvidence.Finding] = []
+        var unresolved: [Int] = []
+        var notApplicable: [Int] = []
+    }
+
+    private static func collectNestedFields(
+        _ nested: NestedProfile, root: [String: LosslessJSONValue], remaining: inout Int, canonicalProfile: String
+    ) -> NestedEvidence {
+        var result = NestedEvidence()
+        for index in nested.fields {
+            let field = GeneratedProfileValidation.nestedStructuralFields[index]
+            switch evaluateNested(field, root: root, remaining: &remaining, canonicalProfile: canonicalProfile) {
+            case .findings(let results):
+                result.findings += results
+            case .notApplicable:
+                result.notApplicable += field.checks.map(\.id)
+            case .unresolved:
+                result.unresolved += field.checks.map(\.id)
+            }
+        }
+        return result
+    }
+
     private static func resolveParents(
         _ path: [Member], root: [String: LosslessJSONValue], remaining: inout Int
     ) -> ParentResolution {
