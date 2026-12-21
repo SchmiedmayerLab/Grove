@@ -70,6 +70,24 @@ enum ExtractedValue: Equatable {
     case codeableConcept(CodeableConcept)
     case boolean(Bool)
 
+    var observationContent: QuestionnaireObservationPreview.Content {
+        switch self {
+        case .quantity(let quantity):
+            .scalar(.quantity(quantity))
+        case .boolean(let flag):
+            .scalar(.boolean(FHIRPrimitive(FHIRBool(flag))))
+        case .codeableConcept(let concept):
+            .scalar(.codeableConcept(concept))
+        case .components(let components):
+            .panel(components.map { component in
+                ObservationComponent(
+                    code: GraphFrame.codeableConcept(component.code),
+                    value: .quantity(component.value)
+                )
+            })
+        }
+    }
+
     /// One component's fixed code and the value answered for it.
     struct Component: Equatable {
         let linkID: String

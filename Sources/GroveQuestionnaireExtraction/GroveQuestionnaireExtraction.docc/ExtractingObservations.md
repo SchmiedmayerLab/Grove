@@ -44,6 +44,13 @@ The item's code selects the Grove measurement contract, and the contract then ju
 A marked item or panel the participant left unanswered states no reading and extracts nothing, even when the instrument declares it `required`: a disabled required item is legitimately absent, and enforcing required answers is the pair validator's job, not extraction's.
 Nothing is inferred from answer shapes alone, so adding extraction to an instrument is a content change, not an app change.
 
+## Previewing synthetic measurements
+
+Call ``QuestionnaireObservationPreview/project(questionnaire:responseItems:)`` with synthetic response items to inspect the measurements declared by an instrument.
+Each result carries a FHIR code and categories with either an Observation value or a panel of Observation components.
+The preview omits element IDs and extensions and requires unique sibling link IDs and children under `item`.
+Pair validation and exchange admission are separate.
+
 ## Exporting the pair
 
 ``QuestionnaireFHIRExporter`` exports each response with the instrument it answers as one exchange record: deterministic pseudonymous identities for the source record and every output, the Patient and carried response as content-addressed shared nodes, the study context when the producer knows the participant's enrollments, the writer's application and host device snapshots, and the conversion Provenance.
@@ -91,5 +98,5 @@ The record is the exchange artifact: pack it, upload the Bundle, dedup on its id
 A consumer can also read it back locally — `GroveHealthKitFHIR`'s sample projection turns each of the record's quantity Observations into the HealthKit sample it describes, using the minted source-output identity as the HealthKit sync identifier, so HealthKit dedup and exchange dedup ride the same identity.
 An app that only wants that local readback still exports the full record and discards it afterwards; the identities it minted stay deterministic, so nothing is lost by not keeping it.
 
-Extraction refuses loudly — ``ObservationExtractionError`` names the item and the contradiction — so an instrument is validated by exporting it, the same way the conformance gates do.
+The conformance gates exercise the full exchange path. ``ObservationExtractionError`` identifies extraction failures.
 A response refused for an identity or record failure is reported the same way, and never ends the export of the others.

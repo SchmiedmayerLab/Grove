@@ -106,12 +106,13 @@ struct ObservationExtractionTests {
     private static func syntheticPair(
         code: (system: String, value: String),
         marking: Extension,
-        answer: QuestionnaireResponseItemAnswer.ValueX
+        answer: QuestionnaireResponseItemAnswer.ValueX,
+        type: QuestionnaireItemType = .choice
     ) throws -> (ModelsR4.Questionnaire, ModelsR4.QuestionnaireResponse) {
         var questionnaire = try fixture("HomeVitals_questionnaire", as: ModelsR4.Questionnaire.self)
         var item = QuestionnaireItem(
             linkId: "synthetic".asFHIRStringPrimitive(),
-            type: FHIRPrimitive(.choice)
+            type: FHIRPrimitive(type)
         )
         item.code = [
     Coding(
@@ -220,42 +221,39 @@ struct ObservationExtractionTests {
             questionnaire: questionnaire, responseItems: try #require(response.item)
         )
         let (_, observations) = try Self.projected()
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
         #expect(preview.count == 2)
-        #expect(preview.map { $0.code.coding.first?.code } == ["29463-7", "85354-9"])
+        #expect(preview.map { $0.code.coding?.first?.code?.value?.string } == ["29463-7", "85354-9"])
         #expect(preview.count == observations.count)
         for (measurement, observation) in zip(preview, observations) {
-            #expect(try encoder.encode(measurement.code) == encoder.encode(observation.code))
-            #expect(try encoder.encode(measurement.categories) == encoder.encode(observation.category ?? []))
-            #expect(measurement.categories.first?.coding.first?.code == "vital-signs")
+            #expect(measurement.code == observation.code)
+            #expect(measurement.categories == observation.category ?? [])
+            #expect(measurement.categories.first?.coding?.first?.code?.value?.string == "vital-signs")
         }
         let weight = try #require(preview.first)
-        guard case .quantity(let value)? = weight.value,
-              case .quantity(let storedWeight)? = observations.first?.value else {
-            Issue.record("The preview or stored weight has no quantity")
+        guard case .scalar(let scalar) = weight.content, case .quantity(let value) = scalar else {
+            Issue.record("The preview weight has no quantity")
             return
         }
-        #expect(try encoder.encode(value) == encoder.encode(storedWeight))
-        #expect(value.value == 72.5)
-        #expect(value.system == "http://unitsofmeasure.org")
-        #expect(value.code == "kg")
+        #expect(scalar == observations.first?.value)
+        #expect(value.value?.value?.decimal == 72.5)
+        #expect(value.system?.value?.url.absoluteString == "http://unitsofmeasure.org")
+        #expect(value.code?.value?.string == "kg")
+
         let panel = try #require(preview.last)
-        #expect(panel.value == nil)
-        #expect(panel.components.map { $0.code.coding.first?.code } == ["8480-6", "8462-4"])
-        let storedComponents = try #require(observations.last?.component)
-        #expect(storedComponents.count == panel.components.count)
-        for ((component, stored), reading) in zip(zip(panel.components, storedComponents), [118, 76]) {
-            guard case .quantity(let storedQuantity)? = stored.value else {
-                Issue.record("The stored panel component has no quantity")
+        guard case .panel(let components) = panel.content else {
+            Issue.record("The blood pressure preview has no panel")
+            return
+        }
+        #expect(components.map { $0.code.coding?.first?.code?.value?.string } == ["8480-6", "8462-4"])
+        #expect(components == observations.last?.component)
+        for (component, reading) in zip(components, [118, 76]) {
+            guard case .quantity(let quantity)? = component.value else {
+                Issue.record("The preview panel component has no quantity")
                 return
             }
-            #expect(try encoder.encode(component.code) == encoder.encode(stored.code))
-            #expect(try encoder.encode(component.value) == encoder.encode(storedQuantity))
-            let quantity = component.value
-            #expect(quantity.value == Decimal(reading))
-            #expect(quantity.unit == "mmHg")
-            #expect(quantity.code == "mm[Hg]")
+            #expect(quantity.value?.value?.decimal == Decimal(reading))
+            #expect(quantity.unit?.value?.string == "mmHg")
+            #expect(quantity.code?.value?.string == "mm[Hg]")
         }
     }
 
@@ -263,18 +261,23 @@ struct ObservationExtractionTests {
     func previewStripsQuantityAndCategoryMetadata() throws {
         var questionnaire = try Self.fixture("HomeVitals_questionnaire", as: ModelsR4.Questionnaire.self)
         let response = try Self.fixture("HomeVitals_response", as: ModelsR4.QuestionnaireResponse.self)
-        let clean = try #require(response.item)
-        let expected = try QuestionnaireObservationPreview.project(questionnaire: questionnaire, responseItems: clean)
+        var items = try #require(response.item)
         let identity = Self.previewIdentityExtension
-        var items = clean
         let weight = try #require(items.firstIndex { $0.linkId.value?.string == "body-weight" })
         guard case .quantity(var quantity)? = items[weight].answer?.first?.value else {
             Issue.record("The fixture weight has no quantity")
             return
         }
+        let magnitude = try #require(Decimal(string: "72.51234567890123456789"))
+        quantity.value = FHIRPrimitive(FHIRDecimal(magnitude))
+        quantity.comparator = FHIRPrimitive(.lessThan)
+        items[weight].answer?[0].value = .quantity(quantity)
+        let expected = try QuestionnaireObservationPreview.project(questionnaire: questionnaire, responseItems: items)
         quantity.id = "private-quantity".asFHIRStringPrimitive()
         quantity.extension = [identity]
         quantity.value?.extension = [identity]
+        quantity.comparator?.id = "private-comparator"
+        quantity.comparator?.extension = [identity]
         items[weight].answer?[0].value = .quantity(quantity)
         let definition = try #require(questionnaire.item?.firstIndex { $0.linkId.value?.string == "body-weight" })
         var category = try #require(questionnaire.item?[definition].extractionCategories.first)
@@ -288,6 +291,12 @@ struct ObservationExtractionTests {
         questionnaire.item?[definition].extension?[marker].value = .codeableConcept(category)
         let preview = try QuestionnaireObservationPreview.project(questionnaire: questionnaire, responseItems: items)
         #expect(preview == expected)
+        guard case .scalar(.quantity(let value))? = preview.first?.content else {
+            Issue.record("The preview weight has no quantity")
+            return
+        }
+        #expect(value.value == FHIRPrimitive(FHIRDecimal(magnitude)))
+        #expect(value.comparator == FHIRPrimitive(.lessThan))
     }
 
     @Test("Preview refuses quantities without a magnitude", arguments: ["body-weight", "systolic"])
@@ -599,16 +608,39 @@ struct ObservationExtractionTests {
             questionnaire: questionnaire, responseItems: try #require(response.item)
         )
         let matching = previews.filter { preview in
-            preview.code.coding.contains { $0.system == contract.code.system && $0.code == contract.code.code }
+            preview.code.coding?.contains {
+                $0.system?.value?.url.absoluteString == contract.code.system && $0.code?.value?.string == contract.code.code
+            } == true
         }
         try #require(matching.count == 1)
-        guard case .codeableConcept(let preview)? = matching.first?.value else {
+        guard case .scalar(.codeableConcept(let preview))? = matching.first?.content else {
             Issue.record("The preview answer is not coded")
             return
         }
         let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(preview)) as? [String: Any]
         let codings = try #require(encoded?["coding"] as? [[String: String]])
         #expect(codings == [["system": system, "code": "mild"]])
+    }
+
+    @Test("Boolean previews keep false and strip primitive metadata")
+    func booleanPreviewMatchesExtractedValue() throws {
+        let contract = HealthKitMeasurementCatalog.bladderIncontinence
+        let (questionnaire, response) = try Self.syntheticPair(
+            code: (system: contract.code.system, value: contract.code.code),
+            marking: Extension(
+                url: FHIRPrimitive(FHIRURI(stringLiteral: ExtractionCanonical.observationExtract)),
+                value: .boolean(FHIRPrimitive(FHIRBool(true)))
+            ),
+            answer: .boolean(FHIRPrimitive(FHIRBool(false), extension: [Self.previewIdentityExtension])),
+            type: .boolean
+        )
+        let items = try #require(response.item)
+        let extracted = try QuestionnaireObservationExtractor(questionnaire: questionnaire).extract(response: response)
+        let measurement = try #require(extracted.last)
+        let previews = try QuestionnaireObservationPreview.project(questionnaire: questionnaire, responseItems: items)
+        let preview = try #require(previews.last)
+        #expect(preview.content == measurement.value.observationContent)
+        #expect(preview.content == .scalar(.boolean(FHIRPrimitive(FHIRBool(false)))))
     }
 
     @Test("A coded answer the measurement admits extracts as a CodeableConcept")
@@ -885,7 +917,7 @@ struct ObservationExtractionTests {
         let preview = try QuestionnaireObservationPreview.project(
             questionnaire: questionnaire, responseItems: try #require(response.item)
         )
-        #expect(preview.map { $0.code.coding.first?.code } == ["29463-7", "85354-9"])
+        #expect(preview.map { $0.code.coding?.first?.code?.value?.string } == ["29463-7", "85354-9"])
         #expect(throws: ObservationExtractionError.responseNotCompleted(status: "in-progress")) {
             try QuestionnaireExchangeProjection.exchangeRecord(
                 questionnaire: questionnaire,
