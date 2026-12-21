@@ -344,6 +344,307 @@ def inventory(index, roots, packages, closure, facts):
             "heartRateFacts": facts}
 
 
+STRUCTURAL_WIRE_KINDS = {
+    "string": {"base64Binary", "canonical", "code", "date", "dateTime", "id", "instant", "markdown",
+               "oid", "string", "time", "uri", "url", "uuid", "http://hl7.org/fhirpath/System.String"},
+    "number": {"decimal", "integer", "positiveInt", "unsignedInt"},
+    "boolean": {"boolean"},
+    "object": {"Annotation", "Attachment", "BackboneElement", "CodeableConcept", "Coding", "ContactDetail",
+               "ContactPoint", "Dosage", "Identifier", "Meta", "Narrative", "Period", "Quantity",
+               "Reference", "RelatedArtifact", "Signature", "UsageContext"},
+}
+
+
+def structural_wire_shape(element, original, field):
+    types = element.get("type", [])
+    if len(types) != 1:
+        return None
+    code = types[0]["code"]
+    kinds = [kind for kind, codes in STRUCTURAL_WIRE_KINDS.items() if code in codes]
+    base = element.get("base", {})
+    if (len(kinds) != 1 or base.get("path", "").rsplit(".", 1)[-1] != field
+            or base.get("max") not in {"1", "*"} or original.get("max") != base["max"]
+            or [item["code"] for item in original.get("type", [])] != [code]
+            or original.get("contentReference")):
+        return None
+    return {"field": field, "repeating": base["max"] == "*", "wireKind": kinds[0]}
+
+
+def structural_bounds(element, repeating):
+    minimum, maximum = element.get("min"), element.get("max")
+    finite = isinstance(maximum, str) and maximum.isascii() and maximum.isdecimal()
+    if (type(minimum) is not int or not 0 <= minimum <= 2147483647
+            or not (maximum == "*" or finite)
+            or (finite and not minimum <= int(maximum) <= 2147483647)
+            or (not repeating and (not finite or int(maximum) > 1))):
+        return None
+    return minimum, int(maximum) if finite else None
+
+
+def unambiguous_structural_member(element, field, sliced_paths):
+    return not ("[" in field or "extension" in field.lower() or field in {"contained", "implicitRules"}
+                or element.get("slicing") or element.get("sliceName") or element.get("sliceIsConstraining")
+                or element.get("contentReference") or element["id"] in sliced_paths)
+
+
+def structural_rule_coverage(index, report):
+    """Inventory direct non-sliced resource cardinalities and simple literal predicates."""
+    rules = report["rules"]
+    profiles, descriptors, descriptor_indexes, abstract_profiles = [], [], {}, []
+    reasons = defaultdict(int)
+    for row in report["snapshots"]:
+        if row["kind"] != "resource":
+            continue
+        key = (*row["identity"], "StructureDefinition")
+        resource = index.resources[key]
+        if resource.get("abstract") is True:
+            abstract_profiles.append(row["identity"])
+            continue
+        elements = rows(resource)
+        core_candidates = index.resolve(key[0], FHIR + row["type"] + "|4.0.1")
+        core_elements = (rows(index.resources[core_candidates[0]])
+                         if len(core_candidates) == 1 and core_candidates[0][0] == "hl7.fhir.r4.core#4.0.1" else {})
+        sliced_paths = {identifier.split(":", 1)[0] for identifier in elements if ":" in identifier}
+        by_element = defaultdict(list)
+        for identifier in row["snapshotRules"]:
+            by_element[rules[identifier]["element"]].append(identifier)
+        profile_fields = []
+        for element_id, element in elements.items():
+            path = element["path"]
+            parts = path.split(".")
+            if len(parts) != 2 or parts[0] != row["type"] or path != element_id:
+                reasons["nonDirectOrSlice"] += 1
+                continue
+            field = parts[1]
+            if not unambiguous_structural_member(element, field, sliced_paths):
+                reasons["choiceSliceExtensionOrSpecial"] += 1
+                continue
+            types = element.get("type", [])
+            if len(types) != 1:
+                reasons["unsupportedType"] += 1
+                continue
+            shape = structural_wire_shape(element, core_elements.get(path, {}), field)
+            if shape is None:
+                reasons["unknownWireShape"] += 1
+                continue
+            bounds = structural_bounds(element, shape["repeating"])
+            if bounds is None:
+                reasons["unsupportedCardinality"] += 1
+                continue
+            minimum, maximum = bounds
+            finite = maximum is not None
+            checks = []
+            source_rules = list(element_rules(element))
+            for identifier in by_element[element_id]:
+                rule = rules[identifier]
+                field_kind, value = rule["kind"], rule["value"]
+                if rule.get("path") != path or (field_kind, value) not in source_rules:
+                    raise ValueError(f"structural rule inventory disagreement: {row['identity']} {element_id}")
+                if field_kind == "min" and minimum > 0:
+                    checks.append({"ruleID": identifier, "predicate": "minimum", "bound": value})
+                elif field_kind == "max" and finite:
+                    checks.append({"ruleID": identifier, "predicate": "maximum", "bound": int(value)})
+                elif field_kind == "type" and value == [{"code": "boolean"}]:
+                    checks.append({"ruleID": identifier, "predicate": "booleanType"})
+                elif (field_kind in {"fixedCode", "patternCode"} and types == [{"code": "code"}]
+                      and isinstance(value, str) and value and value.isascii()
+                      and all(c.isalnum() or c in "._-" for c in value)):
+                    checks.append({"ruleID": identifier, "predicate": "literalCode", "value": value})
+            if not checks:
+                reasons["noSupportedRestrictingRule"] += 1
+                continue
+            # A field descriptor is shared only when its exact inventory rule IDs and wire shape agree.
+            description = {**shape, "checks": checks}
+            token = canonical_json(description)
+            if token not in descriptor_indexes:
+                descriptor_indexes[token] = len(descriptors)
+                descriptors.append(description)
+            profile_fields.append(descriptor_indexes[token])
+        profiles.append({"identity": row["identity"], "resourceType": row["type"],
+                         "fieldIndexes": profile_fields, "executionStatus": "unresolved", "complete": False})
+    return {"profiles": profiles, "fields": descriptors, "unmappedAbstractProfiles": abstract_profiles,
+            "excludedElementCounts": dict(sorted(reasons.items())),
+            "scope": "Direct unsliced R4 resource members, finite cardinalities, positive minima, literal Boolean type and plain code fixed/pattern. Missing literal occurrences and ambiguous wire shapes defer.",
+            "fingerprint": "SHA-256 of canonical JSON with profile identity and exact inventory rule, as in heartRateRuleCoverage."}
+
+
+def core_structural_chain(index, source, resource_type, parts):
+    """Follow core inline fields, falling back to an exact R4 datatype snapshot at a typed boundary."""
+    def definition(code):
+        resolved = index.resolve(source, FHIR + code + "|4.0.1")
+        if len(resolved) != 1 or resolved[0][0] != "hl7.fhir.r4.core#4.0.1":
+            return {}
+        return rows(index.resources[resolved[0]])
+
+    elements = definition(resource_type)
+    original_path = resource_type
+    previous = None
+    chain = []
+    for field in parts:
+        element = elements.get(original_path + "." + field)
+        if element is None and previous is not None:
+            types = previous.get("type", [])
+            if len(types) != 1 or types[0]["code"] not in STRUCTURAL_WIRE_KINDS["object"] - {"BackboneElement"}:
+                return None
+            code = types[0]["code"]
+            elements = definition(code)
+            element = elements.get(code + "." + field)
+        if element is None or element.get("contentReference"):
+            return None
+        chain.append(element)
+        previous = element
+        original_path = element["id"]
+    return chain
+
+
+def required_imposed_profiles(root, snapshots, references):
+    """Traverse effective profile prerequisites, retaining unresolved base/imposed edges."""
+    pending, visited, imposed_profiles, unresolved = [tuple(root)], set(), set(), set()
+    while pending:
+        identity = pending.pop()
+        if identity in visited:
+            continue
+        visited.add(identity)
+        for identifier in snapshots[identity]["references"]:
+            reference = references[identifier]
+            if reference["relation"] not in {"base", "imposed"} or reference["applicability"] != "profile":
+                continue
+            candidates = reference["candidates"]
+            if reference["resolution"] != "resolved" or len(candidates) != 1 or tuple(candidates[0]) not in snapshots:
+                unresolved.add(identifier)
+                continue
+            target = tuple(candidates[0])
+            if reference["relation"] == "imposed":
+                imposed_profiles.add(target)
+            pending.append(target)
+    return [list(identity) for identity in sorted(imposed_profiles - {tuple(root)})], sorted(unresolved)
+
+
+def nested_structural_rule_coverage(index, report, direct):
+    """Project cardinality at each reached parent occurrence; never enter a sliced/choice path."""
+    rules = report["rules"]
+    snapshots = {tuple(row["identity"]): row for row in report["snapshots"]}
+    descriptors, descriptor_indexes, profiles, reasons, chain_cache = [], {}, [], defaultdict(int), {}
+    for direct_profile in direct["profiles"]:
+        identity = direct_profile["identity"]
+        row = snapshots[tuple(identity)]
+        elements = rows(index.resources[(*identity, "StructureDefinition")])
+        sliced_paths = {identifier.split(":", 1)[0] for identifier in elements if ":" in identifier}
+        by_element = defaultdict(list)
+        for identifier in row["snapshotRules"]:
+            by_element[rules[identifier]["element"]].append(identifier)
+        profile_fields = []
+        for element_id, element in elements.items():
+            parts = element["path"].split(".")
+            if len(parts) < 3:
+                continue
+            if element_id != element["path"] or len(parts) > 9 or parts[0] != row["type"]:
+                reasons["sliceOrUnsupportedDepth"] += 1
+                continue
+            prefix_ids = [".".join(parts[:i]) for i in range(2, len(parts) + 1)]
+            members = [elements.get(prefix) for prefix in prefix_ids]
+            if (any(member is None or member["id"] != member["path"] or
+                    not unambiguous_structural_member(member, field, sliced_paths)
+                    for member, field in zip(members, parts[1:]))
+                    or any(member.get("max") == "0" for member in members[:-1])):
+                reasons["ambiguousOrProhibitedAncestor"] += 1
+                continue
+            key = (identity[0], row["type"], tuple(parts[1:]))
+            if key not in chain_cache:
+                chain_cache[key] = core_structural_chain(index, *key)
+            originals = chain_cache[key]
+            if originals is None:
+                reasons["unresolvedCorePath"] += 1
+                continue
+            shapes = [structural_wire_shape(member, original, field)
+                      for member, original, field in zip(members, originals, parts[1:])]
+            if any(shape is None for shape in shapes) or any(shape["wireKind"] != "object" for shape in shapes[:-1]):
+                reasons["unprovedWirePath"] += 1
+                continue
+            bounds = [structural_bounds(member, shape["repeating"]) for member, shape in zip(members, shapes)]
+            if any(bound is None for bound in bounds):
+                reasons["unsupportedCardinality"] += 1
+                continue
+            minimum, maximum = bounds[-1]
+            checks = []
+            source_rules = list(element_rules(element))
+            for identifier in by_element[element_id]:
+                rule = rules[identifier]
+                kind, value = rule["kind"], rule["value"]
+                if rule.get("path") != element["path"] or (kind, value) not in source_rules:
+                    raise ValueError(f"nested rule inventory disagreement: {identity} {element_id}")
+                if kind == "min" and minimum > 0:
+                    checks.append({"ruleID": identifier, "predicate": "minimum", "bound": value})
+                elif kind == "max" and maximum is not None:
+                    checks.append({"ruleID": identifier, "predicate": "maximum", "bound": maximum})
+            if not checks:
+                reasons["noSupportedRestrictingRule"] += 1
+                continue
+            descriptor = {**shapes[-1], "parents": shapes[:-1], "checks": checks}
+            token = canonical_json(descriptor)
+            if token not in descriptor_indexes:
+                descriptor_indexes[token] = len(descriptors)
+                descriptors.append(descriptor)
+            profile_fields.append(descriptor_indexes[token])
+        direct_ids = {check["ruleID"] for i in direct_profile["fieldIndexes"] for check in direct["fields"][i]["checks"]}
+        nested_ids = {check["ruleID"] for i in profile_fields for check in descriptors[i]["checks"]}
+        if direct_ids & nested_ids:
+            raise ValueError(f"overlapping direct/nested rule identity: {identity}")
+        effective = set(row["snapshotRules"])
+        if not (direct_ids | nested_ids) <= effective:
+            raise ValueError(f"unowned structural obligation: {identity}")
+        required_imposed, unresolved_prerequisites = required_imposed_profiles(identity, snapshots, report["references"])
+        profiles.append({"identity": identity, "resourceType": row["type"], "fieldIndexes": profile_fields,
+                         "effectiveRuleCount": len(effective),
+                         "requiredImposedProfiles": required_imposed,
+                         "unresolvedProfileReferenceIDs": unresolved_prerequisites,
+                         "unmappedRuleIDs": sorted(effective - direct_ids - nested_ids),
+                         "unresolvedReferenceIDs": sorted(set(row["references"])),
+                         "executionStatus": "unresolved", "complete": False})
+    return {"profiles": profiles, "fields": descriptors, "excludedElementCounts": dict(sorted(reasons.items())),
+            "scope": "Positive minima and finite maxima at each exactly reached unsliced nested parent."}
+
+
+def structural_swift(coverage, rules, quote, array, *, nested=False):
+    prefix = "nestedStructural" if nested else "structural"
+    lines = ["", f"    // Shared descriptors for {'nested' if nested else 'direct'} structural predicates.",
+             f"    static let {prefix}Fields: [StructuralRuleEvaluator.Field] = ["]
+    for field in coverage["fields"]:
+        parents = ""
+        if nested:
+            members = [f'.init(name: {quote(p["field"])}, repeating: {str(p["repeating"]).lower()}, wireKind: .{p["wireKind"]})'
+                       for p in field["parents"]]
+            parents = "parents: [" + ", ".join(members) + "], "
+        text = (f'        .init(name: {quote(field["field"])}, repeating: {str(field["repeating"]).lower()}, '
+                f'wireKind: .{field["wireKind"]}, {parents}checks: [')
+        lines.append(text)
+        for check in field["checks"]:
+            identifier = check["ruleID"]
+            predicate = "." + check["predicate"]
+            if "bound" in check:
+                predicate += f'({check["bound"]})'
+            if "value" in check:
+                predicate += f'({quote(check["value"])})'
+            lines.append(f'            .init(id: {identifier}, canonicalRule: {quote(canonical_json(rules[identifier]))}, predicate: {predicate}),')
+        lines.append("        ]),")
+    profile_type = "NestedProfile" if nested else "Profile"
+    lines.extend(["    ]", "", f"    static let {prefix}Profiles: [[String]: StructuralRuleEvaluator.{profile_type}] = ["])
+    for profile in coverage["profiles"]:
+        identity = profile["identity"]
+        if nested:
+            imposed_profiles = "[" + ", ".join(array(identity) for identity in profile["requiredImposedProfiles"]) + "]"
+            lines.append(f'        {array(identity)}: .init(fields: {profile["fieldIndexes"]}, '
+                         f'effectiveRuleCount: {profile["effectiveRuleCount"]}, unmappedRuleCount: {len(profile["unmappedRuleIDs"])}, '
+                         f'unresolvedReferenceCount: {len(profile["unresolvedReferenceIDs"])}, '
+                         f'requiredImposedProfiles: {imposed_profiles}, '
+                         f'unresolvedProfileReferenceIDs: {profile["unresolvedProfileReferenceIDs"]}),')
+        else:
+            lines.append(f'        {array(identity)}: .init(resourceType: {quote(profile["resourceType"])}, '
+                         f'canonicalIdentity: {quote(canonical_json(identity))}, fields: {profile["fieldIndexes"]}),')
+    lines.extend(["    ]"])
+    return lines
+
+
 def rows(resource):
     return {element["id"]: element for element in resource["snapshot"]["element"]}
 
@@ -508,7 +809,7 @@ def heart_rate_facts(index, roots, files):
     }
 
 
-def swift(facts, coverage_sha256):
+def swift(facts, coverage_sha256, structural_coverage, inventory_rules, nested_coverage):
     def quote(value):
         return json.dumps(value, ensure_ascii=False)
     def array(values):
@@ -604,7 +905,10 @@ def swift(facts, coverage_sha256):
         expression = str(value).lower() if isinstance(value, bool) else render(key, value)
         comma = "," if key != list(facts)[-1] else ""
         lines.append(f"        {key}: {expression}{comma}")
-    lines.extend(["    )", "}", ""])
+    lines.append("    )")
+    lines.extend(structural_swift(structural_coverage, inventory_rules, quote, array))
+    lines.extend(structural_swift(nested_coverage, inventory_rules, quote, array, nested=True))
+    lines.extend(["}", ""])
     return "\n".join(lines)
 
 
@@ -625,5 +929,9 @@ def generate(evidence, assets):
     index = load_resources(packages, archives, closure, assets)
     facts = heart_rate_facts(index, roots, source.machine)
     coverage = inventory(index, roots, packages, closure, facts)
+    structural_coverage = structural_rule_coverage(index, coverage)
+    nested_coverage = nested_structural_rule_coverage(index, coverage, structural_coverage)
+    coverage["structuralRuleCoverage"] = structural_coverage
+    coverage["nestedStructuralRuleCoverage"] = nested_coverage
     coverage_json = canonical_json(coverage) + "\n"
-    return swift(facts, digest(coverage_json.encode())), coverage_json
+    return swift(facts, digest(coverage_json.encode()), structural_coverage, coverage["rules"], nested_coverage), coverage_json
