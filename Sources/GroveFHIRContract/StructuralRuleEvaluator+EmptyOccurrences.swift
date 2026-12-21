@@ -203,7 +203,7 @@ extension StructuralRuleEvaluator {
     }
 
     // Independent bounded scan, including subtrees outside the selected member routes.
-    private static func modifierContextIsKnown(_ value: LosslessJSONValue, remaining: inout Int, depth: Int = 0) -> Bool {
+    static func modifierContextIsKnown(_ value: LosslessJSONValue, remaining: inout Int, depth: Int = 0) -> Bool {
         guard remaining > 0, depth <= 128, !Task.isCancelled else {
             return false
         }

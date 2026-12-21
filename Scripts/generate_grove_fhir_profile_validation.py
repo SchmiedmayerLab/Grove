@@ -9,6 +9,7 @@
 import hashlib
 import io
 import json
+import re
 import tarfile
 from collections import defaultdict, deque
 
@@ -43,6 +44,15 @@ RULE_FIELDS = {
     "contentReference", "maxLength", "condition", "meaningWhenMissing", "orderMeaning",
     "defaultValue", "isModifier", "isModifierReason", "mustSupport", "extension", "modifierExtension",
 }
+
+
+def literal_absolute_url(value):
+    """Mirror the Swift literalAbsoluteURL HTTP(S) subset."""
+    match = re.fullmatch(r"https?://([^/?#]+)[/?#]?.*", value)
+    return (match is not None and len(value) <= 4096 and value.count("#") <= 1
+            and re.fullmatch(r"[A-Za-z0-9._~:/?#@!$&'()*+,;=\-]+", value) is not None
+            and all(re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?", label)
+                    for label in match[1].split(".")))
 
 
 def digest(data):
@@ -87,6 +97,7 @@ class ResourceIndex:
         self.resources = {}
         self.fingerprints = {}
         self.distances = {}
+        self.terminology_members = {}
 
     def add(self, package, resource, fingerprints=None):
         key = (package, resource["url"], resource.get("version", ""), resource["resourceType"])
@@ -176,8 +187,11 @@ def load_resources(packages, archives, closure, assets):
                 if kind not in {"StructureDefinition", "ValueSet", "CodeSystem"} or not resource.get("url"):
                     continue
                 fingerprints = resource_fingerprints(resource)
-                if kind != "StructureDefinition" and resource["url"] not in HEART_RATE_TERMINOLOGY:
-                    resource = {k: resource[k] for k in ("resourceType", "url", "version") if k in resource}
+                if kind != "StructureDefinition":
+                    key = (package, resource["url"], resource.get("version", ""), kind)
+                    index.terminology_members.setdefault(key, member.name)
+                    if resource["url"] not in HEART_RATE_TERMINOLOGY:
+                        resource = {k: resource[k] for k in ("resourceType", "url", "version", "supplements") if k in resource}
                 index.add(package, resource, fingerprints)
     return index
 
@@ -684,6 +698,11 @@ def complete_binding_codes(index, source, canonical):
     system = index.resources[system_key]
     if system["content"] != "complete" or system["caseSensitive"] is not True:
         raise ValueError(f"{canonical} code system is not complete and case-sensitive")
+    return complete_system_codes(system, canonical)
+
+
+def complete_system_codes(system, canonical):
+    """Flatten a complete code system after the caller proves its binding semantics."""
     pending = list(system["concept"])
     codes = []
     while pending:
@@ -935,12 +954,15 @@ def generate(evidence, assets):
     nested_coverage = nested_structural_rule_coverage(index, coverage, structural_coverage)
     coverage["structuralRuleCoverage"] = structural_coverage
     coverage["nestedStructuralRuleCoverage"] = nested_coverage
+    from generate_grove_fhir_required_bindings import binding_coverage, binding_swift
+    required_bindings = binding_coverage(index, coverage, archives, assets)
+    coverage["requiredBindingCoverage"] = required_bindings
     from generate_grove_fhir_inherited_invariants import generated_inherited_invariants
-    inherited_coverage = generated_inherited_invariants(index, coverage, structural_coverage, nested_coverage)
+    inherited_coverage = generated_inherited_invariants(index, coverage, structural_coverage, nested_coverage, required_bindings)
     coverage["inheritedInvariantCoverage"] = inherited_coverage
     coverage_json = canonical_json(coverage) + "\n"
     from generate_grove_fhir_empty_occurrence import empty_occurrence_projection, empty_occurrence_swift
     coverage_sha = digest(coverage_json.encode())
     generated = swift(facts, coverage_sha, structural_coverage, coverage["rules"], nested_coverage, inherited_coverage)
     empty = empty_occurrence_projection(index, coverage)
-    return generated + empty_occurrence_swift(empty, coverage_sha), coverage_json
+    return generated + empty_occurrence_swift(empty, coverage_sha) + binding_swift(required_bindings, coverage["rules"]), coverage_json
