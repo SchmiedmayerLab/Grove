@@ -75,17 +75,18 @@ package enum RequiredBindingEvaluator {
         }
 
         fileprivate static func literalCoding(_ object: Object) -> Bool {
-            guard Set(object.keys).isSubset(of: ["id", "system", "version", "code", "display", "userSelected"]) else {
-                return false
-            }
-            return object.allSatisfy { key, value in
-                if key == "userSelected" {
+            object.allSatisfy { key, value in
+                switch key {
+                case "id", "system", "version", "code", "display":
+                    return value.string?.isEmpty == false
+                case "userSelected":
                     if case .boolean = value {
                         return true
                     }
                     return false
+                default:
+                    return false
                 }
-                return value.string?.isEmpty == false
             }
         }
 
