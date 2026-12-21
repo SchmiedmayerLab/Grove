@@ -68,7 +68,7 @@ package enum StructuralRuleEvaluator {
     }
 
     enum Predicate: Equatable, Sendable {
-        case minimum(Int), maximum(Int), booleanType, literalCode(String)
+        case minimum(Int), maximum(Int), booleanType, literalCode(String, allowsPressureCode: Bool = false)
     }
 
     struct Rule: Sendable {
@@ -79,6 +79,11 @@ package enum StructuralRuleEvaluator {
         func identity(canonicalProfile: String) -> ProfileRuleIdentity {
             ProfileRuleIdentity.bound(id: id, canonicalRule: canonicalRule, canonicalProfile: canonicalProfile)
         }
+    }
+
+    struct ComponentFixedCode: Sendable {
+        let field: Int
+        let rule: Rule
     }
 
     enum Occurrences {
@@ -215,13 +220,21 @@ package enum StructuralRuleEvaluator {
             priorIDs: findings.map(\.rule.id) + invariants.findings.map(\.rule.id) + unresolvedIDs + absentIDs,
             remaining: &remaining
         )
+        // Preserve the traversal budget available to the existing rule families.
+        let fixedCodes = collectComponentFixedCodes(
+            GeneratedProfileValidation.componentFixedCodes[profileIdentity] ?? [],
+            root: root,
+            modifierContextIsKnown: invariants.componentModifierContextIsKnown,
+            canonicalProfile: definition.canonicalIdentity,
+            remaining: &remaining
+        )
         return StructuralProfileEvidence(
             identity: profileIdentity,
             inventorySHA256: GeneratedProfileValidation.coverageSHA256,
-            findings: findings + empty.findings,
+            findings: findings + empty.findings + fixedCodes.findings,
             invariantFindings: invariants.findings,
-            unresolvedRuleIDs: unresolvedIDs,
-            notApplicableRuleIDs: absentIDs + empty.notApplicable,
+            unresolvedRuleIDs: unresolvedIDs + fixedCodes.unresolved,
+            notApplicableRuleIDs: absentIDs + empty.notApplicable + fixedCodes.notApplicable,
             effectiveRuleCount: nested.effectiveRuleCount,
             unmappedRuleCount: inherited.unmappedRuleCount - empty.mappedCount,
             unresolvedReferenceCount: nested.unresolvedReferenceCount,
@@ -260,8 +273,10 @@ package enum StructuralRuleEvaluator {
             let mismatches = occurrences.indices.filter { !WireKind.boolean.matches(occurrences[$0]) }
             passed = mismatches.isEmpty
             failures = mismatches
-        case .literalCode(let expected):
-            guard count > 0, literalShape, occurrences.allSatisfy(Self.plainCode) else {
+        case let .literalCode(expected, allowsPressureCode):
+            guard count > 0, literalShape, occurrences.allSatisfy({ value in
+                Self.plainCode(value) || (allowsPressureCode && value.string?.utf8.elementsEqual("mm[Hg]".utf8) == true)
+            }) else {
                 return nil
             }
             let mismatches = occurrences.indices.filter { occurrences[$0].string?.utf8.elementsEqual(expected.utf8) != true }
@@ -335,6 +350,36 @@ extension StructuralRuleEvaluator {
         return result
     }
 
+    private static func collectComponentFixedCodes(
+        _ codes: [ComponentFixedCode],
+        root: [String: LosslessJSONValue],
+        modifierContextIsKnown: Bool,
+        canonicalProfile: String,
+        remaining: inout Int
+    ) -> FieldEvidence {
+        var result = FieldEvidence()
+        for code in codes {
+            let path = GeneratedProfileValidation.inheritedInvariantFields[code.field]
+            let target = GeneratedProfileValidation.inheritedInvariantMembers[path.target]
+            guard modifierContextIsKnown, let arm = target.arms.first,
+                  case .known(let located) = InheritedInvariantEvaluator.locate(
+                    path, root: root, remaining: &remaining, includeTarget: false
+                  ) else {
+                result.unresolved.append(code.rule.id)
+                continue
+            }
+            let parents = located.map { ParentOccurrence(members: $0.occurrence.members, indices: $0.indices) }
+            switch evaluateNested(
+                member: arm.member, checks: [code.rule], parents: parents, remaining: &remaining, canonicalProfile: canonicalProfile
+            ) {
+            case .findings(let findings): result.findings += findings
+            case .notApplicable: result.notApplicable.append(code.rule.id)
+            case .unresolved: result.unresolved.append(code.rule.id)
+            }
+        }
+        return result
+    }
+
     private static func resolveParents(
         _ path: [Member], root: [String: LosslessJSONValue], remaining: inout Int
     ) -> ParentResolution {
@@ -367,19 +412,27 @@ extension StructuralRuleEvaluator {
         guard case .known(let parents) = resolveParents(field.parents, root: root, remaining: &remaining) else {
             return .unresolved
         }
+        return evaluateNested(
+            member: field.member, checks: field.checks, parents: parents, remaining: &remaining, canonicalProfile: canonicalProfile
+        )
+    }
+
+    private static func evaluateNested(
+        member: Member, checks: [Rule], parents: [ParentOccurrence], remaining: inout Int, canonicalProfile: String
+    ) -> NestedResolution {
         guard !parents.isEmpty else {
             return .notApplicable
         }
         var groups: [([Int], [LosslessJSONValue])] = []
         for parent in parents {
-            guard case .known(let occurrences) = field.member.occurrences(in: parent.members, remaining: &remaining),
-                  occurrences.allSatisfy(field.wireKind.matches) else {
+            guard case .known(let occurrences) = member.occurrences(in: parent.members, remaining: &remaining),
+                  occurrences.allSatisfy(member.wireKind.matches) else {
                 return .unresolved
             }
             groups.append((parent.indices, occurrences))
         }
         var findings: [StructuralProfileEvidence.Finding] = []
-        for rule in field.checks {
+        for rule in checks {
             let identity = rule.identity(canonicalProfile: canonicalProfile)
             for (indices, occurrences) in groups {
                 guard let outcome = evaluate(
