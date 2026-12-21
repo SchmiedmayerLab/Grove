@@ -17,6 +17,7 @@ enum FHIRPathParseLimits {
         private struct Scope {
             let closing: String
             var cost: Int
+            var hasDisjunction = false
         }
 
         private var scopes = [Scope(closing: "", cost: 0)]
@@ -37,9 +38,20 @@ enum FHIRPathParseLimits {
                 // location is invalid and the parser's bail strategy rejects it without recovering.
                 total -= scopes[scopes.count - 1].cost - FHIRPathPlanLimits.parserScopeCost
                 scopes[scopes.count - 1].cost = FHIRPathPlanLimits.parserScopeCost
+                scopes[scopes.count - 1].hasDisjunction = false
             default:
-                if FHIRPathParseLimits.operatorTokens.contains(text) {
-                    scopes[scopes.count - 1].cost += 1
+                let scope = scopes.count - 1
+                if text == "or" || text == "xor" {
+                    // The grammar loops over this left-associative precedence tier. A right operand
+                    // can add one live frame, while another disjunction in this scope extends the
+                    // tree spine. The structure-token and tree-depth limits still bound that spine.
+                    if !scopes[scope].hasDisjunction {
+                        scopes[scope].hasDisjunction = true
+                        scopes[scope].cost += 1
+                        total += 1
+                    }
+                } else if FHIRPathParseLimits.operatorTokens.contains(text) {
+                    scopes[scope].cost += 1
                     total += 1
                 }
             }
