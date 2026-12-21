@@ -259,9 +259,7 @@ enum InheritedInvariantEvaluator {
     private static func selectURLSlice(_ located: [Located], url: String) -> LocatedResult {
         var selected: [Located] = []
         for occurrence in located {
-            let members = occurrence.occurrence.members
-            guard occurrence.occurrence.representation == .object, members["_url"] == nil,
-                  let written = members["url"]?.string, literalAbsoluteURL(written) else {
+            guard let written = extensionSliceURL(occurrence.occurrence) else {
                 return .unresolved
             }
             if written.utf8.elementsEqual(url.utf8) {
@@ -271,21 +269,23 @@ enum InheritedInvariantEvaluator {
         return .known(selected)
     }
 
-    private static func literalAbsoluteURL(_ text: String) -> Bool {
-        guard text.utf8.prefix(4097).count <= 4096,
+    static func extensionSliceURL(_ occurrence: Occurrence) -> String? {
+        guard occurrence.representation == .object, occurrence.members["_url"] == nil,
+              let text = occurrence.members["url"]?.string, text.utf8.prefix(4097).count <= 4096,
               text.utf8.allSatisfy({ $0.isASCIIAlphaNumeric || "-._~:/?#@!$&'()*+,;=".utf8.contains($0) }),
               text.utf8.filter({ $0 == 35 }).count <= 1,
               text.hasPrefix("https://") || text.hasPrefix("http://") else {
-            return false
+            return nil
         }
         let host = text.dropFirst(text.hasPrefix("https://") ? 8 : 7).prefix { !"/?#".contains($0) }
-        return !host.isEmpty && host.split(separator: ".", omittingEmptySubsequences: false).allSatisfy { label in
+        let validHost = !host.isEmpty && host.split(separator: ".", omittingEmptySubsequences: false).allSatisfy { label in
             guard let first = label.utf8.first, let last = label.utf8.last else {
                 return false
             }
             return first.isASCIIAlphaNumeric && last.isASCIIAlphaNumeric
                 && label.utf8.allSatisfy { $0.isASCIIAlphaNumeric || $0 == 45 }
         }
+        return validHost ? text : nil
     }
 }
 
