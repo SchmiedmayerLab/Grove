@@ -17314,6 +17314,26 @@ extension GeneratedProfileValidation {
             typedPresenceOverlap: []
         ),
     ]
+    static let studyContextIdentifierCopies: [[String]: StudyProfileInspection.ContextIdentifierCopyPlan] = [
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/PlanDefinition","4.0.1"]: .init(
+            identifierIdentity: ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/Identifier","4.0.1"],
+            bindingRule: .init(id: 26427, fingerprint: "d43e199e13e1c7362e365aae0c31f0e7a47bc1d0ca26e76d22e03da913ce4e24"),
+            bindingReference: .init(id: 6259, canonical: "http://hl7.org/fhir/ValueSet/identifier-type", fingerprint: "85da702a86f67adbd8ce3fbc1d1673831667bbeada22e35fa26cad7eab4e5cce", resolution: "resolved"),
+            containingDatatypeReference: .init(id: 7309, canonical: "http://hl7.org/fhir/StructureDefinition/Identifier", fingerprint: "1864fc78e1d01046066c1a0c5d142db9d2c5fbfb744740335f87dc4ecdbc21f0", resolution: "resolved")
+        ),
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/ResearchStudy","4.0.1"]: .init(
+            identifierIdentity: ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/Identifier","4.0.1"],
+            bindingRule: .init(id: 26427, fingerprint: "d43e199e13e1c7362e365aae0c31f0e7a47bc1d0ca26e76d22e03da913ce4e24"),
+            bindingReference: .init(id: 6259, canonical: "http://hl7.org/fhir/ValueSet/identifier-type", fingerprint: "85da702a86f67adbd8ce3fbc1d1673831667bbeada22e35fa26cad7eab4e5cce", resolution: "resolved"),
+            containingDatatypeReference: .init(id: 7658, canonical: "http://hl7.org/fhir/StructureDefinition/Identifier", fingerprint: "01083a58f797b6a7db167e10e14ceb1a5f051999d0a8b3d1a0d4d7fcd5bbe997", resolution: "resolved")
+        ),
+        ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/ResearchSubject","4.0.1"]: .init(
+            identifierIdentity: ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/Identifier","4.0.1"],
+            bindingRule: .init(id: 26427, fingerprint: "d43e199e13e1c7362e365aae0c31f0e7a47bc1d0ca26e76d22e03da913ce4e24"),
+            bindingReference: .init(id: 6259, canonical: "http://hl7.org/fhir/ValueSet/identifier-type", fingerprint: "85da702a86f67adbd8ce3fbc1d1673831667bbeada22e35fa26cad7eab4e5cce", resolution: "resolved"),
+            containingDatatypeReference: .init(id: 7703, canonical: "http://hl7.org/fhir/StructureDefinition/Identifier", fingerprint: "58bce959cc2227e697ebda1f003963c1c2343057d7dc0d03d36c25a440a95484", resolution: "resolved")
+        ),
+    ]
 }
 
 extension GeneratedProfileValidation {

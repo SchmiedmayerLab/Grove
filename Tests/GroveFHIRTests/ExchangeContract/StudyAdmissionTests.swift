@@ -67,14 +67,74 @@ struct StudyAdmissionTests {
         ]
         let evidence = try ExchangeGraph.inspectReceivedStudyContextCardinality(json: bytes)
         #expect(evidence.map(\.entryIndex) == [1, 2, 3])
-        for (entry, row) in zip(evidence, expected) {
+        let copies = [(offset: 1, datatype: 7658), (offset: 0, datatype: 7309), (offset: 1, datatype: 7703)]
+        for (index, (entry, row)) in zip(evidence, expected).enumerated() {
             #expect(entry.identity == ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/" + row.type, "4.0.1"])
             #expect(entry.inventorySHA256 == GeneratedProfileValidation.studyAdmissionCoverageSHA256)
             #expect(entry.findings.map { $0.rule.id }.sorted() == row.counts.keys.sorted())
+            let copy = try #require(entry.identifierCopy)
+            #expect(copy.finding.entryIndices == [entry.entryIndex])
+            #expect(copy.finding.resourceLocation == "identifier[\(copies[index].offset)].type")
+            #expect(copy.finding.status == .verified && copy.finding.rule.id == 26427)
+            #expect(copy.identifierIdentity == ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Identifier", "4.0.1"])
+            #expect(copy.bindingReference.id == 6259 && copy.containingDatatypeReference.id == copies[index].datatype)
             for finding in entry.findings {
                 #expect(finding.passed && finding.occurrenceCount == row.counts[finding.rule.id])
                 #expect(finding.parentIndices.isEmpty && finding.failedOccurrenceIndices.isEmpty)
             }
+        }
+    }
+
+    @Test
+    func studyIdentifierCopyRequiresTheExactOriginalEntryAndSoleTypedOccurrence() throws {
+        let coding: LosslessJSONValue = .object([
+            "system": .string(Canonicals.identifierRoleCodeSystemValue), "code": .string("context-snapshot")
+        ])
+        let snapshot: [String: LosslessJSONValue] = [
+            "system": .string("https://example.org/context"),
+            "value": .string("v0:key:1:" + String(repeating: "a", count: 43)),
+            "type": .object(["coding": .array([coding])])
+        ]
+        let original: [String: LosslessJSONValue] = [
+            "resourceType": .string("ResearchStudy"), "status": .string("active"), "identifier": .array([.object(snapshot)])
+        ]
+        let key: LosslessJSONValue = .object([
+            "url": .string(BundleWrittenEntryChecks.entryKeyURL), "valueIdentifier": .object(snapshot)
+        ])
+        let entry: [String: LosslessJSONValue] = [
+            "fullUrl": .string("urn:uuid:6ebccd5b-7e54-5cf7-834c-073cec12ac8d"), "resource": .object(original), "extension": .array([key])
+        ]
+        func evidence(_ root: [String: LosslessJSONValue], _ entry: [String: LosslessJSONValue]) -> StudyContextCardinalityEvidence? {
+            StudyProfileInspection.contextCardinalityEvidence(.object(root), at: 1, checkedEntry: .object(entry))
+        }
+
+        let exact = try #require(evidence(original, entry))
+        #expect(exact.identifierCopy?.finding.resourceLocation == "identifier[0].type")
+        let modified = snapshot.merging(["assigner": .object(["display": .string("foreign")])]) { _, new in new }
+        for fields: [String: LosslessJSONValue] in [
+            ["identifier": .array([])],
+            ["identifier": .array([.object(snapshot), .object(snapshot)])],
+            ["identifier": .array([.object(modified)])],
+            ["_identifier": .null],
+            ["implicitRules": .string("https://example.org/rules")]
+        ] {
+            let changed = original.merging(fields) { _, new in new }
+            let changedEntry = entry.merging(["resource": .object(changed)]) { _, new in new }
+            #expect(evidence(changed, changedEntry)?.identifierCopy == nil)
+        }
+        let unrelated = original.merging(["resourceType": .string("PlanDefinition")]) { _, new in new }
+        #expect(evidence(unrelated, entry)?.identifierCopy == nil)
+        let foreign = snapshot.merging(["value": .string("v0:key:2:" + String(repeating: "b", count: 43))]) { _, new in new }
+        for extensions: [LosslessJSONValue] in [
+            [],
+            [key, key],
+            [.object(["url": .string(BundleWrittenEntryChecks.entryKeyURL), "valueIdentifier": .object(foreign)])],
+            [.object(["url": .string(BundleWrittenEntryChecks.entryKeyURL), "valueIdentifier": .object(modified)])]
+        ] {
+            let changed = entry.merging(["extension": .array(extensions)]) { _, new in new }
+            let fallback = try #require(evidence(original, changed))
+            #expect(fallback.identifierCopy == nil)
+            #expect(fallback.findings == exact.findings)
         }
     }
 

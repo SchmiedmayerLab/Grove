@@ -79,7 +79,7 @@ class FullGuideTests(unittest.TestCase):
             render["questionnaire"].assert_called_once_with(*shared, self.claims, sentinel.opaque, sentinel.presence,
                                                             sentinel.domain, profiles.REVISION, self.sha)
             render["study"].assert_called_once_with(*shared, sentinel.opaque, sentinel.presence,
-                                                     sentinel.domain, profiles.REVISION, self.sha)
+                                                     sentinel.domain, profiles.REVISION, self.sha, self.protocol)
             render["adapter"].assert_called_once_with(*shared, self.claims, self.protocol,
                                                        sentinel.opaque, sentinel.presence, coverage_sha=self.sha)
             render["observation"].assert_called_once_with(self.coverage, self.sha, sentinel.opaque, sentinel.presence)

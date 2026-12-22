@@ -4,7 +4,11 @@
 
 """Exact Study snapshot modes for the purpose-specific, scoped resource caller."""
 
-from generate_grove_fhir_profile_validation import R4_STUDY_CONTEXT, canonical_json, digest, guide_profile, required_imposed_profiles
+from generate_grove_fhir_profile_validation import (
+    R4_STUDY_CONTEXT, RESOURCE_COPY_REVISION, canonical_json, digest, guide_profile, required_imposed_profiles,
+)
+from generate_grove_fhir_active_provenance import core_reference, reference_initializer
+from generate_grove_fhir_retraction_admission import fingerprint
 from generate_grove_fhir_heart_rate_admission import application_rows, profile_applications, unique
 from generate_grove_fhir_domain_containment import EXPRESSIONS
 from generate_grove_fhir_required_bindings import PLAN_ACTION_CODE_BINDINGS, PLAN_ACTION_CONDITION
@@ -101,7 +105,71 @@ def application_manifest(coverage, modes, opaque, presence, domain_applications)
     return rows, planned
 
 
-def study_swift(index, roots, coverage, opaque, presence, domain_applications, expected_revision, coverage_sha):
+def context_identifier_copy_rows(coverage, protocol):
+    """Locate the core Identifier binding through each exact unprofiled Study datatype edge."""
+    lines = ["    static let studyContextIdentifierCopies: [[String]: StudyProfileInspection.ContextIdentifierCopyPlan] = ["]
+    policy = protocol.get("entryIdentity", {}).get("identifierTypeBinding", {})
+    if "resourceCopies" not in policy:
+        require(coverage["guideRevision"] != RESOURCE_COPY_REVISION, "missing Study context copy policy")
+        return lines + ["    ]"]
+    package = "hl7.fhir.r4.core#4.0.1"
+    system = "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+    value_set = "http://hl7.org/fhir/ValueSet/identifier-type"
+    copies = policy["resourceCopies"]
+    locations = [{"r4Element": f"{resource}.identifier.type"} for resource in R4_STUDY_CONTEXT]
+    require(coverage["guideRevision"] == RESOURCE_COPY_REVISION
+            and copies["lifecycle"] == "active" and copies["entryKeyMatch"] == "exact-unextended-single-coding-identifier"
+            and sorted(copies["locationsByRole"]["context-snapshot"], key=canonical_json) == locations
+            and policy["codingSystem"] == protocol["codeSystems"]["identifierRole"] == system
+            and policy["corePackageSHA256"] == coverage["packages"][package]["sha256"]
+            and policy["r4Element"] == "Extension.value[x].type" and policy["strength"] == "extensible"
+            and policy["valueSet"] == value_set + "|4.0.1" and policy["noApplicableMember"]["context-snapshot"].strip(),
+            "unexpected Study context copy policy")
+    snapshots = {tuple(row["identity"]): row for row in coverage["snapshots"]}
+
+    def snapshot(resource):
+        owner = snapshots[(package, CORE + resource, "4.0.1")]
+        require(owner["snapshotPresent"] and owner["type"] == resource, f"unexpected Study copy snapshot: {resource}")
+        return owner
+
+    def rule(owner, path, kind):
+        number, = [i for i in owner["snapshotRules"] if coverage["rules"][i]["element"] == path
+                   and coverage["rules"][i]["kind"] == kind]
+        row = coverage["rules"][number]
+        require(row["path"] == path and row["executionStatus"] == "unresolved" and path not in owner["prohibitedElements"],
+                f"unexpected Study copy rule: {path}")
+        return number, row
+
+    def edge(owner, path, relation, canonical, kind):
+        number, row = core_reference(coverage, owner, path, relation, canonical, kind)
+        require(row["availableCandidates"] == row["candidates"] and row["executionStatus"] == "unresolved",
+                f"unexpected Study copy edge: {path}")
+        return reference_initializer(owner["identity"], number, row)
+
+    identifier = snapshot("Identifier")
+    binding_id, binding = rule(identifier, "Identifier.type", "binding")
+    binding_edge = edge(identifier, "Identifier.type", "binding", value_set, "ValueSet")
+    require(binding["value"]["strength"] == "extensible" and binding["value"]["valueSet"] == value_set,
+            "unexpected core Identifier binding")
+    binding_stamp = fingerprint(identifier["identity"], "rule", binding)
+    for resource in R4_STUDY_CONTEXT:
+        owner = snapshot(resource)
+        path = resource + ".identifier"
+        _, datatype = rule(owner, path, "type")
+        require(datatype["value"] == [{"code": "Identifier"}], f"unexpected Study Identifier field: {path}")
+        datatype_edge = edge(owner, path, "datatype", CORE + "Identifier", "StructureDefinition")
+        lines.extend([
+            f'        {canonical_json(owner["identity"])}: .init(',
+            f'            identifierIdentity: {canonical_json(identifier["identity"])},',
+            f'            bindingRule: .init(id: {binding_id}, fingerprint: "{binding_stamp}"),',
+            f"            bindingReference: {binding_edge},",
+            f"            containingDatatypeReference: {datatype_edge}",
+            "        ),",
+        ])
+    return lines + ["    ]"]
+
+
+def study_swift(index, roots, coverage, opaque, presence, domain_applications, expected_revision, coverage_sha, protocol):
     require(coverage["guideRevision"] == expected_revision and coverage["nativeAdmissionQualified"] is False
             and digest((canonical_json(coverage) + "\n").encode()) == coverage_sha, "unbound Study coverage")
     rows, planned = application_manifest(coverage, selection_rows(index, roots, coverage), opaque, presence, domain_applications)
@@ -123,4 +191,4 @@ def study_swift(index, roots, coverage, opaque, presence, domain_applications, e
     for resource_type in R4_STUDY_CONTEXT:
         key = ["hl7.fhir.r4.core#4.0.1", CORE + resource_type, "4.0.1"]
         lines += application_rows(profile_applications(coverage, [key], resource_type, opaque, presence))
-    return "\n".join(lines + ["    ]", "}", ""])
+    return "\n".join(lines + ["    ]", *context_identifier_copy_rows(coverage, protocol), "}", ""])

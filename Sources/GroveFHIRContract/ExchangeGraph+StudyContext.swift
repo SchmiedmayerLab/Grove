@@ -32,11 +32,14 @@ extension ExchangeGraph {
         let evidence: [StudyContextCardinalityEvidence] = try withCheckedReceivedGraph(
             validating: json, kind: .active
         ) { graph, original, references in
-            guard let rawEntries = original.object?["entry"]?.array, rawEntries.count == graph.bundle.entry?.count else {
+            guard let root = original.object, let rawEntries = root["entry"]?.array,
+                  rawEntries.count == graph.bundle.entry?.count else {
                 return []
             }
+            let exactEnvelope = root["_entry"] == nil && root["_resourceType"] == nil
+                && BundleWrittenEntryChecks.hasProfileOnlyMeta(in: root, canonical: GeneratedProfileValidation.exchangeEnvelopeIdentity[1])
             return GraphTargetProfileProofs(graph: graph, rawEntries: rawEntries, requiredCodeSets: [:], references: references)
-                .studyContextCardinalityEvidence()
+                .studyContextCardinalityEvidence(hasExactEnvelope: exactEnvelope)
         }
         try _Concurrency.Task<Never, Never>.checkCancellation()
         return evidence

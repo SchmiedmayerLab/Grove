@@ -352,14 +352,16 @@ extension GraphTargetProfileProofs {
 
 extension GraphTargetProfileProofs {
     /// Called only after received active-graph validation has checked Study context links.
-    func studyContextCardinalityEvidence() -> [StudyContextCardinalityEvidence] {
+    func studyContextCardinalityEvidence(hasExactEnvelope: Bool) -> [StudyContextCardinalityEvidence] {
         guard kind == .active else {
             return []
         }
         return entries.indices.compactMap { index in
             switch entries[index].resource {
             case .planDefinition, .researchStudy, .researchSubject:
-                return originalResource(at: index).flatMap { StudyProfileInspection.contextCardinalityEvidence($0, at: index) }
+                return originalResource(at: index).flatMap {
+                    StudyProfileInspection.contextCardinalityEvidence($0, at: index, checkedEntry: hasExactEnvelope ? rawEntries[index] : nil)
+                }
             default:
                 return nil
             }
