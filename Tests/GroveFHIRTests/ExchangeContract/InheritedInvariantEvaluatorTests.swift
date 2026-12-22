@@ -87,7 +87,8 @@ struct InheritedInvariantEvaluatorTests {
         let findings = result.invariantFindings.filter { $0.rule.id == id }
         #expect(findings.map(\.occurrenceIndices) == [[0], [1], [2]])
         #expect(findings.map(\.passed) == [true, false, true])
-        #expect(Set(findings.map(\.rule.fingerprint)).count == 1)
+        let fingerprint = "7904c138a4fbbf91f5f4d2af2cb4dbfa9e255ee5b451df8015107750af72c46c"
+        #expect(Set(findings.map(\.rule.fingerprint)) == [fingerprint])
 
         let nested = try rule(["subjectType", "extension"], predicate: .extensionXOR, profile: questionnaire)
         let extensionFindings = result.invariantFindings.filter { $0.rule.id == nested }
