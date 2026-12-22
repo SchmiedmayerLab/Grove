@@ -773,10 +773,12 @@ extension StudyManager {
     }
     
     /// Removes all entries in the ``StudyManager/studyBundlesDirectory`` which do not correspond to one of the current study enrollments.
+    ///
+    /// Throws, and removes nothing, if the enrollments can't be fetched.
     @_spi(TestingSupport)
     public func removeOrphanedStudyBundles() throws {
         let fm = FileManager.default // swiftlint:disable:this identifier_name
-        let allStudyEnrollments = self.studyEnrollments
+        let allStudyEnrollments = try fetchStudyEnrollments()
         // A child still carrying the pre-Grove extension is a bundle whose rename failed, not an
         // orphan: enrollment URLs are computed with the new extension, so it can never match one.
         // Deleting it would destroy an enrolled study's content. Leave it for the next launch's

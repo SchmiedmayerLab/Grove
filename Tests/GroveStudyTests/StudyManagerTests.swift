@@ -754,7 +754,7 @@ final class StudyManagerTests {
     
     
     @Test
-    func failedEnrollmentsFetchThrows() throws {
+    func failedEnrollmentsFetch() throws {
         let storeDirectory = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: storeDirectory, withIntermediateDirectories: true)
         defer {
@@ -769,6 +769,8 @@ final class StudyManagerTests {
         try studyManager.modelContext.save()
         #expect(try studyManager.fetchStudyEnrollments().map(\.id) == [enrollment.id])
         #expect(studyManager.studyEnrollments.map(\.id) == [enrollment.id])
+        let studyBundleUrl = enrollment.studyBundleUrl
+        #expect(FileManager.default.fileExists(atPath: studyBundleUrl.path))
         
         // Take the enrollments' table away behind SwiftData's back, so that reading the store fails.
         var database: OpaquePointer?
@@ -782,6 +784,12 @@ final class StudyManagerTests {
             try studyManager.fetchStudyEnrollments()
         }
         #expect(studyManager.studyEnrollments.isEmpty)
+        
+        // The bundle must not be taken for an orphaned one.
+        #expect(throws: (any Error).self) {
+            try studyManager.removeOrphanedStudyBundles()
+        }
+        #expect(FileManager.default.fileExists(atPath: studyBundleUrl.path))
     }
     
     
