@@ -437,7 +437,12 @@ extension InheritedInvariantEvaluator.Arm {
                     return nil
                 }
                 remaining -= array.count
-                guard array.allSatisfy({ $0.object?.isEmpty == false && $0.object?["resourceType"] == nil }) else {
+                guard array.allSatisfy({ value in
+                    guard let extensionObject = value.object, !extensionObject.isEmpty, extensionObject["resourceType"] == nil else {
+                        return false
+                    }
+                    return extensionObject["modifierExtension"] == nil
+                }) else {
                     return nil
                 }
             }
