@@ -55,7 +55,6 @@ class FullGuideTests(unittest.TestCase):
             ("generate_grove_fhir_observation_admission.observation_swift", "observation"),
             ("generate_grove_fhir_active_provenance.active_provenance_swift", "active"),
             ("generate_grove_fhir_full_guide.exchange_envelope_swift", "envelope"),
-            ("generate_grove_fhir_full_guide.exchange_entry_key_absence_swift", "entry-key"),
             ("generate_grove_fhir_retraction_admission.retraction_swift", "retraction"),
         ]
         with ExitStack() as stack:
@@ -66,7 +65,7 @@ class FullGuideTests(unittest.TestCase):
                                                 return_value=(sentinel.kinds, sentinel.groups, sentinel.domain)))
             actual = full.admission_tables(sentinel.index, sentinel.roots, self.coverage, self.raw,
                                            self.archives, self.claims, self.protocol)
-            self.assertEqual(actual, "wearable|clinical|recording|questionnaire|study|adapter|observation|active|envelope|entry-key|retraction|")
+            self.assertEqual(actual, "wearable|clinical|recording|questionnaire|study|adapter|observation|active|envelope|retraction|")
             projections.assert_called_once_with(self.coverage, self.archives[full.CORE], self.archives[full.MOBILE])
             domain.assert_called_once_with(self.coverage, self.archives[full.CORE], Path("packages"), profiles.REVISION)
             shared = (sentinel.index, sentinel.roots, self.coverage)
@@ -83,8 +82,7 @@ class FullGuideTests(unittest.TestCase):
                                                        sentinel.opaque, sentinel.presence, coverage_sha=self.sha)
             render["observation"].assert_called_once_with(self.coverage, self.sha, sentinel.opaque, sentinel.presence)
             render["active"].assert_called_once_with(self.coverage, self.claims, sentinel.opaque, sentinel.presence, self.sha)
-            render["envelope"].assert_called_once_with(sentinel.index, self.coverage, self.sha)
-            render["entry-key"].assert_called_once_with(self.coverage)
+            render["envelope"].assert_called_once_with(self.coverage, self.sha)
             render["retraction"].assert_called_once_with(*shared, self.protocol, sentinel.opaque, sentinel.presence, profiles.REVISION, self.sha)
 
     def test_exchange_entry_descendants_exclude_parent_and_nonlocal_rules(self):
@@ -213,18 +211,27 @@ class FullGuideTests(unittest.TestCase):
         old_row = f'        "{profiles.REVISION}": ["{full.GUIDE_REPIN_COVERAGE}"],\n'
         successor = f'        "{profiles.REVISION}": ["{full.GUIDE_REPIN_COVERAGE}", "{full.EXACT_GUIDE_COVERAGE}"],\n'
         condition_row = successor.removesuffix("],\n") + f', "{full.STUDY_CONDITION_COVERAGE}"],\n'
-        self.assertEqual(text.count(condition_row), 1)
-        historical = text.replace(condition_row, successor, 1)
-        previous = text.replace(condition_row, "", 1)
+        formatted_condition_row = (
+            f'        "{profiles.REVISION}": [\n'
+            f'            "{full.GUIDE_REPIN_COVERAGE}",\n'
+            f'            "{full.EXACT_GUIDE_COVERAGE}",\n'
+            f'            "{full.STUDY_CONDITION_COVERAGE}"\n'
+            '        ],\n'
+        )
+        self.assertEqual(text.count(formatted_condition_row), 1)
+        historical = text.replace(formatted_condition_row, successor, 1)
+        previous = text.replace(formatted_condition_row, "", 1)
         self.assertEqual(full.rebind_bundle_catalog(previous, full.EXACT_GUIDE_COVERAGE), historical)
         self.assertEqual(full.rebind_bundle_catalog(historical, full.EXACT_GUIDE_COVERAGE), historical)
-        self.assertEqual(full.rebind_bundle_catalog(text.replace(condition_row, old_row), full.EXACT_GUIDE_COVERAGE), historical)
+        self.assertEqual(full.rebind_bundle_catalog(text.replace(formatted_condition_row, old_row), full.EXACT_GUIDE_COVERAGE), historical)
         with self.assertRaisesRegex(ValueError, "exact reviewed predecessor"):
             full.rebind_bundle_catalog(historical + old_row, full.EXACT_GUIDE_COVERAGE)
         with self.assertRaisesRegex(ValueError, "exact reviewed predecessor"):
             full.rebind_bundle_catalog(historical + successor, full.EXACT_GUIDE_COVERAGE)
         self.assertEqual(full.rebind_bundle_catalog(historical, full.STUDY_CONDITION_COVERAGE), text)
         self.assertEqual(full.rebind_bundle_catalog(text, full.STUDY_CONDITION_COVERAGE), text)
+        legacy_study = text.replace(formatted_condition_row, condition_row, 1)
+        self.assertEqual(full.rebind_bundle_catalog(legacy_study, full.STUDY_CONDITION_COVERAGE), text)
         with self.assertRaisesRegex(ValueError, "exact reviewed predecessor"):
             full.rebind_bundle_catalog(text, full.EXACT_GUIDE_COVERAGE)
         with self.assertRaisesRegex(ValueError, "exact reviewed predecessor"):
