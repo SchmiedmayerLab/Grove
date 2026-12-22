@@ -57,7 +57,8 @@ extension BundleRuleEvidence {
             guard findings.count == 1, let finding = findings.first, finding.fingerprint == rule.fingerprint,
                   finding.tableIndex == tableIndex, finding.field == "entity.role", finding.occurrences.count == 1,
                   let occurrence = finding.occurrences.first, occurrence.index == 0,
-                  occurrence.parentIndices.isEmpty, occurrence.membership == .member else {
+                  occurrence.parentIndices.isEmpty, occurrence.membership == .member,
+                  occurrence.matchingCodingIndices.isEmpty, occurrence.unresolvedCodingIndices.isEmpty else {
                 return []
             }
             return [binding, datatype]

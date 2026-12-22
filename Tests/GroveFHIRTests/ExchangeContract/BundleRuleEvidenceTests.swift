@@ -1366,6 +1366,38 @@ extension BundleRuleEvidenceTests {
     }
 
     @Test
+    func provenanceRoleReferencesRejectInconsistentBindingEvidence() throws {
+        let identity = try #require(GeneratedProfileValidation.activeConversionApplications.first?.identity)
+        let role = try #require(GeneratedProfileValidation.activeConversionRoleReferences[identity])
+        func references(
+            fingerprint: String, tableIndex: Int, matching: [Int] = [], unresolved: [Int] = []
+        ) -> [BundleRuleEvidence.ReferenceObligation.Reference] {
+            let occurrence = RequiredBindingProfileEvidence.Occurrence(
+                index: 0, membership: .member, matchingCodingIndices: matching, unresolvedCodingIndices: unresolved
+            )
+            let finding = RequiredBindingProfileEvidence.Finding(
+                ruleID: role.rule.id, fingerprint: fingerprint, field: "entity.role", tableIndex: tableIndex, occurrences: [occurrence]
+            )
+            let evidence = RequiredBindingProfileEvidence(
+                identity: identity,
+                inventorySHA256: GeneratedProfileValidation.activeConversionCoverage,
+                findings: [finding],
+                unresolvedRuleIDs: [],
+                notApplicableRuleIDs: [],
+                choiceApplicability: []
+            )
+            return role.verified(by: evidence, identity: identity)
+        }
+        let fingerprint = role.rule.fingerprint
+        let table = role.tableIndex
+        #expect(references(fingerprint: fingerprint, tableIndex: table) == [role.binding, role.datatype])
+        #expect(references(fingerprint: "foreign", tableIndex: table).isEmpty)
+        #expect(references(fingerprint: fingerprint, tableIndex: table + 1).isEmpty)
+        #expect(references(fingerprint: fingerprint, tableIndex: table, matching: [0]).isEmpty)
+        #expect(references(fingerprint: fingerprint, tableIndex: table, unresolved: [0]).isEmpty)
+    }
+
+    @Test
     func provenanceTimeReferencesRequireExactUnmodifiedWrittenPrimitives() throws {
         let identity = try #require(GeneratedProfileValidation.activeConversionApplications.first?.identity)
         let time = try #require(GeneratedProfileValidation.activeConversionTimeReferences[identity])
@@ -1519,6 +1551,11 @@ extension BundleRuleEvidenceTests {
         }
         let positive = try #require(inspect(root).profile)
         #expect(positive.inapplicableReferences.contains { $0.id == 447 })
+        var roleRoot = root
+        roleRoot["entity"] = .array([.object(["role": .string("source")])])
+        #expect(inspect(roleRoot).profile?.verifiedReferences.map(\.id) == [433, 434])
+        #expect(inspect(roleRoot, hasKnownEnvelope: false).profile?.verifiedReferences.isEmpty == true)
+        #expect(inspect(roleRoot, entryFields: ["_modifierExtension": .array([])]).profile?.verifiedReferences.isEmpty == true)
         #expect(inspect(root, hasKnownEnvelope: false).profile?.inapplicableReferences.isEmpty == true)
         #expect(inspect(root, entryFields: ["_resource": .object([:])]).profile?.inapplicableReferences.isEmpty == true)
         #expect(inspect(root, entryFields: ["_modifierExtension": .array([])]).activeCoverage == nil)
