@@ -80,7 +80,8 @@ Stage `ExchangeRecord.json` verbatim; `ExchangeBundlePacker` packs records into 
 
 When a projected response is withdrawn, it is taken back through the guide's retraction path, which suppresses every output of every version of the response's source record; the response's `entered-in-error` status is a different statement and retracts nothing.
 ``QuestionnaireFHIRExporter/retract(_:at:receive:)`` takes each ``QuestionnaireFHIRExporter/Withdrawal``: the pair, and when it was withdrawn.
-It extracts the pair again to list the outputs it emits, so keep the pair, not the record; a pair the export refused is refused here too.
+It lists the outputs of the measurements the response answers, so keep the pair, not the record.
+A pair the export refuses for what its answers state is withdrawn all the same, because an earlier revision or release may have exported it; one that names no record, such as a response in progress, is refused here too.
 Those targets are informative: only the source record addresses the retraction, so the pair need not be the revision that was exported.
 
 ```swift

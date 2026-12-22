@@ -36,9 +36,8 @@ public struct QuestionnaireObservationPreview: Equatable, Sendable {
         questionnaire: ModelsR4.Questionnaire,
         responseItems: [QuestionnaireResponseItem]
     ) throws -> [Self] {
-        try QuestionnaireObservationExtractor(questionnaire: questionnaire)
-            .extractMeasurements(from: responseItems)
-            .map { $0.preview() }
+        let extractor = QuestionnaireObservationExtractor(questionnaire: questionnaire)
+        return try extractor.measurements(of: extractor.markedItems(in: responseItems)).map { $0.preview() }
     }
 }
 

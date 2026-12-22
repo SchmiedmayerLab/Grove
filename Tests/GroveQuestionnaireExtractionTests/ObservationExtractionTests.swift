@@ -59,6 +59,15 @@ struct ObservationExtractionTests {
         return try JSONDecoder().decode(Resource.self, from: Data(contentsOf: url))
     }
 
+    /// The measurements extraction reads from the pair, before any record is built.
+    private static func measurements(
+        _ questionnaire: ModelsR4.Questionnaire,
+        _ response: ModelsR4.QuestionnaireResponse
+    ) throws -> [ExtractedMeasurement] {
+        let extractor = QuestionnaireObservationExtractor(questionnaire: questionnaire)
+        return try extractor.measurements(of: extractor.markedItems(of: response))
+    }
+
     /// The guide's deployment, as the projection seam takes it.
     private static func context() throws -> QuestionnaireExtractionContext {
         QuestionnaireExtractionContext(
@@ -535,7 +544,7 @@ struct ObservationExtractionTests {
                 userSelected: FHIRPrimitive(FHIRBool(true))
             ))
         )
-        let extracted = try QuestionnaireObservationExtractor(questionnaire: questionnaire).extract(response: response)
+        let extracted = try Self.measurements(questionnaire, response)
         let measurement = try #require(extracted.first { $0.contract.id == contract.id })
         guard case .codeableConcept(let concept) = measurement.value else {
             Issue.record("coded answer did not extract as a CodeableConcept")
@@ -574,7 +583,7 @@ struct ObservationExtractionTests {
             type: .boolean
         )
         let items = try #require(response.item)
-        let extracted = try QuestionnaireObservationExtractor(questionnaire: questionnaire).extract(response: response)
+        let extracted = try Self.measurements(questionnaire, response)
         let measurement = try #require(extracted.last)
         let previews = try QuestionnaireObservationPreview.project(questionnaire: questionnaire, responseItems: items)
         let preview = try #require(previews.last)
@@ -756,7 +765,7 @@ struct ObservationExtractionTests {
     func unansweredResponseExtractsNothing() throws {
         let questionnaire = try Self.fixture("HomeVitals_questionnaire", as: ModelsR4.Questionnaire.self)
         let response = try Self.response(skipping: ["body-weight", "systolic", "diastolic"])
-        let extracted = try QuestionnaireObservationExtractor(questionnaire: questionnaire).extract(response: response)
+        let extracted = try Self.measurements(questionnaire, response)
         #expect(extracted.isEmpty)
         #expect(try QuestionnaireObservationPreview.project(
             questionnaire: questionnaire, responseItems: try #require(response.item)
@@ -804,15 +813,14 @@ struct ObservationExtractionTests {
         let systolic = try #require(questionnaire.item?[panel].item?.firstIndex { $0.linkId.value?.string == "systolic" })
         questionnaire.item?[panel].item?[systolic].code?[0].system = system.map { FHIRPrimitive(FHIRURI(stringLiteral: $0)) }
         let response = try Self.fixture("HomeVitals_response", as: ModelsR4.QuestionnaireResponse.self)
-        let extractor = QuestionnaireObservationExtractor(questionnaire: questionnaire)
 
         if system == nil {
             #expect(throws: ObservationExtractionError.itemCodeMissing(linkID: "systolic")) {
-                try extractor.extract(response: response)
+                try Self.measurements(questionnaire, response)
             }
         } else {
             #expect(throws: ObservationExtractionError.componentNotInMeasurement(linkID: "systolic", code: "8480-6")) {
-                try extractor.extract(response: response)
+                try Self.measurements(questionnaire, response)
             }
         }
     }
