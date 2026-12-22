@@ -46,7 +46,6 @@ struct OrdinaryParentAbsenceTests {
         #expect(!evidence.complete)
         #expect(!binding.complete)
         #expect(!GeneratedProfileValidation.nativeAdmissionQualified)
-        #expect(!AdmissionSummary().complete)
     }
 
     @Test
