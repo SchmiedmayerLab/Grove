@@ -191,6 +191,28 @@ struct LocalizationTests {
         #expect(Self.questionnaire().renderingLanguage(for: Locale(identifier: locale)) == language)
     }
 
+    @Test("Among the translations of its language, a locale renders in one written in its script", arguments: [
+        ("zh_Hant_TW", "en-US", ["zh-Hans", "zh-Hant"], "zh-Hant"),
+        ("zh_TW", "en-US", ["zh-Hans", "zh-Hant"], "zh-Hant"),
+        ("zh_Hant_HK", "en-US", ["zh-Hans", "zh-Hant"], "zh-Hant"),
+        ("zh_CN", "en-US", ["zh-Hans", "zh-Hant"], "zh-Hans"),
+        // A tag without a script has the one its region is written in.
+        ("zh_HK", "en-US", ["zh-CN", "zh-TW"], "zh-TW"),
+        ("sr_Latn_RS", "en-US", ["sr-Cyrl", "sr-Latn"], "sr-Latn"),
+        ("sr_RS", "en-US", ["sr-Cyrl", "sr-Latn"], "sr-Cyrl"),
+        // The script comes before the base language's precedence, and a shared language before the base.
+        ("zh_TW", "zh-Hans", ["zh-Hant"], "zh-Hant"),
+        ("zh_TW", "en-US", ["zh-Hans"], "zh-Hans")
+    ])
+    func renderingLanguagePrefersTheLocalesScript(locale: String, base: String, translations: [String], language: String) {
+        let title = Text("Check-In", translations: Dictionary(uniqueKeysWithValues: translations.map { ($0, "Check-In (\($0))") }))
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "scripts", url: Self.url, language: base, title: title, explainer: ""),
+            sections: []
+        )
+        #expect(questionnaire.renderingLanguage(for: Locale(identifier: locale)) == language)
+    }
+
     @Test
     func questionnaireOffersItsBaseAndEveryTranslationLanguage() {
         #expect(Self.questionnaire().languages == ["en-US", "en-GB", "es", "es-MX"])

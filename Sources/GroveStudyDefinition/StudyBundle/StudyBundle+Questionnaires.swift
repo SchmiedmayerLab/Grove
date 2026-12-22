@@ -146,7 +146,7 @@ extension StudyBundle {
 
 extension ModelsR4.Questionnaire {
     /// A string of the questionnaire in the language it renders in for `locale`: an exact tag match, then the
-    /// locale's primary language, then the base language.
+    /// locale's primary language, preferably in its script, then the base language.
     @available(iOS 18, macOS 15, watchOS 11, *)
     func rendered(_ keyPath: KeyPath<Self, FHIRPrimitive<FHIRString>?>, for locale: Locale) -> String? {
         guard let string = self[keyPath: keyPath] else {

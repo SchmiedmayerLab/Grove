@@ -13,8 +13,9 @@ package import Foundation
 extension Locale {
     /// The language to render a multilingual resource in, among its base language and its translation languages (BCP 47 tags).
     ///
-    /// An exact tag match wins, then the first language sharing the locale's primary language (the base language first),
-    /// then the base language.
+    /// An exact tag match wins, then a language sharing the locale's primary language, then the base language.
+    /// Among the languages sharing the primary language, the first written in the locale's script wins, else the first
+    /// of them; the base language comes first in both.
     package func renderingLanguage(base: String?, translations: [String]) -> String? {
         let offered = (base.map { [$0] } ?? []) + translations
         var exactTags = [identifier(.bcp47)]
@@ -31,11 +32,12 @@ extension Locale {
                 return match
             }
         }
-        if let code = language.languageCode?.identifier,
-           let match = offered.first(where: { $0.primaryLanguageSubtag.caseInsensitiveCompare(code) == .orderedSame }) {
-            return match
+        guard let code = language.languageCode?.identifier else {
+            return base
         }
-        return base
+        let candidates = offered.filter { $0.primaryLanguageSubtag.caseInsensitiveCompare(code) == .orderedSame }
+        // A tag that names no script, such as zh-TW, has the one its language and region are written in.
+        return candidates.first { Locale.Language(identifier: $0).script == language.script } ?? candidates.first ?? base
     }
 }
 
