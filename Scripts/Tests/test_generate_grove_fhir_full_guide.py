@@ -82,7 +82,7 @@ class FullGuideTests(unittest.TestCase):
                                                      sentinel.domain, profiles.REVISION, self.sha, self.protocol)
             render["adapter"].assert_called_once_with(*shared, self.claims, self.protocol,
                                                        sentinel.opaque, sentinel.presence, coverage_sha=self.sha)
-            render["observation"].assert_called_once_with(self.coverage, self.sha, sentinel.opaque, sentinel.presence)
+            render["observation"].assert_called_once_with(self.coverage, self.sha, sentinel.opaque, sentinel.presence, self.protocol)
             render["active"].assert_called_once_with(self.coverage, self.claims, sentinel.opaque, sentinel.presence, self.sha, self.protocol)
             render["envelope"].assert_called_once_with(sentinel.index, self.coverage, self.sha)
             render["entry-key"].assert_called_once_with(self.coverage, self.protocol)
@@ -304,7 +304,7 @@ class FullGuideTests(unittest.TestCase):
                 adapter.adapter_resource_swift(sentinel.index, sentinel.roots, self.coverage, self.claims,
                                                self.protocol, sentinel.opaque, sentinel.presence)
         with self.assertRaisesRegex(ValueError, "unbound Observation"):
-            observation.observation_swift(self.coverage, "0" * 64, sentinel.opaque, sentinel.presence)
+            observation.observation_swift(self.coverage, "0" * 64, sentinel.opaque, sentinel.presence, self.protocol)
         with patch.object(opaque, "plans", return_value=({}, (), {})):
             self.assertIn(self.sha, opaque.render(self.raw, expected_coverage=self.sha))
             with self.assertRaises(ValueError):

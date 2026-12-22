@@ -8,7 +8,11 @@ from collections import Counter
 import json
 
 from generate_grove_fhir_heart_rate_admission import FAMILIES, application_rows, profile_applications
-from generate_grove_fhir_profile_validation import REVISION, canonical_json, digest, required_imposed_profiles
+from generate_grove_fhir_profile_validation import (
+    GROVE, HEALTHKIT, MOBILE, RESOURCE_COPY_REVISION, REVISION, WITHINGS, canonical_json, digest, required_imposed_profiles,
+)
+from generate_grove_fhir_active_provenance import core_reference, reference_initializer, require
+from generate_grove_fhir_retraction_admission import fingerprint
 
 
 def observation_selection(coverage):
@@ -71,7 +75,82 @@ def observation_projection(coverage, opaque_projection, presence_projection):
     return rows, applications
 
 
-def observation_swift(coverage, coverage_sha256, opaque_projection, presence_projection):
+def source_output_copy_rows(coverage, protocol):
+    """Bind the applicable Identifier.type bindings to each selected Observation owner."""
+    lines = ["    static let observationSourceOutputCopies: [String: BundleWrittenEntryChecks.SourceOutputCopyPlan] = ["]
+    policy = protocol.get("entryIdentity", {}).get("identifierTypeBinding", {})
+    if "resourceCopies" not in policy:
+        require(coverage["guideRevision"] != RESOURCE_COPY_REVISION, "missing Observation source-output copy policy")
+        return lines + ["    ]"]
+
+    copies = policy["resourceCopies"]
+    core = "hl7.fhir.r4.core#4.0.1"
+    system = GROVE + "mobile/CodeSystem/grove-identifier-role"
+    value_set = "http://hl7.org/fhir/ValueSet/identifier-type|4.0.1"
+    path = "Observation.identifier"
+    require(coverage["guideRevision"] == RESOURCE_COPY_REVISION
+            and copies["lifecycle"] == "active" and copies["entryKeyMatch"] == "exact-unextended-single-coding-identifier"
+            and copies["locationsByRole"]["source-output"] == [{"r4Element": path + ".type"}]
+            and policy["r4Element"] == "Extension.value[x].type" and policy["strength"] == "extensible"
+            and policy["valueSet"] == value_set and policy["codingSystem"] == protocol["codeSystems"]["identifierRole"] == system
+            and policy["corePackageSHA256"] == coverage["packages"][core]["sha256"]
+            and policy["noApplicableMember"]["source-output"].strip(), "unexpected Observation source-output copy policy")
+    owners = (("mobile", MOBILE, True),
+              ("mobile", GROVE + "mobile/StructureDefinition/grove-mobile-blood-pressure", True),
+              ("healthkit", HEALTHKIT, False), ("withings", WITHINGS, True))
+    for package, canonical, unsliced in owners:
+        identity = [f"org.grovealliance.fhir.{package}#0.10.0", canonical, "0.10.0"]
+        owner, = [row for row in coverage["snapshots"] if row["identity"] == identity]
+        require(identity in coverage["guideProfiles"] and owner["type"] == "Observation" and owner["snapshotPresent"],
+                "unexpected source-output copy snapshot")
+
+        def rule_ids(element, kind):
+            return [i for i in owner["snapshotRules"] if coverage["rules"][i]["element"] == element
+                    and coverage["rules"][i]["kind"] == kind]
+
+        def rule(element, wire_path, kind):
+            number, = rule_ids(element, kind)
+            row = coverage["rules"][number]
+            require(row["path"] == wire_path and row["executionStatus"] == "unresolved"
+                    and element not in owner["prohibitedElements"], f"unexpected source-output rule: {element}")
+            return number, row
+
+        selected = path + ":sourceOutput.type"
+        _, slicing = rule(path, path, "slicing")
+        _, pattern = rule(selected, path + ".type", "patternCodeableConcept")
+        require(slicing["value"] == {"discriminator": [{"path": "type", "type": "pattern"}], "rules": "open"}
+                and pattern["value"] == {"coding": [{"system": system, "code": "source-output"}]},
+                "unexpected source-output slice discriminator")
+        base = path + ".type"
+        base_edges = [i for i in owner["references"] if coverage["references"][i]["element"] == base
+                      and coverage["references"][i]["relation"] == "binding"]
+        require(len(rule_ids(base, "binding")) == len(base_edges) == int(unsliced),
+                "unexpected unsliced source-output binding ownership")
+
+        rules, refs = [], []
+        for element in ([base, selected] if unsliced else [selected]):
+            number, binding = rule(element, base, "binding")
+            ref_id, ref = core_reference(coverage, owner, element, "binding", value_set, "ValueSet")
+            require(binding["value"]["strength"] == "extensible" and binding["value"]["valueSet"] == value_set
+                    and ref["executionStatus"] == "unresolved" and ref["availableCandidates"] == ref["candidates"],
+                    f"unexpected source-output binding: {element}")
+            rules.append(f'.init(id: {number}, fingerprint: "{fingerprint(identity, "rule", binding)}")')
+            refs.append(reference_initializer(identity, ref_id, ref))
+        lines.extend([
+            f"        {canonical_json(canonical)}: .init(",
+            f"            identity: {canonical_json(identity)},",
+            f'            effectiveRuleCount: {len(owner["snapshotRules"])}, effectiveReferenceCount: {len(owner["references"])},',
+            "            rules: [",
+            *("                " + row + "," for row in rules),
+            "            ], references: [",
+            *("                " + row + "," for row in refs),
+            "            ]",
+            "        ),",
+        ])
+    return lines + ["    ]"]
+
+
+def observation_swift(coverage, coverage_sha256, opaque_projection, presence_projection, protocol):
     if (coverage["guideRevision"] != REVISION or coverage["nativeAdmissionQualified"] is not False
             or digest((canonical_json(coverage) + "\n").encode()) != coverage_sha256):
         raise ValueError("unbound Observation coverage")
@@ -85,7 +164,7 @@ def observation_swift(coverage, coverage_sha256, opaque_projection, presence_pro
                      f"inherited: {json.dumps(row['inherited'])}),")
     lines += ["    ]", "    static let observationAdmissionApplications: [ProfileAdmissionEvaluator.Application] = ["]
     lines += application_rows(applications)
-    return "\n".join(lines + ["    ]", "}", ""])
+    return "\n".join(lines + ["    ]", *source_output_copy_rows(coverage, protocol), "}", ""])
 
 
 def partition_evidence(coverage, rows, applications):

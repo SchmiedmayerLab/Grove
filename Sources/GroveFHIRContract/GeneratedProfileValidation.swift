@@ -23043,6 +23043,50 @@ extension GeneratedProfileValidation {
             typedPresenceOverlap: []
         ),
     ]
+    static let observationSourceOutputCopies: [String: BundleWrittenEntryChecks.SourceOutputCopyPlan] = [
+        "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate": .init(
+            identity: ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate","0.10.0"],
+            effectiveRuleCount: 725, effectiveReferenceCount: 181,
+            rules: [
+                .init(id: 761, fingerprint: "3de045109593729054ef8fd5851056460cf167e9ea41d4ab95b2795061d02cdb"),
+                .init(id: 866, fingerprint: "3b58cfaa599ab2367fa08cfb49a729f82e1f83925b49766352547b78fa057041"),
+            ], references: [
+                .init(id: 225, canonical: "http://hl7.org/fhir/ValueSet/identifier-type|4.0.1", fingerprint: "562e8109adbce0df381cf3ad60784acea83b8756c1e981759053c93938318c63", resolution: "resolved"),
+                .init(id: 236, canonical: "http://hl7.org/fhir/ValueSet/identifier-type|4.0.1", fingerprint: "b047d15152c6e5e0f69cfecb52b7aad3b268534d7ec52a4fa252a85fda0e8c12", resolution: "resolved"),
+            ]
+        ),
+        "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure": .init(
+            identity: ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure","0.10.0"],
+            effectiveRuleCount: 874, effectiveReferenceCount: 219,
+            rules: [
+                .init(id: 761, fingerprint: "72b4f55e7d1eb2cabd074a7087a50e1a5640de425efc6325faef648131e4eb8c"),
+                .init(id: 866, fingerprint: "aeeab82a17cd8fae049a526fa8bec8fbd053276ef402412208ebed0a3237b06a"),
+            ], references: [
+                .init(id: 225, canonical: "http://hl7.org/fhir/ValueSet/identifier-type|4.0.1", fingerprint: "9524a78a0686d3e58fbcca9dac7adcc77867d378b036cb02fc70c9d63823db89", resolution: "resolved"),
+                .init(id: 236, canonical: "http://hl7.org/fhir/ValueSet/identifier-type|4.0.1", fingerprint: "11ff3a807ebf05c66f5b0a8e319a32c7f3467c288173df1ed48ec3a911d24faf", resolution: "resolved"),
+            ]
+        ),
+        "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-observation": .init(
+            identity: ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-observation","0.10.0"],
+            effectiveRuleCount: 757, effectiveReferenceCount: 200,
+            rules: [
+                .init(id: 866, fingerprint: "8a134caab128fb953e73254c6225d3996cdd5ff4a18ed6cf936550431c06f442"),
+            ], references: [
+                .init(id: 236, canonical: "http://hl7.org/fhir/ValueSet/identifier-type|4.0.1", fingerprint: "c04629d37bfa8e11c710a63a88b445d95cee2b2fe467c5033e4a7614329caf32", resolution: "resolved"),
+            ]
+        ),
+        "https://grovealliance.org/fhir/withings/StructureDefinition/withings-observation": .init(
+            identity: ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-observation","0.10.0"],
+            effectiveRuleCount: 713, effectiveReferenceCount: 190,
+            rules: [
+                .init(id: 761, fingerprint: "1df61e60e577bcfff6b45728d9250e654fa464c5e06d842386a83ba94783f7b4"),
+                .init(id: 866, fingerprint: "f9dd4a3953bda8595c6371dfa6c84250958ed7eb3e652707cbf8439bd533e0c2"),
+            ], references: [
+                .init(id: 225, canonical: "http://hl7.org/fhir/ValueSet/identifier-type|4.0.1", fingerprint: "d1cc764a9b3aaa28bc2ddd0de3b2f5ad25170285a914f2120c62faa759edcfd1", resolution: "resolved"),
+                .init(id: 236, canonical: "http://hl7.org/fhir/ValueSet/identifier-type|4.0.1", fingerprint: "93d2b744752d2c3fa4a8ed9c3c89b16a558a3c5e62fa26eab3f0431a35a2acd8", resolution: "resolved"),
+            ]
+        ),
+    ]
 }
 
 extension GeneratedProfileValidation {

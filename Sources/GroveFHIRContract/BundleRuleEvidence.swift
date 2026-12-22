@@ -16,29 +16,6 @@ import ModelsR4
 
 /// Scoped evidence for an already checked Bundle and its original received bytes.
 package struct BundleRuleEvidence: Equatable, Sendable {
-    package struct Finding: Equatable, Sendable {
-        package enum Status: Hashable, Sendable {
-            case verified
-            case failed
-            case notApplicable
-            case unresolved
-        }
-
-        package let rule: ProfileRuleIdentity
-        package let status: Status
-        /// Original Bundle entry indices involved in this application. Root-only rules have no indices.
-        package let entryIndices: [Int]
-        /// Original resource-relative location when this rule has a single written occurrence.
-        package let resourceLocation: String?
-
-        init(rule: ProfileRuleIdentity, status: Status, entryIndices: [Int], resourceLocation: String? = nil) {
-            self.rule = rule
-            self.status = status
-            self.entryIndices = entryIndices
-            self.resourceLocation = resourceLocation
-        }
-    }
-
     package struct Profile: Equatable, Sendable {
         package let identity: [String]
         package let effectiveRuleCount: Int
@@ -77,6 +54,7 @@ package struct BundleRuleEvidence: Equatable, Sendable {
     package let entryKeyStructures: [EntryKeyStructure]
     package let hostDeviceIdentifierCopies: [Profile]
     package let provenances: [ProvenanceEvidence]
+    package let observationSourceOutputCopies: [Profile]
     package let uninspectedEntryIndices: [Int]
     package var complete: Bool { false }
 }
@@ -216,21 +194,6 @@ extension BundleRuleEvidence {
             inspectProfileClaims(in: resource, type: type, index: index)
         }
 
-        private mutating func inspectProfileClaims(in resource: [String: LosslessJSONValue], type: String, index: Int) {
-            let claims = BundleWrittenEntryChecks.claims(in: resource)
-            if !claims.isEmpty {
-                concreteClaims.insert(index)
-                if graph.kind == .retraction, type == "Provenance" {
-                    let expected = ExchangeGraph.canonicalStrings(ProfileClaims.retractionProvenanceProfiles)
-                    if claims.count == 1, expected.count == 1, claims[0].utf8.elementsEqual(expected[0].utf8) {
-                        exactClaimMode.insert(index)
-                    }
-                } else if BundleWrittenEntryChecks.matchesMode(claims, type: type) {
-                    exactClaimMode.insert(index)
-                }
-            }
-        }
-
         func finish() -> BundleRuleEvidence {
             let findings = bundleFindings()
             let written = LosslessJSONValue.object(root)
@@ -264,6 +227,11 @@ extension BundleRuleEvidence {
                     indices: indicesByType["Device", default: []]
                 ),
                 provenances: provenances,
+                observationSourceOutputCopies: BundleWrittenEntryChecks.sourceOutputCopies(
+                    in: root,
+                    graph: graph,
+                    exactEnvelope: hasExactActiveEnvelope
+                ),
                 uninspectedEntryIndices: uninspected
             )
         }
@@ -492,6 +460,21 @@ extension BundleRuleEvidence.Recorder {
             verified.append(("grove-retraction-direct-profile-1", allIndices))
         }
         return checked.evidence(verified: verified, entryIndices: [])?.findings ?? []
+    }
+
+    private mutating func inspectProfileClaims(in resource: [String: LosslessJSONValue], type: String, index: Int) {
+        let claims = BundleWrittenEntryChecks.claims(in: resource)
+        if !claims.isEmpty {
+            concreteClaims.insert(index)
+            if graph.kind == .retraction, type == "Provenance" {
+                let expected = ExchangeGraph.canonicalStrings(ProfileClaims.retractionProvenanceProfiles)
+                if claims.count == 1, expected.count == 1, claims[0].utf8.elementsEqual(expected[0].utf8) {
+                    exactClaimMode.insert(index)
+                }
+            } else if BundleWrittenEntryChecks.matchesMode(claims, type: type) {
+                exactClaimMode.insert(index)
+            }
+        }
     }
 
     private func indices(_ types: [String]) -> [Int] {

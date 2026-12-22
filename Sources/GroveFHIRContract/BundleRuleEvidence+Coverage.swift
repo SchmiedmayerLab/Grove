@@ -9,6 +9,29 @@
 extension BundleRuleEvidence {
     package typealias EnvelopeCoverage = ProfileCoverage
 
+    package struct Finding: Equatable, Sendable {
+        package enum Status: Hashable, Sendable {
+            case verified
+            case failed
+            case notApplicable
+            case unresolved
+        }
+
+        package let rule: ProfileRuleIdentity
+        package let status: Status
+        /// Original Bundle entry indices involved in this application. Root-only rules have no indices.
+        package let entryIndices: [Int]
+        /// Original resource-relative location when this rule has a single written occurrence.
+        package let resourceLocation: String?
+
+        init(rule: ProfileRuleIdentity, status: Status, entryIndices: [Int], resourceLocation: String? = nil) {
+            self.rule = rule
+            self.status = status
+            self.entryIndices = entryIndices
+            self.resourceLocation = resourceLocation
+        }
+    }
+
     /// Reconciled coverage for one active profile. The source reports retain the occurrence details.
     package struct ProfileCoverage: Equatable, Sendable {
         package let verifiedRuleIDs: [Int]

@@ -56,8 +56,8 @@ class ObservationAdmissionTests(unittest.TestCase):
                          {"grove-mobile-observation", "providers-observation"})
 
     def test_deterministic_render_and_missing_reference(self):
-        first = observation_swift(self.coverage, self.sha, self.opaque, self.presence)
-        second = observation_swift(self.coverage, self.sha, self.opaque, self.presence)
+        first = observation_swift(self.coverage, self.sha, self.opaque, self.presence, {})
+        second = observation_swift(self.coverage, self.sha, self.opaque, self.presence, {})
         self.assertEqual(first, second)
         row = next(row for row in self.coverage["snapshots"]
                    if row["identity"][1].endswith("/grove-mobile-blood-pressure"))

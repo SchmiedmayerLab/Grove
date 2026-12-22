@@ -81,7 +81,7 @@ def admission_tables(index, roots, coverage, raw, archives, claims, protocol):
         questionnaire_swift(index, roots, coverage, claims, opaque, presence, domain, REVISION, coverage_sha),
         study_swift(index, roots, coverage, opaque, presence, domain, REVISION, coverage_sha, protocol),
         adapter_resource_swift(index, roots, coverage, claims, protocol, opaque, presence, coverage_sha=coverage_sha),
-        observation_swift(coverage, coverage_sha, opaque, presence),
+        observation_swift(coverage, coverage_sha, opaque, presence, protocol),
         active_provenance_swift(coverage, claims, opaque, presence, coverage_sha, protocol),
         exchange_envelope_swift(index, coverage, coverage_sha),
         exchange_entry_key_absence_swift(coverage, protocol),
