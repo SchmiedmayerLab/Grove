@@ -60,9 +60,9 @@ public struct ExchangeRecord: Sendable, Hashable {
         version: RecordVersion,
         outputFullURLs: [String],
         entries: [(fullURL: String, json: Data)],
-        timestamp: String
+        framing: ExchangeGraph.Kind.BundleFraming
     ) {
-        let bundle = kind.graphKind.bundleBytes(entries: entries.map(\.json), timestamp: timestamp)
+        let bundle = framing.bytes(entries: entries.map(\.json))
         self.kind = kind
         self.subject = subject
         self.sourceRecord = sourceRecord
@@ -148,6 +148,32 @@ extension OpaqueIdentityScope {
 
 
 extension ExchangeGraph.Kind {
+    /// The canonical bytes surrounding the entries and their separators.
+    struct BundleFraming: Sendable {
+        private static let prefix = Data(#"{"entry":["#.utf8)
+        private static let separator = UInt8(ascii: ",")
+        let suffix: Data
+
+        func overhead(entryCount: Int) -> Int {
+            Self.prefix.count + suffix.count + max(0, entryCount - 1)
+        }
+
+        func bytes(entries: [Data]) -> (json: Data, ranges: [Swift.Range<Int>]) {
+            var json = Self.prefix
+            var ranges: [Swift.Range<Int>] = []
+            ranges.reserveCapacity(entries.count)
+            for (index, entry) in entries.enumerated() {
+                if index > 0 {
+                    json.append(Self.separator)
+                }
+                ranges.append(json.count..<(json.count + entry.count))
+                json.append(entry)
+            }
+            json.append(suffix)
+            return (json, ranges)
+        }
+    }
+
     /// The kind's Bundle profile as its canonical text.
     var profileValue: String {
         profile.value?.url.absoluteString ?? ""
@@ -161,6 +187,10 @@ extension ExchangeGraph.Kind {
         timestamp: String,
         transportIdentifier: BusinessIdentifier? = nil
     ) -> (json: Data, ranges: [Swift.Range<Int>]) {
+        bundleFraming(timestamp: timestamp, transportIdentifier: transportIdentifier).bytes(entries: entries)
+    }
+
+    func bundleFraming(timestamp: String, transportIdentifier: BusinessIdentifier? = nil) -> BundleFraming {
         var header: [String: LosslessJSONValue] = [
             "meta": .object(["profile": .array([.string(profileValue)])]),
             "resourceType": .string(ResourceType.bundle.rawValue),
@@ -173,18 +203,8 @@ extension ExchangeGraph.Kind {
                 "value": .string(transportIdentifier.value)
             ])
         }
-        var json = Data(#"{"entry":["#.utf8)
-        var ranges: [Swift.Range<Int>] = []
-        ranges.reserveCapacity(entries.count)
-        for (index, entry) in entries.enumerated() {
-            if index > 0 {
-                json.append(UInt8(ascii: ","))
-            }
-            ranges.append(json.count..<(json.count + entry.count))
-            json.append(entry)
-        }
-        json.append(contentsOf: "],".utf8)
-        json.append(LosslessJSONValue.object(header).canonicalBytes().dropFirst())
-        return (json, ranges)
+        var suffix = Data("],".utf8)
+        suffix.append(LosslessJSONValue.object(header).canonicalBytes().dropFirst())
+        return BundleFraming(suffix: suffix)
     }
 }

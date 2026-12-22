@@ -63,6 +63,86 @@ struct ExchangeBundlePackerTests {
         }
     }
 
+    @Test("Record preflight sizes shared and disjoint closures in packed order")
+    func recordPlan() throws {
+        let enrolled = try Fixtures.assembler(studies: [Fixtures.enrollment()])
+        let unrelated = try Fixtures.assembler(operatingSystemVersion: "26.1.0")
+        let staged = try [
+            Fixtures.record(nativeRecordID: "enrolled-1", assembler: enrolled),
+            Fixtures.record(nativeRecordID: "unrelated", assembler: unrelated),
+            Fixtures.record(nativeRecordID: "enrolled-2", at: Fixtures.instant.addingTimeInterval(1), assembler: enrolled)
+        ]
+        try #require(staged[0].sharedNodeFullURLs.isDisjoint(with: staged[1].sharedNodeFullURLs))
+        try #require(staged[0].sharedNodeFullURLs == staged[2].sharedNodeFullURLs)
+        var packer = ExchangeBundlePacker(kind: .active)
+        for record in staged {
+            try #require(packer.insert(record) == .inserted)
+        }
+        let packed = try packer.bundle(packedAt: Fixtures.instant.addingTimeInterval(3_600))
+        let original = String(decoding: packed.json, as: UTF8.self)
+        let withLexemes = original.replacingOccurrences(of: #""value":72"#, with: #""value":72.0"#)
+        try #require(withLexemes != original)
+        let graph = try ExchangeGraph(validating: Data(withLexemes.utf8), kind: .active)
+        #expect(graph.recordCount == staged.count)
+        let plan = try graph.recordPlan()
+        #expect(plan.indices.map { plan.version(at: $0) } == staged.map(\.version))
+        let packedURLs = (graph.bundle.entry ?? []).compactMap { $0.fullUrl?.value?.url.absoluteString }
+        var total = 0
+        for index in plan.indices.reversed() {
+            let record = plan.record(at: index)
+            let stagedRecord = staged[index]
+            #expect(record.outputFullURLs == stagedRecord.outputFullURLs)
+            #expect(record.sharedNodeFullURLs == stagedRecord.sharedNodeFullURLs)
+            let expectedURLs = Set(stagedRecord.entries.map(\.fullURL))
+            #expect(record.entries.map(\.fullURL) == packedURLs.filter { expectedURLs.contains($0) })
+            let text = String(decoding: record.json, as: UTF8.self)
+            #expect(text.contains(#""value":72.0"#))
+            let root = try #require(try JSONSerialization.jsonObject(with: record.json) as? [String: Any])
+            let stagedRoot = try #require(try JSONSerialization.jsonObject(with: stagedRecord.json) as? [String: Any])
+            #expect(root["timestamp"] as? String == stagedRoot["timestamp"] as? String)
+            #expect(plan.byteCount(at: index) == record.json.count)
+            total += record.json.count
+        }
+        #expect(plan.totalByteCount == total)
+    }
+
+    @Test("The record plan includes both enrollments in a shared study")
+    func recordPlanIncludesBothEnrollments() throws {
+        let first = try Fixtures.record(
+            nativeRecordID: "first-enrollment",
+            assembler: Fixtures.assembler(studies: [Fixtures.enrollment()])
+        )
+        let second = try Fixtures.record(
+            nativeRecordID: "second-enrollment",
+            assembler: Fixtures.assembler(studies: [Fixtures.enrollment(enrollment: "enrollment-2")])
+        )
+        try #require(first.sharedNodeFullURLs != second.sharedNodeFullURLs)
+        var packer = ExchangeBundlePacker(kind: .active)
+        try #require(packer.insert(first) == .inserted)
+        try #require(packer.insert(second) == .inserted)
+        let graph = try packer.bundle(packedAt: Fixtures.instant.addingTimeInterval(60))
+        let packed = try LosslessJSONValue(parsing: graph.json)
+        let entries = try #require(packed.object?["entry"]?.array)
+        let shared = first.sharedNodeFullURLs.union(second.sharedNodeFullURLs)
+        let plan = try graph.recordPlan()
+        #expect(plan.indices.count == 2)
+        for (index, staged) in [first, second].enumerated() {
+            let original = try LosslessJSONValue(parsing: staged.json)
+            var expected = try #require(original.object)
+            let membership = shared.union(staged.entries.map(\.fullURL))
+            expected["entry"] = .array(entries.filter { entry in
+                guard let url = entry.object?["fullUrl"]?.string else {
+                    return false
+                }
+                return membership.contains(url)
+            })
+            let bytes = LosslessJSONValue.object(expected).canonicalBytes()
+            #expect(plan.version(at: index) == staged.version)
+            #expect(plan.byteCount(at: index) == bytes.count)
+            #expect(plan.record(at: index).json == bytes)
+        }
+    }
+
     @Test("Packing states the packing instant and the transport id, and changes no record")
     func bundleHeader() throws {
         let record = try Fixtures.record()
@@ -356,6 +436,11 @@ struct ExchangeBundlePackerTests {
         // The two records share the application Device and its host.
         #expect(graph.bundle.entry?.count == 4)
         #expect(records[0].json == first.json)
+        let plan = try graph.recordPlan()
+        #expect(graph.recordCount == 2)
+        #expect(plan.indices.map { plan.version(at: $0) } == [first.version, second.version])
+        #expect(plan.indices.map { plan.record(at: $0).json } == [first.json, second.json])
+        #expect(plan.totalByteCount == first.json.count + second.json.count)
     }
 
     @Test("An empty packer has no Bundle to state")
