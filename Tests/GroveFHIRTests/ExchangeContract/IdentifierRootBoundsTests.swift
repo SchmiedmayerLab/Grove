@@ -75,6 +75,22 @@ struct IdentifierRootBoundsTests {
     }
 
     @Test
+    func planIncludesExactResidualBounds() throws {
+        let application = try #require(GeneratedProfileValidation.clinicalAdmissionApplications.first { $0.identity == attachment })
+        let plan = try #require(ProfileAdmissionEvaluator.makePlan(
+            applications: [application], resourceType: "DocumentReference", inventoryCoverage: GeneratedProfileValidation.coverageSHA256
+        ))
+        #expect(plan.identifierBounds == (try bounds(attachment)))
+        let value = try written("")
+        let expected = try admission(value, identity: attachment)
+        let diagnostics = try ProfileAdmissionEvaluator.failures(written: value, identity: attachment, plans: [attachment: plan])
+        #expect(expected.count == 1)
+        #expect(expected.allSatisfy { failure in
+            diagnostics.contains { $0.location == failure.location && $0.reason.contains("rule \(failure.ruleID) failed") }
+        })
+    }
+
+    @Test
     func malformedAndModifierContextsDeferBounds() throws {
         for members in [
             #", "identifier":[]"#, #", "identifier":{}"#, #", "identifier":[null]"#,

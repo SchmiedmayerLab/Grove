@@ -34,12 +34,14 @@ extension RequiredBindingEvaluator {
 
     enum PlanActionCode: Sendable, Equatable {
         case action
+        case condition
         case relatedAction
         case participant
 
         var nestedParent: String? {
             switch self {
             case .action: nil
+            case .condition: "condition"
             case .relatedAction: "relatedAction"
             case .participant: "participant"
             }

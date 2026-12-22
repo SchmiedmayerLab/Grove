@@ -1,0 +1,390 @@
+# This source file is part of the Grove open-source project
+# SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+# SPDX-License-Identifier: MIT
+
+"""Focused source orchestration controls; no real generator or compiler is launched."""
+
+from contextlib import ExitStack, redirect_stderr
+from copy import deepcopy
+import io
+import json
+from pathlib import Path
+import runpy
+import sys
+import tempfile
+import unittest
+from unittest.mock import sentinel, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import generate_grove_fhir_profile_validation as profiles
+import generate_grove_fhir_full_guide as full
+import generate_grove_fhir_adapter_resource_admission as adapter
+import generate_grove_fhir_observation_admission as observation
+import generate_opaque_identifier_plans as opaque
+
+
+def encoded(report):
+    return (profiles.canonical_json(report) + "\n").encode()
+
+
+class FullGuideTests(unittest.TestCase):
+    def setUp(self):
+        self.coverage = {"guideRevision": profiles.REVISION, "nativeAdmissionQualified": False}
+        self.raw = encoded(self.coverage)
+        self.sha = profiles.digest(self.raw)
+        self.claims = {"observationAdapterClaim": {}, "sensorRecordingDocumentClaim": {"profiles": ["sensor"]}}
+        self.protocol = {"lifecycle": {"active": {"adapterOnlyOutputProfileClaims": {}}}}
+        self.files = {
+            "catalog/measurement-catalog.json": b"{}",
+            "catalog/profile-claims.json": encoded(self.claims),
+            "catalog/healthkit-adapter.json": b"{}",
+            "catalog/providers-adapter.json": b"{}",
+            "catalog/exchange-protocol.json": encoded(self.protocol),
+            profiles.MDC_CATALOG: b"{}",
+        }
+        self.archives = {full.CORE: Path("packages/core.tgz"), full.MOBILE: Path("packages/mobile.tgz")}
+
+    def test_full_admission_order_and_single_shared_input(self):
+        renderers = [
+            ("generate_grove_fhir_heart_rate_admission.admission_swift", "wearable"),
+            ("generate_grove_fhir_clinical_admission.clinical_swift", "clinical"),
+            ("generate_grove_fhir_clinical_admission.recording_swift", "recording"),
+            ("generate_grove_fhir_questionnaire_admission.questionnaire_swift", "questionnaire"),
+            ("generate_grove_fhir_study_admission.study_swift", "study"),
+            ("generate_grove_fhir_adapter_resource_admission.adapter_resource_swift", "adapter"),
+            ("generate_grove_fhir_observation_admission.observation_swift", "observation"),
+            ("generate_grove_fhir_active_provenance.active_provenance_swift", "active"),
+            ("generate_grove_fhir_full_guide.exchange_envelope_swift", "envelope"),
+            ("generate_grove_fhir_full_guide.exchange_entry_key_absence_swift", "entry-key"),
+            ("generate_grove_fhir_retraction_admission.retraction_swift", "retraction"),
+        ]
+        with ExitStack() as stack:
+            render = {name: stack.enter_context(patch(path, return_value=name + "|")) for path, name in renderers}
+            projections = stack.enter_context(patch("generate_grove_fhir_heart_rate_admission.projections",
+                                                     return_value=(sentinel.opaque, sentinel.presence)))
+            domain = stack.enter_context(patch("generate_grove_fhir_domain_containment.inventory_applications",
+                                                return_value=(sentinel.kinds, sentinel.groups, sentinel.domain)))
+            actual = full.admission_tables(sentinel.index, sentinel.roots, self.coverage, self.raw,
+                                           self.archives, self.claims, self.protocol)
+            self.assertEqual(actual, "wearable|clinical|recording|questionnaire|study|adapter|observation|active|envelope|entry-key|retraction|")
+            projections.assert_called_once_with(self.coverage, self.archives[full.CORE], self.archives[full.MOBILE])
+            domain.assert_called_once_with(self.coverage, self.archives[full.CORE], Path("packages"), profiles.REVISION)
+            shared = (sentinel.index, sentinel.roots, self.coverage)
+            render["wearable"].assert_called_once_with(self.coverage, self.sha, sentinel.opaque, sentinel.presence)
+            render["clinical"].assert_called_once_with(*shared, self.claims, sentinel.opaque, sentinel.presence,
+                                                       sentinel.domain, profiles.REVISION, self.sha)
+            render["recording"].assert_called_once_with(*shared, self.claims, sentinel.opaque, sentinel.presence,
+                                                         profiles.REVISION, self.sha)
+            render["questionnaire"].assert_called_once_with(*shared, self.claims, sentinel.opaque, sentinel.presence,
+                                                            sentinel.domain, profiles.REVISION, self.sha)
+            render["study"].assert_called_once_with(*shared, sentinel.opaque, sentinel.presence,
+                                                     sentinel.domain, profiles.REVISION, self.sha)
+            render["adapter"].assert_called_once_with(*shared, self.claims, self.protocol,
+                                                       sentinel.opaque, sentinel.presence, coverage_sha=self.sha)
+            render["observation"].assert_called_once_with(self.coverage, self.sha, sentinel.opaque, sentinel.presence)
+            render["active"].assert_called_once_with(self.coverage, self.claims, sentinel.opaque, sentinel.presence, self.sha)
+            render["envelope"].assert_called_once_with(sentinel.index, self.coverage, self.sha)
+            render["entry-key"].assert_called_once_with(self.coverage)
+            render["retraction"].assert_called_once_with(*shared, self.protocol, sentinel.opaque, sentinel.presence, profiles.REVISION, self.sha)
+
+    def test_exchange_entry_descendants_exclude_parent_and_nonlocal_rules(self):
+        response = "Bundle.entry.response"
+        local = {
+            "key": "ele-1",
+            "expression": "hasValue() or (children().count() > id.count())",
+            "source": "http://hl7.org/fhir/StructureDefinition/Element",
+        }
+        rules = [
+            dict(element=response, kind="max"),
+            dict(element=response + ".status", kind="min"),
+            dict(element=response + ".status", kind="constraint", value=local),
+            dict(element=response + ".status", kind="constraint", value=dict(local, expression="%resource.exists()")),
+            dict(element=response + ".status", kind="constraint", value=dict(local, source="Element")),
+            dict(element=response + ".modifierExtension", kind="isModifier"),
+            dict(element="Bundle.entry.responseOther.status", kind="type"),
+            dict(element=response + ".status", kind="type"),  # Not owned by this snapshot.
+        ]
+        self.assertEqual(full.exchange_entry_descendant_rules(rules, set(range(7)), "response"), {1, 2})
+
+    def test_exchange_reference_absence_checks_only_conditional_or_prohibited_snapshot_edges(self):
+        def edge(path, applicability="conditional", resolution="resolved"):
+            return dict(element=path, applicability=applicability, resolution=resolution, canonical="urn:example:target")
+
+        refs = [
+            edge("Bundle.entry.request.method", "prohibited"),
+            edge("Bundle.identifier.assigner"),
+            edge("Bundle.language"),
+            edge("Bundle.entry.extension:entryKey"),
+            edge("$profile", "profile"),
+            edge("Bundle.link", resolution="unresolved"),
+            edge("Bundle.signature"),
+        ]
+        profile = dict(identity=["package", "urn:example:bundle", "revision"], references=list(range(6)))
+        actual = "\n".join(full.exchange_reference_absence_rows(dict(references=refs), profile))
+        self.assertIn('.init(scope: .entry, member: "request"', actual)
+        self.assertIn('.init(scope: .identifier, member: "assigner"', actual)
+        self.assertIn('.init(scope: .root, member: "language"', actual)
+        self.assertNotIn('extension', actual)
+        self.assertNotIn('link', actual)
+        self.assertNotIn('signature', actual)
+        self.assertEqual(actual.count('.init(id:'), 3)
+
+    def test_wrong_or_qualified_coverage_fails_before_projection(self):
+        for report, raw in ((self.coverage, self.raw + b" "),
+                            (dict(self.coverage, nativeAdmissionQualified=True), self.raw),
+                            (dict(self.coverage, guideRevision="wrong"), self.raw)):
+            with patch("generate_grove_fhir_heart_rate_admission.projections") as projection:
+                with self.assertRaisesRegex(ValueError, "unbound full-guide coverage"):
+                    full.admission_tables(sentinel.index, sentinel.roots, report, raw,
+                                          self.archives, self.claims, self.protocol)
+                projection.assert_not_called()
+
+    def test_verified_archive_mode_reuses_index_for_provenance(self):
+        packages, archives, roots, closure = sentinel.packages, self.archives, sentinel.roots, sentinel.closure
+        source = type("Source", (), {"machine": self.files})()
+        with patch.object(profiles, "verify_public_source", return_value=(source, packages, archives, roots, closure, "timezone")), \
+                patch.object(profiles, "load_resources", return_value=sentinel.index) as load, \
+                patch.object(profiles, "generate_from_index", return_value=("profile", "coverage")) as generate, \
+                patch("generate_grove_fhir_provenance_validation.facts", return_value=(sentinel.facts, sentinel.targets)) as facts, \
+                patch("generate_grove_fhir_provenance_validation.swift", return_value="provenance"):
+            result = profiles.generate_source(Path("source"), Path("assets"))
+            self.assertEqual(result, ("profile", "coverage", "timezone", "provenance"))
+            from generate_grove_fhir_provenance_validation import TERMINOLOGY
+            load.assert_called_once_with(packages, archives, closure, Path("assets"), additional_terminology=TERMINOLOGY)
+            generate.assert_called_once_with(sentinel.index, archives, roots, closure, Path("assets"), self.files, profiles.SOURCE_EVIDENCE_SHA)
+            facts.assert_called_once_with(sentinel.index, roots)
+
+    def test_append_only_descriptors_and_residual_gate(self):
+        identity = ["package", "canonical", "version"]
+        old = {"family": {"fields": [{"ruleID": 1, "table": 0}], "tables": ["existing"],
+                          "profiles": [{"identity": identity, "fieldIndexes": [0],
+                                        "unmapped": [{"ruleID": 2, "reason": "unmapped"}, {"ruleID": 3, "reason": "unmapped"}]}]}}
+        old["rules"] = [{"element": "unused"}] * 4
+        new = deepcopy(old)
+        new["family"]["fields"].append({"ruleID": 2, "table": 1})
+        new["family"]["tables"].append("appended")
+        new["family"]["profiles"][0]["fieldIndexes"].append(1)
+        new["family"]["profiles"][0]["unmapped"] = [{"ruleID": 3, "reason": "unmapped"}]
+        self.assertEqual(full.check_extension(old, new, "family", ("fields", "tables"), "unmapped"),
+                         [(tuple(identity), 2, 1, {"ruleID": 2, "table": 1})])
+        for mutation in ("field", "table", "prior_index", "drop_residual", "change_residual", "unused_field", "unused_table"):
+            changed = deepcopy(new)
+            if mutation == "field":
+                changed["family"]["fields"][0]["ruleID"] = 9
+            elif mutation == "table":
+                changed["family"]["tables"][0] = "changed"
+            elif mutation == "prior_index":
+                changed["family"]["profiles"][0]["fieldIndexes"] = [1]
+            elif mutation == "drop_residual":
+                changed["family"]["profiles"][0]["unmapped"] = []
+            elif mutation == "change_residual":
+                changed["family"]["profiles"][0]["unmapped"][0]["reason"] = "changed"
+            elif mutation == "unused_field":
+                changed["family"]["fields"].append({"ruleID": 4, "table": 1})
+            else:
+                changed["family"]["tables"].append("unused")
+            with self.assertRaises(ValueError):
+                full.check_extension(old, changed, "family", ("fields", "tables"), "unmapped")
+        with self.assertRaisesRegex(ValueError, "unexpected prior"):
+            full.verify_append_only(self.raw, self.raw)
+
+    def test_explicit_coverage_digest_propagates_into_sidecars_and_adapter(self):
+        with patch.object(adapter, "selections", return_value=[("Specimen", ["package", "canonical", "version"])]), \
+             patch.object(adapter, "profile_applications", return_value=[sentinel.application]), \
+             patch.object(adapter, "application_rows", return_value=["row"]), \
+             patch.object(adapter, "residual_registration", return_value="six-rule-registration"):
+            text = adapter.adapter_resource_swift(sentinel.index, sentinel.roots, self.coverage, self.claims,
+                                                  self.protocol, sentinel.opaque, sentinel.presence, coverage_sha=self.sha)
+            self.assertIn(self.sha, text)
+            self.assertIn("six-rule-registration", text)
+            with self.assertRaises(ValueError):
+                adapter.adapter_resource_swift(sentinel.index, sentinel.roots, self.coverage, self.claims,
+                                               self.protocol, sentinel.opaque, sentinel.presence)
+        with self.assertRaisesRegex(ValueError, "unbound Observation"):
+            observation.observation_swift(self.coverage, "0" * 64, sentinel.opaque, sentinel.presence)
+        with patch.object(opaque, "plans", return_value=({}, (), {})):
+            self.assertIn(self.sha, opaque.render(self.raw, expected_coverage=self.sha))
+            with self.assertRaises(ValueError):
+                opaque.render(self.raw)
+
+    def test_bundle_rebind_exact_historical_and_formatted_catalogs(self):
+        root = Path(__file__).resolve().parents[2]
+        text = (root / "Sources/GroveFHIRContract/BundleRuleAttributionCatalog.swift").read_text(encoding="utf-8")
+        old_row = f'        "{profiles.REVISION}": ["{full.GUIDE_REPIN_COVERAGE}"],\n'
+        successor = f'        "{profiles.REVISION}": ["{full.GUIDE_REPIN_COVERAGE}", "{full.EXACT_GUIDE_COVERAGE}"],\n'
+        condition_row = successor.removesuffix("],\n") + f', "{full.STUDY_CONDITION_COVERAGE}"],\n'
+        self.assertEqual(text.count(condition_row), 1)
+        historical = text.replace(condition_row, successor, 1)
+        previous = text.replace(condition_row, "", 1)
+        self.assertEqual(full.rebind_bundle_catalog(previous, full.EXACT_GUIDE_COVERAGE), historical)
+        self.assertEqual(full.rebind_bundle_catalog(historical, full.EXACT_GUIDE_COVERAGE), historical)
+        self.assertEqual(full.rebind_bundle_catalog(text.replace(condition_row, old_row), full.EXACT_GUIDE_COVERAGE), historical)
+        with self.assertRaisesRegex(ValueError, "exact reviewed predecessor"):
+            full.rebind_bundle_catalog(historical + old_row, full.EXACT_GUIDE_COVERAGE)
+        with self.assertRaisesRegex(ValueError, "exact reviewed predecessor"):
+            full.rebind_bundle_catalog(historical + successor, full.EXACT_GUIDE_COVERAGE)
+        self.assertEqual(full.rebind_bundle_catalog(historical, full.STUDY_CONDITION_COVERAGE), text)
+        self.assertEqual(full.rebind_bundle_catalog(text, full.STUDY_CONDITION_COVERAGE), text)
+        with self.assertRaisesRegex(ValueError, "exact reviewed predecessor"):
+            full.rebind_bundle_catalog(text, full.EXACT_GUIDE_COVERAGE)
+        with self.assertRaisesRegex(ValueError, "exact reviewed predecessor"):
+            full.rebind_bundle_catalog(text + old_row, full.STUDY_CONDITION_COVERAGE)
+        text = previous
+        prior = (full.PRIOR_COVERAGE,)
+        guide = (*prior, full.FULL_COVERAGE)
+        combined = (*guide, full.COMBINED_COVERAGE)
+        direct = (*combined, full.DIRECT_PRIMITIVE_COVERAGE)
+        required = (*direct, full.REQUIRED_BINDING_COVERAGE)
+        # Construct each exact source independently of the generator's row formatter.
+        def row(pins, legacy=False):
+            if legacy or len(pins) == 1:
+                return f'        "{full.PREVIOUS_REVISION}": [' + ", ".join(f'"{pin}"' for pin in pins) + "],"
+            return (f'        "{full.PREVIOUS_REVISION}": [\n'
+                    + ",\n".join(f'            "{pin}"' for pin in pins) + "\n        ],")
+
+        current = row(required)
+        self.assertEqual(text.count(current), 1)
+
+        def catalog(pins, legacy=False):
+            return text.replace(current, row(pins, legacy))
+
+        transitions = (
+            (prior, prior, full.PRIOR_BUNDLE_CATALOG),
+            (prior, guide, full.PRIOR_BUNDLE_CATALOG),
+            (guide, (*guide, full.PRIMITIVE_COVERAGE), full.FULL_BUNDLE_CATALOG),
+            (guide, combined, full.FULL_BUNDLE_CATALOG),
+            (combined, direct, full.COMBINED_BUNDLE_CATALOG),
+            (direct, required, full.DIRECT_PRIMITIVE_BUNDLE_CATALOG),
+        )
+        for before, after, historical_digest in transitions:
+            with self.subTest(coverage=after[-1]):
+                self.assertEqual(profiles.digest(catalog(before, legacy=True).encode()), historical_digest)
+                expected = catalog(after)
+                for pins in (before, after):
+                    for legacy in (True, False):
+                        self.assertEqual(full.rebind_bundle_catalog(catalog(pins, legacy), after[-1]), expected)
+                self.assertEqual(full.rebind_bundle_catalog(expected, after[-1]), expected)
+                for pins in (before, after):
+                    for legacy in (True, False):
+                        source = catalog(pins, legacy)
+                        for invalid in (
+                            source + "changed",
+                            source.replace("effectiveRuleCount", "changedRuleCount", 1),
+                            source.replace("9979c5e1", "1979c5e1", 1),
+                            source.replace(row(pins, legacy), row(pins, legacy) * 2),
+                            source.replace(row(pins, legacy), " " + row(pins, legacy)),
+                            source.replace(pins[0], "0" * 64, 1),
+                            catalog((*pins, "0" * 64), legacy),
+                        ):
+                            with self.assertRaisesRegex(ValueError, "exact reviewed predecessor"):
+                                full.rebind_bundle_catalog(invalid, after[-1])
+                if len(after) > 1:
+                    with self.assertRaises(ValueError):
+                        full.rebind_bundle_catalog(catalog(tuple(reversed(after))), after[-1])
+        for target in (full.PRIMITIVE_COVERAGE, full.COMBINED_COVERAGE, full.DIRECT_PRIMITIVE_COVERAGE, full.REQUIRED_BINDING_COVERAGE):
+            with self.assertRaises(ValueError):
+                full.rebind_bundle_catalog(catalog(prior), target)
+        for target in ("0" * 64, "X" * 64, ""):
+            with self.assertRaises(ValueError):
+                full.rebind_bundle_catalog(text, target)
+        with self.assertRaises(ValueError):
+            full.rebind_bundle_catalog(catalog((*guide, full.PRIMITIVE_COVERAGE)), full.COMBINED_COVERAGE)
+        with self.assertRaises(ValueError):
+            full.rebind_bundle_catalog(catalog(combined), full.REQUIRED_BINDING_COVERAGE)
+
+
+    def test_static_output_uses_same_coverage_and_compiler_for_all_plan_families(self):
+        path = Path(__file__).resolve().parents[1] / "generate-grove-fhir-static-invariants.py"
+        scope = runpy.run_path(str(path))
+        with patch.dict(scope["render_all"].__globals__, {"render": lambda *args: "wearable"}), \
+                patch("generate_grove_fhir_domain_containment.render_domain_containment", return_value="domain") as domain, \
+                patch("generate_grove_fhir_audiogram_plan.audiogram_swift", return_value="\naudiogram") as audiogram:
+            result = scope["render_all"](self.raw, self.archives[full.CORE], self.archives[full.MOBILE], Path("compiler"))
+            self.assertEqual(result, "wearable\ndomain\naudiogram")
+            domain.assert_called_once_with(self.raw, self.archives[full.CORE], Path("packages"), Path("compiler"), profiles.REVISION)
+            audiogram.assert_called_once_with(self.coverage, Path("compiler"))
+
+    def test_static_payload_gate_rejects_stale_inventory_or_bytes_without_compiler(self):
+        from generate_grove_fhir_audiogram_plan import PROFILE, KEY, RULE, PLAN
+        root = Path(__file__).resolve().parents[2]
+        script = root / "Scripts/generate-grove-fhir-static-invariants.py"
+        function = runpy.run_path(str(script))["verify_static_pins"]
+        text = (root / "Sources/GroveFHIRContract/GeneratedStaticMobileObservationInvariants.swift").read_text()
+        coverage = full.STUDY_CONDITION_COVERAGE
+        function(text, coverage)
+        with self.assertRaisesRegex(ValueError, "inventory pin"):
+            function(text, full.DIRECT_PRIMITIVE_COVERAGE)
+        marker = "enum GeneratedAudiogramInvariant {"
+        prefix, audiogram = text.split(marker)
+        marker2 = "\nenum GeneratedAudiogramValues {"
+        invariant, values = audiogram.split(marker2)
+        first_payload = prefix.split('base64: """', 1)[1].split('"""', 1)[0]
+        changed_payload = first_payload.replace(first_payload.strip()[0], "Z" if first_payload.strip()[0] != "Z" else "Y", 1)
+        with self.assertRaisesRegex(ValueError, "payload"):
+            function(prefix.replace(first_payload, changed_payload, 1) + marker + audiogram, coverage)
+        invariant_payload = invariant.split('planBase64 = """', 1)[1].split('"""', 1)[0]
+        changed_invariant_payload = invariant_payload.replace(invariant_payload.strip()[0], "Z" if invariant_payload.strip()[0] != "Z" else "Y", 1)
+        for changed in ("", marker + invariant + marker + audiogram,
+                        marker + invariant.replace(invariant_payload, changed_invariant_payload, 1) + marker2 + values,
+                        marker + invariant.replace(coverage, full.DIRECT_PRIMITIVE_COVERAGE) + marker2 + values,
+                        marker + invariant.replace(f"rule = {RULE}", "rule = 1") + marker2 + values,
+                        marker + invariant.replace(KEY, "foreign") + marker2 + values,
+                        marker + invariant.replace(PROFILE[1], "foreign") + marker2 + values,
+                        marker + invariant.replace(PLAN, "0" * 64) + marker2 + values,
+                        marker + invariant + marker2 + values.replace(coverage, full.DIRECT_PRIMITIVE_COVERAGE)):
+            with self.assertRaises(ValueError):
+                function(prefix + changed, coverage)
+
+    def test_profile_cli_checks_all_generated_members_and_preserves_files_on_failure(self):
+        script = Path(__file__).resolve().parents[1] / "generate-grove-fhir-swift-contract.py"
+        scope = runpy.run_path(str(script))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            paths = {key: root / key for key in ("validation", "coverage", "timezone", "provenance", "opaque", "static", "bundle")}
+            paths["bundle"].write_text("prior-bundle")
+            prior = root / "prior"
+            prior.write_bytes(b"reviewed")
+            argv = [str(script), "--profile-source-evidence", "source", "--profile-validator-assets", "assets",
+                    "--profile-prior-coverage", str(prior), "--profile-plan-compiler", "compiler"]
+            for key, path in paths.items():
+                option = "bundle-catalog" if key == "bundle" else key + "-output"
+                argv += ["--profile-" + option, str(path)]
+            with patch.object(profiles, "generate_source", return_value=("validation", self.raw.decode(), "timezone", "provenance")), \
+                    patch.object(full, "verify_append_only") as verify, \
+                    patch.object(full, "rebind_bundle_catalog", return_value="bundle") as bundle, \
+                    patch.object(opaque, "render", return_value="opaque") as render, \
+                    patch("runpy.run_path", return_value={"render_all": lambda *args: "static", "verify_static_pins": lambda *args: None}), \
+                    patch.object(sys, "argv", argv):
+                verify.side_effect = ValueError("prior failed")
+                with self.assertRaisesRegex(ValueError, "prior failed"):
+                    scope["main"]()
+                self.assertEqual(paths["bundle"].read_text(), "prior-bundle")
+                self.assertFalse(paths["validation"].exists())
+                render.assert_not_called()
+                verify.side_effect = None
+                self.assertEqual(scope["main"](), 0)
+                verify.assert_called_with(b"reviewed", self.raw)
+                render.assert_called_with(self.raw, expected_coverage=self.sha)
+                bundle.assert_called_with("prior-bundle", self.sha)
+                self.assertEqual({name: path.read_text() for name, path in paths.items()},
+                                 {"validation": "validation", "coverage": self.raw.decode(), "timezone": "timezone",
+                                  "provenance": "provenance", "opaque": "opaque", "static": "static", "bundle": "bundle"})
+                paths["static"].write_text("stale")
+                with patch.object(sys, "argv", argv + ["--check"]), redirect_stderr(io.StringIO()):
+                    self.assertEqual(scope["main"](), 1)
+                self.assertEqual(paths["static"].read_text(), "stale")
+
+    def test_profile_write_refuses_missing_verified_baseline_or_compiler(self):
+        script = Path(__file__).resolve().parents[1] / "generate-grove-fhir-swift-contract.py"
+        scope = runpy.run_path(str(script))
+        with patch.object(sys, "argv", [str(script), "--profile-source-evidence", "source",
+                                       "--profile-validator-assets", "assets"]), \
+                patch.object(profiles, "generate_source") as produce, redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as failure:
+                scope["main"]()
+            self.assertEqual(failure.exception.code, 2)
+            produce.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -158,6 +158,7 @@ public enum WearableProfileValidator {
             requiredCodeSets: requiredCodeSets,
             references: references,
             recordBundleEvidence: recordBundleEvidence,
+            clinical: nil,
             inspect: { $0.result(at: $1) }
         )
     }
@@ -198,6 +199,12 @@ public enum WearableProfileValidator {
             if resource["resourceType"]?.string == "Device" {
                 let result = DeviceProfileValidation.validate(written, references: nil)
                 if result.outcome == .invalid { errors += indexed(result, at: index) } else { pending += indexed(result, at: index) }
+            } else if kind == .active, let result = StudyProfileInspection.inspectUnprofiledContext(written) {
+                if result.outcome == .invalid { errors += indexed(result, at: index) } else { pending += indexed(result, at: index) }
+            } else {
+                var findings = writtenPeriodDiagnostics(resource, active: kind == .active)
+                findings += writtenHeartRateDiagnostics(written, existing: findings)
+                errors += indexed(ProfileValidationResult(errors: findings, unresolved: []), at: index)
             }
         }
         return ProfileValidationResult(errors: errors, unresolved: pending)
@@ -287,6 +294,87 @@ extension WearableProfileValidator {
 }
 
 extension WearableProfileValidator {
+    /// The opt-in clinical route shares the original graph iteration and propagates cancellation.
+    static func inspectClinicalGraph(
+        graph: ExchangeGraph,
+        original: LosslessJSONValue,
+        references: ExchangeGraph.ReferenceResolutionContext,
+        clinical: ClinicalInspection
+    ) throws -> ProfileValidationResult {
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        let result = try evaluateGraph(
+            graph: graph,
+            original: original,
+            requiredCodeSets: [:],
+            references: references,
+            recordBundleEvidence: nil,
+            clinical: clinical,
+            inspect: { try $0.inspectedResult(at: $1) }
+        )
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        return result
+    }
+
+    static func inspectQuestionnaireGraph(
+        graph: ExchangeGraph,
+        original: LosslessJSONValue,
+        references: ExchangeGraph.ReferenceResolutionContext
+    ) throws -> ProfileValidationResult {
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        let result = try evaluateGraph(
+            graph: graph,
+            original: original,
+            requiredCodeSets: [:],
+            references: references,
+            recordBundleEvidence: nil,
+            clinical: nil,
+            questionnaire: true,
+            inspect: { try $0.inspectedResult(at: $1) }
+        )
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        return result
+    }
+
+    static func inspectStudyContextGraph(
+        graph: ExchangeGraph,
+        original: LosslessJSONValue,
+        references: ExchangeGraph.ReferenceResolutionContext
+    ) throws -> ProfileValidationResult {
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        let result = try evaluateGraph(
+            graph: graph,
+            original: original,
+            requiredCodeSets: [:],
+            references: references,
+            recordBundleEvidence: nil,
+            clinical: nil,
+            studyContext: true,
+            inspect: { try $0.inspectedResult(at: $1) }
+        )
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        return result
+    }
+
+    static func inspectRecordingGraph(
+        graph: ExchangeGraph,
+        original: LosslessJSONValue,
+        references: ExchangeGraph.ReferenceResolutionContext
+    ) throws -> ProfileValidationResult {
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        let result = try evaluateGraph(
+            graph: graph,
+            original: original,
+            requiredCodeSets: [:],
+            references: references,
+            recordBundleEvidence: nil,
+            clinical: nil,
+            recordingDocuments: true,
+            inspect: { try $0.inspectedResult(at: $1) }
+        )
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        return result
+    }
+
     static func inspectLifecycleGraph(
         graph: ExchangeGraph, original: LosslessJSONValue, references: ExchangeGraph.ReferenceResolutionContext
     ) throws -> (ProfileValidationResult, BundleRuleEvidence?) {
@@ -317,6 +405,7 @@ extension WearableProfileValidator {
             requiredCodeSets: [:],
             references: references,
             recordBundleEvidence: record,
+            clinical: nil,
             retractionRoot: retractionRoot,
             inspect: inspect
         )
@@ -331,6 +420,10 @@ extension WearableProfileValidator {
         requiredCodeSets: [String: Set<Data>],
         references: ExchangeGraph.ReferenceResolutionContext?,
         recordBundleEvidence: ((BundleRuleEvidence) -> Void)?,
+        clinical: ClinicalInspection?,
+        questionnaire: Bool = false,
+        studyContext: Bool = false,
+        recordingDocuments: Bool = false,
         retractionRoot: RetractionProfileInspection.Checked? = nil,
         inspect: (GraphTargetProfileProofs, Int) throws(Failure) -> ProfileValidationResult?
     ) throws(Failure) -> ProfileValidationResult {
@@ -340,20 +433,7 @@ extension WearableProfileValidator {
         else {
             return unresolved("profile.graph-coverage", "Bundle")
         }
-        var errors: [ProducerDiagnostic] = []
-        var pending = [
-            diagnostic("profile.graph-coverage", "Bundle", "Full Bundle and supporting resource profiles require official validation")
-        ]
-        if let failure = collectionTotalDiagnostic(root) {
-            errors.append(failure)
-        }
-        if let retractionRoot {
-            if retractionRoot.result.outcome == .invalid {
-                errors += retractionRoot.result.diagnostics
-            } else {
-                pending += retractionRoot.result.diagnostics
-            }
-        }
+        var (errors, pending) = graphHeaderDiagnostics(root, retraction: retractionRoot)
         var recorder = recordBundleEvidence == nil ? nil : BundleRuleEvidence.Recorder(graph: graph, root: root, retraction: retractionRoot)
         let proofs = GraphTargetProfileProofs(
             graph: graph,
@@ -361,6 +441,10 @@ extension WearableProfileValidator {
             requiredCodeSets: requiredCodeSets,
             references: references ?? ExchangeGraph.ReferenceResolutionContext(entries: entries),
             recordingTargets: recorder != nil,
+            clinical: clinical,
+            questionnaire: questionnaire,
+            studyContext: studyContext,
+            recordingDocuments: recordingDocuments,
             retractionProfiles: retractionRoot?.catalog != nil
         )
         let checkedEntryKeyContext = !StructuralRuleEvaluator.hasUnprovedModifierContext(root)
@@ -384,5 +468,26 @@ extension WearableProfileValidator {
             recordBundleEvidence?(recorder.finish())
         }
         return ProfileValidationResult(errors: errors, unresolved: pending)
+    }
+
+    private static func graphHeaderDiagnostics(
+        _ root: [String: LosslessJSONValue],
+        retraction: RetractionProfileInspection.Checked?
+    ) -> (errors: [ProducerDiagnostic], pending: [ProducerDiagnostic]) {
+        var errors: [ProducerDiagnostic] = []
+        var pending = [
+            diagnostic("profile.graph-coverage", "Bundle", "Full Bundle and supporting resource profiles require official validation")
+        ]
+        if let failure = collectionTotalDiagnostic(root) {
+            errors.append(failure)
+        }
+        if let retraction {
+            if retraction.result.outcome == .invalid {
+                errors += retraction.result.diagnostics
+            } else {
+                pending += retraction.result.diagnostics
+            }
+        }
+        return (errors, pending)
     }
 }

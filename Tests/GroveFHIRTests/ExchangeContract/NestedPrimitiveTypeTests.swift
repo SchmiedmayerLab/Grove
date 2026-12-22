@@ -70,7 +70,7 @@ struct NestedPrimitiveTypeTests {
     func clinicalAttachmentGuideExampleAndWrongLiteralTypes() throws {
         let root = try example(
             "cache/org.grovealliance.fhir.clinical-records#0.10.0/package/examples/DocumentReference-GroveClinicalRecordAttachmentExample.json",
-            sha: "8824b5faaa76d058fd56c50d8cc002a92111044fb0e97bb6b5750208ee0d7de1",
+            sha: "80b720f805ef44eda47b82b811d3db6cf7eb1901835600b47198685c71f19cad",
             identity: attachment
         )
         let title = try field(attachment, rule: 441)
@@ -112,7 +112,7 @@ struct NestedPrimitiveTypeTests {
     func questionnaireGuideExampleRetainsPhysicalItemIndices() throws {
         let original = try example(
             "cache/org.grovealliance.fhir.questionnaire#0.10.0/package/examples/Questionnaire-GroveHomeVitalsExample.json",
-            sha: "49cc7005b816da8fdea6543a7597feb8e131f36ec5f1f326a168e6faabba8c36",
+            sha: "200b6222831046f3a674fb7051f197dafa7a61c7081d6be0463ee456f8039995",
             identity: questionnaire
         )
         let type = try field(questionnaire, rule: 19900)

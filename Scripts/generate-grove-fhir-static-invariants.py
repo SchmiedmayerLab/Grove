@@ -234,6 +234,7 @@ def render(coverage, core_path, mobile_path, compiler):
 
 def verify_static_pins(text, coverage_sha):
     """Check pinned sidecar payloads even when a compiler is unavailable."""
+    from generate_grove_fhir_audiogram_values import PIN, STUDY_CONDITION_PIN
     from generate_grove_fhir_observation_presence import RULES
     from generate_grove_fhir_domain_containment import EXPRESSIONS as DOMAIN_EXPRESSIONS
     from generate_grove_fhir_audiogram_plan import PROFILE as AUDIOGRAM_PROFILE, KEY as AUDIOGRAM_KEY, RULE as AUDIOGRAM_RULE, PLAN as AUDIOGRAM_PLAN
@@ -253,7 +254,11 @@ def verify_static_pins(text, coverage_sha):
     require(tail.count(marker) == 1, "audiogram value declaration missing or repeated")
     tail, values = tail.split(marker)
     # The exact projection binds both compiled plans and all effective slice identities to this guide.
-    require(digest((marker + values).encode()) == "a570a999a8c522d12e823bc26755add210d9c7f862c786dfc9afb378c738b258", "audiogram value projection changed")
+    value_digests = {
+        PIN: "a570a999a8c522d12e823bc26755add210d9c7f862c786dfc9afb378c738b258",
+        STUDY_CONDITION_PIN: "d652f76b1ef034cba6b311fd4d6f7ac3c8e1e4c3db81fa9bc8c2a54d393576b9",
+    }
+    require(digest((marker + values).encode()) == value_digests.get(coverage_sha), "audiogram value projection changed")
     audiogram = re.fullmatch(
         r'\s*static let coverageSHA256 = "([a-f0-9]{64})"\s*'
         r'static let profile = (\[[^\n]+\])\s*static let key = "([^"]+)"\s*'
