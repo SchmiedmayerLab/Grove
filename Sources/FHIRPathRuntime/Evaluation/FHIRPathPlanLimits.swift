@@ -8,11 +8,13 @@
 
 /// One counter per synchronous lowering, decoding or validation traversal, shared across child calls.
 /// The local decoder's userInfo requires Sendable. The counter is confined to that decoder/traversal.
-final class FHIRPathPlanBudget: @unchecked Sendable {
+package final class FHIRPathPlanBudget: @unchecked Sendable {
     private var nodes = 0
     private var depth = 0
 
-    func enter() throws {
+    package init() {}
+
+    package func enter() throws {
         try Task.checkCancellation()
         guard nodes < FHIRPathPlanLimits.nodes else {
             throw FHIRPathPlanLimits.exceeded("node")
@@ -24,24 +26,24 @@ final class FHIRPathPlanBudget: @unchecked Sendable {
         depth += 1
     }
 
-    func leave() {
+    package func leave() {
         depth -= 1
     }
 }
 
 
 /// Finite compiler and artifact limits, independent of the evaluator's repeat work budget.
-enum FHIRPathPlanLimits {
-    static let sourceBytes = 65_536
-    static let tokens = 8_192
-    static let parserRecursionTokens = 128
-    static let parserStructureTokens = 512
-    static let parserNestingCost = 64
-    static let parserScopeCost = 5
-    static let parseTreeNodes = 32_768
-    static let parseTreeDepth = 384
+package enum FHIRPathPlanLimits {
+    package static let sourceBytes = 65_536
+    package static let tokens = 8_192
+    package static let parserRecursionTokens = 128
+    package static let parserStructureTokens = 512
+    package static let parserNestingCost = 64
+    package static let parserScopeCost = 5
+    package static let parseTreeNodes = 32_768
+    package static let parseTreeDepth = 384
     static let nodes = 2_048
-    static let depth = 64
+    package static let depth = 64
     static let artifactBytes = 524_288
     static let jsonDepth = 384
     static let jsonContainers = 16_384
@@ -53,7 +55,7 @@ enum FHIRPathPlanLimits {
         }
     }
 
-    static func exceeded(_ limit: String) -> FHIRPathEvaluationError {
+    package static func exceeded(_ limit: String) -> FHIRPathEvaluationError {
         .unsupported("FHIRPath expression plan \(limit) limit exceeded")
     }
 }

@@ -7,6 +7,7 @@
 //
 
 @testable import FHIRPathParser
+@testable import FHIRPathRuntime
 import Foundation
 import Testing
 

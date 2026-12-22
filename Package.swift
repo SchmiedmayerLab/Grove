@@ -335,10 +335,18 @@ var targets: [Target] = [
     .target(
         name: "FHIRPathParser",
         dependencies: [
-            .product(name: "Antlr4", package: "antlr4"),
-            .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux]))
+            .target(name: "FHIRPathRuntime"),
+            .product(name: "Antlr4", package: "antlr4")
         ],
         exclude: targetExcludes("FHIRPathParser", additional: ["ANTLUtils"]),
+        plugins: [] + defaultPlugins
+    ),
+    .target(
+        name: "FHIRPathRuntime",
+        dependencies: [
+            .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux]))
+        ],
+        exclude: targetExcludes("FHIRPathRuntime"),
         plugins: [] + defaultPlugins
     ),
     .target(
@@ -367,7 +375,16 @@ var targets: [Target] = [
         name: "FHIRPathParserTests",
         dependencies: [
             .target(name: "FHIRPathParser"),
+            .target(name: "FHIRPathRuntime"),
             .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux]))
+        ],
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    .testTarget(
+        name: "FHIRPathRuntimeTests",
+        dependencies: [
+            .target(name: "FHIRPathRuntime")
         ],
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins
