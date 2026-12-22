@@ -59,7 +59,7 @@ extension HealthKitAssembly {
             }
             self.writer = try Self.writer(revision, classification: policies.writer)
             let sourceRevision = self.writer == nil ? Self.sourceRevision(revision, facts: disclosure.sourceFacts) : nil
-            let documentTime = try Self.sourceDocumentTime(of: sample, metadata: metadata)
+            let documentTime = Self.sourceDocumentTime(of: sample, metadata: metadata)
             self.sourceExtensions = [sourceRevision, documentTime?.extension].compactMap(\.self)
             self.sourceMetadataKeys = documentTime?.namesZone == true ? [HKMetadataKeyTimeZone] : []
             let writerRecord = try Self.writerRecord(metadata: metadata.values, writerApplication: revision.source.bundleIdentifier)
@@ -109,20 +109,23 @@ extension HealthKitAssembly.SourceFacts {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension HealthKitAssembly.SourceFacts {
     /// The source document time of a clinical record or CDA document, and whether it names the sample's time zone;
-    /// `nil` for a sample of any other class.
+    /// `nil` for a sample of any other class, and for one whose dates no FHIR Period states.
     ///
     /// The basis is the one whose source class the sample is: a clinical record's download, or the `effectiveTime` a
     /// CDA document states, which HealthKit stores in place of the dates the creating app supplied. The period states
     /// the sample's start and end at the half-even millisecond. A clinical record's has the offset of the zone the sample
-    /// states, which both endpoints then name in a `timezone` extension. A zone that cannot be read costs neither the
-    /// record nor its period: the period is in UTC, and the zone stays source metadata. A CDA document's is always in UTC:
-    /// the zone of the creating app does not describe the time the document states, so it stays source metadata too. An
-    /// endpoint with no FHIR date-time or an end before the start is refused. The dates describe the source document,
-    /// never the care it records, so no other element of the record states them.
+    /// states, which both endpoints then name in a `timezone` extension. A CDA document's is always in UTC: the zone of the
+    /// creating app does not describe the time the document states, so it stays source metadata. The dates describe the
+    /// source document, never the care it records, so no other element of the record states them.
+    ///
+    /// The time is provenance, so it never costs the document. With a zone that cannot be read, or that gives an endpoint
+    /// no FHIR date-time, the period is in UTC. With an end before the start, or an endpoint with no FHIR date-time in UTC
+    /// either, the record states no source document time; the pinned guide registers no warning for that loss. Either way
+    /// the zone stays source metadata.
     static func sourceDocumentTime(
         of sample: HKSample,
         metadata: HealthKitSampleMetadata
-    ) throws(HealthKitConversionError.ValueFailure) -> (extension: Extension, namesZone: Bool)? {
+    ) -> (extension: Extension, namesZone: Bool)? {
         #if os(watchOS)
         return nil
         #else
@@ -138,10 +141,13 @@ extension HealthKitAssembly.SourceFacts {
         default:
             return nil
         }
-        guard try EffectiveRule.interval(nonZero: false).admitsPeriod(from: sample.startDate, to: sample.endDate) else {
-            throw .effectivePeriodInvalid
+        guard (try? EffectiveRule.interval(nonZero: false).admitsPeriod(from: sample.startDate, to: sample.endDate)) == true else {
+            return nil
         }
-        let period = try HealthKitEffectiveTime.period(start: sample.startDate, end: sample.endDate, zone: zone)
+        let zonedPeriod = zone.flatMap { try? HealthKitEffectiveTime.period(start: sample.startDate, end: sample.endDate, zone: $0) }
+        guard let period = zonedPeriod ?? (try? HealthKitEffectiveTime.period(start: sample.startDate, end: sample.endDate, zone: nil)) else {
+            return nil
+        }
         let time = Extension(
             extension: [
                 Extension(url: "basis", value: .code(basis.rawValue.asFHIRStringPrimitive())),
@@ -149,7 +155,7 @@ extension HealthKitAssembly.SourceFacts {
             ],
             url: HealthKitSourceDocumentTime.extensionURL
         )
-        return (time, zone != nil)
+        return (time, zonedPeriod != nil)
         #endif
     }
 }
