@@ -1502,7 +1502,7 @@ def device_swift(devices, quote, array, render, inventory_rules):
     return lines + ["    ]"]
 
 
-def swift(facts, coverage_sha256, scalars, displays, panel, devices, structural_coverage, inventory_rules, nested_coverage, inherited_coverage, source_sha=SOURCE_EVIDENCE_SHA):
+def swift(facts, coverage_sha256, devices, structural_coverage, inventory_rules, nested_coverage, inherited_coverage, source_sha=SOURCE_EVIDENCE_SHA):
     def quote(value):
         return json.dumps(value, ensure_ascii=False)
     def array(values):
@@ -1604,80 +1604,7 @@ def swift(facts, coverage_sha256, scalars, displays, panel, devices, structural_
         expression = str(value).lower() if isinstance(value, bool) else render(key, value)
         comma = "," if key != list(facts)[-1] else ""
         lines.append(f"        {key}: {expression}{comma}")
-    lines.extend(["    )", "", "    package struct PanelComponentFacts: Hashable, Sendable {"])
-    for key, value in panel["componentSlices"][0].items():
-        kind = "CodingFact" if isinstance(value, dict) else ("Cardinality" if isinstance(value, list) else "String")
-        lines.append(f"        package let {key}: {kind}")
-    lines.extend(["    }", "", "    package struct ObservationProfileFacts: Hashable, Sendable {"])
-    optional_types = {
-        "category": "CodingFact", "categorySlice": "Cardinality", "codeSlice": "Cardinality",
-        "periodStart": "Cardinality", "periodEnd": "Cardinality", "quantityCodeValueSet": "String",
-        "minimumValue": "Int", "maximumValue": "Int", "codeValueSet": "String",
-        "withingsProvider": "ExtensionFact", "withingsSourceType": "ExtensionFact",
-        "quantityValue": "Cardinality", "quantityComparator": "Cardinality", "quantityUnit": "Cardinality",
-        "quantityUnitMustSupport": "Bool", "quantitySystem": "String", "quantityCode": "String",
-        "componentCardinality": "Cardinality",
-    }
-    string_arrays = {"constraintKeys", "healthKitSourceCodes", "withingsSourceCodes", "withingsPanelMemberCodes", "imposedProfiles", "inheritedProfiles"}
-    adapter_extensions = {"healthKitSourceType", "withingsSourceType", "withingsProvider"}
-    for key, value in scalars[0].items():
-        if key in optional_types:
-            kind = optional_types[key] + "?"
-        elif key in adapter_extensions:
-            kind = "ExtensionFact"
-        elif key == "componentSlices":
-            kind = "[PanelComponentFacts]"
-        elif key in string_arrays:
-            kind = "[String]"
-        elif key == "effectiveTypes":
-            kind = "[EffectiveType]"
-        elif isinstance(value, list):
-            kind = "Cardinality"
-        elif isinstance(value, dict):
-            kind = "CodingFact"
-        else:
-            kind = "Bool" if isinstance(value, bool) else "String"
-        lines.append(f"        package let {key}: {kind}")
-    lines.extend(["    }", "", "    /// Selected facts for ordinary Mobile scalar observations with supported adapter dispatch.",
-                  "    package static let scalarProfiles: [String: ObservationProfileFacts] = ["])
-
-    def append_profile_fields(profile, indent):
-        for key, value in profile.items():
-            if value is None:
-                expression = "nil"
-            elif isinstance(value, bool):
-                expression = str(value).lower()
-            elif key in adapter_extensions:
-                expression = "heartRate." + key
-            elif key in string_arrays:
-                expression = array(value)
-            elif key == "componentSlices":
-                if not value:
-                    expression = "[]"
-                else:
-                    components = []
-                    for component in value:
-                        members = ",\n".join(indent + "        " + field + ": " + render(field, member)
-                                                for field, member in component.items())
-                        components.append(indent + "    .init(\n" + members + "\n" + indent + "    )")
-                    expression = "[\n" + ",\n".join(components) + "\n" + indent + "]"
-            else:
-                expression = render(key, value)
-            comma = "" if key == list(profile)[-1] else ","
-            lines.append(f"{indent}{key}: {expression}{comma}")
-
-    for scalar in scalars:
-        lines.append("        " + quote(scalar["mobileProfile"]) + ": .init(")
-        append_profile_fields(scalar, "            ")
-        lines.append("        ),")
-    lines.extend(["    ]", "", "    package static let bloodPressure = ObservationProfileFacts("])
-    append_profile_fields(panel, "        ")
-    lines.extend(["    )", "", f"    package static let recordingMethodSystem = {quote(RECORDING_METHOD_SYSTEM)}",
-                  "    private static let recordingMethodDisplays: [[UInt8]: String] = ["])
-    for code, display in displays.items():
-        lines.append(f"        Array({quote(code)}.utf8): {quote(display)},")
-    lines.extend(["    ]", "", "    package static func recordingMethodPreferredDisplay(for code: String) -> String? {",
-                  "        recordingMethodDisplays[Array(code.utf8)]", "    }"])
+    lines.extend(["    )"])
     lines.extend(structural_swift(structural_coverage, inventory_rules, quote, array))
     lines.extend(structural_swift(nested_coverage, inventory_rules, quote, array, nested=True))
     from generate_grove_fhir_inherited_invariants import inherited_swift
@@ -1693,8 +1620,6 @@ def generate_from_index(index, archives, roots, closure, assets, catalog_files, 
     device_versions = device_version_catalog(catalog_files[MDC_CATALOG])
     exchange_protocol = json.loads(catalog_files["catalog/exchange-protocol.json"])
     facts = heart_rate_facts(index, roots, catalogs)
-    scalars = scalar_profiles(index, roots, catalogs, facts)
-    panel = blood_pressure_facts(index, roots, catalogs, facts)
     support_profiles = [index.one("hl7.fhir.r4.core#4.0.1", FHIR + name) for name in R4_STUDY_CONTEXT]
     coverage = inventory(index, roots, packages, closure, facts, source_sha, support_profiles=support_profiles)
     from generate_grove_fhir_snapshot_disposition import dispositions, require_authority
@@ -1721,9 +1646,8 @@ def generate_from_index(index, archives, roots, closure, assets, catalog_files, 
     from generate_grove_fhir_nested_primitive_structural import append_direct_primitive_types
     append_direct_primitive_types(index, coverage)
     coverage_json = canonical_json(coverage) + "\n"
-    displays = recording_method_displays(index, roots)
     devices = device_facts(index, roots, device_versions)
-    generated = swift(facts, digest(coverage_json.encode()), scalars, displays, panel, devices,
+    generated = swift(facts, digest(coverage_json.encode()), devices,
                  structural_coverage, coverage["rules"], nested_coverage, inherited_coverage, source_sha)
     from generate_grove_fhir_ordinary_absence import ordinary_absence_projection, ordinary_absence_swift
     absence = ordinary_absence_swift(ordinary_absence_projection(index, coverage), digest(coverage_json.encode()))
