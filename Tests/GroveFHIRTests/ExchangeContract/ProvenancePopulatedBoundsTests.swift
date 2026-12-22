@@ -131,7 +131,15 @@ struct ProvenancePopulatedBoundsTests {
         #expect(Self.activityRules.isSubset(of: coverage.verifiedRuleIDs))
         #expect(verifiedReferences.filter { $0.id == 359 } == activity.references)
         #expect(coverage.unresolvedRuleIDs.contains(1569) && coverage.unresolvedReferenceIDs.contains(358))
-        #expect(coverage.unresolvedReferenceIDs.count == (fixture.entryIndex == 9 ? 32 : 22))
+        let agent = try #require(GeneratedProfileValidation.activeConversionRootAgentBindings[structure.identity])
+        #expect(structure.findings.filter { [1601, 1646].contains($0.rule.id) } == [
+            agent.aggregate.finding(at: [0]), agent.slice.finding(at: [0])
+        ])
+        #expect(Set([1601, 1646]).isSubset(of: coverage.verifiedRuleIDs))
+        #expect(verifiedReferences.filter { [372, 393].contains($0.id) } == [agent.aggregate.reference, agent.slice.reference])
+        #expect(Set([1617, 1665, 13028]).isSubset(of: coverage.unresolvedRuleIDs))
+        #expect(Set([375, 396, 3421]).isSubset(of: coverage.unresolvedReferenceIDs))
+        #expect(coverage.unresolvedReferenceIDs.count == (fixture.entryIndex == 9 ? 30 : 20))
         #expect(Set([436, 445]).isSubset(of: coverage.unresolvedReferenceIDs))
         #expect(coverage.unresolvedRuleIDs.contains(1707))
         #expect(inspection.result == WearableProfileValidator.validate(graph: graph))
@@ -342,6 +350,72 @@ struct ProvenancePopulatedBoundsTests {
             let shape = try agentShape(in: altered)
             #expect(Self.shapeRules.isDisjoint(with: shape.findings.map(\.rule.id) + shape.invariantFindings.map(\.rule.id)))
         }
+    }
+
+    @Test
+    func rootAgentBindingsKeepTheAssemblerIndexAndLeaveUnknownSiblingsOpen() throws {
+        let root = try logicalSourceRoot()
+        let agents = try #require(root["agent"]?.array)
+        let typed = try JSONDecoder().decode(Provenance.self, from: LosslessJSONValue.object(root).canonicalBytes())
+        let (structure, plan, bindings) = try rootAgentInputs(root)
+        let proof = try #require(plan.prove(in: root, typed: typed, structure: structure, bindings: bindings))
+        #expect(proof.references.map(\.id) == [372, 393])
+        #expect(Array(proof.adding(to: structure).findings.suffix(2)) == [
+            plan.aggregate.finding(at: [0, 1]), plan.slice.finding(at: [1])
+        ])
+
+        let author = try #require(agents[0].object)
+        let foreign: LosslessJSONValue = .object([
+            "coding": .array([.object(["system": .string("https://example.org/roles"), "code": .string("unknown")])])
+        ])
+        var changed = root
+        changed["agent"] = .array([.object(author.merging(["type": foreign]) { _, new in new }), agents[1]])
+        let changedTyped = try JSONDecoder().decode(Provenance.self, from: LosslessJSONValue.object(changed).canonicalBytes())
+        let (changedStructure, _, changedBindings) = try rootAgentInputs(changed)
+        let slice = try #require(plan.prove(in: changed, typed: changedTyped, structure: changedStructure, bindings: changedBindings))
+        #expect(slice.references.map(\.id) == [393])
+        #expect(slice.adding(to: changedStructure).findings.last == plan.slice.finding(at: [1]))
+    }
+
+    @Test
+    func rootAgentBindingsRefuseMismatchedOrDecoratedAssembler() throws {
+        let root = try logicalSourceRoot()
+        let agents = try #require(root["agent"]?.array)
+        let assembler = try #require(agents[1].object)
+        let coding = try #require(assembler["type"]?.object?["coding"]?.array?.first?.object)
+        let typed = try JSONDecoder().decode(Provenance.self, from: LosslessJSONValue.object(root).canonicalBytes())
+        let (structure, plan, bindings) = try rootAgentInputs(root)
+        var swapped = root
+        swapped["agent"] = .array([agents[1], agents[0]])
+        let swappedTyped = try JSONDecoder().decode(Provenance.self, from: LosslessJSONValue.object(swapped).canonicalBytes())
+        #expect(plan.prove(in: root, typed: swappedTyped, structure: structure, bindings: bindings) == nil)
+        var versioned = root
+        versioned["meta"] = .object(["profile": .array([.string(structure.identity[1] + "|0.10.0")])])
+        let versionedTyped = try JSONDecoder().decode(Provenance.self, from: LosslessJSONValue.object(versioned).canonicalBytes())
+        #expect(plan.prove(in: root, typed: versionedTyped, structure: structure, bindings: bindings) == nil)
+
+        let alterations: [[String: LosslessJSONValue]] = [
+            ["version": .string("unknown")],
+            ["_code": .object(["id": .string("shadow")])],
+            ["code": .string("author")]
+        ]
+        for alteration in alterations {
+            let alteredCoding = coding.merging(alteration) { _, new in new }
+            var changed = root
+            let type: LosslessJSONValue = .object(["coding": .array([.object(alteredCoding)])])
+            changed["agent"] = .array([agents[0], .object(assembler.merging(["type": type]) { _, new in new })])
+            let (changedStructure, _, changedBindings) = try rootAgentInputs(changed)
+            #expect(plan.prove(in: changed, typed: typed, structure: changedStructure, bindings: changedBindings) == nil)
+        }
+    }
+
+    private func rootAgentInputs(_ root: [String: LosslessJSONValue]) throws -> (
+        StructuralProfileEvidence, ConversionProvenanceValidation.RootAgentBindings, RequiredBindingProfileEvidence
+    ) {
+        let structure = try agentShape(in: root)
+        let plan = try #require(GeneratedProfileValidation.activeConversionRootAgentBindings[structure.identity])
+        let bindings = try #require(RequiredBindingEvaluator.evaluate(.object(root), profileIdentity: structure.identity))
+        return (structure, plan, bindings)
     }
 
     @Test

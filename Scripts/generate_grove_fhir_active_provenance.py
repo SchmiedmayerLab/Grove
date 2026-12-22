@@ -8,7 +8,7 @@ from generate_grove_fhir_profile_validation import (
 )
 from generate_grove_fhir_heart_rate_admission import application_rows, profile_applications
 from generate_grove_fhir_retraction_admission import fingerprint
-from generate_grove_fhir_provenance_validation import ENTITY_ROLES, RECORD_VERSION
+from generate_grove_fhir_provenance_validation import AGENT_TYPES, ENTITY_ROLES, HEALTHKIT, PROVIDERS, RECORD_VERSION
 
 BASE = {"mobile": "core", "sensor": "mobile", "providers": "sensor", "sensorkit": "sensor",
         "health-connect": "mobile", "healthkit": "mobile"}
@@ -657,6 +657,45 @@ def activity_rows(coverage, applications, coverage_sha):
     return lines + ["    ]"]
 
 
+def root_agent_binding_rows(coverage, applications, coverage_sha):
+    declaration = "    static let activeConversionRootAgentBindings: [[String]: ConversionProvenanceValidation.RootAgentBindings] = "
+    if coverage_sha != RESOURCE_COPY_COVERAGE_SHA256:
+        return [declaration + "[:]"]
+    owners = {("org.grovealliance.fhir.healthkit#0.10.0", HEALTHKIT, "0.10.0"),
+              ("org.grovealliance.fhir.providers#0.10.0", PROVIDERS, "0.10.0")}
+    snapshots = {tuple(row["identity"]): row for row in coverage["snapshots"]}
+    lines = [declaration + "["]
+    selected = set()
+    for identity, _, rule_owners, *_ in applications:
+        owner = tuple(identity)
+        if owner not in owners:
+            continue
+        snapshot = snapshots[owner]
+        lines.append(f"        {canonical_json(identity)}: .init(")
+        for field, rule_id, ref_id, element in (
+            ("aggregate", 1601, 372, "Provenance.agent.type"),
+            ("slice", 1646, 393, "Provenance.agent:assembler.type"),
+        ):
+            rule = coverage["rules"][rule_id]
+            number, ref = core_reference(coverage, snapshot, element, "binding", AGENT_TYPES, "ValueSet")
+            require(rule_id in snapshot["snapshotRules"] and rule_id in rule_owners["unresolved"]
+                    and rule["element"] == element and rule["path"] == "Provenance.agent.type"
+                    and rule["kind"] == "binding" and rule["executionStatus"] == "unresolved"
+                    and rule["value"]["strength"] == "extensible" and rule["value"]["valueSet"] == AGENT_TYPES
+                    and number == ref_id and ref["executionStatus"] == "unresolved"
+                    and ref["availableCandidates"] == ref["candidates"], f"unexpected root agent binding: {identity} {element}")
+            lines.extend([
+                f"            {field}: .init(",
+                f'                rule: .init(id: {rule_id}, fingerprint: "{fingerprint(identity, "rule", rule)}"),',
+                f"                reference: {reference_initializer(identity, number, ref)}",
+                "            ),",
+            ])
+        lines.append("        ),")
+        selected.add(owner)
+    require(selected == owners, "unexpected root agent binding owners")
+    return lines + ["    ]"]
+
+
 def active_provenance_swift(coverage, catalog, opaque, presence, coverage_sha, protocol):
     require(coverage["guideRevision"] == REVISION and coverage["nativeAdmissionQualified"] is False
             and digest((canonical_json(coverage)+"\n").encode()) == coverage_sha, "active Provenance coverage pin")
@@ -682,5 +721,6 @@ def active_provenance_swift(coverage, catalog, opaque, presence, coverage_sha, p
                               *logical_source_rows(coverage, apps),
                               *record_version_rows(coverage, apps, protocol),
                               *activity_rows(coverage, apps, coverage_sha),
+                              *root_agent_binding_rows(coverage, apps, coverage_sha),
                               *time_reference_rows(coverage, identities),
                               *entity_role_reference_rows(coverage, identities), "}", ""])

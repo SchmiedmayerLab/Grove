@@ -146,7 +146,12 @@ def facts(index, roots):
         require(binding["strength"] == "extensible" and binding["valueSet"] == AGENT_TYPES, "source agent binding")
         [agent_types_key] = index.resolve(source, AGENT_TYPES, "ValueSet")
         require(index.resources[agent_types_key]["compose"] == {"include": [{"system": AGENT_SYSTEM}]}, "source agent system")
-        require("author" in base.complete_binding_codes(index, source, AGENT_TYPES), "author source agent")
+        agent_codes = base.complete_binding_codes(index, source, AGENT_TYPES)
+        require("author" in agent_codes, "author source agent")
+        if base.REVISION == base.RESOURCE_COPY_REVISION and url in (HEALTHKIT, PROVIDERS):
+            assembler_binding = rows["Provenance.agent:assembler.type"]["binding"]
+            require(assembler_binding["strength"] == "extensible" and assembler_binding["valueSet"] == AGENT_TYPES
+                    and "assembler" in agent_codes, "root assembler binding")
         author = preferred_coding(index, source, {"system": AGENT_SYSTEM, "code": "author"})
         facts_here = dict(activity=exact_coding(index, source, rows["Provenance.activity"]),
                           author=author,

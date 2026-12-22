@@ -24513,6 +24513,28 @@ extension GeneratedProfileValidation {
             ]
         ),
     ]
+    static let activeConversionRootAgentBindings: [[String]: ConversionProvenanceValidation.RootAgentBindings] = [
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-conversion-provenance","0.10.0"]: .init(
+            aggregate: .init(
+                rule: .init(id: 1601, fingerprint: "086708499b6e0d1ddd897061ab85f9c99bc306670177809bca611d2693382263"),
+                reference: .init(id: 372, canonical: "http://hl7.org/fhir/ValueSet/provenance-agent-type|4.0.1", fingerprint: "8787f02724837622ed64f9b999476bb45b186c7392597eed00a614e19f160d0a", resolution: "resolved")
+            ),
+            slice: .init(
+                rule: .init(id: 1646, fingerprint: "b9a2fd484e4e7c3cf5c94b87b64a1bc651e44c24d69e8cf34c4858f8360e217d"),
+                reference: .init(id: 393, canonical: "http://hl7.org/fhir/ValueSet/provenance-agent-type|4.0.1", fingerprint: "8c39dded92363f80eca2d0a28d6d1b47afd7c28df67f5ae597fc55432c30fc20", resolution: "resolved")
+            ),
+        ),
+        ["org.grovealliance.fhir.providers#0.10.0","https://grovealliance.org/fhir/providers/StructureDefinition/providers-conversion-provenance","0.10.0"]: .init(
+            aggregate: .init(
+                rule: .init(id: 1601, fingerprint: "0bad7401469df6176c933d366835600208ed2c1c2512fe734c7fb6a6a0084264"),
+                reference: .init(id: 372, canonical: "http://hl7.org/fhir/ValueSet/provenance-agent-type|4.0.1", fingerprint: "1e946783fe0bfbd0b03887accccdb3b61f67f8a01fe81261d04381b59eadae82", resolution: "resolved")
+            ),
+            slice: .init(
+                rule: .init(id: 1646, fingerprint: "314b112d6fba48e150549e4ab4b918f3815f7a68fd62a338e32cee54c32f7522"),
+                reference: .init(id: 393, canonical: "http://hl7.org/fhir/ValueSet/provenance-agent-type|4.0.1", fingerprint: "108f82022be7f555105077870a8a2c949042c7541a08505c1bae23e4bac8caa4", resolution: "resolved")
+            ),
+        ),
+    ]
     static let activeConversionTimeReferences: [[String]: BundleRuleEvidence.ConversionTimeReferences] = [
         ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance","0.10.0"]: .init(
             recorded: .init(id: 468, canonical: "http://hl7.org/fhir/StructureDefinition/instant", fingerprint: "fe48fda9bfa342ad5ad900d6266c8acb661ab9d6438d058e1b970724ed0949ec", resolution: "resolved"),

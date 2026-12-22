@@ -292,7 +292,12 @@ extension BundleRuleEvidence.Recorder {
         let version = recordVersionProof(root, entry: entry, structure: sourceStructure, bindings: bindings)
         let versionStructure = sourceStructure.map { version?.adding(to: $0) ?? $0 }
         let activity = activityProof(root, entry: entry, typed: typed, structure: versionStructure, bindings: bindings)
-        return (versionStructure.map { activity?.adding(to: $0) ?? $0 }, .init(source: source, version: version, activity: activity))
+        let activityStructure = versionStructure.map { activity?.adding(to: $0) ?? $0 }
+        let rootAgent = rootAgentProof(root, entry: entry, typed: typed, structure: activityStructure, bindings: bindings)
+        return (
+            activityStructure.map { rootAgent?.adding(to: $0) ?? $0 },
+            .init(source: source, version: version, activity: activity, rootAgent: rootAgent)
+        )
     }
 
     private static func logicalSourceProof(
@@ -336,6 +341,20 @@ extension BundleRuleEvidence.Recorder {
             return nil
         }
         return ConversionProvenanceValidation.activityProof(in: root, typed: typed, structure: structure)
+    }
+
+    private static func rootAgentProof(
+        _ root: [String: LosslessJSONValue],
+        entry: LosslessJSONValue,
+        typed: Provenance?,
+        structure: StructuralProfileEvidence?,
+        bindings: RequiredBindingProfileEvidence?
+    ) -> ConversionProvenanceValidation.OccurrencePlan.Proof? {
+        guard let typed, let structure, let bindings, entry.object?["resource"] == .object(root),
+              let plan = GeneratedProfileValidation.activeConversionRootAgentBindings[structure.identity] else {
+            return nil
+        }
+        return plan.prove(in: root, typed: typed, structure: structure, bindings: bindings)
     }
 
     private static func provenanceReferences(
@@ -386,7 +405,8 @@ extension BundleRuleEvidence.Recorder {
             bindings: bindings,
             source: proofs.source,
             recordVersion: proofs.version,
-            activity: proofs.activity
+            activity: proofs.activity,
+            rootAgent: proofs.rootAgent
         )
     }
 

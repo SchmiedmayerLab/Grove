@@ -50,9 +50,10 @@ extension BundleRuleEvidence {
         let source: ConversionProvenanceValidation.OccurrencePlan.Proof?
         let version: ConversionProvenanceValidation.OccurrencePlan.Proof?
         let activity: ConversionProvenanceValidation.OccurrencePlan.Proof?
+        var rootAgent: ConversionProvenanceValidation.OccurrencePlan.Proof?
 
         var references: [ReferenceObligation.Reference] {
-            (source?.references ?? []) + (version?.references ?? []) + (activity?.references ?? [])
+            (source?.references ?? []) + (version?.references ?? []) + (activity?.references ?? []) + (rootAgent?.references ?? [])
         }
     }
 
@@ -165,9 +166,10 @@ extension BundleRuleEvidence {
         bindings: RequiredBindingProfileEvidence,
         source: ConversionProvenanceValidation.LogicalSource.Proof?,
         recordVersion: ConversionProvenanceValidation.OccurrencePlan.Proof? = nil,
-        activity: ConversionProvenanceValidation.OccurrencePlan.Proof? = nil
+        activity: ConversionProvenanceValidation.OccurrencePlan.Proof? = nil,
+        rootAgent: ConversionProvenanceValidation.OccurrencePlan.Proof? = nil
     ) -> ProfileCoverage? {
-        let proofs = ActiveConversionProofs(source: source, version: recordVersion, activity: activity)
+        let proofs = ActiveConversionProofs(source: source, version: recordVersion, activity: activity, rootAgent: rootAgent)
         let digest = GeneratedProfileValidation.activeConversionCoverage
         guard profile.identity.count == 3,
               BundleRuleAttributionCatalog.inventorySHA256 == digest,
@@ -237,6 +239,13 @@ extension BundleRuleEvidence {
                 return false
             }
         } else if proofs.activity != nil {
+            return false
+        }
+        if let rootAgent = GeneratedProfileValidation.activeConversionRootAgentBindings[identity] {
+            guard rootAgent.accepts(proofs.rootAgent, profile: profile, structure: structure, bindings: bindings, shape: agent) else {
+                return false
+            }
+        } else if proofs.rootAgent != nil {
             return false
         }
         let datatypeReferences = agent.verifiedReferences(in: structure, identity: identity)

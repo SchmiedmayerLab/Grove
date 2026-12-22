@@ -128,9 +128,16 @@ extension ConversionProvenanceValidation {
         }
 
         func verifiedReferences(in structure: StructuralProfileEvidence, identity: [String]) -> [BundleRuleEvidence.ReferenceObligation.Reference] {
-            guard structure.identity == identity, structure.inventorySHA256 == GeneratedProfileValidation.activeConversionCoverage,
-                  !ruleIDs.contains(where: { structure.unresolvedRuleIDs.contains($0) || structure.notApplicableRuleIDs.contains($0) }) else {
+            guard structure.identity == identity, bindingIndices(in: structure) != nil else {
                 return []
+            }
+            return fields.map(\.datatype)
+        }
+
+        func bindingIndices(in structure: StructuralProfileEvidence) -> (all: [Int], assembler: Int)? {
+            guard structure.inventorySHA256 == GeneratedProfileValidation.activeConversionCoverage,
+                  !ruleIDs.contains(where: { structure.unresolvedRuleIDs.contains($0) || structure.notApplicableRuleIDs.contains($0) }) else {
+                return nil
             }
             let aggregate = selectedIndices(for: agent.type, in: structure)
             let selected = selectedIndices(for: assembler.type, in: structure)
@@ -140,8 +147,8 @@ extension ConversionProvenanceValidation {
                   selectedIndices(for: type.type, in: structure) == aggregate,
                   selected.count == 1, let index = selected.first, aggregate.contains(index),
                   selectedIndices(for: assemblerType.type, in: structure) == selected,
-                  matchesBounds(aggregate: aggregate, assembler: index, in: structure, identity: identity) else {
-                return []
+                  matchesBounds(aggregate: aggregate, assembler: index, in: structure, identity: structure.identity) else {
+                return nil
             }
             let aggregatePaths = aggregate.map { [$0] }
             let aggregateChildPaths = aggregate.map { [$0, 0] }
@@ -154,9 +161,9 @@ extension ConversionProvenanceValidation {
                 let findings = structure.invariantFindings.filter { $0.rule.id == rule.id }
                 return findings.map(\.occurrenceIndices) == paths && findings.allSatisfy { $0.rule == rule && $0.passed }
             }) else {
-                return []
+                return nil
             }
-            return fields.map(\.datatype)
+            return (aggregate, index)
         }
 
         private func matchesBounds(

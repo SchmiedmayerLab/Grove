@@ -236,6 +236,100 @@ extension ConversionProvenanceValidation {
 
 
 extension ConversionProvenanceValidation {
+    struct RootAgentBindings: Sendable {
+        struct Binding: Sendable {
+            let rule: ProfileRuleIdentity
+            let reference: BundleRuleEvidence.ReferenceObligation.Reference
+
+            func finding(at indices: [Int]) -> StructuralProfileEvidence.Finding {
+                .init(
+                    rule: rule, passed: true, occurrenceCount: indices.count, parentIndices: [],
+                    failedOccurrenceIndices: [], selectedOccurrenceIndices: indices
+                )
+            }
+        }
+
+        let aggregate: Binding
+        let slice: Binding
+
+        private var ruleIDs: Set<Int> { [aggregate.rule.id, slice.rule.id] }
+
+        private func plan(at indices: (all: [Int], assembler: Int), includesAggregate: Bool) -> OccurrencePlan {
+            let findings = (includesAggregate ? [aggregate.finding(at: indices.all)] : []) + [slice.finding(at: [indices.assembler])]
+            let references = (includesAggregate ? [aggregate.reference] : []) + [slice.reference]
+            return .init(prerequisites: [], invariantPrerequisites: [], findings: findings, references: references)
+        }
+
+        func prove(
+            in root: [String: LosslessJSONValue], typed: Provenance, structure: StructuralProfileEvidence,
+            bindings: RequiredBindingProfileEvidence
+        ) -> OccurrencePlan.Proof? {
+            guard structure.identity.count == 3,
+                  BundleWrittenEntryChecks.hasProfileOnlyMeta(in: root, canonical: structure.identity[1]),
+                  typed.meta?.profile?.count == 1,
+                  let claim = typed.meta?.profile?.first?.value, claim.version == nil,
+                  claim.url.absoluteString.utf8.elementsEqual(structure.identity[1].utf8),
+                  let shape = GeneratedProfileValidation.activeConversionAgentShapes[structure.identity],
+                  let indices = shape.bindingIndices(in: structure),
+                  let written = root["agent"]?.array, written.count == typed.agent.count,
+                  indices.all.elementsEqual(written.indices),
+                  OccurrencePlan.hasNoBindingClaims(bindings, ruleIDs: ruleIDs),
+                  Self.matches(
+                      written[indices.assembler], typed: typed.agent[indices.assembler], expected: GeneratedProvenanceValidation.assembler
+                  ),
+                  !_Concurrency.Task<Never, Never>.isCancelled else {
+                return nil
+            }
+            // The generator verifies both literal codes in the exact, single-system ValueSet.
+            let aggregate = indices.all.allSatisfy { offset in
+                offset == indices.assembler
+                    || Self.matches(written[offset], typed: typed.agent[offset], expected: GeneratedProvenanceValidation.author)
+            }
+            return plan(at: indices, includesAggregate: aggregate).prove(in: structure)
+        }
+
+        func accepts(
+            _ proof: OccurrencePlan.Proof?, profile: BundleRuleEvidence.Profile, structure: StructuralProfileEvidence,
+            bindings: RequiredBindingProfileEvidence, shape: AgentShape
+        ) -> Bool {
+            let actual = structure.findings.filter { ruleIDs.contains($0.rule.id) }
+            guard OccurrencePlan.hasNoBindingClaims(bindings, ruleIDs: ruleIDs),
+                  !profile.findings.contains(where: { ruleIDs.contains($0.rule.id) }),
+                  !structure.invariantFindings.contains(where: { ruleIDs.contains($0.rule.id) }) else {
+                return false
+            }
+            guard let proof else {
+                return actual.isEmpty
+            }
+            guard let indices = shape.bindingIndices(in: structure) else {
+                return false
+            }
+            let expected = plan(at: indices, includesAggregate: actual.contains { $0.rule.id == aggregate.rule.id })
+            return expected.accepts(proof, profile: profile, structure: structure, bindings: bindings)
+        }
+
+        private static func matches(
+            _ written: LosslessJSONValue, typed: ProvenanceAgent, expected: GeneratedProvenanceValidation.Coding
+        ) -> Bool {
+            guard let concept = written.object?["type"]?.object, concept.count == 1,
+                  let codings = concept["coding"]?.array, codings.count == 1, let coding = codings.first?.object,
+                  coding.keys.allSatisfy({ $0 == "system" || $0 == "code" || $0 == "display" }),
+                  coding["system"]?.hasExactString(expected.system) == true,
+                  coding["code"]?.hasExactString(expected.code) == true,
+                  let typedCodings = typed.type?.coding, typedCodings.count == 1, let typedCoding = typedCodings.first,
+                  typedCoding.version == nil,
+                  typedCoding.system?.value?.url.absoluteString.utf8.elementsEqual(expected.system.utf8) == true,
+                  typedCoding.code?.value?.string.utf8.elementsEqual(expected.code.utf8) == true else {
+                return false
+            }
+            if let display = coding["display"] {
+                return display.hasExactString(expected.display)
+                    && typedCoding.display?.value?.string.utf8.elementsEqual(expected.display.utf8) == true
+            }
+            return typedCoding.display == nil
+        }
+    }
+
     /// Proof of the original activity concept and datatype in a checked active conversion entry.
     static func activityProof(
         in root: [String: LosslessJSONValue], typed: Provenance, structure: StructuralProfileEvidence
