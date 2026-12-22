@@ -751,7 +751,8 @@ extension ExchangeGraph {
         guard ExchangeIdentity.isCanonicalOpaqueIdentifierValue(businessIdentifier.identifier.value) else {
             throw .ruleViolation(.mobileRetractionOpaqueTarget)
         }
-        let roles = target.extension?.filter { $0.url == Canonicals.retractionTargetRole } ?? []
+        // Primitive annotations do not change an Extension's URL identity.
+        let roles = target.extension?.filter { $0.url.value == Canonicals.retractionTargetRole.value } ?? []
         guard roles.count == 1,
               case .code(let roleCode)? = roles.first?.value,
               let rawRole = roleCode.value?.string else {
@@ -807,7 +808,7 @@ extension ExchangeGraph {
 
     /// The target's one optional native record identifier, which never restates a Grove graph identity.
     private static func validatedNativeRecordIdentifier(of target: Reference) throws(ExchangeGraphError) -> BusinessIdentifier? {
-        let natives = target.extension?.filter { $0.url == Canonicals.retractionTargetNativeIdentifier } ?? []
+        let natives = target.extension?.filter { $0.url.value == Canonicals.retractionTargetNativeIdentifier.value } ?? []
         guard natives.count <= 1 else {
             throw .ruleViolation(.mobileRetractionNativeRecordIdentifier)
         }

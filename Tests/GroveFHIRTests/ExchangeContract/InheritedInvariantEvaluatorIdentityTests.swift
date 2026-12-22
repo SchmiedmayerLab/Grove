@@ -13,9 +13,7 @@ import Testing
 extension InheritedInvariantEvaluatorTests {
     @Test
     func bundleEntryFullURLRecognizesUUIDURNValues() throws {
-        let profile = [
-            heartRate[0], "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-exchange-bundle", heartRate[2]
-        ]
+        let profile = GeneratedProfileValidation.exchangeEnvelopeIdentity
         let id = try rule(["entry", "fullUrl"], predicate: .element, profile: profile)
         let values = try evaluate(
             #"""

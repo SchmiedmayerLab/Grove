@@ -314,10 +314,11 @@ class ProfileGenerationTests(unittest.TestCase):
     def test_pinned_package_generation_matches_checked_in_swift(self):
         evidence = Path(os.environ["GROVE_PROFILE_SOURCE_EVIDENCE"])
         assets = Path(os.environ["GROVE_PROFILE_VALIDATOR_ASSETS"])
-        swift, coverage, timezone_swift = generator.generate_source(evidence, assets)
+        swift, coverage, timezone_swift, provenance_swift = generator.generate_source(evidence, assets)
         checked_in = Path(__file__).parents[2] / "Sources/GroveFHIRContract/GeneratedProfileValidation.swift"
         self.assertEqual(swift, checked_in.read_text())
         self.assertEqual(timezone_swift, checked_in.with_name("GeneratedTimezoneRules.swift").read_text())
+        self.assertEqual(provenance_swift, checked_in.with_name("GeneratedProvenanceValidation.swift").read_text())
         prior = Path(os.environ["GROVE_PROFILE_PRIOR_COVERAGE"]).read_bytes()
         full_prior = Path(os.environ["GROVE_PROFILE_FULL_PRIOR_COVERAGE"]).read_bytes()
         self.assert_profile_inventory(coverage.encode(), prior, swift, full_prior=full_prior)
@@ -914,7 +915,7 @@ class PinnedScalarTests(unittest.TestCase):
         devices = generator.device_facts(self.index, self.roots, self.device_versions)
         original_panel = generator.blood_pressure_facts(self.index, self.roots, self.catalogs, self.heart)
         shuffled_panel = generator.blood_pressure_facts(self.index, self.roots, shuffled, self.heart)
-        arguments = (self.structural, self.report["rules"], self.nested, self.inherited, generator.SOURCE_EVIDENCE_SHA)
+        arguments = (self.rule_coverage, self.structural, self.report["rules"], self.nested, self.inherited, generator.SOURCE_EVIDENCE_SHA)
         self.assertEqual(
             generator.swift(self.heart, coverage, other, displays, shuffled_panel, devices, *arguments),
             generator.swift(self.heart, coverage, facts, displays, original_panel, devices, *arguments),

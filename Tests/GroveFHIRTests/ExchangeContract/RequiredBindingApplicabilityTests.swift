@@ -163,6 +163,6 @@ struct RequiredBindingApplicabilityTests {
         #expect(present.notApplicableRuleIDs.contains(1326))
         let modifier = try LosslessJSONValue(parsing: Data(#"{"resourceType":"Observation","modifierExtension":null}"#.utf8))
         #expect(RequiredBindingEvaluator.evaluate(modifier, profileIdentity: Self.observation) == nil)
-        #expect(!GeneratedProfileValidation.nativeAdmissionQualified)
+        #expect(!WearableProfileValidator.admissionQualified)
     }
 }

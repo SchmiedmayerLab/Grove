@@ -45,7 +45,8 @@ struct OrdinaryParentAbsenceTests {
         #expect(executed.count + unresolved.count + absent.count + evidence.unmappedRuleCount == evidence.effectiveRuleCount)
         #expect(!evidence.complete)
         #expect(!binding.complete)
-        #expect(!GeneratedProfileValidation.nativeAdmissionQualified)
+        #expect(!WearableProfileValidator.admissionQualified)
+        #expect(!AdmissionSummary().complete)
     }
 
     @Test

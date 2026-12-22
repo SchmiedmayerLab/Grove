@@ -92,10 +92,10 @@ extension RequiredBindingEvaluator.Field {
             if identifiers == nil {
                 identifiers = RequiredBindingEvaluator.IdentifierUseCollection(in: root, table: table, tableIndex: self.table, remaining: &remaining)
             }
-            guard let identifiers, identifiers.tableIndex == self.table else {
+            guard identifiers?.tableIndex == self.table else {
                 return true
             }
-            return identifiers.inspect(slice: identifierSlice, record: record)
+            return identifiers?.inspect(slice: identifierSlice, record: record) ?? true
         }
         if let componentAbsencePartition {
             return componentAbsencePartition.inspect(in: root, table: table, remaining: &remaining, detailed: mode.detailed, record: record)
