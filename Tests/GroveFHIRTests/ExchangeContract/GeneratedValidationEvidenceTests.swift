@@ -22,6 +22,18 @@ struct GeneratedValidationEvidenceTests {
     }
 
     @Test
+    func inheritedCoverageAccountsForNewRuleIDs() throws {
+        let nestedProfiles = GeneratedProfileValidation.nestedStructuralProfiles
+        let inheritedProfiles = GeneratedProfileValidation.inheritedInvariantProfiles
+        #expect(Set(nestedProfiles.keys) == Set(inheritedProfiles.keys))
+        for (identity, nested) in nestedProfiles {
+            let inherited = try #require(inheritedProfiles[identity])
+            let ruleIDs = Set(inherited.fields.flatMap { GeneratedProfileValidation.inheritedInvariantFields[$0].checks.map(\.id) })
+            #expect(nested.unmappedRuleCount == inherited.unmappedRuleCount + ruleIDs.count, "\(identity)")
+        }
+    }
+
+    @Test
     func generatedHeartRateContractMatchesPinnedGuide() {
         let facts = GeneratedProfileValidation.heartRate
         #expect(facts.code == .init(system: "http://loinc.org", code: "8867-4"))
