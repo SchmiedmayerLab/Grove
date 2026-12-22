@@ -5,6 +5,11 @@
 // SPDX-License-Identifier: MIT
 //
 
+#if canImport(CryptoKit)
+import CryptoKit
+#else
+import Crypto
+#endif
 import Foundation
 
 /// Evidence for required bindings on one explicitly selected effective profile.
@@ -14,15 +19,6 @@ package struct RequiredBindingProfileEvidence: Sendable, Equatable {
         case member
         case nonmember
         case unresolved
-    }
-
-    package struct Occurrence: Sendable, Equatable {
-        /// Physical array index, including the original Identifier index for sliced use.
-        package let index: Int
-        package let membership: Membership
-        /// A required CodeableConcept binding needs at least one member Coding per occurrence.
-        package let matchingCodingIndices: [Int]
-        package let unresolvedCodingIndices: [Int]
     }
 
     package struct Finding: Sendable, Equatable {
@@ -38,13 +34,21 @@ package struct RequiredBindingProfileEvidence: Sendable, Equatable {
     package let inventorySHA256: String
     package let findings: [Finding]
     package let unresolvedRuleIDs: [Int]
+    /// Obligations with a fully proved absence of applicable literal occurrences.
+    package let notApplicableRuleIDs: [Int]
+    /// Applicability evidence only; selected values still require membership proof.
+    package let choiceApplicability: [ChoiceApplicability]
+    package var complete: Bool { false }
+    package var outcome: ProfileValidationResult.Outcome {
+        findings.contains { $0.occurrences.contains { $0.membership == .nonmember } } ? .invalid : .indeterminate
+    }
 }
 
 /// Bounded, opt-in membership checks against already parsed original FHIR JSON.
 /// The caller selects an applicable profile. Other constraints and unsupported binding occurrences remain unresolved.
 package enum RequiredBindingEvaluator {
     typealias Membership = RequiredBindingProfileEvidence.Membership
-    private typealias Occurrence = RequiredBindingProfileEvidence.Occurrence
+    typealias Occurrence = RequiredBindingProfileEvidence.Occurrence
     typealias Object = [String: LosslessJSONValue]
 
     enum Kind: Sendable {
@@ -64,7 +68,7 @@ package enum RequiredBindingEvaluator {
             self.codes = Set(codes.map { Data($0.utf8) })
         }
 
-        private static func validCode(_ code: String) -> Bool {
+        fileprivate static func validCode(_ code: String) -> Bool {
             let bytes = code.utf8
             return !bytes.isEmpty && bytes.count <= 256 && bytes.first != 32 && bytes.last != 32
                 && bytes.allSatisfy { $0 >= 32 && $0 != 127 } && !code.contains("  ")
@@ -83,11 +87,6 @@ package enum RequiredBindingEvaluator {
                 }
                 return value.string?.isEmpty == false
             }
-        }
-
-        fileprivate func isCaseAlias(_ code: String) -> Bool {
-            let written = Data(code.utf8)
-            return !codes.contains(written) && codes.contains(Data(code.lowercased().utf8))
         }
 
         func primitive(_ value: LosslessJSONValue) -> Membership {
@@ -121,12 +120,26 @@ package enum RequiredBindingEvaluator {
     }
 
     struct Field: Sendable {
-        let member: StructuralRuleEvaluator.Member
+        let name: String
+        let metadataName: String
         let kind: Kind
+        let repeating: Bool
         let table: Int
         let ruleID: Int
         let identifierSlice: IdentifierSlice?
+        let componentDataAbsentReason: Bool
+        let componentAbsencePartition: ComponentAbsencePartition?
+        let componentSlice: ComponentSlice?
+        let rootValueChoice: InheritedInvariantEvaluator.Member?
+        let identifierAggregate: Bool
+        let quantityComparatorChoice: InheritedInvariantEvaluator.Member?
+        let providerExtension: ProviderExtension?
+        let sourceTypeExtensionChoice: InheritedInvariantEvaluator.Member?
+        let documentRelationship: Bool
+        let planActionCode: PlanActionCode?
+        let nestedPrimitive: NestedPrimitiveBinding?
         let canonicalRule: String
+
 
         init(
             name: String,
@@ -135,14 +148,69 @@ package enum RequiredBindingEvaluator {
             table: Int,
             ruleID: Int,
             identifierSlice: IdentifierSlice? = nil,
+            componentDataAbsentReason: Bool = false,
+            componentAbsencePartition: ComponentAbsencePartition? = nil,
+            componentSlice: ComponentSlice? = nil,
+            rootValueChoice: InheritedInvariantEvaluator.Member? = nil,
+            identifierAggregate: Bool = false,
+            quantityComparatorChoice: InheritedInvariantEvaluator.Member? = nil,
+            providerExtension: ProviderExtension? = nil,
+            sourceTypeExtensionChoice: InheritedInvariantEvaluator.Member? = nil,
+            documentRelationship: Bool = false,
+            planActionCode: PlanActionCode? = nil,
+            nestedPrimitive: NestedPrimitiveBinding? = nil,
             canonicalRule: String
         ) {
-            self.member = .init(name: name, repeating: repeating, wireKind: kind == .code ? .string : .object)
+            self.name = name
+            self.metadataName = "_" + name
             self.kind = kind
+            self.repeating = repeating
             self.table = table
             self.ruleID = ruleID
             self.identifierSlice = identifierSlice
+            self.componentDataAbsentReason = componentDataAbsentReason
+            self.componentAbsencePartition = componentAbsencePartition
+            self.componentSlice = componentSlice
+            self.rootValueChoice = rootValueChoice
+            self.identifierAggregate = identifierAggregate
+            self.quantityComparatorChoice = quantityComparatorChoice
+            self.providerExtension = providerExtension
+            self.sourceTypeExtensionChoice = sourceTypeExtensionChoice
+            self.documentRelationship = documentRelationship
+            self.planActionCode = planActionCode
+            self.nestedPrimitive = nestedPrimitive
             self.canonicalRule = canonicalRule
+        }
+
+        // nil distinguishes unproved wire representation from an occurrence collection.
+        // swiftlint:disable:next discouraged_optional_collection
+        func occurrences(in root: Object, remaining: inout Int) -> [LosslessJSONValue]? {
+            guard root[metadataName] == nil, let value = root[name] else {
+                return nil
+            }
+            let values: [LosslessJSONValue]
+            if repeating {
+                guard let array = value.array, !array.isEmpty else {
+                    return nil
+                }
+                values = array
+            } else {
+                guard value.array == nil else {
+                    return nil
+                }
+                values = [value]
+            }
+            guard values.count <= remaining else {
+                return nil
+            }
+            remaining -= values.count
+            return values
+        }
+
+        fileprivate func fingerprint(canonicalProfile: String) -> String {
+            // The same canonical profile/rule pair as the general structural coverage view.
+            let canonical = "{\"profile\":\(canonicalProfile),\"rule\":\(canonicalRule)}"
+            return SHA256.hash(data: Data(canonical.utf8)).map { String(format: "%02x", $0) }.joined()
         }
     }
 
@@ -152,97 +220,162 @@ package enum RequiredBindingEvaluator {
         let unmapped: [Int]
     }
 
-    /// No terminology tables or evidence traversal are used by the ordinary validator unless called explicitly.
+    private struct DetailedBindings {
+        var findings: [RequiredBindingProfileEvidence.Finding] = []
+        var unresolved: [Int]
+        var notApplicable: [Int] = []
+
+        mutating func record(
+            _ field: Field, selected: (values: [Occurrence], unresolved: Bool), canonicalProfile: String
+        ) {
+            if selected.values.isEmpty {
+                if selected.unresolved {
+                    unresolved.append(field.ruleID)
+                } else {
+                    notApplicable.append(field.ruleID)
+                }
+                return
+            }
+            if selected.unresolved || selected.values.contains(where: { $0.membership == .unresolved }) {
+                unresolved.append(field.ruleID)
+            }
+            findings.append(.init(
+                ruleID: field.ruleID,
+                fingerprint: field.fingerprint(canonicalProfile: canonicalProfile),
+                field: field.diagnosticPath,
+                tableIndex: field.table,
+                occurrences: selected.values
+            ))
+        }
+    }
+
+    /// Collects detailed evidence on request using the same predicates as the ordinary validator.
     package static func evaluate(_ written: LosslessJSONValue, profileIdentity: [String]) -> RequiredBindingProfileEvidence? {
         // All generated profile identities are ASCII. Do not admit a canonically equivalent Unicode alias.
         guard profileIdentity.allSatisfy({ $0.utf8.allSatisfy { $0 < 128 } }),
               let profileIndex = GeneratedProfileValidation.requiredBindingProfiles[profileIdentity],
-              let canonicalProfile = GeneratedProfileValidation.structuralProfiles[profileIdentity]?.canonicalIdentity,
-              let root = written.object, root["modifierExtension"] == nil, root["_modifierExtension"] == nil,
-              root["implicitRules"] == nil, root["_implicitRules"] == nil else {
+              let root = written.object, !StructuralRuleEvaluator.hasUnprovedModifierContext(root) else {
             return nil
         }
         let profile = GeneratedProfileValidation.requiredBindingProfileShapes[profileIndex]
         guard root["resourceType"]?.string?.utf8.elementsEqual(profile.resourceType.utf8) == true else {
             return nil
         }
-        var findings: [RequiredBindingProfileEvidence.Finding] = []
-        var unresolved = profile.unmapped
-        var remaining = StructuralRuleEvaluator.occurrenceBudget
+        let canonicalIdentity = LosslessJSONValue.array(profileIdentity.map { .string($0) }).canonicalBytes()
+        let canonicalProfile = String(decoding: canonicalIdentity, as: UTF8.self)
+        var evidence = DetailedBindings(unresolved: profile.unmapped)
+        var identifiers: IdentifierUseCollection?
+        var remaining = 4096
+        let optional = GeneratedProfileValidation.requiredBindingOptionalAbsence[profileIdentity] ?? []
+        let needsModifierContext = !optional.isEmpty || profile.fields.contains {
+            GeneratedProfileValidation.requiredBindingFields[$0].nestedPrimitive?.requiresValue == false
+        }
+        let knownModifierContext = needsModifierContext && StructuralRuleEvaluator.modifierContextIsKnown(written)
         for index in profile.fields {
             let field = GeneratedProfileValidation.requiredBindingFields[index]
             let table = GeneratedProfileValidation.requiredBindingTables[field.table]
-            let occurrences = evaluate(field, in: root, table: table, remaining: &remaining)
-            guard !occurrences.isEmpty else {
-                unresolved.append(field.ruleID)
-                continue
-            }
-            if occurrences.contains(where: { $0.membership == .unresolved }) {
-                unresolved.append(field.ruleID)
-            }
-            let rule = ProfileRuleIdentity.bound(id: field.ruleID, canonicalRule: field.canonicalRule, canonicalProfile: canonicalProfile)
-            findings.append(.init(
-                ruleID: rule.id,
-                fingerprint: rule.fingerprint,
-                field: field.identifierSlice.map { "identifier:\($0.name).use" } ?? field.member.name,
-                tableIndex: field.table,
-                occurrences: occurrences
-            ))
+            let mode = InspectionMode(
+                detailed: true, optionalRoot: knownModifierContext && optional.contains(index), optionalLeaf: knownModifierContext
+            )
+            let selected = field.evidence(in: root, table: table, remaining: &remaining, identifiers: &identifiers, mode: mode)
+            evidence.record(field, selected: selected, canonicalProfile: canonicalProfile)
         }
+        let applicability = componentApplicability(root, identity: profileIdentity, canonicalProfile: canonicalProfile, remaining: &remaining)
+        let absent = applicability.filter { $0.occurrences.isEmpty && !$0.unresolved }.map(\.ruleID)
         return .init(
             identity: profileIdentity,
             inventorySHA256: GeneratedProfileValidation.coverageSHA256,
-            findings: findings,
-            unresolvedRuleIDs: unresolved.sorted()
+            findings: evidence.findings,
+            unresolvedRuleIDs: evidence.unresolved.filter { !absent.contains($0) }.sorted(),
+            notApplicableRuleIDs: (evidence.notApplicable + absent).sorted(),
+            choiceApplicability: applicability
         )
     }
+}
 
-    private static func evaluate(_ field: Field, in root: Object, table: Table, remaining: inout Int) -> [Occurrence] {
-        if let selector = field.identifierSlice {
-            guard case .known(let values) = IdentifierSlice.member.occurrences(in: root, remaining: &remaining),
-                  case .known(let selected) = selector.select(
-                      Array(values.enumerated()),
-                      remaining: &remaining,
-                      members: { $0.element.object }
-                  ) else {
-                return []
+extension RequiredBindingEvaluator {
+    static func collectFailures(
+        _ root: Object, fields: [Int], skipping: Set<Int>, remaining: inout Int, into failures: inout [AdmissionFailure]
+    ) {
+        _ = try? collectFailuresThrowing(root, fields: fields, skipping: skipping, remaining: &remaining, into: &failures)
+    }
+
+    static func collectFailuresThrowing(
+        _ root: Object,
+        fields: [Int],
+        skipping: Set<Int>,
+        remaining: inout Int,
+        into failures: inout [AdmissionFailure],
+        checkCancellation: () throws -> Void = { try Task.checkCancellation() }
+    ) throws {
+        let initialCount = failures.count
+        do {
+            try checkCancellation()
+            guard let resourceType = root["resourceType"]?.string else {
+                return
             }
-            var results: [Occurrence] = []
-            for (index, value) in selected {
-                let identifier = value.object
-                guard identifier?["_use"] == nil else {
-                    return []
-                }
-                guard let use = identifier?["use"] else {
+            var identifiers: IdentifierUseCollection?
+            for index in fields {
+                try checkCancellation()
+                let field = GeneratedProfileValidation.requiredBindingFields[index]
+                guard !skipping.contains(field.ruleID) else {
                     continue
                 }
-                guard let code = use.string, LiteralConcept.literalCode(code), !table.isCaseAlias(code) else {
-                    return []
+                let table = GeneratedProfileValidation.requiredBindingTables[field.table]
+                if let plan = field.planActionCode {
+                    _ = try field.inspectPlanActionCodes(
+                        in: root, plan: plan, table: table, remaining: &remaining, checkCancellation: checkCancellation
+                    ) { occurrence in
+                        if occurrence.membership == .nonmember {
+                            failures.append(.init(
+                                ruleID: field.ruleID, location: field.planActionFailureLocation(occurrence, plan: plan), kind: .binding
+                            ))
+                        }
+                    }
+                } else if field.documentRelationship {
+                    _ = field.inspectDocumentRelationships(in: root, table: table, remaining: &remaining) { occurrence in
+                        if occurrence.membership == .nonmember {
+                            failures.append(.init(
+                                ruleID: field.ruleID, location: field.failureLocation(occurrence.index, resourceType: resourceType), kind: .binding
+                            ))
+                        }
+                    }
+                } else {
+                    _ = field.inspect(
+                        in: root, table: table, remaining: &remaining, mode: .init(detailed: false), identifiers: &identifiers
+                    ) { occurrence in
+                        if occurrence.membership == .nonmember {
+                            let location = field.nestedPrimitive?.location(occurrence.index, leaf: field.name, resourceType: resourceType)
+                                ?? field.failureLocation(occurrence.index, resourceType: resourceType)
+                            failures.append(.init(ruleID: field.ruleID, location: location, kind: .binding))
+                        }
+                    }
                 }
-                results.append(evaluate(use, index: index, kind: field.kind, table: table, remaining: &remaining))
             }
-            return results
-        }
-        guard case .known(let values) = field.member.occurrences(in: root, remaining: &remaining) else {
-            return []
-        }
-        return values.enumerated().map { index, value in
-            evaluate(value, index: index, kind: field.kind, table: table, remaining: &remaining)
+            try checkCancellation()
+        } catch {
+            failures.removeSubrange(initialCount..<failures.count)
+            throw error
         }
     }
 
-    private static func evaluate(_ value: LosslessJSONValue, index: Int, kind: Kind, table: Table, remaining: inout Int) -> Occurrence {
+    // swiftlint:disable:next function_parameter_count
+    static func evaluate(
+        _ value: LosslessJSONValue, index: Int, kind: Kind, table: Table, remaining: inout Int, detailed: Bool
+    ) -> Occurrence {
         switch kind {
         case .code:
             return .init(index: index, membership: table.primitive(value), matchingCodingIndices: [], unresolvedCodingIndices: [])
         case .coding:
             return .init(index: index, membership: table.coding(value), matchingCodingIndices: [], unresolvedCodingIndices: [])
         case .concept:
-            return concept(value, index: index, table: table, remaining: &remaining)
+            return concept(value, index: index, table: table, remaining: &remaining, detailed: detailed)
         }
     }
 
-    private static func concept(_ value: LosslessJSONValue, index: Int, table: Table, remaining: inout Int) -> Occurrence {
+    private static func concept(
+        _ value: LosslessJSONValue, index: Int, table: Table, remaining: inout Int, detailed: Bool
+    ) -> Occurrence {
         let unresolved = Occurrence(index: index, membership: .unresolved, matchingCodingIndices: [], unresolvedCodingIndices: [])
         guard let object = value.object, Set(object.keys).isSubset(of: ["id", "coding", "text"]),
               object["id"] == nil || object["id"]?.string?.isEmpty == false,
@@ -260,123 +393,100 @@ package enum RequiredBindingEvaluator {
         remaining -= codings.count
         var matches: [Int] = []
         var unknown: [Int] = []
+        var foundMember = false
+        var foundUnknown = false
         for (position, coding) in codings.enumerated() {
             switch table.coding(coding) {
-            case .member: matches.append(position)
-            case .unresolved: unknown.append(position)
+            case .member:
+                foundMember = true
+                if detailed { matches.append(position) }
+            case .unresolved:
+                foundUnknown = true
+                if detailed { unknown.append(position) }
             case .nonmember: break
             }
         }
-        let membership: Membership = !matches.isEmpty ? .member : unknown.isEmpty ? .nonmember : .unresolved
+        let membership: Membership = foundMember ? .member : foundUnknown ? .unresolved : .nonmember
         return .init(index: index, membership: membership, matchingCodingIndices: matches, unresolvedCodingIndices: unknown)
     }
 }
 
 extension RequiredBindingEvaluator {
-    struct LiteralConcept: Sendable {
+    struct ComponentSlice: Sendable {
+        let name: String
         let system: String
         let code: String
+        let valueChoice: InheritedInvariantEvaluator.Member
 
-        static func read(_ value: LosslessJSONValue?, allowsMDC: Bool = false) -> Self? {
-            guard let concept = value?.object,
-                  Set(concept.keys).isSubset(of: ["id", "coding", "text"]),
-                  concept["id"] == nil || concept["id"]?.string?.isEmpty == false,
-                  concept["text"] == nil || concept["text"]?.string?.isEmpty == false,
-                  let codings = concept["coding"]?.array, codings.count == 1,
-                  let coding = codings[0].object, Table.literalCoding(coding),
-                  let writtenSystem = coding["system"]?.string,
-                  InheritedInvariantEvaluator.literalAbsoluteURL(writtenSystem)
-                      || (allowsMDC && writtenSystem.utf8.elementsEqual("urn:iso:std:iso:11073:10101".utf8)),
-                  let writtenCode = coding["code"]?.string, literalCode(writtenCode) else {
-                return nil
+        /// Shared selection proof for binding and inherited component occurrences.
+        static func selection(_ component: Object, system: String, code: String) -> Membership {
+            guard component["resourceType"] == nil, component["modifierExtension"] == nil, component["_code"] == nil else {
+                return .unresolved
             }
-            return .init(system: writtenSystem, code: writtenCode)
+            return RequiredBindingEvaluator.literalConceptSelection(component["code"], system: system, code: code)
         }
 
-        fileprivate static func literalCode(_ code: String) -> Bool {
-            !code.isEmpty && code.utf8.count <= 256 && code.utf8.allSatisfy { (33...126).contains($0) }
-        }
-
-        func matches(system expectedSystem: String, code expectedCode: String) -> Bool {
-            system.utf8.elementsEqual(expectedSystem.utf8) && code.utf8.elementsEqual(expectedCode.utf8)
-        }
-
-        func differsOnlyInCase(system expectedSystem: String, code expectedCode: String) -> Bool {
-            system.lowercased() == expectedSystem.lowercased() && code.lowercased() == expectedCode.lowercased()
+        func selection(_ component: Object) -> Membership {
+            Self.selection(component, system: system, code: code)
         }
     }
 
     struct IdentifierSlice: Sendable {
-        enum Selection<Value> {
-            case known([Value])
-            case unresolved
-        }
-
-        struct Pattern: Sendable {
-            let name: String
-            let system: String
-            let code: String
-        }
-
-        static let member = StructuralRuleEvaluator.Member(name: "identifier", repeating: true, wireKind: .object)
-
         let name: String
-        let closed: Bool
-        let patterns: [Pattern]
+        let system: String
+        let code: String
 
-        private static func supportedMember(_ key: String, _ value: LosslessJSONValue) -> Bool {
-            switch key {
-            case "id":
-                value.string.map(RepositoryID.isValidFHIRID) == true
-            case "use", "system", "value":
-                value.string?.isEmpty == false
-            case "type":
-                value.object != nil
-            case "_use", "period":
-                // The current selector proves id-only nested Elements. Richer
-                // Period, Reference, and extension content needs its own proof.
-                value.object.map { $0.count == 1 && $0["id"]?.string.map(RepositoryID.isValidFHIRID) == true } == true
-            default:
-                false
+        static func discriminator(_ identifier: Object) -> LiteralCodingDiscriminator? {
+            guard IdentifierUseCollection.literalIdentifier(identifier) else {
+                return nil
             }
+            return RequiredBindingEvaluator.literalConceptDiscriminator(identifier["type"])
         }
 
-        // The generated proof accepts only distinct single-Coding patterns. Read every
-        // physical discriminator before returning a selection to either caller.
-        func select<Value>(_ values: [Value], remaining: inout Int, members: (Value) -> Object?) -> Selection<Value> {
-            var selected: [Value] = []
-            for value in values {
-                guard let identifier = members(value),
-                      StructuralRuleEvaluator.modifierContextIsKnown(.object(identifier), remaining: &remaining) else {
-                    return .unresolved
-                }
-                switch membership(identifier) {
-                case .member: selected.append(value)
-                case .nonmember: break
-                case .unresolved: return .unresolved
-                }
-            }
-            return .known(selected)
+        // Only a single literal Coding can prove one of the distinct generated patterns.
+        // A concept containing translations or two role codes may satisfy multiple slices.
+        func selection(_ identifier: Object) -> Membership {
+            Self.discriminator(identifier)?.membership(system: system, code: code) ?? .unresolved
         }
+    }
 
-        private func membership(_ identifier: Object) -> Membership {
-            if !closed, InheritedInvariantEvaluator.isLiteralUntypedIdentifier(identifier) {
-                // A literal system/value Identifier cannot match a type pattern in open slicing.
-                return .nonmember
-            }
-            guard identifier.allSatisfy(Self.supportedMember),
-                  let coding = LiteralConcept.read(identifier["type"]) else {
-                return .unresolved
-            }
-            for pattern in patterns {
-                if coding.matches(system: pattern.system, code: pattern.code) {
-                    return pattern.name == name ? .member : .nonmember
-                }
-                if coding.differsOnlyInCase(system: pattern.system, code: pattern.code) {
-                    return .unresolved
-                }
-            }
-            return closed ? .unresolved : .nonmember
+    struct LiteralCodingDiscriminator {
+        let system: String
+        let code: String
+
+        func membership(system expectedSystem: String, code expectedCode: String) -> Membership {
+            system.utf8.elementsEqual(expectedSystem.utf8) && code.utf8.elementsEqual(expectedCode.utf8) ? .member : .nonmember
         }
+    }
+
+    // Exact single Coding pattern used by both Identifier and component selectors.
+    static func literalConceptSelection(_ value: LosslessJSONValue?, system: String, code: String) -> Membership {
+        literalConceptDiscriminator(value)?.membership(system: system, code: code) ?? .unresolved
+    }
+
+    static func literalConceptDiscriminator(_ value: LosslessJSONValue?) -> LiteralCodingDiscriminator? {
+        guard let concept = value?.object,
+              Set(concept.keys).isSubset(of: ["id", "coding", "text"]),
+              concept["id"] == nil || concept["id"]?.string?.isEmpty == false,
+              concept["text"] == nil || concept["text"]?.string?.isEmpty == false,
+              let codings = concept["coding"]?.array, codings.count == 1,
+              let coding = codings[0].object else {
+            return nil
+        }
+        return literalCodingDiscriminator(coding)
+    }
+
+    static func literalCodingSelection(_ coding: [String: LosslessJSONValue], system: String, code: String) -> Membership {
+        literalCodingDiscriminator(coding)?.membership(system: system, code: code) ?? .unresolved
+    }
+
+    private static func literalCodingDiscriminator(_ coding: Object) -> LiteralCodingDiscriminator? {
+        guard Table.literalCoding(coding),
+              let writtenSystem = coding["system"]?.string, !writtenSystem.isEmpty, writtenSystem.utf8.count <= 1024,
+              InheritedInvariantEvaluator.literalAbsoluteURL(writtenSystem) || writtenSystem.utf8.elementsEqual("urn:iso:std:iso:11073:10101".utf8),
+              let writtenCode = coding["code"]?.string, Table.validCode(writtenCode) else {
+            return nil
+        }
+        return .init(system: writtenSystem, code: writtenCode)
     }
 }

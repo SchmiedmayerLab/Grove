@@ -11,7 +11,7 @@ import CryptoKit
 #else
 import Crypto
 #endif
-import Foundation
+package import Foundation
 
 /// Exact inventory rule identity, shared with the typed scalar evidence.
 package struct ProfileRuleIdentity: Equatable, Sendable {
@@ -32,9 +32,28 @@ package struct StructuralProfileEvidence: Equatable, Sendable {
         package let passed: Bool
         package let occurrenceCount: Int
         /// Zero-based indices of each enclosing member occurrence; a singleton uses index zero.
+        /// Whole-field conditional witnesses report all located occurrences with an empty parent path.
         package let parentIndices: [Int]
         /// Literal predicates record every failed index. Collection bounds have no individual failing occurrence.
         package let failedOccurrenceIndices: [Int]
+        /// Original collection indices for a selected slice bound.
+        package let selectedOccurrenceIndices: [Int]
+
+        init(
+            rule: ProfileRuleIdentity,
+            passed: Bool,
+            occurrenceCount: Int,
+            parentIndices: [Int],
+            failedOccurrenceIndices: [Int],
+            selectedOccurrenceIndices: [Int] = []
+        ) {
+            self.rule = rule
+            self.passed = passed
+            self.occurrenceCount = occurrenceCount
+            self.parentIndices = parentIndices
+            self.failedOccurrenceIndices = failedOccurrenceIndices
+            self.selectedOccurrenceIndices = selectedOccurrenceIndices
+        }
     }
 
     package let identity: [String]
@@ -42,7 +61,7 @@ package struct StructuralProfileEvidence: Equatable, Sendable {
     package let findings: [Finding]
     package let invariantFindings: [InheritedInvariantFinding]
     package let unresolvedRuleIDs: [Int]
-    /// A nested path whose complete ancestor collection is absent has no applicable parent occurrence.
+    /// Rules with no applicable occurrence. Ordinary residual rules require complete parent absence.
     package let notApplicableRuleIDs: [Int]
     package let effectiveRuleCount: Int
     package let unmappedRuleCount: Int
@@ -50,6 +69,16 @@ package struct StructuralProfileEvidence: Equatable, Sendable {
     package let requiredImposedProfiles: [[String]]
     package let unresolvedProfileReferenceIDs: [Int]
     package var executedRuleCount: Int { Set(findings.map { $0.rule.id } + invariantFindings.map { $0.rule.id }).count }
+    package var complete: Bool { false }
+    package var outcome: ProfileValidationResult.Outcome {
+        findings.contains { !$0.passed } || invariantFindings.contains { !$0.passed } ? .invalid : .indeterminate
+    }
+}
+
+/// Evidence tied to the original received Observation bytes and its selected profile closure.
+package struct StructuralObservationEvidence: Equatable, Sendable {
+    package let observationSHA256: Data
+    package let profiles: [StructuralProfileEvidence]
 }
 
 /// Bounded traversal of already parsed direct and nested wire members. Unmapped rules and references remain unresolved.
@@ -68,7 +97,7 @@ package enum StructuralRuleEvaluator {
     }
 
     enum Predicate: Equatable, Sendable {
-        case minimum(Int), maximum(Int), booleanType, literalCode(String, allowsPressureCode: Bool = false)
+        case minimum(Int), maximum(Int), unboundedMaximum, booleanType, literalCode(String), identifierRolePattern, primitiveType(String)
     }
 
     struct Rule: Sendable {
@@ -79,11 +108,6 @@ package enum StructuralRuleEvaluator {
         func identity(canonicalProfile: String) -> ProfileRuleIdentity {
             ProfileRuleIdentity.bound(id: id, canonicalRule: canonicalRule, canonicalProfile: canonicalProfile)
         }
-    }
-
-    struct ComponentFixedCode: Sendable {
-        let field: Int
-        let rule: Rule
     }
 
     enum Occurrences {
@@ -138,7 +162,7 @@ package enum StructuralRuleEvaluator {
                 return .unresolved
             }
             remaining -= occurrences.count
-            // Invariant targets may inspect empty objects. Structural counting still defers them.
+            // Never count an empty, null or nested array placeholder as a FHIR occurrence.
             guard occurrences.allSatisfy({ (allowEmptyObjects && $0.object != nil) || Self.nonempty($0) }) else {
                 return .unresolved
             }
@@ -149,20 +173,29 @@ package enum StructuralRuleEvaluator {
     struct Field: Sendable {
         let member: Member
         let parents: [Member]
+        let identifierSliceBindingField: Int?
         let checks: [Rule]
         var name: String { member.name }
         var wireKind: WireKind { member.wireKind }
 
-        init(name: String, repeating: Bool, wireKind: WireKind, parents: [Member] = [], checks: [Rule]) {
+        init(
+            name: String,
+            repeating: Bool,
+            wireKind: WireKind,
+            parents: [Member] = [],
+            identifierSliceBindingField: Int? = nil,
+            checks: [Rule]
+        ) {
             member = Member(name: name, repeating: repeating, wireKind: wireKind)
             self.parents = parents
+            self.identifierSliceBindingField = identifierSliceBindingField
             self.checks = checks
         }
     }
 
     struct ParentOccurrence {
         let members: [String: LosslessJSONValue]
-        let indices: [Int]
+        let indices: AdmissionOccurrencePath
     }
 
     enum ParentResolution {
@@ -171,11 +204,109 @@ package enum StructuralRuleEvaluator {
     }
 
     enum NestedResolution {
-        case findings([StructuralProfileEvidence.Finding])
+        case findings([FieldOutcome])
         case notApplicable
         case unresolved
     }
 
+    private static let identitiesByCanonical = Dictionary(grouping: GeneratedProfileValidation.structuralProfiles.keys) { $0[1] }
+    // Work is bounded per selected profile; a field that cannot be fully inspected defers.
+    static let occurrenceBudget = 4096
+
+    static func hasUnprovedModifierContext(_ root: [String: LosslessJSONValue]) -> Bool {
+        root["implicitRules"] != nil || root["_implicitRules"] != nil
+            || root["modifierExtension"] != nil || root["_modifierExtension"] != nil
+    }
+
+    // Refuse modifiers even in component or extension subtrees before deriving negative findings.
+    static func modifierContextIsKnown(_ written: LosslessJSONValue) -> Bool {
+        var remaining = 4096
+        return modifierContextIsKnown(written, remaining: &remaining)
+    }
+
+    private static func modifierContextIsKnown(_ written: LosslessJSONValue, remaining: inout Int) -> Bool {
+        guard remaining > 0 else {
+            return false
+        }
+        remaining -= 1
+        if let object = written.object {
+            return !hasUnprovedModifierContext(object)
+                && object.values.allSatisfy { modifierContextIsKnown($0, remaining: &remaining) }
+        }
+        if let array = written.array {
+            return array.allSatisfy { modifierContextIsKnown($0, remaining: &remaining) }
+        }
+        return true
+    }
+
+    /// Evaluates against the exact profile selected by the caller. The evaluator checks the resource type;
+    /// responsibility for profile applicability (explicit, imposed or inherited) remains with the caller.
+    package static func evaluate(_ written: LosslessJSONValue, profileIdentity: [String]) -> StructuralProfileEvidence? {
+        guard profileIdentity.count == 3, profileIdentity.allSatisfy({ !$0.isEmpty && $0.utf8.allSatisfy { $0 < 128 } }) else {
+            return nil
+        }
+        if GeneratedProfileValidation.inheritedExtensionRootProfiles[profileIdentity] != nil {
+            return evaluateExtension(written, profileIdentity: profileIdentity)
+        }
+        guard let definition = GeneratedProfileValidation.structuralProfiles[profileIdentity],
+              let nested = GeneratedProfileValidation.nestedStructuralProfiles[profileIdentity],
+              let inherited = GeneratedProfileValidation.inheritedInvariantProfiles[profileIdentity],
+              let root = written.object, root["resourceType"]?.string?.utf8.elementsEqual(definition.resourceType.utf8) == true,
+              !StructuralRuleEvaluator.hasUnprovedModifierContext(root) else {
+            return nil
+        }
+        let profile = DetailedProfile(identity: profileIdentity, direct: definition, nested: nested, inherited: inherited)
+        let present = GeneratedProfileValidation.presentCardinalityCoverageSHA256 == GeneratedProfileValidation.coverageSHA256
+            ? GeneratedProfileValidation.presentCardinalityProfiles[profileIdentity] : nil
+        let emptyProfile = GeneratedProfileValidation.emptyOccurrenceCoverageSHA256 == GeneratedProfileValidation.coverageSHA256
+            ? GeneratedProfileValidation.emptyOccurrenceProfiles[profileIdentity] : nil
+        let ordinary = GeneratedProfileValidation.ordinaryParentAbsenceProfiles[profileIdentity] != nil
+        let identifierBounds = GeneratedProfileValidation.identifierRootBoundsCoverageSHA256 == GeneratedProfileValidation.coverageSHA256
+            ? GeneratedProfileValidation.identifierRootBoundsProfiles[profileIdentity] : nil
+        let identifierTypes = GeneratedProfileValidation.identifierValueTypesCoverageSHA256 == GeneratedProfileValidation.coverageSHA256
+            ? GeneratedProfileValidation.identifierValueTypeProfiles[profileIdentity] : nil
+        let needsModifierContext = present != nil || emptyProfile != nil || ordinary || identifierBounds != nil || identifierTypes != nil
+        let knownModifierContext = needsModifierContext && modifierContextIsKnown(written)
+        let prior = collectDetailedEvidence(
+            root,
+            profile: profile,
+            present: knownModifierContext ? present : nil,
+            identifierBounds: knownModifierContext ? identifierBounds ?? [:] : [:],
+            identifierValueTypes: knownModifierContext ? identifierTypes ?? [:] : [:]
+        )
+        return addConditionalEvidence(
+            prior, root: root, profile: profile, emptyProfile: emptyProfile, knownModifierContext: knownModifierContext
+        )
+    }
+
+    /// Scalar claims have already been recognized by the existing dispatch; imposed profiles are implicit.
+    static func scalarEvidence(_ written: LosslessJSONValue, original: Data) -> StructuralObservationEvidence? {
+        guard let root = written.object, let meta = root["meta"]?.object,
+              meta["_profile"] == nil, meta["modifierExtension"] == nil,
+              let (profile, adapter) = ScalarObservationProfile.claim(in: root) else {
+            return nil
+        }
+        let facts = profile.facts
+        let adapterCanonical: String?
+        switch adapter {
+        case .mobile: adapterCanonical = nil
+        case .healthKit: adapterCanonical = GeneratedProfileValidation.heartRate.healthKitProfile
+        case .withings: adapterCanonical = GeneratedProfileValidation.heartRate.withingsProfile
+        }
+        let selected = [facts.mobileProfile] + facts.imposedProfiles + facts.inheritedProfiles + [adapterCanonical].compactMap { $0 }
+        var profiles: [StructuralProfileEvidence] = []
+        for canonical in selected {
+            guard let candidates = identitiesByCanonical[canonical], candidates.count == 1,
+                  let identity = candidates.first, let evidence = evaluate(written, profileIdentity: identity) else {
+                return nil
+            }
+            profiles.append(evidence)
+        }
+        return StructuralObservationEvidence(observationSHA256: Data(SHA256.hash(data: original)), profiles: profiles)
+    }
+}
+
+extension StructuralRuleEvaluator {
     struct Profile: Sendable {
         let resourceType: String
         let canonicalIdentity: String
@@ -189,268 +320,139 @@ package enum StructuralRuleEvaluator {
         let unresolvedReferenceCount: Int
         let requiredImposedProfiles: [[String]]
         let unresolvedProfileReferenceIDs: [Int]
-    }
+        let identifierSliceBindings: [Int]
 
-    // Work is bounded per selected profile; a field that cannot be fully inspected defers.
-    static let occurrenceBudget = 4096
-
-    /// Evaluates against the exact profile selected by the caller. The evaluator checks the resource type;
-    /// responsibility for profile applicability (explicit, imposed or inherited) remains with the caller.
-    package static func evaluate(_ written: LosslessJSONValue, profileIdentity: [String]) -> StructuralProfileEvidence? {
-        guard let definition = GeneratedProfileValidation.structuralProfiles[profileIdentity],
-              let nested = GeneratedProfileValidation.nestedStructuralProfiles[profileIdentity],
-              let inherited = GeneratedProfileValidation.inheritedInvariantProfiles[profileIdentity],
-              let root = written.object, root["resourceType"]?.string?.utf8.elementsEqual(definition.resourceType.utf8) == true,
-              !hasUnprovedModifierContext(root) else {
-            return nil
-        }
-        var remaining = occurrenceBudget
-        let direct = collectDirectFields(definition, root: root, remaining: &remaining)
-        let nestedEvidence = collectNestedFields(nested, root: root, remaining: &remaining, canonicalProfile: definition.canonicalIdentity)
-        let findings = direct.findings + nestedEvidence.findings
-        let invariants = InheritedInvariantEvaluator.evaluate(
-            root, profile: inherited, canonicalIdentity: definition.canonicalIdentity, remaining: &remaining
-        )
-        let unresolvedIDs = direct.unresolved + nestedEvidence.unresolved + invariants.unresolved
-        let absentIDs = nestedEvidence.notApplicable + invariants.notApplicable
-        let empty = conditionalEvidence(
-            root: root,
-            identity: profileIdentity,
-            canonicalProfile: definition.canonicalIdentity,
-            priorIDs: findings.map(\.rule.id) + invariants.findings.map(\.rule.id) + unresolvedIDs + absentIDs,
-            remaining: &remaining
-        )
-        let staticInvariants = StaticMobileInvariantEvaluator.evaluate(
-            root, profileIdentity: profileIdentity, remaining: &remaining
-        )
-        let staticMappedCount = staticInvariants.findings.count + staticInvariants.unresolved.count
-        // Preserve the traversal budget available to the existing rule families.
-        let fixedCodes = collectComponentFixedCodes(
-            GeneratedProfileValidation.componentFixedCodes[profileIdentity] ?? [],
-            root: root,
-            modifierContextIsKnown: invariants.componentModifierContextIsKnown,
-            canonicalProfile: definition.canonicalIdentity,
-            remaining: &remaining
-        )
-        return StructuralProfileEvidence(
-            identity: profileIdentity,
-            inventorySHA256: GeneratedProfileValidation.coverageSHA256,
-            findings: findings + empty.findings + fixedCodes.findings,
-            invariantFindings: invariants.findings + staticInvariants.findings,
-            unresolvedRuleIDs: unresolvedIDs + staticInvariants.unresolved + fixedCodes.unresolved,
-            notApplicableRuleIDs: absentIDs + empty.notApplicable + fixedCodes.notApplicable,
-            effectiveRuleCount: nested.effectiveRuleCount,
-            unmappedRuleCount: inherited.unmappedRuleCount - empty.mappedCount - staticMappedCount,
-            unresolvedReferenceCount: nested.unresolvedReferenceCount,
-            requiredImposedProfiles: nested.requiredImposedProfiles,
-            unresolvedProfileReferenceIDs: nested.unresolvedProfileReferenceIDs
-        )
-    }
-
-    private static func evaluate(
-        _ predicate: Predicate,
-        identity: ProfileRuleIdentity,
-        occurrences: [LosslessJSONValue],
-        literalShape: Bool,
-        parentIndices: [Int] = []
-    ) -> StructuralProfileEvidence.Finding? {
-        let count = occurrences.count
-        let passed: Bool
-        let failures: [Int]
-        switch predicate {
-        case .minimum(let bound):
-            guard literalShape else {
-                return nil
-            }
-            passed = count >= bound
-            failures = []
-        case .maximum(let bound):
-            guard literalShape else {
-                return nil
-            }
-            passed = count <= bound
-            failures = []
-        case .booleanType:
-            guard count > 0 else {
-                return nil
-            }
-            let mismatches = occurrences.indices.filter { !WireKind.boolean.matches(occurrences[$0]) }
-            passed = mismatches.isEmpty
-            failures = mismatches
-        case let .literalCode(expected, allowsPressureCode):
-            guard count > 0, literalShape, occurrences.allSatisfy({ value in
-                Self.plainCode(value) || (allowsPressureCode && value.string?.utf8.elementsEqual("mm[Hg]".utf8) == true)
-            }) else {
-                return nil
-            }
-            let mismatches = occurrences.indices.filter { occurrences[$0].string?.utf8.elementsEqual(expected.utf8) != true }
-            passed = mismatches.isEmpty
-            failures = mismatches
-        }
-        return .init(
-            rule: identity,
-            passed: passed,
-            occurrenceCount: count,
-            parentIndices: parentIndices,
-            failedOccurrenceIndices: failures
-        )
-    }
-
-    private static func plainCode(_ occurrence: LosslessJSONValue) -> Bool {
-        guard let value = occurrence.string, !value.isEmpty, value.utf8.prefix(257).count <= 256 else {
-            return false
-        }
-        return value.utf8.allSatisfy { byte in
-            (65...90).contains(byte) || (97...122).contains(byte) || (48...57).contains(byte) || byte == 46 || byte == 95 || byte == 45
+        init(
+            fields: [Int],
+            effectiveRuleCount: Int,
+            unmappedRuleCount: Int,
+            unresolvedReferenceCount: Int,
+            requiredImposedProfiles: [[String]],
+            unresolvedProfileReferenceIDs: [Int],
+            identifierSliceBindings: [Int] = []
+        ) {
+            self.fields = fields
+            self.effectiveRuleCount = effectiveRuleCount
+            self.unmappedRuleCount = unmappedRuleCount
+            self.unresolvedReferenceCount = unresolvedReferenceCount
+            self.requiredImposedProfiles = requiredImposedProfiles
+            self.unresolvedProfileReferenceIDs = unresolvedProfileReferenceIDs
+            self.identifierSliceBindings = identifierSliceBindings
         }
     }
 }
 
+
 extension StructuralRuleEvaluator {
-    private struct FieldEvidence {
+    private struct DetailedProfile {
+        let identity: [String]
+        let direct: Profile
+        let nested: NestedProfile
+        let inherited: InheritedInvariantEvaluator.Profile
+    }
+
+    private struct DetailedEvidence {
         var findings: [StructuralProfileEvidence.Finding] = []
+        var invariants: [InheritedInvariantFinding] = []
         var unresolved: [Int] = []
-        var notApplicable: [Int] = []
+        var absent: [Int] = []
+        var conditionalBounds: [StructuralProfileEvidence.Finding] = []
+        var presentTypes: [StructuralProfileEvidence.Finding] = []
+        var unmapped: Int
     }
 
-    private static func collectDirectFields(
-        _ profile: Profile, root: [String: LosslessJSONValue], remaining: inout Int
-    ) -> FieldEvidence {
-        var result = FieldEvidence()
-        for index in profile.fields {
+    private static func collectDetailedEvidence(
+        _ root: [String: LosslessJSONValue],
+        profile: DetailedProfile,
+        present: PresentCardinality?,
+        identifierBounds: [Int: [Int]],
+        identifierValueTypes: [Int: Int]
+    ) -> DetailedEvidence {
+        var evidence = DetailedEvidence(unmapped: profile.inherited.unmappedRuleCount)
+        var remaining = occurrenceBudget
+        for index in profile.direct.fields {
             let field = GeneratedProfileValidation.structuralFields[index]
-            guard case .known(let occurrences) = field.member.occurrences(in: root, remaining: &remaining) else {
-                result.unresolved += field.checks.map(\.id)
-                continue
-            }
-            let literalShape = occurrences.allSatisfy(field.wireKind.matches)
-            for rule in field.checks {
-                let identity = rule.identity(canonicalProfile: profile.canonicalIdentity)
-                if let outcome = evaluate(rule.predicate, identity: identity, occurrences: occurrences, literalShape: literalShape) {
-                    result.findings.append(outcome)
-                } else {
-                    result.unresolved.append(rule.id)
-                }
+            let result = evaluateDirect(field, root: root, remaining: &remaining, detailed: true)
+            evidence.findings += result.findings.map { $0.evidence(canonicalProfile: profile.direct.canonicalIdentity) }
+            evidence.unresolved += result.unresolved
+            if let count = result.presentCount, let ids = present?.direct[index] {
+                evidence.conditionalBounds += presentCardinalityFindings(ids, count: count, canonicalProfile: profile.direct.canonicalIdentity)
             }
         }
-        return result
+        let nested = collectNestedEvidence(
+            profile.nested, root: root, remaining: &remaining, canonicalProfile: profile.direct.canonicalIdentity
+        )
+        evidence.findings += nested.findings
+        evidence.unresolved += nested.unresolved
+        evidence.absent += nested.notApplicable
+        let invariants = InheritedInvariantEvaluator.evaluate(
+            root,
+            profile: profile.inherited,
+            canonicalIdentity: profile.direct.canonicalIdentity,
+            remaining: &remaining,
+            presentCardinality: present?.inherited ?? [:],
+            identifierBounds: identifierBounds,
+            identifierValueTypes: identifierValueTypes
+        )
+        let staticInvariants = StaticObservationPresenceEvaluator.evaluateAll(root, profileIdentity: profile.identity, remaining: &remaining)
+        let containment = StaticDomainContainmentEvaluator.evaluate(root, profileIdentity: profile.identity, remaining: &remaining)
+        evidence.invariants = invariants.findings + staticInvariants.findings + containment.findings
+        evidence.unresolved += invariants.unresolved + staticInvariants.unresolved + containment.unresolved
+        evidence.absent += invariants.notApplicable + staticInvariants.notApplicable + containment.notApplicable
+        evidence.conditionalBounds += invariants.conditionalCardinalityFindings
+        evidence.presentTypes += invariants.presentTypeFindings
+        evidence.unmapped -= invariants.mappedIdentifiers + staticInvariants.mappedRuleCount + containment.mappedRuleCount
+        return evidence
     }
 
-    private static func collectNestedFields(
-        _ nested: NestedProfile, root: [String: LosslessJSONValue], remaining: inout Int, canonicalProfile: String
-    ) -> FieldEvidence {
-        var result = FieldEvidence()
-        for index in nested.fields {
-            let field = GeneratedProfileValidation.nestedStructuralFields[index]
-            switch evaluateNested(field, root: root, remaining: &remaining, canonicalProfile: canonicalProfile) {
-            case .findings(let results):
-                result.findings += results
-            case .notApplicable:
-                result.notApplicable += field.checks.map(\.id)
-            case .unresolved:
-                result.unresolved += field.checks.map(\.id)
-            }
-        }
-        return result
-    }
-
-    private static func collectComponentFixedCodes(
-        _ codes: [ComponentFixedCode],
+    private static func addConditionalEvidence(
+        _ prior: DetailedEvidence,
         root: [String: LosslessJSONValue],
-        modifierContextIsKnown: Bool,
-        canonicalProfile: String,
-        remaining: inout Int
-    ) -> FieldEvidence {
-        var result = FieldEvidence()
-        for code in codes {
-            let path = GeneratedProfileValidation.inheritedInvariantFields[code.field]
-            let target = GeneratedProfileValidation.inheritedInvariantMembers[path.target]
-            guard modifierContextIsKnown, let arm = target.arms.first,
-                  case .known(let located) = InheritedInvariantEvaluator.locate(
-                    path, root: root, remaining: &remaining, includeTarget: false
-                  ) else {
-                result.unresolved.append(code.rule.id)
-                continue
-            }
-            let parents = located.map { ParentOccurrence(members: $0.occurrence.members, indices: $0.indices) }
-            switch evaluateNested(
-                member: arm.member, checks: [code.rule], parents: parents, remaining: &remaining, canonicalProfile: canonicalProfile
-            ) {
-            case .findings(let findings): result.findings += findings
-            case .notApplicable: result.notApplicable.append(code.rule.id)
-            case .unresolved: result.unresolved.append(code.rule.id)
-            }
-        }
-        return result
-    }
-
-    private static func resolveParents(
-        _ path: [Member], root: [String: LosslessJSONValue], remaining: inout Int
-    ) -> ParentResolution {
-        var current = [ParentOccurrence(members: root, indices: [])]
-        for step in path {
-            var next: [ParentOccurrence] = []
-            for parent in current {
-                guard case .known(let occurrences) = step.occurrences(in: parent.members, remaining: &remaining) else {
-                    return .unresolved
-                }
-                for (index, occurrence) in occurrences.enumerated() {
-                    guard step.wireKind.matches(occurrence), let object = occurrence.object,
-                          object["modifierExtension"] == nil else {
-                        return .unresolved
-                    }
-                    next.append(ParentOccurrence(members: object, indices: parent.indices + [index]))
-                }
-            }
-            current = next
-            if current.isEmpty {
-                break
-            }
-        }
-        return .known(current)
-    }
-
-    private static func evaluateNested(
-        _ field: Field, root: [String: LosslessJSONValue], remaining: inout Int, canonicalProfile: String
-    ) -> NestedResolution {
-        guard case .known(let parents) = resolveParents(field.parents, root: root, remaining: &remaining) else {
-            return .unresolved
-        }
-        return evaluateNested(
-            member: field.member, checks: field.checks, parents: parents, remaining: &remaining, canonicalProfile: canonicalProfile
+        profile: DetailedProfile,
+        emptyProfile: String?,
+        knownModifierContext: Bool
+    ) -> StructuralProfileEvidence {
+        let priorIDs = Set(prior.findings.map { $0.rule.id } + prior.invariants.map { $0.rule.id } + prior.unresolved + prior.absent)
+        let ordinaryAbsent = ordinaryParentAbsence(
+            root: root, profileIdentity: profile.identity, nested: profile.nested, knownModifierContext: knownModifierContext
+        ).subtracting(priorIDs).sorted()
+        var accounted = priorIDs.union(ordinaryAbsent)
+        let conditionalBounds = prior.conditionalBounds.filter { accounted.insert($0.rule.id).inserted }
+        let presentNodes = GeneratedProfileValidation.presentNodeCardinalityCoverageSHA256 == GeneratedProfileValidation.coverageSHA256
+            && GeneratedProfileValidation.presentNodeCardinalityEmptyRosterSHA256 == GeneratedProfileValidation.emptyOccurrenceRosterSHA256
+            && GeneratedProfileValidation.presentNodeCardinalityGuardedRosterSHA256 == GeneratedProfileValidation.guardedModifierAbsenceRosterSHA256
+            ? GeneratedProfileValidation.presentNodeCardinalityProfiles[profile.identity] : nil
+        let deviceLiterals = GeneratedProfileValidation.deviceLiteralCoverageSHA256 == GeneratedProfileValidation.coverageSHA256
+            && GeneratedProfileValidation.deviceLiteralEmptyRosterSHA256 == GeneratedProfileValidation.emptyOccurrenceRosterSHA256
+            && GeneratedProfileValidation.deviceLiteralGuardedRosterSHA256 == GeneratedProfileValidation.guardedModifierAbsenceRosterSHA256
+            ? GeneratedProfileValidation.deviceLiteralProfiles[profile.identity] ?? [:] : [:]
+        let empty = emptyOccurrenceEvidence(
+            root: root,
+            encoded: emptyProfile,
+            canonicalProfile: profile.direct.canonicalIdentity,
+            knownModifierContext: knownModifierContext,
+            accounted: &accounted,
+            presentPlan: presentNodes,
+            devicePlan: deviceLiterals
+        )
+        // Preserve existing conditional empty outcomes before admitting new present type evidence.
+        let presentTypes = Task.isCancelled ? [] : prior.presentTypes.filter { accounted.insert($0.rule.id).inserted }
+        return StructuralProfileEvidence(
+            identity: profile.identity,
+            inventorySHA256: GeneratedProfileValidation.coverageSHA256,
+            findings: prior.findings + conditionalBounds + empty.findings + presentTypes,
+            invariantFindings: prior.invariants + empty.deviceInvariants,
+            unresolvedRuleIDs: prior.unresolved,
+            notApplicableRuleIDs: prior.absent + ordinaryAbsent + empty.notApplicable,
+            effectiveRuleCount: profile.inherited.effectiveRuleCount,
+            unmappedRuleCount: prior.unmapped - ordinaryAbsent.count - conditionalBounds.count - empty.mappedCount - presentTypes.count,
+            unresolvedReferenceCount: profile.nested.unresolvedReferenceCount,
+            requiredImposedProfiles: profile.nested.requiredImposedProfiles,
+            unresolvedProfileReferenceIDs: profile.nested.unresolvedProfileReferenceIDs
         )
     }
+}
 
-    private static func evaluateNested(
-        member: Member, checks: [Rule], parents: [ParentOccurrence], remaining: inout Int, canonicalProfile: String
-    ) -> NestedResolution {
-        guard !parents.isEmpty else {
-            return .notApplicable
-        }
-        var groups: [([Int], [LosslessJSONValue])] = []
-        for parent in parents {
-            guard case .known(let occurrences) = member.occurrences(in: parent.members, remaining: &remaining),
-                  occurrences.allSatisfy(member.wireKind.matches) else {
-                return .unresolved
-            }
-            groups.append((parent.indices, occurrences))
-        }
-        var findings: [StructuralProfileEvidence.Finding] = []
-        for rule in checks {
-            let identity = rule.identity(canonicalProfile: canonicalProfile)
-            for (indices, occurrences) in groups {
-                guard let outcome = evaluate(
-                    rule.predicate,
-                    identity: identity,
-                    occurrences: occurrences,
-                    literalShape: true,
-                    parentIndices: indices
-                ) else {
-                    return .unresolved
-                }
-                findings.append(outcome)
-            }
-        }
-        return .findings(findings)
-    }
+extension GeneratedProfileValidation.Cardinality {
+    func admits(_ count: Int) -> Bool { count >= minimum && (maximum.map { count <= $0 } ?? true) }
 }

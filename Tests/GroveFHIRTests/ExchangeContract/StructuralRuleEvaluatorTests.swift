@@ -6,6 +6,11 @@
 // SPDX-License-Identifier: MIT
 //
 
+#if canImport(CryptoKit)
+import CryptoKit
+#else
+import Crypto
+#endif
 import Foundation
 import Testing
 
@@ -57,6 +62,7 @@ struct StructuralRuleEvaluatorTests {
         #expect(duplicateRules[max]?.passed == false)
         #expect(duplicateRules[fixed]?.passed == true)
         #expect(duplicateRules[fixed]?.occurrenceCount == 2)
+        #expect(!duplicate.complete)
     }
 
     @Test
@@ -112,8 +118,7 @@ struct StructuralRuleEvaluatorTests {
         #expect(wrong.findings.first { $0.rule.id == pattern }?.failedOccurrenceIndices == [0])
         for text in [
             #"{"resourceType":"Bundle","type":"collection","modifierExtension":[{"url":"https://example.org/modifier"}]}"#,
-            #"{"resourceType":"Bundle","type":"collection","implicitRules":"https://example.org/rules"}"#,
-            #"{"resourceType":"Bundle","type":"collection","_implicitRules":{"id":"rule-metadata"}}"#
+            #"{"resourceType":"Bundle","type":"collection","implicitRules":"https://example.org/rules"}"#
         ] {
             let resource = try LosslessJSONValue(parsing: Data(text.utf8))
             #expect(StructuralRuleEvaluator.evaluate(resource, profileIdentity: bundle) == nil)

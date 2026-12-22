@@ -198,7 +198,12 @@ class FHIRConformanceSelectionTests(unittest.TestCase):
     def test_a_provider_change_next_to_a_shared_one_selects_every_lane(self):
         # The provider converters live in the shared GroveFHIR package, so their change must not narrow a shared one.
         provider = "Sources/GroveProviderFHIR/OuraConversion.swift"
-        for shared in ("Sources/GroveFHIRContract/ExchangeGraph.swift", "Scripts/validate-fhir-conformance.sh"):
+        for shared in (
+            "Sources/GroveFHIRContract/ExchangeGraph.swift",
+            "Scripts/validate-fhir-conformance.sh",
+            "Scripts/generate_grove_fhir_profile_validation.py",
+            "Scripts/generate_grove_fhir_additional_profile.py",
+        ):
             with self.subTest(shared=shared):
                 self.assertEqual(set(run_selector(provider, shared)["fhir_components"].split(",")), MODULE.ALL_FHIR_COMPONENTS)
         both = run_selector(provider, "Sources/GroveHealthKitFHIR/HealthKitFHIRExporter.swift")
