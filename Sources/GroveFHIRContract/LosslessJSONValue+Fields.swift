@@ -19,14 +19,14 @@ extension LosslessJSONValue {
         if case .string(let value) = self { value } else { nil }
     }
 
-    func hasExactString(_ expected: String) -> Bool {
-        string?.utf8.elementsEqual(expected.utf8) == true
-    }
-
     var isLiteralCoding: Bool {
         guard let coding = object, coding["system"]?.string?.isEmpty == false, coding["code"]?.string?.isEmpty == false else {
             return false
         }
         return Set(coding.keys).isSubset(of: ["system", "code", "display"]) && coding.values.allSatisfy { $0.string?.isEmpty == false }
+    }
+
+    func hasExactString(_ expected: String) -> Bool {
+        string?.utf8.elementsEqual(expected.utf8) == true
     }
 }

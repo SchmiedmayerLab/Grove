@@ -18,9 +18,14 @@ enum StaticInvariantPlans {
         let allowResource: Bool
     }
 
+    private enum EmptyRootResult: Sendable {
+        case unevaluated
+        case evaluated(Bool)
+    }
+
     private struct CachedPlan: Sendable {
         let plan: FHIRPathExpressionPlan
-        var emptyRootResult: Bool?
+        var emptyRootResult: EmptyRootResult = .unevaluated
     }
 
     private static let plans = Mutex<[Key: CachedPlan]>([:])
@@ -47,7 +52,7 @@ enum StaticInvariantPlans {
         // A proved empty projection has the same focus, constants and fixed clock on every call.
         // Cache only the successful interpreter result for that single input per generated plan.
         let emptyRoot = if case .object(let fields) = projected { fields.isEmpty } else { false }
-        if emptyRoot, let passed = cached.emptyRootResult {
+        if emptyRoot, case .evaluated(let passed) = cached.emptyRootResult {
             try Task.checkCancellation()
             return passed
         }
@@ -65,7 +70,7 @@ enum StaticInvariantPlans {
             throw FHIRPathEvaluationError.unsupported("Non-boolean invariant result")
         }
         if emptyRoot {
-            plans.withLock { $0[key]?.emptyRootResult = passed }
+            plans.withLock { $0[key]?.emptyRootResult = .evaluated(passed) }
         }
         return passed
     }

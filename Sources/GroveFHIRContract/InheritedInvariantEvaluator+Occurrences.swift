@@ -142,12 +142,16 @@ extension InheritedInvariantEvaluator {
         _ members: [String: LosslessJSONValue], shape: Int, remaining: inout Int
     ) -> ChildCounts? {
         let definition = GeneratedProfileValidation.inheritedInvariantShapes[shape]
-        guard members.count <= 512 else { return nil }
+        guard members.count <= 512 else {
+            return nil
+        }
         var result = ChildCounts()
 
         func inspect(_ index: Int) -> Bool {
             let child = GeneratedProfileValidation.inheritedInvariantMembers[index]
-            guard case .known(let occurrences) = child.read(members, remaining: &remaining) else { return false }
+            guard case .known(let occurrences) = child.read(members, remaining: &remaining) else {
+                return false
+            }
             if child.logical != "id" { result.nonID += occurrences.count }
             if child.logical == "extension" { result.extensionCount = occurrences.count }
             if child.logical == "value" { result.valueCount = occurrences.count }
@@ -155,17 +159,25 @@ extension InheritedInvariantEvaluator {
         }
 
         if let selection = definition.childSelection {
-            guard var selected = selection.selected(members.keys) else { return nil }
+            guard var selected = selection.selected(members.keys) else {
+                return nil
+            }
             // Increasing bit positions retain the original reader order and budget effects.
             while selected != 0 {
                 let position = selected.trailingZeroBitCount
-                guard inspect(definition.children[position]) else { return nil }
+                guard inspect(definition.children[position]) else {
+                    return nil
+                }
                 selected &= selected - 1
             }
         } else {
-            guard members.keys.allSatisfy(definition.knownNames.contains) else { return nil }
+            guard members.keys.allSatisfy(definition.knownNames.contains) else {
+                return nil
+            }
             for index in definition.children {
-                guard inspect(index) else { return nil }
+                guard inspect(index) else {
+                    return nil
+                }
             }
         }
         return result

@@ -119,7 +119,7 @@ struct InheritedIdentifierDiscriminatorTests {
         let bindingFields = GeneratedProfileValidation.requiredBindingFields
         let bindingIndices = Set(bindingFields.indices.filter { roleRules.contains(bindingFields[$0].ruleID) })
         try #require(bindingIndices.count == roleRules.count)
-        let sourceRecord = try #require(bindingIndices.first { bindingFields[$0].ruleID == 806 })
+        let recordIndex = try #require(bindingIndices.first { bindingFields[$0].ruleID == 806 })
         let fields = GeneratedProfileValidation.inheritedInvariantFields.filter {
             $0.identifierSliceBindingField.map(bindingIndices.contains) == true
         }
@@ -153,8 +153,8 @@ struct InheritedIdentifierDiscriminatorTests {
             }
         }
         let extended = ["identifier": LosslessJSONValue.array([identifier("source-record", extra: ["extension": extensionValue])])]
-        let preserved = try #require(fields.first { $0.identifierSliceBindingField == sourceRecord && $0.identifierExtensionSlice })
-        let plain = try #require(fields.first { $0.identifierSliceBindingField == sourceRecord && !$0.identifierExtensionSlice && $0.parents.isEmpty })
+        let preserved = try #require(fields.first { $0.identifierSliceBindingField == recordIndex && $0.identifierExtensionSlice })
+        let plain = try #require(fields.first { $0.identifierSliceBindingField == recordIndex && !$0.identifierExtensionSlice && $0.parents.isEmpty })
         var shared = Evaluator.IdentifierDiscriminators()
         var remaining = 4096
         #expect(snapshot(Evaluator.locate(plain, root: extended, identifierDiscriminators: &shared, remaining: &remaining)) == .unresolved)

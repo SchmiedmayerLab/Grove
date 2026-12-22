@@ -393,7 +393,13 @@ struct RequiredBindingEvaluatorTests {
             """, profile: profile)
         #expect(iso.notApplicableRuleIDs.contains(1326))
         #expect(!iso.unresolvedRuleIDs.contains(1326))
-        let malformedOnly = try evidence(#"{"resourceType":"Observation","component":[{"code":{"coding":[{"system":"not a URI","code":"other"}]}}]}"#, profile: profile)
+        let malformedOnly = try evidence(
+            #"""
+            {"resourceType":"Observation",\#
+            "component":[{"code":{"coding":[{"system":"not a URI","code":"other"}]}}]}
+            """#,
+            profile: profile
+        )
         #expect(malformedOnly.unresolvedRuleIDs.contains(1326))
         #expect(!malformedOnly.notApplicableRuleIDs.contains(1326))
     }
@@ -697,7 +703,13 @@ struct RequiredBindingEvaluatorTests {
     func ucumApplicabilityDoesNotResolvePresentQuantityOrCodeableConcept() throws {
         for canonical in ["heartrate", "vitalsigns"] {
             let profile = ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/" + canonical, "4.0.1"]
-            let present = try evidence(#"{"resourceType":"Observation","component":[{"code":{"text":"empty"}},{"valueQuantity":{"value":72}},{"valueCodeableConcept":{"text":"motion"}}]}"#, profile: profile)
+            let present = try evidence(
+                #"""
+                {"resourceType":"Observation",\#
+                "component":[{"code":{"text":"empty"}},{"valueQuantity":{"value":72}},{"valueCodeableConcept":{"text":"motion"}}]}
+                """#,
+                profile: profile
+            )
             let choice = try #require(present.choiceApplicability.first)
             #expect(choice.ruleID == 27282)
             #expect(choice.occurrences.map(\.index) == [1, 2])

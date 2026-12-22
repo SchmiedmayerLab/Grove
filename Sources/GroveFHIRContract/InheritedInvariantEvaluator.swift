@@ -151,7 +151,9 @@ enum InheritedInvariantEvaluator {
             func selected(_ members: Dictionary<String, LosslessJSONValue>.Keys) -> UInt64? {
                 var result = always
                 for name in members {
-                    guard let positions = byMember[name] else { return nil }
+                    guard let positions = byMember[name] else {
+                        return nil
+                    }
                     result |= positions
                 }
                 return result
@@ -466,7 +468,7 @@ extension InheritedInvariantEvaluator.Arm {
             }
         case "code":
             return value.utf8.allSatisfy { (33...126).contains($0) }
-        case "uri" where member.name == "type" && value.utf8.allSatisfy({ $0 < 128 }) && ResourceType(rawValue: value) != nil:
+        case "uri" where member.name == "type" && value.utf8.allSatisfy((0..<128).contains) && ResourceType(rawValue: value) != nil:
             // Reference.type writes a known R4 resource name as a relative URI.
             return true
         case "uri" where value.hasPrefix("urn:uuid:"):

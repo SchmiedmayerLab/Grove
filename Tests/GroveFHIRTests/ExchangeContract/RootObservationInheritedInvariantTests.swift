@@ -97,7 +97,10 @@ struct RootObservationInheritedInvariantTests {
         #expect(malformedExtension.unresolvedRuleIDs.contains(primary))
         #expect(!malformedExtension.invariantFindings.contains { $0.rule.id == primary })
         let nonmatching = try evaluate(
-            #"{"resourceType":"Observation","category":[{"coding":[{"system":"https://example.org","code":"other"}]}],"code":{"coding":[{"system":"http://loinc.org","code":"other"}]}}"#,
+            #"""
+            {"resourceType":"Observation","category":[{"coding":[{"system":"https://example.org","code":"other"}]}],\#
+            "code":{"coding":[{"system":"http://loinc.org","code":"other"}]}}
+            """#,
             profile: heartRate
         )
         #expect(nonmatching.notApplicableRuleIDs.contains(category))
@@ -162,7 +165,11 @@ struct RootObservationInheritedInvariantTests {
         let root = try LosslessJSONValue(parsing: bytes)
         for (profile, elements) in [
             (vitalSigns, ["Observation.category:VSCat.coding.code"]),
-            (heartRate, ["Observation.category:VSCat.coding.code", "Observation.code.coding:HeartRateCode.code", "Observation.value[x]:valueQuantity.value"]),
+            (heartRate, [
+                "Observation.category:VSCat.coding.code",
+                "Observation.code.coding:HeartRateCode.code",
+                "Observation.value[x]:valueQuantity.value"
+            ]),
             (mobile, ["Observation.value[x].value", "Observation.value[x].system", "Observation.value[x].code"])
         ] {
             let result = try #require(StructuralRuleEvaluator.evaluate(root, profileIdentity: profile))

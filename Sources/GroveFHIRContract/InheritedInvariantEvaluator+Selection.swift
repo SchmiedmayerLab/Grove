@@ -277,7 +277,9 @@ extension InheritedInvariantEvaluator {
     static func literalAbsoluteURL(_ text: String) -> Bool {
         var text = text
         return text.withUTF8 { bytes in
-            guard (8...4096).contains(bytes.count) else { return false }
+            guard (8...4096).contains(bytes.count) else {
+                return false
+            }
             var index: Int
             if bytes.starts(with: "https://".utf8) {
                 index = 8
@@ -286,36 +288,50 @@ extension InheritedInvariantEvaluator {
             } else {
                 return false
             }
-            // Each dot-separated host label starts and ends with an ASCII alphanumeric.
-            var previous: UInt8 = 46
-            while index < bytes.count {
-                let byte = bytes[index]
-                if byte == 47 || byte == 63 || byte == 35 { break }
-                if !asciiAlphanumeric(byte) {
-                    guard (byte == 45 && previous != 46) || (byte == 46 && asciiAlphanumeric(previous)) else {
-                        return false
-                    }
-                }
-                previous = byte
-                index += 1
+            guard let hostEnd = literalHostEnd(in: bytes, start: index) else {
+                return false
             }
-            guard asciiAlphanumeric(previous) else { return false }
-            var hasFragment = false
-            while index < bytes.count {
-                switch bytes[index] {
-                case 35: // #
-                    guard !hasFragment else { return false }
-                    hasFragment = true
-                case 48...57, 65...90, 97...122, // ASCII alphanumerics
-                     33, 36, 38...47, 58, 59, 61, 63, 64, 95, 126: // Allowed URI punctuation
-                    break
-                default:
+            return hasLiteralURLSuffix(in: bytes, start: hostEnd)
+        }
+    }
+
+    private static func literalHostEnd(in bytes: UnsafeBufferPointer<UInt8>, start: Int) -> Int? {
+        var index = start
+        // Each dot-separated host label starts and ends with an ASCII alphanumeric.
+        var previous: UInt8 = 46
+        while index < bytes.count {
+            let byte = bytes[index]
+            if byte == 47 || byte == 63 || byte == 35 { break }
+            if !asciiAlphanumeric(byte) {
+                guard (byte == 45 && previous != 46) || (byte == 46 && asciiAlphanumeric(previous)) else {
+                    return nil
+                }
+            }
+            previous = byte
+            index += 1
+        }
+        return asciiAlphanumeric(previous) ? index : nil
+    }
+
+    private static func hasLiteralURLSuffix(in bytes: UnsafeBufferPointer<UInt8>, start: Int) -> Bool {
+        var index = start
+        var hasFragment = false
+        while index < bytes.count {
+            switch bytes[index] {
+            case 35: // #
+                guard !hasFragment else {
                     return false
                 }
-                index += 1
+                hasFragment = true
+            case 48...57, 65...90, 97...122, // ASCII alphanumerics
+                 33, 36, 38...47, 58, 59, 61, 63, 64, 95, 126: // Allowed URI punctuation
+                break
+            default:
+                return false
             }
-            return true
+            index += 1
         }
+        return true
     }
 
     private static func asciiAlphanumeric(_ byte: UInt8) -> Bool {

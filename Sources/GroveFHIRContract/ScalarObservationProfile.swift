@@ -17,30 +17,6 @@ struct ScalarObservationProfile: Sendable {
         case withings
     }
 
-    static func claim(in root: [String: LosslessJSONValue]) -> (ScalarObservationProfile, Adapter)? {
-        guard let profiles = root["meta"]?.object?["profile"]?.array, (1...2).contains(profiles.count),
-              let first = profiles[0].string else {
-            return nil
-        }
-        if profiles.count == 1 {
-            return ScalarObservationProfile.supported[first].map { ($0, .mobile) }
-        }
-        guard let second = profiles[1].string, first != second,
-              let profile = ScalarObservationProfile.supported[first] ?? ScalarObservationProfile.supported[second] else {
-            return nil
-        }
-        let adapter = first == profile.facts.mobileProfile ? second : first
-        let heartRateFacts = GeneratedProfileValidation.heartRate
-        if adapter == heartRateFacts.healthKitProfile, !profile.facts.healthKitSourceCodes.isEmpty {
-            return (profile, .healthKit)
-        }
-        if adapter == heartRateFacts.withingsProfile,
-           !profile.facts.withingsSourceCodes.isEmpty, profile.facts.withingsProvider != nil, profile.facts.withingsSourceType != nil {
-            return (profile, .withings)
-        }
-        return nil
-    }
-
     static let supported: [String: ScalarObservationProfile] = {
         var result: [String: ScalarObservationProfile] = [:]
         for measurement in [
@@ -119,6 +95,30 @@ struct ScalarObservationProfile: Sendable {
     let facts: GeneratedProfileValidation.ObservationProfileFacts
 
     var isHeartRate: Bool { measurement.id == MeasurementCatalog.heartRate.id }
+
+    static func claim(in root: [String: LosslessJSONValue]) -> (ScalarObservationProfile, Adapter)? {
+        guard let profiles = root["meta"]?.object?["profile"]?.array, (1...2).contains(profiles.count),
+              let first = profiles[0].string else {
+            return nil
+        }
+        if profiles.count == 1 {
+            return ScalarObservationProfile.supported[first].map { ($0, .mobile) }
+        }
+        guard let second = profiles[1].string, first != second,
+              let profile = ScalarObservationProfile.supported[first] ?? ScalarObservationProfile.supported[second] else {
+            return nil
+        }
+        let adapter = first == profile.facts.mobileProfile ? second : first
+        let heartRateFacts = GeneratedProfileValidation.heartRate
+        if adapter == heartRateFacts.healthKitProfile, !profile.facts.healthKitSourceCodes.isEmpty {
+            return (profile, .healthKit)
+        }
+        if adapter == heartRateFacts.withingsProfile,
+           !profile.facts.withingsSourceCodes.isEmpty, profile.facts.withingsProvider != nil, profile.facts.withingsSourceType != nil {
+            return (profile, .withings)
+        }
+        return nil
+    }
 
     private static func matches(_ measurement: MeasurementContract, facts: GeneratedProfileValidation.ObservationProfileFacts) -> Bool {
         guard measurement.id == facts.measurementID,
