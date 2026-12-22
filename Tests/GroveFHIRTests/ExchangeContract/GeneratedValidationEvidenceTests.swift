@@ -24,6 +24,7 @@ struct GeneratedValidationEvidenceTests {
         #expect(GeneratedProfileValidation.fhirVersion == "4.0.1")
         #expect(GeneratedProfileValidation.buildProvenanceSHA256 == "6ede820675f73d38b75b8efb9c1a2664ba54f48f40c9ce192a3d04cd844f3e32")
         #expect(GeneratedProfileValidation.sourceEvidenceSHA256 == "b8e5eb699b4ad84d382f9da5c38247fe159e4f47070afa342bb3e786991c2371")
+        #expect(!GeneratedProfileValidation.nativeAdmissionQualified)
     }
 
     @Test
@@ -60,5 +61,16 @@ struct GeneratedValidationEvidenceTests {
             #expect(nested.effectiveRuleCount == inherited.effectiveRuleCount, "\(identity)")
             #expect(nested.unmappedRuleCount == inherited.unmappedRuleCount + ruleIDs.count, "\(identity)")
         }
+    }
+
+    @Test
+    func generatedHeartRateContractMatchesPinnedGuide() {
+        let facts = GeneratedProfileValidation.heartRate
+        #expect(facts.code == .init(system: "http://loinc.org", code: "8867-4"))
+        #expect(facts.quantitySystem == "http://unitsofmeasure.org")
+        #expect(facts.quantityCode == "/min")
+        #expect(facts.imposedProfiles == ["http://hl7.org/fhir/StructureDefinition/heartrate"])
+        #expect(facts.healthKitHeartRateSourceCodes == ["HKQuantityTypeIdentifierHeartRate"])
+        #expect(facts.withingsHeartRateSourceCodes == ["withings/getmeas:11"])
     }
 }

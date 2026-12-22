@@ -45,27 +45,6 @@ enum StaticDomainContainmentEvaluator {
         return result
     }
 
-    static func collectFailures(
-        _ root: [String: LosslessJSONValue], profileIdentity: [String], remaining: inout Int, into failures: inout [AdmissionFailure]
-    ) throws {
-        try Task.checkCancellation()
-        appendFailures(root, profileIdentity: profileIdentity, remaining: &remaining, into: &failures)
-        try Task.checkCancellation()
-    }
-
-    static func appendFailures(
-        _ root: [String: LosslessJSONValue], profileIdentity: [String], remaining: inout Int, into failures: inout [AdmissionFailure]
-    ) {
-        guard !Task.isCancelled, let selected = selection(for: profileIdentity) else {
-            return
-        }
-        visit(root, selected: selected, remaining: &remaining) { rule, outcome in
-            if outcome == .failed {
-                failures.append(.init(ruleID: rule.id, location: selected.0, kind: .inherited))
-            }
-        }
-    }
-
     private static func visit(
         _ root: [String: LosslessJSONValue],
         selected: (String, [Generated.Rule]),
