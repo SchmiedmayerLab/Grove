@@ -89,10 +89,11 @@ struct QuestionnaireOccurrenceWitnessTests {
     }
 
     @Test(arguments: [
-        #""_title":{"extension":[EXTENSION]}"#,
-        #""subjectType":["Patient",null],"_subjectType":[null,{"extension":[EXTENSION]}]"#
+        (19483, #""_title":{"extension":[EXTENSION]}"#),
+        (19508, #""subjectType":["Patient",null],"_subjectType":[null,{"extension":[EXTENSION]}]"#),
+        (19508, #""_subjectType":[{"id":"only"},{"extension":[EXTENSION]}]"#)
     ])
-    func nestedPrimitiveExtensionModifiersDeferConditionalEvidence(companion: String) throws {
+    func nestedPrimitiveExtensionModifiersDeferConditionalEvidence(inheritedRule: Int, companion: String) throws {
         let cleanExtension = #"{"url":"https://example.org/x","valueCode":"yes"}"#
         let modifiedExtension = #"{"url":"https://example.org/x","valueCode":"yes","modifierExtension":[{"url":"https://example.org/m"}]}"#
         let suffix = String(Self.items.dropLast())
@@ -104,7 +105,12 @@ struct QuestionnaireOccurrenceWitnessTests {
         #expect(!StructuralRuleEvaluator.modifierContextIsKnown(modifiedValue))
         let control = try Self.evaluate(clean)
         #expect(Self.codeRuleIDs.isSubset(of: control.findings.filter(\.passed).map(\.rule.id)))
+        #expect(control.invariantFindings.contains { $0.rule.id == inheritedRule && $0.passed })
         let deferred = try Self.evaluate(modified)
+        #expect(deferred.unresolvedRuleIDs.filter { $0 == inheritedRule }.count == 1)
+        #expect(!deferred.notApplicableRuleIDs.contains(inheritedRule))
+        #expect(!deferred.invariantFindings.contains { $0.rule.id == inheritedRule })
+        #expect(!deferred.findings.contains { $0.rule.id == inheritedRule })
         #expect(Self.codeRuleIDs.isDisjoint(with: deferred.findings.map(\.rule.id) + deferred.notApplicableRuleIDs))
     }
 }
