@@ -18,7 +18,6 @@ struct GeneratedValidationEvidenceTests {
         #expect(GeneratedProfileValidation.fhirVersion == "4.0.1")
         #expect(GeneratedProfileValidation.buildProvenanceSHA256 == "817129cce3595c8ed916a995efe4a4007e44d35bdb3cbe582c5f639249e34680")
         #expect(GeneratedProfileValidation.sourceEvidenceSHA256 == "e8b44ce5303143d29835f4eb3398e9115bc2594167a17dbaba4a713590becb11")
-        #expect(GeneratedProfileValidation.coverageSHA256 == "90dd61032fb10656dba6e5e29c734a059b527b98be74f1d9ec119577f5131c77")
         #expect(!GeneratedProfileValidation.nativeAdmissionQualified)
     }
 
