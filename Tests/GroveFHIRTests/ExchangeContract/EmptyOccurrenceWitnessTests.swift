@@ -112,8 +112,11 @@ struct EmptyOccurrenceWitnessTests {
         let root = try #require(written.object)
         var remaining = StructuralRuleEvaluator.occurrenceBudget
         let evidence = StructuralRuleEvaluator.conditionalEvidence(
-            root: root, identity: identity, canonicalProfile: profile.canonicalIdentity,
-            priorIDs: [2933], remaining: &remaining
+            root: root,
+            identity: identity,
+            canonicalProfile: profile.canonicalIdentity,
+            priorIDs: [2933],
+            remaining: &remaining
         )
         #expect(!evidence.findings.contains { $0.rule.id == 2933 })
         #expect(evidence.findings.filter { $0.rule.id == 2934 }.map(\.occurrenceCount) == [1])
