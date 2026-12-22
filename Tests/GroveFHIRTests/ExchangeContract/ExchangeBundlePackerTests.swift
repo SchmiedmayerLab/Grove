@@ -41,6 +41,23 @@ private struct AddedReference {
 struct ExchangeBundlePackerTests {
     private typealias Fixtures = ExchangeRecordFixtures
 
+    private static func expectedPackedBytes(
+        for staged: ExchangeRecord,
+        entries: [LosslessJSONValue],
+        including shared: Set<String> = []
+    ) throws -> Data {
+        let original = try LosslessJSONValue(parsing: staged.json)
+        var expected = try #require(original.object)
+        let membership = shared.union(staged.entries.map(\.fullURL))
+        expected["entry"] = .array(entries.filter { entry in
+            guard let url = entry.object?["fullUrl"]?.string else {
+                return false
+            }
+            return membership.contains(url)
+        })
+        return LosslessJSONValue.object(expected).canonicalBytes()
+    }
+
     @Test("Records share one entry per shared node, and each keeps its version")
     func dedupesSharedNodes() throws {
         let assembler = try Fixtures.assembler(studies: [Fixtures.enrollment()])
@@ -127,16 +144,7 @@ struct ExchangeBundlePackerTests {
         let plan = try graph.recordPlan()
         #expect(plan.indices.count == 2)
         for (index, staged) in [first, second].enumerated() {
-            let original = try LosslessJSONValue(parsing: staged.json)
-            var expected = try #require(original.object)
-            let membership = shared.union(staged.entries.map(\.fullURL))
-            expected["entry"] = .array(entries.filter { entry in
-                guard let url = entry.object?["fullUrl"]?.string else {
-                    return false
-                }
-                return membership.contains(url)
-            })
-            let bytes = LosslessJSONValue.object(expected).canonicalBytes()
+            let bytes = try Self.expectedPackedBytes(for: staged, entries: entries, including: shared)
             #expect(plan.version(at: index) == staged.version)
             #expect(plan.byteCount(at: index) == bytes.count)
             #expect(plan.record(at: index).json == bytes)
@@ -439,8 +447,11 @@ struct ExchangeBundlePackerTests {
         let plan = try graph.recordPlan()
         #expect(graph.recordCount == 2)
         #expect(plan.indices.map { plan.version(at: $0) } == [first.version, second.version])
-        #expect(plan.indices.map { plan.record(at: $0).json } == [first.json, second.json])
-        #expect(plan.totalByteCount == first.json.count + second.json.count)
+        let packed = try LosslessJSONValue(parsing: graph.json)
+        let entries = try #require(packed.object?["entry"]?.array)
+        let expected = try [first, second].map { try Self.expectedPackedBytes(for: $0, entries: entries) }
+        #expect(plan.indices.map { plan.record(at: $0).json } == expected)
+        #expect(plan.totalByteCount == expected.reduce(0) { $0 + $1.count })
     }
 
     @Test("An empty packer has no Bundle to state")
