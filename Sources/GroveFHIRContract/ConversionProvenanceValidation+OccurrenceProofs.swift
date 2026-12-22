@@ -186,15 +186,18 @@ extension ConversionProvenanceValidation {
             in entry: [String: LosslessJSONValue], structure: StructuralProfileEvidence
         ) -> OccurrencePlan.Proof? {
             let identity = structure.identity
+            let role = GeneratedProvenanceValidation.recordVersion
             guard let plan = GeneratedProfileValidation.activeConversionRecordVersions[identity],
                   let root = entry["resource"]?.object, root["_extension"] == nil,
                   root["resourceType"]?.hasExactString("Provenance") == true,
                   BundleRuleEvidence.Recorder.singleClaim(root)?.utf8.elementsEqual(identity[1].utf8) == true,
                   entry["_extension"] == nil,
-                  let version = identifier(in: root, url: GeneratedProvenanceValidation.recordVersionURL),
-                  let key = identifier(in: entry, url: BundleWrittenEntryChecks.entryKeyURL),
-                  version.system.utf8.elementsEqual(key.system.utf8),
-                  version.value.utf8.elementsEqual(key.value.utf8),
+                  BundleWrittenEntryChecks.hasExactIdentifierCopy(
+                    identifier(in: root, url: GeneratedProvenanceValidation.recordVersionURL),
+                    of: identifier(in: entry, url: BundleWrittenEntryChecks.entryKeyURL),
+                    codingSystem: role.system,
+                    code: role.code
+                  ),
                   !_Concurrency.Task<Never, Never>.isCancelled else {
                 return nil
             }
@@ -204,25 +207,13 @@ extension ConversionProvenanceValidation {
 
         private static func identifier(
             in object: [String: LosslessJSONValue], url: String
-        ) -> (system: String, value: String)? {
-            // ExchangeGraph binds the two typed record-version identities. Check that their original literals
-            // occupy the same closed wire shapes and agree byte for byte.
-            let role = GeneratedProvenanceValidation.recordVersion
+        ) -> LosslessJSONValue? {
             guard let extensions = object["extension"]?.array, extensions.count == 1,
                   let item = extensions.first?.object, item.count == 2,
-                  item["url"]?.hasExactString(url) == true,
-                  let identifier = item["valueIdentifier"]?.object, identifier.count == 3,
-                  let system = identifier["system"]?.string, InheritedInvariantEvaluator.literalAbsoluteURL(system),
-                  let value = identifier["value"]?.string, value.utf8.prefix(257).count <= 256,
-                  ExchangeIdentity.isCanonicalOpaqueIdentifierValue(value),
-                  let type = identifier["type"]?.object, type.count == 1,
-                  let codings = type["coding"]?.array, codings.count == 1,
-                  let coding = codings.first?.object, coding.count == 2,
-                  coding["system"]?.hasExactString(role.system) == true,
-                  coding["code"]?.hasExactString(role.code) == true else {
+                  item["url"]?.hasExactString(url) == true else {
                 return nil
             }
-            return (system, value)
+            return item["valueIdentifier"]
         }
     }
 }

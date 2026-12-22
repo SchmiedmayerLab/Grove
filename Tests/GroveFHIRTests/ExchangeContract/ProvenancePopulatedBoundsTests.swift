@@ -521,6 +521,7 @@ struct ProvenancePopulatedBoundsTests {
         let root = try #require(entry["resource"]?.object)
         let version = try #require(root["extension"]?.array?.first?.object)
         let identifier = try #require(version["valueIdentifier"]?.object)
+        let coding = try #require(identifier["type"]?.object?["coding"]?.array?.first)
         let shadow: LosslessJSONValue = .object(["id": .string("shadow")])
         let good = recordVersionEvidence(entry, root: root)
         #expect(good.activeCoverage?.verifiedRuleIDs.contains(1518) == true)
@@ -553,6 +554,20 @@ struct ProvenancePopulatedBoundsTests {
             .object(["url": .string(BundleWrittenEntryChecks.entryKeyURL), "valueIdentifier": .object(changedID)])
         ])
         expectNoRecordVersion(recordVersionEvidence(entry.merging(["extension": wrongKey]) { _, new in new }, root: root))
+
+        // Even identical copies cannot prove the closed shape when both carry an extra coding.
+        let translated = identifier.merging(["type": .object(["coding": .array([coding, coding])])]) { _, new in new }
+        let translatedExtensions: LosslessJSONValue = .array([
+            .object(version.merging(["valueIdentifier": .object(translated)]) { _, new in new })
+        ])
+        let translatedRoot = root.merging(["extension": translatedExtensions]) { _, new in new }
+        let translatedEntry = entry.merging([
+            "resource": .object(translatedRoot),
+            "extension": .array([
+                .object(["url": .string(BundleWrittenEntryChecks.entryKeyURL), "valueIdentifier": .object(translated)])
+            ])
+        ]) { _, new in new }
+        expectNoRecordVersion(recordVersionEvidence(translatedEntry, root: translatedRoot))
     }
 
     @Test

@@ -132,6 +132,36 @@ enum BundleWrittenEntryChecks {
     static let entryKeyURL = Canonicals.entryKey.value?.url.absoluteString ?? ""
     private static let entryKeyProfile = ["org.grovealliance.fhir.mobile#0.10.0", entryKeyURL, "0.10.0"]
 
+    /// Compares the original closed Identifier values. The caller establishes the allowed occurrence and profile.
+    static func hasExactIdentifierCopy(
+        _ copy: LosslessJSONValue?, of key: LosslessJSONValue?, codingSystem: String, code: String
+    ) -> Bool {
+        guard let original = closedIdentifier(key, codingSystem: codingSystem, code: code),
+              let repeated = closedIdentifier(copy, codingSystem: codingSystem, code: code),
+              repeated.system.utf8.elementsEqual(original.system.utf8),
+              repeated.value.utf8.elementsEqual(original.value.utf8) else {
+            return false
+        }
+        return InheritedInvariantEvaluator.literalAbsoluteURL(original.system)
+            && original.value.utf8.prefix(257).count <= 256
+            && ExchangeIdentity.isCanonicalOpaqueIdentifierValue(original.value)
+    }
+
+    private static func closedIdentifier(
+        _ written: LosslessJSONValue?, codingSystem: String, code: String
+    ) -> (system: String, value: String)? {
+        guard let identifier = written?.object, identifier.count == 3,
+              let system = identifier["system"]?.string, let value = identifier["value"]?.string,
+              let type = identifier["type"]?.object, type.count == 1,
+              let codings = type["coding"]?.array, codings.count == 1,
+              let coding = codings.first?.object, coding.count == 2,
+              coding["system"]?.hasExactString(codingSystem) == true,
+              coding["code"]?.hasExactString(code) == true else {
+            return nil
+        }
+        return (system, value)
+    }
+
     static func claims(in resource: [String: LosslessJSONValue]) -> [String] {
         guard let meta = resource["meta"]?.object,
               meta["_profile"] == nil,
