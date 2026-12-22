@@ -107,6 +107,7 @@ package struct StrictJSONScanner {
 
     private let bytes: [UInt8]
     private var offset = 0
+    private(set) var maximumContainerDepth = 0
 
     private var current: UInt8? {
         offset < bytes.count ? bytes[offset] : nil
@@ -159,6 +160,7 @@ package struct StrictJSONScanner {
     }
 
     private mutating func parseObject(depth: Int, rejectCanonicalAliases: Bool) throws(ScanError) {
+        maximumContainerDepth = max(maximumContainerDepth, depth)
         offset += 1
         skipWhitespace()
         if current == 0x7D {
@@ -186,6 +188,7 @@ package struct StrictJSONScanner {
     }
 
     private mutating func parseArray(depth: Int, rejectCanonicalAliases: Bool) throws(ScanError) {
+        maximumContainerDepth = max(maximumContainerDepth, depth)
         offset += 1
         skipWhitespace()
         if current == 0x5D {
@@ -206,18 +209,24 @@ package struct StrictJSONScanner {
     private mutating func parseString() throws(ScanError) -> String {
         let start = offset
         try consumeByte(0x22)
+        var hasEscape = false
         while let byte = current {
             switch byte {
             case 0x00...0x1F:
                 throw .invalidJSON
             case 0x22:
                 offset += 1
+                if !hasEscape {
+                    // validate() has already checked the whole document's UTF-8.
+                    return String(decoding: bytes[(start + 1)..<(offset - 1)], as: UTF8.self)
+                }
                 let encoded = Data(bytes[start..<offset])
                 guard let decoded = try? JSONDecoder().decode(String.self, from: encoded) else {
                     throw .invalidJSON
                 }
                 return decoded
             case 0x5C:
+                hasEscape = true
                 try parseEscape()
             default:
                 offset += 1

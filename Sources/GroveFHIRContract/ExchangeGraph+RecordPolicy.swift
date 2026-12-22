@@ -46,7 +46,8 @@ extension ExchangeGraph {
     static func validateEntryResourcePolicy(
         kind: Kind,
         entries: [BundleEntry],
-        document: ValidationDocument
+        document: ValidationDocument,
+        firstModeledContainment: Int? = nil
     ) throws(ExchangeGraphError) {
         let activeTypes = ExchangeContract.activeOutputResourceTypes
             .union(ExchangeContract.activeSupportingResourceTypes)
@@ -66,20 +67,32 @@ extension ExchangeGraph {
                     throw .ruleViolation(.mobileRetractionNoClinicalCopy)
                 }
             }
-            do {
-                guard let object = try document.resourceObject(at: index) as? [String: Any]
-                else {
-                    throw ExchangeGraphError.invalidEntries("Bundle entry resource is not an object")
-                }
-                guard object["contained"] == nil,
-                      try !document.resourceObjects(at: index).contains(where: refersToContainedResource) else {
-                    throw ExchangeGraphError.ruleViolation(.mobileExchangeContainedResourceProhibited)
-                }
-            } catch let error as ExchangeGraphError {
-                throw error
-            } catch {
-                throw .invalidEntries(String(reflecting: type(of: error)))
+            if index == firstModeledContainment {
+                throw diagnostic(.mobileExchangeContainedResourceProhibited, location: "Bundle.entry[\(index)].resource.contained")
             }
+            try validateSerializedResourceContainment(at: index, document: document)
+        }
+    }
+
+    private static func validateSerializedResourceContainment(
+        at index: Int,
+        document: ValidationDocument
+    ) throws(ExchangeGraphError) {
+        do {
+            guard let object = try document.resourceObject(at: index) as? [String: Any]
+            else {
+                throw ExchangeGraphError.invalidEntries("Bundle entry resource is not an object")
+            }
+            if object["contained"] != nil {
+                throw diagnostic(.mobileExchangeContainedResourceProhibited, location: "Bundle.entry[\(index)].resource.contained")
+            }
+            guard try !document.resourceObjects(at: index).contains(where: refersToContainedResource) else {
+                throw ExchangeGraphError.ruleViolation(.mobileExchangeContainedResourceProhibited)
+            }
+        } catch let error as ExchangeGraphError {
+            throw error
+        } catch {
+            throw .invalidEntries(String(reflecting: type(of: error)))
         }
     }
 

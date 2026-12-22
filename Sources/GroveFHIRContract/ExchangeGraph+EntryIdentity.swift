@@ -257,8 +257,11 @@ extension ExchangeGraph {
             } catch {
                 throw .invalidEntries(String(reflecting: type(of: error)))
             }
-            guard let object = json as? [String: Any], object["contained"] == nil else {
+            guard let object = json as? [String: Any] else {
                 throw .ruleViolation(.mobileExchangeContainedResourceProhibited)
+            }
+            if object["contained"] != nil {
+                throw diagnostic(.mobileExchangeContainedResourceProhibited, location: "Bundle.entry[\(index)].resource.contained")
             }
             let references = objects.compactMap { node -> LiteralReference? in
                 guard let reference = node["reference"] as? String, node["identifier"] == nil else {
