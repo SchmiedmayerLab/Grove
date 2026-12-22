@@ -17,8 +17,8 @@ extension ExchangeGraph {
     struct RecordUnits {
         /// The fullUrls each entry references literally that are entries of the Bundle.
         private let references: [String: Set<String>]
-        /// Each ResearchSubject's fullUrl and the fullUrl of the study it references.
-        private let studiesByResearchSubject: [String: String]
+        /// The ResearchSubjects reached when a unit contains their study.
+        private let researchSubjectsByStudy: [String: [String]]
 
         /// The units of a Bundle under validation.
         init(entries: [BundleEntry], document: ValidationDocument) throws {
@@ -27,7 +27,7 @@ extension ExchangeGraph {
             for (index, fullURL) in fullURLs.enumerated() {
                 literals[fullURL] = Set(try document.resourceObjects(at: index).compactMap { $0["reference"] as? String })
             }
-            self.init(literals: literals, studiesByResearchSubject: Self.studies(in: entries))
+            self.init(literals: literals, researchSubjectsByStudy: Self.researchSubjects(in: entries))
         }
 
         /// The units of a validated Bundle, whose entry at each index states `tokens[index]`.
@@ -39,42 +39,44 @@ extension ExchangeGraph {
                 token.resource?.collectLiteralReferences(into: &references)
                 literals[fullURL] = references
             }
-            self.init(literals: literals, studiesByResearchSubject: Self.studies(in: entries))
+            self.init(literals: literals, researchSubjectsByStudy: Self.researchSubjects(in: entries))
         }
 
-        private init(literals: [String: Set<String>], studiesByResearchSubject: [String: String]) {
+        private init(literals: [String: Set<String>], researchSubjectsByStudy: [String: [String]]) {
             let fullURLs = Set(literals.keys)
             self.references = literals.mapValues { $0.intersection(fullURLs) }
-            self.studiesByResearchSubject = studiesByResearchSubject
+            self.researchSubjectsByStudy = researchSubjectsByStudy
         }
 
-        private static func studies(in entries: [BundleEntry]) -> [String: String] {
-            var studies: [String: String] = [:]
+        private static func researchSubjects(in entries: [BundleEntry]) -> [String: [String]] {
+            var subjects: [String: [String]] = [:]
             for entry in entries {
                 if case .researchSubject(let researchSubject)? = entry.resource,
                    let fullURL = entry.fullUrl?.value?.url.absoluteString,
                    let study = researchSubject.study.reference?.value?.string {
-                    studies[fullURL] = study
+                    subjects[study, default: []].append(fullURL)
                 }
             }
-            return studies
+            return subjects
         }
 
         /// The unit reached from `starts`, a record's Provenance and its targets.
         func unit(from starts: some Sequence<String>) -> Set<String> {
-            var unit: Set<String> = []
-            var pending = starts.filter { references[$0] != nil }
-            while true {
-                while let current = pending.popLast() {
-                    guard unit.insert(current).inserted else {
-                        continue
-                    }
-                    pending += references[current, default: []].filter { !unit.contains($0) }
-                }
-                pending = studiesByResearchSubject.filter { !unit.contains($0.key) && unit.contains($0.value) }.map(\.key)
-                if pending.isEmpty {
-                    return unit
-                }
+            var unit = Set(starts.filter { references[$0] != nil })
+            var pending = Array(unit)
+            while let current = pending.popLast() {
+                pending += references[current, default: []].filter { unit.insert($0).inserted }
+                pending += researchSubjectsByStudy[current, default: []].filter { unit.insert($0).inserted }
+            }
+            return unit
+        }
+    }
+
+    /// The number of lifecycle Provenances, available before resolving any record closure.
+    public var recordCount: Int {
+        (bundle.entry ?? []).reduce(into: 0) { count, entry in
+            if case .provenance? = entry.resource {
+                count += 1
             }
         }
     }
@@ -113,43 +115,54 @@ extension ExchangeGraph {
     /// ``records()``, every record stating `subject` when the caller knows it, as the converter of a retraction does: no
     /// element of a retraction states it.
     func records(subject stated: BusinessIdentifier?) throws(ExchangeGraphError) -> [ExchangeRecord] {
+        let plan = try recordPlan(subject: stated)
+        return plan.indices.map { plan.record(at: $0) }
+    }
+
+    /// Resolves record membership and exact canonical byte counts in Bundle entry order.
+    ///
+    /// Each canonical entry is held once. Inspect the full inventory and aggregate size before emitting records.
+    public func recordPlan() throws(ExchangeGraphError) -> ExchangeRecordPlan {
+        try recordPlan(subject: nil)
+    }
+
+    private func recordPlan(subject stated: BusinessIdentifier?) throws(ExchangeGraphError) -> ExchangeRecordPlan {
         let entries = bundle.entry ?? []
         let tokens = try entryTokens(count: entries.count)
         let units = RecordUnits(entries: entries, tokens: tokens)
-        let canonicalEntries = tokens.map { $0.canonicalBytes() }
+        let canonicalEntries = zip(entries, tokens).map { entry, token in
+            (fullURL: entry.fullUrl?.value?.url.absoluteString ?? "", json: token.canonicalBytes())
+        }
         var indexes: [String: Int] = [:]
-        for (index, entry) in entries.enumerated() {
-            indexes[entry.fullUrl?.value?.url.absoluteString ?? ""] = index
+        for (index, entry) in canonicalEntries.enumerated() {
+            indexes[entry.fullURL] = index
         }
         let subject = stated ?? Self.bundleSubject(in: entries)
-        let provenanceFullURLs = Set(entries.compactMap { entry -> String? in
-            guard case .provenance? = entry.resource else {
+        let provenanceFullURLs = Set(entries.indices.compactMap { index -> String? in
+            guard case .provenance? = entries[index].resource else {
                 return nil
             }
-            return entry.fullUrl?.value?.url.absoluteString ?? ""
+            return canonicalEntries[index].fullURL
         })
-        var records: [ExchangeRecord] = []
+        let recordKind: ExchangeRecord.Kind = kind == .active ? .active : .retraction
+        var records: [ExchangeRecordPlan.Member] = []
         for (index, entry) in entries.enumerated() {
             guard case .provenance(let provenance)? = entry.resource else {
                 continue
             }
             let outputs = kind == .active ? provenance.target.compactMap { $0.reference?.value?.string } : []
-            let fullURL = entry.fullUrl?.value?.url.absoluteString ?? ""
+            let fullURL = canonicalEntries[index].fullURL
             let unit = units.unit(from: [fullURL] + outputs)
             guard unit.intersection(provenanceFullURLs) == [fullURL] else {
                 throw .invalidEntries("A record states exactly one lifecycle Provenance")
             }
             do {
-                records.append(try ExchangeRecord(
-                    kind: kind == .active ? .active : .retraction,
-                    subject: subject,
-                    sourceRecord: try Self.exactSourceEntity(in: provenance).identifier,
+                records.append(try ExchangeRecordPlan.Member(
+                    sourceRecord: Self.exactSourceEntity(in: provenance).identifier,
                     version: RecordVersion(Self.key(of: entry)),
                     outputFullURLs: outputs,
-                    entries: unit.compactMap { indexes[$0] }.sorted().map { memberIndex in
-                        (fullURL: entries[memberIndex].fullUrl?.value?.url.absoluteString ?? "", json: canonicalEntries[memberIndex])
-                    },
-                    timestamp: tokens[index].resource?.recorded ?? ""
+                    entryIndices: unit.compactMap { indexes[$0] }.sorted(),
+                    framing: kind.bundleFraming(timestamp: tokens[index].resource?.recorded ?? "")
                 ))
             } catch let error as ExchangeGraphError {
                 throw error
@@ -157,7 +170,7 @@ extension ExchangeGraph {
                 throw .invalidEntries(String(reflecting: type(of: error)))
             }
         }
-        return records
+        return try ExchangeRecordPlan(kind: recordKind, subject: subject, entries: canonicalEntries, members: records)
     }
 
     /// The lossless token of each of `count` entries.
