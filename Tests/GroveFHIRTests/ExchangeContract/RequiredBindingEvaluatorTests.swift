@@ -5,6 +5,11 @@
 // SPDX-License-Identifier: MIT
 //
 
+#if canImport(CryptoKit)
+import CryptoKit
+#else
+import Crypto
+#endif
 import Foundation
 import Testing
 
@@ -697,6 +702,96 @@ struct RequiredBindingEvaluatorTests {
         #expect(result.fingerprint == "700eba61524b507ebd07774fb649a899dc0fe06d130ef386482b5fcecf26111e")
         try expectTable(result.tableIndex, system: "https://grovealliance.org/fhir/providers/CodeSystem/provider-source-type", code: "withings/getmeas:11")
         #expect(result.occurrences.map(\.membership) == [.member])
+    }
+
+    @Test(.enabled(
+        if: ProcessInfo.processInfo.environment["GROVE_EXACT_WEARABLE_CORPUS"] != nil,
+        "Requires the staged original Observation spans"
+    ), arguments: [
+        ("heart-rate", "103c8b1de6e3c15a61161f500a7f52fa1c7616562b16f6ac0f2f71d7462cb2c2", "withings/getmeas:11", "withings/getmeas:9+10"),
+        ("blood-pressure", "ee66a7f9af05975b4884d76e8c5f49631e82a42239b6e31779186212eac3717c", "withings/getmeas:9+10", "withings/getmeas:11")
+    ])
+    func exactWithingsObservationSourceTypeBinding(
+        measurement: String, sha256: String, sourceCode: String, swappedCode: String
+    ) throws {
+        let directory = try #require(ProcessInfo.processInfo.environment["GROVE_EXACT_WEARABLE_CORPUS"])
+        let file = URL(fileURLWithPath: directory, isDirectory: true)
+            .appendingPathComponent("withings-serving-\(measurement).json.observation")
+        let bytes = try Data(contentsOf: file)
+        try #require(SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined() == sha256)
+
+        let host = [
+            "org.grovealliance.fhir.withings#0.10.0",
+            "https://grovealliance.org/fhir/withings/StructureDefinition/withings-observation", "0.10.0"
+        ]
+        let inspection = try ObservationProfileInspection.inspect(bytes)
+        #expect(inspection.direct.contains(host))
+        #expect(inspection.result.outcome == .indeterminate)
+        let url = "https://grovealliance.org/fhir/providers/StructureDefinition/provider-source-type"
+        let ruleID = 19181
+        func selected(_ observation: LosslessJSONValue) throws -> RequiredBindingProfileEvidence {
+            let result = try #require(RequiredBindingEvaluator.evaluateSourceTypeExtensions(observation, hostIdentity: host))
+            try #require(result.extensions.count == 1)
+            let selection = try #require(result.extensions.first)
+            #expect(selection.hostIdentity == host)
+            #expect(selection.url == url)
+            #expect(selection.evidence.identity == ["org.grovealliance.fhir.providers#0.10.0", url, "0.10.0"])
+            #expect(selection.evidence.inventorySHA256 == GeneratedProfileValidation.coverageSHA256)
+            return selection.evidence
+        }
+
+        let original = try LosslessJSONValue(parsing: bytes)
+        let accepted = try selected(original)
+        let binding = try finding("valueCode", in: accepted)
+        #expect(binding.ruleID == ruleID)
+        #expect(binding.fingerprint == "700eba61524b507ebd07774fb649a899dc0fe06d130ef386482b5fcecf26111e")
+        #expect(binding.occurrences.map(\.index) == [1])
+        #expect(binding.occurrences.map(\.membership) == [.member])
+        #expect(accepted.unresolvedRuleIDs.isEmpty)
+        #expect(accepted.notApplicableRuleIDs.isEmpty)
+
+        var root = try #require(original.object)
+        var extensions = try #require(root["extension"]?.array)
+        try #require(extensions.indices.contains(1))
+        var source = try #require(extensions[1].object)
+        try #require(source["url"]?.string == url && source["valueCode"]?.string == sourceCode)
+        func replacingSource(with replacement: [String: LosslessJSONValue]) -> LosslessJSONValue {
+            var updated = root
+            var updatedExtensions = extensions
+            updatedExtensions[1] = .object(replacement)
+            updated["extension"] = .array(updatedExtensions)
+            return .object(updated)
+        }
+
+        source["valueCode"] = .string(swappedCode)
+        let swapped = replacingSource(with: source)
+        #expect(try finding("valueCode", in: selected(swapped)).occurrences.map(\.membership) == [.member])
+        let swappedInspection = try ObservationProfileInspection.inspect(swapped.canonicalBytes())
+        #expect(swappedInspection.result.outcome != .valid)
+        if measurement == "blood-pressure" {
+            let result = WearableProfileValidator.validate(observationJSON: swapped.canonicalBytes())
+            #expect(result.outcome == .invalid)
+            #expect(result.diagnostics.contains { $0.code == "profile.source-dispatch" })
+        }
+
+        source["valueCode"] = .string("never-admitted-source-type")
+        let unknown = try finding("valueCode", in: selected(replacingSource(with: source)))
+        #expect(unknown.occurrences.map(\.index) == [1])
+        #expect(unknown.occurrences.map(\.membership) == [.nonmember])
+
+        source["valueCode"] = .string(sourceCode)
+        source["valueString"] = .string("competing choice")
+        let ambiguous = try selected(replacingSource(with: source))
+        #expect(ambiguous.findings.isEmpty)
+        #expect(ambiguous.unresolvedRuleIDs == [ruleID])
+        #expect(ambiguous.notApplicableRuleIDs.isEmpty)
+
+        extensions.remove(at: 1)
+        root["extension"] = .array(extensions)
+        let absent = try selected(.object(root))
+        #expect(absent.findings.isEmpty)
+        #expect(absent.unresolvedRuleIDs.isEmpty)
+        #expect(absent.notApplicableRuleIDs == [ruleID])
     }
 
     @Test

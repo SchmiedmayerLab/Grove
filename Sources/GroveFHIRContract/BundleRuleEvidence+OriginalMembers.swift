@@ -7,27 +7,83 @@
 //
 
 extension BundleRuleEvidence {
+    package struct ReferenceObligation: Equatable, Sendable {
+        package struct Reference: Equatable, Sendable {
+            package let id: Int
+            package let canonical: String
+            package let fingerprint: String
+            package let resolution: String
+        }
+
+        package let element: String
+        package let typeRule: ProfileRuleIdentity
+        package let references: [Reference]
+        /// The scoped target proof does not establish the full target profile closure.
+        package var complete: Bool { false }
+    }
+
+    package struct EntryKeyStructure: Equatable, Sendable {
+        package let entryIndex: Int
+        package let extensionIndex: Int
+        package let structure: StructuralProfileEvidence
+        package let inapplicableReferences: [ReferenceObligation.Reference]
+        package let verifiedReferences: [ReferenceObligation.Reference]
+    }
+
+    struct EntryKeyClosure: Sendable {
+        let rule: ProfileRuleIdentity
+        let keyRuleIDs: Set<Int>
+        let keyReferenceIDs: Set<Int>
+        let accountedMetadataIDs: Set<Int>
+        let references: [ReferenceObligation.Reference]
+        let backbone: ReferenceObligation.Reference
+        let bundleBase: ReferenceObligation.Reference
+
+        func covers(_ entry: EntryKeyStructure) -> Bool {
+            let structure = entry.structure
+            let accountedReferences = entry.inapplicableReferences.map(\.id) + entry.verifiedReferences.map(\.id)
+            let accountedRules = structure.findings.map(\.rule.id) + structure.invariantFindings.map(\.rule.id)
+                + structure.notApplicableRuleIDs + structure.unresolvedRuleIDs
+            return Set(accountedRules) == keyRuleIDs
+                && Set(accountedReferences) == keyReferenceIDs && accountedReferences.count == keyReferenceIDs.count
+                && structure.findings.allSatisfy(\.passed) && structure.invariantFindings.allSatisfy(\.passed)
+                && structure.unresolvedRuleIDs.allSatisfy(accountedMetadataIDs.contains)
+        }
+    }
+
     enum OriginalMemberScope: Equatable, Sendable {
         case root
         case identifier
         case entry
+        case agent
+        case entity
+        case entityWhat
+        case entityIdentifier
+
+        private func missing(_ member: String, in object: [String: LosslessJSONValue]) -> Bool {
+            object[member] == nil && object["_" + member] == nil
+        }
 
         func isAbsent(_ member: String, in root: [String: LosslessJSONValue]) -> Bool {
-            func missing(_ member: String, in object: [String: LosslessJSONValue]) -> Bool {
-                object[member] == nil && object["_" + member] == nil
-            }
-
             switch self {
             case .root:
                 return missing(member, in: root)
             case .identifier:
-                if missing("identifier", in: root) {
-                    return true
-                }
-                guard root["_identifier"] == nil, let identifier = root["identifier"]?.object else {
+                return identifierMemberIsAbsent(member, in: root)
+            case .agent:
+                guard root["_agent"] == nil, let agents = root["agent"]?.array, !agents.isEmpty else {
                     return false
                 }
-                return missing(member, in: identifier)
+                // An assembler can be any written agent until its discriminator has been proved.
+                return agents.allSatisfy { agent in
+                    guard let object = agent.object, object["_who"] == nil,
+                          let who = object["who"]?.object, !who.isEmpty else {
+                        return false
+                    }
+                    return missing(member, in: object)
+                }
+            case .entity, .entityWhat, .entityIdentifier:
+                return entityMemberIsAbsent(member, in: root)
             case .entry:
                 guard root["_entry"] == nil, let entries = root["entry"]?.array, !entries.isEmpty else {
                     return false
@@ -38,6 +94,32 @@ extension BundleRuleEvidence {
                     }
                     return missing(member, in: object)
                 }
+            }
+        }
+
+        private func identifierMemberIsAbsent(_ member: String, in root: [String: LosslessJSONValue]) -> Bool {
+            if missing("identifier", in: root) {
+                return true
+            }
+            guard root["_identifier"] == nil, let identifier = root["identifier"]?.object else {
+                return false
+            }
+            return missing(member, in: identifier)
+        }
+
+        private func entityMemberIsAbsent(_ member: String, in root: [String: LosslessJSONValue]) -> Bool {
+            guard root["_entity"] == nil, let entities = root["entity"]?.array, entities.count == 1,
+                  let entity = entities.first?.object, entity["_what"] == nil,
+                  let what = entity["what"]?.object, missing("reference", in: what),
+                  what["_identifier"] == nil, let identifier = what["identifier"]?.object,
+                  identifier["value"]?.string?.isEmpty == false else {
+                return false
+            }
+            return switch self {
+            case .entity: missing(member, in: entity)
+            case .entityWhat: missing(member, in: what)
+            case .entityIdentifier: missing(member, in: identifier)
+            default: false
             }
         }
     }
@@ -100,6 +182,49 @@ extension BundleRuleEvidence {
                     return raw.utf8.elementsEqual(expected.utf8)
                 }
             }
+        }
+    }
+
+    static func bundleRuleAbsences(in root: [String: LosslessJSONValue], entryIndices: [Int]) -> [Finding] {
+        guard StructuralRuleEvaluator.modifierContextIsKnown(.object(root)) else {
+            return []
+        }
+        var findings: [Finding] = []
+        for group in GeneratedProfileValidation.exchangeRuleAbsenceGroups where group.isAbsent(in: root) {
+            let indices = group.scope == .entry ? entryIndices : []
+            findings += group.rules.map { .init(rule: $0, status: .notApplicable, entryIndices: indices) }
+        }
+        return findings
+    }
+
+    static func exactEntryFindings(
+        entryIndices: [Int],
+        exactKeyInEveryEntry: Bool,
+        onlyKeyExtensionInEveryEntry: Bool,
+        noLinks: Bool,
+        hasTypeExtension: Bool
+    ) -> [Finding] {
+        // R4 collection Bundles impose no entry order. An extended type token defers.
+        let statuses: [(Int, Finding.Status)] = [
+            (16841, hasTypeExtension ? .unresolved : .notApplicable),
+            (16850, .verified), (16851, exactKeyInEveryEntry ? .verified : .unresolved),
+            (16852, exactKeyInEveryEntry ? .verified : .unresolved),
+            (16853, onlyKeyExtensionInEveryEntry ? .verified : .unresolved),
+            (16855, exactKeyInEveryEntry ? .verified : .unresolved),
+            (16856, exactKeyInEveryEntry ? .verified : .unresolved),
+            (16858, exactKeyInEveryEntry ? .verified : .unresolved),
+            (16859, exactKeyInEveryEntry ? .verified : .unresolved),
+            (16869, noLinks ? .notApplicable : .unresolved),
+            (16870, noLinks ? .notApplicable : .unresolved),
+            (16872, noLinks ? .verified : .unresolved),
+            (16873, noLinks ? .verified : .unresolved),
+            (16874, .verified)
+        ]
+        return statuses.compactMap { id, status in
+            guard let fingerprint = GeneratedProfileValidation.exchangeEnvelopeFingerprints[id] else {
+                return nil
+            }
+            return Finding(rule: .init(id: id, fingerprint: fingerprint), status: status, entryIndices: entryIndices)
         }
     }
 }

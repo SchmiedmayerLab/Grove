@@ -245,15 +245,6 @@ enum InheritedInvariantEvaluator {
         case unresolved
     }
 
-    struct Evaluation {
-        var mappedIdentifiers = 0
-        var findings: [InheritedInvariantFinding] = []
-        var conditionalCardinalityFindings: [StructuralProfileEvidence.Finding] = []
-        var presentTypeFindings: [StructuralProfileEvidence.Finding] = []
-        var unresolved: [Int] = []
-        var notApplicable: [Int] = []
-    }
-
     enum OutcomeRead {
         case known([FieldOutcome])
         case unresolved
@@ -268,7 +259,8 @@ extension InheritedInvariantEvaluator {
         remaining: inout Int,
         presentCardinality: [Int: [Int]] = [:],
         identifierBounds: [Int: [Int]] = [:],
-        identifierValueTypes: [Int: Int] = [:]
+        identifierValueTypes: [Int: Int] = [:],
+        identifierSystemType: IdentifierSystemType? = nil
     ) -> Evaluation {
         var result = Evaluation()
         var identifierDiscriminators = IdentifierDiscriminators()
@@ -311,15 +303,75 @@ extension InheritedInvariantEvaluator {
                     rule: identity, passed: true, occurrenceCount: occurrences.count, parentIndices: [], failedOccurrenceIndices: []
                 ))
             }
+            if remaining > 0, !Task.isCancelled, let identifierSystemType, identifierSystemType.field == index,
+               outcomes.allSatisfy(\.passed), let finding = identifierSystemType.finding(occurrences, root: root) {
+                result.presentTypeFindings.append(finding)
+            }
+            result.recordFindings(outcomes, for: field, canonicalIdentity: canonicalIdentity)
+        }
+        return result
+    }
+}
+
+extension InheritedInvariantEvaluator {
+    struct IdentifierSystemType: Sendable {
+        let field: Int
+        let rule: ProfileRuleIdentity
+
+        func finding(_ occurrences: [Located], root: [String: LosslessJSONValue]) -> StructuralProfileEvidence.Finding? {
+            guard !occurrences.isEmpty, let identifiers = root["identifier"]?.array else {
+                return nil
+            }
+            var supplied = occurrences.makeIterator()
+            var positions: [Int] = []
+            for (position, original) in identifiers.enumerated() {
+                guard let identifier = original.object, identifier["use"] == nil, identifier["_use"] == nil else {
+                    return nil
+                }
+                if identifier["system"] == nil && identifier["_system"] == nil {
+                    continue
+                }
+                guard let located = supplied.next(), located.indices.count == 2,
+                      located.indices[0] == position, located.indices[1] == 0,
+                      identifier["_system"] == nil, let literal = identifier["system"]?.string,
+                      InheritedInvariantEvaluator.literalAbsoluteURL(literal) else {
+                    return nil
+                }
+                positions.append(position)
+            }
+            guard supplied.next() == nil else {
+                return nil
+            }
+            return .init(
+                rule: rule,
+                passed: true,
+                occurrenceCount: positions.count,
+                parentIndices: [],
+                failedOccurrenceIndices: [],
+                selectedOccurrenceIndices: positions
+            )
+        }
+    }
+
+    struct Evaluation {
+        var mappedIdentifiers = 0
+        var findings: [InheritedInvariantFinding] = []
+        var conditionalCardinalityFindings: [StructuralProfileEvidence.Finding] = []
+        var presentTypeFindings: [StructuralProfileEvidence.Finding] = []
+        var unresolved: [Int] = []
+        var notApplicable: [Int] = []
+
+        fileprivate mutating func recordFindings(
+            _ outcomes: [FieldOutcome], for field: InheritedInvariantEvaluator.Field, canonicalIdentity: String
+        ) {
             // Preserve the detailed API's rule-major, occurrence-minor order.
             for rule in field.checks {
                 let identity = ProfileRuleIdentity.bound(id: rule.id, canonicalRule: rule.canonicalRule, canonicalProfile: canonicalIdentity)
                 for outcome in outcomes where outcome.rule.id == rule.id {
-                    result.findings.append(.init(rule: identity, occurrenceIndices: outcome.indices.indices, passed: outcome.passed))
+                    findings.append(.init(rule: identity, occurrenceIndices: outcome.indices.indices, passed: outcome.passed))
                 }
             }
         }
-        return result
     }
 }
 

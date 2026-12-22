@@ -10,7 +10,7 @@ import subprocess
 import textwrap
 
 from generate_grove_fhir_audiogram_values import value_swift
-from generate_grove_fhir_profile_validation import canonical_json, digest
+from generate_grove_fhir_profile_validation import REVISION, canonical_json, digest
 
 PROFILE = ["org.grovealliance.fhir.healthkit#0.10.0",
            "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-panel", "0.10.0"]
@@ -27,7 +27,7 @@ def audiogram_swift(coverage, compiler):
     if digest(canonical_json(rule).encode()) != "d9d6fa605a7d921e9edbf4a91cd06895ccb7f38e03ca762250b4f88740c36c48":
         raise ValueError("Audiogram root rule fingerprint changed")
     expression = value["expression"].encode()
-    if (coverage["guideRevision"] != "67cdc0bbd97b6881a185a9847279a149b3be6df8"
+    if (coverage["guideRevision"] != REVISION
             or coverage["nativeAdmissionQualified"] is not False
             or snapshot["type"] != "Observation" or RULE not in snapshot["snapshotRules"]
             or (rule["kind"], rule["element"], rule["path"]) != ("constraint", "Observation", "Observation")

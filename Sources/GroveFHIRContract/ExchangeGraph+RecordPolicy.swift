@@ -109,10 +109,14 @@ extension ExchangeGraph {
         let records = try validatedActiveRecords(provenances, outputs: outputs)
         try validateRecordingDocuments(entries, records: records, document: document)
         try validateRecordBoundaries(records, entries: entries, document: document)
-        try validateSingleSubject(entries: entries)
-        try validateStudyContext(entries: entries)
+        let patients = Self.patients(in: entries)
+        let subjects = subjectStatements(in: entries, patients: patients)
+        guard subjects.count <= 1 else {
+            throw diagnostic(.mobileExchangeSingleSubject, location: "Bundle.entry")
+        }
+        try validateStudyContext(entries: entries, patients: patients, subjects: subjects)
         try validateSupportingConnectivity(kind: .active, entries: entries, document: document)
-        try validatePatientsNameTheSubject(entries: entries)
+        try validatePatientsNameTheSubject(entries: entries, subject: subjects.first)
         try validateAdapterProvenanceGraph(records: records, entries: entries, document: document)
     }
 
@@ -344,16 +348,10 @@ extension ExchangeGraph {
         return nil
     }
 
-    private static func validateSingleSubject(entries: [BundleEntry]) throws(ExchangeGraphError) {
-        guard subjectStatements(in: entries).count <= 1 else {
-            throw diagnostic(.mobileExchangeSingleSubject, location: "Bundle.entry")
-        }
-    }
-
     /// The one subject a Bundle's outputs state, or `nil` when they state none or several: a retraction states no subject
     /// at all.
     static func bundleSubject(in entries: [BundleEntry]) -> BusinessIdentifier? {
-        let statements = subjectStatements(in: entries)
+        let statements = subjectStatements(in: entries, patients: patients(in: entries))
         return statements.count == 1 ? statements.first : nil
     }
 
@@ -368,9 +366,8 @@ extension ExchangeGraph {
         return patients
     }
 
-    static func subjectStatements(in entries: [BundleEntry]) -> Set<BusinessIdentifier> {
-        let patients = Self.patients(in: entries)
-        return Set(entries.compactMap { entry in
+    private static func subjectStatements(in entries: [BundleEntry], patients: [String: Patient]) -> Set<BusinessIdentifier> {
+        Set(entries.compactMap { entry in
             guard let resource = entry.resource, isActiveOutput(resource), let subject = outputSubject(of: resource) else {
                 return nil
             }
@@ -419,8 +416,10 @@ extension ExchangeGraph {
     /// Every Patient entry of an active Bundle names the one subject its records state, including one that no output's
     /// subject reaches, such as one a QuestionnaireResponse names. It runs after connectivity, so a disconnected Patient
     /// reports that first.
-    private static func validatePatientsNameTheSubject(entries: [BundleEntry]) throws(ExchangeGraphError) {
-        guard let subject = bundleSubject(in: entries) else {
+    private static func validatePatientsNameTheSubject(
+        entries: [BundleEntry], subject: BusinessIdentifier?
+    ) throws(ExchangeGraphError) {
+        guard let subject else {
             return
         }
         for (index, entry) in entries.enumerated() {

@@ -3,10 +3,11 @@
 # SPDX-License-Identifier: MIT
 
 """Six effective conversion snapshots. Snapshot target alternatives and catalog direct claims are distinct."""
-from generate_grove_fhir_profile_validation import canonical_json, digest, required_imposed_profiles
+from generate_grove_fhir_profile_validation import REVISION, canonical_json, digest, required_imposed_profiles
 from generate_grove_fhir_heart_rate_admission import application_rows, profile_applications
+from generate_grove_fhir_retraction_admission import fingerprint
+from generate_grove_fhir_provenance_validation import ENTITY_ROLES
 
-GUIDE = "67cdc0bbd97b6881a185a9847279a149b3be6df8"
 BASE = {"mobile": "core", "sensor": "mobile", "providers": "sensor", "sensorkit": "sensor",
         "health-connect": "mobile", "healthkit": "mobile"}
 
@@ -71,8 +72,396 @@ def mode_rows(coverage, catalog):
     return rows
 
 
+def reference_roster_rows(coverage, identities):
+    snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
+    lines = ["    static let activeConversionReferenceIDs: [[String]: [Int]] = ["]
+    for identity in identities:
+        references = snapshots[tuple(identity)]["references"]
+        require(len(references) == len(set(references))
+                and all(0 <= index < len(coverage["references"]) for index in references),
+                "invalid active conversion reference roster")
+        lines.append(f"        {canonical_json(identity)}: {canonical_json(sorted(references))},")
+    return lines + ["    ]"]
+
+
+def reference_initializer(identity, number, ref):
+    canonical = canonical_json(ref["canonical"])
+    digest = canonical_json(fingerprint(identity, "reference", ref))
+    return f'.init(id: {number}, canonical: {canonical}, fingerprint: {digest}, resolution: "resolved")'
+
+
+def non_modifier_rows(coverage, identities):
+    snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
+    lines = ["    static let activeConversionNonModifierRuleIDs: [[String]: [Int]] = ["]
+    for identity in identities:
+        rules = snapshots[tuple(identity)]["snapshotRules"]
+        ids = [number for number in sorted(rules) if coverage["rules"][number]["kind"] == "isModifier"
+               and coverage["rules"][number]["value"] is False]
+        lines.append(f"        {canonical_json(identity)}: {canonical_json(ids)},")
+    return lines + ["    ]"]
+
+
+def core_reference(coverage, snapshot, path, relation, canonical, kind):
+    (number, reference), = [(number, coverage["references"][number]) for number in snapshot["references"]
+                            if coverage["references"][number]["element"] == path
+                            and coverage["references"][number]["relation"] == relation
+                            and coverage["references"][number]["canonical"] == canonical]
+    require(reference["applicability"] == "conditional" and reference["resolution"] == "resolved"
+            and reference["resourceType"] == kind
+            and reference["candidates"] == [["hl7.fhir.r4.core#4.0.1", canonical.split("|")[0], "4.0.1"]]
+            and not reference["definitionConflicts"], f"unbound conversion reference: {path}")
+    return number, reference
+
+
+def time_reference_rows(coverage, identities):
+    """Project the literal offset-bearing primitive arms and their unused Period alternative."""
+    snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
+    expected = {
+        "Provenance.recorded": ("instant",),
+        "Provenance.occurred[x]": ("Period", "dateTime"),
+    }
+    core = "http://hl7.org/fhir/StructureDefinition/"
+    lines = ["    static let activeConversionTimeReferences: [[String]: BundleRuleEvidence.ConversionTimeReferences] = ["]
+    for identity in identities:
+        snapshot = snapshots[tuple(identity)]
+        references = {}
+        for path, types in expected.items():
+            rule, = [coverage["rules"][number] for number in snapshot["snapshotRules"]
+                     if coverage["rules"][number]["element"] == path and coverage["rules"][number]["kind"] == "type"]
+            require(rule["path"] == path and sorted(rule["value"], key=lambda item: item["code"]) ==
+                    [{"code": name} for name in types], "unexpected conversion timestamp types")
+            for name in types:
+                number, reference = core_reference(coverage, snapshot, path, "datatype", core + name, "StructureDefinition")
+                references[name] = reference_initializer(identity, number, reference)
+        lines.append(f"        {canonical_json(identity)}: .init(")
+        lines.append(f"            recorded: {references['instant']},")
+        lines.append(f"            occurredDateTime: {references['dateTime']},")
+        lines.append(f"            occurredPeriod: {references['Period']}")
+        lines.append("        ),")
+    return lines + ["    ]"]
+
+
+def entity_role_reference_rows(coverage, identities):
+    """Use the generated required membership check for the literal entity role references."""
+    snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
+    binding = coverage["requiredBindingCoverage"]
+    profiles = {tuple(profile["identity"]): profile for profile in binding["profiles"]}
+    path = "Provenance.entity.role"
+    lines = ["    static let activeConversionRoleReferences: [[String]: BundleRuleEvidence.ConversionRoleReferences] = ["]
+    for identity in identities:
+        snapshot = snapshots[tuple(identity)]
+        rules = [(number, coverage["rules"][number]) for number in snapshot["snapshotRules"] if coverage["rules"][number]["element"] == path]
+        (number, rule), = [(key, item) for key, item in rules if item["kind"] == "binding"]
+        datatype, = [item for _, item in rules if item["kind"] == "type"]
+        require(rule["path"] == datatype["path"] == path and datatype["value"] == [{"code": "code"}]
+                and rule["value"]["strength"] == "required" and rule["value"]["valueSet"] == ENTITY_ROLES,
+                "unexpected conversion role binding")
+        field, = [binding["fields"][offset] for offset in profiles[tuple(identity)]["fieldIndexes"]
+                  if binding["fields"][offset]["ruleID"] == number]
+        require(field["nestedPrimitive"] == "provenanceRole" and field["name"] == "role"
+                and field["kind"] == "code" and field["repeating"] is False, "unexpected conversion role membership plan")
+        terminology = core_reference(coverage, snapshot, path, "binding", ENTITY_ROLES, "ValueSet")
+        require(binding["tables"][field["table"]]["valueSet"]["identity"] == terminology[1]["candidates"][0],
+                "conversion role binding table differs")
+        code = core_reference(coverage, snapshot, path, "datatype", "http://hl7.org/fhir/StructureDefinition/code", "StructureDefinition")
+        lines.append(f"        {canonical_json(identity)}: .init(")
+        lines.append(f'            rule: .init(id: {number}, fingerprint: "{fingerprint(identity, "rule", rule)}"),')
+        lines.append(f"            tableIndex: {field['table']},")
+        lines.append(f"            binding: {reference_initializer(identity, *terminology)},")
+        lines.append(f"            datatype: {reference_initializer(identity, *code)}")
+        lines.append("        ),")
+    return lines + ["    ]"]
+
+
+def reference_absence_rows(coverage, identities):
+    """Project direct R4 fields with a reviewed original owner shape."""
+    snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
+    root = {"contained", "implicitRules", "language", "location", "modifierExtension", "policy", "reason", "signature", "text"}
+    agent = {"extension", "modifierExtension", "onBehalfOf", "role"}
+    paths = {f"Provenance.{member}": ("root", member, f"Provenance.{member}") for member in root}
+    for member in agent:
+        path = f"Provenance.agent.{member}"
+        for owner in ("agent", "agent:assembler"):
+            paths[f"Provenance.{owner}.{member}"] = ("agent", member, path)
+    for owner, scope, members in (
+        ("entity", "entity", ("extension", "modifierExtension")),
+        ("entity.what", "entityWhat", ("display", "extension", "type")),
+        ("entity.what.identifier", "entityIdentifier", ("assigner", "extension", "period", "use")),
+    ):
+        for member in members:
+            path = f"Provenance.{owner}.{member}"
+            paths[path] = (scope, member, path)
+
+    lines = ["    static let activeConversionReferenceAbsenceGroups: [[String]: [BundleRuleEvidence.ReferenceAbsenceGroup]] = ["]
+    for identity in identities:
+        snapshot = snapshots[tuple(identity)]
+        type_paths = {rule["element"]: rule["path"] for number in snapshot["snapshotRules"]
+                      if (rule := coverage["rules"][number])["kind"] == "type"}
+        groups = {}
+        for number in sorted(snapshot["references"]):
+            ref = coverage["references"][number]
+            if (ref["element"] not in paths or ref["applicability"] != "conditional" or ref["resolution"] != "resolved"
+                    or ref["relation"] not in {"datatype", "binding", "referenceTarget"}):
+                continue
+            scope, member, path = paths[ref["element"]]
+            require(type_paths.get(ref["element"]) == path, "unexpected active Provenance reference field shape")
+            groups.setdefault((scope, member), []).append((number, ref))
+        lines.append(f"        {canonical_json(identity)}: [")
+        for (scope, member), refs in sorted(groups.items()):
+            lines.append(f"            .init(scope: .{scope}, member: {canonical_json(member)}, references: [")
+            for number, ref in refs:
+                lines.append(f"                {reference_initializer(identity, number, ref)},")
+            lines.append("            ]),")
+        lines.append("        ],")
+    return lines + ["    ]"]
+
+
+def populated_bound_rows(coverage, identities):
+    """Bind the reviewed wire readers to each effective conversion snapshot."""
+    snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
+    fields = {
+        "extensions": ("extension", "extension", ("Extension",), "*"),
+        "recordVersion": ("extension:recordVersion", "extension", ("Extension",), "1"),
+        "occurred": ("occurred[x]", "occurred[x]", ("Period", "dateTime"), "1"),
+        "agentWho": ("agent.who", "agent.who", ("Reference",), "1"),
+        "assemblerType": ("agent:assembler.type", "agent.type", ("CodeableConcept",), "1"),
+        "assemblerWho": ("agent:assembler.who", "agent.who", ("Reference",), "1"),
+    }
+    version_url = "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-record-version"
+    assembler_system = "http://terminology.hl7.org/CodeSystem/provenance-participant-type"
+    lines = ["    static let activeConversionPopulatedBounds: [[String]: "
+             "[ConversionProvenanceValidation.PopulatedField: [StructuralRuleEvaluator.Rule]]] = ["]
+    for identity in identities:
+        indexed = {}
+        for number in snapshots[tuple(identity)]["snapshotRules"]:
+            rule = coverage["rules"][number]
+            indexed.setdefault((rule["element"], rule["kind"]), []).append((number, rule))
+
+        def row(element, kind):
+            (number, rule), = indexed[("Provenance." + element, kind)]
+            return number, rule
+
+        def exact_bound(rule, expected):
+            value = rule["value"]
+            return type(value) is type(expected) and value == expected
+
+        def slices(parent):
+            prefix = f"Provenance.{parent}:"
+            return {element.removeprefix(prefix) for element, kind in indexed
+                    if element.startswith(prefix) and kind in {"min", "max"} and "." not in element.removeprefix(prefix)}
+
+        require(slices("extension") == {"recordVersion"} and slices("agent") == {"assembler"},
+                "unexpected Provenance slice roster")
+        require(row("extension", "slicing")[1]["value"] == {
+                    "discriminator": [{"path": "url", "type": "value"}], "ordered": False, "rules": "open"}
+                and row("extension:recordVersion", "type")[1]["value"] == [
+                    {"code": "Extension", "profile": [version_url]}]
+                and row("agent", "slicing")[1]["value"] == {
+                    "discriminator": [{"path": "type", "type": "pattern"}], "rules": "open"}
+                and row("agent:assembler.type", "patternCodeableConcept")[1]["value"] == {
+                    "coding": [{"code": "assembler", "system": assembler_system}]},
+                "unexpected Provenance discriminator")
+        require(exact_bound(row("agent", "min")[1], 1) and exact_bound(row("agent", "max")[1], "*")
+                and exact_bound(row("agent:assembler", "min")[1], 1)
+                and exact_bound(row("agent:assembler", "max")[1], "1"), "unexpected Provenance agent bounds")
+
+        lines.append(f"        {canonical_json(identity)}: [")
+        for field, (element, path, codes, maximum) in fields.items():
+            type_rule = row(element, "type")[1]
+            path = "Provenance." + path
+            require(type_rule["path"] == path and sorted(arm["code"] for arm in type_rule["value"]) == list(codes),
+                    f"unexpected Provenance wire type: {element}")
+            lines.append(f"            .{field}: [")
+            for kind, expected in (("max", maximum), ("min", 1)):
+                number, rule = row(element, kind)
+                require(rule["path"] == path and exact_bound(rule, expected)
+                        and rule["executionStatus"] == "unresolved", f"unexpected Provenance bound: {element}.{kind}")
+                predicate = ".unboundedMaximum" if expected == "*" else f".{kind}imum({expected})"
+                lines.append(f"                .init(id: {number}, canonicalRule: {canonical_json(canonical_json(rule))}, "
+                             f"predicate: {predicate}),")
+            lines.append("            ],")
+        lines.append("        ],")
+    return lines + ["    ]"]
+
+
+def agent_shape_rows(coverage, applications):
+    """Bind original agent occurrences to exact rules and core datatype edges."""
+    snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
+    core = "http://hl7.org/fhir/StructureDefinition/"
+    fields = (
+        ("agent", "agent", "", "BackboneElement", 1577, 1583, 360),
+        ("type", "agent.type", ".type", "CodeableConcept", 1602, 1606, 373),
+        ("who", "agent.who", ".who", "Reference", 1613, 1617, 374),
+        ("assembler", "agent:assembler", "", "BackboneElement", 1623, 1628, 381),
+        ("assemblerType", "agent:assembler.type", ".type", "CodeableConcept", 1647, 1653, 394),
+        ("assemblerWho", "agent:assembler.who", ".who", "Reference", 1660, 1665, 395),
+    )
+    targets = {
+        "who": [core + name + "|4.0.1" for name in
+                ("Practitioner", "PractitionerRole", "RelatedPerson", "Patient", "Device", "Organization")],
+        "assemblerWho": ["https://grovealliance.org/fhir/mobile/StructureDefinition/grove-application-device"],
+    }
+    invariant_plan = coverage["inheritedInvariantCoverage"]
+    root = snapshots[("hl7.fhir.r4.core#4.0.1", core + "Provenance", "4.0.1")]
+    element = snapshots[("hl7.fhir.r4.core#4.0.1", core + "Element", "4.0.1")]
+    ele, = [coverage["rules"][i]["value"] for i in element["snapshotRules"]
+            if coverage["rules"][i]["element"] == "Element" and coverage["rules"][i]["kind"] == "constraint"
+            and coverage["rules"][i]["value"]["key"] == "ele-1"]
+    require(ele["expression"] == "hasValue() or (children().count() > id.count())"
+            and ele["severity"] == "error", "R4 Element invariant changed")
+    ele = {**ele, "source": core + "Element"}
+
+    def core_snapshot(name):
+        snapshot = snapshots[("hl7.fhir.r4.core#4.0.1", core + name, "4.0.1")]
+        require(snapshot["snapshotPresent"] and snapshot["type"] == name, f"missing R4 definition: {name}")
+        return snapshot
+
+    reference_constraints = [coverage["rules"][i]["value"] for i in core_snapshot("Reference")["snapshotRules"]
+                             if coverage["rules"][i]["element"] == "Reference"
+                             and coverage["rules"][i]["kind"] == "constraint"]
+    local, = [item for item in reference_constraints if item["key"] == "ref-1"]
+    require(local["expression"] == "reference.startsWith('#').not() or "
+            "(reference.substring(1).trace('url') in %rootResource.contained.id.trace('ids'))"
+            and local["severity"] == "error", "R4 Reference fragment invariant changed")
+
+    for path, maximum, arm in (
+        ("Provenance.agent", "*", {"code": "BackboneElement"}),
+        ("Provenance.agent.type", "1", {"code": "CodeableConcept"}),
+        ("Provenance.agent.who", "1", {"code": "Reference", "targetProfile": [v.split("|")[0] for v in targets["who"]]}),
+        ("CodeableConcept.coding", "*", {"code": "Coding"}),
+        ("Coding.system", "1", {"code": "uri"}),
+        ("Coding.code", "1", {"code": "code"}),
+        ("Coding.display", "1", {"code": "string"}),
+        ("Reference.reference", "1", {"code": "string"}),
+        ("Reference.type", "1", {"code": "uri"}),
+    ):
+        relevant = [coverage["rules"][i] for i in core_snapshot(path.split(".")[0])["snapshotRules"]
+                    if coverage["rules"][i]["element"] == path and coverage["rules"][i]["kind"] in {"max", "type"}]
+        require(len(relevant) == 2 and all(item["path"] == path for item in relevant)
+                and {item["kind"]: item["value"] for item in relevant} == {"max": maximum, "type": [arm]},
+                f"unexpected R4 agent wire field: {path}")
+
+    shapes = {}
+    for segment, datatype, children in (
+        ("agent", "BackboneElement", ["id", "extension", "modifierExtension", "type", "role", "who", "onBehalfOf"]),
+        ("type", "CodeableConcept", ["id", "extension", "coding", "text"]),
+        ("who", "Reference", ["id", "extension", "reference", "type", "identifier", "display"]),
+    ):
+        def matches_shape(index):
+            members = [invariant_plan["members"][i] for i in invariant_plan["shapes"][index]["children"]]
+            return [member["logical"] for member in members] == children and (segment == "agent" or not members[1]["arms"])
+
+        candidates = {
+            arm["shape"] for member in invariant_plan["members"] if member["logical"] == segment
+            and member["repeating"] == (segment == "agent")
+            for arm in member["arms"] if arm["typeCode"] == datatype and arm["representation"] == "object"
+            and arm["shape"] is not None and matches_shape(arm["shape"])
+        }
+        shape, = candidates
+        shapes[datatype] = shape
+        owner = root if segment == "agent" else core_snapshot(datatype)
+        prefix = "Provenance.agent" if segment == "agent" else datatype
+        require(owner["snapshotPresent"] and {prefix + "." + child for child in children} <=
+                {coverage["rules"][i]["element"] for i in owner["snapshotRules"]}, "missing R4 shape")
+
+    lines = ["    static let activeConversionAgentShapes: [[String]: ConversionProvenanceValidation.AgentShape] = ["]
+    for identity, _, owners, *_ in applications:
+        snapshot = snapshots[tuple(identity)]
+
+        def rule(number, kind, owner, path, value):
+            item = coverage["rules"][number]
+            require(number in snapshot["snapshotRules"] and number in owners["unresolved"]
+                    and item == {"element": owner, "path": path, "kind": kind, "value": value, "executionStatus": "unresolved"},
+                    f"unexpected Provenance agent rule: {number}")
+            return item
+
+        def rule_identity(number, item):
+            return f'.init(id: {number}, fingerprint: "{fingerprint(identity, "rule", item)}")'
+
+        slicing = rule(1582, "slicing", "Provenance.agent", "Provenance.agent",
+                       {"discriminator": [{"path": "type", "type": "pattern"}], "rules": "open"})
+        lines.append(f"        {canonical_json(identity)}: .init(")
+        lines.append(f"            slicing: {rule_identity(1582, slicing)},")
+        for field, owner, suffix, datatype, inv_id, type_id, ref_id in fields:
+            owner, path = "Provenance." + owner, "Provenance.agent" + suffix
+            invariant = rule(inv_id, "constraint", owner, path, ele)
+            arm = {"code": datatype}
+            if field in targets:
+                arm["targetProfile"] = targets[field]
+            type_rule = rule(type_id, "type", owner, path, [arm])
+            datatype_id, datatype_ref = core_reference(coverage, snapshot, owner, "datatype", core + datatype, "StructureDefinition")
+            require(datatype_id == ref_id and datatype_ref["executionStatus"] == "unresolved", "wrong agent datatype edge")
+            type_identity = "nil" if field in targets else rule_identity(type_id, type_rule)
+            lines.extend([
+                f"            {field}: .init(shape: {shapes[datatype]},",
+                f"                invariant: .init(id: {inv_id}, canonicalRule: {canonical_json(canonical_json(invariant))}, predicate: .element),",
+                f'                fingerprint: "{fingerprint(identity, "rule", invariant)}",',
+                f"                type: {type_identity},",
+                f"                datatype: {reference_initializer(identity, ref_id, datatype_ref)}",
+                "            ),",
+            ])
+        lines.append("        ),")
+    return lines + ["    ]"]
+
+
+def logical_source_rows(coverage, applications):
+    """Bind the supported literal Reference and Identifier proof to its snapshot."""
+    snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
+    core = "http://hl7.org/fhir/StructureDefinition/"
+    what = "Provenance.entity.what"
+    identifier = what + ".identifier"
+    role = {"coding": [{"system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role",
+                        "code": "source-record"}]}
+    kinds = [
+        (1736, identifier, "type", [{"code": "Identifier"}], [0, 0]),
+        (1761, identifier + ".type", "patternCodeableConcept", role, [0, 0, 0]),
+        (1762, identifier + ".type", "type", [{"code": "CodeableConcept"}], [0, 0, 0]),
+        (1768, identifier + ".system", "type", [{"code": "uri"}], [0, 0, 0]),
+    ]
+    prerequisites = [
+        ("Provenance.entity", 1673, 1674, []),
+        (what, 1704, 1705, [0]),
+        (identifier, 1733, 1734, [0, 0]),
+        (identifier + ".type", 1758, 1759, [0, 0, 0]),
+        (identifier + ".system", 1765, 1766, [0, 0, 0]),
+        (identifier + ".value", 1773, 1774, [0, 0, 0]),
+    ]
+    bounds = [(1722, what + ".reference", "max", "0", [0, 0], 0)]
+    for path, maximum, minimum, parents in prerequisites:
+        bounds += [(maximum, path, "max", "1", parents, 1), (minimum, path, "min", 1, parents, 1)]
+    edges = [(435, what, "Reference"), (439, identifier, "Identifier"), (444, identifier + ".system", "uri"),
+             (446, identifier + ".type", "CodeableConcept"), (449, identifier + ".value", "string")]
+    lines = ["    static let activeConversionLogicalSources: [[String]: ConversionProvenanceValidation.LogicalSource] = ["]
+    for identity, _, owners, *_ in applications:
+        snapshot = snapshots[tuple(identity)]
+
+        def finding(number, path, kind, value, parents, count, owner_ids):
+            item = coverage["rules"][number]
+            require(number in snapshot["snapshotRules"] and number in owner_ids
+                    and item == {"element": path, "path": path, "kind": kind, "value": value, "executionStatus": "unresolved"},
+                    f"unexpected logical source rule: {number}")
+            rule = f'.init(id: {number}, fingerprint: "{fingerprint(identity, "rule", item)}")'
+            return (f".init(rule: {rule}, passed: true, occurrenceCount: {count}, "
+                    f"parentIndices: {parents}, failedOccurrenceIndices: []),")
+
+        refs = []
+        for expected, path, datatype in edges:
+            number, ref = core_reference(coverage, snapshot, path, "datatype", core + datatype, "StructureDefinition")
+            require(number == expected and ref["executionStatus"] == "unresolved", "unexpected logical source reference")
+            refs.append(reference_initializer(identity, number, ref) + ",")
+        lines.append(f"        {canonical_json(identity)}: .init(")
+        lines.append("            prerequisites: [")
+        lines.extend("                " + finding(*row, owners["structural"] | owners["nested"]) for row in bounds)
+        lines.append("            ], findings: [")
+        lines.extend("                " + finding(*row, 1, owners["unresolved"]) for row in kinds)
+        lines.append("            ], references: [")
+        lines.extend("                " + ref for ref in refs)
+        lines.extend(["            ]", "        ),"])
+    return lines + ["    ]"]
+
+
 def active_provenance_swift(coverage, catalog, opaque, presence, coverage_sha):
-    require(coverage["guideRevision"] == GUIDE and coverage["nativeAdmissionQualified"] is False
+    require(coverage["guideRevision"] == REVISION and coverage["nativeAdmissionQualified"] is False
             and digest((canonical_json(coverage)+"\n").encode()) == coverage_sha, "active Provenance coverage pin")
     modes = mode_rows(coverage, catalog)
     apps = list(profile_applications(coverage, [m["identity"] for m in modes], "Provenance", opaque, presence))
@@ -87,4 +476,12 @@ def active_provenance_swift(coverage, catalog, opaque, presence, coverage_sha):
             claims.setdefault(kinds[tuple(k)], set()).add(k[1])
         policies = ", ".join(canonical_json(t) + ": " + canonical_json(sorted(cs)) for t, cs in sorted(claims.items()))
         lines.append(f'        {canonical_json(mode["identity"])}: .init(rule: {mode["targetRule"]}, profiles: [{policies}]),')
-    return "\n".join(lines + ["    ]", "}", ""])
+    identities = [mode["identity"] for mode in modes]
+    return "\n".join(lines + ["    ]", *reference_roster_rows(coverage, identities),
+                              *non_modifier_rows(coverage, identities),
+                              *reference_absence_rows(coverage, identities),
+                              *populated_bound_rows(coverage, identities),
+                              *agent_shape_rows(coverage, apps),
+                              *logical_source_rows(coverage, apps),
+                              *time_reference_rows(coverage, identities),
+                              *entity_role_reference_rows(coverage, identities), "}", ""])

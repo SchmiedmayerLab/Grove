@@ -16,10 +16,9 @@ import subprocess
 import tarfile
 import textwrap
 
-from generate_grove_fhir_profile_validation import canonical_json
+from generate_grove_fhir_profile_validation import ENTRY_KEY_POLICY_COVERAGE_SHA256, REVISION, canonical_json
 from generate_grove_fhir_observation_presence import render_presence
 
-REVISION = "67cdc0bbd97b6881a185a9847279a149b3be6df8"
 CORE = "hl7.fhir.r4.core#4.0.1"
 MOBILE = "org.grovealliance.fhir.mobile#0.10.0"
 SOURCE = "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-observation"
@@ -49,7 +48,7 @@ PLAN_DIGESTS = {
 }
 PACKAGE_DIGESTS = {
     CORE: "ebd7731df7d36b5b7d39d5fb6c9d77b44bb7fe5742f1a2e87f164738c3289d44",
-    MOBILE: "e07eda3f010cb0bb00d788a91994fb576bc9d5a4c7d828ae3d4c68fae4153125",
+    MOBILE: "b2a87680d3d13823a7d7f8a481a92f7647a05e597595e35000a75a636ca75eba",
 }
 
 
@@ -257,6 +256,7 @@ def verify_static_pins(text, coverage_sha):
     value_digests = {
         PIN: "a570a999a8c522d12e823bc26755add210d9c7f862c786dfc9afb378c738b258",
         STUDY_CONDITION_PIN: "d652f76b1ef034cba6b311fd4d6f7ac3c8e1e4c3db81fa9bc8c2a54d393576b9",
+        ENTRY_KEY_POLICY_COVERAGE_SHA256: "636087dffd162ea0fe71ea9c05ed9b77ccab0d04ca4dafe3fe5e059ba6ad741f",
     }
     require(digest((marker + values).encode()) == value_digests.get(coverage_sha), "audiogram value projection changed")
     audiogram = re.fullmatch(

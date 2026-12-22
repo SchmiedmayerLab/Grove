@@ -12,11 +12,12 @@ import CryptoKit
 import Crypto
 #endif
 package import Foundation
+import ModelsR4
 
 /// Scoped evidence for an already checked Bundle and its original received bytes.
 package struct BundleRuleEvidence: Equatable, Sendable {
     package struct Finding: Equatable, Sendable {
-        package enum Status: Equatable, Sendable {
+        package enum Status: Hashable, Sendable {
             case verified
             case failed
             case notApplicable
@@ -27,6 +28,15 @@ package struct BundleRuleEvidence: Equatable, Sendable {
         package let status: Status
         /// Original Bundle entry indices involved in this application. Root-only rules have no indices.
         package let entryIndices: [Int]
+        /// Original resource-relative location when this rule has a single written occurrence.
+        package let resourceLocation: String?
+
+        init(rule: ProfileRuleIdentity, status: Status, entryIndices: [Int], resourceLocation: String? = nil) {
+            self.rule = rule
+            self.status = status
+            self.entryIndices = entryIndices
+            self.resourceLocation = resourceLocation
+        }
     }
 
     package struct Profile: Equatable, Sendable {
@@ -57,61 +67,13 @@ package struct BundleRuleEvidence: Equatable, Sendable {
         }
     }
 
-    /// A target's scoped native result, independent of outstanding reference-profile conformance.
-    package struct Target: Equatable, Sendable {
-        package enum Status: Equatable, Sendable {
-            case verified
-            case missing
-            case ambiguous
-            case mismatched
-            case unsupported
-            case invalid
-            case unresolved
-        }
-
-        package let location: String
-        package let expectedProfiles: [String]
-        package let entryIndex: Int?
-        package let status: Status
-    }
-
-    package struct ReferenceObligation: Equatable, Sendable {
-        package struct Reference: Equatable, Sendable {
-            package let id: Int
-            package let canonical: String
-            package let fingerprint: String
-            package let resolution: String
-        }
-
-        package let element: String
-        package let typeRule: ProfileRuleIdentity
-        package let references: [Reference]
-        /// The scoped target proof does not establish the full target profile closure.
-        package var complete: Bool { false }
-    }
-
-    package struct EntryKeyStructure: Equatable, Sendable {
-        package let entryIndex: Int
-        package let extensionIndex: Int
-        package let structure: StructuralProfileEvidence
-    }
-
-    package struct ProvenanceEvidence: Equatable, Sendable {
-        package let entryIndex: Int
-        package let profile: Profile?
-        package let scopedValidation: ProfileValidationResult.Outcome
-        /// Unsupported conversion claims have no scoped target checks.
-        package let supportsTargetInspection: Bool
-        package let targets: [Target]
-        package let referenceObligations: [ReferenceObligation]
-    }
-
     package let bundleSHA256: Data
     package let inventorySHA256: String
     package let bundle: Profile
     /// Scoped generated witnesses retain the original occurrence paths and their unresolved rules.
     package let bundleStructure: StructuralProfileEvidence?
     package let bundleRequiredBindings: RequiredBindingProfileEvidence?
+    package let activeEnvelopeCoverage: EnvelopeCoverage?
     package let entryKeyStructures: [EntryKeyStructure]
     package let provenances: [ProvenanceEvidence]
     package let uninspectedEntryIndices: [Int]
@@ -133,6 +95,7 @@ extension BundleRuleEvidence {
         private var allIndices: [Int] = []
         private var entryKeys: [Int: BundleWrittenEntryChecks.IdentifierPair] = [:]
         private var entryHasOnlyKeyExtension: Set<Int> = []
+        private var closedEntryCount = 0
         private var entryKeyStructures: [EntryKeyStructure] = []
         private var entriesWithoutLinks: Set<Int> = []
         private var repeatedIdentity: Set<Int> = []
@@ -196,7 +159,14 @@ extension BundleRuleEvidence {
                 if graph.kind == .retraction {
                     provenances.append(Self.retractionProvenance(index: index, root: resource, checked: retraction, outcome: result.outcome))
                 } else {
-                    provenances.append(Self.provenance(index: index, root: resource, result: result, targets: targets))
+                    provenances.append(Self.provenance(
+                        index: index,
+                        context: (.object(entry), root["_entry"] == nil && !StructuralRuleEvaluator.hasUnprovedModifierContext(root)),
+                        root: resource,
+                        result: result,
+                        targets: targets,
+                        typed: graph.bundle.entry?[index].resource?.get() as? ModelsR4.Provenance
+                    ))
                 }
             }
         }
@@ -204,16 +174,27 @@ extension BundleRuleEvidence {
         private mutating func inspectWrittenEntry(
             _ entry: [String: LosslessJSONValue], resource: [String: LosslessJSONValue], type: String, index: Int
         ) {
+            if GeneratedProfileValidation.exchangeEntryKeyRoleType.binding != nil,
+               entry.count == 3, entry["extension"] != nil, entry["fullUrl"] != nil {
+                closedEntryCount += 1
+            }
             if entry["link"] == nil, entry["_link"] == nil {
                 entriesWithoutLinks.insert(index)
             }
-            if let key = BundleWrittenEntryChecks.identifier(
-                in: entry, url: "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key"
-            ) {
+            if let occurrence = BundleWrittenEntryChecks.occurrence(in: entry, url: BundleWrittenEntryChecks.entryKeyURL),
+               let key = occurrence.identifier {
                 entryKeys[index] = key
                 if hasExactActiveEnvelope, !StructuralRuleEvaluator.hasUnprovedModifierContext(root),
-                   let evidence = BundleWrittenEntryChecks.entryKeyStructure(in: entry) {
-                    entryKeyStructures.append(.init(entryIndex: index, extensionIndex: evidence.offset, structure: evidence.structure))
+                   let evidence = BundleWrittenEntryChecks.entryKeyStructure(
+                    in: entry, occurrence: occurrence, inBundleEntry: root["_entry"] == nil
+                   ) {
+                    entryKeyStructures.append(.init(
+                        entryIndex: index,
+                        extensionIndex: evidence.offset,
+                        structure: evidence.structure,
+                        inapplicableReferences: evidence.inapplicableReferences,
+                        verifiedReferences: evidence.verifiedReferences
+                    ))
                 }
                 if entry["extension"]?.array?.count == 1 {
                     entryHasOnlyKeyExtension.insert(index)
@@ -227,7 +208,7 @@ extension BundleRuleEvidence {
                 default:
                     repeatedURL = nil
                 }
-                if let repeatedURL, BundleWrittenEntryChecks.identifier(in: resource, url: repeatedURL) == key {
+                if let repeatedURL, BundleWrittenEntryChecks.occurrence(in: resource, url: repeatedURL)?.identifier == key {
                     repeatedIdentity.insert(index)
                 }
             }
@@ -248,23 +229,33 @@ extension BundleRuleEvidence {
                 }
             }
         }
+
         func finish() -> BundleRuleEvidence {
             let findings = bundleFindings()
             let written = LosslessJSONValue.object(root)
+            let profileEvidence = Profile(
+                identity: profile.identity,
+                effectiveRuleCount: profile.effectiveRuleCount,
+                effectiveReferenceCount: profile.effectiveReferenceCount,
+                findings: findings,
+                inapplicableReferences: inapplicableReferences(),
+                verifiedReferences: verifiedReferences(findings)
+            )
+            let structure = bundleStructure(written, findings: findings)
+            let bindings = hasExactActiveEnvelope ? RequiredBindingEvaluator.evaluate(written, profileIdentity: profile.identity) : nil
+            let coverage: EnvelopeCoverage?
+            if let structure, let bindings, StructuralRuleEvaluator.modifierContextIsKnown(written) {
+                coverage = BundleRuleEvidence.reconcileActiveEnvelope(profile: profileEvidence, structure: structure, bindings: bindings)
+            } else {
+                coverage = nil
+            }
             return BundleRuleEvidence(
                 bundleSHA256: Data(SHA256.hash(data: graph.json)),
                 inventorySHA256: inventorySHA256,
-                bundle: .init(
-                    identity: profile.identity,
-                    effectiveRuleCount: profile.effectiveRuleCount,
-                    effectiveReferenceCount: profile.effectiveReferenceCount,
-                    findings: findings,
-                    inapplicableReferences: inapplicableReferences(),
-                    verifiedReferences: verifiedReferences(findings)
-                ),
-                bundleStructure: bundleStructure(written, findings: findings),
-                bundleRequiredBindings: hasExactActiveEnvelope
-                    ? RequiredBindingEvaluator.evaluate(written, profileIdentity: profile.identity) : nil,
+                bundle: profileEvidence,
+                bundleStructure: structure,
+                bundleRequiredBindings: bindings,
+                activeEnvelopeCoverage: coverage,
                 entryKeyStructures: entryKeyStructures,
                 provenances: provenances,
                 uninspectedEntryIndices: uninspected
@@ -318,8 +309,37 @@ extension BundleRuleEvidence {
                 return []
             }
             let checkedEntryURLs = (graph.bundle.entry ?? []).map { $0.fullUrl?.value?.url.absoluteString }
-            return GeneratedProfileValidation.exchangePrimitiveReferences
+            let primitiveChecks = GeneratedProfileValidation.exchangePrimitiveReferences
+            let primitiveReferences = primitiveChecks
                 .filter { $0.established(in: root, findings: findings, checkedEntryURLs: checkedEntryURLs) }.map(\.reference)
+            var references = primitiveReferences
+            if findings.contains(where: { $0.rule.id == 16721 && $0.status == .verified }),
+               BundleWrittenEntryChecks.hasProfileOnlyMeta(in: root, canonical: profile.identity[1]) {
+                references.append(GeneratedProfileValidation.exchangeProfileOnlyMetaReference)
+            }
+            if let checkedTypes = graph.bundle.entry?.map({ $0.resource?.resourceType }),
+               BundleWrittenEntryChecks.hasBaseResourceFields(in: root, checkedTypes: checkedTypes) {
+                references.append(GeneratedProfileValidation.exchangeEntryBaseResourceReference)
+            }
+            if let closure = GeneratedProfileValidation.exchangeEntryKeyRoleType.binding?.envelope,
+               findings.contains(where: { $0.rule == closure.rule && $0.status == .verified }) {
+                references += closure.references
+                if closedEntryCount == allIndices.count {
+                    // Each original entry has a proved extension and no additional BackboneElement fields.
+                    references.append(closure.backbone)
+                    // A closed collection has neither request, response, search nor total, and the
+                    // checked exchange graph already established unique original fullUrls.
+                    let members: Set<String> = ["resourceType", "meta", "type", "timestamp", "entry"]
+                    if Set(root.keys) == members,
+                       !primitiveChecks.isEmpty, primitiveReferences.count == primitiveChecks.count,
+                       findings.contains(where: { $0.rule.id == 16696 && $0.status == .verified }),
+                       references.contains(GeneratedProfileValidation.exchangeProfileOnlyMetaReference),
+                       references.contains(GeneratedProfileValidation.exchangeEntryBaseResourceReference) {
+                        references.append(closure.bundleBase)
+                    }
+                }
+            }
+            return references.sorted { $0.id < $1.id }
         }
 
         private func inapplicableReferences() -> [ReferenceObligation.Reference] {
@@ -394,7 +414,7 @@ extension BundleRuleEvidence.Recorder {
         if profile.identity == GeneratedProfileValidation.exchangeEnvelopeIdentity,
            inventorySHA256 == GeneratedProfileValidation.exchangeEnvelopeCoverageSHA256 {
             findings += exactEnvelopeFindings()
-            findings += bundleRuleAbsences()
+            findings += BundleRuleEvidence.bundleRuleAbsences(in: root, entryIndices: allIndices)
             findings.sort { $0.rule.id < $1.rule.id }
         }
         return findings
@@ -425,40 +445,31 @@ extension BundleRuleEvidence.Recorder {
     }
 
     private func exactEnvelopeFindings() -> [Finding] {
-        let exactKeyInEveryEntry = entryKeys.count == allIndices.count
-        let noLinks = entriesWithoutLinks.count == allIndices.count
-        let statuses: [(Int, Finding.Status)] = [
-            (16850, .verified), (16851, exactKeyInEveryEntry ? .verified : .unresolved),
-            (16852, exactKeyInEveryEntry ? .verified : .unresolved),
-            (16853, entryHasOnlyKeyExtension.count == allIndices.count ? .verified : .unresolved),
-            (16855, exactKeyInEveryEntry ? .verified : .unresolved),
-            (16856, exactKeyInEveryEntry ? .verified : .unresolved),
-            (16858, exactKeyInEveryEntry ? .verified : .unresolved),
-            (16859, exactKeyInEveryEntry ? .verified : .unresolved),
-            (16869, noLinks ? .notApplicable : .unresolved),
-            (16870, noLinks ? .notApplicable : .unresolved),
-            (16872, noLinks ? .verified : .unresolved),
-            (16873, noLinks ? .verified : .unresolved),
-            (16874, .verified)
-        ]
-        return statuses.compactMap { id, status in
-            guard let fingerprint = GeneratedProfileValidation.exchangeEnvelopeFingerprints[id] else {
-                return nil
-            }
-            return Finding(rule: .init(id: id, fingerprint: fingerprint), status: status, entryIndices: allIndices)
-        }
-    }
-
-    private func bundleRuleAbsences() -> [Finding] {
-        guard StructuralRuleEvaluator.modifierContextIsKnown(.object(root)) else {
-            return []
-        }
         var findings: [Finding] = []
-        for group in GeneratedProfileValidation.exchangeRuleAbsenceGroups where group.isAbsent(in: root) {
-            let indices = group.scope == .entry ? allIndices : []
-            findings += group.rules.map { .init(rule: $0, status: .notApplicable, entryIndices: indices) }
+        // A checked root Bundle has one occurrence, which satisfies min = 0 and max = *.
+        for id in [16711, 16712] {
+            if let fingerprint = GeneratedProfileValidation.exchangeEnvelopeFingerprints[id] {
+                findings.append(.init(rule: .init(id: id, fingerprint: fingerprint), status: .verified, entryIndices: []))
+            }
         }
-        return findings
+        // Selecting the envelope required a claim from the original Meta object.
+        // The checked graph also has a typed Meta. Nested Meta rules need separate evidence.
+        if root["_meta"] == nil, graph.bundle.meta != nil,
+           let fingerprint = GeneratedProfileValidation.exchangeEnvelopeFingerprints[16721] {
+            findings.append(.init(rule: .init(id: 16721, fingerprint: fingerprint), status: .verified, entryIndices: []))
+        }
+        if let closure = GeneratedProfileValidation.exchangeEntryKeyRoleType.binding?.envelope,
+           !allIndices.isEmpty, entryHasOnlyKeyExtension.count == allIndices.count,
+           entryKeyStructures.map(\.entryIndex) == allIndices, entryKeyStructures.allSatisfy(closure.covers) {
+            findings.append(.init(rule: closure.rule, status: .verified, entryIndices: allIndices))
+        }
+        return findings + BundleRuleEvidence.exactEntryFindings(
+            entryIndices: allIndices,
+            exactKeyInEveryEntry: entryKeys.count == allIndices.count,
+            onlyKeyExtensionInEveryEntry: entryHasOnlyKeyExtension.count == allIndices.count,
+            noLinks: entriesWithoutLinks.count == allIndices.count,
+            hasTypeExtension: root["_type"] != nil
+        )
     }
 
     private func retractionFindings(_ checked: RetractionProfileInspection.Checked) -> [Finding] {

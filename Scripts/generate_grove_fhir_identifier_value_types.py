@@ -47,19 +47,50 @@ def wire_member(member, name, code, representation, repeating):
                                 'typeCode': code, 'wireKind': 'object' if repeating else 'string'}]}
 
 
-def lexical_authority(index, source):
-    definition = core_source(index, source, 'string')
-    value = unique_element(definition, 'string.value', 'string.value')
-    candidates = [member for member in definition['snapshot']['element'] if member['path'] == 'string.value'
-                  or member['id'].split(':', 1)[0].split('/', 1)[0] == 'string.value']
+def lexical_authority(index, source, code='string'):
+    expected_regex = r'\S*' if code == 'uri' else PRIMITIVE_REGEX[code]
+    definition = core_source(index, source, code)
+    path = code + '.value'
+    value = unique_element(definition, path, path)
+    candidates = [member for member in definition['snapshot']['element'] if member['path'] == path
+                  or member['id'].split(':', 1)[0].split('/', 1)[0] == path]
     types = value.get('type', [])
     regex = [extension.get('valueString') for item in types for extension in item.get('extension', [])
              if extension.get('url') == 'http://hl7.org/fhir/StructureDefinition/regex']
     if (candidates != [value] or definition.get('kind') != 'primitive-type' or len(types) != 1
             or set(types[0]) != {'code', 'extension'} or types[0].get('code') != 'http://hl7.org/fhirpath/System.String'
-            or regex != [PRIMITIVE_REGEX['string']] or value.get('isModifier', False) is not False
+            or regex != [expected_regex] or value.get('isModifier', False) is not False
             or any(key in value for key in ('slicing', 'sliceName', 'sliceIsConstraining', 'contentReference'))):
-        raise ValueError(f'Identifier string lexical authority differs: {source}')
+        raise ValueError(f'Identifier {code} lexical authority differs: {source}')
+    if code == 'uri' and types[0]['extension'] != [
+            {'url': FHIR + 'structuredefinition-fhir-type', 'valueUrl': 'uri'},
+            {'url': FHIR + 'regex', 'valueString': expected_regex}]:
+        raise ValueError(f'Identifier uri primitive extensions differ: {source}')
+
+
+def identifier_source_member(index, resource, row, parent_id, member, code):
+    identity = tuple(row['identity'])
+    root_path = row['type'] + '.identifier'
+    element_id = parent_id + '.' + member
+    core_path = 'Identifier.' + member
+    value = unique_element(resource, element_id, root_path + '.' + member)
+    root = unique_element(resource, root_path, root_path)
+    parent_element = unique_element(resource, parent_id, root_path)
+    original = unique_element(core_source(index, identity[0], row['type']), root_path, root_path)
+    original_value = unique_element(core_source(index, identity[0], 'Identifier'), core_path, core_path)
+    root_base = {'path': root_path, 'min': 0, 'max': '*'}
+    value_base = {'path': core_path, 'min': 0, 'max': '1'}
+    if (not all(bare_member(e, 'Identifier', root_base, True) for e in (root, parent_element, original))
+            or original.get('min') != 0 or original.get('max') != '*'
+            or any(k in root or k in original for k in ('sliceName', 'sliceIsConstraining'))
+            or 'slicing' in original
+            or not all(bare_member(e, code, value_base, False) for e in (value, original_value))
+            or original_value.get('min') != 0 or original_value.get('max') != '1'
+            or any(k in value or k in original_value for k in ('slicing', 'sliceName', 'sliceIsConstraining'))
+            or any(e['id'].startswith((element_id + ':', element_id + '/'))
+                   for e in resource['snapshot']['element'])):
+        raise ValueError(f'Identifier member source shape differs: {identity} {element_id}')
+    return value
 
 
 def identifier_value_types(index, report):
@@ -123,22 +154,7 @@ def identifier_value_types(index, report):
                 raise ValueError(f'Identifier value aggregate differs: {identity} {element_id}')
             if element_id != parent_id + '.value' or any(key in row['prohibitedElements'] for key in (root_path, parent_id, element_id)):
                 raise ValueError(f'Identifier value effective path differs: {identity} {element_id}')
-            value = unique_element(resource, element_id, path)
-            root = unique_element(resource, root_path, root_path)
-            parent_element = unique_element(resource, parent_id, root_path)
-            original = unique_element(core_source(index, identity[0], row['type']), root_path, root_path)
-            original_value = unique_element(core_source(index, identity[0], 'Identifier'), 'Identifier.value', 'Identifier.value')
-            root_base = {'path': root_path, 'min': 0, 'max': '*'}
-            value_base = {'path': 'Identifier.value', 'min': 0, 'max': '1'}
-            if (not all(bare_member(e, 'Identifier', root_base, True) for e in (root, parent_element, original))
-                    or original.get('min') != 0 or original.get('max') != '*'
-                    or any(k in root or k in original for k in ('sliceName', 'sliceIsConstraining'))
-                    or 'slicing' in original
-                    or not all(bare_member(e, 'string', value_base, False) for e in (value, original_value))
-                    or original_value.get('min') != 0 or original_value.get('max') != '1'
-                    or any(k in value or k in original_value for k in ('slicing', 'sliceName', 'sliceIsConstraining'))
-                    or any(k.startswith(element_id + ':') for k in elements)):
-                raise ValueError(f'Identifier value source shape differs: {identity} {element_id}')
+            value = identifier_source_member(index, resource, row, parent_id, 'value', 'string')
             source = list(element_rules(value))
             if (check['ruleID'] not in effective or not exact_witness('inherited', check, witness)
                     or (witness['kind'], witness['value']) not in source or ('type', rules[rule_id]['value']) not in source):
@@ -167,3 +183,69 @@ def identifier_value_types_swift(profiles, rules, coverage_sha):
         fields = ', '.join(f'{field["field"]}: {field["ruleID"]}' for field in profile['fields'])
         lines.append(f'        {canonical_json(profile["identity"])}: [{fields}],')
     return '\n'.join(lines + ['    ]', '}', ''])
+
+
+def observation_identifier_system_types(index, report, facts, coverage_sha):
+    """Project the single unsliced URI rule within the heart-rate profile family."""
+    from generate_grove_fhir_profile_validation import digest
+
+    path = 'Observation.identifier.system'
+    scope = {facts['mobileProfile'], facts['healthKitProfile'], facts['withingsProfile'],
+             *facts['imposedProfiles'], *facts['inheritedProfiles']}
+    inherited = report['inheritedInvariantCoverage']
+    rules = report['rules']
+    snapshots = {tuple(row['identity']): row for row in report['snapshots']}
+    owners = existing_owners(report)
+    residual = {tuple(row['identity']): set(row['unmappedRuleIDs'])
+                for row in report['nestedStructuralRuleCoverage']['profiles']}
+    anchor, = [row for row in snapshots.values() if row['identity'][1] == facts['mobileProfile']]
+    ids = [i for i in anchor['snapshotRules'] if rules[i]['element'] == path and rules[i]['kind'] == 'type']
+    lines = []
+    if len(ids) > 1:
+        raise ValueError('Ambiguous unsliced Observation Identifier.system rule')
+    if ids and rules[ids[0]].get('path') == path and rules[ids[0]]['value'] == [{'code': 'uri'}]:
+        rule_id, = ids
+        for profile in inherited['profiles']:
+            identity = tuple(profile['identity'])
+            snap = snapshots[identity]
+            if (identity[1] not in scope or snap['type'] != 'Observation'
+                    or snap['snapshotRules'].count(rule_id) != 1 or rule_id not in profile['unmappedRuleIDs']
+                    or rule_id not in residual.get(identity, ()) or rule_id in owners[identity]
+                    or {'Observation.identifier', path}.intersection(snap['prohibitedElements'])):
+                continue
+            effective_types = [i for i in snap['snapshotRules'] if rules[i]['element'] == path and rules[i]['kind'] == 'type']
+            if effective_types != [rule_id]:
+                raise ValueError(f'Ambiguous effective Identifier.system type rule: {identity}')
+            fields = []
+            for field_index in profile['fieldIndexes']:
+                field = inherited['fields'][field_index]
+                if (set(field) != {'parents', 'target', 'checks', 'identifierCollection'}
+                        or field['identifierCollection'] != {'element': path}
+                        or len(field['parents']) != 1 or len(field['checks']) != 1):
+                    continue
+                check, = field['checks']
+                witness = rules[check['ruleID']]
+                if (snap['snapshotRules'].count(check['ruleID']) == 1 and witness['element'] == witness.get('path') == path
+                        and exact_witness('inherited', check, witness)
+                        and wire_member(inherited['members'][field['parents'][0]], 'identifier', 'Identifier', 'object', True)
+                        and wire_member(inherited['members'][field['target']], 'system', 'uri', 'primitive', False)):
+                    fields.append(field_index)
+            if len(fields) > 1:
+                raise ValueError(f'Ambiguous unsliced Identifier.system occurrence witness: {identity}')
+            if fields:
+                resource = source_definition(index, (*identity, 'StructureDefinition'), 'Observation')
+                value = identifier_source_member(index, resource, snap, 'Observation.identifier', 'system', 'uri')
+                check, = inherited['fields'][fields[0]]['checks']
+                witness = rules[check['ruleID']]
+                source = list(element_rules(value))
+                if (witness['kind'], witness['value']) not in source or ('type', rules[rule_id]['value']) not in source:
+                    raise ValueError(f'Identifier system rule provenance differs: {identity}')
+                lexical_authority(index, identity[0], 'uri')
+                fingerprint = digest(canonical_json({'profile': identity, 'rule': rules[rule_id]}).encode())
+                lines.append(f'        {canonical_json(identity)}: .init(field: {fields[0]}, '
+                             f'rule: .init(id: {rule_id}, fingerprint: "{fingerprint}")),')
+    rows = '[\n' + '\n'.join(sorted(lines)) + '\n    ]' if lines else '[:]'
+    return ('\nextension GeneratedProfileValidation {\n'
+            f'    static let observationIdentifierSystemCoverageSHA256 = "{coverage_sha}"\n'
+            f'    static let observationIdentifierSystemTypes: [[String]: InheritedInvariantEvaluator.IdentifierSystemType] = {rows}\n'
+            '}\n')

@@ -13,11 +13,12 @@ import tarfile
 from collections import defaultdict, deque
 from pathlib import Path
 
-REVISION = "67cdc0bbd97b6881a185a9847279a149b3be6df8"
+REVISION = "c8ef98700840a3895dd80f6d8b11a073e31199b7"
 VERSION = "0.10.0"
-PROVENANCE_SHA = "6ede820675f73d38b75b8efb9c1a2664ba54f48f40c9ce192a3d04cd844f3e32"
+PROVENANCE_SHA = "093c6802ac13e70ab3ebd5a2e253f06b4412bbae1049fabfddf72176b56a6e5f"
 # Set only when the new signed guide and its reviewed source-build archive are available.
-SOURCE_EVIDENCE_SHA = "b8e5eb699b4ad84d382f9da5c38247fe159e4f47070afa342bb3e786991c2371"
+SOURCE_EVIDENCE_SHA = "bbb085360b074b2a8a912908a9b74a1ef0b18b29caa59c220f42311a09050cba"
+ENTRY_KEY_POLICY_COVERAGE_SHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
 FHIR = "http://hl7.org/fhir/StructureDefinition/"
 GROVE = "https://grovealliance.org/fhir/"
 R4_STUDY_CONTEXT = ("PlanDefinition", "ResearchStudy", "ResearchSubject")
@@ -1757,7 +1758,9 @@ def generate_from_index(index, archives, roots, closure, assets, catalog_files, 
     from generate_grove_fhir_identifier_root_bounds import identifier_root_bounds, identifier_root_bounds_swift
     root_bounds = identifier_root_bounds(index, coverage)
     identifier_bounds = identifier_root_bounds_swift(root_bounds, coverage["rules"], digest(coverage_json.encode()))
-    from generate_grove_fhir_identifier_value_types import identifier_value_types, identifier_value_types_swift
+    from generate_grove_fhir_identifier_value_types import (
+        identifier_value_types, identifier_value_types_swift, observation_identifier_system_types,
+    )
     identifier_types = identifier_value_types_swift(
         identifier_value_types(index, coverage), coverage["rules"], digest(coverage_json.encode())
     )
@@ -1770,7 +1773,8 @@ def generate_from_index(index, archives, roots, closure, assets, catalog_files, 
     device_literals = device_literal_evidence_swift(
         device_literal_evidence(index, coverage, empty_projection), coverage, empty_projection, digest(coverage_json.encode())
     )
-    return generated + binding_swift(required_bindings, coverage["rules"]) + admission + absence + present + empty + identifier_bounds + identifier_types + present_nodes + device_literals, coverage_json
+    system_types = observation_identifier_system_types(index, coverage, facts, digest(coverage_json.encode()))
+    return generated + binding_swift(required_bindings, coverage["rules"]) + admission + absence + present + empty + identifier_bounds + identifier_types + present_nodes + device_literals + system_types, coverage_json
 
 
 def verify_public_source(evidence, assets):

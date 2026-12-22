@@ -84,8 +84,39 @@ class FullGuideTests(unittest.TestCase):
             render["observation"].assert_called_once_with(self.coverage, self.sha, sentinel.opaque, sentinel.presence)
             render["active"].assert_called_once_with(self.coverage, self.claims, sentinel.opaque, sentinel.presence, self.sha)
             render["envelope"].assert_called_once_with(sentinel.index, self.coverage, self.sha)
-            render["entry-key"].assert_called_once_with(self.coverage)
+            render["entry-key"].assert_called_once_with(self.coverage, self.protocol)
             render["retraction"].assert_called_once_with(*shared, self.protocol, sentinel.opaque, sentinel.presence, profiles.REVISION, self.sha)
+
+    def test_entry_key_binding_requires_exact_reviewed_guide_and_core_evidence(self):
+        element = "Extension.value[x].type"
+        canonical = "http://hl7.org/fhir/ValueSet/identifier-type"
+        system = "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+        value_set = f"{canonical}|4.0.1"
+        roles = ["context-snapshot", "device-snapshot", "record-version", "source-output"]
+        policy = {
+            "r4Element": element, "strength": "extensible", "valueSet": value_set,
+            "corePackageSHA256": "a" * 64, "codingSystem": system,
+            "noApplicableMember": dict.fromkeys(roles, "Reviewed for this entry key."),
+        }
+        protocol = {"entryIdentity": {"identifierTypeBinding": policy}, "codeSystems": {"identifierRole": system}}
+        rule = {"element": element, "path": element, "kind": "binding",
+                "value": {"strength": "extensible", "valueSet": value_set}}
+        reference = {"element": element, "relation": "binding", "canonical": value_set,
+                     "resourceType": "ValueSet", "applicability": "conditional", "resolution": "resolved",
+                     "candidates": [[full.CORE, canonical, "4.0.1"]]}
+        coverage = {"packages": {full.CORE: {"sha256": "a" * 64}}, "rules": [rule], "references": [reference]}
+        profile = {"snapshotRules": [0], "references": [0]}
+        self.assertIsNone(full.exchange_entry_key_role_binding(coverage, profile, self.protocol))
+        self.assertEqual(full.exchange_entry_key_role_binding(coverage, profile, protocol), (0, 0, roles))
+        for row, key, value in (
+            (policy, "r4Element", "Observation.identifier.type"),
+            (policy, "corePackageSHA256", "b" * 64),
+            (policy, "noApplicableMember", {"recording-device": "Unreviewed."}),
+            (rule["value"], "strength", "preferred"),
+            (reference, "candidates", [["unreviewed", canonical, "4.0.1"]]),
+        ):
+            with self.subTest(key=key), patch.dict(row, {key: value}), self.assertRaises(ValueError):
+                full.exchange_entry_key_role_binding(coverage, profile, protocol)
 
     def test_exchange_entry_descendants_exclude_parent_and_nonlocal_rules(self):
         response = "Bundle.entry.response"
@@ -207,13 +238,47 @@ class FullGuideTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 opaque.render(self.raw)
 
-    def test_bundle_rebind_exact_historical_and_formatted_catalogs(self):
+    def test_bundle_rebind_exact_current_catalog(self):
         root = Path(__file__).resolve().parents[2]
         text = (root / "Sources/GroveFHIRContract/BundleRuleAttributionCatalog.swift").read_text(encoding="utf-8")
-        old_row = f'        "{profiles.REVISION}": ["{full.GUIDE_REPIN_COVERAGE}"],\n'
-        successor = f'        "{profiles.REVISION}": ["{full.GUIDE_REPIN_COVERAGE}", "{full.EXACT_GUIDE_COVERAGE}"],\n'
+        current_pin = profiles.ENTRY_KEY_POLICY_COVERAGE_SHA256
+        current_row = f'        "{profiles.REVISION}": ["{current_pin}"],\n'
+        historical_text = text.replace(current_row, "", 1)
+        candidate_text = full.rebind_bundle_catalog(historical_text, current_pin)
+        self.assertEqual(candidate_text.count(current_row), 1)
+        self.assertEqual(candidate_text, text)
+        self.assertEqual(full.rebind_bundle_catalog(candidate_text, current_pin), candidate_text)
+        fingerprint = "2523b77928ba50667d8be41c3129e756285d41828e60cc769be57035a0248e79"
+        self.assertIn(fingerprint, text)
+        for invalid in (
+            candidate_text + current_row,
+            candidate_text.replace("effectiveRuleCount", "changedRuleCount", 1),
+            candidate_text.replace(fingerprint, "3" + fingerprint[1:], 1),
+            historical_text + current_row,
+        ):
+            with self.assertRaisesRegex(ValueError, "exact reviewed predecessor"):
+                full.rebind_bundle_catalog(invalid, current_pin)
+
+    def test_bundle_rebind_historical_and_formatted_rows(self):
+        # Keep transition tests independent of new attribution rows in the current catalog.
+        anchor = '        "f6dd37f9a191a2579798bbaff6404097947562d4": ['
+        current_legacy_pins = (
+            full.PRIOR_COVERAGE, full.FULL_COVERAGE, full.COMBINED_COVERAGE,
+            full.DIRECT_PRIMITIVE_COVERAGE, full.REQUIRED_BINDING_COVERAGE,
+        )
+        previous = (
+            '    let inventories = [\n'
+            '        "9979c5e1": ["prior"],\n'
+            f'{full.bundle_inventory_row(current_legacy_pins)}\n'
+            f'{anchor}"other"],\n'
+            '    ]\n'
+            '    let effectiveRuleCount = 42\n'
+        )
+        self.enterContext(patch.object(full, "EXACT_PREDECESSOR_CATALOG", profiles.digest(previous.encode())))
+        old_row = f'        "{full.STUDY_CONDITION_REVISION}": ["{full.GUIDE_REPIN_COVERAGE}"],\n'
+        successor = f'        "{full.STUDY_CONDITION_REVISION}": ["{full.GUIDE_REPIN_COVERAGE}", "{full.EXACT_GUIDE_COVERAGE}"],\n'
         condition_row = successor.removesuffix("],\n") + f', "{full.STUDY_CONDITION_COVERAGE}"],\n'
-        self.assertEqual(text.count(condition_row), 1)
+        text = previous.replace(anchor, condition_row + anchor, 1)
         historical = text.replace(condition_row, successor, 1)
         previous = text.replace(condition_row, "", 1)
         self.assertEqual(full.rebind_bundle_catalog(previous, full.EXACT_GUIDE_COVERAGE), historical)
@@ -225,6 +290,8 @@ class FullGuideTests(unittest.TestCase):
             full.rebind_bundle_catalog(historical + successor, full.EXACT_GUIDE_COVERAGE)
         self.assertEqual(full.rebind_bundle_catalog(historical, full.STUDY_CONDITION_COVERAGE), text)
         self.assertEqual(full.rebind_bundle_catalog(text, full.STUDY_CONDITION_COVERAGE), text)
+        with patch.object(full, "REVISION", "0" * 40):
+            self.assertEqual(full.rebind_bundle_catalog(historical, full.STUDY_CONDITION_COVERAGE), text)
         with self.assertRaisesRegex(ValueError, "exact reviewed predecessor"):
             full.rebind_bundle_catalog(text, full.EXACT_GUIDE_COVERAGE)
         with self.assertRaisesRegex(ValueError, "exact reviewed predecessor"):
@@ -242,12 +309,19 @@ class FullGuideTests(unittest.TestCase):
             return (f'        "{full.PREVIOUS_REVISION}": [\n'
                     + ",\n".join(f'            "{pin}"' for pin in pins) + "\n        ],")
 
-        current = row(required)
+        current = row(current_legacy_pins)
         self.assertEqual(text.count(current), 1)
 
         def catalog(pins, legacy=False):
             return text.replace(current, row(pins, legacy))
 
+        for name, pins in (
+            ("PRIOR_BUNDLE_CATALOG", prior),
+            ("FULL_BUNDLE_CATALOG", guide),
+            ("COMBINED_BUNDLE_CATALOG", combined),
+            ("DIRECT_PRIMITIVE_BUNDLE_CATALOG", direct),
+        ):
+            self.enterContext(patch.object(full, name, profiles.digest(catalog(pins, legacy=True).encode())))
         transitions = (
             (prior, prior, full.PRIOR_BUNDLE_CATALOG),
             (prior, guide, full.PRIOR_BUNDLE_CATALOG),
@@ -310,7 +384,7 @@ class FullGuideTests(unittest.TestCase):
         script = root / "Scripts/generate-grove-fhir-static-invariants.py"
         function = runpy.run_path(str(script))["verify_static_pins"]
         text = (root / "Sources/GroveFHIRContract/GeneratedStaticMobileObservationInvariants.swift").read_text()
-        coverage = full.STUDY_CONDITION_COVERAGE
+        coverage = profiles.ENTRY_KEY_POLICY_COVERAGE_SHA256
         function(text, coverage)
         with self.assertRaisesRegex(ValueError, "inventory pin"):
             function(text, full.DIRECT_PRIMITIVE_COVERAGE)
@@ -384,6 +458,66 @@ class FullGuideTests(unittest.TestCase):
                 scope["main"]()
             self.assertEqual(failure.exception.code, 2)
             produce.assert_not_called()
+
+
+class ActiveProvenanceReferenceAbsenceTests(unittest.TestCase):
+    def setUp(self):
+        self.identity = ["example#1", "https://example.org/conversion-provenance", "1"]
+        self.field = "Provenance.agent.onBehalfOf"
+        self.slice_field = "Provenance.agent:assembler.onBehalfOf"
+        self.ref = {"element": self.field, "relation": "datatype", "applicability": "conditional",
+                    "resolution": "resolved", "canonical": "http://hl7.org/fhir/StructureDefinition/Reference"}
+        self.coverage = {
+            "snapshots": [{"identity": self.identity, "snapshotRules": [0, 1], "references": list(range(8))}],
+            "rules": [
+                {"kind": "type", "element": element, "path": self.field} for element in (self.field, self.slice_field)
+            ],
+            "references": [
+                self.ref, dict(self.ref, element=self.slice_field),
+                dict(self.ref, element="Provenance.agent:unknown.onBehalfOf"),
+                dict(self.ref, element="Provenance.agent.onBehalfOf.extension:value"),
+                dict(self.ref, element="Provenance.agent.onBehalfOf[x]"),
+                dict(self.ref, relation="base", element="$profile"),
+                dict(self.ref, resolution="missing"), dict(self.ref, applicability="profile"),
+            ],
+        }
+
+    def test_exact_fields_only_and_slice_uses_unsliced_member(self):
+        from generate_grove_fhir_active_provenance import reference_absence_rows
+        from generate_grove_fhir_retraction_admission import fingerprint
+        rows = reference_absence_rows(self.coverage, [self.identity])
+        self.assertEqual(sum("member:" in row for row in rows), 1)
+        self.assertIn('.init(scope: .agent, member: "onBehalfOf"', "\n".join(rows))
+        refs = [row for row in rows if ".init(id:" in row]
+        self.assertEqual(len(refs), 2)
+        for number, row in enumerate(refs):
+            self.assertIn(f".init(id: {number},", row)
+            self.assertIn(fingerprint(self.identity, "reference", self.coverage["references"][number]), row)
+
+    def test_refuses_path_that_does_not_match_the_original_field(self):
+        from generate_grove_fhir_active_provenance import reference_absence_rows
+        self.coverage["rules"][1]["path"] = self.field + "[x]"
+        with self.assertRaisesRegex(ValueError, "reference field shape"):
+            reference_absence_rows(self.coverage, [self.identity])
+
+    def test_source_identifier_roster_requires_exact_conditional_field(self):
+        from generate_grove_fhir_active_provenance import reference_absence_rows
+        path = "Provenance.entity.what.identifier.use"
+        ref = dict(self.ref, element=path, canonical="http://hl7.org/fhir/StructureDefinition/code")
+        snapshot = self.coverage["snapshots"][0]
+        self.coverage["rules"] = [{"kind": "type", "element": path, "path": path}]
+        snapshot["snapshotRules"] = [0]
+        self.coverage["references"] = [
+            ref, dict(ref, applicability="profile"), dict(ref, resolution="missing"),
+            dict(ref, element=path + ".extension"), dict(ref, relation="typeProfile"),
+        ]
+        snapshot["references"] = list(range(len(self.coverage["references"])))
+        rows = reference_absence_rows(self.coverage, [self.identity])
+        self.assertIn('.init(scope: .entityIdentifier, member: "use"', "\n".join(rows))
+        self.assertEqual(sum(".init(id:" in row for row in rows), 1)
+        self.coverage["rules"][0]["path"] = path + "[x]"
+        with self.assertRaisesRegex(ValueError, "reference field shape"):
+            reference_absence_rows(self.coverage, [self.identity])
 
 
 if __name__ == "__main__":

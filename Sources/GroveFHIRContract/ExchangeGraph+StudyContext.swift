@@ -26,13 +26,31 @@ extension ContextSnapshotRole {
 
 
 extension ExchangeGraph {
+    /// Collects scoped evidence after the received graph's reference and retained-content checks.
+    static func inspectReceivedStudyContextCardinality(json: Data) throws -> [StudyContextCardinalityEvidence] {
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        let evidence: [StudyContextCardinalityEvidence] = try withCheckedReceivedGraph(
+            validating: json, kind: .active
+        ) { graph, original, references in
+            guard let rawEntries = original.object?["entry"]?.array, rawEntries.count == graph.bundle.entry?.count else {
+                return []
+            }
+            return GraphTargetProfileProofs(graph: graph, rawEntries: rawEntries, requiredCodeSets: [:], references: references)
+                .studyContextCardinalityEvidence()
+        }
+        try _Concurrency.Task<Never, Never>.checkCancellation()
+        return evidence
+    }
+
     /// A bundled study context is complete: every ResearchStudy names its exact-revision PlanDefinition, every
     /// PlanDefinition is the protocol of a study, and every study has a ResearchSubject linking the Bundle's subject to it.
     ///
     /// Study nodes are snapshots, so a Bundle whose records span a study revision carries one node per revision. So are
     /// Patients: one participant's records may name their subject through several snapshots, or one of them logically,
     /// so a ResearchSubject repeats what the outputs state, not the reference they state it by.
-    static func validateStudyContext(entries: [BundleEntry]) throws(ExchangeGraphError) {
+    static func validateStudyContext(
+        entries: [BundleEntry], patients: [String: Patient], subjects: Set<BusinessIdentifier>
+    ) throws(ExchangeGraphError) {
         var plans: [String: PlanDefinition] = [:]
         var studies: [String: ResearchStudy] = [:]
         var researchSubjects: [ResearchSubject] = []
@@ -56,8 +74,6 @@ extension ExchangeGraph {
             }
             protocols.insert(planURL)
         }
-        let patients = Self.patients(in: entries)
-        let subjects = subjectStatements(in: entries)
         var enrolled: Set<String> = []
         for researchSubject in researchSubjects {
             guard let studyURL = researchSubject.study.reference?.value?.string,

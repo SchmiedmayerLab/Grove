@@ -11,12 +11,12 @@
 
 /// Snapshot-derived facts for first-stage wearable profile validation. They do not establish rule execution or admission qualification.
 package enum GeneratedProfileValidation {
-    package static let guideRevision = "67cdc0bbd97b6881a185a9847279a149b3be6df8"
+    package static let guideRevision = "c8ef98700840a3895dd80f6d8b11a073e31199b7"
     package static let guideVersion = "0.10.0"
     package static let fhirVersion = "4.0.1"
-    package static let buildProvenanceSHA256 = "6ede820675f73d38b75b8efb9c1a2664ba54f48f40c9ce192a3d04cd844f3e32"
-    package static let sourceEvidenceSHA256 = "b8e5eb699b4ad84d382f9da5c38247fe159e4f47070afa342bb3e786991c2371"
-    package static let coverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    package static let buildProvenanceSHA256 = "093c6802ac13e70ab3ebd5a2e253f06b4412bbae1049fabfddf72176b56a6e5f"
+    package static let sourceEvidenceSHA256 = "bbb085360b074b2a8a912908a9b74a1ef0b18b29caa59c220f42311a09050cba"
+    package static let coverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     package static let nativeAdmissionQualified = false
 
     package struct Cardinality: Hashable, Sendable {
@@ -134,12 +134,12 @@ package enum GeneratedProfileValidation {
             .init(identity: "hl7.fhir.r4.core#4.0.1", sha256: "ebd7731df7d36b5b7d39d5fb6c9d77b44bb7fe5742f1a2e87f164738c3289d44"),
             .init(identity: "hl7.fhir.uv.extensions.r4#5.4.0", sha256: "e93eb1ece7d14e6b3dfaa7af5ac510577957cb5fd2b61ef95cdcfbbdca81c96d"),
             .init(identity: "hl7.terminology.r4#7.5.0", sha256: "1da3004587602c3f5120061abc2309fef1f96668a477a9964354fa9af6fa6e60"),
-            .init(identity: "org.grovealliance.fhir.clinical-records#0.10.0", sha256: "7363e90e1588ff605e062db53cd92a07c1754d99d81666b9aea3087d735ac214"),
-            .init(identity: "org.grovealliance.fhir.healthkit#0.10.0", sha256: "f86604bbded58e283382abc2f7897235ba09dc60458eb6e6d1ed967219be9df0"),
-            .init(identity: "org.grovealliance.fhir.mobile#0.10.0", sha256: "e07eda3f010cb0bb00d788a91994fb576bc9d5a4c7d828ae3d4c68fae4153125"),
-            .init(identity: "org.grovealliance.fhir.providers#0.10.0", sha256: "e764d992e0577d454096fe0eae3695994d30df0b026b7c8723589db3f102853c"),
-            .init(identity: "org.grovealliance.fhir.sensor#0.10.0", sha256: "80585f594da7efa2eb63e5e93edc0c24182d0b9e4c6e106b3f511f09f2e2f200"),
-            .init(identity: "org.grovealliance.fhir.withings#0.10.0", sha256: "7f22849728eca1175e6f34aee068886cd12032a203874f801944369225b9f326"),
+            .init(identity: "org.grovealliance.fhir.clinical-records#0.10.0", sha256: "ddab48c3a21222bb17e5cc1306c5b7b68ab059c158dbe42073012371f3b7a5c2"),
+            .init(identity: "org.grovealliance.fhir.healthkit#0.10.0", sha256: "9bfc2480f5e6117686ebb488c74ff78731feb3769112048ee3268fb947ac1267"),
+            .init(identity: "org.grovealliance.fhir.mobile#0.10.0", sha256: "b2a87680d3d13823a7d7f8a481a92f7647a05e597595e35000a75a636ca75eba"),
+            .init(identity: "org.grovealliance.fhir.providers#0.10.0", sha256: "595f4a8cc430cdb1c289a426725fbb0045d3c66031c9cc1edae62ecb662cd18a"),
+            .init(identity: "org.grovealliance.fhir.sensor#0.10.0", sha256: "8956206df4188a66a4e1a7a562d71bcb7a191e519424ee40cb2513ad865674d1"),
+            .init(identity: "org.grovealliance.fhir.withings#0.10.0", sha256: "c860d20ace89e67cf67e5be4c4d06c4ce8edd55c338092992d3f487f5bff9c23"),
         ]
     )
 
@@ -16040,7 +16040,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let heartRateAdmissionCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let heartRateAdmissionCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let snapshotRuleDispositions: [[String]: ProfileAdmissionEvaluator.RuleDisposition] = [
         ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/ActivityDefinition", "4.0.1"]: .init(annotations: [24197, 24225, 24265, 24414, 24446, 24523], actorPolicy: []),
         ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Address", "4.0.1"]: .init(annotations: [29335, 29355], actorPolicy: []),
@@ -16856,8 +16856,8 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let clinicalAdmissionCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
-    static let clinicalPayloadCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let clinicalAdmissionCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
+    static let clinicalPayloadCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let clinicalProfileSelections: [DocumentProfileSelection] = [
         .init(direct: [.init(package: "org.grovealliance.fhir.clinical-records#0.10.0", canonical: "https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-document", version: "0.10.0")], imposed: [], unresolvedProfileReferenceIDs: [42]),
         .init(direct: [.init(package: "org.grovealliance.fhir.clinical-records#0.10.0", canonical: "https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-attachment", version: "0.10.0")], imposed: [], unresolvedProfileReferenceIDs: [42]),
@@ -16986,7 +16986,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let recordingAdmissionCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let recordingAdmissionCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let recordingProfileSelections: [DocumentProfileSelection] = [
         .init(direct: [.init(package: "org.grovealliance.fhir.sensor#0.10.0", canonical: "https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-recording-document", version: "0.10.0")], imposed: [], unresolvedProfileReferenceIDs: [42]),
         .init(direct: [.init(package: "org.grovealliance.fhir.sensor#0.10.0", canonical: "https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-recording-document", version: "0.10.0"), .init(package: "org.grovealliance.fhir.healthkit#0.10.0", canonical: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-recording-document", version: "0.10.0")], imposed: [], unresolvedProfileReferenceIDs: [42]),
@@ -17082,7 +17082,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let questionnaireAdmissionCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let questionnaireAdmissionCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let questionnaireAdmissionModes: [QuestionnaireProfileInspection.Mode] = [
         .init(resourceType: "Questionnaire", direct: .init(package: "org.grovealliance.fhir.questionnaire#0.10.0", canonical: "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire", version: "0.10.0"), sdcBase: .init(package: "hl7.fhir.uv.sdc#4.0.0", canonical: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire", version: "4.0.0"), unresolvedProfileReferenceIDs: [4665], containmentRules: [19200,19202,19203]),
         .init(resourceType: "QuestionnaireResponse", direct: .init(package: "org.grovealliance.fhir.questionnaire#0.10.0", canonical: "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire-response", version: "0.10.0"), sdcBase: .init(package: "hl7.fhir.uv.sdc#4.0.0", canonical: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaireresponse", version: "4.0.0"), unresolvedProfileReferenceIDs: [], containmentRules: [20204,20206,20207]),
@@ -17134,7 +17134,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let studyAdmissionCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let studyAdmissionCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let studyAdmissionModes: [StudyProfileInspection.Mode] = [
         .init(resourceType: "PlanDefinition", direct: .init(package: "org.grovealliance.fhir.study#0.10.0", canonical: "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-protocol", version: "0.10.0"), base: .init(package: "hl7.fhir.r4.core#4.0.1", canonical: "http://hl7.org/fhir/StructureDefinition/PlanDefinition", version: "4.0.1"), unresolvedProfileReferenceIDs: [], unresolvedCrossVersionBindingRuleIDs: [24885,24945,24993,25031,25049,25055,25061,25067,25073], containmentRules: [24537,24539,24540]),
         .init(resourceType: "ActivityDefinition", direct: .init(package: "org.grovealliance.fhir.study#0.10.0", canonical: "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-component", version: "0.10.0"), base: .init(package: "hl7.fhir.r4.core#4.0.1", canonical: "http://hl7.org/fhir/StructureDefinition/ActivityDefinition", version: "4.0.1"), unresolvedProfileReferenceIDs: [], unresolvedCrossVersionBindingRuleIDs: [], containmentRules: [24177,24179,24180]),
@@ -17317,7 +17317,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let adapterResourceCoverage = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let adapterResourceCoverage = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let adapterResourceApplications: [ProfileAdmissionEvaluator.Application] = [
         .init(
             identity: ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-medication-dose-event", "0.10.0"],
@@ -17413,7 +17413,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let observationAdmissionCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let observationAdmissionCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let observationAdmissionSelections: [ObservationProfileInspection.Selection] = [
         .init(identity: ["org.grovealliance.fhir.google-health#0.10.0", "https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-daily-resting-heart-rate", "0.10.0"], selectable: true, imposed: [], inherited: [["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/DomainResource", "4.0.1"], ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Observation", "4.0.1"], ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Resource", "4.0.1"], ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-observation", "0.10.0"]]),
         .init(identity: ["org.grovealliance.fhir.google-health#0.10.0", "https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-observation", "0.10.0"], selectable: true, imposed: [], inherited: [["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/DomainResource", "4.0.1"], ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Observation", "4.0.1"], ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Resource", "4.0.1"], ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-observation", "0.10.0"], ["org.grovealliance.fhir.providers#0.10.0", "https://grovealliance.org/fhir/providers/StructureDefinition/providers-observation", "0.10.0"]]),
@@ -23026,7 +23026,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let activeConversionCoverage = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let activeConversionCoverage = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let activeConversionApplications: [ProfileAdmissionEvaluator.Application] = [
         .init(
             identity: ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance", "0.10.0"],
@@ -23163,12 +23163,1219 @@ extension GeneratedProfileValidation {
         ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-conversion-provenance","0.10.0"]: .init(rule: 21133, profiles: ["DocumentReference": ["https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-recording-document"], "Observation": ["https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-observation"]]),
         ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-conversion-provenance","0.10.0"]: .init(rule: 21623, profiles: ["DocumentReference": ["https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-recording-document"], "Observation": ["https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-accelerometer-observation","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-device-usage-observation","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-ecg-observation","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-keyboard-metrics-observation","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-messages-usage-observation","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-observation","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-on-wrist-observation","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-phone-usage-observation","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-ppg-observation","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-sleep-session-observation","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-visit-observation","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-wrist-temperature-observation"]]),
     ]
+    static let activeConversionReferenceIDs: [[String]: [Int]] = [
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance","0.10.0"]: [357,358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,397,398,399,400,401,402,403,404,405,406,407,408,409,410,411,412,413,414,415,416,417,418,419,420,421,422,423,424,425,426,427,428,429,430,431,432,433,434,435,436,437,438,439,440,441,442,443,444,445,446,447,448,449,450,451,452,453,454,455,456,457,458,459,460,461,462,463,464,465,466,467,468,469,470,471,472,473],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-conversion-provenance","0.10.0"]: [357,358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,397,398,431,432,433,434,435,436,437,438,439,440,441,442,443,444,445,446,447,448,449,450,451,452,453,454,455,456,457,458,459,460,461,462,463,464,465,466,467,468,469,470,473,3421,3422,3423,3424,3425,3426,3427,3428,3429,3430,3431,3432,3433],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance","0.10.0"]: [358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,397,398,431,432,433,434,435,436,437,438,439,440,441,442,443,444,445,446,447,448,449,450,451,452,453,454,455,456,457,458,459,460,461,462,463,464,465,466,467,468,469,470,473,3421,4150,4151,4152,4153,4154,4155,4156],
+        ["org.grovealliance.fhir.providers#0.10.0","https://grovealliance.org/fhir/providers/StructureDefinition/providers-conversion-provenance","0.10.0"]: [358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,397,398,431,432,433,434,435,436,437,438,439,440,441,442,443,444,445,446,447,448,449,450,451,452,453,454,455,456,457,458,459,460,461,462,463,464,465,466,467,468,469,470,473,3421,4617,4618,4619],
+        ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-conversion-provenance","0.10.0"]: [357,358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,397,398,431,432,433,434,435,436,437,438,439,440,441,442,443,444,445,446,447,448,449,450,451,452,453,454,455,456,457,458,459,460,461,462,463,464,465,466,467,468,469,470,473,3421,5090,5091],
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-conversion-provenance","0.10.0"]: [358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,397,398,400,401,402,403,404,405,406,407,408,409,410,411,412,413,431,432,433,434,435,436,437,438,439,440,441,442,443,444,445,446,447,448,449,450,451,452,453,454,455,456,457,458,459,460,461,462,463,464,465,466,467,468,469,470,473,3421,4617,5177,5178,5179,5180,5181,5182,5183,5184,5185,5186,5187,5188,5189,5190,5191,5192,5193,5194,5195,5196,5197,5198,5199,5200,5201,5202,5203,5204,5205,5206,5207,5208,5209,5210,5211,5212,5213,5214,5215,5216],
+    ]
+    static let activeConversionNonModifierRuleIDs: [[String]: [Int]] = [
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance","0.10.0"]: [1480,1483,1488,1500,1505,1509,1515,1523,1536,1542,1548,1554,1559,1565,1571,1578,1584,1590,1603,1609,1614,1619,1624,1629,1635,1648,1656,1661,1667,1672,1677,1683,1696,1703,1708,1714,1721,1727,1732,1737,1743,1757,1764,1772,1778,1783,1789,1794,1799,1805,1818,1826,1831,1836,1842,1849,1855,1862,1867,1873,1887,1892,1899,1905,1910,1916,1921,1926],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-conversion-provenance","0.10.0"]: [1480,1483,1488,1500,1505,1509,1515,1523,1536,1542,1548,1554,1559,1565,1571,1578,1584,1590,1603,1609,1614,1619,1624,1629,1635,1648,1656,1661,1667,1672,1677,1683,1696,1703,1708,1714,1721,1727,1732,1737,1743,1757,1764,1772,1778,1783,1789,1794,1926,13014,13023],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance","0.10.0"]: [1480,1483,1488,1500,1505,1509,1515,1523,1536,1542,1548,1554,1559,1565,1571,1578,1584,1590,1603,1609,1614,1619,1624,1629,1635,1648,1656,1661,1667,1672,1677,1683,1696,1703,1708,1714,1721,1727,1732,1737,1743,1757,1764,1772,1778,1783,1789,1794,1926],
+        ["org.grovealliance.fhir.providers#0.10.0","https://grovealliance.org/fhir/providers/StructureDefinition/providers-conversion-provenance","0.10.0"]: [1480,1483,1488,1500,1505,1509,1515,1523,1536,1542,1548,1554,1559,1565,1571,1578,1584,1590,1603,1609,1614,1619,1624,1629,1635,1648,1656,1661,1667,1672,1677,1683,1696,1703,1708,1714,1721,1727,1732,1737,1743,1757,1764,1772,1778,1783,1789,1794,1926],
+        ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-conversion-provenance","0.10.0"]: [1480,1483,1488,1500,1505,1509,1515,1523,1536,1542,1548,1554,1559,1565,1571,1578,1584,1590,1603,1609,1614,1619,1624,1629,1635,1648,1656,1661,1667,1672,1677,1683,1696,1703,1708,1714,1721,1727,1732,1737,1743,1757,1764,1772,1778,1783,1789,1794,1926],
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-conversion-provenance","0.10.0"]: [1480,1483,1488,1500,1505,1509,1515,1523,1536,1542,1548,1554,1559,1565,1571,1578,1584,1590,1603,1609,1614,1619,1624,1629,1635,1648,1656,1661,1667,1672,1677,1683,1696,1703,1708,1714,1721,1727,1732,1737,1743,1757,1764,1772,1778,1783,1789,1794,1799,1805,1818,1826,1831,1921,1926,21628,21633,21639,21652,21660,21665,21671,21676,21681,21687,21700,21708,21713,21719],
+    ]
+    static let activeConversionReferenceAbsenceGroups: [[String]: [BundleRuleEvidence.ReferenceAbsenceGroup]] = [
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance","0.10.0"]: [
+            .init(scope: .agent, member: "extension", references: [
+                .init(id: 361, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "27d76393aa0ea3fe79d60ac857c84d246893c232687181f25d2a17e1768fdd6b", resolution: "resolved"),
+                .init(id: 382, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "07aa6cca912737620b26608af676d2a0f8caa78df587f08bb937056500e64612", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "modifierExtension", references: [
+                .init(id: 362, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "a5beae26795127184c4f788fe227bb06751628e291bdec7bb790a6aa7525d819", resolution: "resolved"),
+                .init(id: 383, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "98a53fb5caba660240ebd76f420369c0e0ec98e02beee4e5b4764ffbbef2bf1c", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "onBehalfOf", references: [
+                .init(id: 363, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "0f1143828c7292429875b776f2d94303624c93ad361e5ceb9276154625f8e6ac", resolution: "resolved"),
+                .init(id: 364, canonical: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1", fingerprint: "26e9bfe35e2ae39fcc2b95cf4ee3de2761b59a90826ba467e9afb97ba7639638", resolution: "resolved"),
+                .init(id: 365, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "51ff314cbea378a1290a9fe44dee636ced14f6b4f42c37f51ceb4efd604c0432", resolution: "resolved"),
+                .init(id: 366, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "dc4ebf912477089e520d7a41dd37caa7b5d7475c82b3123f02ccea7533019a06", resolution: "resolved"),
+                .init(id: 367, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "7e4978a3325aba8ad159a9a03abec21a310bdb96e253d222d6d883352f675c31", resolution: "resolved"),
+                .init(id: 368, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "993c17e01b1bead876d9630bce79f684d1872f84feab245e80b02775e2e2f994", resolution: "resolved"),
+                .init(id: 369, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "ed476e00ab735abb929970c5dd2bf2a50635b933570d3ddfb72b078cfb0eaf20", resolution: "resolved"),
+                .init(id: 384, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "7788dcd19d6004198b62cd39d305f9d18017542b6975eccff35964b6c5878dba", resolution: "resolved"),
+                .init(id: 385, canonical: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1", fingerprint: "5c822a04567e834b8afa0d843262ca37f55ac5e9ef5645d77abfcd0ce68c755a", resolution: "resolved"),
+                .init(id: 386, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "3b24051e84650407519b5d9e78ae1f77a44f269a988e929d5774d9e6c78ce85f", resolution: "resolved"),
+                .init(id: 387, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "dd0b5e5a22759c1b48fac06ab86a1dd98f3fe249785e9cb8f80891c608809ffc", resolution: "resolved"),
+                .init(id: 388, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "40dda717e72a88131b842a7967cdaec98084141ce46e379bceebc7ad22b43777", resolution: "resolved"),
+                .init(id: 389, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "dcc36a3c3c9bedc5d64b4905566bebdadbc2c583a7164b18c7ffb7413e95f197", resolution: "resolved"),
+                .init(id: 390, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "b59a9e4b0c3b772c368e76fac25db2a46effdb00007f18f7d40aa0538ce20fe1", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "role", references: [
+                .init(id: 370, canonical: "http://hl7.org/fhir/ValueSet/security-role-type|4.0.1", fingerprint: "99516d44acc03c230f4b3a6b7ba0dd7e6d02e6077d2a9d69fc0477b7eea687b3", resolution: "resolved"),
+                .init(id: 371, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "c3022f8c33fb0e8d6468309769f1a91ba6e51b98a88209ca8b89afcade052e3f", resolution: "resolved"),
+                .init(id: 391, canonical: "http://hl7.org/fhir/ValueSet/security-role-type|4.0.1", fingerprint: "fe1a36b522b3b5eeb1a7d62ee8ba50916a8bbe040cf544c931394c83faaa876e", resolution: "resolved"),
+                .init(id: 392, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "e1c2c17998479c479ecd648efb34062c991092559c7ccaeb6ac817e5401870d4", resolution: "resolved"),
+            ]),
+            .init(scope: .entity, member: "extension", references: [
+                .init(id: 431, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "82ae2835b6be42371d970947cd1bc7bf60c849c822074359b461098bc43297cb", resolution: "resolved"),
+            ]),
+            .init(scope: .entity, member: "modifierExtension", references: [
+                .init(id: 432, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "ecea91a9ef1c85340d48f7073ebed8c07278068fb621abfc8a4d693c0821440b", resolution: "resolved"),
+            ]),
+            .init(scope: .entityIdentifier, member: "assigner", references: [
+                .init(id: 440, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "88288dfeb6d4fe8ce286f1a2a273f9d61405878054dd955761f3b6c9ee8de800", resolution: "resolved"),
+                .init(id: 441, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "2a79b61cefea0d88b5c35f9f8237d28f55d29c8875cdb997fa4b45989c281af1", resolution: "resolved"),
+            ]),
+            .init(scope: .entityIdentifier, member: "extension", references: [
+                .init(id: 442, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "99e8c45c8cc88f89e5b5ba6b0099d85094b58486709b8f7a14c8a94ab9a2f5b5", resolution: "resolved"),
+            ]),
+            .init(scope: .entityIdentifier, member: "period", references: [
+                .init(id: 443, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "1ef7f4246b3d824131e04345b51ee95ea467656cfa023d544012b52c66005ffd", resolution: "resolved"),
+            ]),
+            .init(scope: .entityIdentifier, member: "use", references: [
+                .init(id: 447, canonical: "http://hl7.org/fhir/ValueSet/identifier-use|4.0.1", fingerprint: "4d992dadb0ad477768dad9358c0214852d35e33858b6dada0dd70e6c1239c1bb", resolution: "resolved"),
+                .init(id: 448, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "dabe1b78ba8d3c54e678a5d7eedb38d095fe3d21403ed95072a367dd331b5d76", resolution: "resolved"),
+            ]),
+            .init(scope: .entityWhat, member: "display", references: [
+                .init(id: 437, canonical: "http://hl7.org/fhir/StructureDefinition/string", fingerprint: "587de6d45b03a5d0fb0a2c68a7da49eb7b3265578b557670858a172842dedd48", resolution: "resolved"),
+            ]),
+            .init(scope: .entityWhat, member: "extension", references: [
+                .init(id: 438, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "f205b58ee46ca8c367cb78411f7f4a979d319f646a2561b42aa3473953c84bc8", resolution: "resolved"),
+            ]),
+            .init(scope: .entityWhat, member: "type", references: [
+                .init(id: 451, canonical: "http://hl7.org/fhir/ValueSet/resource-types|4.0.1", fingerprint: "d72d0c6070a060fc683c527b34a3d6c624cfc16765413bbb4ae9acb1b17826ab", resolution: "resolved"),
+                .init(id: 452, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "697f08ddecd832ab623b1cfbe21765b68b0092d41e50ba069656984a3d6ef87f", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "contained", references: [
+                .init(id: 397, canonical: "http://hl7.org/fhir/StructureDefinition/Resource", fingerprint: "f0af94b014455c798ea3cf5cbf7cb40d12bea099842c5755605195551faa92df", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "implicitRules", references: [
+                .init(id: 456, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "b91bca0e81b2cebc6c82e320906e34f15957af554ef049814ca50e52e20a47ef", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "language", references: [
+                .init(id: 457, canonical: "http://hl7.org/fhir/ValueSet/languages|4.0.1", fingerprint: "379703700c230a9fc6de930413961bbbd7c41ffd2a888e4d3e3361a6d2838a4d", resolution: "resolved"),
+                .init(id: 458, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "fd7729129378d6cf20c1a575eda9779e673552860645f468bad301af12090d9f", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "location", references: [
+                .init(id: 459, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "909b3d3eea0c1c5b7b9112d200b1d1fe65fb4c5dcc22f686d0561c1e25150564", resolution: "resolved"),
+                .init(id: 460, canonical: "http://hl7.org/fhir/StructureDefinition/Location|4.0.1", fingerprint: "bb1bd013f8eccdc7092d06995cdf879827f2c622d90d17001a2fcbe132761f2f", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "modifierExtension", references: [
+                .init(id: 462, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "6ae88b44855f34deef47ed9791c460df628bc524fda9c7743df8887e6d8db0e6", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "policy", references: [
+                .init(id: 465, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "2cdcf32dc7d3ac69aa791c2719b262564dee161edb327aa9e5e6804bf0010054", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "reason", references: [
+                .init(id: 467, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "daf9086ab08e5f0ee2c0322e9ef45d45e8d6b94a2ff613b3e2abc5dc3fb73aa7", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "signature", references: [
+                .init(id: 469, canonical: "http://hl7.org/fhir/StructureDefinition/Signature", fingerprint: "81eebabbc4cd08a7bf1e3b077e53758d773910d3c34c578e4513188e116744b7", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "text", references: [
+                .init(id: 473, canonical: "http://hl7.org/fhir/StructureDefinition/Narrative", fingerprint: "f00d75311f356df91e71db900525e686eb100c7b2330ddd944f9903ab5226f8a", resolution: "resolved"),
+            ]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-conversion-provenance","0.10.0"]: [
+            .init(scope: .agent, member: "extension", references: [
+                .init(id: 361, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "95f8d409158d405d4a459efea79d7c5aef396ca335efd29d7c7c7b540403662e", resolution: "resolved"),
+                .init(id: 382, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "24635aded9e3b551d31ec34efc35933400b4bfddaedd504d0402f6272a99bf77", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "modifierExtension", references: [
+                .init(id: 362, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "8becae15a81872d25e0d68844a398ee31422972a77518f83c29e00479e78a87f", resolution: "resolved"),
+                .init(id: 383, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "79c76cff8c8d614b04763ef76053c6a4a7e37858cc7a904b24d64296f4376509", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "onBehalfOf", references: [
+                .init(id: 363, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "dada45efa54005ba7797a708320881f3d4f545e01bb7a0ee7663677a2451587f", resolution: "resolved"),
+                .init(id: 364, canonical: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1", fingerprint: "a5cfc8be84e53845c9921e2e8674de0cb5f5acbe7397ebda931b7f4fbf2d22cb", resolution: "resolved"),
+                .init(id: 365, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "92099f58fb2ab50ad6d894c2e3b8b6de564d74d66ffd42bdb0eca8eaa35283ad", resolution: "resolved"),
+                .init(id: 366, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "1adc6ef1e1a35336284b96f5d2f10db6292c0d8c0a5a45dd4c96f24806024226", resolution: "resolved"),
+                .init(id: 367, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "0d420f59840ccf562809182568320ea26607b081d392d889ff39bc9865c2dac0", resolution: "resolved"),
+                .init(id: 368, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "25aebfecf86c83e78b2a1003a16a557d994c725e3c22f751080f9a5489c023ea", resolution: "resolved"),
+                .init(id: 369, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "6ee589e78f043119d0a4e6f13e37cec0ff1065cffbfd9423bed96e7f5ed20321", resolution: "resolved"),
+                .init(id: 384, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "3f37b718971960763362273cdda12c848f0ab6c9aaa9a35b1c85151701f7768d", resolution: "resolved"),
+                .init(id: 385, canonical: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1", fingerprint: "a1e3441cba399a580764d2122dc3a9bb02749cb8c1bf92c0129d45892c46d716", resolution: "resolved"),
+                .init(id: 386, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "92c265f60a825006124d8465cc36727659e33f92b19e08f3e607c1bc9b4fb2be", resolution: "resolved"),
+                .init(id: 387, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "b8ddd028c57a8e64eb778cc4a0597943fc23d033aa36bf744da8a507a341b9f8", resolution: "resolved"),
+                .init(id: 388, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "37305fc420e2406f91e698fd02a3cc8c59b4460f3d691abb01899406171f06ae", resolution: "resolved"),
+                .init(id: 389, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "e39656f7206e658e77044374138e12e52a2bb8b4abdd873b270a177f835da2aa", resolution: "resolved"),
+                .init(id: 390, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "7e3144a182789acb26fa60f4ebabeb0a5a14ae97e00dc2b277d50d16a9bad62f", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "role", references: [
+                .init(id: 370, canonical: "http://hl7.org/fhir/ValueSet/security-role-type|4.0.1", fingerprint: "f1f6ba37ff11bc75e6e14b0a40bb4e5340663587c6d1836f816dfae563ca9957", resolution: "resolved"),
+                .init(id: 371, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "a68b111d420a891a85c6e00ecbbf727e686500a4c3e7feeffbda5530187f7987", resolution: "resolved"),
+                .init(id: 391, canonical: "http://hl7.org/fhir/ValueSet/security-role-type|4.0.1", fingerprint: "6b0629569a78f869c5c12a0be53c8a185cffe5b32d299669b14e9e19c76905d8", resolution: "resolved"),
+                .init(id: 392, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "c3b89990d808e2085f3afbbbe2b48ee5664a319e25fe470310f3a23a879e1f3e", resolution: "resolved"),
+            ]),
+            .init(scope: .entity, member: "extension", references: [
+                .init(id: 431, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "8c1ca2d0c29cf43726330a0b1d6a5fa5efcb4f8cce76c0a873c702f70d1e6cfe", resolution: "resolved"),
+            ]),
+            .init(scope: .entity, member: "modifierExtension", references: [
+                .init(id: 432, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "6c75b268bd07546fca855a3b9340667b820c8511286db429243ff5608a3ec00f", resolution: "resolved"),
+            ]),
+            .init(scope: .entityIdentifier, member: "assigner", references: [
+                .init(id: 440, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "ed70f66aaf0dabbc8a875b857e1a48cf0635f643e4c132de61b5cb05cf637e19", resolution: "resolved"),
+                .init(id: 441, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "841ef48a9e33339b43615c487ab36fefc0285761379e0bca62a9f0bf44435dbb", resolution: "resolved"),
+            ]),
+            .init(scope: .entityIdentifier, member: "extension", references: [
+                .init(id: 442, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "e30b42e8a5f693905ad2dcbd88d4ee7b2b4c50fdfadc136866777de81d077edf", resolution: "resolved"),
+            ]),
+            .init(scope: .entityIdentifier, member: "period", references: [
+                .init(id: 443, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "e7d84845b90f92eb49360808de5b45e38f132e7144fc5c41b5122f8eb41db46d", resolution: "resolved"),
+            ]),
+            .init(scope: .entityIdentifier, member: "use", references: [
+                .init(id: 447, canonical: "http://hl7.org/fhir/ValueSet/identifier-use|4.0.1", fingerprint: "b9d5b736bb9857de4c140750a77366939f28c64a4729b17488aade70ca82d100", resolution: "resolved"),
+                .init(id: 448, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "c6d2b3ebd000bb79570ae96748ca18c26ff8a95bfe4b0c4358b91ea2e45a5958", resolution: "resolved"),
+            ]),
+            .init(scope: .entityWhat, member: "display", references: [
+                .init(id: 437, canonical: "http://hl7.org/fhir/StructureDefinition/string", fingerprint: "679b76b00704e3fad328fc7581e51239bf0e8cafb9a68640d60585efef649607", resolution: "resolved"),
+            ]),
+            .init(scope: .entityWhat, member: "extension", references: [
+                .init(id: 438, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "eabd965899c804f664e539a5c6bb606be23c51edec8f0865baf45fb262fc0966", resolution: "resolved"),
+            ]),
+            .init(scope: .entityWhat, member: "type", references: [
+                .init(id: 451, canonical: "http://hl7.org/fhir/ValueSet/resource-types|4.0.1", fingerprint: "221a321d61387193fb076505c15741575f5c96d416106e3111404a3e25d0cfc2", resolution: "resolved"),
+                .init(id: 452, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "79cb97f9b5319452b7c01af4fa60dc712e32af6383a8ba47aa0606216f69081e", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "contained", references: [
+                .init(id: 397, canonical: "http://hl7.org/fhir/StructureDefinition/Resource", fingerprint: "477433c3c8636a52c61558e166e28ef055a50b9215719eebd6a4bf5b1308dd95", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "implicitRules", references: [
+                .init(id: 456, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "7c0174aaacdf5958104dcd7d3f5847e443660aae37588b51af3363a7e21b59b0", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "language", references: [
+                .init(id: 457, canonical: "http://hl7.org/fhir/ValueSet/languages|4.0.1", fingerprint: "db36a9470bacbb23936f583e9fe9668a7f594816e9ee4972949567e9a8a2b759", resolution: "resolved"),
+                .init(id: 458, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "08c924ff229ee27b117b3a907de5fceb8f5ad9c32fe4e316efe13b5c5d16c59c", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "location", references: [
+                .init(id: 459, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "48f8ea85ae777fe00f3b79bcb94d1819689b5131e8f95015d661d2c03f63f277", resolution: "resolved"),
+                .init(id: 460, canonical: "http://hl7.org/fhir/StructureDefinition/Location|4.0.1", fingerprint: "72f500cb6674014027d47bdb55bea6badd673d2fb2a68b43a895f279c168e833", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "modifierExtension", references: [
+                .init(id: 462, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "2163a2b0121101fc266082a5bd771b31ef753a593cd15bf4a28dc3812d92bc09", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "policy", references: [
+                .init(id: 465, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "4c351de43c4766797c9ad3cdb0358d5e31be2a854943c76f541c82dfaa937bab", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "reason", references: [
+                .init(id: 467, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "9266e29336226b55193f38fdab153cf461eb90f963826018a15a3bd67b68f54b", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "signature", references: [
+                .init(id: 469, canonical: "http://hl7.org/fhir/StructureDefinition/Signature", fingerprint: "9c08624ab43030cd8e04edc9f317dd4f112846856584e2c657bde6614bf99696", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "text", references: [
+                .init(id: 473, canonical: "http://hl7.org/fhir/StructureDefinition/Narrative", fingerprint: "0e302f3d2e443a0db32e7466ba3cf824fae58f997e2dfe2e2e5ab9324aa451a6", resolution: "resolved"),
+            ]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance","0.10.0"]: [
+            .init(scope: .agent, member: "extension", references: [
+                .init(id: 361, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "fcc16d261a3da84b35555cb723ed8ca08aea3b54aad8303788b5fb3481c25a3b", resolution: "resolved"),
+                .init(id: 382, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "37e8506ae5e90bbe6ef5f80e061e8c1853e4f2f6198907e14462b03c00a38a24", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "modifierExtension", references: [
+                .init(id: 362, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "c82a8add7f6b0953de36159cddcba7eb89e83a4341cac1dde3892d5210eec21e", resolution: "resolved"),
+                .init(id: 383, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "7c243397e70c13684be372074e822823bf5f8bbb98791958c20b0d3c84f9a86f", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "onBehalfOf", references: [
+                .init(id: 363, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "24852399142559e95d3170c712ad84f3d704b791f0a9447257b31bd881b077f6", resolution: "resolved"),
+                .init(id: 364, canonical: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1", fingerprint: "2a60de0e3e0dbe1298ecd33166ed402d9c2fec98395fcad504f76c8b55ac603e", resolution: "resolved"),
+                .init(id: 365, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "6a51fda8a6386ab460b73b583634c3b73d60a35fc7ea9a480d20110522d2433a", resolution: "resolved"),
+                .init(id: 366, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "bb1d21dedb761cbb2cef97008d40d2ed91f2ce89aab04242f35561cfcea6aa20", resolution: "resolved"),
+                .init(id: 367, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "5690675398b5174c2a4bab73cfd02e27b152ad33284b6ec3ff2a2bc4c4bef114", resolution: "resolved"),
+                .init(id: 368, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "ad9f59b6817297c233a7126c69a786f452b66eb48922ffacfdd43643a0793464", resolution: "resolved"),
+                .init(id: 369, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "1f771c516dcc683d2ec5d2ad309558db59616d091b2fdd869f1fbd34624719b2", resolution: "resolved"),
+                .init(id: 384, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "628c37be1c230b516e58792713afa5119d06bfd28c3055336930067d203ca0a5", resolution: "resolved"),
+                .init(id: 385, canonical: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1", fingerprint: "21e7446e1aaacdaeb57751d8bc3cfc68730c5f36beab72c89d6358eb2fd9fb3e", resolution: "resolved"),
+                .init(id: 386, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "c92b074893098820a2eff4b24b4b7a1cde39b6140276ec54ac7bfd7607175017", resolution: "resolved"),
+                .init(id: 387, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "13a99f000df6624a8b20a9b765b2c9f636b16b6836da8b58f5b239bc36807eb9", resolution: "resolved"),
+                .init(id: 388, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "ff19366f35bc5be5d1386545035ec86aa36a663f77048aa3d9049b826e0993c8", resolution: "resolved"),
+                .init(id: 389, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "c2c11be980a67c175ad8fbdf7b804d76eae3f055af0fc7b5d763855a49b089bd", resolution: "resolved"),
+                .init(id: 390, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "06a6890f33575cd6ecb541a08b585b454573951f59c45ff160b242d13aaf2c20", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "role", references: [
+                .init(id: 370, canonical: "http://hl7.org/fhir/ValueSet/security-role-type|4.0.1", fingerprint: "de91ac503b59653b626e3dba79cfd6e479441e120a350e5758b178da0ce277fc", resolution: "resolved"),
+                .init(id: 371, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "ddef3a2db6b74e7fe7f3e2659c5f92ecdbf3d610ca891a335a3dec7fd3873108", resolution: "resolved"),
+                .init(id: 391, canonical: "http://hl7.org/fhir/ValueSet/security-role-type|4.0.1", fingerprint: "a130b16104a38bb0f258f0ab4e6d6f6e65d2cbd05647f1b3515b0d4c280402bf", resolution: "resolved"),
+                .init(id: 392, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "a9a3d3ff378f822a3807581647173322e55225399241f8072621bc1b63bbb502", resolution: "resolved"),
+            ]),
+            .init(scope: .entity, member: "extension", references: [
+                .init(id: 431, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "ef57ac8109989696c983510da620c7a2758864d06c9c6bb15e35a51821197f44", resolution: "resolved"),
+            ]),
+            .init(scope: .entity, member: "modifierExtension", references: [
+                .init(id: 432, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "0fe4531ddc8816fd971e4ccd0e312c14fff6f6a55df224530433c6c6910f081e", resolution: "resolved"),
+            ]),
+            .init(scope: .entityIdentifier, member: "assigner", references: [
+                .init(id: 440, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "9f477d12cd550fa4a95bad7414f883eb842c686bf689691370282c7d97fb38c0", resolution: "resolved"),
+                .init(id: 441, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "0944b072279fd55ccae85646e2c679d5cb3109958608f510dce04d3afb09e9b1", resolution: "resolved"),
+            ]),
+            .init(scope: .entityIdentifier, member: "extension", references: [
+                .init(id: 442, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "00a314ba4bddaf54897c24f88c4ecae6d8747851d215f5b5047624a8daf32a8e", resolution: "resolved"),
+            ]),
+            .init(scope: .entityIdentifier, member: "period", references: [
+                .init(id: 443, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "d1fc0e5ee5e525a0be3eb1437562b0341e037285127173b452946443113cc55b", resolution: "resolved"),
+            ]),
+            .init(scope: .entityIdentifier, member: "use", references: [
+                .init(id: 447, canonical: "http://hl7.org/fhir/ValueSet/identifier-use|4.0.1", fingerprint: "53fb334509e6c154a7587cea4a0bc2b62b9564eeb2dc6c449ca3f4028e325ce5", resolution: "resolved"),
+                .init(id: 448, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "7259ecb6581090be340aaa4b794296864eb199bc77b110696d6d3722630b27c5", resolution: "resolved"),
+            ]),
+            .init(scope: .entityWhat, member: "display", references: [
+                .init(id: 437, canonical: "http://hl7.org/fhir/StructureDefinition/string", fingerprint: "388bc74968dc8f42150d8155ac0550bde18f472053e207cd479b4d5ac45470df", resolution: "resolved"),
+            ]),
+            .init(scope: .entityWhat, member: "extension", references: [
+                .init(id: 438, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "067f2d97c14258bbf455b4a61979a5828a31235954f1e47f4b9effda63b59b57", resolution: "resolved"),
+            ]),
+            .init(scope: .entityWhat, member: "type", references: [
+                .init(id: 451, canonical: "http://hl7.org/fhir/ValueSet/resource-types|4.0.1", fingerprint: "ced5ced6e9083a12c1b24038aa05740e28e750640459d9bfd2809f65278f63a1", resolution: "resolved"),
+                .init(id: 452, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "86fd1fa7741947e63e0e2a278b5dbbb5b41abf7f71d2c4e35e6f802a9e966226", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "contained", references: [
+                .init(id: 397, canonical: "http://hl7.org/fhir/StructureDefinition/Resource", fingerprint: "7d23d9396f9b67d9158df9435ef08f0c5ccd4e248c30c2a20e5850c694a45c4c", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "implicitRules", references: [
+                .init(id: 456, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "12837eca0f10618f38f677f97e07c56323c1d77fc90dcac9778ac135d010b8a6", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "language", references: [
+                .init(id: 457, canonical: "http://hl7.org/fhir/ValueSet/languages|4.0.1", fingerprint: "cedd1cb57477b0d6a0c1f8b0166a997146932e6219227aecc8a5653a79ee79cc", resolution: "resolved"),
+                .init(id: 458, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "c81de71bfd0c71fcae1471e979c101de76b9122e46083ca2fa16488e1c72f773", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "location", references: [
+                .init(id: 459, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "74c74eeb728648966d445af99f574377e910d924b6281955130d5426dae7be31", resolution: "resolved"),
+                .init(id: 460, canonical: "http://hl7.org/fhir/StructureDefinition/Location|4.0.1", fingerprint: "5eb6a1acb72c0fc912154ebed2a8e887c2d33b4d44e3f3fff8cdc2f548877492", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "modifierExtension", references: [
+                .init(id: 462, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "c1de871f1a379318917310a8be78a65603ea29c13c8459fcfac802be16e636cc", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "policy", references: [
+                .init(id: 465, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "5b982b7567100f65f1e5065e14568f41cd762099be04480bfafad547ff8d7ffa", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "reason", references: [
+                .init(id: 467, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "6d869449bd243cb8267f1d3828a36c5e8a6d298c7192654eb879336f212e6b48", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "signature", references: [
+                .init(id: 469, canonical: "http://hl7.org/fhir/StructureDefinition/Signature", fingerprint: "ec49e31293aae31ac9a04e57963b902f60ccfc9819fa3304be3f93cc44dd1a35", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "text", references: [
+                .init(id: 473, canonical: "http://hl7.org/fhir/StructureDefinition/Narrative", fingerprint: "defa087977d7002fc53d10b3e6f42c642aea8430063579c39c805abf57a466f2", resolution: "resolved"),
+            ]),
+        ],
+        ["org.grovealliance.fhir.providers#0.10.0","https://grovealliance.org/fhir/providers/StructureDefinition/providers-conversion-provenance","0.10.0"]: [
+            .init(scope: .agent, member: "extension", references: [
+                .init(id: 361, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "68a313e0f2146aac5fa23b61d20dac508b55c4ae7abfdcccbbe0cccde8899974", resolution: "resolved"),
+                .init(id: 382, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "feafcd77e3fafd0512dfb91ceeea81f5b6d7baf24a685abfddcd6a8cac7709ee", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "modifierExtension", references: [
+                .init(id: 362, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "7333c07c187f0a5129f9be82a13b5509982ad8f1d3efd8835666d93f2013800f", resolution: "resolved"),
+                .init(id: 383, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "a516cbabcbc2f0acee313910686857cd419aaebf2223142c0adcb5798c6de2fd", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "onBehalfOf", references: [
+                .init(id: 363, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "e868eaee3d92a1789268c65d6935dc13404a578f86a1cd5338a7d1fb4881a653", resolution: "resolved"),
+                .init(id: 364, canonical: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1", fingerprint: "6c587336ec4533271dd5b50b08df7c0fd0bdb696dc938bc3a2927491d6accdbd", resolution: "resolved"),
+                .init(id: 365, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "244a697e75d4b4abc9a8a11e9c9310fb0dee3a298db9e3bd19644fff15f62af7", resolution: "resolved"),
+                .init(id: 366, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "463efc4ed694c475309967780a8c5a2a12fd8e2b32223582a943082833954e87", resolution: "resolved"),
+                .init(id: 367, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "3d3b8d434e2298cffe9cbd80e9bb7ad98765384de09875878c983081dea19d68", resolution: "resolved"),
+                .init(id: 368, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "1cc47014f9a3864718e5c527d4ef07c080b440cddf3db15930d543318d205538", resolution: "resolved"),
+                .init(id: 369, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "9e3b139dc7996a785de0367795e3da9837260085d4cd338cc46f21e906ade6aa", resolution: "resolved"),
+                .init(id: 384, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "cc66a41f3901c5cfeb944bbab0f203211f83e1b12b13b2fe2272eefcc6d49ddb", resolution: "resolved"),
+                .init(id: 385, canonical: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1", fingerprint: "bf08d90902123b96d1942a0f3fd9ca38decd43c2a3bac307a616576384bf864f", resolution: "resolved"),
+                .init(id: 386, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "a5b2961c092ba8cead728deb7cc0b5faa206bae1b0450b1a5c41c61624e54786", resolution: "resolved"),
+                .init(id: 387, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "0779b325edcdf67a67f54d47971e3f9e38aa9453bae648342b8386fe465545af", resolution: "resolved"),
+                .init(id: 388, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "0aac173557f3197b86b58497e03e46d2e4c5375695188137c94bfdf93adab492", resolution: "resolved"),
+                .init(id: 389, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "6ca22fc33cfbb40b3155ff863b18febf1cf8de27ae700574338cee7619b57b41", resolution: "resolved"),
+                .init(id: 390, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "a5afae732452ff451f11fc1ee9b2a05a742f02bd172470186dac2916c4f405bd", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "role", references: [
+                .init(id: 370, canonical: "http://hl7.org/fhir/ValueSet/security-role-type|4.0.1", fingerprint: "96abce8de2a249cd121c26199ec4010d37b13f43b7d46137805411f980cde845", resolution: "resolved"),
+                .init(id: 371, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "bd8ee391452bc142e5fec2584c7b0ebc32bfc965724cba40f2080146d4bfcf9e", resolution: "resolved"),
+                .init(id: 391, canonical: "http://hl7.org/fhir/ValueSet/security-role-type|4.0.1", fingerprint: "4368564dce1dbae3b3369655aecad9b11db68db3d1f1298063002d6cdeb84d94", resolution: "resolved"),
+                .init(id: 392, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "c852b74c658edf34054c84ad79efd4914dc093feb074b1363583a099cf46fb3e", resolution: "resolved"),
+            ]),
+            .init(scope: .entity, member: "extension", references: [
+                .init(id: 431, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "169b153e4333d3f5859c5bc1975700ed77cb623c97b997760e57b01c3837141d", resolution: "resolved"),
+            ]),
+            .init(scope: .entity, member: "modifierExtension", references: [
+                .init(id: 432, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "5609e2632982cc25b8e27a773419e764adea702d1d7c47778128c176b03eb69a", resolution: "resolved"),
+            ]),
+            .init(scope: .entityIdentifier, member: "assigner", references: [
+                .init(id: 440, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "ac538b090acc558270f54c843072d08012d2f7b5b8ad05a71a8e5a22361177fa", resolution: "resolved"),
+                .init(id: 441, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "88f42d02e802ac879d17138e1ca6c0d47b7748ed20cc7cf58d8c6856132ed26b", resolution: "resolved"),
+            ]),
+            .init(scope: .entityIdentifier, member: "extension", references: [
+                .init(id: 442, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "20f070f3298696209a300468ec9fb691773203ab1b192f9f8be24adb9103f81e", resolution: "resolved"),
+            ]),
+            .init(scope: .entityIdentifier, member: "period", references: [
+                .init(id: 443, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "fae096303ebf14ce40494de04432eae84c8c2f822e823509d0c1a67b8c5f009e", resolution: "resolved"),
+            ]),
+            .init(scope: .entityIdentifier, member: "use", references: [
+                .init(id: 447, canonical: "http://hl7.org/fhir/ValueSet/identifier-use|4.0.1", fingerprint: "43a7c9941583cc661fa003d5720f7317edb4a8586003fb1ea739bd57efbadeb3", resolution: "resolved"),
+                .init(id: 448, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "f7b72f6863cd04cef809be92e194e259bd4a65a5b9f5bd2d455be93dac058a88", resolution: "resolved"),
+            ]),
+            .init(scope: .entityWhat, member: "display", references: [
+                .init(id: 437, canonical: "http://hl7.org/fhir/StructureDefinition/string", fingerprint: "f2b16890580ac281871017e8430976157804c416c3e5c473d017455f604c4a21", resolution: "resolved"),
+            ]),
+            .init(scope: .entityWhat, member: "extension", references: [
+                .init(id: 438, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "309e56ea2da374860d9d0026a277eaa1a08e6df038873bb5306d6f5b9371b95f", resolution: "resolved"),
+            ]),
+            .init(scope: .entityWhat, member: "type", references: [
+                .init(id: 451, canonical: "http://hl7.org/fhir/ValueSet/resource-types|4.0.1", fingerprint: "bfe21e4b1bf20ac68f01bb2870c8448cccdba1e736b65761747ede6af0ddda2d", resolution: "resolved"),
+                .init(id: 452, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "0e5fe090db380c938b5524570d7288ef6bc506c919364c742f5239b694b8f600", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "contained", references: [
+                .init(id: 397, canonical: "http://hl7.org/fhir/StructureDefinition/Resource", fingerprint: "98bf1c73c35d58d45dbf6ed9e3bfce1ff320e984f16ead87168c92b54c40ee36", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "implicitRules", references: [
+                .init(id: 456, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "17c3f264061a241df8ce358338c3bb3781dad7f202edc9a2cbc72fdfc5e07e94", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "language", references: [
+                .init(id: 457, canonical: "http://hl7.org/fhir/ValueSet/languages|4.0.1", fingerprint: "a54985794a3fe3afd36fed94b167ff0fdf0ddb8ad9f5b86cb11d6a64caeadb6e", resolution: "resolved"),
+                .init(id: 458, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "47d66240ec82e4bb0b51ffed4c2fed7c2a4b40fc0103b30dd29b1cb075ce5798", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "location", references: [
+                .init(id: 459, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "b1a49ef6c8ac61c303e2cbce14ba9609f37c76fc59a127868056ed135eea1871", resolution: "resolved"),
+                .init(id: 460, canonical: "http://hl7.org/fhir/StructureDefinition/Location|4.0.1", fingerprint: "8264b8978c1352849b8354b3e7fc889eb9f175ffc8fb8e6967dab3c98e522a1b", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "modifierExtension", references: [
+                .init(id: 462, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "0f0cfcde6fa5dd54e8999552df4545e0b3babc6f1518321f1aad1879957b4e20", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "policy", references: [
+                .init(id: 465, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "1a98848b040d1d91ea493e66a9a10023bd2bd87de568ed053b3bdb6faa850f09", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "reason", references: [
+                .init(id: 467, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "b550b304e9d4a0bae7d8952395b34d880726b63a93541bbdad88685eed3c4427", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "signature", references: [
+                .init(id: 469, canonical: "http://hl7.org/fhir/StructureDefinition/Signature", fingerprint: "4d5dd29784a7f5c53a69e342ee8dd8ef4261eacb082bccd09a13af2bafea4e07", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "text", references: [
+                .init(id: 473, canonical: "http://hl7.org/fhir/StructureDefinition/Narrative", fingerprint: "060a837ce790031f5786f00b739fd6faba7f6d6edb3e6a99b2dd45eeb5c2aec4", resolution: "resolved"),
+            ]),
+        ],
+        ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-conversion-provenance","0.10.0"]: [
+            .init(scope: .agent, member: "extension", references: [
+                .init(id: 361, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "920047852281e517112d5766af83c6f02d0e425e4908b50246ad9a7f2e4093a9", resolution: "resolved"),
+                .init(id: 382, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "2535b88cadc58db316514200bc602158c11faf62405987cb34be07559f090dae", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "modifierExtension", references: [
+                .init(id: 362, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "e0e6e030b696bb6161931985d9a3470f9988a0d86a22d9071e537cf0a26fb276", resolution: "resolved"),
+                .init(id: 383, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "102590dfb226dd55460dfc5db6e1c9c7441a45be93e4c2e578fa48bab48ab7ad", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "onBehalfOf", references: [
+                .init(id: 363, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "c573a659d38db820d950ba2ec18e4e170a2817990aa8a918019f4fc3232e1015", resolution: "resolved"),
+                .init(id: 364, canonical: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1", fingerprint: "18b392cf8a0a0107fa5bbf02e77471ecee7fac0d42ef75167012b14c40915e58", resolution: "resolved"),
+                .init(id: 365, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "fe86b192dd4ec66b0ad6e90aada39060515ee49368e8cf554d1ef19b5effe7cf", resolution: "resolved"),
+                .init(id: 366, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "4db644de1f42fce542b5dbc43341b71caae459f698e1ff2fa1da80e69446361a", resolution: "resolved"),
+                .init(id: 367, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "070cceb1240ed59dedc5fb96591d52076f5bd877b08af034171b4fa96b7004c4", resolution: "resolved"),
+                .init(id: 368, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "ac4ea73426334c13bd6ce053d84e4e064e57ecbe42daae832946ce608b3c53f8", resolution: "resolved"),
+                .init(id: 369, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "33346330c6fb7c67df31cba31713361d32ebebe1755d2ba60f9c6d2880a1bb6f", resolution: "resolved"),
+                .init(id: 384, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "dd1e0556458da9ec631c1044dbcd574b69f7927a64c309e98c6083030c5f01b2", resolution: "resolved"),
+                .init(id: 385, canonical: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1", fingerprint: "abebd046b9313607b2a4d8383196b60fbf5ce0535f628df3fe3c6c095458bfeb", resolution: "resolved"),
+                .init(id: 386, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "b577a3e99be3457f3f4a85ad456ab1348ebf283740df6005f381d6b8f5f056ff", resolution: "resolved"),
+                .init(id: 387, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "849717e315b1f55e503b2bd59aff69c5f78d2ff4b09ea77c955d57978b0e0408", resolution: "resolved"),
+                .init(id: 388, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "650c713d0edb1c6bb5306f589f0bacb882b26b6837063b0f087a2a8f150f4011", resolution: "resolved"),
+                .init(id: 389, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "a486b21cc824457fa07b26fafdb475e4d61feba2ab831b5be48778e5fbf93a4c", resolution: "resolved"),
+                .init(id: 390, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "bebfd8ed4625c84041599b22d5e8e8a9ce1fadc9a750e19be53c0090d0290c55", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "role", references: [
+                .init(id: 370, canonical: "http://hl7.org/fhir/ValueSet/security-role-type|4.0.1", fingerprint: "428ff2bcdccd4590092b4d6e9a1a7d5f602ed08575354309a0ffffa019a22c03", resolution: "resolved"),
+                .init(id: 371, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "4b6980b6c89fc3b05841104494cb44a3405863e259fa0f70d1942e69f5631cef", resolution: "resolved"),
+                .init(id: 391, canonical: "http://hl7.org/fhir/ValueSet/security-role-type|4.0.1", fingerprint: "4d5267616e31ddda6a13bb0c4758bc7f117884defa14ab6dd3ffa85faae629b6", resolution: "resolved"),
+                .init(id: 392, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "65e552f1990e4edbc7777d8097b96899c1e4a7f9ef50f953dace6ee44454e4da", resolution: "resolved"),
+            ]),
+            .init(scope: .entity, member: "extension", references: [
+                .init(id: 431, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "75ff01ad024de0268b7dd9b9d23115367448099d67108d786406d8403326af65", resolution: "resolved"),
+            ]),
+            .init(scope: .entity, member: "modifierExtension", references: [
+                .init(id: 432, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "23fb07845a9781d05158f2a165aba55ba4d237862d0ac842c0bf2590de5c32cb", resolution: "resolved"),
+            ]),
+            .init(scope: .entityIdentifier, member: "assigner", references: [
+                .init(id: 440, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "4480f3808afaf74aafaccb226924f6e661e4741bc6294ea27242f9556b56c954", resolution: "resolved"),
+                .init(id: 441, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "3faf02a1f6eba22e420b08ad81b5b671a8d9e8a9fa376a2af10c0559ac28d2ab", resolution: "resolved"),
+            ]),
+            .init(scope: .entityIdentifier, member: "extension", references: [
+                .init(id: 442, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "c984fe86dac637b0d3153e15f9901e21f60aaeffa6d0673a01df31a4a46fd5e9", resolution: "resolved"),
+            ]),
+            .init(scope: .entityIdentifier, member: "period", references: [
+                .init(id: 443, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "5382bbb96c638703dc861baf01126392f33cff4726b620aa1b5a583e2b4b5d71", resolution: "resolved"),
+            ]),
+            .init(scope: .entityIdentifier, member: "use", references: [
+                .init(id: 447, canonical: "http://hl7.org/fhir/ValueSet/identifier-use|4.0.1", fingerprint: "6ba2a386a2d1fcb24fc6afcca661ba8563e3242fe72361ba247438e6543b9b27", resolution: "resolved"),
+                .init(id: 448, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "47a5170d8eca3f544d020cba4b3acfbc8e8f37d14d85c4029fbfb9429ec5f33c", resolution: "resolved"),
+            ]),
+            .init(scope: .entityWhat, member: "display", references: [
+                .init(id: 437, canonical: "http://hl7.org/fhir/StructureDefinition/string", fingerprint: "2aa4954417332644b7d0e79cfca486dfa6c26b446db8f1a4a1e6c42b7d66723a", resolution: "resolved"),
+            ]),
+            .init(scope: .entityWhat, member: "extension", references: [
+                .init(id: 438, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "c3372151661e22cd4a975545117163013f553818de9c5383a199a79bb71b7d44", resolution: "resolved"),
+            ]),
+            .init(scope: .entityWhat, member: "type", references: [
+                .init(id: 451, canonical: "http://hl7.org/fhir/ValueSet/resource-types|4.0.1", fingerprint: "8959581793cc9812a6dc127287817222b799236ad0dcfb7ae7063fa992cd6ff5", resolution: "resolved"),
+                .init(id: 452, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "e5c124f5bc79f108e3ed2e376b9d0d5a784ff089d2793950cc0b63f6ef40a729", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "contained", references: [
+                .init(id: 397, canonical: "http://hl7.org/fhir/StructureDefinition/Resource", fingerprint: "73360c623aa584305e807adbe1775f3f7bdedf1f3734662c142b995496b59452", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "implicitRules", references: [
+                .init(id: 456, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "2b982ca8b2696268f8569310583e9c4ae6b64b5e906389b48e39e1c95a66e499", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "language", references: [
+                .init(id: 457, canonical: "http://hl7.org/fhir/ValueSet/languages|4.0.1", fingerprint: "e419501058f672c9b8eecf1fac0736ee8f077f8a92604c5886ce9f0c43edcbc4", resolution: "resolved"),
+                .init(id: 458, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "8df532e22e9c084cb1d05e689d479becc7d29ba79d16a1c10f281eb50caab256", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "location", references: [
+                .init(id: 459, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "46ab40c438804bec5ece9cace4a1e0fb41ff3dd7b4ce08b6e4aa9dcf1290ef7e", resolution: "resolved"),
+                .init(id: 460, canonical: "http://hl7.org/fhir/StructureDefinition/Location|4.0.1", fingerprint: "22b6f048bc5b9d5f95b6e7b02537114920ea038fd313685afb372337aaee0e5f", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "modifierExtension", references: [
+                .init(id: 462, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "8b1434a455ff64136dc43ea74df6e0d311be1d7e52a931c987dd2c42622bd535", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "policy", references: [
+                .init(id: 465, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "a31edc00856c045d9db9a1945e1b1a842cb26820a5bee057033c8402dd228575", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "reason", references: [
+                .init(id: 467, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "117ad9a5d4bac94e52b111fb76b70aa34c7c8f3ceb7cdd0360a3d4449d3603fa", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "signature", references: [
+                .init(id: 469, canonical: "http://hl7.org/fhir/StructureDefinition/Signature", fingerprint: "8c41edfaa1c4d32b6bfc005579f5d57d9ba4baceff2ba99c4c4e0b6df5779438", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "text", references: [
+                .init(id: 473, canonical: "http://hl7.org/fhir/StructureDefinition/Narrative", fingerprint: "381eb43fca6fe7cd1b6a96d16c030d1b774ffe29d1db545d31bba38031797c3d", resolution: "resolved"),
+            ]),
+        ],
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-conversion-provenance","0.10.0"]: [
+            .init(scope: .agent, member: "extension", references: [
+                .init(id: 361, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "f36eef41c4fc1963ac65699d5fb8b05e11cd33566f2da5062a447985428b9a6e", resolution: "resolved"),
+                .init(id: 382, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "4a6e92189c4136978c4976ebf9c95297ae4045709f1fc4d7c9a1683102860f67", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "modifierExtension", references: [
+                .init(id: 362, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "fd20e62bf5128c41986baf5f2c4c181b60f4f2ad194137b87557db0bbead6e17", resolution: "resolved"),
+                .init(id: 383, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "16114c82ec48ec3d2682b158a3a92229cc1753461c09685a83789ecc801c88e9", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "onBehalfOf", references: [
+                .init(id: 363, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "dc652c749229dc47b959f8d40219e8addc51ae4fe50b0442458cea8b832ddc38", resolution: "resolved"),
+                .init(id: 364, canonical: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1", fingerprint: "c1297c863e4ae81f082cc7f3d879326ad7fcf31f84ef3e968affa7fe2e3bb9f1", resolution: "resolved"),
+                .init(id: 365, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "db86d77a80cbdc782adfa9659c6b47c911eb41b6164e32edbee8935e8c814347", resolution: "resolved"),
+                .init(id: 366, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "a7836fba56596f41e0952afcc8f98f784358d05ce3512bbb0d3e5ac591bc4b17", resolution: "resolved"),
+                .init(id: 367, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "7eaf94427eb61664c3dbfcf48e90a498e592a3ce491dceeec7c8f56d2ce4f720", resolution: "resolved"),
+                .init(id: 368, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "394c9399558bcacbea3b238b0fd1ddbc46dbfd94cdf4794d6e4670c7b0792ef7", resolution: "resolved"),
+                .init(id: 369, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "c0f7aa6369d87f0d83dc0468e551df685f8d3c21f96aa4ded8a06743727415cb", resolution: "resolved"),
+                .init(id: 384, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "ddcffd9bc7d3ac9114f5b60d96511264edf9c0c252409cbaa8afc49c66de9137", resolution: "resolved"),
+                .init(id: 385, canonical: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1", fingerprint: "188a1d4581434c067fe2cfba62ed56008e62b41adcc17b612a366d880ab22dd7", resolution: "resolved"),
+                .init(id: 386, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "fd92bc9ec4ddab1a7899f1351f52089081fbbf54ee2c059a1f6d3d3a2eb5c6a8", resolution: "resolved"),
+                .init(id: 387, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "f61de56aa234915f287250e83041257606d480e7c51388096ac7e152a0311676", resolution: "resolved"),
+                .init(id: 388, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "6e17760423a5165c2b175d64208d938ee23d4cc3a54af13c1b89a4139d5ed924", resolution: "resolved"),
+                .init(id: 389, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "c7fadcdfb03d45009217beb1b3ec01c3a622894c69756d60f12d0d98622ddb6e", resolution: "resolved"),
+                .init(id: 390, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "75d8ca5a953f26750bc76a2bff7d16343014c78b92c601758755dba949eedc00", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "role", references: [
+                .init(id: 370, canonical: "http://hl7.org/fhir/ValueSet/security-role-type|4.0.1", fingerprint: "04926df603a109fd60477c6a6fa87edf9f4eb71fda4ef8497512b4a9b2dd8a8b", resolution: "resolved"),
+                .init(id: 371, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "6d508bf0c8f1187b62a48af682be5b2f51f999b5d82a770f46f1c98f21ff2446", resolution: "resolved"),
+                .init(id: 391, canonical: "http://hl7.org/fhir/ValueSet/security-role-type|4.0.1", fingerprint: "bdf8b1a22f6e049ef354c26e0a781538a68ac4d346a957210bda9a0e89523daa", resolution: "resolved"),
+                .init(id: 392, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "9ae02d3d1e8a8a25e3c3301ed101d00870d6c399948f2387ebfa2fe4eb6e756f", resolution: "resolved"),
+            ]),
+            .init(scope: .entity, member: "extension", references: [
+                .init(id: 431, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "7525c274b814a7ee31d5483693db52964e0883ec2ee690f1196d872303c639ae", resolution: "resolved"),
+            ]),
+            .init(scope: .entity, member: "modifierExtension", references: [
+                .init(id: 432, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "1031137ffb08f7b146d81b905826c92cd85b797343aabe7e682dcb5aeca70930", resolution: "resolved"),
+            ]),
+            .init(scope: .entityIdentifier, member: "assigner", references: [
+                .init(id: 440, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "4935f4e898fe62072b26471b96efb8c688e2bb492bb5b7583724b3abdd91cc37", resolution: "resolved"),
+                .init(id: 441, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "1466f52c1a70af52d92a1471d75d4c3aa1a192aa353028457c626255d6d89b90", resolution: "resolved"),
+            ]),
+            .init(scope: .entityIdentifier, member: "extension", references: [
+                .init(id: 442, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "a02b838ae1965fc9974942d6836cff8fb88b1ececccae59ad3488dcdb336ee7e", resolution: "resolved"),
+            ]),
+            .init(scope: .entityIdentifier, member: "period", references: [
+                .init(id: 443, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "6efeedbc517f8a2fb1f2f1bec978fb1f0e60849368223e4bf3bc221386d7acb3", resolution: "resolved"),
+            ]),
+            .init(scope: .entityIdentifier, member: "use", references: [
+                .init(id: 447, canonical: "http://hl7.org/fhir/ValueSet/identifier-use|4.0.1", fingerprint: "13bfe7930d5b5e8abb3f9290b1a2615a18837bb53ba34cec1802dc8fd006b889", resolution: "resolved"),
+                .init(id: 448, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "0cbe8c750231df5b3af87e27ad03332277e00c0394ac2b3d3846237b0cb77cfe", resolution: "resolved"),
+            ]),
+            .init(scope: .entityWhat, member: "display", references: [
+                .init(id: 437, canonical: "http://hl7.org/fhir/StructureDefinition/string", fingerprint: "3e572890558f33665be6b2e935f1f1ff906625185e0c66587e76fe5c121f9751", resolution: "resolved"),
+            ]),
+            .init(scope: .entityWhat, member: "extension", references: [
+                .init(id: 438, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "e4ab03d9ea4c034dd0785c4a9c079c9fb34fa51e34b2adcf1c120e9620b1de2d", resolution: "resolved"),
+            ]),
+            .init(scope: .entityWhat, member: "type", references: [
+                .init(id: 451, canonical: "http://hl7.org/fhir/ValueSet/resource-types|4.0.1", fingerprint: "be5d91b748900245a5630c979f740ff24fa42a7ae44504dcbb6f4521df836ef7", resolution: "resolved"),
+                .init(id: 452, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "014e804712bcb4e550766d3d17615444a418c727e427f3ea2f356b9b8f367865", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "contained", references: [
+                .init(id: 397, canonical: "http://hl7.org/fhir/StructureDefinition/Resource", fingerprint: "ddfd2bf70ecb1d8f81748dd48eee151046e65d00169b56dc7caa15956bedf107", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "implicitRules", references: [
+                .init(id: 456, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "0489407e63ad1e737c4c08ea36779c7eca3691d7ac03ab202b1704349645e2d0", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "language", references: [
+                .init(id: 457, canonical: "http://hl7.org/fhir/ValueSet/languages|4.0.1", fingerprint: "ab6f5272ebfcaa20d782b2d27feef9cf45ac060696be5b974b32f2b93c1455a6", resolution: "resolved"),
+                .init(id: 458, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "f52aa6c6803e50075490705c17a426c5ae73ea6fd581cd1adba8569448e36608", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "location", references: [
+                .init(id: 459, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "f5e4efb1041463b29e4a31b36b779e5030a9ec0d839086ea3510f78a0927ed78", resolution: "resolved"),
+                .init(id: 460, canonical: "http://hl7.org/fhir/StructureDefinition/Location|4.0.1", fingerprint: "a9f1157a162ee12841d7cae13a7deab6ac22013e04f6e306dccccc3fcd51a9b0", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "modifierExtension", references: [
+                .init(id: 462, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "441bdb15aafa4f1126f8a684b9b98cf999fb29c3fc8051ba1da81d0e578d6aa0", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "policy", references: [
+                .init(id: 465, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "84732bb586649a49067639454e484a23f91386d72781c6f4f9c7914d1d7bd64e", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "reason", references: [
+                .init(id: 467, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "5e82674929cda95b7903318d7ef43a4222cbd818e26c39e84079c9a7f5551f6c", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "signature", references: [
+                .init(id: 469, canonical: "http://hl7.org/fhir/StructureDefinition/Signature", fingerprint: "3d1be57d64f9a2a75bcf945239a3f80070c9ff6e6b6c9a0602b12ff5c78b0d2c", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "text", references: [
+                .init(id: 473, canonical: "http://hl7.org/fhir/StructureDefinition/Narrative", fingerprint: "a75fe5e8ec6e907d6b54d9f055c4e29a1cfce4f4b4899028feecbfa92eb82f6a", resolution: "resolved"),
+            ]),
+        ],
+    ]
+    static let activeConversionPopulatedBounds: [[String]: [ConversionProvenanceValidation.PopulatedField: [StructuralRuleEvaluator.Rule]]] = [
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance","0.10.0"]: [
+            .extensions: [
+                .init(id: 1516, canonicalRule: "{\"element\":\"Provenance.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.extension\",\"value\":\"*\"}", predicate: .unboundedMaximum),
+                .init(id: 1517, canonicalRule: "{\"element\":\"Provenance.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.extension\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .recordVersion: [
+                .init(id: 1524, canonicalRule: "{\"element\":\"Provenance.extension:recordVersion\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.extension\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1525, canonicalRule: "{\"element\":\"Provenance.extension:recordVersion\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.extension\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .occurred: [
+                .init(id: 1543, canonicalRule: "{\"element\":\"Provenance.occurred[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.occurred[x]\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1544, canonicalRule: "{\"element\":\"Provenance.occurred[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.occurred[x]\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .agentWho: [
+                .init(id: 1615, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.agent.who\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1616, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.agent.who\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .assemblerType: [
+                .init(id: 1649, canonicalRule: "{\"element\":\"Provenance.agent:assembler.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.agent.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1650, canonicalRule: "{\"element\":\"Provenance.agent:assembler.type\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.agent.type\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .assemblerWho: [
+                .init(id: 1662, canonicalRule: "{\"element\":\"Provenance.agent:assembler.who\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.agent.who\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1663, canonicalRule: "{\"element\":\"Provenance.agent:assembler.who\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.agent.who\",\"value\":1}", predicate: .minimum(1)),
+            ],
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-conversion-provenance","0.10.0"]: [
+            .extensions: [
+                .init(id: 1516, canonicalRule: "{\"element\":\"Provenance.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.extension\",\"value\":\"*\"}", predicate: .unboundedMaximum),
+                .init(id: 1517, canonicalRule: "{\"element\":\"Provenance.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.extension\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .recordVersion: [
+                .init(id: 1524, canonicalRule: "{\"element\":\"Provenance.extension:recordVersion\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.extension\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1525, canonicalRule: "{\"element\":\"Provenance.extension:recordVersion\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.extension\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .occurred: [
+                .init(id: 1543, canonicalRule: "{\"element\":\"Provenance.occurred[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.occurred[x]\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1544, canonicalRule: "{\"element\":\"Provenance.occurred[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.occurred[x]\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .agentWho: [
+                .init(id: 1615, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.agent.who\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1616, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.agent.who\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .assemblerType: [
+                .init(id: 1649, canonicalRule: "{\"element\":\"Provenance.agent:assembler.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.agent.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1650, canonicalRule: "{\"element\":\"Provenance.agent:assembler.type\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.agent.type\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .assemblerWho: [
+                .init(id: 1662, canonicalRule: "{\"element\":\"Provenance.agent:assembler.who\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.agent.who\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1663, canonicalRule: "{\"element\":\"Provenance.agent:assembler.who\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.agent.who\",\"value\":1}", predicate: .minimum(1)),
+            ],
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance","0.10.0"]: [
+            .extensions: [
+                .init(id: 1516, canonicalRule: "{\"element\":\"Provenance.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.extension\",\"value\":\"*\"}", predicate: .unboundedMaximum),
+                .init(id: 1517, canonicalRule: "{\"element\":\"Provenance.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.extension\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .recordVersion: [
+                .init(id: 1524, canonicalRule: "{\"element\":\"Provenance.extension:recordVersion\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.extension\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1525, canonicalRule: "{\"element\":\"Provenance.extension:recordVersion\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.extension\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .occurred: [
+                .init(id: 1543, canonicalRule: "{\"element\":\"Provenance.occurred[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.occurred[x]\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1544, canonicalRule: "{\"element\":\"Provenance.occurred[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.occurred[x]\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .agentWho: [
+                .init(id: 1615, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.agent.who\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1616, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.agent.who\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .assemblerType: [
+                .init(id: 1649, canonicalRule: "{\"element\":\"Provenance.agent:assembler.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.agent.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1650, canonicalRule: "{\"element\":\"Provenance.agent:assembler.type\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.agent.type\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .assemblerWho: [
+                .init(id: 1662, canonicalRule: "{\"element\":\"Provenance.agent:assembler.who\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.agent.who\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1663, canonicalRule: "{\"element\":\"Provenance.agent:assembler.who\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.agent.who\",\"value\":1}", predicate: .minimum(1)),
+            ],
+        ],
+        ["org.grovealliance.fhir.providers#0.10.0","https://grovealliance.org/fhir/providers/StructureDefinition/providers-conversion-provenance","0.10.0"]: [
+            .extensions: [
+                .init(id: 1516, canonicalRule: "{\"element\":\"Provenance.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.extension\",\"value\":\"*\"}", predicate: .unboundedMaximum),
+                .init(id: 1517, canonicalRule: "{\"element\":\"Provenance.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.extension\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .recordVersion: [
+                .init(id: 1524, canonicalRule: "{\"element\":\"Provenance.extension:recordVersion\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.extension\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1525, canonicalRule: "{\"element\":\"Provenance.extension:recordVersion\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.extension\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .occurred: [
+                .init(id: 1543, canonicalRule: "{\"element\":\"Provenance.occurred[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.occurred[x]\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1544, canonicalRule: "{\"element\":\"Provenance.occurred[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.occurred[x]\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .agentWho: [
+                .init(id: 1615, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.agent.who\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1616, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.agent.who\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .assemblerType: [
+                .init(id: 1649, canonicalRule: "{\"element\":\"Provenance.agent:assembler.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.agent.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1650, canonicalRule: "{\"element\":\"Provenance.agent:assembler.type\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.agent.type\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .assemblerWho: [
+                .init(id: 1662, canonicalRule: "{\"element\":\"Provenance.agent:assembler.who\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.agent.who\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1663, canonicalRule: "{\"element\":\"Provenance.agent:assembler.who\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.agent.who\",\"value\":1}", predicate: .minimum(1)),
+            ],
+        ],
+        ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-conversion-provenance","0.10.0"]: [
+            .extensions: [
+                .init(id: 1516, canonicalRule: "{\"element\":\"Provenance.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.extension\",\"value\":\"*\"}", predicate: .unboundedMaximum),
+                .init(id: 1517, canonicalRule: "{\"element\":\"Provenance.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.extension\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .recordVersion: [
+                .init(id: 1524, canonicalRule: "{\"element\":\"Provenance.extension:recordVersion\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.extension\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1525, canonicalRule: "{\"element\":\"Provenance.extension:recordVersion\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.extension\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .occurred: [
+                .init(id: 1543, canonicalRule: "{\"element\":\"Provenance.occurred[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.occurred[x]\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1544, canonicalRule: "{\"element\":\"Provenance.occurred[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.occurred[x]\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .agentWho: [
+                .init(id: 1615, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.agent.who\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1616, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.agent.who\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .assemblerType: [
+                .init(id: 1649, canonicalRule: "{\"element\":\"Provenance.agent:assembler.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.agent.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1650, canonicalRule: "{\"element\":\"Provenance.agent:assembler.type\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.agent.type\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .assemblerWho: [
+                .init(id: 1662, canonicalRule: "{\"element\":\"Provenance.agent:assembler.who\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.agent.who\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1663, canonicalRule: "{\"element\":\"Provenance.agent:assembler.who\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.agent.who\",\"value\":1}", predicate: .minimum(1)),
+            ],
+        ],
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-conversion-provenance","0.10.0"]: [
+            .extensions: [
+                .init(id: 1516, canonicalRule: "{\"element\":\"Provenance.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.extension\",\"value\":\"*\"}", predicate: .unboundedMaximum),
+                .init(id: 1517, canonicalRule: "{\"element\":\"Provenance.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.extension\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .recordVersion: [
+                .init(id: 1524, canonicalRule: "{\"element\":\"Provenance.extension:recordVersion\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.extension\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1525, canonicalRule: "{\"element\":\"Provenance.extension:recordVersion\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.extension\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .occurred: [
+                .init(id: 1543, canonicalRule: "{\"element\":\"Provenance.occurred[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.occurred[x]\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1544, canonicalRule: "{\"element\":\"Provenance.occurred[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.occurred[x]\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .agentWho: [
+                .init(id: 1615, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.agent.who\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1616, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.agent.who\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .assemblerType: [
+                .init(id: 1649, canonicalRule: "{\"element\":\"Provenance.agent:assembler.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.agent.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1650, canonicalRule: "{\"element\":\"Provenance.agent:assembler.type\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.agent.type\",\"value\":1}", predicate: .minimum(1)),
+            ],
+            .assemblerWho: [
+                .init(id: 1662, canonicalRule: "{\"element\":\"Provenance.agent:assembler.who\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.agent.who\",\"value\":\"1\"}", predicate: .maximum(1)),
+                .init(id: 1663, canonicalRule: "{\"element\":\"Provenance.agent:assembler.who\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.agent.who\",\"value\":1}", predicate: .minimum(1)),
+            ],
+        ],
+    ]
+    static let activeConversionAgentShapes: [[String]: ConversionProvenanceValidation.AgentShape] = [
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance","0.10.0"]: .init(
+            slicing: .init(id: 1582, fingerprint: "94d899201ca39e4d191680b88c3aa9e44223b1aafc7c6e5737882d514f9522c7"),
+            agent: .init(shape: 41,
+                invariant: .init(id: 1577, canonicalRule: "{\"element\":\"Provenance.agent\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "659b320268dc3d8f95d176baf8a2f002432a512fad2f44efdd11230c183227cb",
+                type: .init(id: 1583, fingerprint: "8257979bd03bbfc69d9f3f6888eb54d1368a9dffecb43c2ec01a73604d9ad542"),
+                datatype: .init(id: 360, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement", fingerprint: "d5c930acc91ac6b92cdb7ae3f0952e310ed1e47e0cf3554bfc888edf4bc8b749", resolution: "resolved")
+            ),
+            type: .init(shape: 4,
+                invariant: .init(id: 1602, canonicalRule: "{\"element\":\"Provenance.agent.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "e58d5fb952601fbd8f608f7f76431a9f93091e19655367454d8ce8a13cf28c02",
+                type: .init(id: 1606, fingerprint: "0e7f77c92714d15127f48605ff6c3d7fe80eb46df173851e59164e72bb3b266b"),
+                datatype: .init(id: 373, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "8114990abc72b9bf2515feb26ed16ebcf3c194bec860bd943ecb57d28311f6d2", resolution: "resolved")
+            ),
+            who: .init(shape: 5,
+                invariant: .init(id: 1613, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "74e4ca1cb17af40ab4161f7c16d140bf0c68b465b718bb0f9b88fbaa4e6d31c1",
+                type: nil,
+                datatype: .init(id: 374, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "8aea33275578cde3f0f880d97355ce7af8b7b576f4b668709b3495edc07f0408", resolution: "resolved")
+            ),
+            assembler: .init(shape: 41,
+                invariant: .init(id: 1623, canonicalRule: "{\"element\":\"Provenance.agent:assembler\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "2b10f4277f19c3f2f782188cb20bbf62cb4fa2a595862a525e5d531044f2dcc4",
+                type: .init(id: 1628, fingerprint: "e33f5cf1421b51f08917a74fa90f0dbafc8e92e82699df8e0c4e189b61e0771e"),
+                datatype: .init(id: 381, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement", fingerprint: "e7fee6dde234ec8623920df9ecea90be50dfef982e64e7dd696e63a31404d70b", resolution: "resolved")
+            ),
+            assemblerType: .init(shape: 4,
+                invariant: .init(id: 1647, canonicalRule: "{\"element\":\"Provenance.agent:assembler.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "738b83bb706b8ed89b863a34bc86c30274689d1776e9d931b272ec47ff45d7eb",
+                type: .init(id: 1653, fingerprint: "12e5d1b4e4d3cefbc6b9bf9821d05ef05c6e30eb3105b376a7faaf874f98e732"),
+                datatype: .init(id: 394, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "5383b4a6b4daadd2294dcdd21639f7aae14baa5fff9b74907e490f9f964a0ac5", resolution: "resolved")
+            ),
+            assemblerWho: .init(shape: 5,
+                invariant: .init(id: 1660, canonicalRule: "{\"element\":\"Provenance.agent:assembler.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "c21e48a04ca1e4ad5abc8724caa3d3539b66e660a43da0d7417d5b1924d9cd76",
+                type: nil,
+                datatype: .init(id: 395, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "bf0f5d89bc88088d009ff25daeba7648889978f27dabd6dd8feb2fd9dc9af357", resolution: "resolved")
+            ),
+        ),
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-conversion-provenance","0.10.0"]: .init(
+            slicing: .init(id: 1582, fingerprint: "57c0c6281243d8503fea79e2437bedf6a5eab142b647a31db69e5d356cf7848d"),
+            agent: .init(shape: 41,
+                invariant: .init(id: 1577, canonicalRule: "{\"element\":\"Provenance.agent\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "d74b1b087a98061100964a96d51c316fd4fca447ea99a9e6b52e9e2fa569cd06",
+                type: .init(id: 1583, fingerprint: "166af525677cf99616667a7f1a88ba7b7a1c2efdb614a678909b37b39427af08"),
+                datatype: .init(id: 360, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement", fingerprint: "37d25b40a29fafcaf8cbac337096a735a173db0b74819ad75d8a9b7c90c17d94", resolution: "resolved")
+            ),
+            type: .init(shape: 4,
+                invariant: .init(id: 1602, canonicalRule: "{\"element\":\"Provenance.agent.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "e7d6d7df240e6a3491b1955ac0575a59ab6ca5466a53b49e50296d79ed0519f4",
+                type: .init(id: 1606, fingerprint: "3d41ab66adfd6158d319e19f2983f418cae01d01be589f5c973c06a23de5bb21"),
+                datatype: .init(id: 373, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "ac6ea28e740d2cde899af1885828216dceb12fd4cbc05afc51001ba9bca56c63", resolution: "resolved")
+            ),
+            who: .init(shape: 5,
+                invariant: .init(id: 1613, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "53c04267b27635c82321ec9ab8e8a44b08e36db6c674843679ad71474acab952",
+                type: nil,
+                datatype: .init(id: 374, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "7b73a0794c410a7bc9ff2b2ec7925880349172dc69ac2cd0e62c4a5be8741278", resolution: "resolved")
+            ),
+            assembler: .init(shape: 41,
+                invariant: .init(id: 1623, canonicalRule: "{\"element\":\"Provenance.agent:assembler\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "e30ada674fb845e80e91b74bd16e8f91fb0e789a61f2948995f8976ac65a8043",
+                type: .init(id: 1628, fingerprint: "2fe38c5ee7560dcad5c493c3e17528174b9776b62e99ea696e010f49e80be731"),
+                datatype: .init(id: 381, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement", fingerprint: "793b6214bc36a5e39cb51868d47b26df0b916782bd229431a9555c7819449eb7", resolution: "resolved")
+            ),
+            assemblerType: .init(shape: 4,
+                invariant: .init(id: 1647, canonicalRule: "{\"element\":\"Provenance.agent:assembler.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "15d7e3bce59c8fdcccde21fecfec452eb02d849f59b12d1b6c4e8269ae283955",
+                type: .init(id: 1653, fingerprint: "27bc15e8b9170e992805cd860c144a0766c5d116950ad7c24dc6bc314ab8543a"),
+                datatype: .init(id: 394, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "2901a90489c18c3232612589e4bbe5de75a4d3f1114bb7b57ccb8a134903ce03", resolution: "resolved")
+            ),
+            assemblerWho: .init(shape: 5,
+                invariant: .init(id: 1660, canonicalRule: "{\"element\":\"Provenance.agent:assembler.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "f7053797a6cd431d5fc076e6d811526a083ad69752431bd344db4d295231dd6c",
+                type: nil,
+                datatype: .init(id: 395, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "91b515d1da6208c231eeadc516621c38ba20656f7873358eaa6386a005d5561a", resolution: "resolved")
+            ),
+        ),
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance","0.10.0"]: .init(
+            slicing: .init(id: 1582, fingerprint: "b690aa782fae703a7c2aa6521274377db94f1bb06c178d1339302c79b3c98b21"),
+            agent: .init(shape: 41,
+                invariant: .init(id: 1577, canonicalRule: "{\"element\":\"Provenance.agent\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "1372cf9857494c5431a38a8b799f6500dcf4f57b97ef1b00472754e49fe6ab62",
+                type: .init(id: 1583, fingerprint: "03db1d6cf2900b03b646c7ed5b9725069cc54f78b8be567e1e82effd10f37ef3"),
+                datatype: .init(id: 360, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement", fingerprint: "aea4bf265cad8dc2718ab00767cdaf66f8d7ea511a823f6a5e2496ee9376b4e7", resolution: "resolved")
+            ),
+            type: .init(shape: 4,
+                invariant: .init(id: 1602, canonicalRule: "{\"element\":\"Provenance.agent.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "f73a4ecb325afac57e44928a42aee915ced600f4d966995cb01e458590eb88ae",
+                type: .init(id: 1606, fingerprint: "81e17e99ff2a11591077b63e9ecd318c572d7d968a04284ef90d9954980f1288"),
+                datatype: .init(id: 373, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "ed5e2e518a2a27b8a7ce90f506f285396ac6f9dec148062eefd936ff8633dc45", resolution: "resolved")
+            ),
+            who: .init(shape: 5,
+                invariant: .init(id: 1613, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "e07841de82adb290c97d2533b1ef6ffd25b662af59bb35e55f6b07b3a38f0618",
+                type: nil,
+                datatype: .init(id: 374, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "f583d22977a58181dc6464f711b2f79c1eec94e6e959da092e9f073b61232469", resolution: "resolved")
+            ),
+            assembler: .init(shape: 41,
+                invariant: .init(id: 1623, canonicalRule: "{\"element\":\"Provenance.agent:assembler\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "fdd2c2038a96eecec1ab61ce34d6518618e724b2437d47d3583b0ebb0e34e111",
+                type: .init(id: 1628, fingerprint: "4e42f08f4c07c6ecfbf68936e3b9df197c39909c1c88854b09c047e3fe0ba29f"),
+                datatype: .init(id: 381, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement", fingerprint: "dffa7f494c0338d5bd19152d0852cce8a90f0446751e212f449d4fd5b29935ca", resolution: "resolved")
+            ),
+            assemblerType: .init(shape: 4,
+                invariant: .init(id: 1647, canonicalRule: "{\"element\":\"Provenance.agent:assembler.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "2366fc91b80f766836d6ca87dd98a71f047ec1f0c04a9ae1da6ae011cac3fd68",
+                type: .init(id: 1653, fingerprint: "8f12bba57149f01f61e1e6d451142aba875295e385b2227024356727f831185b"),
+                datatype: .init(id: 394, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "4ab49ceaf2248a2b78fa6cd4e11255645ae7df18f542bf68f7ad197196e0ef1c", resolution: "resolved")
+            ),
+            assemblerWho: .init(shape: 5,
+                invariant: .init(id: 1660, canonicalRule: "{\"element\":\"Provenance.agent:assembler.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "f57e33ea646e3c8ec2b278a7837df24d47fab02ad388846b3b3a7dee8d688c35",
+                type: nil,
+                datatype: .init(id: 395, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "a8db642a6a89bd725129c08e6e28f29517df4dc742ada825edf9c94d861bbfdd", resolution: "resolved")
+            ),
+        ),
+        ["org.grovealliance.fhir.providers#0.10.0","https://grovealliance.org/fhir/providers/StructureDefinition/providers-conversion-provenance","0.10.0"]: .init(
+            slicing: .init(id: 1582, fingerprint: "7abf6787f9acde99f6bb06ac4fd98b4b7680665c0752523df00645be30ca2790"),
+            agent: .init(shape: 41,
+                invariant: .init(id: 1577, canonicalRule: "{\"element\":\"Provenance.agent\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "9addf1924653efe8a702256cb0c27a4d2d10b6593bbe22215fbfc0e640a6564b",
+                type: .init(id: 1583, fingerprint: "1abdb669387ba59ffb35eedd2c71f4ce023132ce873bdb036d2ec36af4159a39"),
+                datatype: .init(id: 360, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement", fingerprint: "29bc56acaaa8007f0d6132c0f30dccb47b7246def112923d82192aa14bf626ab", resolution: "resolved")
+            ),
+            type: .init(shape: 4,
+                invariant: .init(id: 1602, canonicalRule: "{\"element\":\"Provenance.agent.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "e38f51afaa48f5a3137e7055eefc2929a692a25c2f35f95780b24cc908060813",
+                type: .init(id: 1606, fingerprint: "9616c3fa39efdb6bc3661afe03a0a7b80cb1768b98c1a6e79607965efacd2bb1"),
+                datatype: .init(id: 373, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "a9d9be16fc758e9c75e5b8369cb80bfa78630ab90eb3b22f90e23bb8a6be52fd", resolution: "resolved")
+            ),
+            who: .init(shape: 5,
+                invariant: .init(id: 1613, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "1a8da6b6d54e5159fc3ddcb2b23fd553781c8f87edd07645c0e9fcabd28991a9",
+                type: nil,
+                datatype: .init(id: 374, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "62a5c1da656fddb7d1fff681405abe195213dbe9708b3925435c143df4a7f539", resolution: "resolved")
+            ),
+            assembler: .init(shape: 41,
+                invariant: .init(id: 1623, canonicalRule: "{\"element\":\"Provenance.agent:assembler\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "bff5eb8a35bdfa4395172b992ded810ecd8d905714a30ad93aad68febfc693b0",
+                type: .init(id: 1628, fingerprint: "b4be200aaceeae8a0b5c6dfd6d9f24289b1c41678fe61fb9d193076f484a80da"),
+                datatype: .init(id: 381, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement", fingerprint: "f85b9bbd94d83bc19c5b10a2e874dc4afc69948c0ff3c25868a8f56eb69355bf", resolution: "resolved")
+            ),
+            assemblerType: .init(shape: 4,
+                invariant: .init(id: 1647, canonicalRule: "{\"element\":\"Provenance.agent:assembler.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "5f2aaab8008a350d46094edd56040bf622042e870d857033ac0ac6a7b8d8eaa6",
+                type: .init(id: 1653, fingerprint: "77ee8f48b721551033103d0fd991fe5d89ad3c41f915748dd03d799ce122d997"),
+                datatype: .init(id: 394, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "e8877a7ece86ac50f95711045ea31945a9ff522566f049b2e6bb0ee1ff5f9377", resolution: "resolved")
+            ),
+            assemblerWho: .init(shape: 5,
+                invariant: .init(id: 1660, canonicalRule: "{\"element\":\"Provenance.agent:assembler.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "2eaba637c6f10ff19a02335b81cd51d035b234bdee6ca3ba39f85ef44c2a7fb4",
+                type: nil,
+                datatype: .init(id: 395, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "27c96ceedee102fd8e9e522bf704d0b400f56a70ac7348d97ce48b914cca57c6", resolution: "resolved")
+            ),
+        ),
+        ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-conversion-provenance","0.10.0"]: .init(
+            slicing: .init(id: 1582, fingerprint: "45ba8fef64711b3b2f5f06d7c317a58ce35f017dc26f16abcc2395bdb99b4a7b"),
+            agent: .init(shape: 41,
+                invariant: .init(id: 1577, canonicalRule: "{\"element\":\"Provenance.agent\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "0e967c81d730ee6e1f974fb304bd97a068dfc9bb26a0e790a4a5e55e66617892",
+                type: .init(id: 1583, fingerprint: "2f3785bc9123c9e10d6688df6902247e3d07a658cfd13eb4ee841a75a81ae1f5"),
+                datatype: .init(id: 360, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement", fingerprint: "bd175095d33ed5b44cf4f63742f6d09b025ac324b1077dd13d313c1111406b7a", resolution: "resolved")
+            ),
+            type: .init(shape: 4,
+                invariant: .init(id: 1602, canonicalRule: "{\"element\":\"Provenance.agent.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "48e642e1514f113813ed0590dbcd26b7b54e833b15d98881891b1153ddcc3477",
+                type: .init(id: 1606, fingerprint: "430d3ffc4757fc787391a6b2665d8e55bf481d346aee941e7b076280c1cca34d"),
+                datatype: .init(id: 373, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "6e96d2ab819b6fcc4cadcf061ec9dbf9554778b46bd7deb66343cd0a0782c906", resolution: "resolved")
+            ),
+            who: .init(shape: 5,
+                invariant: .init(id: 1613, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "f912620c77008de23d886bd8f1ae7ab58248869eb0b83b727d3aa80277e925ca",
+                type: nil,
+                datatype: .init(id: 374, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "7d2a1e6d0c1d9d38b6fc96aabc073db2dd05a76b3f08bcd2b9946a935a33a1c5", resolution: "resolved")
+            ),
+            assembler: .init(shape: 41,
+                invariant: .init(id: 1623, canonicalRule: "{\"element\":\"Provenance.agent:assembler\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "d6f81cdc12011f52f180db824599b541bc761f837a2a991681f87ab5aa74413a",
+                type: .init(id: 1628, fingerprint: "faf4b718630066f0ce6b42d59333d86b099fdd0a913f8852db25077804d05f26"),
+                datatype: .init(id: 381, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement", fingerprint: "0a36ecc149b8275680a95d7f71d721110442ad4946e5b805d7eb38edc4acc2b8", resolution: "resolved")
+            ),
+            assemblerType: .init(shape: 4,
+                invariant: .init(id: 1647, canonicalRule: "{\"element\":\"Provenance.agent:assembler.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "851be30b663b89cc3c55ae4c27dd96a1912aee7868e92ff7deccff921add40c0",
+                type: .init(id: 1653, fingerprint: "8cf59eb338498676eec9787969f1e4983954889b5dc82d6dd5b9e6ebb637e4be"),
+                datatype: .init(id: 394, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "cdbd25086d239346c9867e2730e91588571761f8fac6bcb2037c34077f67dcaf", resolution: "resolved")
+            ),
+            assemblerWho: .init(shape: 5,
+                invariant: .init(id: 1660, canonicalRule: "{\"element\":\"Provenance.agent:assembler.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "0abbf4cc0fc884bdbb1a3dc16a560abb9c46b9951bd363fa8c173cc76afe2827",
+                type: nil,
+                datatype: .init(id: 395, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "7d700a93a3496be8910a466b4bd1ef0006edeba64cb4985925747eefc64457f6", resolution: "resolved")
+            ),
+        ),
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-conversion-provenance","0.10.0"]: .init(
+            slicing: .init(id: 1582, fingerprint: "4e0adb68eca7c7429bf724175aba3550d1a0967f7762ddb5d1c01695016af51c"),
+            agent: .init(shape: 41,
+                invariant: .init(id: 1577, canonicalRule: "{\"element\":\"Provenance.agent\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "74417de9cef449d9bbaa5215cf897a7b32a4ac6b7a41623d4e96102257c10928",
+                type: .init(id: 1583, fingerprint: "636f20a80d2fb0356c5eb347b893f3d01b3aa31076538967d9a21f7075574244"),
+                datatype: .init(id: 360, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement", fingerprint: "004d81b511ba1dd41f8323ee900dbe07eb069336bd76731de9ef09324e6db7b6", resolution: "resolved")
+            ),
+            type: .init(shape: 4,
+                invariant: .init(id: 1602, canonicalRule: "{\"element\":\"Provenance.agent.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "ae365c548757df49b135faa198f993574c229e948d0f6998603f402b74d879c8",
+                type: .init(id: 1606, fingerprint: "68fe7de9f54087bb23bc3d628ce8e2794dfe281f137381103f0066eb1df44b88"),
+                datatype: .init(id: 373, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "9281e5e460e6168b9624198f7ba806d49d15c1e5f6f780e491d3831b882ec9e2", resolution: "resolved")
+            ),
+            who: .init(shape: 5,
+                invariant: .init(id: 1613, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "70e994a168f3e48d297315750263ff20a2467d56e36f650aa434bf800d21ca80",
+                type: nil,
+                datatype: .init(id: 374, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "7a5d2e716f3edbbcfceb0f80045063b092cf2ad4e0285b9f018dd95f31410b9f", resolution: "resolved")
+            ),
+            assembler: .init(shape: 41,
+                invariant: .init(id: 1623, canonicalRule: "{\"element\":\"Provenance.agent:assembler\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "e4b1fea8e22e89b481e71e39410404baa17cca90f4f9a7fc2cef3929f1ec96ab",
+                type: .init(id: 1628, fingerprint: "5736016ab458bfbb86878bcaeee3a95b2bce3828e61c492971a6da5e4551d41e"),
+                datatype: .init(id: 381, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement", fingerprint: "a92cfb54cc5b33355add23b046e76b05728db43cefcf9c26f89bb75357c7fbe1", resolution: "resolved")
+            ),
+            assemblerType: .init(shape: 4,
+                invariant: .init(id: 1647, canonicalRule: "{\"element\":\"Provenance.agent:assembler.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "4a3340fd936a84c63a51f80b3310cf0a7c6f7a1113484edbbf59fa786817938e",
+                type: .init(id: 1653, fingerprint: "35fae06aaea6d8c22b50427110c6ff1217f25fa8835f88083900e9faf0ca22f9"),
+                datatype: .init(id: 394, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "b07236d633f33a34a223546e3e0e1ecd3743bc0007d055231f773d7f12a811d2", resolution: "resolved")
+            ),
+            assemblerWho: .init(shape: 5,
+                invariant: .init(id: 1660, canonicalRule: "{\"element\":\"Provenance.agent:assembler.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "9325800525d66774dfef148ec64f36eeefd7fc9c25f50b797abc93af816213c0",
+                type: nil,
+                datatype: .init(id: 395, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "5fb5be1fdf83ac9fe2155366f383afb4f4d29310966b9aed64a6bfa8d8633471", resolution: "resolved")
+            ),
+        ),
+    ]
+    static let activeConversionLogicalSources: [[String]: ConversionProvenanceValidation.LogicalSource] = [
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance","0.10.0"]: .init(
+            prerequisites: [
+                .init(rule: .init(id: 1722, fingerprint: "117846e2f9b2c5b94212d88947fa154dac13dfe00d0670888f14a79e7d34bf4f"), passed: true, occurrenceCount: 0, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1673, fingerprint: "a2ad64d0dd2b0280930c8af6eaf7bd652412e2d6402c23c6dc1b1191b68888e1"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1674, fingerprint: "716082c08fe76f41252b91e25270bc0a1cc9a8c5a6ec68c744db91bdf1d7be47"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1704, fingerprint: "1bb0581e92115c5bc25509daf7015f952dfa89351346564d9046539730a7e754"), passed: true, occurrenceCount: 1, parentIndices: [0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1705, fingerprint: "f5e0518d8c6bd9ebce812d94da629befb2aa1f42b11781fc1c68c26758d35461"), passed: true, occurrenceCount: 1, parentIndices: [0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1733, fingerprint: "cd73c43bf7dfc51ed983d43fe760b02b604a924290e91ef6f7256b03889f7866"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1734, fingerprint: "c4b86b92c8e484c46e99743f7d7cd4d563aeeacfd19e9d2363cbace72b9c4f23"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1758, fingerprint: "1c1fb42ef7744a084aabca607cea0017de0e9542773eb11544c98e13f0ee5a75"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1759, fingerprint: "69d56ef30ffac42180d94c1127726508d1862623b5a12adcf74a1723c3ae304f"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1765, fingerprint: "737306e77776ea6bb5ddd05f622b7432f313f7b17ceebaec7d3e4383cfc37ae7"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1766, fingerprint: "fd20b5db158069909acd80c36460174166432dcd7ef00260d4b5ec48f3af69f0"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1773, fingerprint: "551b382b1fe4e0cc24d45d13eb1ac1ab6dfc8c450c1a594044ef961f273a6481"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1774, fingerprint: "6837f94f70b8b6c2edd61b4e09e75ed44e69853791871d75ea10fd355f428d16"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+            ], findings: [
+                .init(rule: .init(id: 1736, fingerprint: "cb3835725d7e91d87f0b45e07dbc738b38c80981f5792f3a7b846af52a94171a"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1761, fingerprint: "95e252641dacb88822011014196e2fe31e8a2bfe3ae9ff5c8f94cb816926806a"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1762, fingerprint: "204e0002657e92247bb03f19e0c62bba7afd6b137135ec7b3eb1c4b7b547e231"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1768, fingerprint: "70acb1199418916e51e89baa52f1eebd42c4da497d4c2312ddee8da5cc7fe6cb"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+            ], references: [
+                .init(id: 435, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "9be1c4296e46aaa73c55425c4c51d17e1f264903ffa5a3c8f4b1a9b68e29ca71", resolution: "resolved"),
+                .init(id: 439, canonical: "http://hl7.org/fhir/StructureDefinition/Identifier", fingerprint: "990ebc996a406232e30cf96b243cea9e365f775eedcedbb93cbfb6d72fe80024", resolution: "resolved"),
+                .init(id: 444, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "879fb6da392e0b8cdfd4734a358cf9a189c63667bb8658e0e7e38ac601438d02", resolution: "resolved"),
+                .init(id: 446, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "c9b10bb533d20e370517a52ec8c6092875804bfe7c2647eb32418b39454fb692", resolution: "resolved"),
+                .init(id: 449, canonical: "http://hl7.org/fhir/StructureDefinition/string", fingerprint: "9fe8d88f7cbfcf3a2ed045081745658def239a38896cf1c6d68171c36823cdd8", resolution: "resolved"),
+            ]
+        ),
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-conversion-provenance","0.10.0"]: .init(
+            prerequisites: [
+                .init(rule: .init(id: 1722, fingerprint: "b37390b7c63bd99414fcf47ec0b1d2718b3c4a3a24b22f4091871083ec6f584d"), passed: true, occurrenceCount: 0, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1673, fingerprint: "f6957c8dec6fe18724be91948f16df6aa1439c9708ef5dd1a22d1fd210679b6a"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1674, fingerprint: "cd0378d1deefb9cdf844cf96becf83b700b11154c44a27e0f6ffb56e81468dcf"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1704, fingerprint: "50c82cbf7703fc979868b9c7922ef1b3233f8467d84f3d1a11fbafb3ef440408"), passed: true, occurrenceCount: 1, parentIndices: [0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1705, fingerprint: "743cf7d6b53723bc6d7a5581ca340686c06077a31dec9a510413d6f63357b23b"), passed: true, occurrenceCount: 1, parentIndices: [0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1733, fingerprint: "138f9764efea31fda0a347b5bbe1db616e2a39664e974b2bbe63de06d7d00bc5"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1734, fingerprint: "6487d06a2d864ad8f944f10772e6e5438bfbda9bcee38b16be72853c2b160354"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1758, fingerprint: "cb0276438d28ea5ad98d9c12ae78abcd18fb6cbebc721405f3c1994779be59f7"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1759, fingerprint: "9a4355c8f006a61f61899e44eedfe56b275dd5b187ebd7d8e779eda8b4357fef"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1765, fingerprint: "c05cbd59f21b64094282813b88ea5812e685708e36f2e1373d8a2aa68636f5d0"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1766, fingerprint: "7b1e359ff9437f4acd4c00cdf41e4cdbcce63e0d3e74c43555d7883b012f0fc1"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1773, fingerprint: "53254cc2ea0f14cb08b57cef0d01e338fc699d9fad7b4a99d9017a581610fa1e"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1774, fingerprint: "18e6eb21615363db2f2bf2a54e63f10fea67d29a08c5f19ef430389ba850d17c"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+            ], findings: [
+                .init(rule: .init(id: 1736, fingerprint: "7a0052d5f965b19e81b89ec8cb30b803d9c49dfd6a873afdb15b7e1fc1714050"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1761, fingerprint: "6320533fc4c7436193610cc7ef3ea5cc752ecefab2e9c11c26c6ce25dff0a391"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1762, fingerprint: "38d18c88a98fd0ffc5978c182cedf015acf453073cbbd4c45b18fe37d25b2e11"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1768, fingerprint: "cc6222cce368786af2955652adc0919f98140dab885a72df39554af022f8e009"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+            ], references: [
+                .init(id: 435, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "9eb1027c674b581652f9f56a0f980bd0b78fb6d753b565bde1e23f2e154b9b13", resolution: "resolved"),
+                .init(id: 439, canonical: "http://hl7.org/fhir/StructureDefinition/Identifier", fingerprint: "0617c43bf93e8f9b832b862f4795e740f79d581d5ad5fe4f544ea3f7428291bc", resolution: "resolved"),
+                .init(id: 444, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "725203e3e4e41b951abefb2b93c5f69c6ccd92fe759e407c1c54abbbed6cfd4a", resolution: "resolved"),
+                .init(id: 446, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "931f895ef7ddb5c17eb49432278406ed7ad607fb61bfe0f6119c21003ac7de7b", resolution: "resolved"),
+                .init(id: 449, canonical: "http://hl7.org/fhir/StructureDefinition/string", fingerprint: "816fb749c9a9a68989480355de57c6c30d2a580ab263fe27ca1aa83821c685d2", resolution: "resolved"),
+            ]
+        ),
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance","0.10.0"]: .init(
+            prerequisites: [
+                .init(rule: .init(id: 1722, fingerprint: "5ae13d31851da0b165696758fe31ddf891bc8462c5da996f758f425d8b5a6cc1"), passed: true, occurrenceCount: 0, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1673, fingerprint: "a3e7a5d7fd966758299400c35eb0eca01dbdc4d343993785c366423bd5d03726"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1674, fingerprint: "5eb442c75356bd565a1f78f36b49ad74f6f56a090736c488edfa68aeabfdc47e"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1704, fingerprint: "e90e5e8572cbd304b362bfff5b0c2e2512eb40e02030b18e3c80a15b655092b1"), passed: true, occurrenceCount: 1, parentIndices: [0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1705, fingerprint: "2d13bfa5636a38d1c4be87156bdc9022a515789fc00f60802a02fd4cd8b988e6"), passed: true, occurrenceCount: 1, parentIndices: [0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1733, fingerprint: "9680de5b59a33d7e9b90da68a11957e3bce04f9b40d28964406c3db4b68a7f39"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1734, fingerprint: "03607b4ad90b1819d9e29a80c4efc4b22be3bda9f143ba2134c21683e76dd56d"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1758, fingerprint: "52f12494a31fd21d13d31095dc97d3fd452234d7e42dd1c419b9d6ebb327442e"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1759, fingerprint: "3ed33af1db6c189689def4a5db13a4c1e2d92fe2093f6fadfdce0d0e3319b937"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1765, fingerprint: "f2e335c0d70f9ae24d1aa32cd13199a774cc3b8e6468a63e2704114c7dbb40ca"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1766, fingerprint: "cdfdb1fff49cca5989aee5983ffa2acbd919750ee15f80de81c72311bb54c106"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1773, fingerprint: "fc15c5409e10bd6251175566e1d57b653595cd54a1f063fa9a27928e304f426b"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1774, fingerprint: "5685e214fefd0ad7a1b3b228ca8ccc97e2c1ee92291589a568061d7ea07c8db3"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+            ], findings: [
+                .init(rule: .init(id: 1736, fingerprint: "f1c4fb749ce91852eb956979023802dd8d15d6c13d0c56571fbbc59c477313f3"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1761, fingerprint: "f7d48d028761079a51c4d6b79ac32fb2a1c5881bf0ef32876fc7f844397e9548"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1762, fingerprint: "df76db6be2c2636d7d4da4d43716e4ab5bed84da5fc555ee957857a402902249"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1768, fingerprint: "9d6136d24111ab7ccc5059e17b5ccd0d0aab360d50fa2c55b4472b3b89cf6f0b"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+            ], references: [
+                .init(id: 435, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "0bb8931ebf0b57800306bb549e9c5544289ffe9e03568f15e77686686b33342f", resolution: "resolved"),
+                .init(id: 439, canonical: "http://hl7.org/fhir/StructureDefinition/Identifier", fingerprint: "c61916388936afecc5371a43e68a14c28001e75fe86b9d78086c3a7c263e5257", resolution: "resolved"),
+                .init(id: 444, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "6c6cff8ed824e2860f35ed8f5a812513792f7fdf3e6e442f516331ff206ae71b", resolution: "resolved"),
+                .init(id: 446, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "a97c7a616e3a21563c56ff11019867eb71e9921f1c3dabcfa5fe51a1c1668e8c", resolution: "resolved"),
+                .init(id: 449, canonical: "http://hl7.org/fhir/StructureDefinition/string", fingerprint: "d8b27a81362ee861ac25b694821d89cf1f92158504027a623a8b1665a703581d", resolution: "resolved"),
+            ]
+        ),
+        ["org.grovealliance.fhir.providers#0.10.0","https://grovealliance.org/fhir/providers/StructureDefinition/providers-conversion-provenance","0.10.0"]: .init(
+            prerequisites: [
+                .init(rule: .init(id: 1722, fingerprint: "92425525c92d62bacd7c0e4d26b9e120180f1bd736c8bea8dc1c1fadc74883f5"), passed: true, occurrenceCount: 0, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1673, fingerprint: "185396c6e84a641710d4897395ab3f1819fa23b62abb69abb3369ebfe6233798"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1674, fingerprint: "8493642c21a5ae8e21dae9b346996ba52071f473fc3269237330b562bf8177c2"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1704, fingerprint: "f69d0213b8abde88335e82565d10481df2c17bd6a643a48b466b69a2939bde1c"), passed: true, occurrenceCount: 1, parentIndices: [0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1705, fingerprint: "8eb391202afdb3ef95c3d9c5dadb41b9b672c0016241c90afd5df32afb58c79d"), passed: true, occurrenceCount: 1, parentIndices: [0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1733, fingerprint: "426c8489f32439584714641bccecaf87a3d31202a7b6015011065bb49834c749"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1734, fingerprint: "97c8bfe653e6350b25d14d31ab42bd5b374eba4db4beb423d59c9f5f475c859b"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1758, fingerprint: "617b08f1af94352b60f967edfcedebd4cde99729290a5c1660d41488968e0ede"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1759, fingerprint: "f1563ecca39d7c49cc6f74839bc9aedf49408e089acf49c3900e3156d9c99afb"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1765, fingerprint: "34294fe6319cee378bf55364b5f091c677ac034b9e2a55032d2fd1f40921e932"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1766, fingerprint: "daa94317da5e0568be4450b19785dba39e8a7f51bfcac43a036bbebdaf294a2c"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1773, fingerprint: "7730c89ad6571e1df2f164148e369a77c8fb98e206f8bde849efc27d975e9f4c"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1774, fingerprint: "4b0e2275747df53f7000665ab4037b7e8cdd0cfd29018f30e37cedd8d88dbadb"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+            ], findings: [
+                .init(rule: .init(id: 1736, fingerprint: "1d7fba2bf375b733db9398cd64241796bf49d0236264f464d0d1b8fa0e836eb7"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1761, fingerprint: "74529175300b4367be668a28db2797034cf14f583d306cf6707d202e6d0723ad"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1762, fingerprint: "c57af47a33700f5350c938dafdaad0737299d5d6d78440089e16b13f876d55f1"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1768, fingerprint: "d0b087984592e54ee2503daddafe859e78b3eb6518ddab61d2b04d3f85ea666c"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+            ], references: [
+                .init(id: 435, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "62f858a1021178b574f42c5889ee904b18a3e93b395266806cf964c264a448a7", resolution: "resolved"),
+                .init(id: 439, canonical: "http://hl7.org/fhir/StructureDefinition/Identifier", fingerprint: "8042109746694f6f5eafdbbfd0c2c1138ec396b47cb63a4a95267ac0b7fd7bcb", resolution: "resolved"),
+                .init(id: 444, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "7fb733656eab382b1d1d3a572c30bbe428df6bb36d77288a4013133fd94722c4", resolution: "resolved"),
+                .init(id: 446, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "7930883eee8081d3d16049e9a80c1b98108e6910987d53c0cfd76f3ad5cbce4d", resolution: "resolved"),
+                .init(id: 449, canonical: "http://hl7.org/fhir/StructureDefinition/string", fingerprint: "12b691ad673baee9f2e46703f055d5364307a0c88ccc754f1a00073e9815d2c6", resolution: "resolved"),
+            ]
+        ),
+        ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-conversion-provenance","0.10.0"]: .init(
+            prerequisites: [
+                .init(rule: .init(id: 1722, fingerprint: "2af6883e41f9fd9327e61e31b4c711648b9c9ded39512149c800c0ebbfc6b820"), passed: true, occurrenceCount: 0, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1673, fingerprint: "adb7cfa19d2d138e4ac2d67046f0d8572185cb65a5a00dc7fa084405a7d4c305"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1674, fingerprint: "5aa70a82ae077ee4fbedd9bfc1aa61a15da03b3a245defa932fa728eed351bef"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1704, fingerprint: "b777e019b12ba28724700b60e3de49125fd140fe695c5a7d32cf036a5206d236"), passed: true, occurrenceCount: 1, parentIndices: [0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1705, fingerprint: "66a1e57bea6dd1440f6dc8b739f7547696d34688c95e897301fd3ec5253e7552"), passed: true, occurrenceCount: 1, parentIndices: [0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1733, fingerprint: "91d23d1d0e62b933a29a2dd6aeff3e6fb768d43da2bd620d7f3eed3e5cb3b4cf"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1734, fingerprint: "38a62126f26fa91b2d704cddf0807fbced6f791bffa78ac60f51e4f8cece2ecf"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1758, fingerprint: "3436faf29aed06fea50acbe24fd9d41bef89b419e3effb0d7fc41f55ec6ecd11"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1759, fingerprint: "5ba31a7a529ea1b2797cc3f9d47a843a36dd5600670404db26b25b8dab4fbc45"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1765, fingerprint: "9c4a47cb80af291ddc39a31300ef4c6f583c338a1bdf32126a6f506f8ac607e5"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1766, fingerprint: "e1bd045fd10f51c5cf28500ff902b5c25ea47ec72fce141cfde0972e834e77be"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1773, fingerprint: "19a42b97fee59a2b16044835fb164f913739924bb419c9a18227f584d114ef73"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1774, fingerprint: "3f50e331665eab579b52483ea8678ee9d6f5d949a5aab8416d36ce250633c7d3"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+            ], findings: [
+                .init(rule: .init(id: 1736, fingerprint: "f5c70515ab682c71a042607cbab21c9618f30b84ab99eb2a3f4bf9145327f844"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1761, fingerprint: "87edb7172a1139628d32df2a9cc355e0e6535582c098c33435f78dbba4519bda"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1762, fingerprint: "28eb3c6ce18a5d2bce35bae8c4f0cf20c6e5519ec7bd1a76f57a0700490235ad"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1768, fingerprint: "3473c15edf2a44cf85dc170fe27d4b3c8309898f6108c8523309919c42c2b4b2"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+            ], references: [
+                .init(id: 435, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "e633fff955a33173eea150e2b16ed181b03c18c87745c2674e5d22ad6fd50f94", resolution: "resolved"),
+                .init(id: 439, canonical: "http://hl7.org/fhir/StructureDefinition/Identifier", fingerprint: "d69afd60e164444425f652f79a6d525ec104c147668abaa7f2cb4efa0fb1b660", resolution: "resolved"),
+                .init(id: 444, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "55577c6aecd6bd95803fe26c911f4ecc9716e5ece41dff902f6e5c99e470d212", resolution: "resolved"),
+                .init(id: 446, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "ce08b352f4a87378c23b6fc9402ef86ff2dcc227557fc174c2fa7fa85146a1ed", resolution: "resolved"),
+                .init(id: 449, canonical: "http://hl7.org/fhir/StructureDefinition/string", fingerprint: "5b023682a8ce83346e645505278f3f0f6dc6ce228d98308fd4632298e9dff838", resolution: "resolved"),
+            ]
+        ),
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-conversion-provenance","0.10.0"]: .init(
+            prerequisites: [
+                .init(rule: .init(id: 1722, fingerprint: "55f4d9e7ca4610c5e408eac65e3a743914b3cc2796616eaab7dfcbf38de9ff61"), passed: true, occurrenceCount: 0, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1673, fingerprint: "a8592732a65b3354c00929eb5e7943a84332512060aa703bc86cc6d7aaad5370"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1674, fingerprint: "8443a4ed94eb7fd7c9a2165c5c26a7aea79f4e13b3c721515bc3b088d351b8bf"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1704, fingerprint: "d7379dddf8c1ddc391bfc9010247b87d5c526a336e2f83158d686811132e5b04"), passed: true, occurrenceCount: 1, parentIndices: [0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1705, fingerprint: "e3c968674ebc3aa41a9c5d07620d241a76249681c68cb6db2cf8fe5fb25a7886"), passed: true, occurrenceCount: 1, parentIndices: [0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1733, fingerprint: "a1cbfadefd0cdf5d7edec4890dc2f42b327f70704ff5595d64796d5bed339061"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1734, fingerprint: "9c7b1ff4e7951a8b054d67d1fe3d5708c496080142867a7c8269e8802ac65d94"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1758, fingerprint: "7a9cf063dbd92f085b9bc8b428d359e2a4d525c607a804212c3eb8a983a93e37"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1759, fingerprint: "dd4dccba50682b61b525904c2e38033cad3a60ad31cb806ceeff141b92da86d9"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1765, fingerprint: "b48a9cfb3daadfa0139f6f78a25ed5099d3e3923eda55b9fe33b8a41455a4058"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1766, fingerprint: "970b2cb42aa71a9c1e449b6fea71baa3bd18d053249586bd3917d1a4f7287c21"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1773, fingerprint: "73af598d92851e6313253fb641627a2d9b08022135839766b86e3ac7f29f7c9e"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1774, fingerprint: "a01d94e817fe4f7290584d7cede070eaefcdb5baea2e1e750cfd508a757d3401"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+            ], findings: [
+                .init(rule: .init(id: 1736, fingerprint: "9ae58cbbcf4c26bfa218651dd3d72e341437b93bb391bbe2434a33de39ecb509"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1761, fingerprint: "49fcc046735198cd5b8014a1440730ad517c8e32076f133bb160aff2c342f60d"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1762, fingerprint: "2314fb048fc2d46162d32fa28c6166963ffad8d39c405378b18bb7e5b6749e95"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1768, fingerprint: "d859d97aba5275efeb4fdb237b536e1d1d2dd0e453b59428d43c6d297b13903d"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+            ], references: [
+                .init(id: 435, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "f756b0f2a4179a6ca19f78ddaab2d06de6399a847390437707b9c76f245cbd6f", resolution: "resolved"),
+                .init(id: 439, canonical: "http://hl7.org/fhir/StructureDefinition/Identifier", fingerprint: "e0d184c1fe3de8730bbe0408a78c6be3dacb7a2431801c73d9961b5c9aa5db1d", resolution: "resolved"),
+                .init(id: 444, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "1658781481f20bb8cbf4672e6048c0f1352c2023dcef7b889940c4b950380334", resolution: "resolved"),
+                .init(id: 446, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "7740d7b5e1aad6106d7ef44941be4e15444328a512bba05d5d676bd3c21d29cd", resolution: "resolved"),
+                .init(id: 449, canonical: "http://hl7.org/fhir/StructureDefinition/string", fingerprint: "2a8d449ea3b7a38d6d2df8ac690f9df0f036820e2e861bf2a9e95249dc98c825", resolution: "resolved"),
+            ]
+        ),
+    ]
+    static let activeConversionTimeReferences: [[String]: BundleRuleEvidence.ConversionTimeReferences] = [
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance","0.10.0"]: .init(
+            recorded: .init(id: 468, canonical: "http://hl7.org/fhir/StructureDefinition/instant", fingerprint: "fe48fda9bfa342ad5ad900d6266c8acb661ab9d6438d058e1b970724ed0949ec", resolution: "resolved"),
+            occurredDateTime: .init(id: 464, canonical: "http://hl7.org/fhir/StructureDefinition/dateTime", fingerprint: "aed2635ba3b95c06ada2b2734eae983a748441c83a6c8c2c76ca5cb9b8105157", resolution: "resolved"),
+            occurredPeriod: .init(id: 463, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "c8bd4da88f2278331572ef893d5bbcf1ada92a9c1ed222b42b688cd2db501cdf", resolution: "resolved")
+        ),
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-conversion-provenance","0.10.0"]: .init(
+            recorded: .init(id: 468, canonical: "http://hl7.org/fhir/StructureDefinition/instant", fingerprint: "43999821f9318b638efea449615e6de79ba4983d651467b59d2839a070edf3a8", resolution: "resolved"),
+            occurredDateTime: .init(id: 464, canonical: "http://hl7.org/fhir/StructureDefinition/dateTime", fingerprint: "68fd9324d52267510c453a7072bd4089d8095e9951b3cb60c40838ba55194ea8", resolution: "resolved"),
+            occurredPeriod: .init(id: 463, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "e8205c3274a2d061761b5e5ec4d5ae3b038b40a0f73ea9cd1818c325bc709857", resolution: "resolved")
+        ),
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance","0.10.0"]: .init(
+            recorded: .init(id: 468, canonical: "http://hl7.org/fhir/StructureDefinition/instant", fingerprint: "c48920c58b1639a831694a5e934560e6dc3353cc494aaa8762d050f1c4579d31", resolution: "resolved"),
+            occurredDateTime: .init(id: 464, canonical: "http://hl7.org/fhir/StructureDefinition/dateTime", fingerprint: "7990692e5f2f2649e5b6e1effaea99e9ba86aa32bea44c302f1cdec82d95db98", resolution: "resolved"),
+            occurredPeriod: .init(id: 463, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "d9c341e68e3b83c157284d12b85a8845d87f9ef421c360aac7d70607486a58c3", resolution: "resolved")
+        ),
+        ["org.grovealliance.fhir.providers#0.10.0","https://grovealliance.org/fhir/providers/StructureDefinition/providers-conversion-provenance","0.10.0"]: .init(
+            recorded: .init(id: 468, canonical: "http://hl7.org/fhir/StructureDefinition/instant", fingerprint: "b8f1dd9a74937f28af046f43ba2bd3073a6f596704e30d662208caa7bd90533e", resolution: "resolved"),
+            occurredDateTime: .init(id: 464, canonical: "http://hl7.org/fhir/StructureDefinition/dateTime", fingerprint: "cac58af5194ec138b9704744330aab9ef1b774d6d53cacd05bf5f764f6838c3a", resolution: "resolved"),
+            occurredPeriod: .init(id: 463, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "af58bacb645034ac2bb4f900e1d8d5208ed94e95919aa26017ae3c58a866114a", resolution: "resolved")
+        ),
+        ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-conversion-provenance","0.10.0"]: .init(
+            recorded: .init(id: 468, canonical: "http://hl7.org/fhir/StructureDefinition/instant", fingerprint: "e29a4c2b51545445add0526567f8da39c6cc3eaaf869bfabf89b1fc84ba88c0b", resolution: "resolved"),
+            occurredDateTime: .init(id: 464, canonical: "http://hl7.org/fhir/StructureDefinition/dateTime", fingerprint: "241d1a945955b9a411fdec2b7abf56fab45d27a2b0bb994884d7bcbd21997b9e", resolution: "resolved"),
+            occurredPeriod: .init(id: 463, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "44d9b87eab6c608cd47adaf15e623fc741442a4515c86cfb160a5a377cefb3de", resolution: "resolved")
+        ),
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-conversion-provenance","0.10.0"]: .init(
+            recorded: .init(id: 468, canonical: "http://hl7.org/fhir/StructureDefinition/instant", fingerprint: "e1ebcd4d25f80a44aa94f8d0ef999f89dfdff0e9a3103e0a06e454e409349bcf", resolution: "resolved"),
+            occurredDateTime: .init(id: 464, canonical: "http://hl7.org/fhir/StructureDefinition/dateTime", fingerprint: "01bcc0078126e479b37d50af4afb5d4ecff624a53ee9563251043a473cc9b875", resolution: "resolved"),
+            occurredPeriod: .init(id: 463, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "5a347707d64b83dc7f90ce266eff00da1cbca751df9387097c4c6a18f2f78446", resolution: "resolved")
+        ),
+    ]
+    static let activeConversionRoleReferences: [[String]: BundleRuleEvidence.ConversionRoleReferences] = [
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance","0.10.0"]: .init(
+            rule: .init(id: 1694, fingerprint: "23ace7c104d05b065eab3ebc11305f22aab76e1f2eaee47adf98999fbcd8d846"),
+            tableIndex: 89,
+            binding: .init(id: 433, canonical: "http://hl7.org/fhir/ValueSet/provenance-entity-role|4.0.1", fingerprint: "b2db2d6e3c6422323dda7df68ad2ab8976bf7d9f2633fd667fce368bd1a8aca2", resolution: "resolved"),
+            datatype: .init(id: 434, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "01bac97bb8b510fdcc0524894cbeb213b5cff2c010a4b25fbaac307f04b8a54a", resolution: "resolved")
+        ),
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-conversion-provenance","0.10.0"]: .init(
+            rule: .init(id: 1694, fingerprint: "ec17f9e366b77498a5dbed76a18fba57bbaa1d2a35955cbc8fe4b30a0cb1f1b1"),
+            tableIndex: 89,
+            binding: .init(id: 433, canonical: "http://hl7.org/fhir/ValueSet/provenance-entity-role|4.0.1", fingerprint: "ce3c7bfa0ab00b39d85d16728a34ba3abd9ccfdf0a027e4d7fa0eb4307034941", resolution: "resolved"),
+            datatype: .init(id: 434, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "3466ad20d1b8e17b3e5e5138d1f53bafc47f11c98e0fd5649f81c11edb52c9bb", resolution: "resolved")
+        ),
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance","0.10.0"]: .init(
+            rule: .init(id: 1694, fingerprint: "783d89b922523c48d10f53e51dfe127d3b93ec5cb9c03798662b2bf20d486ae9"),
+            tableIndex: 89,
+            binding: .init(id: 433, canonical: "http://hl7.org/fhir/ValueSet/provenance-entity-role|4.0.1", fingerprint: "953c16c231763f24bee5d7832b28418cff3ee882607741a96062319103ab6c61", resolution: "resolved"),
+            datatype: .init(id: 434, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "248fd0476e8e5fb3a89284c8be2775fa47de2ab5cb1837162c3d9f200c682a99", resolution: "resolved")
+        ),
+        ["org.grovealliance.fhir.providers#0.10.0","https://grovealliance.org/fhir/providers/StructureDefinition/providers-conversion-provenance","0.10.0"]: .init(
+            rule: .init(id: 1694, fingerprint: "01a8a8ed0466024e8c16cd062e4ecb953909772ef0ab4b512ce46be6f878336b"),
+            tableIndex: 89,
+            binding: .init(id: 433, canonical: "http://hl7.org/fhir/ValueSet/provenance-entity-role|4.0.1", fingerprint: "b7e3ffd38d10707bfd2d2ee01311166f4e66c37a6d21fc1b49dba7fb76730317", resolution: "resolved"),
+            datatype: .init(id: 434, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "85bcd8efe3b2bb77d75347c2db75de090f876a1f018f2b71788d2225cea43f5b", resolution: "resolved")
+        ),
+        ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-conversion-provenance","0.10.0"]: .init(
+            rule: .init(id: 1694, fingerprint: "547bb7067ac3d74e87f3fc36bfa562dce28a9c6752211ecc14d7fe3cc64ea3d2"),
+            tableIndex: 89,
+            binding: .init(id: 433, canonical: "http://hl7.org/fhir/ValueSet/provenance-entity-role|4.0.1", fingerprint: "4fd124e58afdf45c5bb7efb87dd790716eca04003bc33519e965de318c8f8d54", resolution: "resolved"),
+            datatype: .init(id: 434, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "7433ac7a1b21c858329a6b3ca0f1a29ff948e0c958762d0cbfbe5e27ac3d4414", resolution: "resolved")
+        ),
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-conversion-provenance","0.10.0"]: .init(
+            rule: .init(id: 1694, fingerprint: "7018fecc5641b5581a2fa064801e56e06a175fa1884a19d7c0f4a5b64953efe0"),
+            tableIndex: 89,
+            binding: .init(id: 433, canonical: "http://hl7.org/fhir/ValueSet/provenance-entity-role|4.0.1", fingerprint: "b7797810db6735d982d054ad6848ce9c0aac199519db65a290d9368d47efc3d6", resolution: "resolved"),
+            datatype: .init(id: 434, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "fba3dc67779d607415147530bda7363248cbf7c1a6f0c528f80128cfa58cacec", resolution: "resolved")
+        ),
+    ]
 }
 
 extension GeneratedProfileValidation {
     static let exchangeEnvelopeIdentity = ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-exchange-bundle","0.10.0"]
-    static let exchangeEnvelopeCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let exchangeEnvelopeCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
+    static let exchangeEnvelopeRuleIDs = [16686,16687,16688,16689,16690,16691,16692,16693,16694,16695,16696,16697,16698,16699,16700,16701,16702,16703,16704,16705,16706,16707,16708,16709,16710,16711,16712,16713,16714,16715,16716,16717,16718,16719,16720,16721,16722,16723,16724,16725,16726,16727,16728,16729,16730,16731,16732,16733,16734,16735,16736,16737,16738,16739,16740,16741,16742,16743,16744,16745,16746,16747,16748,16749,16750,16751,16752,16753,16754,16755,16756,16757,16758,16759,16760,16761,16762,16763,16764,16765,16766,16767,16768,16769,16770,16771,16772,16773,16774,16775,16776,16777,16778,16779,16780,16781,16782,16783,16784,16785,16786,16787,16788,16789,16790,16791,16792,16793,16794,16795,16796,16797,16798,16799,16800,16801,16802,16803,16804,16805,16806,16807,16808,16809,16810,16811,16812,16813,16814,16815,16816,16817,16818,16819,16820,16821,16822,16823,16824,16825,16826,16827,16828,16829,16830,16831,16832,16833,16834,16835,16836,16837,16838,16839,16840,16841,16842,16843,16844,16845,16846,16847,16848,16849,16850,16851,16852,16853,16854,16855,16856,16857,16858,16859,16860,16861,16862,16863,16864,16865,16866,16867,16868,16869,16870,16871,16872,16873,16874,16875,16876,16877,16878,16879,16880,16881,16882,16883,16884,16885,16886,16887,16888,16889,16890,16891,16892,16893,16894,16895,16896,16897,16898,16899,16900,16901,16902,16903,16904,16905,16906,16907,16908,16909,16910,16911,16912,16913,16914,16915,16916,16917,16918,16919,16920,16921,16922,16923,16924,16925,16926,16927,16928,16929,16930,16931,16932,16933,16934,16935,16936,16937,16938,16939,16940,16941,16942,16943,16944,16945,16946,16947,16948,16949,16950,16951,16952,16953,16954,16955,16956,16957,16958,16959,16960,16961,16962,16963,16964,16965,16966,16967,16968,16969,16970,16971,16972,16973,16974,16975,16976,16977,16978,16979,16980,16981,16982,16983,16984,16985,16986,16987,16988,16989,16990,16991,16992,16993,16994,16995,16996,16997,16998,16999,17000,17001,17002,17003,17004,17005,17006,17007,17008,17009,17010,17011,17012,17013,17014,17015,17016,17017,17018,17019,17020,17021,17022,17023,17024]
+    static let exchangeEnvelopeReferenceIDs = [4157,4158,4159,4160,4161,4162,4163,4164,4165,4166,4167,4168,4169,4170,4171,4172,4173,4174,4175,4176,4177,4178,4179,4180,4181,4182,4183,4184,4185,4186,4187,4188,4189,4190,4191,4192,4193,4194,4195,4196,4197,4198,4199,4200,4201,4202,4203,4204,4205,4206,4207,4208,4209,4210,4211,4212,4213,4214]
+    static let exchangeEnvelopeNonModifierRuleIDs = [16710,16713,16718,16730,16735,16739,16745,16759,16764,16769,16774,16779,16785,16791,16798,16803,16807,16813,16825,16830,16837,16843,16849,16857,16871,16875,16880,16887,16891,16897,16910,16915,16921,16925,16931,16944,16949,16954,16959,16964,16969,16975,16979,16985,16997,17002,17007,17012,17016,17021]
+    static let exchangeEnvelopeEntryKeyConditionID = 16854
+    static let exchangeEnvelopeEntryKeyConditionCandidates = [16836,16855]
     static let exchangeEnvelopeFingerprints: [Int: String] = [
+        16711: "5c07d9dcc63362f3f1c4c87533bc71320a00f57f55001cae5d005cf1ea659542",
+        16712: "9ceb9e2a0192b85e67cb7e7fd71eff046ecd26ddf65c1867d9416b197f3aff76",
+        16721: "e4db008d4084c67dd0f27efec28b1ed89ad42ab9af7f47635f4104f09ae50923",
+        16841: "e851115622f3e35068292e92b670d4decd80d1758fdce97868d8fc85b57b1a6b",
         16850: "4b551299bf3e29cd37b963bf66bab91c2bce6548c067ff5fefad574d5aa06f5b",
         16851: "83757f49c3b7bc088154826754b5bade93a8c93f4895e82b23ab37411687e186",
         16852: "b20243266fe385282db485b44f894ae122ddd6cd1858971b2e2b34f3ff6fdfcf",
@@ -23186,6 +24393,10 @@ extension GeneratedProfileValidation {
     static let exchangeRuleAbsenceGroups: [BundleRuleEvidence.RuleAbsenceGroup] = [
         .init(scope: .root, member: "id", rules: [
             .init(id: 16716, fingerprint: "36ca752b52dbd991ba8058930085173933d110ce138e32370eeffcab70b6233f"),
+        ]),
+        .init(scope: .root, member: "identifier", rules: [
+            .init(id: 16752, fingerprint: "6dacce5058c52a9ee2cf2803e4330ce47d035a10bc3dbc8faae5de7be0a1f24d"),
+            .init(id: 16755, fingerprint: "cd001dd6d0c69fe2beaf5a02e110252b8eab77df27a470744de3ad36d854461b"),
         ]),
         .init(scope: .root, member: "language", rules: [
             .init(id: 16728, fingerprint: "5495840a54ac8cf7c5dc785787361d14ada75e783b3d8e41bace9ddd3cc01b26"),
@@ -23410,10 +24621,138 @@ extension GeneratedProfileValidation {
             fingerprint: "0fd6487fa4bf762d8379603bfd6aecbde326be23c7f367cdb8b9412db0f17a03", resolution: "resolved"
         )),
     ]
+    static let exchangeProfileOnlyMetaReference = BundleRuleEvidence.ReferenceObligation.Reference(
+        id: 4209, canonical: "http://hl7.org/fhir/StructureDefinition/Meta",
+        fingerprint: "ba4ad1ec436211c5e5687cb298f207fa624544633fddc449b485a81a5c0a3026", resolution: "resolved"
+    )
+    static let exchangeEntryBaseResourceReference = BundleRuleEvidence.ReferenceObligation.Reference(
+        id: 4175, canonical: "http://hl7.org/fhir/StructureDefinition/Resource",
+        fingerprint: "6e8da41a56559254f67ed4e97055ffa2c5b5c266154f99777942ac32a93ec9c1", resolution: "resolved"
+    )
 }
 
 extension GeneratedProfileValidation {
-    static let retractionAdmissionCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let exchangeEntryKeyContext = ProfileRuleIdentity(id: 16183, fingerprint: "a2c6ab64f0ffce8d66ab27f7e91969548be108c34a0528a93283bcc6aacacfe2")
+    static let exchangeEntryKeyAbsenceGroups: [BundleWrittenEntryChecks.AbsentBranch] = [
+        .init(parent: .extensionRoot, member: "id", zeroBounds: [
+            .init(id: 1947, fingerprint: "4637b1f763f0521f45de7d2b826bb2f66c14994a79ad7a3b88337fd7f39e8d12"),
+            .init(id: 1948, fingerprint: "84303dd9c25ffa7e31f4db0dc5ac845608b4ace1090a4319f90fc7887799944c"),
+        ], notApplicableRuleIDs: [1946,1949], references: [
+        ]),
+        .init(parent: .extensionRoot, member: "extension", zeroBounds: [
+            .init(id: 1954, fingerprint: "0065c2e0f19be2d46756ae719b727f2a7c1ff0a99c327b96891d6738396d30ba"),
+            .init(id: 2031, fingerprint: "3831d4ebdfffa7b2ee0b57636fea3e62972ff56ea0ea4698f25cf15d40413cfd"),
+        ], notApplicableRuleIDs: [1950,1951,1952,1956,1955], references: [
+            .init(id: 535, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "ca52e4ca2f7dc94203b4267bca6cfb6c23fe5da2a8d1378af860f989d79a88bb", resolution: "resolved"),
+        ]),
+        .init(parent: .identifier, member: "id", zeroBounds: [
+            .init(id: 13549, fingerprint: "30adea6b438e879cd7ce88d4811cde2967c64c851c22d6150f22af35d6f4720e"),
+            .init(id: 13550, fingerprint: "3a218eed720c8c274f15e00477de3545b230aed140baec46c8fe2783afe413c6"),
+        ], notApplicableRuleIDs: [13548,13551], references: [
+        ]),
+        .init(parent: .identifier, member: "extension", zeroBounds: [
+            .init(id: 13555, fingerprint: "e28037664fee19d5fcb0e057341d85032d24573eebfecd3f6763c6d742b558b0"),
+            .init(id: 13556, fingerprint: "49bac8179284909363dac17c73da767e194581fc957d7adce3b2485108b6e430"),
+        ], notApplicableRuleIDs: [13552,13553,13554,13558,13557], references: [
+            .init(id: 3525, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "db30f2a7a4241686d3b1ca4315244aa3d1ec14becdba942dc9f50e0f991109eb", resolution: "resolved"),
+        ]),
+        .init(parent: .identifier, member: "use", zeroBounds: [
+            .init(id: 16160, fingerprint: "8469dabf5d5b71f9913588f8fefcbe6e2e441c0e672c4ce4b302433bd3ebb422"),
+            .init(id: 16161, fingerprint: "fcab6a5c9509f2e2b3bc71a77e290f524413de3bc4c75176ce227700cb4896f0"),
+        ], notApplicableRuleIDs: [16156,16157,16158,16162], references: [
+            .init(id: 4061, canonical: "http://hl7.org/fhir/ValueSet/identifier-use|4.0.1", fingerprint: "256ea006366a6e3e93a9a4d4acc201cd612bc3f9123330ae82998ded6b176ca2", resolution: "resolved"),
+            .init(id: 4062, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "ed528b653309c4dc13e07be2043df3018c6f6a5d61e2ead621819ad886dbe15f", resolution: "resolved"),
+        ]),
+        .init(parent: .identifier, member: "period", zeroBounds: [
+            .init(id: 16175, fingerprint: "a87936286d1ea1c0704babffb2d4fdae4f914dee1e78f888e0e3cd85dce4aaf6"),
+            .init(id: 16176, fingerprint: "f5303dcb8b96e0f1cecdb264640fb2cbceb931cf11803879634df191da73db95"),
+        ], notApplicableRuleIDs: [16173,16174,16177], references: [
+            .init(id: 4058, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "41442fc54111a48cf470c31eb83d49cc26f533226e88e8f71d57e5bb52a97270", resolution: "resolved"),
+        ]),
+        .init(parent: .identifier, member: "assigner", zeroBounds: [
+            .init(id: 16180, fingerprint: "e492668d27d65d394f8c033a18df4b86067e0aa42fd67dcd812315800ba4eb96"),
+            .init(id: 16181, fingerprint: "463467815fbf8acc6b5dbae7ca185cb9978e3228cc33608dd5f3c6d874122b67"),
+        ], notApplicableRuleIDs: [16178,16179,16182], references: [
+            .init(id: 4056, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "17c115c7367cdf9457681f13c23f5faffe07fcb34c873571a2221eeff14cefe2", resolution: "resolved"),
+            .init(id: 4057, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "48c5f933cbecd612fb42fcb56a6a3f8719976356e5b9bdc7cde4e81ba2bc01ee", resolution: "resolved"),
+        ]),
+    ]
+    static let exchangeEntryKeyLiterals: [BundleWrittenEntryChecks.RequiredLiteral] = [
+        .init(parent: .extensionRoot, member: "url", typeCode: "uri", fixedValue: "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key", rules: [
+            .init(id: 2019, fingerprint: "2ac62f5c2436ccfbb34a78d69b4699ac4db90aaab4260b2ffb54b85a1e586544"),
+            .init(id: 2020, fingerprint: "863262fa134052d923fad2b0efd03c562812f215658f94367bb244472a9aad1a"),
+            .init(id: 2021, fingerprint: "b9bf5005a26b414400d73a11518a29c940c0aed44b8aa614c2fdc289e9627769"),
+            .init(id: 16184, fingerprint: "9ccf5c1f4119056acdfdf375cfdbdfa9020a5f9e913974c6236fcc59b8167606"),
+        ], datatype: nil),
+        .init(parent: .identifier, member: "system", typeCode: "uri", fixedValue: nil, rules: [
+            .init(id: 13789, fingerprint: "c91e13ef1c9c3c00f2ed20817d749f4181939294d1beb3924965c993d9347f22"),
+            .init(id: 13792, fingerprint: "617668d05cbb387d8f5bc2648555da955d87281348511ba015951e21f83dbeb2"),
+            .init(id: 13793, fingerprint: "8a25538e63cdf002440dde3a11263d20750fa78de330dc70c61025b78c53017d"),
+            .init(id: 13795, fingerprint: "f1f1ea2cc16922990cb2063651091fbc3585d3ca9ef48c85b66bfa41d4364ded"),
+        ], datatype: .init(
+            id: 3571, canonical: "http://hl7.org/fhir/StructureDefinition/uri",
+            fingerprint: "d8231aaa0b544c93182c150c85c89c1e9dc728f31440450b8a8c444d8795363f", resolution: "resolved"
+        )),
+        .init(parent: .identifier, member: "value", typeCode: "string", fixedValue: nil, rules: [
+            .init(id: 13768, fingerprint: "db3b7c64834861eb8f1a70b59e450d10771b806c230ebc5c2d85989ce31ac59d"),
+            .init(id: 13770, fingerprint: "bd611e619339ad87e051a08b48ecebe109716c75bb751503d6849594dcb5b672"),
+            .init(id: 13771, fingerprint: "ec9baca4f901184654b7c0790cdc94830ce1266bba6954420094dacfdd1fc6d1"),
+            .init(id: 16172, fingerprint: "762d4cba93ff81d889de1296ad506dcec5321a8cc8d0b4519aacf17533b97fa0"),
+        ], datatype: .init(
+            id: 4063, canonical: "http://hl7.org/fhir/StructureDefinition/string",
+            fingerprint: "ab720a7387ed98897c8efbb9309c8307492b05338e2b9795dc86b644059133ac", resolution: "resolved"
+        )),
+    ]
+    static let exchangeEntryKeyRoleType = BundleWrittenEntryChecks.RoleType(
+        shape: 4, invariant: .init(id: 16164, canonicalRule: "{\"element\":\"Extension.value[x].type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Extension.value[x].type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        rules: [
+            .init(id: 16166, fingerprint: "7f7af5da5ee0d9384206823a39ec4b24b68b54662bc1117139e729de11b7d5c5"),
+            .init(id: 16167, fingerprint: "c390e574042748ae7033c452fb8a87a7e525571447e4022584bf75c20ccd9a54"),
+            .init(id: 16170, fingerprint: "3ad8099ffd9784b94bdcec6aa0141bede8a9ff0065f07ad9be518baef9e847b2"),
+        ], datatype: .init(
+            id: 4060, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept",
+            fingerprint: "e12d2aba09f8c6fd9329cf4b023e2e8f59022f35fd661709d97444c8bba53e53", resolution: "resolved"
+        ),
+        binding: .init(
+            roles: ["context-snapshot","device-snapshot","record-version","source-output"],
+            rule: .init(id: 16163, fingerprint: "5f50508319a599c34bc9049f0f463e9902e19d9df1d00d7a3ec5cb72ebebc6ba"),
+            reference: .init(id: 4059, canonical: "http://hl7.org/fhir/ValueSet/identifier-type|4.0.1",
+                             fingerprint: "a79f77b7266f016f03bd9496e09af967b4d8504a5bff7bbef41301dd3c2f5bf8", resolution: "resolved"),
+            identifier: .init(id: 4055, canonical: "http://hl7.org/fhir/StructureDefinition/Identifier",
+                         fingerprint: "e86a95f03bd33933193fb3eac63c40d86f06c7cdc65ee6286c3c19f284a1942e", resolution: "resolved"),
+            extensionBase: .init(id: 474, canonical: "http://hl7.org/fhir/StructureDefinition/Extension",
+                         fingerprint: "87a438aeb1b0ad494762e47cb5dc38936cf395e5449df042e30373f35e083226", resolution: "resolved"),
+            envelope: .init(
+                rule: .init(id: 16861, fingerprint: "5e1b11573bbe781ab1c7c85ec6ec5a2f977eb4f1bf026e69f748c434de7caccb"),
+                keyRuleIDs: [1940,1941,1942,1943,1944,1945,1946,1947,1948,1949,1950,1951,1952,1954,1955,1956,2018,2019,2020,2021,2022,2023,2031,2034,2035,13548,13549,13550,13551,13552,13553,13554,13555,13556,13557,13558,13768,13769,13770,13771,13772,13789,13791,13792,13793,13794,13795,16155,16156,16157,16158,16159,16160,16161,16162,16163,16164,16165,16166,16167,16168,16170,16172,16173,16174,16175,16176,16177,16178,16179,16180,16181,16182,16183,16184],
+                keyReferenceIDs: [474,535,3525,3571,4055,4056,4057,4058,4059,4060,4061,4062,4063],
+                accountedMetadataIDs: [1940,1943,1944,1945,1946,1952,2018,2023,13548,13554,13769,13772,13791,13794,16159,16165,16168,16174,16179],
+                references: [
+                    .init(id: 4159, canonical: "http://hl7.org/fhir/StructureDefinition/Extension",
+                          fingerprint: "b1fb9ea96dacca96dd53b0e20fcc928a7f88b08502b3cb7fbfc6e38695eecb2f", resolution: "resolved"),
+                    .init(id: 4160, canonical: "http://hl7.org/fhir/StructureDefinition/Extension",
+                          fingerprint: "76a0a6a4c328e40160afc07efd40ebe9b3e85fb5fb8a53070e2e34b0aeb7d050", resolution: "resolved"),
+                    .init(id: 4161, canonical: "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+                          fingerprint: "9bd06ecc8709d004200c970c81bee6fb7a7599e0a2e08d3add7bd0f137d7ae5b", resolution: "resolved"),
+                ],
+                backbone: .init(id: 4158, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement",
+                             fingerprint: "5035d21feb76f83675a629b6282d12a68792635baffd2418b9b06ad40e07ec14", resolution: "resolved"),
+                bundleBase: .init(id: 4157, canonical: "http://hl7.org/fhir/StructureDefinition/Bundle",
+                             fingerprint: "b08ccab897980f871be63ab986ea24dbe5024fe6b3b517c9401e233567ab7afe", resolution: "resolved")
+            )
+        )
+    )
+    static let exchangeEntryKeyIdentifierChildDatatypes: Set<Int> = [3571, 4060, 4063]
+    static let exchangeEntryKeyIdentifierChoice: [ProfileRuleIdentity] = [
+        .init(id: 2022, fingerprint: "b9fad7e6fc2d036d68a08253a8c10a5f2d163d771e26f8aef9d81b45e97801a4"),
+        .init(id: 2034, fingerprint: "1859e11356c6e851cae9d0196fadaa93d67563753536b053696c1508ec41980e"),
+        .init(id: 2035, fingerprint: "0c9ec202c2b4878ebd380f1f45485ed5e3361c2352963073dfb9261fec803f47"),
+        .init(id: 16155, fingerprint: "e83b98fcab3937494d407d876438a21f7b54a595d0d8d51ad3d7441b907630a9"),
+    ]
+}
+
+extension GeneratedProfileValidation {
+    static let retractionAdmissionCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let retractionAdmissionApplications: [ProfileAdmissionEvaluator.Application] = [
         .init(
             identity: ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-retraction-bundle", "0.10.0"],
@@ -23668,7 +25007,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let ordinaryParentAbsenceCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let ordinaryParentAbsenceCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let ordinaryParentAbsenceProfiles: [[String]: [StructuralRuleEvaluator.OrdinaryAbsence]] = [
         ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/ActivityDefinition","4.0.1"]: [
             .init(fieldIndex: 0, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [24452, 24458, 24460, 24461]),
@@ -24755,7 +26094,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let presentCardinalityCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let presentCardinalityCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let presentCardinalityRules: [Int: String] = [
         10: "{\"element\":\"DocumentReference.id\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.id\",\"value\":0}",
         15: "{\"element\":\"DocumentReference.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.meta\",\"value\":0}",
@@ -25468,7 +26807,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let emptyOccurrenceCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let emptyOccurrenceCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let emptyOccurrenceRosterSHA256 = "f13ed1a7adfc45e730e91f849416d5c917e5a1a100c30dc2c816e30d18a35844"
     static let guardedModifierAbsenceRosterSHA256 = "544c91db3d340fc276f608a1d42633da1af0eda51d37b73c01bcd0e1283ae7ce"
     static let emptyOccurrenceMembers: [InheritedInvariantEvaluator.Member] = [
@@ -30613,7 +31952,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let identifierRootBoundsCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let identifierRootBoundsCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let identifierRootBoundRules: [Int: StructuralRuleEvaluator.Rule] = [
         58: .init(id: 58, canonicalRule: "{\"element\":\"DocumentReference.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.identifier\",\"value\":\"3\"}", predicate: .maximum(3)),
         59: .init(id: 59, canonicalRule: "{\"element\":\"DocumentReference.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.identifier\",\"value\":3}", predicate: .minimum(3)),
@@ -30902,7 +32241,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let identifierValueTypesCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let identifierValueTypesCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let identifierValueTypeRules: [Int: String] = [
         106: "{\"element\":\"DocumentReference.identifier:sourceRecord.value\",\"executionStatus\":\"unresolved\",\"kind\":\"type\",\"path\":\"DocumentReference.identifier.value\",\"value\":[{\"code\":\"string\"}]}",
         160: "{\"element\":\"DocumentReference.identifier:sourceOutput.value\",\"executionStatus\":\"unresolved\",\"kind\":\"type\",\"path\":\"DocumentReference.identifier.value\",\"value\":[{\"code\":\"string\"}]}",
@@ -31203,7 +32542,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let presentNodeCardinalityCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let presentNodeCardinalityCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let presentNodeCardinalityEmptyRosterSHA256 = "f13ed1a7adfc45e730e91f849416d5c917e5a1a100c30dc2c816e30d18a35844"
     static let presentNodeCardinalityGuardedRosterSHA256 = "544c91db3d340fc276f608a1d42633da1af0eda51d37b73c01bcd0e1283ae7ce"
     static let presentNodeAdditionalBoundRules: [Int: String] = [
@@ -31757,7 +33096,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let deviceLiteralCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let deviceLiteralCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let deviceLiteralEmptyRosterSHA256 = "f13ed1a7adfc45e730e91f849416d5c917e5a1a100c30dc2c816e30d18a35844"
     static let deviceLiteralGuardedRosterSHA256 = "544c91db3d340fc276f608a1d42633da1af0eda51d37b73c01bcd0e1283ae7ce"
     static let deviceLiteralRules: [Int: String] = [
@@ -31860,5 +33199,13 @@ extension GeneratedProfileValidation {
             38: .init(kind: .version, checks: [.init(id: 16245, child: false, invariant: true), .init(id: 16250, child: false, invariant: false), .init(id: 16280, child: true, invariant: true), .init(id: 16285, child: true, invariant: false), .init(id: 16268, child: true, invariant: true), .init(id: 16274, child: true, invariant: false)]),
             39: .init(kind: .version, checks: [.init(id: 19117, child: false, invariant: true), .init(id: 19122, child: false, invariant: false), .init(id: 19151, child: true, invariant: true), .init(id: 19155, child: true, invariant: false), .init(id: 19140, child: true, invariant: true), .init(id: 19145, child: true, invariant: false)]),
         ],
+    ]
+}
+
+extension GeneratedProfileValidation {
+    static let observationIdentifierSystemCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
+    static let observationIdentifierSystemTypes: [[String]: InheritedInvariantEvaluator.IdentifierSystemType] = [
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate","0.10.0"]: .init(field: 1891, rule: .init(id: 772, fingerprint: "0265106e0aaffc8166b6f643dc04c6b8475139466f9c8d43a38242712e31b160")),
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-observation","0.10.0"]: .init(field: 1891, rule: .init(id: 772, fingerprint: "8c98b4128aa1eaf05a3b95e5be1c34d50afc1eb62b4420b28334b318407bece4")),
     ]
 }

@@ -126,6 +126,11 @@ enum ProfileAdmissionEvaluator {
         let identifierSliceBindings: [Int]
         let opaqueFields: [OpaqueField]
         let typedPresenceOverlap: [Int]
+
+        var effectiveRuleIDs: [Int] {
+            typed + structural + nested + inherited + binding + staticInvariant + opaque + presence
+                + annotations + actorPolicy + unresolved
+        }
     }
 
     /// Typed substitutions are supplied only by the existing typed wearable owner.
@@ -275,9 +280,7 @@ extension ProfileAdmissionEvaluator {
         let fallback = Set(application.typedFallback)
         let presenceOverlap = Set(application.typedPresenceOverlap)
         let presenceRules = StaticObservationPresenceEvaluator.application(for: identity)?.rules ?? []
-        let all = application.typed + application.structural + application.nested + application.inherited + application.binding
-            + application.staticInvariant + application.opaque + application.presence + application.annotations
-            + application.actorPolicy + application.unresolved
+        let all = application.effectiveRuleIDs
         return all.count == application.effectiveCount && Set(all).count == all.count
             && Set(directIDs).count == directIDs.count && Set(bindingIDs).count == bindingIDs.count
             && application.typedFallback.count == fallback.count
