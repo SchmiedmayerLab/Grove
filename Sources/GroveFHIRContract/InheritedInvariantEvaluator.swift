@@ -132,14 +132,26 @@ enum InheritedInvariantEvaluator {
         let parents: [Int]
         let target: Int
         let sliceURL: String?
+        let identifierSliceBindingField: Int?
         let choiceType: String?
+        let component: ComponentSelection?
         let checks: [Rule]
 
-        init(parents: [Int], target: Int, sliceURL: String? = nil, choiceType: String? = nil, checks: [Rule]) {
+        init(
+            parents: [Int],
+            target: Int,
+            sliceURL: String? = nil,
+            identifierSliceBindingField: Int? = nil,
+            choiceType: String? = nil,
+            component: ComponentSelection? = nil,
+            checks: [Rule]
+        ) {
             self.parents = parents
             self.target = target
             self.sliceURL = sliceURL
+            self.identifierSliceBindingField = identifierSliceBindingField
             self.choiceType = choiceType
+            self.component = component
             self.checks = checks
         }
     }
@@ -201,9 +213,16 @@ enum InheritedInvariantEvaluator {
         remaining: inout Int
     ) -> Evaluation {
         var result = Evaluation()
+        var modifierBudget = StructuralRuleEvaluator.occurrenceBudget
+        let hasComponentFields = profile.fields.contains {
+            GeneratedProfileValidation.inheritedInvariantFields[$0].component != nil
+        }
+        let componentModifierContextIsKnown = hasComponentFields
+            && StructuralRuleEvaluator.modifierContextIsKnown(.object(root), remaining: &modifierBudget)
         for index in profile.fields {
             let field = GeneratedProfileValidation.inheritedInvariantFields[index]
-            guard case .known(let occurrences) = locate(field, root: root, remaining: &remaining) else {
+            guard field.component == nil || componentModifierContextIsKnown,
+                  case .known(let occurrences) = locate(field, root: root, remaining: &remaining) else {
                 result.unresolved += field.checks.map(\.id)
                 continue
             }
@@ -239,10 +258,22 @@ enum InheritedInvariantEvaluator {
                 ) else {
                     return .unresolved
                 }
-                let selected = if position == 0, let choiceType = field.choiceType {
-                    occurrences.filter { $0.typeCode == choiceType }
+                let selected: [Occurrence]
+                if position == 0, let bindingIndex = field.identifierSliceBindingField {
+                    guard let selector = GeneratedProfileValidation.requiredBindingFields[bindingIndex].identifierSlice,
+                          case .known(let matching) = selector.select(occurrences, remaining: &remaining, members: { $0.members }) else {
+                        return .unresolved
+                    }
+                    selected = matching
+                } else if position == 0, let component = field.component {
+                    guard case .known(let matching) = component.select(occurrences, remaining: &remaining) else {
+                        return .unresolved
+                    }
+                    selected = matching
+                } else if position == 0, let choiceType = field.choiceType {
+                    selected = occurrences.filter { $0.typeCode == choiceType }
                 } else {
-                    occurrences
+                    selected = occurrences
                 }
                 next += selected.map { .init(indices: parent.indices + [$0.index], occurrence: $0) }
             }
@@ -253,39 +284,6 @@ enum InheritedInvariantEvaluator {
             return selectURLSlice(located, url: sliceURL)
         }
         return .known(located)
-    }
-
-    /// All physical occurrences must have an unambiguous literal discriminator.
-    private static func selectURLSlice(_ located: [Located], url: String) -> LocatedResult {
-        var selected: [Located] = []
-        for occurrence in located {
-            guard let written = extensionSliceURL(occurrence.occurrence) else {
-                return .unresolved
-            }
-            if written.utf8.elementsEqual(url.utf8) {
-                selected.append(occurrence)
-            }
-        }
-        return .known(selected)
-    }
-
-    static func extensionSliceURL(_ occurrence: Occurrence) -> String? {
-        guard occurrence.representation == .object, occurrence.members["_url"] == nil,
-              let text = occurrence.members["url"]?.string, text.utf8.prefix(4097).count <= 4096,
-              text.utf8.allSatisfy({ $0.isASCIIAlphaNumeric || "-._~:/?#@!$&'()*+,;=".utf8.contains($0) }),
-              text.utf8.filter({ $0 == 35 }).count <= 1,
-              text.hasPrefix("https://") || text.hasPrefix("http://") else {
-            return nil
-        }
-        let host = text.dropFirst(text.hasPrefix("https://") ? 8 : 7).prefix { !"/?#".contains($0) }
-        let validHost = !host.isEmpty && host.split(separator: ".", omittingEmptySubsequences: false).allSatisfy { label in
-            guard let first = label.utf8.first, let last = label.utf8.last else {
-                return false
-            }
-            return first.isASCIIAlphaNumeric && last.isASCIIAlphaNumeric
-                && label.utf8.allSatisfy { $0.isASCIIAlphaNumeric || $0 == 45 }
-        }
-        return validHost ? text : nil
     }
 }
 
@@ -325,8 +323,8 @@ extension InheritedInvariantEvaluator {
         return .known(outcomes)
     }
 
-    private static func countChildren(
-        _ members: [String: LosslessJSONValue], shape: Int, remaining: inout Int
+    static func countChildren(
+        _ members: [String: LosslessJSONValue], shape: Int, remaining: inout Int, validateDescendants: Bool = false
     ) -> ChildCounts? {
         let definition = GeneratedProfileValidation.inheritedInvariantShapes[shape]
         guard members.count <= 512, members.keys.allSatisfy(definition.knownNames.contains) else {
@@ -336,6 +334,13 @@ extension InheritedInvariantEvaluator {
         for index in definition.children {
             let child = GeneratedProfileValidation.inheritedInvariantMembers[index]
             guard case .known(let occurrences) = child.read(members, remaining: &remaining) else {
+                return nil
+            }
+            if validateDescendants && !occurrences.allSatisfy({ occurrence in
+                occurrence.shape.map {
+                    countChildren(occurrence.members, shape: $0, remaining: &remaining, validateDescendants: true) != nil
+                } ?? true
+            }) {
                 return nil
             }
             if child.logical != "id" { result.nonID += occurrences.count }
@@ -480,8 +485,7 @@ extension InheritedInvariantEvaluator.Arm {
             return value.utf8.allSatisfy { (33...126).contains($0) }
         case "uri", "url", "canonical":
             // A plain absolute HTTP(S) URI is an unambiguous supported literal subset.
-            return (value.hasPrefix("https://") || value.hasPrefix("http://"))
-                && value.utf8.allSatisfy { (33...126).contains($0) } && value.count > (value.hasPrefix("https://") ? 8 : 7)
+            return InheritedInvariantEvaluator.literalAbsoluteURL(value)
         case "string", "markdown":
             return value.unicodeScalars.allSatisfy {
                 let code = $0.value

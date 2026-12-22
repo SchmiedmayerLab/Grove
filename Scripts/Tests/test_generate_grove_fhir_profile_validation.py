@@ -295,13 +295,25 @@ class ProfileGenerationTests(unittest.TestCase):
         profiles = inherited["profiles"]
         members, shapes, fields = (inherited[key] for key in ("members", "shapes", "fields"))
         self.assertEqual(len(profiles), 305)
-        applications = {"urlSliceApplications": 0, "effectiveChoiceApplications": 0}
+        applications = {"urlSliceApplications": 0, "effectiveChoiceApplications": 0, "identifierSliceApplications": 0,
+                        "componentApplications": 0}
+        binding = report["requiredBindingCoverage"]
+        binding_profiles = {tuple(profile["identity"]): profile for profile in binding["profiles"]}
         prior = {tuple(profile["identity"]): profile for profile in nested["profiles"]}
         snapshots = {tuple(row["identity"]): row for row in report["snapshots"]}
         self.assertEqual({tuple(profile["identity"]) for profile in profiles}, set(prior))
         for profile in profiles:
             identity = tuple(profile["identity"])
             row = snapshots[identity]
+            selected_bindings = binding_profiles[identity]
+            binding_ids = [binding["fields"][i]["ruleID"] for i in selected_bindings["fieldIndexes"]]
+            unresolved_bindings = [item["ruleID"] for item in selected_bindings["unmapped"]]
+            inapplicable_bindings = selected_bindings["inapplicable"]
+            required = {i for i in row["snapshotRules"] if report["rules"][i]["kind"] == "binding"
+                        and report["rules"][i]["value"]["strength"] == "required"}
+            accounted = binding_ids + unresolved_bindings + inapplicable_bindings
+            self.assertEqual(len(accounted), len(set(accounted)))
+            self.assertEqual(set(accounted), required)
             mapped = set()
             for field_index in profile["fieldIndexes"]:
                 field = fields[field_index]
@@ -311,6 +323,16 @@ class ProfileGenerationTests(unittest.TestCase):
                     member["logical"] + ("[x]" if member["choice"] else "") for member in path_members
                 ])
                 expected_element = path
+                if "identifierSliceBindingField" in field:
+                    applications["identifierSliceApplications"] += len(field["checks"])
+                    binding_index = field["identifierSliceBindingField"]
+                    self.assertIn(binding_index, selected_bindings["fieldIndexes"])
+                    descriptor = binding["fields"][binding_index]
+                    role = descriptor["identifierSlice"]["name"]
+                    root = row["type"] + ".identifier"
+                    self.assertEqual(report["rules"][descriptor["ruleID"]]["element"], root + ":" + role + ".use")
+                    self.assertTrue(path == root or path.startswith(root + "."))
+                    expected_element = root + ":" + role + path[len(root):]
                 if "effectiveChoice" in field:
                     applications["effectiveChoiceApplications"] += len(field["checks"])
                     if choice_element := field["effectiveChoice"].get("element"):
@@ -319,6 +341,15 @@ class ProfileGenerationTests(unittest.TestCase):
                     if "effectiveChoice" not in field:
                         applications["urlSliceApplications"] += len(field["checks"])
                     expected_element = field["urlSlice"]["element"]
+                if occurrence := field.get("componentOccurrence"):
+                    applications["componentApplications"] += len(field["checks"])
+                    expected_element = occurrence["element"] + path[len("Observation.component"):]
+                    partition = inherited["componentPartitions"][occurrence["partition"]]
+                    pattern = partition["patterns"][occurrence["pattern"]]
+                    self.assertTrue(any(report["rules"][i]["element"] == occurrence["element"] + ".code"
+                                        and report["rules"][i]["kind"] == "patternCodeableConcept"
+                                        and report["rules"][i]["value"] == {"coding": [pattern]}
+                                        for i in row["snapshotRules"]))
                 for check in field["checks"]:
                     identifier = check["ruleID"]
                     self.assertNotIn(identifier, mapped)
@@ -341,6 +372,18 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertEqual(applications, {key: inherited[key] for key in applications})
         self.assertTrue(all(applications.values()))
         self.assertTrue(all(count >= 0 for count in inherited["excludedRuleCounts"].values()))
+
+        voltage = {"system": "urn:iso:std:iso:11073:10101", "code": "131329"}
+        [ecg_partition] = [partition for partition in inherited["componentPartitions"] if voltage in partition["patterns"]]
+
+        def child(shape, logical):
+            [member] = [members[i] for i in shapes[shape]["children"] if members[i]["logical"] == logical]
+            return member
+
+        [sampled] = [arm for arm in child(ecg_partition["shape"], "value")["arms"] if arm["typeCode"] == "SampledData"]
+        [origin] = child(sampled["shape"], "origin")["arms"]
+        self.assertEqual(origin["typeCode"], "Quantity")
+        self.assertEqual(child(origin["shape"], "value")["arms"][0]["typeCode"], "decimal")
 
         [mobile] = [profile for profile in profiles if profile["identity"][1] == generator.MOBILE]
         mobile_fields = [fields[i] for i in mobile["fieldIndexes"]]
@@ -385,9 +428,44 @@ class ProfileGenerationTests(unittest.TestCase):
             field = updated["fields"][field_index]
             self.assertFalse(any(updated["members"][member]["logical"] == "item" for member in field["parents"]))
 
+        self.assert_component_partition(index, report)
         self.assert_url_slices(index, inherited)
         self.assert_effective_choices(index, report)
 
+
+    def assert_component_partition(self, index, report):
+        from generate_grove_fhir_required_bindings import component_slice_selectors
+
+        panel_url = generator.GROVE + "mobile/StructureDefinition/grove-mobile-blood-pressure"
+        core_url = generator.FHIR + "bp"
+        [panel] = [row for row in report["snapshots"] if row["identity"][1] == panel_url]
+        [core] = [row for row in report["snapshots"] if row["identity"][1] == core_url]
+        root = "Observation.component"
+        systolic, diastolic = root + ":systolic", root + ":diastolic"
+        elements = generator.rows(index.resources[(*panel["identity"], "StructureDefinition")])
+        expected = {systolic: {"system": "http://loinc.org", "code": "8480-6"},
+                    diastolic: {"system": "http://loinc.org", "code": "8462-4"}}
+        self.assertEqual(component_slice_selectors(index, panel, elements), (False, expected))
+        self.assertIsNone(component_slice_selectors(
+            index, core, generator.rows(index.resources[(*core["identity"], "StructureDefinition")])
+        ))
+
+        altered = deepcopy(elements)
+        altered[root]["slicing"]["rules"] = "closed"
+        self.assertEqual(component_slice_selectors(index, panel, altered), (True, expected))
+        for path, change in (
+            (root, {"slicing": {**elements[root]["slicing"], "ordered": True}}),
+            (root, {"isModifier": True}),
+            (diastolic, {"max": "0"}),
+            (diastolic, {"slicing": elements[root]["slicing"]}),
+            (diastolic + ".code", {"patternCodeableConcept": {"coding": [{"system": "http://LOINC.org", "code": "8480-6"}]}}),
+            (diastolic + ".code", {"patternCodeableConcept": {"coding": [expected[systolic], expected[diastolic]]}}),
+            (diastolic + ".code", {"fixedCodeableConcept": {"coding": [expected[diastolic]]}}),
+        ):
+            with self.subTest(path=path, change=change):
+                altered = deepcopy(elements)
+                altered[path].update(change)
+                self.assertIsNone(component_slice_selectors(index, panel, altered))
 
     def assert_url_slices(self, index, inherited):
         from generate_grove_fhir_inherited_invariants import extension_slice_selectors
