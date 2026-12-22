@@ -11,12 +11,12 @@
 
 /// Snapshot-derived facts for first-stage wearable profile validation. They do not establish rule execution or admission qualification.
 package enum GeneratedProfileValidation {
-    package static let guideRevision = "67cdc0bbd97b6881a185a9847279a149b3be6df8"
+    package static let guideRevision = "c8ef98700840a3895dd80f6d8b11a073e31199b7"
     package static let guideVersion = "0.10.0"
     package static let fhirVersion = "4.0.1"
-    package static let buildProvenanceSHA256 = "6ede820675f73d38b75b8efb9c1a2664ba54f48f40c9ce192a3d04cd844f3e32"
-    package static let sourceEvidenceSHA256 = "b8e5eb699b4ad84d382f9da5c38247fe159e4f47070afa342bb3e786991c2371"
-    package static let coverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    package static let buildProvenanceSHA256 = "093c6802ac13e70ab3ebd5a2e253f06b4412bbae1049fabfddf72176b56a6e5f"
+    package static let sourceEvidenceSHA256 = "bbb085360b074b2a8a912908a9b74a1ef0b18b29caa59c220f42311a09050cba"
+    package static let coverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     package static let nativeAdmissionQualified = false
 
     package struct Cardinality: Hashable, Sendable {
@@ -134,12 +134,12 @@ package enum GeneratedProfileValidation {
             .init(identity: "hl7.fhir.r4.core#4.0.1", sha256: "ebd7731df7d36b5b7d39d5fb6c9d77b44bb7fe5742f1a2e87f164738c3289d44"),
             .init(identity: "hl7.fhir.uv.extensions.r4#5.4.0", sha256: "e93eb1ece7d14e6b3dfaa7af5ac510577957cb5fd2b61ef95cdcfbbdca81c96d"),
             .init(identity: "hl7.terminology.r4#7.5.0", sha256: "1da3004587602c3f5120061abc2309fef1f96668a477a9964354fa9af6fa6e60"),
-            .init(identity: "org.grovealliance.fhir.clinical-records#0.10.0", sha256: "7363e90e1588ff605e062db53cd92a07c1754d99d81666b9aea3087d735ac214"),
-            .init(identity: "org.grovealliance.fhir.healthkit#0.10.0", sha256: "f86604bbded58e283382abc2f7897235ba09dc60458eb6e6d1ed967219be9df0"),
-            .init(identity: "org.grovealliance.fhir.mobile#0.10.0", sha256: "e07eda3f010cb0bb00d788a91994fb576bc9d5a4c7d828ae3d4c68fae4153125"),
-            .init(identity: "org.grovealliance.fhir.providers#0.10.0", sha256: "e764d992e0577d454096fe0eae3695994d30df0b026b7c8723589db3f102853c"),
-            .init(identity: "org.grovealliance.fhir.sensor#0.10.0", sha256: "80585f594da7efa2eb63e5e93edc0c24182d0b9e4c6e106b3f511f09f2e2f200"),
-            .init(identity: "org.grovealliance.fhir.withings#0.10.0", sha256: "7f22849728eca1175e6f34aee068886cd12032a203874f801944369225b9f326"),
+            .init(identity: "org.grovealliance.fhir.clinical-records#0.10.0", sha256: "ddab48c3a21222bb17e5cc1306c5b7b68ab059c158dbe42073012371f3b7a5c2"),
+            .init(identity: "org.grovealliance.fhir.healthkit#0.10.0", sha256: "9bfc2480f5e6117686ebb488c74ff78731feb3769112048ee3268fb947ac1267"),
+            .init(identity: "org.grovealliance.fhir.mobile#0.10.0", sha256: "b2a87680d3d13823a7d7f8a481a92f7647a05e597595e35000a75a636ca75eba"),
+            .init(identity: "org.grovealliance.fhir.providers#0.10.0", sha256: "595f4a8cc430cdb1c289a426725fbb0045d3c66031c9cc1edae62ecb662cd18a"),
+            .init(identity: "org.grovealliance.fhir.sensor#0.10.0", sha256: "8956206df4188a66a4e1a7a562d71bcb7a191e519424ee40cb2513ad865674d1"),
+            .init(identity: "org.grovealliance.fhir.withings#0.10.0", sha256: "c860d20ace89e67cf67e5be4c4d06c4ce8edd55c338092992d3f487f5bff9c23"),
         ]
     )
 
@@ -16040,7 +16040,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let heartRateAdmissionCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let heartRateAdmissionCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let snapshotRuleDispositions: [[String]: ProfileAdmissionEvaluator.RuleDisposition] = [
         ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/ActivityDefinition", "4.0.1"]: .init(annotations: [24197, 24225, 24265, 24414, 24446, 24523], actorPolicy: []),
         ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Address", "4.0.1"]: .init(annotations: [29335, 29355], actorPolicy: []),
@@ -16856,8 +16856,8 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let clinicalAdmissionCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
-    static let clinicalPayloadCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let clinicalAdmissionCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
+    static let clinicalPayloadCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let clinicalProfileSelections: [DocumentProfileSelection] = [
         .init(direct: [.init(package: "org.grovealliance.fhir.clinical-records#0.10.0", canonical: "https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-document", version: "0.10.0")], imposed: [], unresolvedProfileReferenceIDs: [42]),
         .init(direct: [.init(package: "org.grovealliance.fhir.clinical-records#0.10.0", canonical: "https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-attachment", version: "0.10.0")], imposed: [], unresolvedProfileReferenceIDs: [42]),
@@ -16986,7 +16986,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let recordingAdmissionCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let recordingAdmissionCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let recordingProfileSelections: [DocumentProfileSelection] = [
         .init(direct: [.init(package: "org.grovealliance.fhir.sensor#0.10.0", canonical: "https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-recording-document", version: "0.10.0")], imposed: [], unresolvedProfileReferenceIDs: [42]),
         .init(direct: [.init(package: "org.grovealliance.fhir.sensor#0.10.0", canonical: "https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-recording-document", version: "0.10.0"), .init(package: "org.grovealliance.fhir.healthkit#0.10.0", canonical: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-recording-document", version: "0.10.0")], imposed: [], unresolvedProfileReferenceIDs: [42]),
@@ -17082,7 +17082,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let questionnaireAdmissionCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let questionnaireAdmissionCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let questionnaireAdmissionModes: [QuestionnaireProfileInspection.Mode] = [
         .init(resourceType: "Questionnaire", direct: .init(package: "org.grovealliance.fhir.questionnaire#0.10.0", canonical: "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire", version: "0.10.0"), sdcBase: .init(package: "hl7.fhir.uv.sdc#4.0.0", canonical: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire", version: "4.0.0"), unresolvedProfileReferenceIDs: [4665], containmentRules: [19200,19202,19203]),
         .init(resourceType: "QuestionnaireResponse", direct: .init(package: "org.grovealliance.fhir.questionnaire#0.10.0", canonical: "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire-response", version: "0.10.0"), sdcBase: .init(package: "hl7.fhir.uv.sdc#4.0.0", canonical: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaireresponse", version: "4.0.0"), unresolvedProfileReferenceIDs: [], containmentRules: [20204,20206,20207]),
@@ -17134,7 +17134,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let studyAdmissionCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let studyAdmissionCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let studyAdmissionModes: [StudyProfileInspection.Mode] = [
         .init(resourceType: "PlanDefinition", direct: .init(package: "org.grovealliance.fhir.study#0.10.0", canonical: "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-protocol", version: "0.10.0"), base: .init(package: "hl7.fhir.r4.core#4.0.1", canonical: "http://hl7.org/fhir/StructureDefinition/PlanDefinition", version: "4.0.1"), unresolvedProfileReferenceIDs: [], unresolvedCrossVersionBindingRuleIDs: [24885,24945,24993,25031,25049,25055,25061,25067,25073], containmentRules: [24537,24539,24540]),
         .init(resourceType: "ActivityDefinition", direct: .init(package: "org.grovealliance.fhir.study#0.10.0", canonical: "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-component", version: "0.10.0"), base: .init(package: "hl7.fhir.r4.core#4.0.1", canonical: "http://hl7.org/fhir/StructureDefinition/ActivityDefinition", version: "4.0.1"), unresolvedProfileReferenceIDs: [], unresolvedCrossVersionBindingRuleIDs: [], containmentRules: [24177,24179,24180]),
@@ -17317,7 +17317,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let adapterResourceCoverage = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let adapterResourceCoverage = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let adapterResourceApplications: [ProfileAdmissionEvaluator.Application] = [
         .init(
             identity: ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-medication-dose-event", "0.10.0"],
@@ -17413,7 +17413,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let observationAdmissionCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let observationAdmissionCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let observationAdmissionSelections: [ObservationProfileInspection.Selection] = [
         .init(identity: ["org.grovealliance.fhir.google-health#0.10.0", "https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-daily-resting-heart-rate", "0.10.0"], selectable: true, imposed: [], inherited: [["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/DomainResource", "4.0.1"], ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Observation", "4.0.1"], ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Resource", "4.0.1"], ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-observation", "0.10.0"]]),
         .init(identity: ["org.grovealliance.fhir.google-health#0.10.0", "https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-observation", "0.10.0"], selectable: true, imposed: [], inherited: [["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/DomainResource", "4.0.1"], ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Observation", "4.0.1"], ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Resource", "4.0.1"], ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-observation", "0.10.0"], ["org.grovealliance.fhir.providers#0.10.0", "https://grovealliance.org/fhir/providers/StructureDefinition/providers-observation", "0.10.0"]]),
@@ -23026,7 +23026,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let activeConversionCoverage = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let activeConversionCoverage = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let activeConversionApplications: [ProfileAdmissionEvaluator.Application] = [
         .init(
             identity: ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance", "0.10.0"],
@@ -23163,12 +23163,29 @@ extension GeneratedProfileValidation {
         ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-conversion-provenance","0.10.0"]: .init(rule: 21133, profiles: ["DocumentReference": ["https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-recording-document"], "Observation": ["https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-observation"]]),
         ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-conversion-provenance","0.10.0"]: .init(rule: 21623, profiles: ["DocumentReference": ["https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-recording-document"], "Observation": ["https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-accelerometer-observation","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-device-usage-observation","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-ecg-observation","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-keyboard-metrics-observation","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-messages-usage-observation","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-observation","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-on-wrist-observation","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-phone-usage-observation","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-ppg-observation","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-sleep-session-observation","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-visit-observation","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-wrist-temperature-observation"]]),
     ]
+    static let activeConversionReferenceIDs: [[String]: [Int]] = [
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance","0.10.0"]: [357,358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,397,398,399,400,401,402,403,404,405,406,407,408,409,410,411,412,413,414,415,416,417,418,419,420,421,422,423,424,425,426,427,428,429,430,431,432,433,434,435,436,437,438,439,440,441,442,443,444,445,446,447,448,449,450,451,452,453,454,455,456,457,458,459,460,461,462,463,464,465,466,467,468,469,470,471,472,473],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-conversion-provenance","0.10.0"]: [357,358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,397,398,431,432,433,434,435,436,437,438,439,440,441,442,443,444,445,446,447,448,449,450,451,452,453,454,455,456,457,458,459,460,461,462,463,464,465,466,467,468,469,470,473,3421,3422,3423,3424,3425,3426,3427,3428,3429,3430,3431,3432,3433],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance","0.10.0"]: [358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,397,398,431,432,433,434,435,436,437,438,439,440,441,442,443,444,445,446,447,448,449,450,451,452,453,454,455,456,457,458,459,460,461,462,463,464,465,466,467,468,469,470,473,3421,4150,4151,4152,4153,4154,4155,4156],
+        ["org.grovealliance.fhir.providers#0.10.0","https://grovealliance.org/fhir/providers/StructureDefinition/providers-conversion-provenance","0.10.0"]: [358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,397,398,431,432,433,434,435,436,437,438,439,440,441,442,443,444,445,446,447,448,449,450,451,452,453,454,455,456,457,458,459,460,461,462,463,464,465,466,467,468,469,470,473,3421,4617,4618,4619],
+        ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-conversion-provenance","0.10.0"]: [357,358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,397,398,431,432,433,434,435,436,437,438,439,440,441,442,443,444,445,446,447,448,449,450,451,452,453,454,455,456,457,458,459,460,461,462,463,464,465,466,467,468,469,470,473,3421,5090,5091],
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-conversion-provenance","0.10.0"]: [358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,397,398,400,401,402,403,404,405,406,407,408,409,410,411,412,413,431,432,433,434,435,436,437,438,439,440,441,442,443,444,445,446,447,448,449,450,451,452,453,454,455,456,457,458,459,460,461,462,463,464,465,466,467,468,469,470,473,3421,4617,5177,5178,5179,5180,5181,5182,5183,5184,5185,5186,5187,5188,5189,5190,5191,5192,5193,5194,5195,5196,5197,5198,5199,5200,5201,5202,5203,5204,5205,5206,5207,5208,5209,5210,5211,5212,5213,5214,5215,5216],
+    ]
 }
 
 extension GeneratedProfileValidation {
     static let exchangeEnvelopeIdentity = ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-exchange-bundle","0.10.0"]
-    static let exchangeEnvelopeCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let exchangeEnvelopeCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
+    static let exchangeEnvelopeRuleIDs = [16686,16687,16688,16689,16690,16691,16692,16693,16694,16695,16696,16697,16698,16699,16700,16701,16702,16703,16704,16705,16706,16707,16708,16709,16710,16711,16712,16713,16714,16715,16716,16717,16718,16719,16720,16721,16722,16723,16724,16725,16726,16727,16728,16729,16730,16731,16732,16733,16734,16735,16736,16737,16738,16739,16740,16741,16742,16743,16744,16745,16746,16747,16748,16749,16750,16751,16752,16753,16754,16755,16756,16757,16758,16759,16760,16761,16762,16763,16764,16765,16766,16767,16768,16769,16770,16771,16772,16773,16774,16775,16776,16777,16778,16779,16780,16781,16782,16783,16784,16785,16786,16787,16788,16789,16790,16791,16792,16793,16794,16795,16796,16797,16798,16799,16800,16801,16802,16803,16804,16805,16806,16807,16808,16809,16810,16811,16812,16813,16814,16815,16816,16817,16818,16819,16820,16821,16822,16823,16824,16825,16826,16827,16828,16829,16830,16831,16832,16833,16834,16835,16836,16837,16838,16839,16840,16841,16842,16843,16844,16845,16846,16847,16848,16849,16850,16851,16852,16853,16854,16855,16856,16857,16858,16859,16860,16861,16862,16863,16864,16865,16866,16867,16868,16869,16870,16871,16872,16873,16874,16875,16876,16877,16878,16879,16880,16881,16882,16883,16884,16885,16886,16887,16888,16889,16890,16891,16892,16893,16894,16895,16896,16897,16898,16899,16900,16901,16902,16903,16904,16905,16906,16907,16908,16909,16910,16911,16912,16913,16914,16915,16916,16917,16918,16919,16920,16921,16922,16923,16924,16925,16926,16927,16928,16929,16930,16931,16932,16933,16934,16935,16936,16937,16938,16939,16940,16941,16942,16943,16944,16945,16946,16947,16948,16949,16950,16951,16952,16953,16954,16955,16956,16957,16958,16959,16960,16961,16962,16963,16964,16965,16966,16967,16968,16969,16970,16971,16972,16973,16974,16975,16976,16977,16978,16979,16980,16981,16982,16983,16984,16985,16986,16987,16988,16989,16990,16991,16992,16993,16994,16995,16996,16997,16998,16999,17000,17001,17002,17003,17004,17005,17006,17007,17008,17009,17010,17011,17012,17013,17014,17015,17016,17017,17018,17019,17020,17021,17022,17023,17024]
+    static let exchangeEnvelopeReferenceIDs = [4157,4158,4159,4160,4161,4162,4163,4164,4165,4166,4167,4168,4169,4170,4171,4172,4173,4174,4175,4176,4177,4178,4179,4180,4181,4182,4183,4184,4185,4186,4187,4188,4189,4190,4191,4192,4193,4194,4195,4196,4197,4198,4199,4200,4201,4202,4203,4204,4205,4206,4207,4208,4209,4210,4211,4212,4213,4214]
+    static let exchangeEnvelopeNonModifierRuleIDs = [16710,16713,16718,16730,16735,16739,16745,16759,16764,16769,16774,16779,16785,16791,16798,16803,16807,16813,16825,16830,16837,16843,16849,16857,16871,16875,16880,16887,16891,16897,16910,16915,16921,16925,16931,16944,16949,16954,16959,16964,16969,16975,16979,16985,16997,17002,17007,17012,17016,17021]
+    static let exchangeEnvelopeEntryKeyConditionID = 16854
+    static let exchangeEnvelopeEntryKeyConditionCandidates = [16836,16855]
     static let exchangeEnvelopeFingerprints: [Int: String] = [
+        16711: "5c07d9dcc63362f3f1c4c87533bc71320a00f57f55001cae5d005cf1ea659542",
+        16712: "9ceb9e2a0192b85e67cb7e7fd71eff046ecd26ddf65c1867d9416b197f3aff76",
+        16721: "e4db008d4084c67dd0f27efec28b1ed89ad42ab9af7f47635f4104f09ae50923",
+        16841: "e851115622f3e35068292e92b670d4decd80d1758fdce97868d8fc85b57b1a6b",
         16850: "4b551299bf3e29cd37b963bf66bab91c2bce6548c067ff5fefad574d5aa06f5b",
         16851: "83757f49c3b7bc088154826754b5bade93a8c93f4895e82b23ab37411687e186",
         16852: "b20243266fe385282db485b44f894ae122ddd6cd1858971b2e2b34f3ff6fdfcf",
@@ -23186,6 +23203,10 @@ extension GeneratedProfileValidation {
     static let exchangeRuleAbsenceGroups: [BundleRuleEvidence.RuleAbsenceGroup] = [
         .init(scope: .root, member: "id", rules: [
             .init(id: 16716, fingerprint: "36ca752b52dbd991ba8058930085173933d110ce138e32370eeffcab70b6233f"),
+        ]),
+        .init(scope: .root, member: "identifier", rules: [
+            .init(id: 16752, fingerprint: "6dacce5058c52a9ee2cf2803e4330ce47d035a10bc3dbc8faae5de7be0a1f24d"),
+            .init(id: 16755, fingerprint: "cd001dd6d0c69fe2beaf5a02e110252b8eab77df27a470744de3ad36d854461b"),
         ]),
         .init(scope: .root, member: "language", rules: [
             .init(id: 16728, fingerprint: "5495840a54ac8cf7c5dc785787361d14ada75e783b3d8e41bace9ddd3cc01b26"),
@@ -23410,10 +23431,138 @@ extension GeneratedProfileValidation {
             fingerprint: "0fd6487fa4bf762d8379603bfd6aecbde326be23c7f367cdb8b9412db0f17a03", resolution: "resolved"
         )),
     ]
+    static let exchangeProfileOnlyMetaReference = BundleRuleEvidence.ReferenceObligation.Reference(
+        id: 4209, canonical: "http://hl7.org/fhir/StructureDefinition/Meta",
+        fingerprint: "ba4ad1ec436211c5e5687cb298f207fa624544633fddc449b485a81a5c0a3026", resolution: "resolved"
+    )
+    static let exchangeEntryBaseResourceReference = BundleRuleEvidence.ReferenceObligation.Reference(
+        id: 4175, canonical: "http://hl7.org/fhir/StructureDefinition/Resource",
+        fingerprint: "6e8da41a56559254f67ed4e97055ffa2c5b5c266154f99777942ac32a93ec9c1", resolution: "resolved"
+    )
 }
 
 extension GeneratedProfileValidation {
-    static let retractionAdmissionCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let exchangeEntryKeyContext = ProfileRuleIdentity(id: 16183, fingerprint: "a2c6ab64f0ffce8d66ab27f7e91969548be108c34a0528a93283bcc6aacacfe2")
+    static let exchangeEntryKeyAbsenceGroups: [BundleWrittenEntryChecks.AbsentBranch] = [
+        .init(parent: .extensionRoot, member: "id", zeroBounds: [
+            .init(id: 1947, fingerprint: "4637b1f763f0521f45de7d2b826bb2f66c14994a79ad7a3b88337fd7f39e8d12"),
+            .init(id: 1948, fingerprint: "84303dd9c25ffa7e31f4db0dc5ac845608b4ace1090a4319f90fc7887799944c"),
+        ], notApplicableRuleIDs: [1946,1949], references: [
+        ]),
+        .init(parent: .extensionRoot, member: "extension", zeroBounds: [
+            .init(id: 1954, fingerprint: "0065c2e0f19be2d46756ae719b727f2a7c1ff0a99c327b96891d6738396d30ba"),
+            .init(id: 2031, fingerprint: "3831d4ebdfffa7b2ee0b57636fea3e62972ff56ea0ea4698f25cf15d40413cfd"),
+        ], notApplicableRuleIDs: [1950,1951,1952,1956,1955], references: [
+            .init(id: 535, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "ca52e4ca2f7dc94203b4267bca6cfb6c23fe5da2a8d1378af860f989d79a88bb", resolution: "resolved"),
+        ]),
+        .init(parent: .identifier, member: "id", zeroBounds: [
+            .init(id: 13549, fingerprint: "30adea6b438e879cd7ce88d4811cde2967c64c851c22d6150f22af35d6f4720e"),
+            .init(id: 13550, fingerprint: "3a218eed720c8c274f15e00477de3545b230aed140baec46c8fe2783afe413c6"),
+        ], notApplicableRuleIDs: [13548,13551], references: [
+        ]),
+        .init(parent: .identifier, member: "extension", zeroBounds: [
+            .init(id: 13555, fingerprint: "e28037664fee19d5fcb0e057341d85032d24573eebfecd3f6763c6d742b558b0"),
+            .init(id: 13556, fingerprint: "49bac8179284909363dac17c73da767e194581fc957d7adce3b2485108b6e430"),
+        ], notApplicableRuleIDs: [13552,13553,13554,13558,13557], references: [
+            .init(id: 3525, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "db30f2a7a4241686d3b1ca4315244aa3d1ec14becdba942dc9f50e0f991109eb", resolution: "resolved"),
+        ]),
+        .init(parent: .identifier, member: "use", zeroBounds: [
+            .init(id: 16160, fingerprint: "8469dabf5d5b71f9913588f8fefcbe6e2e441c0e672c4ce4b302433bd3ebb422"),
+            .init(id: 16161, fingerprint: "fcab6a5c9509f2e2b3bc71a77e290f524413de3bc4c75176ce227700cb4896f0"),
+        ], notApplicableRuleIDs: [16156,16157,16158,16162], references: [
+            .init(id: 4061, canonical: "http://hl7.org/fhir/ValueSet/identifier-use|4.0.1", fingerprint: "256ea006366a6e3e93a9a4d4acc201cd612bc3f9123330ae82998ded6b176ca2", resolution: "resolved"),
+            .init(id: 4062, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "ed528b653309c4dc13e07be2043df3018c6f6a5d61e2ead621819ad886dbe15f", resolution: "resolved"),
+        ]),
+        .init(parent: .identifier, member: "period", zeroBounds: [
+            .init(id: 16175, fingerprint: "a87936286d1ea1c0704babffb2d4fdae4f914dee1e78f888e0e3cd85dce4aaf6"),
+            .init(id: 16176, fingerprint: "f5303dcb8b96e0f1cecdb264640fb2cbceb931cf11803879634df191da73db95"),
+        ], notApplicableRuleIDs: [16173,16174,16177], references: [
+            .init(id: 4058, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "41442fc54111a48cf470c31eb83d49cc26f533226e88e8f71d57e5bb52a97270", resolution: "resolved"),
+        ]),
+        .init(parent: .identifier, member: "assigner", zeroBounds: [
+            .init(id: 16180, fingerprint: "e492668d27d65d394f8c033a18df4b86067e0aa42fd67dcd812315800ba4eb96"),
+            .init(id: 16181, fingerprint: "463467815fbf8acc6b5dbae7ca185cb9978e3228cc33608dd5f3c6d874122b67"),
+        ], notApplicableRuleIDs: [16178,16179,16182], references: [
+            .init(id: 4056, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "17c115c7367cdf9457681f13c23f5faffe07fcb34c873571a2221eeff14cefe2", resolution: "resolved"),
+            .init(id: 4057, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "48c5f933cbecd612fb42fcb56a6a3f8719976356e5b9bdc7cde4e81ba2bc01ee", resolution: "resolved"),
+        ]),
+    ]
+    static let exchangeEntryKeyLiterals: [BundleWrittenEntryChecks.RequiredLiteral] = [
+        .init(parent: .extensionRoot, member: "url", typeCode: "uri", fixedValue: "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key", rules: [
+            .init(id: 2019, fingerprint: "2ac62f5c2436ccfbb34a78d69b4699ac4db90aaab4260b2ffb54b85a1e586544"),
+            .init(id: 2020, fingerprint: "863262fa134052d923fad2b0efd03c562812f215658f94367bb244472a9aad1a"),
+            .init(id: 2021, fingerprint: "b9bf5005a26b414400d73a11518a29c940c0aed44b8aa614c2fdc289e9627769"),
+            .init(id: 16184, fingerprint: "9ccf5c1f4119056acdfdf375cfdbdfa9020a5f9e913974c6236fcc59b8167606"),
+        ], datatype: nil),
+        .init(parent: .identifier, member: "system", typeCode: "uri", fixedValue: nil, rules: [
+            .init(id: 13789, fingerprint: "c91e13ef1c9c3c00f2ed20817d749f4181939294d1beb3924965c993d9347f22"),
+            .init(id: 13792, fingerprint: "617668d05cbb387d8f5bc2648555da955d87281348511ba015951e21f83dbeb2"),
+            .init(id: 13793, fingerprint: "8a25538e63cdf002440dde3a11263d20750fa78de330dc70c61025b78c53017d"),
+            .init(id: 13795, fingerprint: "f1f1ea2cc16922990cb2063651091fbc3585d3ca9ef48c85b66bfa41d4364ded"),
+        ], datatype: .init(
+            id: 3571, canonical: "http://hl7.org/fhir/StructureDefinition/uri",
+            fingerprint: "d8231aaa0b544c93182c150c85c89c1e9dc728f31440450b8a8c444d8795363f", resolution: "resolved"
+        )),
+        .init(parent: .identifier, member: "value", typeCode: "string", fixedValue: nil, rules: [
+            .init(id: 13768, fingerprint: "db3b7c64834861eb8f1a70b59e450d10771b806c230ebc5c2d85989ce31ac59d"),
+            .init(id: 13770, fingerprint: "bd611e619339ad87e051a08b48ecebe109716c75bb751503d6849594dcb5b672"),
+            .init(id: 13771, fingerprint: "ec9baca4f901184654b7c0790cdc94830ce1266bba6954420094dacfdd1fc6d1"),
+            .init(id: 16172, fingerprint: "762d4cba93ff81d889de1296ad506dcec5321a8cc8d0b4519aacf17533b97fa0"),
+        ], datatype: .init(
+            id: 4063, canonical: "http://hl7.org/fhir/StructureDefinition/string",
+            fingerprint: "ab720a7387ed98897c8efbb9309c8307492b05338e2b9795dc86b644059133ac", resolution: "resolved"
+        )),
+    ]
+    static let exchangeEntryKeyRoleType = BundleWrittenEntryChecks.RoleType(
+        shape: 4, invariant: .init(id: 16164, canonicalRule: "{\"element\":\"Extension.value[x].type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Extension.value[x].type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        rules: [
+            .init(id: 16166, fingerprint: "7f7af5da5ee0d9384206823a39ec4b24b68b54662bc1117139e729de11b7d5c5"),
+            .init(id: 16167, fingerprint: "c390e574042748ae7033c452fb8a87a7e525571447e4022584bf75c20ccd9a54"),
+            .init(id: 16170, fingerprint: "3ad8099ffd9784b94bdcec6aa0141bede8a9ff0065f07ad9be518baef9e847b2"),
+        ], datatype: .init(
+            id: 4060, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept",
+            fingerprint: "e12d2aba09f8c6fd9329cf4b023e2e8f59022f35fd661709d97444c8bba53e53", resolution: "resolved"
+        ),
+        binding: .init(
+            roles: ["context-snapshot","device-snapshot","record-version","source-output"],
+            rule: .init(id: 16163, fingerprint: "5f50508319a599c34bc9049f0f463e9902e19d9df1d00d7a3ec5cb72ebebc6ba"),
+            reference: .init(id: 4059, canonical: "http://hl7.org/fhir/ValueSet/identifier-type|4.0.1",
+                             fingerprint: "a79f77b7266f016f03bd9496e09af967b4d8504a5bff7bbef41301dd3c2f5bf8", resolution: "resolved"),
+            identifier: .init(id: 4055, canonical: "http://hl7.org/fhir/StructureDefinition/Identifier",
+                         fingerprint: "e86a95f03bd33933193fb3eac63c40d86f06c7cdc65ee6286c3c19f284a1942e", resolution: "resolved"),
+            extensionBase: .init(id: 474, canonical: "http://hl7.org/fhir/StructureDefinition/Extension",
+                         fingerprint: "87a438aeb1b0ad494762e47cb5dc38936cf395e5449df042e30373f35e083226", resolution: "resolved"),
+            envelope: .init(
+                rule: .init(id: 16861, fingerprint: "5e1b11573bbe781ab1c7c85ec6ec5a2f977eb4f1bf026e69f748c434de7caccb"),
+                keyRuleIDs: [1940,1941,1942,1943,1944,1945,1946,1947,1948,1949,1950,1951,1952,1954,1955,1956,2018,2019,2020,2021,2022,2023,2031,2034,2035,13548,13549,13550,13551,13552,13553,13554,13555,13556,13557,13558,13768,13769,13770,13771,13772,13789,13791,13792,13793,13794,13795,16155,16156,16157,16158,16159,16160,16161,16162,16163,16164,16165,16166,16167,16168,16170,16172,16173,16174,16175,16176,16177,16178,16179,16180,16181,16182,16183,16184],
+                keyReferenceIDs: [474,535,3525,3571,4055,4056,4057,4058,4059,4060,4061,4062,4063],
+                accountedMetadataIDs: [1940,1943,1944,1945,1946,1952,2018,2023,13548,13554,13769,13772,13791,13794,16159,16165,16168,16174,16179],
+                references: [
+                    .init(id: 4159, canonical: "http://hl7.org/fhir/StructureDefinition/Extension",
+                          fingerprint: "b1fb9ea96dacca96dd53b0e20fcc928a7f88b08502b3cb7fbfc6e38695eecb2f", resolution: "resolved"),
+                    .init(id: 4160, canonical: "http://hl7.org/fhir/StructureDefinition/Extension",
+                          fingerprint: "76a0a6a4c328e40160afc07efd40ebe9b3e85fb5fb8a53070e2e34b0aeb7d050", resolution: "resolved"),
+                    .init(id: 4161, canonical: "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key",
+                          fingerprint: "9bd06ecc8709d004200c970c81bee6fb7a7599e0a2e08d3add7bd0f137d7ae5b", resolution: "resolved"),
+                ],
+                backbone: .init(id: 4158, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement",
+                             fingerprint: "5035d21feb76f83675a629b6282d12a68792635baffd2418b9b06ad40e07ec14", resolution: "resolved"),
+                bundleBase: .init(id: 4157, canonical: "http://hl7.org/fhir/StructureDefinition/Bundle",
+                             fingerprint: "b08ccab897980f871be63ab986ea24dbe5024fe6b3b517c9401e233567ab7afe", resolution: "resolved")
+            )
+        )
+    )
+    static let exchangeEntryKeyIdentifierChildDatatypes: Set<Int> = [3571, 4060, 4063]
+    static let exchangeEntryKeyIdentifierChoice: [ProfileRuleIdentity] = [
+        .init(id: 2022, fingerprint: "b9fad7e6fc2d036d68a08253a8c10a5f2d163d771e26f8aef9d81b45e97801a4"),
+        .init(id: 2034, fingerprint: "1859e11356c6e851cae9d0196fadaa93d67563753536b053696c1508ec41980e"),
+        .init(id: 2035, fingerprint: "0c9ec202c2b4878ebd380f1f45485ed5e3361c2352963073dfb9261fec803f47"),
+        .init(id: 16155, fingerprint: "e83b98fcab3937494d407d876438a21f7b54a595d0d8d51ad3d7441b907630a9"),
+    ]
+}
+
+extension GeneratedProfileValidation {
+    static let retractionAdmissionCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let retractionAdmissionApplications: [ProfileAdmissionEvaluator.Application] = [
         .init(
             identity: ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-retraction-bundle", "0.10.0"],
@@ -23668,7 +23817,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let ordinaryParentAbsenceCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let ordinaryParentAbsenceCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let ordinaryParentAbsenceProfiles: [[String]: [StructuralRuleEvaluator.OrdinaryAbsence]] = [
         ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/ActivityDefinition","4.0.1"]: [
             .init(fieldIndex: 0, parentBounds: [.init(minimum: 0, maximum: nil)], ruleIDs: [24452, 24458, 24460, 24461]),
@@ -24755,7 +24904,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let presentCardinalityCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let presentCardinalityCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let presentCardinalityRules: [Int: String] = [
         10: "{\"element\":\"DocumentReference.id\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.id\",\"value\":0}",
         15: "{\"element\":\"DocumentReference.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.meta\",\"value\":0}",
@@ -25468,7 +25617,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let emptyOccurrenceCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let emptyOccurrenceCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let emptyOccurrenceRosterSHA256 = "f13ed1a7adfc45e730e91f849416d5c917e5a1a100c30dc2c816e30d18a35844"
     static let guardedModifierAbsenceRosterSHA256 = "544c91db3d340fc276f608a1d42633da1af0eda51d37b73c01bcd0e1283ae7ce"
     static let emptyOccurrenceMembers: [InheritedInvariantEvaluator.Member] = [
@@ -30613,7 +30762,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let identifierRootBoundsCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let identifierRootBoundsCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let identifierRootBoundRules: [Int: StructuralRuleEvaluator.Rule] = [
         58: .init(id: 58, canonicalRule: "{\"element\":\"DocumentReference.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.identifier\",\"value\":\"3\"}", predicate: .maximum(3)),
         59: .init(id: 59, canonicalRule: "{\"element\":\"DocumentReference.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.identifier\",\"value\":3}", predicate: .minimum(3)),
@@ -30902,7 +31051,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let identifierValueTypesCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let identifierValueTypesCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let identifierValueTypeRules: [Int: String] = [
         106: "{\"element\":\"DocumentReference.identifier:sourceRecord.value\",\"executionStatus\":\"unresolved\",\"kind\":\"type\",\"path\":\"DocumentReference.identifier.value\",\"value\":[{\"code\":\"string\"}]}",
         160: "{\"element\":\"DocumentReference.identifier:sourceOutput.value\",\"executionStatus\":\"unresolved\",\"kind\":\"type\",\"path\":\"DocumentReference.identifier.value\",\"value\":[{\"code\":\"string\"}]}",
@@ -31203,7 +31352,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let presentNodeCardinalityCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let presentNodeCardinalityCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let presentNodeCardinalityEmptyRosterSHA256 = "f13ed1a7adfc45e730e91f849416d5c917e5a1a100c30dc2c816e30d18a35844"
     static let presentNodeCardinalityGuardedRosterSHA256 = "544c91db3d340fc276f608a1d42633da1af0eda51d37b73c01bcd0e1283ae7ce"
     static let presentNodeAdditionalBoundRules: [Int: String] = [
@@ -31757,7 +31906,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let deviceLiteralCoverageSHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+    static let deviceLiteralCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
     static let deviceLiteralEmptyRosterSHA256 = "f13ed1a7adfc45e730e91f849416d5c917e5a1a100c30dc2c816e30d18a35844"
     static let deviceLiteralGuardedRosterSHA256 = "544c91db3d340fc276f608a1d42633da1af0eda51d37b73c01bcd0e1283ae7ce"
     static let deviceLiteralRules: [Int: String] = [

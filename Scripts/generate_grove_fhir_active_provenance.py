@@ -3,10 +3,9 @@
 # SPDX-License-Identifier: MIT
 
 """Six effective conversion snapshots. Snapshot target alternatives and catalog direct claims are distinct."""
-from generate_grove_fhir_profile_validation import canonical_json, digest, required_imposed_profiles
+from generate_grove_fhir_profile_validation import REVISION, canonical_json, digest, required_imposed_profiles
 from generate_grove_fhir_heart_rate_admission import application_rows, profile_applications
 
-GUIDE = "67cdc0bbd97b6881a185a9847279a149b3be6df8"
 BASE = {"mobile": "core", "sensor": "mobile", "providers": "sensor", "sensorkit": "sensor",
         "health-connect": "mobile", "healthkit": "mobile"}
 
@@ -71,8 +70,20 @@ def mode_rows(coverage, catalog):
     return rows
 
 
+def reference_roster_rows(coverage, identities):
+    snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
+    lines = ["    static let activeConversionReferenceIDs: [[String]: [Int]] = ["]
+    for identity in identities:
+        references = snapshots[tuple(identity)]["references"]
+        require(len(references) == len(set(references))
+                and all(0 <= index < len(coverage["references"]) for index in references),
+                "invalid active conversion reference roster")
+        lines.append(f"        {canonical_json(identity)}: {canonical_json(sorted(references))},")
+    return lines + ["    ]"]
+
+
 def active_provenance_swift(coverage, catalog, opaque, presence, coverage_sha):
-    require(coverage["guideRevision"] == GUIDE and coverage["nativeAdmissionQualified"] is False
+    require(coverage["guideRevision"] == REVISION and coverage["nativeAdmissionQualified"] is False
             and digest((canonical_json(coverage)+"\n").encode()) == coverage_sha, "active Provenance coverage pin")
     modes = mode_rows(coverage, catalog)
     apps = list(profile_applications(coverage, [m["identity"] for m in modes], "Provenance", opaque, presence))
@@ -87,4 +98,4 @@ def active_provenance_swift(coverage, catalog, opaque, presence, coverage_sha):
             claims.setdefault(kinds[tuple(k)], set()).add(k[1])
         policies = ", ".join(canonical_json(t) + ": " + canonical_json(sorted(cs)) for t, cs in sorted(claims.items()))
         lines.append(f'        {canonical_json(mode["identity"])}: .init(rule: {mode["targetRule"]}, profiles: [{policies}]),')
-    return "\n".join(lines + ["    ]", "}", ""])
+    return "\n".join(lines + ["    ]", *reference_roster_rows(coverage, [mode["identity"] for mode in modes]), "}", ""])

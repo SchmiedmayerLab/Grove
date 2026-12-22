@@ -1,0 +1,245 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+extension BundleRuleEvidence {
+    package typealias EnvelopeCoverage = ProfileCoverage
+
+    /// Reconciled coverage for one active profile. The source reports retain the occurrence details.
+    package struct ProfileCoverage: Equatable, Sendable {
+        package let verifiedRuleIDs: [Int]
+        package let failedRuleIDs: [Int]
+        package let notApplicableRuleIDs: [Int]
+        package let unresolvedRuleIDs: [Int]
+        package let annotationRuleIDs: [Int]
+        package let actorPolicyRuleIDs: [Int]
+        package let unresolvedReferenceIDs: [Int]
+
+        /// Rules with a reconciled instance verdict.
+        package var executedRuleIDs: [Int] { (verifiedRuleIDs + failedRuleIDs).sorted() }
+    }
+
+    private struct CoverageScope {
+        let identity: [String]
+        let inventorySHA256: String
+        let ruleIDs: [Int]
+        let referenceIDs: [Int]
+    }
+
+    private struct ReferenceCoverage {
+        let unresolvedIDs: [Int]
+
+        init?(for profile: Profile, in expected: [Int]) {
+            let expectedReferences = Set(expected)
+            let absentReferences = Set(profile.inapplicableReferences.map(\.id))
+            let verifiedReferences = Set(profile.verifiedReferences.map(\.id))
+            let accountedReferences = absentReferences.union(verifiedReferences)
+            guard expectedReferences.count == expected.count, expected.count == profile.effectiveReferenceCount,
+                  absentReferences.count == profile.inapplicableReferences.count,
+                  verifiedReferences.count == profile.verifiedReferences.count,
+                  absentReferences.isDisjoint(with: verifiedReferences),
+                  accountedReferences.isSubset(of: expectedReferences) else {
+                return nil
+            }
+            unresolvedIDs = expected.filter { !accountedReferences.contains($0) }
+        }
+    }
+
+    private struct ReconciledFindings {
+        private(set) var outcomes: [Int: Set<Finding.Status>] = [:]
+        private var fingerprints: [Int: String] = [:]
+        private var mismatches: Set<Int>
+
+        init(
+            profile: Profile,
+            structure: StructuralProfileEvidence,
+            bindings: RequiredBindingProfileEvidence,
+            graphFingerprintMismatches: Set<Int>
+        ) {
+            mismatches = graphFingerprintMismatches
+            for finding in profile.findings {
+                record(finding.rule.id, finding.status, fingerprint: finding.rule.fingerprint)
+            }
+            for finding in structure.findings {
+                record(finding.rule, passed: finding.passed)
+            }
+            for finding in structure.invariantFindings {
+                record(finding.rule, passed: finding.passed)
+            }
+            for finding in bindings.findings {
+                let occurrences = finding.occurrences
+                let status: Finding.Status
+                if occurrences.contains(where: { $0.membership == .nonmember }) {
+                    status = .failed
+                } else if occurrences.isEmpty || occurrences.contains(where: { $0.membership == .unresolved }) {
+                    status = .unresolved
+                } else {
+                    status = .verified
+                }
+                record(finding.ruleID, status, fingerprint: finding.fingerprint)
+            }
+            for id in structure.notApplicableRuleIDs + bindings.notApplicableRuleIDs {
+                record(id, .notApplicable)
+            }
+            for id in structure.unresolvedRuleIDs + bindings.unresolvedRuleIDs {
+                record(id, .unresolved)
+            }
+        }
+
+        func status(for id: Int) -> Finding.Status {
+            BundleRuleEvidence.reconciledStatus(outcomes[id] ?? [], fingerprintsAgree: !mismatches.contains(id))
+        }
+
+        private mutating func record(_ id: Int, _ status: Finding.Status, fingerprint: String? = nil) {
+            outcomes[id, default: []].insert(status)
+            if let fingerprint, let earlier = fingerprints.updateValue(fingerprint, forKey: id), earlier != fingerprint {
+                mismatches.insert(id)
+            }
+        }
+
+        private mutating func record(_ rule: ProfileRuleIdentity, passed: Bool) {
+            record(rule.id, passed ? .verified : .failed, fingerprint: rule.fingerprint)
+        }
+    }
+
+    static func reconcileActiveEnvelope(
+        profile: Profile,
+        structure: StructuralProfileEvidence,
+        bindings: RequiredBindingProfileEvidence
+    ) -> EnvelopeCoverage? {
+        reconcile(
+            profile: profile,
+            structure: structure,
+            bindings: bindings,
+            scope: CoverageScope(
+                identity: GeneratedProfileValidation.exchangeEnvelopeIdentity,
+                inventorySHA256: GeneratedProfileValidation.exchangeEnvelopeCoverageSHA256,
+                ruleIDs: GeneratedProfileValidation.exchangeEnvelopeRuleIDs,
+                referenceIDs: GeneratedProfileValidation.exchangeEnvelopeReferenceIDs
+            )
+        )
+    }
+
+    static func reconcileActiveProvenance(
+        profile: Profile,
+        structure: StructuralProfileEvidence,
+        bindings: RequiredBindingProfileEvidence
+    ) -> ProfileCoverage? {
+        let digest = GeneratedProfileValidation.activeConversionCoverage
+        guard profile.identity.count == 3,
+              BundleRuleAttributionCatalog.inventorySHA256 == digest,
+              let selected = BundleRuleAttributionCatalog.profile(canonical: profile.identity[1]),
+              selected.identity == profile.identity,
+              selected.effectiveRuleCount == profile.effectiveRuleCount,
+              selected.effectiveReferenceCount == profile.effectiveReferenceCount,
+              let application = GeneratedProfileValidation.activeConversionApplications.first(where: {
+                  $0.identity == selected.identity
+              }),
+              application.effectiveCount == selected.effectiveRuleCount,
+              let referenceIDs = GeneratedProfileValidation.activeConversionReferenceIDs[selected.identity],
+              profile.inapplicableReferences.isEmpty, profile.verifiedReferences.isEmpty else {
+            return nil
+        }
+        let ruleIDs = application.effectiveRuleIDs.sorted()
+        guard selected.referenceObligations.allSatisfy({ obligation in
+            ruleIDs.contains(obligation.typeRule.id) && obligation.references.allSatisfy { referenceIDs.contains($0.id) }
+        }) else {
+            return nil
+        }
+        let graphFingerprintMismatches = Set(profile.findings.compactMap { finding -> Int? in
+            let id = finding.rule.id
+            return selected.fingerprints[id] == finding.rule.fingerprint ? nil : id
+        })
+        // A scoped match only describes a target occurrence. Reference closure remains outstanding.
+        return reconcile(
+            profile: profile,
+            structure: structure,
+            bindings: bindings,
+            graphFingerprintMismatches: graphFingerprintMismatches,
+            scope: CoverageScope(
+                identity: application.identity,
+                inventorySHA256: digest,
+                ruleIDs: ruleIDs,
+                referenceIDs: referenceIDs
+            )
+        )
+    }
+
+    private static func reconcile(
+        profile: Profile,
+        structure: StructuralProfileEvidence,
+        bindings: RequiredBindingProfileEvidence,
+        graphFingerprintMismatches: Set<Int> = [],
+        scope: CoverageScope
+    ) -> ProfileCoverage? {
+        let identity = scope.identity
+        let digest = scope.inventorySHA256
+        let ruleIDs = scope.ruleIDs
+        let expectedRules = Set(ruleIDs)
+        guard profile.identity == identity, structure.identity == identity, bindings.identity == identity,
+              digest == GeneratedProfileValidation.coverageSHA256,
+              structure.inventorySHA256 == digest, bindings.inventorySHA256 == digest,
+              expectedRules.count == ruleIDs.count, ruleIDs.count == profile.effectiveRuleCount,
+              structure.effectiveRuleCount == ruleIDs.count,
+              let references = ReferenceCoverage(for: profile, in: scope.referenceIDs),
+              let disposition = GeneratedProfileValidation.snapshotRuleDispositions[identity] else {
+            return nil
+        }
+        let findings = ReconciledFindings(
+            profile: profile,
+            structure: structure,
+            bindings: bindings,
+            graphFingerprintMismatches: graphFingerprintMismatches
+        )
+        guard findings.outcomes.keys.allSatisfy(expectedRules.contains) else {
+            return nil
+        }
+
+        // These declarations describe how to interpret the snapshot fields. An
+        // explicit false is metadata, and cannot override a runtime disposition.
+        var declaredAnnotations = disposition.annotations
+        if identity == GeneratedProfileValidation.exchangeEnvelopeIdentity {
+            declaredAnnotations += GeneratedProfileValidation.exchangeEnvelopeNonModifierRuleIDs
+            // This condition can refer to either occurrence of the same inherited invariant.
+            // Keep both checks mandatory. The annotation adds no instance verdict.
+            if GeneratedProfileValidation.exchangeEnvelopeEntryKeyConditionCandidates.allSatisfy({ id in
+                findings.status(for: id) == .verified
+            }) {
+                declaredAnnotations.append(GeneratedProfileValidation.exchangeEnvelopeEntryKeyConditionID)
+            }
+        }
+        let annotations = Set(declaredAnnotations.filter { findings.outcomes[$0] == nil })
+        let actorPolicy = Set(disposition.actorPolicy.filter { findings.outcomes[$0] == nil })
+        guard annotations.isDisjoint(with: actorPolicy), annotations.union(actorPolicy).isSubset(of: expectedRules) else {
+            return nil
+        }
+        var classified: [Finding.Status: [Int]] = [:]
+        for id in ruleIDs where !annotations.contains(id) && !actorPolicy.contains(id) {
+            let status = findings.status(for: id)
+            classified[status, default: []].append(id)
+        }
+        return ProfileCoverage(
+            verifiedRuleIDs: classified[.verified] ?? [],
+            failedRuleIDs: classified[.failed] ?? [],
+            notApplicableRuleIDs: classified[.notApplicable] ?? [],
+            unresolvedRuleIDs: classified[.unresolved] ?? [],
+            annotationRuleIDs: annotations.sorted(),
+            actorPolicyRuleIDs: actorPolicy.sorted(),
+            unresolvedReferenceIDs: references.unresolvedIDs
+        )
+    }
+
+    static func reconciledStatus(_ outcomes: Set<Finding.Status>, fingerprintsAgree: Bool) -> Finding.Status {
+        guard fingerprintsAgree else {
+            return .unresolved
+        }
+        if outcomes.contains(.failed) {
+            return .failed
+        }
+        return outcomes.count == 1 ? outcomes.first ?? .unresolved : .unresolved
+    }
+}

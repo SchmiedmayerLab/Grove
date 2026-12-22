@@ -374,106 +374,63 @@ extension ConversionProvenanceValidation {
     }
 }
 
+extension ConversionProvenanceValidation {
+    /// Attribute the written role patterns using structural cardinality on the same resource.
+    static func rolePatternOccurrences(
+        in root: [String: LosslessJSONValue], structure: StructuralProfileEvidence
+    ) -> [(ruleID: Int, location: String)] {
+        guard structure.inventorySHA256 == "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0",
+              StructuralRuleEvaluator.modifierContextIsKnown(.object(root)),
+              !_Concurrency.Task<Never, Never>.isCancelled else {
+            return []
+        }
 
-extension BundleRuleEvidence.Recorder {
-    static func retractionProvenance(
-        index: Int,
-        root: [String: LosslessJSONValue],
-        checked: RetractionProfileInspection.Checked?,
-        outcome: ProfileValidationResult.Outcome
-    ) -> BundleRuleEvidence.ProvenanceEvidence {
-        // These exact rules were checked by validateRetraction and validateProvenanceKey.
-        // The logical targets never constitute verified live reference targets.
-        var verified = [
-            ("grove-retraction-lifecycle-coding-1", [index]),
-            ("grove-lifecycle-source-entity-1", [index]),
-            ("grove-retraction-no-record-version-1", [index])
-        ]
-        let exactTargetExtensions = hasExactRetractionTargetExtensions(root)
-        if exactTargetExtensions {
-            verified.append(("grove-retraction-target-1", [index]))
-        }
-        // The graph already validates the source-record role, count and absent type.
-        // Attribute its literal equality only when the original target and identity pairs agree.
-        if exactTargetExtensions, let target = root["target"]?.array?.first?.object,
-           let roleURL = Canonicals.retractionTargetRole.value?.url.absoluteString,
-           target["extension"]?.array?.contains(where: { item in
-               item.object?["url"]?.string?.utf8.elementsEqual(roleURL.utf8) == true
-                   && item.object?["valueCode"]?.string?.utf8.elementsEqual("source-record".utf8) == true
-           }) == true,
-           let targetID = target["identifier"]?.object,
-           let sourceID = root["entity"]?.array?.first?.object?["what"]?.object?["identifier"]?.object,
-           ["system", "value"].allSatisfy({ field in
-               guard let target = targetID[field]?.string, let source = sourceID[field]?.string else {
-                   return false
-               }
-               return target.utf8.elementsEqual(source.utf8)
-           }) {
-            verified.append(("grove-retraction-source-record-target-1", [index]))
-        }
-        return .init(
-            entryIndex: index,
-            profile: checked?.evidence(verified: verified, entryIndices: [index]),
-            scopedValidation: outcome,
-            supportsTargetInspection: false,
-            targets: [],
-            referenceObligations: checked?.catalog?.referenceObligations ?? []
-        )
-    }
-
-    private static func hasExactRetractionTargetExtensions(_ root: [String: LosslessJSONValue]) -> Bool {
-        guard let targets = root["target"]?.array, !targets.isEmpty,
-              let roleURL = Canonicals.retractionTargetRole.value?.url.absoluteString,
-              let nativeURL = Canonicals.retractionTargetNativeIdentifier.value?.url.absoluteString else {
-            return false
-        }
-        return targets.allSatisfy { target in
-            guard let extensions = target.object?["extension"]?.array else {
-                return false
-            }
-            let urls = extensions.compactMap { $0.object?["url"]?.string }
-            return urls.count == extensions.count
-                && urls.filter { $0.utf8.elementsEqual(roleURL.utf8) }.count == 1
-                && urls.filter { $0.utf8.elementsEqual(nativeURL.utf8) }.count <= 1
-        }
-    }
-
-    static func provenance(
-        index: Int, root: [String: LosslessJSONValue], result: ProfileValidationResult, targets: [BundleRuleEvidence.Target]
-    ) -> BundleRuleEvidence.ProvenanceEvidence {
-        let canonical = singleClaim(root)
-        let selected = canonical.flatMap(BundleRuleAttributionCatalog.profile(canonical:))
-        // The exact transform, source entity and opaque value are checked by ExchangeGraph.
-        // The written role also has to be the known required R4 code. This is membership only.
-        let role = root["entity"]?.array?.first?.object?["role"]?.string
-        let canAttribute = root["implicitRules"] == nil && root["_implicitRules"] == nil && root["modifierExtension"] == nil
-        let profile = selected.map { selected in
-            BundleRuleEvidence.Profile(
-                identity: selected.identity,
-                effectiveRuleCount: selected.effectiveRuleCount,
-                effectiveReferenceCount: selected.effectiveReferenceCount,
-                findings: [1478, 1479, 1694, 1770].compactMap { id in
-                    let roleMember = role == "source" && GeneratedProvenanceValidation.entityRoleCodes.contains("source")
-                    let verified = canAttribute && (id != 1694 || roleMember)
-                    return finding(selected, id, verified ? .verified : .unresolved, [index])
+        func provesOne(_ bounds: [Int]) -> Bool {
+            bounds.allSatisfy { id in
+                guard !structure.unresolvedRuleIDs.contains(id), !structure.notApplicableRuleIDs.contains(id) else {
+                    return false
                 }
-            )
+                let rows = structure.findings.filter { $0.rule.id == id }
+                return rows.count == 1 && rows.allSatisfy {
+                    $0.passed && $0.parentIndices.isEmpty && $0.occurrenceCount == 1
+                }
+            }
         }
-        return BundleRuleEvidence.ProvenanceEvidence(
-            entryIndex: index,
-            profile: profile,
-            scopedValidation: result.outcome,
-            supportsTargetInspection: canonical.map { GeneratedProvenanceValidation.observationTargets.keys.contains($0) } == true,
-            targets: targets,
-            referenceObligations: selected?.referenceObligations ?? []
-        )
+
+        var patterns: [(Int, String)] = []
+        if provesOne([1625, 1626]), root["_agent"] == nil,
+           let agents = root["agent"]?.array, let index = assemblerOccurrence(in: agents) {
+            patterns.append((1652, "Provenance.agent[\(index)].type"))
+        }
+        if provesOne([1673, 1674]), root["_entity"] == nil,
+           let entities = root["entity"]?.array, entities.count == 1,
+           let entity = entities.first?.object, entity["_role"] == nil,
+           entity["role"]?.string?.utf8.elementsEqual(Facts.entityRole.utf8) == true {
+            patterns.append((1700, "Provenance.entity[0].role"))
+        }
+        return patterns
     }
 
-    static func singleClaim(_ root: [String: LosslessJSONValue]) -> String? {
-        let claims = BundleWrittenEntryChecks.claims(in: root)
-        guard claims.count == 1 else {
-            return nil
+    private static func assemblerOccurrence(in agents: [LosslessJSONValue]) -> Int? {
+        var selected: Int?
+        for (index, occurrence) in agents.enumerated() {
+            guard let agent = occurrence.object, agent["_type"] == nil else {
+                return nil
+            }
+            switch RequiredBindingEvaluator.literalConceptSelection(
+                agent["type"], system: Facts.assembler.system, code: Facts.assembler.code
+            ) {
+            case .member:
+                guard selected == nil else {
+                    return nil
+                }
+                selected = index
+            case .nonmember:
+                continue
+            case .unresolved:
+                return nil
+            }
         }
-        return claims[0]
+        return selected
     }
 }

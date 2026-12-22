@@ -31,6 +31,7 @@ enum BundleRuleAttributionCatalog {
             "d89a2ce8ee26b67cbe2a479d4c1cabc0282a39445b604a96eb670c1ab0523f8e",
             "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
         ],
+        "c8ef98700840a3895dd80f6d8b11a073e31199b7": ["72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"],
         "f6dd37f9a191a2579798bbaff6404097947562d4": [
             "3e55f2fb62f265c0a70f7261a276737d9ed6181ac24562a2ddd82cffb2e759e8",
             "1f2d24826e78383d73e170c87bea82c613e8b6692942fc62394f4db2a02ff1b6",
@@ -181,7 +182,9 @@ extension BundleRuleAttributionCatalog {
         fingerprints: [
             1478: "2523b77928ba50667d8be41c3129e756285d41828e60cc769be57035a0248e79",
             1479: "e93af59d210d7d1fced3d8d22a86c7e73cab1688f35b3cc1fd7271c3dade081f",
+            1652: "447d3adbe0b89fd2ea10739323ba7265eacdc6b1df52275cada275fd699632fa",
             1694: "ec17f9e366b77498a5dbed76a18fba57bbaa1d2a35955cbc8fe4b30a0cb1f1b1",
+            1700: "570e2e9a4afa20ac24d8d320660086b034d80a051617e7d43e5d511aabf75604",
             1770: "237e9b59e8667b0f669d1a9f9c60a9265c4c7ecff7a77439ad9a8467c89b7056"
         ],
         referenceObligations: [
@@ -268,7 +271,9 @@ extension BundleRuleAttributionCatalog {
         fingerprints: [
             1478: "f42fb8dee8742d181552fd8d72d675faf36c74e43610960a1a533fbed63a7e27",
             1479: "2d649f12e65f0a1174c6c9d48e09e8a6282ae458b3e9bde1c16b04afd915d246",
+            1652: "e2720c872d09f2a788e62c599118106d61b5c61808c1531d7b9e51b6f3f27711",
             1694: "783d89b922523c48d10f53e51dfe127d3b93ec5cb9c03798662b2bf20d486ae9",
+            1700: "c64de18a13d850cc9e2a244f6f4624771f040e10880d3a89a69277fa3297b8af",
             1770: "1addd7620b153dff80d78da4ae80574ffc13972334edebcb0866c9ffb75d88a8"
         ],
         referenceObligations: [
@@ -343,7 +348,9 @@ extension BundleRuleAttributionCatalog {
         fingerprints: [
             1478: "377472cb6edcce26d3b906d52e0e818a6b46ce717ca5886d0c7eaa6f13b920ae",
             1479: "2936c12e31a1bf1727b6c7df224d9f6f90622631f830e66dc5a017cafa7edd0c",
+            1652: "80a7bd0e1c1660178a675de0d846820324b8df4566824a7b47f65960ff6a64d2",
             1694: "01a8a8ed0466024e8c16cd062e4ecb953909772ef0ab4b512ce46be6f878336b",
+            1700: "e14735fd8a89814b9fd2c8d64fd9c117b72bc77de4ffd36f70025ef435fe8773",
             1770: "e4ed3c870bf44420da3de9bd5982cb7a0d2b67f2452a20c1bf58f841fc2e0616"
         ],
         referenceObligations: [

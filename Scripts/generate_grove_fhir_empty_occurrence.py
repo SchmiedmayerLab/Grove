@@ -12,11 +12,12 @@ from generate_grove_fhir_inherited_invariants import (
     CORE, EXPRESSIONS, PROVED_PRIMITIVES, Projection, extension_slice_selectors, wire_kind,
 )
 from generate_grove_fhir_nested_primitive_structural import existing_owners
-from generate_grove_fhir_profile_validation import FHIR, canonical_json, element_rules
+from generate_grove_fhir_profile_validation import ENTRY_KEY_POLICY_COVERAGE_SHA256, FHIR, canonical_json, element_rules
 
 
 COVERAGE_SHA256 = "d89a2ce8ee26b67cbe2a479d4c1cabc0282a39445b604a96eb670c1ab0523f8e"
 STUDY_CONDITION_COVERAGE_SHA256 = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
+GUARDED_COVERAGE_PINS = {COVERAGE_SHA256, STUDY_CONDITION_COVERAGE_SHA256, ENTRY_KEY_POLICY_COVERAGE_SHA256}
 ROSTER_SHA256 = "f13ed1a7adfc45e730e91f849416d5c917e5a1a100c30dc2c816e30d18a35844"
 GUARDED_MODIFIER_ROSTER_SHA256 = "544c91db3d340fc276f608a1d42633da1af0eda51d37b73c01bcd0e1283ae7ce"
 GUARDED_MODIFIERS = {
@@ -434,14 +435,14 @@ def encode_nodes(nodes):
 
 def empty_occurrence_swift(projection, coverage_sha):
     digest = roster_digest(projection)
-    if coverage_sha in {COVERAGE_SHA256, STUDY_CONDITION_COVERAGE_SHA256} and digest != ROSTER_SHA256:
+    if coverage_sha in GUARDED_COVERAGE_PINS and digest != ROSTER_SHA256:
         raise ValueError("empty witness roster differs from pinned coverage")
     lines = ["", "extension GeneratedProfileValidation {",
              f'    static let emptyOccurrenceCoverageSHA256 = "{coverage_sha}"',
              f'    static let emptyOccurrenceRosterSHA256 = "{digest}"']
     if projection.guarded_roster:
         guarded_digest = rows_digest(projection.guarded_roster)
-        if coverage_sha in {COVERAGE_SHA256, STUDY_CONDITION_COVERAGE_SHA256} and guarded_digest != GUARDED_MODIFIER_ROSTER_SHA256:
+        if coverage_sha in GUARDED_COVERAGE_PINS and guarded_digest != GUARDED_MODIFIER_ROSTER_SHA256:
             raise ValueError("guarded modifier witness roster differs from pinned coverage")
         lines.append(f'    static let guardedModifierAbsenceRosterSHA256 = "{guarded_digest}"')
     lines.append("    static let emptyOccurrenceMembers: [InheritedInvariantEvaluator.Member] = [")

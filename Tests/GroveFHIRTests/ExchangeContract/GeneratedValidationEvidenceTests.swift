@@ -19,11 +19,11 @@ import Testing
 struct GeneratedValidationEvidenceTests {
     @Test
     func profileMetadataMatchesPinnedGuide() {
-        #expect(GeneratedProfileValidation.guideRevision == "67cdc0bbd97b6881a185a9847279a149b3be6df8")
+        #expect(GeneratedProfileValidation.guideRevision == "c8ef98700840a3895dd80f6d8b11a073e31199b7")
         #expect(GeneratedProfileValidation.guideVersion == "0.10.0")
         #expect(GeneratedProfileValidation.fhirVersion == "4.0.1")
-        #expect(GeneratedProfileValidation.buildProvenanceSHA256 == "6ede820675f73d38b75b8efb9c1a2664ba54f48f40c9ce192a3d04cd844f3e32")
-        #expect(GeneratedProfileValidation.sourceEvidenceSHA256 == "b8e5eb699b4ad84d382f9da5c38247fe159e4f47070afa342bb3e786991c2371")
+        #expect(GeneratedProfileValidation.buildProvenanceSHA256 == "093c6802ac13e70ab3ebd5a2e253f06b4412bbae1049fabfddf72176b56a6e5f")
+        #expect(GeneratedProfileValidation.sourceEvidenceSHA256 == "bbb085360b074b2a8a912908a9b74a1ef0b18b29caa59c220f42311a09050cba")
     }
 
     @Test

@@ -3,10 +3,9 @@
 # SPDX-License-Identifier: MIT
 
 """Bind the four closed adapter-only output claims to their effective R4 snapshots."""
-from generate_grove_fhir_profile_validation import canonical_json, digest, guide_profile, required_imposed_profiles
+from generate_grove_fhir_profile_validation import REVISION, canonical_json, digest, guide_profile, required_imposed_profiles
 from generate_grove_fhir_heart_rate_admission import application_rows, profile_applications
 
-REVISION = "67cdc0bbd97b6881a185a9847279a149b3be6df8"
 COVERAGE = "4332229810baafeda3359aeb05653a21d6d9ce41d5b836321a18b1e4f655a05a"
 TYPES = {"MedicationAdministration", "MedicationStatement", "Specimen", "VisionPrescription"}
 

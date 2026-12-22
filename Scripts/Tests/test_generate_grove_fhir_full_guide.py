@@ -84,8 +84,39 @@ class FullGuideTests(unittest.TestCase):
             render["observation"].assert_called_once_with(self.coverage, self.sha, sentinel.opaque, sentinel.presence)
             render["active"].assert_called_once_with(self.coverage, self.claims, sentinel.opaque, sentinel.presence, self.sha)
             render["envelope"].assert_called_once_with(sentinel.index, self.coverage, self.sha)
-            render["entry-key"].assert_called_once_with(self.coverage)
+            render["entry-key"].assert_called_once_with(self.coverage, self.protocol)
             render["retraction"].assert_called_once_with(*shared, self.protocol, sentinel.opaque, sentinel.presence, profiles.REVISION, self.sha)
+
+    def test_entry_key_binding_requires_exact_reviewed_guide_and_core_evidence(self):
+        element = "Extension.value[x].type"
+        canonical = "http://hl7.org/fhir/ValueSet/identifier-type"
+        system = "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+        value_set = f"{canonical}|4.0.1"
+        roles = ["context-snapshot", "device-snapshot", "record-version", "source-output"]
+        policy = {
+            "r4Element": element, "strength": "extensible", "valueSet": value_set,
+            "corePackageSHA256": "a" * 64, "codingSystem": system,
+            "noApplicableMember": dict.fromkeys(roles, "Reviewed for this entry key."),
+        }
+        protocol = {"entryIdentity": {"identifierTypeBinding": policy}, "codeSystems": {"identifierRole": system}}
+        rule = {"element": element, "path": element, "kind": "binding",
+                "value": {"strength": "extensible", "valueSet": value_set}}
+        reference = {"element": element, "relation": "binding", "canonical": value_set,
+                     "resourceType": "ValueSet", "applicability": "conditional", "resolution": "resolved",
+                     "candidates": [[full.CORE, canonical, "4.0.1"]]}
+        coverage = {"packages": {full.CORE: {"sha256": "a" * 64}}, "rules": [rule], "references": [reference]}
+        profile = {"snapshotRules": [0], "references": [0]}
+        self.assertIsNone(full.exchange_entry_key_role_binding(coverage, profile, self.protocol))
+        self.assertEqual(full.exchange_entry_key_role_binding(coverage, profile, protocol), (0, 0, roles))
+        for row, key, value in (
+            (policy, "r4Element", "Observation.identifier.type"),
+            (policy, "corePackageSHA256", "b" * 64),
+            (policy, "noApplicableMember", {"recording-device": "Unreviewed."}),
+            (rule["value"], "strength", "preferred"),
+            (reference, "candidates", [["unreviewed", canonical, "4.0.1"]]),
+        ):
+            with self.subTest(key=key), patch.dict(row, {key: value}), self.assertRaises(ValueError):
+                full.exchange_entry_key_role_binding(coverage, profile, protocol)
 
     def test_exchange_entry_descendants_exclude_parent_and_nonlocal_rules(self):
         response = "Bundle.entry.response"
@@ -210,8 +241,17 @@ class FullGuideTests(unittest.TestCase):
     def test_bundle_rebind_exact_historical_and_formatted_catalogs(self):
         root = Path(__file__).resolve().parents[2]
         text = (root / "Sources/GroveFHIRContract/BundleRuleAttributionCatalog.swift").read_text(encoding="utf-8")
-        old_row = f'        "{profiles.REVISION}": ["{full.GUIDE_REPIN_COVERAGE}"],\n'
-        successor = f'        "{profiles.REVISION}": ["{full.GUIDE_REPIN_COVERAGE}", "{full.EXACT_GUIDE_COVERAGE}"],\n'
+        current_pin = profiles.ENTRY_KEY_POLICY_COVERAGE_SHA256
+        current_row = f'        "{profiles.REVISION}": ["{current_pin}"],\n'
+        historical_text = text.replace(current_row, "", 1)
+        candidate_text = full.rebind_bundle_catalog(historical_text, current_pin)
+        self.assertEqual(candidate_text.count(current_row), 1)
+        self.assertEqual(full.rebind_bundle_catalog(candidate_text, current_pin), candidate_text)
+        with self.assertRaisesRegex(ValueError, "exact reviewed predecessor"):
+            full.rebind_bundle_catalog(candidate_text + current_row, current_pin)
+        text = historical_text
+        old_row = f'        "{full.STUDY_CONDITION_REVISION}": ["{full.GUIDE_REPIN_COVERAGE}"],\n'
+        successor = f'        "{full.STUDY_CONDITION_REVISION}": ["{full.GUIDE_REPIN_COVERAGE}", "{full.EXACT_GUIDE_COVERAGE}"],\n'
         condition_row = successor.removesuffix("],\n") + f', "{full.STUDY_CONDITION_COVERAGE}"],\n'
         self.assertEqual(text.count(condition_row), 1)
         historical = text.replace(condition_row, successor, 1)
@@ -225,6 +265,8 @@ class FullGuideTests(unittest.TestCase):
             full.rebind_bundle_catalog(historical + successor, full.EXACT_GUIDE_COVERAGE)
         self.assertEqual(full.rebind_bundle_catalog(historical, full.STUDY_CONDITION_COVERAGE), text)
         self.assertEqual(full.rebind_bundle_catalog(text, full.STUDY_CONDITION_COVERAGE), text)
+        with patch.object(full, "REVISION", "0" * 40):
+            self.assertEqual(full.rebind_bundle_catalog(historical, full.STUDY_CONDITION_COVERAGE), text)
         with self.assertRaisesRegex(ValueError, "exact reviewed predecessor"):
             full.rebind_bundle_catalog(text, full.EXACT_GUIDE_COVERAGE)
         with self.assertRaisesRegex(ValueError, "exact reviewed predecessor"):
@@ -310,7 +352,7 @@ class FullGuideTests(unittest.TestCase):
         script = root / "Scripts/generate-grove-fhir-static-invariants.py"
         function = runpy.run_path(str(script))["verify_static_pins"]
         text = (root / "Sources/GroveFHIRContract/GeneratedStaticMobileObservationInvariants.swift").read_text()
-        coverage = full.STUDY_CONDITION_COVERAGE
+        coverage = profiles.ENTRY_KEY_POLICY_COVERAGE_SHA256
         function(text, coverage)
         with self.assertRaisesRegex(ValueError, "inventory pin"):
             function(text, full.DIRECT_PRIMITIVE_COVERAGE)

@@ -6,7 +6,7 @@
 
 import json
 
-from generate_grove_fhir_profile_validation import REVISION, canonical_json, digest
+from generate_grove_fhir_profile_validation import ENTRY_KEY_POLICY_COVERAGE_SHA256, REVISION, canonical_json, digest
 
 CORE = "hl7.fhir.r4.core#4.0.1"
 MOBILE = "org.grovealliance.fhir.mobile#0.10.0"
@@ -39,10 +39,12 @@ DIRECT_PRIMITIVE_BUNDLE_CATALOG = "4f8261fcf4e766c37003a16501e9d26fd63ce47c7259c
 
 
 PREVIOUS_REVISION = "66a22f1f567b31d8dce43b14ddd4713c34cea135"
+STUDY_CONDITION_REVISION = "67cdc0bbd97b6881a185a9847279a149b3be6df8"
 GUIDE_REPIN_COVERAGE = "abc3282750d790713f7e6c9b840608eabe3ed1ae9e2bdc65035a0d0bfc1c2c47"
 EXACT_GUIDE_COVERAGE = "d89a2ce8ee26b67cbe2a479d4c1cabc0282a39445b604a96eb670c1ab0523f8e"
 STUDY_CONDITION_COVERAGE = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
 EXACT_PREDECESSOR_CATALOG = "83d0055d1294d9d0fe01633f7085b326bb0622e53b8b2481888a5f1bfc08edeb"
+STUDY_CONDITION_CATALOG = "48a45dd6f3a7ca341915bfdb5ed194739b55430bc8a176511bcf7cbf73c6edc9"
 
 
 def require(condition, reason):
@@ -77,12 +79,422 @@ def admission_tables(index, roots, coverage, raw, archives, claims, protocol):
         adapter_resource_swift(index, roots, coverage, claims, protocol, opaque, presence, coverage_sha=coverage_sha),
         observation_swift(coverage, coverage_sha, opaque, presence),
         active_provenance_swift(coverage, claims, opaque, presence, coverage_sha),
-        exchange_envelope_swift(coverage, coverage_sha),
+        exchange_envelope_swift(index, coverage, coverage_sha),
+        exchange_entry_key_absence_swift(coverage, protocol),
         retraction_swift(index, roots, coverage, protocol, opaque, presence, REVISION, coverage_sha),
     ))
 
 
-def exchange_envelope_swift(coverage, coverage_sha):
+def exchange_entry_key_absence_swift(coverage, protocol):
+    from generate_grove_fhir_retraction_admission import fingerprint
+
+    identity = (MOBILE, "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key", "0.10.0")
+    profile, = (row for row in coverage["snapshots"] if tuple(row["identity"]) == identity)
+    require(profile["type"] == "Extension" and profile["snapshotPresent"], "missing entry key Extension snapshot")
+    identifiers = sorted(profile["snapshotRules"])
+    rules = coverage["rules"]
+    context_id, = (identifier for identifier in identifiers if rules[identifier]["kind"] == "context")
+    context = rules[context_id]
+    require(context["element"] == "$profile" and context.get("path") is None
+            and context["value"] == {"type": "element", "expression": "Bundle.entry"},
+            "entry key extension placement changed")
+    context_digest = fingerprint(identity, "rule", context)
+    rows = ["", "extension GeneratedProfileValidation {",
+            f'    static let exchangeEntryKeyContext = ProfileRuleIdentity(id: {context_id}, fingerprint: "{context_digest}")',
+            "    static let exchangeEntryKeyAbsenceGroups: [BundleWrittenEntryChecks.AbsentBranch] = ["]
+    for parent, prefix, members in (
+        ("extensionRoot", "Extension.", ("id", "extension")),
+        ("identifier", "Extension.value[x].", ("id", "extension", "use", "period", "assigner")),
+    ):
+        for member in members:
+            path = prefix + member
+            matching = [identifier for identifier in identifiers
+                        if rules[identifier].get("path") == path and rules[identifier]["element"] == path]
+            minimums = [rules[identifier]["value"] for identifier in matching if rules[identifier]["kind"] == "min"]
+            maximums = [rules[identifier]["value"] for identifier in matching if rules[identifier]["kind"] == "max"]
+            require(len(minimums) == len(maximums) == 1 and type(minimums[0]) is int and minimums[0] == 0
+                    and maximums[0] in {"*", "0", "1"}, f"entry key optional bounds changed: {path}")
+            bounds = [identifier for identifier in matching if rules[identifier]["kind"] in {"min", "max"}]
+            absent = [identifier for identifier in matching if rules[identifier]["kind"] in {
+                "type", "constraint", "binding", "isModifier"
+            }]
+            if member == "extension":
+                slicing, = (identifier for identifier in matching if rules[identifier]["kind"] == "slicing")
+                declaration = rules[slicing]["value"]
+                require(declaration["rules"] == "open" and declaration.get("ordered", False) is False
+                        and declaration["discriminator"] == [{"path": "url", "type": "value"}],
+                        f"entry key extension slicing changed: {path}")
+                # An absent list contains no occurrences for the open discriminator to classify.
+                absent.append(slicing)
+            rows.append(f"        .init(parent: .{parent}, member: {canonical_json(member)}, zeroBounds: [")
+            for identifier in bounds:
+                rows.append(f'            .init(id: {identifier}, fingerprint: "{fingerprint(identity, "rule", rules[identifier])}"),')
+            rows.append(f"        ], notApplicableRuleIDs: {canonical_json(absent)}, references: [")
+            for identifier in sorted(profile["references"]):
+                reference = coverage["references"][identifier]
+                if reference["element"] != path:
+                    continue
+                require(reference["resolution"] == "resolved"
+                        and reference["applicability"] in {"conditional", "prohibited"},
+                        f"entry key optional reference changed: {path}")
+                canonical = canonical_json(reference["canonical"])
+                digest = fingerprint(identity, "reference", reference)
+                rows.append(f'            .init(id: {identifier}, canonical: {canonical}, fingerprint: "{digest}", resolution: "resolved"),')
+            rows.append("        ]),")
+    rows += ["    ]", "    static let exchangeEntryKeyLiterals: [BundleWrittenEntryChecks.RequiredLiteral] = ["]
+    rows += exchange_entry_key_literal_rows(coverage, profile)
+    return "\n".join([
+        *rows, "    ]", *exchange_entry_key_role_type_rows(coverage, profile, protocol),
+        *exchange_entry_key_identifier_choice_rows(coverage, profile), "}", "",
+    ])
+
+
+def exchange_entry_key_identifier_choice_rows(coverage, profile):
+    from generate_grove_fhir_retraction_admission import fingerprint
+
+    identifiers = (2022, 2034, 2035, 16155)
+    entry_key_required_object_rules(coverage, profile, "Extension.value[x]", "Identifier", identifiers)
+    fields = {3571: "system", 4060: "type", 4063: "value"}
+    for identifier, member in fields.items():
+        require(identifier in profile["references"] and coverage["references"][identifier]["relation"] == "datatype"
+                and coverage["references"][identifier]["element"] == f"Extension.value[x].{member}",
+                "entry key Identifier child datatype changed")
+    rows = [
+        f"    static let exchangeEntryKeyIdentifierChildDatatypes: Set<Int> = {list(fields)}",
+        "    static let exchangeEntryKeyIdentifierChoice: [ProfileRuleIdentity] = [",
+    ]
+    for identifier in identifiers:
+        check = fingerprint(profile["identity"], "rule", coverage["rules"][identifier])
+        rows.append(f'        .init(id: {identifier}, fingerprint: "{check}"),')
+    return [*rows, "    ]"]
+
+
+def entry_key_required_object_rules(coverage, profile, path, datatype, identifiers):
+    rules = [coverage["rules"][identifier] for identifier in identifiers]
+    require(all(identifier in profile["snapshotRules"] for identifier in identifiers)
+            and all(rule["element"] == rule["path"] == path for rule in rules), f"entry key object rule roster changed: {path}")
+    constraint, maximum, minimum, type_rule = rules
+    require(constraint["kind"] == "constraint" and constraint["value"]["key"] == "ele-1"
+            and constraint["value"]["source"] == "http://hl7.org/fhir/StructureDefinition/Element"
+            and constraint["value"]["expression"] == "hasValue() or (children().count() > id.count())"
+            and constraint["value"]["severity"] == "error"
+            and (maximum["kind"], maximum["value"]) == ("max", "1")
+            and minimum["kind"] == "min" and type(minimum["value"]) is int and minimum["value"] == 1
+            and (type_rule["kind"], type_rule["value"]) == ("type", [{"code": datatype}]),
+            f"entry key object constraints changed: {path}")
+    return constraint
+
+
+def exchange_entry_key_role_type_rows(coverage, profile, protocol):
+    from generate_grove_fhir_retraction_admission import fingerprint
+
+    core_prefix = "http://hl7.org/fhir/StructureDefinition/"
+    for datatype, expected in (
+        ("CodeableConcept", "9cbd6cdb7386c3d0d336f74fb16d431f2243cc5a57b870e9e0dd15cf84ad09d4"),
+        ("Coding", "2a54e70ed8dbd336fc10cbb7417245926016ad8ca20ee92c80628a8aaea59ce0"),
+    ):
+        core_profile, = (row for row in coverage["snapshots"] if row["identity"] == [CORE, core_prefix + datatype, "4.0.1"])
+        rules = [coverage["rules"][identifier] for identifier in core_profile["snapshotRules"]]
+        require(digest(canonical_json(rules).encode()) == expected, f"entry key core {datatype} snapshot changed")
+
+    path = "Extension.value[x].type"
+    invariant = 16164
+    bounds_and_type = (16166, 16167, 16170)
+    identifiers = (invariant, *bounds_and_type)
+    constraint = entry_key_required_object_rules(coverage, profile, path, "CodeableConcept", identifiers)
+    inherited = coverage["inheritedInvariantCoverage"]
+    shape = 4
+    require([inherited["members"][index]["logical"] for index in inherited["shapes"][shape]["children"]]
+            == ["id", "extension", "coding", "text"], "entry key CodeableConcept shape changed")
+
+    reference_id = 4060
+    reference = coverage["references"][reference_id]
+    canonical = core_prefix + "CodeableConcept"
+    require(reference_id in profile["references"] and reference["element"] == path
+            and reference["relation"] == "datatype" and reference["resourceType"] == "StructureDefinition"
+            and reference["canonical"] == canonical and reference["applicability"] == "conditional"
+            and reference["resolution"] == "resolved" and reference["candidates"] == [[CORE, canonical, "4.0.1"]],
+            "entry key CodeableConcept reference changed")
+    stamp = fingerprint(profile["identity"], "reference", reference)
+    canonical_rule = canonical_json(canonical_json(constraint))
+    rows = [
+        "    static let exchangeEntryKeyRoleType = BundleWrittenEntryChecks.RoleType(",
+        f"        shape: {shape}, invariant: .init(id: {invariant}, canonicalRule: {canonical_rule}, predicate: .element),",
+        "        rules: [",
+    ]
+    for identifier in bounds_and_type:
+        check = fingerprint(profile["identity"], "rule", coverage["rules"][identifier])
+        rows.append(f'            .init(id: {identifier}, fingerprint: "{check}"),')
+    rows += [
+        "        ], datatype: .init(",
+        f'            id: {reference_id}, canonical: "{canonical}",',
+        f'            fingerprint: "{stamp}", resolution: "resolved"',
+        "        )",
+    ]
+    binding = exchange_entry_key_role_binding(coverage, profile, protocol)
+    if binding is not None:
+        rule_id, binding_reference_id, roles = binding
+        rule = fingerprint(profile["identity"], "rule", coverage["rules"][rule_id])
+        reference = coverage["references"][binding_reference_id]
+        reference_stamp = fingerprint(profile["identity"], "reference", reference)
+        rows[-1] += ","
+        rows += [
+            "        binding: .init(",
+            f"            roles: {canonical_json(roles)},",
+            f'            rule: .init(id: {rule_id}, fingerprint: "{rule}"),',
+            f'            reference: .init(id: {binding_reference_id}, canonical: {canonical_json(reference["canonical"])},',
+            f'                             fingerprint: "{reference_stamp}", resolution: "resolved"),',
+        ]
+        rows += exchange_entry_key_base_references(coverage, profile)
+        rows += exchange_entry_key_envelope_rows(coverage, profile)
+        rows.append("        )")
+    return rows + ["    )"]
+
+
+def exchange_entry_key_role_binding(coverage, profile, protocol):
+    binding = protocol.get("entryIdentity", {}).get("identifierTypeBinding")
+    if binding is None:
+        return None
+    path = binding["r4Element"]
+    value_set = binding["valueSet"]
+    canonical, separator, version = value_set.partition("|")
+    roles = sorted(binding["noApplicableMember"])
+    require(
+        path == "Extension.value[x].type"
+        and binding["strength"] == "extensible"
+        and (canonical, separator, version) == ("http://hl7.org/fhir/ValueSet/identifier-type", "|", "4.0.1")
+        and binding["corePackageSHA256"] == coverage["packages"][CORE]["sha256"]
+        and binding["codingSystem"] == protocol["codeSystems"]["identifierRole"]
+        and roles == ["context-snapshot", "device-snapshot", "record-version", "source-output"]
+        and all(isinstance(reason, str) and reason.strip() for reason in binding["noApplicableMember"].values()),
+        "entry key identifier type policy changed",
+    )
+    matches = [
+        rule_id for rule_id in profile["snapshotRules"]
+        if coverage["rules"][rule_id]["element"] == path and coverage["rules"][rule_id]["kind"] == "binding"
+    ]
+    require(len(matches) == 1, "missing or ambiguous entry key identifier type binding")
+    rule_id = matches[0]
+    rule = coverage["rules"][rule_id]
+    require(rule["path"] == path and rule["value"]["strength"] == binding["strength"]
+            and rule["value"]["valueSet"] == value_set, "entry key identifier type binding changed")
+    references = [
+        ref_id for ref_id in profile["references"]
+        if coverage["references"][ref_id]["element"] == path and coverage["references"][ref_id]["relation"] == "binding"
+    ]
+    require(len(references) == 1, "missing or ambiguous entry key identifier type reference")
+    reference = coverage["references"][references[0]]
+    require(reference["canonical"] == value_set and reference["resourceType"] == "ValueSet"
+            and reference["applicability"] == "conditional" and reference["resolution"] == "resolved"
+            and reference["candidates"] == [[CORE, canonical, version]],
+            "entry key identifier type reference changed")
+    return rule_id, references[0], roles
+
+
+def exchange_entry_key_base_references(coverage, profile):
+    """Bind the exact inherited datatype snapshots for the closed entry-key shape."""
+    from generate_grove_fhir_retraction_admission import fingerprint
+
+    require_core_datatype_snapshots(coverage, {
+        "Element": "a80dc79fb59b12aba69f9f7e99e20ad9befae7a58fbeaaa95809cbc4ed0d296a",
+        "Extension": "975c259ef0d40c4637bc41e545c3cb522f8301cf92a8b6c427d3f70127dc7e49",
+        "Identifier": "5234a7def4f2d969d77e58f293c6a4793c2ec10ad9d7f8f5a7be2d09384aaae7",
+    })
+    core = "http://hl7.org/fhir/StructureDefinition/"
+    rows = []
+    for name, element, relation, datatype, applicability in (
+        ("identifier", "Extension.value[x]", "datatype", "Identifier", "conditional"),
+        ("extensionBase", "$profile", "base", "Extension", "profile"),
+    ):
+        reference_id, = (
+            identifier for identifier in profile["references"]
+            if coverage["references"][identifier]["element"] == element
+            and coverage["references"][identifier]["relation"] == relation
+        )
+        reference = coverage["references"][reference_id]
+        canonical = core + datatype
+        candidates = [[CORE, canonical, "4.0.1"]]
+        require(reference["canonical"] == canonical and reference["resourceType"] == "StructureDefinition"
+                and reference["applicability"] == applicability and reference["resolution"] == "resolved"
+                and reference["candidates"] == reference["availableCandidates"] == candidates
+                and not reference["definitionConflicts"], f"entry key inherited reference changed: {element}")
+        stamp = fingerprint(profile["identity"], "reference", reference)
+        rows.extend([
+            f'            {name}: .init(id: {reference_id}, canonical: "{canonical}",',
+            f'                         fingerprint: "{stamp}", resolution: "resolved"),',
+        ])
+    return rows
+
+
+def exchange_entry_key_envelope_rows(coverage, key_profile):
+    """Bind the parent rule to the full entry-key profile and its inherited references."""
+    from generate_grove_fhir_retraction_admission import fingerprint
+    from generate_grove_fhir_snapshot_disposition import disposition_index
+
+    require_core_datatype_snapshots(coverage, {
+        "BackboneElement": "b00e68a3ccd887fa0632296f8a4548deae801a3c25a5f663984669720b58c2fe",
+        "Bundle": "4d8814398b6d8a7ed93866d00d75b8fc90f84a2483660cadfb44d7771976e43b",
+    })
+    envelope_url = "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-exchange-bundle"
+    envelope, = (row for row in coverage["snapshots"] if row["identity"] == [MOBILE, envelope_url, "0.10.0"])
+    key_identity = tuple(key_profile["identity"])
+    key_slice = "Bundle.entry.extension:entryKey"
+    types = [{"code": "Extension", "profile": [key_identity[1]]}]
+    rules = coverage["rules"]
+    rule_id, = (identifier for identifier in envelope["snapshotRules"]
+                if rules[identifier]["element"] == key_slice and rules[identifier]["kind"] == "type")
+    require(rules[rule_id]["path"] == "Bundle.entry.extension" and rules[rule_id]["value"] == types,
+            "exchange Bundle entry-key type changed")
+    descriptor = disposition_index(coverage)[key_identity]
+    key_rules = sorted(key_profile["snapshotRules"])
+    root_bounds = {rules[i]["kind"]: (i, rules[i]["value"]) for i in key_rules
+                   if rules[i]["element"] == rules[i].get("path") == "Extension" and rules[i]["kind"] in {"min", "max"}}
+    require(set(root_bounds) == {"min", "max"} and root_bounds["min"][1] == 0 and root_bounds["max"][1] == "*",
+            "exchange entry-key root bounds changed")
+    false_modifiers = [i for i in key_rules if rules[i]["kind"] == "isModifier" and rules[i]["value"] is False]
+    remainder = sorted(set(descriptor["annotations"] + descriptor["actorPolicy"] + false_modifiers
+                           + [row[0] for row in root_bounds.values()]))
+    type_fingerprint = fingerprint(envelope["identity"], "rule", rules[rule_id])
+    rows = [
+        "            envelope: .init(",
+        f'                rule: .init(id: {rule_id}, fingerprint: "{type_fingerprint}"),',
+        f"                keyRuleIDs: {canonical_json(key_rules)},",
+        f'                keyReferenceIDs: {canonical_json(sorted(key_profile["references"]))},',
+        f"                accountedMetadataIDs: {canonical_json(remainder)},",
+        "                references: [",
+    ]
+    extension = "http://hl7.org/fhir/StructureDefinition/Extension"
+    for element, relation, candidate in (
+        ("Bundle.entry.extension", "datatype", [CORE, extension, "4.0.1"]),
+        (key_slice, "datatype", [CORE, extension, "4.0.1"]),
+        (key_slice, "typeProfile", list(key_identity)),
+    ):
+        ref_id, = (i for i in envelope["references"] if coverage["references"][i]["element"] == element
+                   and coverage["references"][i]["relation"] == relation)
+        ref = coverage["references"][ref_id]
+        require(ref["canonical"] == candidate[1] and ref["resourceType"] == "StructureDefinition"
+                and ref["applicability"] == "conditional" and ref["resolution"] == "resolved"
+                and ref["candidates"] == ref["availableCandidates"] == [candidate] and not ref["definitionConflicts"],
+                f"exchange entry-key parent reference changed: {element} {relation}")
+        stamp = fingerprint(envelope["identity"], "reference", ref)
+        rows += [
+            f'                    .init(id: {ref_id}, canonical: "{candidate[1]}",',
+            f'                          fingerprint: "{stamp}", resolution: "resolved"),',
+        ]
+    rows.append("                ],")
+    for name, element, relation, datatype, applicability in (
+        ("backbone", "Bundle.entry", "datatype", "BackboneElement", "conditional"),
+        ("bundleBase", "$profile", "base", "Bundle", "profile"),
+    ):
+        ref_id, = (i for i in envelope["references"] if coverage["references"][i]["element"] == element
+                   and coverage["references"][i]["relation"] == relation)
+        ref = coverage["references"][ref_id]
+        canonical = "http://hl7.org/fhir/StructureDefinition/" + datatype
+        candidate = [CORE, canonical, "4.0.1"]
+        require(ref["canonical"] == canonical and ref["resourceType"] == "StructureDefinition"
+                and ref["applicability"] == applicability and ref["resolution"] == "resolved"
+                and ref["candidates"] == ref["availableCandidates"] == [candidate] and not ref["definitionConflicts"],
+                f"exchange Bundle base reference changed: {element}")
+        stamp = fingerprint(envelope["identity"], "reference", ref)
+        rows += [
+            f'                {name}: .init(id: {ref_id}, canonical: "{canonical}",',
+            f'                             fingerprint: "{stamp}", resolution: "resolved"),',
+        ]
+    rows[-1] = rows[-1].rstrip(",")
+    return rows + ["            )"]
+
+def exchange_entry_key_literal_rows(coverage, profile):
+    from generate_grove_fhir_retraction_admission import fingerprint
+
+    identity = profile["identity"]
+    expected = (
+        ("extensionRoot", "url", "uri", identity[1], [2019, 2020, 2021, 16184], None),
+        ("identifier", "system", "uri", None, [13789, 13792, 13793, 13795], 3571),
+        ("identifier", "value", "string", None, [13768, 13770, 13771, 16172], 4063),
+    )
+    rows = []
+    for parent, member, type_code, fixed, identifiers, reference_id in expected:
+        path = ("Extension." if parent == "extensionRoot" else "Extension.value[x].") + member
+        fixed_swift = "nil" if fixed is None else canonical_json(fixed)
+        rules = {}
+        for identifier in identifiers:
+            rule = coverage["rules"][identifier]
+            require(identifier in profile["snapshotRules"] and rule["element"] == rule["path"] == path
+                    and rule["kind"] not in rules, f"entry key literal roster changed: {path}")
+            rules[rule["kind"]] = rule["value"]
+        expected_type = [{"code": type_code}]
+        if fixed is not None:
+            expected_type = [{"code": "http://hl7.org/fhirpath/System.String", "extension": [{
+                "url": "http://hl7.org/fhir/StructureDefinition/structuredefinition-fhir-type", "valueUrl": type_code
+            }]}]
+            require(rules["fixedUri"] == fixed, "entry key fixed URL changed")
+        else:
+            invariant = rules["constraint"]
+            require((invariant["key"], invariant["expression"], invariant["severity"], invariant["source"]) == (
+                "ele-1", "hasValue() or (children().count() > id.count())", "error",
+                "http://hl7.org/fhir/StructureDefinition/Element"
+            ), f"entry key literal invariant changed: {path}")
+        require(type(rules["min"]) is int and rules["min"] == 1 and rules["max"] == "1"
+                and rules["type"] == expected_type, f"entry key nonempty literal contract changed: {path}")
+        rows.append(f'        .init(parent: .{parent}, member: "{member}", typeCode: "{type_code}", fixedValue: {fixed_swift}, rules: [')
+        for identifier in identifiers:
+            rows.append(f'            .init(id: {identifier}, fingerprint: "{fingerprint(identity, "rule", coverage["rules"][identifier])}"),')
+        if reference_id is None:
+            rows.append("        ], datatype: nil),")
+            continue
+        reference = coverage["references"][reference_id]
+        canonical = "http://hl7.org/fhir/StructureDefinition/" + type_code
+        require(reference_id in profile["references"] and reference["element"] == path
+                and reference["relation"] == "datatype" and reference["resourceType"] == "StructureDefinition"
+                and reference["canonical"] == canonical and reference["applicability"] == "conditional"
+                and reference["resolution"] == "resolved"
+                and reference["candidates"] == [[CORE, canonical, "4.0.1"]], f"entry key primitive reference changed: {path}")
+        digest = fingerprint(identity, "reference", reference)
+        rows += [
+            "        ], datatype: .init(",
+            f'            id: {reference_id}, canonical: "{canonical}",',
+            f'            fingerprint: "{digest}", resolution: "resolved"',
+            "        )),",
+        ]
+    return rows
+
+
+def require_collection_order_authority(index):
+    url = "http://hl7.org/fhir/bundle-type"
+    identity = (CORE, url, "4.0.1", "CodeSystem")
+    require(index.resolve(CORE, url + "|4.0.1", "CodeSystem") == [identity],
+            "unbound Bundle type CodeSystem")
+    code_system = index.resources[identity]
+    collection = [concept.get("definition") for concept in code_system["concept"] if concept["code"] == "collection"]
+    expected = ("The bundle is a set of resources collected into a single package for ease of distribution "
+                "that imposes no processing obligations or behavioral rules beyond persistence.")
+    require(code_system.get("content") == "complete" and collection == [expected],
+            "Bundle collection semantics changed")
+
+
+def exchange_entry_key_condition(coverage, profile):
+    from generate_grove_fhir_snapshot_disposition import ancestor
+
+    identifiers = profile["snapshotRules"]
+    rules = coverage["rules"]
+    condition_id = 16854
+    condition = rules[condition_id]
+    require(condition_id in identifiers
+            and (condition["element"], condition["path"], condition["kind"], condition["value"])
+            == ("Bundle.entry.extension:entryKey", "Bundle.entry.extension", "condition", ["ele-1"]),
+            "exchange entry key condition changed")
+    candidates = sorted(identifier for identifier in identifiers
+                        if rules[identifier]["kind"] == "constraint"
+                        and rules[identifier]["value"].get("key") == "ele-1"
+                        and ancestor(rules[identifier], condition))
+    require(candidates == [16836, 16855], "exchange entry key condition candidates changed")
+    first, second = (rules[identifier]["value"] for identifier in candidates)
+    require(first == second and first["source"] == "http://hl7.org/fhir/StructureDefinition/Element",
+            "exchange entry key condition invariants differ")
+    return condition_id, candidates
+
+
+def exchange_envelope_swift(index, coverage, coverage_sha):
     """Bind the original-entry evidence to the effective exchange Bundle snapshot."""
     from generate_grove_fhir_retraction_admission import fingerprint
     profile, = (row for row in coverage["snapshots"]
@@ -91,7 +503,15 @@ def exchange_envelope_swift(coverage, coverage_sha):
     require(profile["type"] == "Bundle" and profile["snapshotPresent"], "missing exact exchange Bundle snapshot")
     ele = ("ele-1", "hasValue() or (children().count() > id.count())", "error")
     ext = ("ext-1", "extension.exists() != value.exists()", "error")
+    require_collection_order_authority(index)
     expected = {
+        16711: ("Bundle", "max", "*"),
+        16712: ("Bundle", "min", 0),
+        16721: ("Bundle.meta", "type", [{"code": "Meta"}]),
+        16841: ("Bundle.entry", "orderMeaning", (
+            "For bundles of type 'document' and 'message', the first resource is special (must be Composition "
+            "or MessageHeader respectively). For all bundles, the meaning of the order of entries depends on the bundle type"
+        )),
         16850: ("Bundle.entry.extension", "max", "*"),
         16851: ("Bundle.entry.extension", "min", 1),
         16852: ("Bundle.entry.extension", "slicing", {
@@ -120,18 +540,81 @@ def exchange_envelope_swift(coverage, coverage_sha):
     rule_absence_rows = exchange_rule_absence_rows(coverage, profile)
     absence_rows = exchange_reference_absence_rows(coverage, profile)
     primitive_rows = exchange_primitive_reference_rows(coverage, profile)
+    condition_id, condition_candidates = exchange_entry_key_condition(coverage, profile)
+    base_datatype_references = exchange_base_datatype_references(coverage, profile)
+    rule_ids = sorted(profile["snapshotRules"])
+    reference_ids = sorted(profile["references"])
+    non_modifier_ids = [identifier for identifier in rule_ids
+                        if coverage["rules"][identifier]["kind"] == "isModifier"
+                        and coverage["rules"][identifier]["value"] is False]
+    require(len(rule_ids) == len(set(rule_ids)) and len(reference_ids) == len(set(reference_ids)),
+            "duplicate effective exchange Bundle rule or reference")
     return "\n".join([
         "", "extension GeneratedProfileValidation {",
         f"    static let exchangeEnvelopeIdentity = {canonical_json(identity)}",
         f'    static let exchangeEnvelopeCoverageSHA256 = "{coverage_sha}"',
+        f"    static let exchangeEnvelopeRuleIDs = {canonical_json(rule_ids)}",
+        f"    static let exchangeEnvelopeReferenceIDs = {canonical_json(reference_ids)}",
+        f"    static let exchangeEnvelopeNonModifierRuleIDs = {canonical_json(non_modifier_ids)}",
+        f"    static let exchangeEnvelopeEntryKeyConditionID = {condition_id}",
+        f"    static let exchangeEnvelopeEntryKeyConditionCandidates = {canonical_json(condition_candidates)}",
         "    static let exchangeEnvelopeFingerprints: [Int: String] = [", *rows, "    ]",
         "    static let exchangeRuleAbsenceGroups: [BundleRuleEvidence.RuleAbsenceGroup] = [",
         *rule_absence_rows, "    ]",
         "    static let exchangeReferenceAbsenceGroups: [BundleRuleEvidence.ReferenceAbsenceGroup] = [",
         *absence_rows, "    ]",
         "    static let exchangePrimitiveReferences: [BundleRuleEvidence.PrimitiveReferenceCheck] = [",
-        *primitive_rows, "    ]", "}", "",
+        *primitive_rows, "    ]", *base_datatype_references, "}", "",
     ])
+
+
+def require_core_datatype_snapshots(coverage, expected):
+    core = "http://hl7.org/fhir/StructureDefinition/"
+    for datatype, checksum in expected.items():
+        identity = [CORE, core + datatype, "4.0.1"]
+        snapshot, = (row for row in coverage["snapshots"] if row["identity"] == identity)
+        rules = [coverage["rules"][identifier] for identifier in snapshot["snapshotRules"]]
+        references = [coverage["references"][identifier] for identifier in snapshot["references"]]
+        require(snapshot["type"] == datatype and snapshot["snapshotPresent"]
+                and digest(canonical_json([rules, references]).encode()) == checksum,
+                f"scoped R4 datatype snapshot changed: {datatype}")
+
+
+def exchange_base_datatype_references(coverage, profile):
+    """Bind the R4 shapes used for minimal Meta and entry Resource fields."""
+    from generate_grove_fhir_retraction_admission import fingerprint
+
+    core = "http://hl7.org/fhir/StructureDefinition/"
+    # The scoped Resource base proof also uses profile-only Meta, when present.
+    require_core_datatype_snapshots(coverage, {
+        "Element": "a80dc79fb59b12aba69f9f7e99e20ad9befae7a58fbeaaa95809cbc4ed0d296a",
+        "uri": "7850875fa4ca7b68d1ba3a837b87184b1504cd0559f0fc22931f0dfc7762e223",
+        "canonical": "bf328c00882a5e186daeaf3fe7a685977e0a73961eb2cfc4532c8dc73ed02f09",
+        "Meta": "e5794e114621bd4c160b08be61388f4e8e72e782338016a4ac47da6177d27040",
+        "Resource": "5c1e144dd63766d716250257af40bbfac4328eebf9036181d4e8c3673090f12a",
+    })
+    rows = []
+    for name, element, datatype in (
+        ("exchangeProfileOnlyMetaReference", "Bundle.meta", "Meta"),
+        ("exchangeEntryBaseResourceReference", "Bundle.entry.resource", "Resource"),
+    ):
+        reference_id, = (identifier for identifier in profile["references"]
+                         if coverage["references"][identifier]["element"] == element
+                         and coverage["references"][identifier]["relation"] == "datatype")
+        reference = coverage["references"][reference_id]
+        candidates = [[CORE, core + datatype, "4.0.1"]]
+        require(reference["canonical"] == core + datatype
+                and reference["applicability"] == "conditional" and reference["resolution"] == "resolved"
+                and reference["candidates"] == reference["availableCandidates"] == candidates
+                and not reference["definitionConflicts"], f"Bundle datatype reference changed: {element}")
+        checksum = fingerprint(profile["identity"], "reference", reference)
+        rows.extend([
+            f"    static let {name} = BundleRuleEvidence.ReferenceObligation.Reference(",
+            f"        id: {reference_id}, canonical: {canonical_json(reference['canonical'])},",
+            f'        fingerprint: "{checksum}", resolution: "resolved"',
+            "    )",
+        ])
+    return rows
 
 
 def exchange_rule_absence_rows(coverage, profile):
@@ -140,6 +623,11 @@ def exchange_rule_absence_rows(coverage, profile):
 
     expected = (
         ("root", "id", ((16716, "Bundle.id", "type"),)),
+        # The child bound and modifier cannot apply when the whole Identifier parent is absent.
+        ("root", "identifier", (
+            (16752, "Bundle.identifier.use", "isModifier"),
+            (16755, "Bundle.identifier.use", "min"),
+        )),
         ("root", "language", ((16728, "Bundle.language", "binding"),)),
         ("root", "link", ((16810, "Bundle.link.id", "type"),)),
         ("identifier", "id", ((16742, "Bundle.identifier.id", "type"),)),
@@ -157,8 +645,10 @@ def exchange_rule_absence_rows(coverage, profile):
         lines.append(f"        .init(scope: .{scope}, member: {canonical_json(member)}, rules: [")
         for identifier, path, kind in rules:
             rule = coverage["rules"][identifier]
-            require(identifier in snapshot_rules and (rule["element"], rule["kind"]) == (path, kind),
+            require(identifier in snapshot_rules and (rule["element"], rule["path"], rule["kind"]) == (path, path, kind),
                     f"exchange optional rule changed: {identifier}")
+            if identifier == 16752:
+                require(rule["value"] is True, "exchange Identifier use modifier declaration changed")
         identifiers = {identifier for identifier, _, _ in rules}
         if scope == "entry" and member in {"search", "request", "response"}:
             # The runtime checks that this entire branch is absent from every original entry.
@@ -527,6 +1017,9 @@ def verify_required_binding_append(prior_raw, current_raw):
 def verify_append_only(prior_raw, current_raw):
     """Gate a reviewed successor against its exact retained predecessor."""
     prior_digest = digest(prior_raw)
+    if prior_digest == STUDY_CONDITION_COVERAGE:
+        require(digest(current_raw) == ENTRY_KEY_POLICY_COVERAGE_SHA256, "unreviewed entry-key policy successor")
+        return
     if prior_digest == EXACT_GUIDE_COVERAGE:
         require(digest(current_raw) == STUDY_CONDITION_COVERAGE, "unreviewed Study condition successor")
         return
@@ -620,10 +1113,16 @@ def rebind_bundle_catalog(text, coverage_sha):
     """Extend only the exact already-reviewed inventory row; preserve every historical pin."""
     require(len(coverage_sha) == 64 and all(c in "0123456789abcdef" for c in coverage_sha),
             "invalid Bundle coverage digest")
+    anchor = '        "f6dd37f9a191a2579798bbaff6404097947562d4": ['
+    if coverage_sha == ENTRY_KEY_POLICY_COVERAGE_SHA256:
+        row = f'        "{REVISION}": ["{coverage_sha}"],\n'
+        original = text.replace(row, "", 1)
+        require(digest(original.encode()) == STUDY_CONDITION_CATALOG
+                and original.count(anchor) == 1, "Bundle attribution source differs from the exact reviewed predecessor")
+        return original.replace(anchor, row + anchor, 1)
     if coverage_sha in {EXACT_GUIDE_COVERAGE, STUDY_CONDITION_COVERAGE}:
-        anchor = '        "f6dd37f9a191a2579798bbaff6404097947562d4": ['
         pins = (GUIDE_REPIN_COVERAGE, EXACT_GUIDE_COVERAGE, STUDY_CONDITION_COVERAGE)
-        rows = [f'        "{REVISION}": [' + ", ".join(f'"{pin}"' for pin in pins[:length]) + "],\n"
+        rows = [f'        "{STUDY_CONDITION_REVISION}": [' + ", ".join(f'"{pin}"' for pin in pins[:length]) + "],\n"
                 for length in range(1, len(pins) + 1)]
         existing = [i for i, row in enumerate(rows) for _ in range(text.count(row))]
         successor = pins.index(coverage_sha)

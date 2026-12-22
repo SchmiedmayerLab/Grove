@@ -7,6 +7,50 @@
 //
 
 extension BundleRuleEvidence {
+    package struct ReferenceObligation: Equatable, Sendable {
+        package struct Reference: Equatable, Sendable {
+            package let id: Int
+            package let canonical: String
+            package let fingerprint: String
+            package let resolution: String
+        }
+
+        package let element: String
+        package let typeRule: ProfileRuleIdentity
+        package let references: [Reference]
+        /// The scoped target proof does not establish the full target profile closure.
+        package var complete: Bool { false }
+    }
+
+    package struct EntryKeyStructure: Equatable, Sendable {
+        package let entryIndex: Int
+        package let extensionIndex: Int
+        package let structure: StructuralProfileEvidence
+        package let inapplicableReferences: [ReferenceObligation.Reference]
+        package let verifiedReferences: [ReferenceObligation.Reference]
+    }
+
+    struct EntryKeyClosure: Sendable {
+        let rule: ProfileRuleIdentity
+        let keyRuleIDs: Set<Int>
+        let keyReferenceIDs: Set<Int>
+        let accountedMetadataIDs: Set<Int>
+        let references: [ReferenceObligation.Reference]
+        let backbone: ReferenceObligation.Reference
+        let bundleBase: ReferenceObligation.Reference
+
+        func covers(_ entry: EntryKeyStructure) -> Bool {
+            let structure = entry.structure
+            let accountedReferences = entry.inapplicableReferences.map(\.id) + entry.verifiedReferences.map(\.id)
+            let accountedRules = structure.findings.map(\.rule.id) + structure.invariantFindings.map(\.rule.id)
+                + structure.notApplicableRuleIDs + structure.unresolvedRuleIDs
+            return Set(accountedRules) == keyRuleIDs
+                && Set(accountedReferences) == keyReferenceIDs && accountedReferences.count == keyReferenceIDs.count
+                && structure.findings.allSatisfy(\.passed) && structure.invariantFindings.allSatisfy(\.passed)
+                && structure.unresolvedRuleIDs.allSatisfy(accountedMetadataIDs.contains)
+        }
+    }
+
     enum OriginalMemberScope: Equatable, Sendable {
         case root
         case identifier
@@ -100,6 +144,49 @@ extension BundleRuleEvidence {
                     return raw.utf8.elementsEqual(expected.utf8)
                 }
             }
+        }
+    }
+
+    static func bundleRuleAbsences(in root: [String: LosslessJSONValue], entryIndices: [Int]) -> [Finding] {
+        guard StructuralRuleEvaluator.modifierContextIsKnown(.object(root)) else {
+            return []
+        }
+        var findings: [Finding] = []
+        for group in GeneratedProfileValidation.exchangeRuleAbsenceGroups where group.isAbsent(in: root) {
+            let indices = group.scope == .entry ? entryIndices : []
+            findings += group.rules.map { .init(rule: $0, status: .notApplicable, entryIndices: indices) }
+        }
+        return findings
+    }
+
+    static func exactEntryFindings(
+        entryIndices: [Int],
+        exactKeyInEveryEntry: Bool,
+        onlyKeyExtensionInEveryEntry: Bool,
+        noLinks: Bool,
+        hasTypeExtension: Bool
+    ) -> [Finding] {
+        // R4 collection Bundles impose no entry order. An extended type token defers.
+        let statuses: [(Int, Finding.Status)] = [
+            (16841, hasTypeExtension ? .unresolved : .notApplicable),
+            (16850, .verified), (16851, exactKeyInEveryEntry ? .verified : .unresolved),
+            (16852, exactKeyInEveryEntry ? .verified : .unresolved),
+            (16853, onlyKeyExtensionInEveryEntry ? .verified : .unresolved),
+            (16855, exactKeyInEveryEntry ? .verified : .unresolved),
+            (16856, exactKeyInEveryEntry ? .verified : .unresolved),
+            (16858, exactKeyInEveryEntry ? .verified : .unresolved),
+            (16859, exactKeyInEveryEntry ? .verified : .unresolved),
+            (16869, noLinks ? .notApplicable : .unresolved),
+            (16870, noLinks ? .notApplicable : .unresolved),
+            (16872, noLinks ? .verified : .unresolved),
+            (16873, noLinks ? .verified : .unresolved),
+            (16874, .verified)
+        ]
+        return statuses.compactMap { id, status in
+            guard let fingerprint = GeneratedProfileValidation.exchangeEnvelopeFingerprints[id] else {
+                return nil
+            }
+            return Finding(rule: .init(id: id, fingerprint: fingerprint), status: status, entryIndices: entryIndices)
         }
     }
 }

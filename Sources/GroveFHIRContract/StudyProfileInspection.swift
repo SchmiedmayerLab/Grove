@@ -14,6 +14,15 @@ package struct StudyResourceInspection: Sendable {
     package let unresolvedCrossVersionBindingRuleIDs: [Int]
 }
 
+/// Positive residual root cardinality findings on one original unprofiled Study context entry.
+/// An omitted finding establishes neither absence nor conformance.
+struct StudyContextCardinalityEvidence: Sendable {
+    let entryIndex: Int
+    let identity: [String]
+    let inventorySHA256: String
+    let findings: [StructuralProfileEvidence.Finding]
+}
+
 package struct StudyProfileInspection: Sendable {
     struct Mode: Sendable {
         let resourceType: String
@@ -47,24 +56,61 @@ package struct StudyProfileInspection: Sendable {
                       applications: [application],
                       resourceType: profile.resourceType,
                       inventoryCoverage: GeneratedProfileValidation.studyAdmissionCoverageSHA256
-                  ), result.updateValue(plan, forKey: profile.resourceType) == nil else {
+                  ), result[profile.resourceType] == nil else {
                 return [:]
             }
+            result[profile.resourceType] = plan
         }
         return Set(result.keys) == contextTypes ? result : [:]
     }()
 
+    private static let residualPresentBounds: [[String]: Set<Int>] = {
+        var result: [[String]: Set<Int>] = [:]
+        for application in GeneratedProfileValidation.baseStudyContextApplications {
+            let bounds = GeneratedProfileValidation.presentCardinalityProfiles[application.identity]
+            let ids = Set((bounds?.direct.values.flatMap { $0 } ?? []) + (bounds?.inherited.values.flatMap { $0 } ?? []))
+            result[application.identity] = ids.intersection(application.unresolved)
+        }
+        return result
+    }()
+
     private let plans: [String: Prepared]
+
+    private static func unprofiledContext(_ written: LosslessJSONValue) -> ProfileAdmissionEvaluator.Plan? {
+        guard let root = written.object, root["meta"] == nil, root["_resourceType"] == nil,
+              let resourceType = root["resourceType"]?.string, let context = unprofiledPlans[resourceType],
+              resourceType.utf8.elementsEqual(context.resourceType.utf8),
+              StructuralRuleEvaluator.modifierContextIsKnown(written) else {
+            return nil
+        }
+        return context
+    }
+
+    /// Reports only positive, present-field residual bounds from the generated cardinality family.
+    static func contextCardinalityEvidence(_ written: LosslessJSONValue, at index: Int) -> StudyContextCardinalityEvidence? {
+        guard !Task.isCancelled, written.object?["_meta"] == nil, let context = unprofiledContext(written),
+              let identity = context.identities.first, let residual = residualPresentBounds[identity], !residual.isEmpty,
+              GeneratedProfileValidation.presentCardinalityCoverageSHA256 == GeneratedProfileValidation.studyAdmissionCoverageSHA256,
+              let structure = StructuralRuleEvaluator.evaluate(written, profileIdentity: identity),
+              !Task.isCancelled else {
+            return nil
+        }
+        let findings = structure.findings.filter {
+            $0.passed && $0.occurrenceCount > 0 && $0.parentIndices.isEmpty && residual.contains($0.rule.id)
+        }
+        guard !findings.isEmpty else {
+            return nil
+        }
+        return .init(entryIndex: index, identity: identity, inventorySHA256: structure.inventorySHA256, findings: findings)
+    }
 
     /// Applies generated base rules to the written, unprofiled StudyContext snapshot.
     /// Reference resolution and remaining obligations still belong to the graph and official validator.
     static func inspectUnprofiledContext(_ written: LosslessJSONValue) -> ProfileValidationResult? {
-        guard let root = written.object, root["meta"] == nil, root["_resourceType"] == nil,
-              let resourceType = root["resourceType"]?.string, let plan = unprofiledPlans[resourceType],
-              resourceType.utf8.elementsEqual(plan.resourceType.utf8),
-              StructuralRuleEvaluator.modifierContextIsKnown(written) else {
+        guard let root = written.object, let plan = unprofiledContext(written) else {
             return nil
         }
+        let resourceType = plan.resourceType
         var remaining = StructuralRuleEvaluator.occurrenceBudget
         var summary = ProfileAdmissionEvaluator.evaluateCheckedRoot(root, plan: plan, skipping: [], remaining: &remaining)
         if root["contained"] != nil || root["_contained"] != nil, let identity = plan.identities.first {

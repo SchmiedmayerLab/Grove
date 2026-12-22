@@ -173,13 +173,14 @@ struct BundleRuleEvidenceTests {
         #expect(evidence.bundle.identity == [
             "org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-exchange-bundle", "0.10.0"
         ])
-        let headerRules = [16783, 16786, 16787, 16788, 16789, 16790, 16792, 16793, 16795, 16839]
+        let headerRules = [16711, 16712, 16721, 16783, 16786, 16787, 16788, 16789, 16790, 16792, 16793, 16795, 16839]
+        let hasEntryKeyBinding = GeneratedProfileValidation.exchangeEntryKeyRoleType.binding != nil
         let entryRules = [
             16836, 16842, 16850, 16851, 16852, 16853, 16855, 16856, 16858, 16859,
             16872, 16873, 16874, 16876, 16877, 16879, 16881, 16882, 16884
-        ]
-        let absentRootRules = [16716, 16728, 16742, 16748, 16757, 16782, 16810]
-        let absentEntryRules = [16846, 16869, 16870] + Self.absentEntryBranchRules
+        ] + (hasEntryKeyBinding ? [16861] : [])
+        let absentRootRules = [16716, 16728, 16742, 16748, 16752, 16755, 16757, 16782, 16810]
+        let absentEntryRules = [16841, 16846, 16869, 16870] + Self.absentEntryBranchRules
         let expectedRules = Array(16686...16709) + [16834, 16835] + headerRules + entryRules + absentRootRules + absentEntryRules
         #expect(evidence.bundle.findings.map(\.rule.id) == expectedRules.sorted())
         for finding in evidence.bundle.findings {
@@ -194,12 +195,16 @@ struct BundleRuleEvidenceTests {
             }
         }
         #expect(evidence.bundle.effectiveRuleCount == 339)
-        #expect(evidence.bundle.unmappedRuleCount == 182)
+        #expect(evidence.bundle.unmappedRuleCount == (hasEntryKeyBinding ? 175 : 176))
         #expect(evidence.bundle.effectiveReferenceCount == 58)
         let expectedAbsent = Array(4163...4174) + Array(4176...4208) + [4210, 4212]
         #expect(evidence.bundle.inapplicableReferences.map(\.id) == expectedAbsent)
-        #expect(evidence.bundle.verifiedReferences.map(\.id) == [4162, 4211, 4213, 4214])
-        #expect(evidence.bundle.unverifiedReferenceCount == 7)
+        let metaReferenceID = GeneratedProfileValidation.exchangeProfileOnlyMetaReference.id
+        let resourceReferenceID = GeneratedProfileValidation.exchangeEntryBaseResourceReference.id
+        let closedEnvelopeReferences = hasEntryKeyBinding ? [4157, 4158, 4159, 4160, 4161] : []
+        let verifiedReferences = closedEnvelopeReferences + [4162, resourceReferenceID, metaReferenceID, 4211, 4213, 4214]
+        #expect(evidence.bundle.verifiedReferences.map(\.id) == verifiedReferences)
+        #expect(evidence.bundle.unverifiedReferenceCount == (hasEntryKeyBinding ? 0 : 5))
         #expect(evidence.bundle.findings.first { $0.rule.id == 16697 }?.entryIndices == [provenance])
         #expect(evidence.bundle.findings.first { $0.rule.id == 16691 }?.status == .notApplicable)
         let conversion = try #require(evidence.provenances.first)
@@ -209,6 +214,108 @@ struct BundleRuleEvidenceTests {
         #expect(!evidence.complete)
         #expect(inspected.result.diagnostics.contains { $0.code == "profile.graph-coverage" })
         #expect(!WearableProfileValidator.admissionQualified)
+    }
+
+    @Test
+    func conversionRolePatternsPreserveOriginalOccurrenceAndFallback() throws {
+        try checkConversionRolePatterns(extraCoding: false)
+        try checkConversionRolePatterns(extraCoding: true)
+    }
+
+    private func checkConversionRolePatterns(extraCoding: Bool) throws {
+        let input = try mutate(record().json) { bundle in
+            var entries = try #require(bundle["entry"] as? [[String: Any]])
+            let index = try #require(entries.firstIndex {
+                ($0["resource"] as? [String: Any])?["resourceType"] as? String == "Provenance"
+            })
+            if extraCoding {
+                var root = try #require(entries[index]["resource"] as? [String: Any])
+                var agents = try #require(root["agent"] as? [[String: Any]])
+                var type = try #require(agents.first?["type"] as? [String: Any])
+                var codings = try #require(type["coding"] as? [[String: Any]])
+                codings.append(["system": "https://example.org/participation", "code": "other"])
+                type["coding"] = codings
+                agents[0]["type"] = type
+                root["agent"] = agents
+                entries[index]["resource"] = root
+            }
+            bundle["entry"] = Array(entries.reversed())
+        }
+        let graph = try ExchangeGraph(validating: input, kind: .active)
+        let checked = WearableProfileValidator.validateWithBundleRuleEvidence(graph: graph)
+        let evidence = try #require(checked.evidence)
+        let conversion = try #require(evidence.provenances.first)
+        let profile = try #require(conversion.profile)
+        let entries = try #require(graph.bundle.entry)
+        let index = try #require(entries.firstIndex {
+            if case .provenance? = $0.resource {
+                return true
+            }
+            return false
+        })
+        #expect(conversion.entryIndex == index)
+        let assembler = profile.findings.first { $0.rule.id == 1652 }
+        if extraCoding {
+            #expect(assembler == nil)
+            #expect(checked.result.diagnostics.contains {
+                $0.code == "profile.additional-terminology"
+                    && $0.location == "Bundle.entry[\(index)].resource.agent[0].type"
+            })
+        } else {
+            let finding = try #require(assembler)
+            #expect(finding.rule.fingerprint == "e2720c872d09f2a788e62c599118106d61b5c61808c1531d7b9e51b6f3f27711")
+            #expect(finding.status == .verified && finding.entryIndices == [index])
+            #expect(finding.resourceLocation == "Provenance.agent[0].type")
+        }
+        let role = try #require(profile.findings.first { $0.rule.id == 1700 })
+        #expect(role.rule.fingerprint == "c64de18a13d850cc9e2a244f6f4624771f040e10880d3a89a69277fa3297b8af")
+        #expect(role.status == .verified && role.entryIndices == [index])
+        #expect(role.resourceLocation == "Provenance.entity[0].role")
+        #expect(checked.result == WearableProfileValidator.validate(graph: graph))
+        #expect(checked.result.outcome == .indeterminate)
+        #expect(!profile.complete && !evidence.complete && !WearableProfileValidator.admissionQualified)
+    }
+
+    @Test
+    func conversionRolePatternsKeepNonzeroAssemblerIndex() throws {
+        let graph = try ExchangeGraph(validating: record().json, kind: .active)
+        let result = WearableProfileValidator.validateWithBundleRuleEvidence(graph: graph)
+        let provenance = try #require(result.evidence?.provenances.first)
+        let identity = try #require(provenance.profile?.identity)
+        let root = try #require(LosslessJSONValue(parsing: graph.json).object)
+        let entries = try #require(root["entry"]?.array)
+        var written = try #require(entries[provenance.entryIndex].object?["resource"]?.object)
+        let assembler = try #require(written["agent"]?.array?.first)
+        var sibling = try #require(assembler.object)
+        var siblingType = try #require(sibling["type"]?.object)
+        var coding = try #require(siblingType["coding"]?.array?.first?.object)
+        coding["code"] = .string("author")
+        siblingType["coding"] = .array([.object(coding)])
+        sibling["type"] = .object(siblingType)
+        written["agent"] = .array([.object(sibling), assembler])
+
+        let exact = try #require(StructuralRuleEvaluator.evaluate(.object(written), profileIdentity: identity))
+        let verified = ConversionProvenanceValidation.rolePatternOccurrences(in: written, structure: exact)
+        #expect(verified.contains { $0.ruleID == 1652 && $0.location == "Provenance.agent[1].type" })
+        #expect(verified.contains { $0.ruleID == 1700 && $0.location == "Provenance.entity[0].role" })
+
+        sibling["_type"] = .object(["id": .string("companion")])
+        written["agent"] = .array([.object(sibling), assembler])
+        let unresolved = try #require(StructuralRuleEvaluator.evaluate(.object(written), profileIdentity: identity))
+        let deferred = ConversionProvenanceValidation.rolePatternOccurrences(in: written, structure: unresolved)
+        #expect(!deferred.contains { $0.ruleID == 1652 })
+        #expect(deferred.contains { $0.ruleID == 1700 })
+
+        sibling.removeValue(forKey: "_type")
+        let modifier: LosslessJSONValue = .object([
+            "url": .string("https://example.org/fhir/modifier"),
+            "valueBoolean": .boolean(true)
+        ])
+        sibling["modifierExtension"] = .array([modifier])
+        written["agent"] = .array([.object(sibling), assembler])
+        let modified = try #require(StructuralRuleEvaluator.evaluate(.object(written), profileIdentity: identity))
+        let unsupported = ConversionProvenanceValidation.rolePatternOccurrences(in: written, structure: modified)
+        #expect(unsupported.isEmpty)
     }
 
     @Test(.enabled(if: ProcessInfo.processInfo.environment["GROVE_ENTRY_BRANCH_PROOF_DIR"] != nil))
@@ -230,6 +337,56 @@ struct BundleRuleEvidenceTests {
             #expect(result.outcome == .invalid)
             #expect(result.diagnostics.contains { $0.code == "mobile-exchange.collection-entry-operation" })
         }
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["GROVE_REPINNED_BUNDLE_PROOF_DIR"] != nil))
+    func withingsCollectionsPreserveEnvelopeAndUnitDecisions() throws {
+        let directory = try #require(ProcessInfo.processInfo.environment["GROVE_REPINNED_BUNDLE_PROOF_DIR"])
+        let originals = ["withings-heart-rate-retained.json", "withings-blood-pressure-retained.json"]
+        for filename in originals {
+            let bytes = try Data(contentsOf: URL(fileURLWithPath: directory).appendingPathComponent(filename))
+            let graph = try ExchangeGraph(validating: bytes, kind: .active)
+            let inspection = WearableProfileValidator.validateWithBundleRuleEvidence(graph: graph)
+            let evidence = try #require(inspection.evidence)
+            let coverage = try #require(evidence.activeEnvelopeCoverage)
+            #expect(evidence.inventorySHA256 == GeneratedProfileValidation.coverageSHA256)
+            #expect(evidence.bundleSHA256 == Data(SHA256.hash(data: bytes)))
+            #expect(coverage.failedRuleIDs.isEmpty)
+            #expect(coverage.unresolvedRuleIDs.isEmpty)
+            #expect(coverage.unresolvedReferenceIDs.isEmpty)
+            #expect(inspection.result.outcome == .indeterminate)
+        }
+        struct InvalidUnitFixture {
+            let filename: String
+            let code: String
+            let path: String
+        }
+        let invalidUnits: [InvalidUnitFixture] = [
+            .init(
+                filename: "withings-heart-rate-wrong-unit.json",
+                code: "mobile-output.fixed-quantity-unit",
+                path: "valueQuantity.code"
+            ),
+            .init(
+                filename: "withings-blood-pressure-wrong-unit.json",
+                code: "profile.quantity-unit",
+                path: "component[0].valueQuantity"
+            ),
+            .init(
+                filename: "withings-blood-pressure-wrong-diastolic-unit.json",
+                code: "profile.quantity-unit",
+                path: "component[1].valueQuantity"
+            )
+        ]
+        for fixture in invalidUnits {
+            let bytes = try Data(contentsOf: URL(fileURLWithPath: directory).appendingPathComponent(fixture.filename))
+            let result = WearableProfileValidator.validate(graphJSON: bytes, kind: .active)
+            #expect(result.outcome == .invalid)
+            #expect(result.diagnostics.contains {
+                $0.code == fixture.code && $0.location == "Bundle.entry[0].resource." + fixture.path
+            }, "\(fixture.filename): \(result.diagnostics)")
+        }
+        #expect(!WearableProfileValidator.admissionQualified)
     }
 
     @Test(.enabled(if: ProcessInfo.processInfo.environment["GROVE_ACTIVE_BUNDLE_PROOF_DIR"] != nil))
@@ -313,14 +470,293 @@ struct BundleRuleEvidenceTests {
             let fullURLsPassed = fullURLValues.allSatisfy(\.passed)
             #expect(fullURLsPassed)
             #expect(!structure.unresolvedRuleIDs.contains(16874))
-            let requestBounds = structure.findings.filter { $0.rule.id == 16923 }
-            #expect(requestBounds.map(\.parentIndices) == (0..<10).map { [$0] })
-            #expect(requestBounds.allSatisfy { $0.passed && $0.occurrenceCount == 0 })
+            let entryPaths = (0..<10).map { [$0] }
+            // The prohibited branches have max = 0. Their min = 0 rules do not prove a prohibition.
+            for maximumRule in [16888, 16922, 16976] {
+                let bounds = structure.findings.filter { $0.rule.id == maximumRule }
+                #expect(bounds.map(\.parentIndices) == entryPaths, "Rule \(maximumRule)")
+                #expect(bounds.allSatisfy { $0.passed && $0.occurrenceCount == 0 }, "Rule \(maximumRule)")
+            }
+            let optionalRequest = structure.findings.filter { $0.rule.id == 16923 }
+            #expect(optionalRequest.map(\.parentIndices) == entryPaths)
+            #expect(optionalRequest.allSatisfy { $0.passed && $0.occurrenceCount == 0 })
             #expect(inspection.result == WearableProfileValidator.validate(graph: graph))
             #expect(inspection.result.outcome == fixture.outcome)
             #expect(inspection.result.diagnostics.contains { $0.code == "bdl-1" && $0.location == "Bundle.total" } == collectionHasTotal)
+            let coverage = try #require(evidence.activeEnvelopeCoverage)
+            let classified = coverage.verifiedRuleIDs + coverage.failedRuleIDs + coverage.notApplicableRuleIDs
+                + coverage.unresolvedRuleIDs + coverage.annotationRuleIDs + coverage.actorPolicyRuleIDs
+            #expect(classified.count == 339)
+            #expect(Set(classified).count == 339)
+            let rootBounds = evidence.bundle.findings.filter { [16711, 16712].contains($0.rule.id) }
+            #expect(rootBounds.map(\.rule.id) == [16711, 16712])
+            #expect(rootBounds.allSatisfy { $0.status == .verified && $0.entryIndices.isEmpty })
+            let metaType = try #require(evidence.bundle.findings.first { $0.rule.id == 16721 })
+            #expect(metaType.status == .verified && metaType.entryIndices.isEmpty)
+            #expect(coverage.verifiedRuleIDs.contains(16721))
+            let metaReference = GeneratedProfileValidation.exchangeProfileOnlyMetaReference
+            #expect(evidence.bundle.verifiedReferences.contains(metaReference))
+            #expect(!coverage.unresolvedReferenceIDs.contains(metaReference.id))
+            #expect(coverage.verifiedRuleIDs.contains(16783))
+            #expect(coverage.verifiedRuleIDs.contains(16888))
+            #expect(coverage.verifiedRuleIDs.contains(16922))
+            #expect(coverage.verifiedRuleIDs.contains(16976))
+            #expect(coverage.failedRuleIDs == (collectionHasTotal ? [16686] : []))
+            #expect(coverage.notApplicableRuleIDs.contains(16755))
+            let nonModifierRules = [16710, 16718, 16785, 16791, 16837, 16849, 16857, 16871, 16875, 16880]
+            #expect(Set(nonModifierRules).isSubset(of: coverage.annotationRuleIDs))
+            #expect(!coverage.annotationRuleIDs.contains(16752))
+            #expect(coverage.notApplicableRuleIDs.contains(16752))
+            let orderMeaning = try #require(evidence.bundle.findings.first { $0.rule.id == 16841 })
+            #expect(orderMeaning.status == .notApplicable && orderMeaning.entryIndices == Array(0..<10))
+            #expect(coverage.notApplicableRuleIDs.contains(16841))
+            #expect(coverage.verifiedRuleIDs.contains(16836))
+            #expect(coverage.verifiedRuleIDs.contains(16855))
+            #expect(coverage.annotationRuleIDs.contains(16854))
+            let hasEntryKeyBinding = GeneratedProfileValidation.exchangeEntryKeyRoleType.binding != nil
+            let unresolvedRules = hasEntryKeyBinding ? [] : [16861]
+            #expect(coverage.unresolvedRuleIDs.filter { $0 != 16798 } == unresolvedRules)
+            #expect(collectionHasTotal || !coverage.unresolvedRuleIDs.contains(16798))
+            #expect(evidence.bundle.verifiedReferences.contains(GeneratedProfileValidation.exchangeEntryBaseResourceReference))
+            let referencesRequiringProof = hasEntryKeyBinding
+                ? (collectionHasTotal ? [4157, 4212] : [])
+                : [4157, 4158, 4159, 4160, 4161] + (collectionHasTotal ? [4212] : [])
+            #expect(coverage.unresolvedReferenceIDs == referencesRequiringProof)
             #expect(!evidence.complete && !WearableProfileValidator.admissionQualified)
+            #expect(evidence.entryKeyStructures.map(\.entryIndex) == Array(0..<10))
+            #expect(evidence.entryKeyStructures.allSatisfy { entry in
+                entry.extensionIndex == 0 && entry.structure.inventorySHA256 == evidence.inventorySHA256
+                    && entry.structure.findings.filter { $0.occurrenceCount == 0 }.count == 14
+                    && entry.structure.findings.filter { $0.occurrenceCount == 1 }.count == (hasEntryKeyBinding ? 21 : 20)
+                    && entry.structure.findings.contains { $0.rule == GeneratedProfileValidation.exchangeEntryKeyContext && $0.passed }
+                    && Set([2022, 2034, 2035, 16155]).isSubset(of: entry.structure.findings.map(\.rule.id))
+                    && entry.structure.invariantFindings.contains { $0.rule.id == 16164 && $0.passed }
+                    && entry.structure.notApplicableRuleIDs.count == 24
+                    && Set([1955, 13557]).isSubset(of: entry.structure.notApplicableRuleIDs)
+                    && entry.structure.findings.allSatisfy(\.passed)
+                    && entry.inapplicableReferences.map(\.id) == [535, 3525, 4056, 4057, 4058, 4061, 4062]
+                    && entry.verifiedReferences.map(\.id) == (hasEntryKeyBinding
+                        ? [474, 3571, 4055, 4059, 4060, 4063] : [3571, 4060, 4063])
+                    && !entry.structure.complete
+            })
+            if let directory = ProcessInfo.processInfo.environment["GROVE_ENVELOPE_EVIDENCE_DIR"] {
+                let entryKeyReports = evidence.entryKeyStructures.map { entry -> [String: Any] in
+                    let structure = entry.structure
+                    let verified = structure.findings.filter(\.passed).map(\.rule.id)
+                        + structure.invariantFindings.filter(\.passed).map(\.rule.id)
+                    let failed = structure.findings.filter { !$0.passed }.map(\.rule.id)
+                        + structure.invariantFindings.filter { !$0.passed }.map(\.rule.id)
+                    return [
+                        "entryIndex": entry.entryIndex,
+                        "extensionIndex": entry.extensionIndex,
+                        "identity": structure.identity,
+                        "effectiveRuleCount": structure.effectiveRuleCount,
+                        "unmappedRuleCount": structure.unmappedRuleCount,
+                        "verifiedRuleIDs": Set(verified).sorted(),
+                        "failedRuleIDs": Set(failed).sorted(),
+                        "notApplicableRuleIDs": structure.notApplicableRuleIDs,
+                        "unresolvedRuleIDs": structure.unresolvedRuleIDs,
+                        "unresolvedReferenceCount": structure.unresolvedReferenceCount,
+                        "inapplicableReferenceIDs": entry.inapplicableReferences.map(\.id),
+                        "verifiedReferenceIDs": entry.verifiedReferences.map(\.id),
+                        "unresolvedProfileReferenceIDs": structure.unresolvedProfileReferenceIDs,
+                        "complete": structure.complete
+                    ]
+                }
+                let report = try JSONSerialization.data(withJSONObject: [
+                    "inputSHA256": fixture.digest,
+                    "inventorySHA256": evidence.inventorySHA256,
+                    "identity": evidence.bundle.identity,
+                    "verifiedRuleIDs": coverage.verifiedRuleIDs,
+                    "failedRuleIDs": coverage.failedRuleIDs,
+                    "notApplicableRuleIDs": coverage.notApplicableRuleIDs,
+                    "unresolvedRuleIDs": coverage.unresolvedRuleIDs,
+                    "annotationRuleIDs": coverage.annotationRuleIDs,
+                    "actorPolicyRuleIDs": coverage.actorPolicyRuleIDs,
+                    "unresolvedReferenceIDs": coverage.unresolvedReferenceIDs,
+                    "entryKeyStructures": entryKeyReports,
+                    "complete": evidence.complete,
+                    "admissionQualified": WearableProfileValidator.admissionQualified
+                ], options: [.prettyPrinted, .sortedKeys])
+                let output = URL(fileURLWithPath: directory).appendingPathComponent(fixture.filename)
+                try report.write(to: output, options: .atomic)
+            }
         }
+    }
+
+    @Test
+    func entryKeyAbsenceRequiresMissingOriginalMembersAndAnUnambiguousIdentifier() throws {
+        let url = "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key"
+        let useAndPeriod = Set([16156, 16157, 16158, 16160, 16161, 16162, 16173, 16174, 16175, 16176, 16177])
+        let identifier: LosslessJSONValue = .object(["use": .string("old"), "_period": .object(["id": .string("period")])])
+        for key: [String: LosslessJSONValue] in [
+            ["url": .string(url), "valueIdentifier": identifier],
+            ["url": .string(url), "valueIdentifier": .object([:]), "valueString": .string("competing")]
+        ] {
+            let entry: [String: LosslessJSONValue] = ["extension": .array([.object(key)])]
+            let structure = try #require(BundleWrittenEntryChecks.entryKeyStructure(in: entry)).structure
+            #expect(useAndPeriod.isDisjoint(with: structure.notApplicableRuleIDs))
+            #expect(useAndPeriod.isDisjoint(with: structure.findings.map(\.rule.id)))
+        }
+    }
+
+    @Test
+    func entryKeyExtensionSlicingDefersWhenAnOccurrenceIsWritten() throws {
+        let url = "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key"
+        let nested: LosslessJSONValue = .array([.object(["url": .string("extra"), "valueString": .string("v")])])
+        let rootOccurrence: LosslessJSONValue = .object(["url": .string(url), "extension": nested])
+        let identifierOccurrence: LosslessJSONValue = .object([
+            "url": .string(url), "valueIdentifier": .object(["extension": nested])
+        ])
+
+        for (id, item) in [(1955, rootOccurrence), (13557, identifierOccurrence)] {
+            let evidence = try #require(BundleWrittenEntryChecks.entryKeyStructure(in: ["extension": .array([item])]))
+            #expect(evidence.structure.unresolvedRuleIDs.contains(id))
+            #expect(!evidence.structure.notApplicableRuleIDs.contains(id))
+        }
+    }
+
+    @Test
+    func entryKeyEvidenceRequiresOneUnambiguousWrittenOccurrence() throws {
+        let url = BundleWrittenEntryChecks.entryKeyURL
+        let unrelated: LosslessJSONValue = .object(["url": .string("urn:example:unrelated")])
+        let key: LosslessJSONValue = .object([
+            "url": .string(url),
+            "valueIdentifier": .object(["system": .string("urn:example:key"), "value": .string("key")])
+        ])
+        let entry: [String: LosslessJSONValue] = ["extension": .array([unrelated, key])]
+        let occurrence = try #require(BundleWrittenEntryChecks.occurrence(in: entry, url: url))
+        #expect(occurrence.identifier != nil)
+        let detached = try #require(BundleWrittenEntryChecks.entryKeyStructure(in: entry, occurrence: occurrence))
+        #expect(detached.offset == 1)
+        #expect(detached.structure.unresolvedRuleIDs.contains(GeneratedProfileValidation.exchangeEntryKeyContext.id))
+        for other in [key, .object(["url": .string(url), "_url": .object(["id": .string("other")])]), .object([:])] {
+            let entry: [String: LosslessJSONValue] = ["extension": .array([key, other])]
+            #expect(BundleWrittenEntryChecks.occurrence(in: entry, url: url) == nil)
+            #expect(BundleWrittenEntryChecks.entryKeyStructure(in: entry) == nil)
+        }
+    }
+
+    @Test
+    func entryKeyLiteralEvidenceDefersExtendedOrUnsupportedPrimitives() throws {
+        let url = "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key"
+        let key: [String: LosslessJSONValue] = [
+            "url": .string(url), "_url": .object(["id": .string("metadata")]),
+            "valueIdentifier": .object(["system": .string("http://[zz]"), "value": .string("original")])
+        ]
+        let entry: [String: LosslessJSONValue] = ["extension": .array([.object(key)])]
+        let evidence = try #require(BundleWrittenEntryChecks.entryKeyStructure(in: entry))
+        let verified = Set(evidence.structure.findings.filter(\.passed).map(\.rule.id))
+        #expect(Set([16184, 2021, 13795]).isDisjoint(with: verified))
+        #expect(verified.contains(16172))
+        #expect(evidence.verifiedReferences.map(\.id) == [4063])
+    }
+
+    @Test
+    func entryKeyRoleDatatypeDefersAdditionalCodingFieldsAndShadowedType() throws {
+        let url = "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key"
+        let coding: [String: LosslessJSONValue] = [
+            "system": .string(Canonicals.identifierRoleCodeSystemValue), "code": .string("record-version")
+        ]
+        let type: LosslessJSONValue = .object(["coding": .array([.object(coding)])])
+        var displayCoding = coding
+        displayCoding["display"] = .string("Display")
+        let extendedType: LosslessJSONValue = .object(["coding": .array([.object(displayCoding)])])
+        let controls: [[String: LosslessJSONValue]] = [
+            ["type": type, "_type": .object(["id": .string("metadata")])],
+            ["type": extendedType]
+        ]
+        for identifier in controls {
+            let item: LosslessJSONValue = .object(["url": .string(url), "valueIdentifier": .object(identifier)])
+            let evidence = try #require(BundleWrittenEntryChecks.entryKeyStructure(in: ["extension": .array([item])]))
+            #expect(!evidence.verifiedReferences.contains { $0.id == 4060 })
+        }
+    }
+
+    @Test
+    func entryKeyBindingRequiresReviewedCodingOnABundleEntry() throws {
+        let sourceOutput: LosslessJSONValue = .object([
+            "system": .string(Canonicals.identifierRoleCodeSystemValue), "code": .string("source-output")
+        ])
+        let retraction: LosslessJSONValue = .object([
+            "system": .string(Canonicals.identifierRoleCodeSystemValue), "code": .string("record-retraction")
+        ])
+        let hasPolicy = GeneratedProfileValidation.exchangeEntryKeyRoleType.binding != nil
+        let supportedSystem = "https://example.org/source"
+        struct BindingCase {
+            let codings: [LosslessJSONValue]
+            let system: String
+            let inBundleEntry: Bool
+            let binding: Bool
+            let closed: Bool
+        }
+        let controls: [BindingCase] = [
+            .init(codings: [sourceOutput], system: supportedSystem, inBundleEntry: true, binding: hasPolicy, closed: hasPolicy),
+            .init(codings: [sourceOutput], system: "urn:example:key", inBundleEntry: true, binding: hasPolicy, closed: false),
+            .init(codings: [sourceOutput], system: supportedSystem, inBundleEntry: false, binding: false, closed: false),
+            .init(codings: [retraction], system: supportedSystem, inBundleEntry: true, binding: false, closed: false),
+            .init(codings: [sourceOutput, retraction], system: supportedSystem, inBundleEntry: true, binding: false, closed: false)
+        ]
+        for control in controls {
+            let key: LosslessJSONValue = .object([
+                "url": .string(BundleWrittenEntryChecks.entryKeyURL),
+                "valueIdentifier": .object([
+                    "system": .string(control.system), "value": .string("synthetic"),
+                    "type": .object(["coding": .array(control.codings)])
+                ])
+            ])
+            let evidence = try #require(BundleWrittenEntryChecks.entryKeyStructure(
+                in: ["extension": .array([key])], inBundleEntry: control.inBundleEntry
+            ))
+            #expect(evidence.structure.findings.contains { $0.rule.id == 16163 && $0.passed } == control.binding)
+            #expect(evidence.verifiedReferences.contains { $0.id == 4059 } == control.binding)
+            #expect(evidence.verifiedReferences.contains { $0.id == 4055 } == control.closed)
+            #expect(evidence.verifiedReferences.contains { $0.id == 474 } == control.closed)
+            let entry = BundleRuleEvidence.EntryKeyStructure(
+                entryIndex: 0,
+                extensionIndex: evidence.offset,
+                structure: evidence.structure,
+                inapplicableReferences: evidence.inapplicableReferences,
+                verifiedReferences: evidence.verifiedReferences
+            )
+            let closure = GeneratedProfileValidation.exchangeEntryKeyRoleType.binding?.envelope
+            #expect((closure?.covers(entry) ?? false) == control.closed)
+        }
+    }
+
+    @Test
+    func entryKeyIdentifierChoiceNeedsAnUnambiguousClosedObject() throws {
+        let url = "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key"
+        let coding: LosslessJSONValue = .object([
+            "system": .string(Canonicals.identifierRoleCodeSystemValue),
+            "code": .string("record-version")
+        ])
+        let type: LosslessJSONValue = .object(["coding": .array([coding])])
+        let identifier: [String: LosslessJSONValue] = [
+            "type": type, "system": .string("https://example.org/source"), "value": .string("opaque-value")
+        ]
+        var unknownChild = identifier
+        unknownChild["unknown"] = .string("extra")
+        let controls: [[String: LosslessJSONValue]] = [
+            ["url": .string(url), "valueIdentifier": .object(unknownChild)],
+            ["url": .string(url), "valueIdentifier": .object(identifier), "valueString": .string("competing")]
+        ]
+        for item in controls {
+            let evidence = try #require(BundleWrittenEntryChecks.entryKeyStructure(in: ["extension": .array([.object(item)])]))
+            #expect(Set([2022, 2034, 2035, 16155]).isDisjoint(with: evidence.structure.findings.map(\.rule.id)))
+        }
+    }
+
+    @Test
+    func envelopeStatusRequiresConsistentCompleteEvidence() {
+        typealias Coverage = BundleRuleEvidence
+        #expect(Coverage.reconciledStatus([.verified], fingerprintsAgree: true) == .verified)
+        #expect(Coverage.reconciledStatus([.notApplicable], fingerprintsAgree: true) == .notApplicable)
+        #expect(Coverage.reconciledStatus([.verified, .failed], fingerprintsAgree: true) == .failed)
+        #expect(Coverage.reconciledStatus([.verified, .unresolved], fingerprintsAgree: true) == .unresolved)
+        #expect(Coverage.reconciledStatus([.verified, .notApplicable], fingerprintsAgree: true) == .unresolved)
+        #expect(Coverage.reconciledStatus([.verified], fingerprintsAgree: false) == .unresolved)
+        #expect(Coverage.reconciledStatus([], fingerprintsAgree: true) == .unresolved)
     }
 
     @Test
@@ -334,6 +770,7 @@ struct BundleRuleEvidenceTests {
         }
         let graph = try ExchangeGraph(validating: altered, kind: .active)
         let inspection = WearableProfileValidator.validateWithBundleRuleEvidence(graph: graph)
+        #expect(inspection.evidence?.activeEnvelopeCoverage == nil)
         let structure = try #require(inspection.evidence?.bundleStructure)
         #expect(structure.unresolvedRuleIDs.contains(16836))
         #expect(!structure.invariantFindings.contains { $0.rule.id == 16836 })
@@ -407,6 +844,13 @@ struct BundleRuleEvidenceTests {
         #expect(identifier?.isAbsent(in: ["_identifier": .object([:])]) == false)
         #expect(use?.isAbsent(in: ["identifier": .object(["_use": .object([:])])]) == false)
         #expect(extensions?.isAbsent(in: ["identifier": .object(["extension": .array([])])]) == false)
+        let identifierUseRules = GeneratedProfileValidation.exchangeRuleAbsenceGroups.first {
+            $0.rules.map(\.id) == [16752, 16755]
+        }
+        #expect(identifierUseRules?.isAbsent(in: [:]) == true)
+        #expect(identifierUseRules?.isAbsent(in: ["_identifier": .object([:])]) == false)
+        #expect(identifierUseRules?.isAbsent(in: ["identifier": .object([:])]) == false)
+        #expect(identifierUseRules?.isAbsent(in: ["identifier": .object(["use": .string("old")])]) == false)
         let absentID = GeneratedProfileValidation.exchangeRuleAbsenceGroups.first {
             $0.rules.contains { $0.id == 16846 }
         }
@@ -426,6 +870,62 @@ struct BundleRuleEvidenceTests {
         }
         let modifiers = current.first { $0.member == "modifierExtension" }
         #expect(modifiers?.isAbsent(in: ["entry": .array([.object([:]), .object(["modifierExtension": .array([])])])]) == false)
+    }
+
+    @Test
+    func profileOnlyMetaRequiresAnExactOriginalClaim() {
+        let canonical = GeneratedProfileValidation.exchangeEnvelopeIdentity[1]
+        let claim = LosslessJSONValue.string(canonical)
+        let meta: LosslessJSONValue = .object(["profile": .array([claim])])
+        #expect(BundleWrittenEntryChecks.hasProfileOnlyMeta(in: ["meta": meta], canonical: canonical))
+        for member in ["_meta", "modifierExtension", "_implicitRules"] {
+            #expect(!BundleWrittenEntryChecks.hasProfileOnlyMeta(in: ["meta": meta, member: .null], canonical: canonical))
+        }
+        for extra in [
+            ["tag": LosslessJSONValue.array([])],
+            ["_profile": .array([.null])],
+            ["profile": .array([claim, .null])],
+            ["profile": .array([.string(canonical + "|0.10.0")])]
+        ] {
+            let members = ["profile": .array([claim])].merging(extra) { _, replacement in replacement }
+            #expect(!BundleWrittenEntryChecks.hasProfileOnlyMeta(in: ["meta": .object(members)], canonical: canonical))
+        }
+    }
+
+    @Test
+    func resourceBaseReferenceRequiresEveryOriginalEntry() {
+        let profiles: LosslessJSONValue = .array([
+            .string("https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate"),
+            .string("https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-observation")
+        ])
+        let observation: [String: LosslessJSONValue] = [
+            "resourceType": .string("Observation"), "meta": .object(["profile": profiles])
+        ]
+        let study: LosslessJSONValue = .object(["resource": .object(["resourceType": .string("ResearchStudy")])])
+        func verified(_ observation: [String: LosslessJSONValue], types: [String?] = ["Observation", "ResearchStudy"]) -> Bool {
+            BundleWrittenEntryChecks.hasBaseResourceFields(
+                in: ["entry": .array([.object(["resource": .object(observation)]), study])], checkedTypes: types
+            )
+        }
+        #expect(verified(observation))
+        #expect(!verified(observation, types: ["Observation"]))
+        #expect(!verified(observation, types: ["Observation", "researchStudy"]))
+        for field in ["id", "_id", "language", "_language", "_meta", "implicitRules", "_implicitRules", "modifierExtension"] {
+            var changed = observation
+            changed[field] = .null
+            #expect(!verified(changed))
+        }
+        for value in [
+            LosslessJSONValue.object(["profile": profiles, "tag": .array([])]),
+            .object(["profile": profiles, "_profile": .array([.null])]),
+            .object(["profile": .array([.string("not an absolute canonical")])]),
+            .object(["profile": .array([.null])]),
+            .null
+        ] {
+            var changed = observation
+            changed["meta"] = value
+            #expect(!verified(changed))
+        }
     }
 
     @Test
@@ -627,5 +1127,123 @@ struct BundleRuleEvidenceTests {
         let evidence = try #require(inspection.evidence)
         #expect(evidence.provenances.count == 1)
         #expect(evidence.provenances.first?.targets.contains(actual) == true)
+    }
+}
+
+
+extension BundleRuleEvidenceTests {
+    @Test
+    func reconcilesActiveProvenanceWithoutClosingTargetProfiles() throws {
+        let graph = try ExchangeGraph(validating: record().json, kind: .active)
+        let inspected = WearableProfileValidator.validateWithBundleRuleEvidence(graph: graph)
+        let evidence = try #require(inspected.evidence)
+        let conversion = try #require(evidence.provenances.first)
+        let profile = try #require(conversion.profile)
+        let structure = try #require(conversion.structure)
+        let bindings = try #require(conversion.requiredBindings)
+        let coverage = try #require(conversion.activeCoverage)
+        let expectedReferences = try #require(GeneratedProfileValidation.activeConversionReferenceIDs[profile.identity])
+        let referencedIDs = conversion.referenceObligations.flatMap { $0.references.map(\.id) }
+        #expect(!referencedIDs.isEmpty)
+        #expect(Set(referencedIDs).isSubset(of: coverage.unresolvedReferenceIDs))
+        #expect(coverage.unresolvedReferenceIDs == expectedReferences)
+        #expect(coverage.executedRuleIDs.contains(1478))
+        #expect(coverage.unresolvedRuleIDs.contains(16640))
+        let partition = coverage.executedRuleIDs + coverage.notApplicableRuleIDs + coverage.unresolvedRuleIDs
+            + coverage.annotationRuleIDs + coverage.actorPolicyRuleIDs
+        let application = try #require(GeneratedProfileValidation.activeConversionApplications.first { $0.identity == profile.identity })
+        #expect(partition.sorted() == application.effectiveRuleIDs.sorted())
+        #expect(inspected.result == WearableProfileValidator.validate(graph: graph))
+        #expect(inspected.result.outcome == .indeterminate)
+        #expect(!evidence.complete)
+
+        let duplicate = BundleRuleEvidence.Finding(
+            rule: .init(id: 1478, fingerprint: "inconsistent"), status: .verified, entryIndices: [conversion.entryIndex]
+        )
+        let conflicting = BundleRuleEvidence.Profile(
+            identity: profile.identity,
+            effectiveRuleCount: profile.effectiveRuleCount,
+            effectiveReferenceCount: profile.effectiveReferenceCount,
+            findings: profile.findings + [duplicate]
+        )
+        let reconciled = try #require(BundleRuleEvidence.reconcileActiveProvenance(
+            profile: conflicting, structure: structure, bindings: bindings
+        ))
+        #expect(!reconciled.executedRuleIDs.contains(1478))
+        #expect(reconciled.unresolvedRuleIDs.contains(1478))
+    }
+
+    @Test
+    func foreignGraphFingerprintLeavesSolitaryRuleUnresolved() throws {
+        let graph = try ExchangeGraph(validating: record().json, kind: .active)
+        let inspected = WearableProfileValidator.validateWithBundleRuleEvidence(graph: graph)
+        let conversion = try #require(inspected.evidence?.provenances.first)
+        let profile = try #require(conversion.profile)
+        let structure = try #require(conversion.structure)
+        let bindings = try #require(conversion.requiredBindings)
+        let coverage = try #require(conversion.activeCoverage)
+        let original = try #require(profile.findings.first { $0.rule.id == 1478 })
+        #expect(original.status == .verified)
+        #expect(coverage.verifiedRuleIDs.contains(original.rule.id))
+        #expect(!structure.findings.contains { $0.rule.id == original.rule.id })
+        #expect(!structure.invariantFindings.contains { $0.rule.id == original.rule.id })
+        #expect(!bindings.findings.contains { $0.ruleID == original.rule.id })
+        let foreignFingerprint = try #require(GeneratedProfileValidation.exchangeEnvelopeFingerprints[16711])
+        #expect(foreignFingerprint != original.rule.fingerprint)
+        let replacement = BundleRuleEvidence.Finding(
+            rule: .init(id: original.rule.id, fingerprint: foreignFingerprint),
+            status: original.status,
+            entryIndices: original.entryIndices
+        )
+        let altered = BundleRuleEvidence.Profile(
+            identity: profile.identity,
+            effectiveRuleCount: profile.effectiveRuleCount,
+            effectiveReferenceCount: profile.effectiveReferenceCount,
+            findings: profile.findings.filter { $0.rule.id != original.rule.id } + [replacement]
+        )
+        let reconciled = try #require(BundleRuleEvidence.reconcileActiveProvenance(
+            profile: altered, structure: structure, bindings: bindings
+        ))
+        #expect(!reconciled.executedRuleIDs.contains(original.rule.id))
+        #expect(reconciled.unresolvedRuleIDs.contains(original.rule.id))
+    }
+
+    @Test
+    func unknownProvenanceEntryModifierWithholdsActiveCoverage() throws {
+        let altered = try mutate(record().json) { root in
+            var entries = try #require(root["entry"] as? [[String: Any]])
+            let index = try #require(entries.firstIndex {
+                ($0["resource"] as? [String: Any])?["resourceType"] as? String == "Provenance"
+            })
+            entries[index]["modifierExtension"] = [["url": "https://example.org/unknown", "valueBoolean": true]]
+            root["entry"] = entries
+        }
+        let graph = try ExchangeGraph(validating: altered, kind: .active)
+        let inspected = WearableProfileValidator.validateWithBundleRuleEvidence(graph: graph)
+        let conversion = try #require(inspected.evidence?.provenances.first)
+        #expect(conversion.activeCoverage == nil)
+        #expect(inspected.result == WearableProfileValidator.validate(graph: graph))
+    }
+
+    @Test
+    func rejectsBindingEvidenceFromTheWrongConversionScope() throws {
+        let graph = try ExchangeGraph(validating: record().json, kind: .active)
+        let inspected = WearableProfileValidator.validateWithBundleRuleEvidence(graph: graph)
+        let conversion = try #require(inspected.evidence?.provenances.first)
+        let profile = try #require(conversion.profile)
+        let structure = try #require(conversion.structure)
+        let bindings = try #require(conversion.requiredBindings)
+        let foreign = try #require(GeneratedProfileValidation.activeConversionApplications.first {
+            $0.identity != profile.identity && $0.effectiveCount == profile.effectiveRuleCount
+        })
+        let wrongScope = RequiredBindingProfileEvidence(
+            identity: foreign.identity,
+            inventorySHA256: bindings.inventorySHA256,
+            findings: bindings.findings,
+            unresolvedRuleIDs: bindings.unresolvedRuleIDs,
+            notApplicableRuleIDs: bindings.notApplicableRuleIDs,
+            choiceApplicability: bindings.choiceApplicability
+        )
+        #expect(BundleRuleEvidence.reconcileActiveProvenance(profile: profile, structure: structure, bindings: wrongScope) == nil)
     }
 }
