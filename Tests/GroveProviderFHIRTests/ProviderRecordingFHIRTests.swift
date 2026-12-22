@@ -100,7 +100,9 @@ struct ProviderRecordingFHIRTests {
         let timestamps = try ProviderNativeRecording.Interval.timestamps(
             ProviderInterval(start: ProviderTimestamp("2026-11-01T08:00:00.120+02:00"), end: ProviderTimestamp("2026-11-01T09:00:00+02:00"))
         )
-        let dates = ProviderNativeRecording.Interval.dates(DateInterval(start: WithingsFHIRTests.date, duration: 3_600))
+        let dates = ProviderNativeRecording.Interval.dates(
+            DateInterval(start: WithingsFHIRTests.date.addingTimeInterval(0.123456), duration: 3_600)
+        )
         func recording(_ source: ProviderNativeRecording.Source, _ interval: ProviderNativeRecording.Interval, id: String = "one") throws
             -> ProviderNativeRecording {
             try ProviderNativeRecording(
@@ -119,8 +121,13 @@ struct ProviderRecordingFHIRTests {
         #expect(document.context?.period?.start?.value?.description == "2026-11-01T08:00:00.120+02:00")
         #expect(document.context?.period?.end?.value?.description == "2026-11-01T09:00:00+02:00")
         let withings = try ProviderFHIRConverter.convert(recording(.withingsSleep, dates), context: WithingsFHIRTests.context())
-        #expect(withings.record != nil)
-        for (source, interval) in [(ProviderNativeRecording.Source.withingsActivity, timestamps), (.googleHeartRate, dates), (.ouraHeartRate, dates)] {
+        let withingsBundle = try JSONDecoder().decode(ModelsR4.Bundle.self, from: try #require(withings.record?.json))
+        let withingsDocument = try #require(withingsBundle.entry?.compactMap { $0.resource?.get() as? DocumentReference }.first)
+        #expect(withingsDocument.context?.period?.start?.value?.description == "2027-01-15T08:00:00.123456Z")
+        #expect(withingsDocument.context?.period?.end?.value?.description == "2027-01-15T09:00:00.123456Z")
+        for (source, interval) in [
+            (ProviderNativeRecording.Source.withingsActivity, timestamps), (.googleHeartRate, dates), (.ouraHeartRate, dates)
+        ] {
             #expect(throws: ProviderNativeRecording.ValidationError.invalidInterval) { try recording(source, interval) }
         }
         #expect(throws: ProviderNativeRecording.ValidationError.invalidInterval) {

@@ -36,6 +36,13 @@ struct GeneratedValidationEvidenceTests {
     }
 
     @Test
+    func timezoneMetadataMatchesPinnedCatalog() {
+        #expect(GeneratedTimezoneRules.edition == "2026f")
+        #expect(GeneratedTimezoneRules.catalogSHA256 == "12160c96042b426076b03c261abcd36b81f446c586d21181e5ffac7a48ef14a2")
+        #expect(GeneratedTimezoneRules.wheelSHA256 == "0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec")
+    }
+
+    @Test
     func invariantExpressionsMatchGeneratedDigests() throws {
         for rule in GeneratedStaticMobileObservationInvariants.rules {
             let canonical = try JSONSerialization.jsonObject(with: Data(rule.canonicalRule.utf8))

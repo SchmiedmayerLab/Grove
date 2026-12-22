@@ -7,7 +7,7 @@
 //
 
 import Foundation
-import GroveProviderFHIR
+@testable import GroveProviderFHIR
 import ModelsR4
 import Testing
 
@@ -41,6 +41,51 @@ struct ProviderTimestampTests {
         #expect(throws: ProviderTimestamp.ValidationError.self) { try ProviderTimestamp(value) }
     }
 
+    @Test("Date-backed providers retain nanoseconds and refuse unrepresentable fractions")
+    func dateBackedPrecision() throws {
+        let zone = try #require(TimeZone(secondsFromGMT: 0))
+        let positive = Date(timeIntervalSinceReferenceDate: 0.123456789)
+        let negative = Date(timeIntervalSinceReferenceDate: -0.000125)
+        #expect(try ProviderTimestamp.dateTime(positive, offsetIn: zone).description == "2001-01-01T00:00:00.123456789Z")
+        #expect(try ProviderTimestamp.dateTime(negative, offsetIn: zone).description == "2000-12-31T23:59:59.999875Z")
+        #expect(throws: ProviderTimestamp.ValidationError.invalidTimestamp) {
+            try ProviderTimestamp.dateTime(Date(timeIntervalSinceReferenceDate: 0.0000000001), offsetIn: zone)
+        }
+    }
+
+    @Test("Date reference intervals are parsed as complete signed decimal candidates")
+    func signedDatePrecision() throws {
+        let zone = try #require(TimeZone(secondsFromGMT: 0))
+        #expect(
+            try ProviderTimestamp.dateTime(Date(timeIntervalSinceReferenceDate: 1.14), offsetIn: zone).description
+                == "2001-01-01T00:00:01.14Z"
+        )
+        #expect(
+            try ProviderTimestamp.dateTime(Date(timeIntervalSinceReferenceDate: -1.14), offsetIn: zone).description
+                == "2000-12-31T23:59:58.86Z"
+        )
+        let positive = 1.14
+        let negative = -1.14
+        for seconds in [
+            positive.nextDown, positive.nextUp, negative.nextDown, negative.nextUp,
+            1.1400000000000001, -1.1400000000000001
+        ] {
+            #expect(throws: ProviderTimestamp.ValidationError.invalidTimestamp) {
+                try ProviderTimestamp.dateTime(Date(timeIntervalSinceReferenceDate: seconds), offsetIn: zone)
+            }
+        }
+    }
+
+    @Test("Historical sub-minute source offsets cannot be represented as FHIR date-times")
+    func rejectsHistoricalOffset() throws {
+        let zone = try #require(TimeZone(identifier: "Europe/Paris"))
+        let date = Date(timeIntervalSince1970: -2_208_988_800)
+        try #require(!zone.secondsFromGMT(for: date).isMultiple(of: 60))
+        #expect(throws: ProviderTimestamp.ValidationError.invalidTimestamp) {
+            try ProviderTimestamp.dateTime(date, offsetIn: zone)
+        }
+    }
+
     @Test("Every Google source value keeps its exact FHIR temporal bounds")
     func googleVariantsKeepSourceTimes() throws {
         let start = try ProviderTimestamp("2026-11-01T01:30:00.123456789-07:00")
@@ -60,7 +105,10 @@ struct ProviderTimestampTests {
             .exercise(interval: interval, activity: try #require(.init(rawValue: "walking")))
         ]
         for value in values {
-            let result = try ProviderFHIRConverter.convert(GoogleHealthDataPoint(id: "exact-source", value: value), context: WithingsFHIRTests.context())
+            let result = try ProviderFHIRConverter.convert(
+                GoogleHealthDataPoint(id: "exact-source", value: value),
+                context: WithingsFHIRTests.context()
+            )
             let bytes = try #require(result.record?.json)
             let bundle = try JSONDecoder().decode(ModelsR4.Bundle.self, from: bytes)
             let observations = try #require(bundle.entry?.compactMap { $0.resource?.get() as? Observation })
@@ -84,7 +132,10 @@ struct ProviderTimestampTests {
         let start = try ProviderTimestamp("2026-11-01T08:30:00.123456789Z")
         let correction = try ProviderTimestamp("2026-11-01T08:30:00.123456790Z")
         let context = try WithingsFHIRTests.context()
-        let first = try ProviderFHIRConverter.convert(GoogleHealthDataPoint(id: "one", value: .weight(grams: 72_500, timestamp: start)), context: context)
+        let first = try ProviderFHIRConverter.convert(
+            GoogleHealthDataPoint(id: "one", value: .weight(grams: 72_500, timestamp: start)),
+            context: context
+        )
         let second = try ProviderFHIRConverter.convert(
             GoogleHealthDataPoint(id: "one", value: .weight(grams: 72_500, timestamp: correction)),
             context: context
@@ -96,7 +147,10 @@ struct ProviderTimestampTests {
         var summary = GoogleHealthDataPoint.SleepSummary()
         summary.minutesAsleep = 1
         #expect(throws: ProviderConversionError.self) {
-            try ProviderFHIRConverter.convert(GoogleHealthDataPoint(id: "sleep", value: .sleep(interval: interval, summary: summary)), context: context)
+            try ProviderFHIRConverter.convert(
+                GoogleHealthDataPoint(id: "sleep", value: .sleep(interval: interval, summary: summary)),
+                context: context
+            )
         }
     }
 }
