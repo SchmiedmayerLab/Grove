@@ -468,6 +468,25 @@ class ActiveProvenanceReferenceAbsenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "reference field shape"):
             reference_absence_rows(self.coverage, [self.identity])
 
+    def test_source_identifier_roster_requires_exact_conditional_field(self):
+        from generate_grove_fhir_active_provenance import reference_absence_rows
+        path = "Provenance.entity.what.identifier.use"
+        ref = dict(self.ref, element=path, canonical="http://hl7.org/fhir/StructureDefinition/code")
+        snapshot = self.coverage["snapshots"][0]
+        self.coverage["rules"] = [{"kind": "type", "element": path, "path": path}]
+        snapshot["snapshotRules"] = [0]
+        self.coverage["references"] = [
+            ref, dict(ref, applicability="profile"), dict(ref, resolution="missing"),
+            dict(ref, element=path + ".extension"), dict(ref, relation="typeProfile"),
+        ]
+        snapshot["references"] = list(range(len(self.coverage["references"])))
+        rows = reference_absence_rows(self.coverage, [self.identity])
+        self.assertIn('.init(scope: .entityIdentifier, member: "use"', "\n".join(rows))
+        self.assertEqual(sum(".init(id:" in row for row in rows), 1)
+        self.coverage["rules"][0]["path"] = path + "[x]"
+        with self.assertRaisesRegex(ValueError, "reference field shape"):
+            reference_absence_rows(self.coverage, [self.identity])
+
 
 if __name__ == "__main__":
     unittest.main()

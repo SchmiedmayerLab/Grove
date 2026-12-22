@@ -93,6 +93,14 @@ def reference_absence_rows(coverage, identities):
         path = f"Provenance.agent.{member}"
         for owner in ("agent", "agent:assembler"):
             paths[f"Provenance.{owner}.{member}"] = ("agent", member, path)
+    for owner, scope, members in (
+        ("entity", "entity", ("extension", "modifierExtension")),
+        ("entity.what", "entityWhat", ("display", "extension", "type")),
+        ("entity.what.identifier", "entityIdentifier", ("assigner", "extension", "period", "use")),
+    ):
+        for member in members:
+            path = f"Provenance.{owner}.{member}"
+            paths[path] = (scope, member, path)
 
     lines = ["    static let activeConversionReferenceAbsenceGroups: [[String]: [BundleRuleEvidence.ReferenceAbsenceGroup]] = ["]
     for identity in identities:

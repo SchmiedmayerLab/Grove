@@ -56,23 +56,20 @@ extension BundleRuleEvidence {
         case identifier
         case entry
         case agent
+        case entity
+        case entityWhat
+        case entityIdentifier
+
+        private func missing(_ member: String, in object: [String: LosslessJSONValue]) -> Bool {
+            object[member] == nil && object["_" + member] == nil
+        }
 
         func isAbsent(_ member: String, in root: [String: LosslessJSONValue]) -> Bool {
-            func missing(_ member: String, in object: [String: LosslessJSONValue]) -> Bool {
-                object[member] == nil && object["_" + member] == nil
-            }
-
             switch self {
             case .root:
                 return missing(member, in: root)
             case .identifier:
-                if missing("identifier", in: root) {
-                    return true
-                }
-                guard root["_identifier"] == nil, let identifier = root["identifier"]?.object else {
-                    return false
-                }
-                return missing(member, in: identifier)
+                return identifierMemberIsAbsent(member, in: root)
             case .agent:
                 guard root["_agent"] == nil, let agents = root["agent"]?.array, !agents.isEmpty else {
                     return false
@@ -85,6 +82,8 @@ extension BundleRuleEvidence {
                     }
                     return missing(member, in: object)
                 }
+            case .entity, .entityWhat, .entityIdentifier:
+                return entityMemberIsAbsent(member, in: root)
             case .entry:
                 guard root["_entry"] == nil, let entries = root["entry"]?.array, !entries.isEmpty else {
                     return false
@@ -95,6 +94,32 @@ extension BundleRuleEvidence {
                     }
                     return missing(member, in: object)
                 }
+            }
+        }
+
+        private func identifierMemberIsAbsent(_ member: String, in root: [String: LosslessJSONValue]) -> Bool {
+            if missing("identifier", in: root) {
+                return true
+            }
+            guard root["_identifier"] == nil, let identifier = root["identifier"]?.object else {
+                return false
+            }
+            return missing(member, in: identifier)
+        }
+
+        private func entityMemberIsAbsent(_ member: String, in root: [String: LosslessJSONValue]) -> Bool {
+            guard root["_entity"] == nil, let entities = root["entity"]?.array, entities.count == 1,
+                  let entity = entities.first?.object, entity["_what"] == nil,
+                  let what = entity["what"]?.object, missing("reference", in: what),
+                  what["_identifier"] == nil, let identifier = what["identifier"]?.object,
+                  identifier["value"]?.string?.isEmpty == false else {
+                return false
+            }
+            return switch self {
+            case .entity: missing(member, in: entity)
+            case .entityWhat: missing(member, in: what)
+            case .entityIdentifier: missing(member, in: identifier)
+            default: false
             }
         }
     }

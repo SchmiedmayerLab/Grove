@@ -1304,7 +1304,12 @@ extension BundleRuleEvidenceTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["GROVE_EXACT_WEARABLE_CORPUS"] != nil))
     func exactProducerProvenanceReferenceAbsencePreservesFallback() throws {
         let directory = try #require(ProcessInfo.processInfo.environment["GROVE_EXACT_WEARABLE_CORPUS"])
-        let cases = [("healthkit-retained.json", 63), ("withings-serving-heart-rate.json", 53), ("withings-serving-blood-pressure.json", 53)]
+        let cases = [("healthkit-retained.json", 51), ("withings-serving-heart-rate.json", 41), ("withings-serving-blood-pressure.json", 41)]
+        let entityReferenceIDs: Set = [431, 432, 437, 438, 440, 441, 442, 443, 447, 448, 451, 452]
+        let previousReferenceIDs: Set = [
+            361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 382, 383, 384, 385, 386, 387,
+            388, 389, 390, 391, 392, 397, 456, 457, 458, 459, 460, 462, 465, 467, 469, 473
+        ]
         for (filename, unresolvedCount) in cases {
             let bytes = try Data(contentsOf: URL(fileURLWithPath: directory).appendingPathComponent(filename))
             let graph = try ExchangeGraph(validating: bytes, kind: .active)
@@ -1312,7 +1317,8 @@ extension BundleRuleEvidenceTests {
             let conversion = try #require(inspected.evidence?.provenances.first)
             let profile = try #require(conversion.profile)
             let coverage = try #require(conversion.activeCoverage)
-            #expect(profile.inapplicableReferences.count == 33, "\(filename)")
+            #expect(profile.inapplicableReferences.count == 45, "\(filename)")
+            #expect(Set(profile.inapplicableReferences.map(\.id)) == previousReferenceIDs.union(entityReferenceIDs), "\(filename)")
             #expect(profile.verifiedReferences.isEmpty)
             #expect(coverage.unresolvedReferenceIDs.count == unresolvedCount, "\(filename)")
             let targets = Set(conversion.referenceObligations.flatMap { $0.references.map(\.id) })
@@ -1321,6 +1327,48 @@ extension BundleRuleEvidenceTests {
             #expect(inspected.result.outcome == .indeterminate)
             #expect(inspected.evidence?.complete == false && !WearableProfileValidator.admissionQualified)
         }
+    }
+
+    @Test
+    func provenanceEntityAbsenceRequiresTheOriginalIdentifierPath() {
+        func resource(
+            _ identifier: LosslessJSONValue,
+            whatMembers: [String: LosslessJSONValue] = [:],
+            entityMembers: [String: LosslessJSONValue] = [:]
+        ) -> [String: LosslessJSONValue] {
+            var what = whatMembers
+            what["identifier"] = identifier
+            var entity = entityMembers
+            entity["what"] = .object(what)
+            return ["entity": .array([.object(entity)])]
+        }
+
+        let identifier: LosslessJSONValue = .object(["value": .string("source-record")])
+        let root = resource(identifier)
+        let scope = BundleRuleEvidence.OriginalMemberScope.entityIdentifier
+        #expect(scope.isAbsent("use", in: root))
+        #expect(BundleRuleEvidence.OriginalMemberScope.entityWhat.isAbsent("type", in: root))
+        #expect(BundleRuleEvidence.OriginalMemberScope.entity.isAbsent("extension", in: root))
+        for key in ["use", "_use"] {
+            #expect(!scope.isAbsent("use", in: resource(.object(["value": .string("source-record"), key: .null]))))
+        }
+        for key in ["_identifier", "reference", "_reference"] {
+            #expect(!scope.isAbsent("use", in: resource(identifier, whatMembers: [key: .null])))
+        }
+        #expect(!scope.isAbsent("use", in: resource(.null)))
+        #expect(!scope.isAbsent("use", in: resource(.object(["system": .string("https://example.org/source")]))))
+        for value: LosslessJSONValue in [.null, .string(""), .boolean(true)] {
+            #expect(!scope.isAbsent("use", in: resource(.object(["value": value]))))
+        }
+        #expect(!scope.isAbsent("use", in: ["entity": .array([])]))
+        #expect(!scope.isAbsent("use", in: ["entity": .array([.null])]))
+        #expect(!scope.isAbsent("use", in: resource(identifier, entityMembers: ["_what": .null])))
+        var repeated = root
+        repeated["entity"] = .array((root["entity"]?.array ?? []) + [.null])
+        #expect(!scope.isAbsent("use", in: repeated))
+        repeated = root
+        repeated["_entity"] = .null
+        #expect(!scope.isAbsent("use", in: repeated))
     }
 
     @Test
@@ -1360,7 +1408,8 @@ extension BundleRuleEvidenceTests {
         let root: [String: LosslessJSONValue] = [
             "resourceType": .string("Provenance"),
             "meta": .object(["profile": .array([.string(canonical)])]),
-            "agent": .array([.object(["who": .object(["reference": .string("Device/example")])])])
+            "agent": .array([.object(["who": .object(["reference": .string("Device/example")])])]),
+            "entity": .array([.object(["what": .object(["identifier": .object(["value": .string("source-record")])])])])
         ]
         func inspect(
             _ resource: [String: LosslessJSONValue],
@@ -1378,7 +1427,7 @@ extension BundleRuleEvidenceTests {
             )
         }
         let positive = try #require(inspect(root).profile)
-        #expect(!positive.inapplicableReferences.isEmpty)
+        #expect(positive.inapplicableReferences.contains { $0.id == 447 })
         #expect(inspect(root, hasKnownEnvelope: false).profile?.inapplicableReferences.isEmpty == true)
         #expect(inspect(root, entryFields: ["_resource": .object([:])]).profile?.inapplicableReferences.isEmpty == true)
         #expect(inspect(root, entryFields: ["_modifierExtension": .array([])]).activeCoverage == nil)
