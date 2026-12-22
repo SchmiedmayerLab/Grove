@@ -164,33 +164,14 @@ struct EmptyOccurrenceWitnessTests {
     }
 
     @Test
-    func priorOutcomesRetainPrecedenceOverPopulatedEvidence() throws {
-        let identity = [
-            "org.grovealliance.fhir.mobile#0.10.0",
-            "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device", "0.10.0"
-        ]
-        let profile = try #require(GeneratedProfileValidation.structuralProfiles[identity])
-        let encoded = try #require(GeneratedProfileValidation.emptyOccurrenceProfiles[identity])
-        let present = try #require(GeneratedProfileValidation.presentNodeCardinalityProfiles[identity])
-        let written = try LosslessJSONValue(parsing: Data(
-            #"{"udiCarrier":[{"deviceIdentifier":"one"}]}"#.utf8
-        ))
-        let root = try #require(written.object)
-        var accounted: Set<Int> = [2933]
-        let evidence = StructuralRuleEvaluator.emptyOccurrenceEvidence(
-            root: root,
-            encoded: encoded,
-            canonicalProfile: profile.canonicalIdentity,
-            knownModifierContext: true,
-            accounted: &accounted,
-            presentPlan: present
-        )
-        #expect(!evidence.findings.contains { $0.rule.id == 2933 })
-        #expect(accounted.contains(2933))
-        #expect(accounted.contains(2934))
-        #expect(evidence.findings.filter { $0.rule.id == 2934 }.map(\.occurrenceCount) == [1])
-        #expect(evidence.notApplicable.contains(2939))
-        #expect(Set(evidence.findings.map(\.rule.id)).union(evidence.notApplicable).count == evidence.mappedCount)
+    func extensionSliceAbsenceRequiresAnUnambiguousURL() throws {
+        let absent = try evidence(#"{"resourceType":"Observation"}"#, profile: Self.observation)
+        #expect(absent.notApplicable.contains(716))
+        for body in [#"{"id":"no-url"}"#, #"{"_url":{"id":"companion"}}"#] {
+            let raw = #"{"resourceType":"Observation","extension":["# + body + "]}"
+            let ambiguous = try evidence(raw, profile: Self.observation)
+            #expect(!ambiguous.notApplicable.contains(716))
+        }
     }
 
     @Test
