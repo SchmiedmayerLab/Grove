@@ -8,7 +8,9 @@ from generate_grove_fhir_empty_occurrence import exact_elements, safe, bounds, r
 from generate_grove_fhir_inherited_invariants import CORE, core_definition
 from generate_grove_fhir_nested_primitive_structural import PRIMITIVE_REGEX, existing_owners
 from generate_grove_fhir_present_cardinality import exact_witness
-from generate_grove_fhir_profile_validation import FHIR, canonical_json, element_rules
+from generate_grove_fhir_profile_validation import FHIR, RESOURCE_COPY_REVISION, canonical_json, element_rules
+from generate_grove_fhir_active_provenance import core_reference, reference_initializer, require
+from generate_grove_fhir_retraction_admission import fingerprint
 
 DEVICE_CHILDREN = {'version': {'value': 'string', 'type': 'CodeableConcept'},
                    'deviceName': {'name': 'string', 'type': 'code'}}
@@ -158,3 +160,66 @@ def device_literal_evidence_swift(roster, report, projection, coverage_sha):
             lines.append(f'            {n["node"]}: .init(kind: .{n["kind"]}, checks: [{checks}]),')
         lines.append('        ],')
     return '\n'.join(lines+['    ]','}',''])
+
+def host_device_identifier_copy_swift(coverage, protocol):
+    """Project the unsliced and snapshot-slice bindings for the exact host Device claim."""
+    prefix = ["", "extension GeneratedProfileValidation {"]
+    declaration = "    static let hostDeviceIdentifierCopy: BundleWrittenEntryChecks.HostDeviceIdentifierCopyPlan?"
+    policy = protocol.get("entryIdentity", {}).get("identifierTypeBinding", {})
+    if "resourceCopies" not in policy:
+        require(coverage["guideRevision"] != RESOURCE_COPY_REVISION, "missing host Device copy policy")
+        return "\n".join(prefix + [declaration + " = nil", "}", ""])
+
+    copies = policy["resourceCopies"]
+    system = "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+    value_set = "http://hl7.org/fhir/ValueSet/identifier-type|4.0.1"
+    require(coverage["guideRevision"] == RESOURCE_COPY_REVISION
+            and copies["lifecycle"] == "active" and copies["entryKeyMatch"] == "exact-unextended-single-coding-identifier"
+            and copies["locationsByRole"]["device-snapshot"] == [{"r4Element": "Device.identifier.type"}]
+            and policy["r4Element"] == "Extension.value[x].type" and policy["strength"] == "extensible"
+            and policy["valueSet"] == value_set and policy["codingSystem"] == protocol["codeSystems"]["identifierRole"] == system
+            and policy["corePackageSHA256"] == coverage["packages"][CORE]["sha256"]
+            and policy["noApplicableMember"]["device-snapshot"].strip(), "unexpected host Device copy policy")
+
+    identity = ["org.grovealliance.fhir.mobile#0.10.0",
+                "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device", "0.10.0"]
+    host, = [snapshot for snapshot in coverage["snapshots"] if snapshot["identity"] == identity]
+    require(identity in coverage["guideProfiles"] and host["type"] == "Device" and host["snapshotPresent"],
+            "unexpected host Device snapshot")
+
+    def rule(element, path, kind):
+        number, = [i for i in host["snapshotRules"] if coverage["rules"][i]["element"] == element
+                   and coverage["rules"][i]["kind"] == kind]
+        row = coverage["rules"][number]
+        require(row["path"] == path and row["executionStatus"] == "unresolved" and element not in host["prohibitedElements"],
+                f"unexpected host Device rule: {element}")
+        return number, row
+
+    path = "Device.identifier"
+    _, slicing = rule(path, path, "slicing")
+    _, pattern = rule(path + ":snapshot.type", path + ".type", "patternCodeableConcept")
+    require(slicing["value"] == {"discriminator": [{"path": "type", "type": "pattern"}], "rules": "open"}
+            and pattern["value"] == {"coding": [{"system": system, "code": "device-snapshot"}]},
+            "unexpected host Device snapshot discriminator")
+    rules, references = [], []
+    for element in (path + ".type", path + ":snapshot.type"):
+        number, binding = rule(element, path + ".type", "binding")
+        ref_id, ref = core_reference(coverage, host, element, "binding", value_set, "ValueSet")
+        require(binding["value"]["strength"] == "extensible" and binding["value"]["valueSet"] == value_set
+                and ref["executionStatus"] == "unresolved" and ref["availableCandidates"] == ref["candidates"],
+                f"unexpected host Device binding: {element}")
+        rules.append(f'.init(id: {number}, fingerprint: "{fingerprint(identity, "rule", binding)}")')
+        references.append(reference_initializer(identity, ref_id, ref))
+    return "\n".join(prefix + [
+        declaration + " = .init(",
+        f"        identity: {canonical_json(identity)},",
+        f'        effectiveRuleCount: {len(host["snapshotRules"])}, effectiveReferenceCount: {len(host["references"])},',
+        "        rules: [",
+        *("            " + row + "," for row in rules),
+        "        ], references: [",
+        *("            " + row + "," for row in references),
+        "        ]",
+        "    )",
+        "}",
+        "",
+    ])

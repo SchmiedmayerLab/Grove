@@ -75,6 +75,7 @@ package struct BundleRuleEvidence: Equatable, Sendable {
     package let bundleRequiredBindings: RequiredBindingProfileEvidence?
     package let activeEnvelopeCoverage: EnvelopeCoverage?
     package let entryKeyStructures: [EntryKeyStructure]
+    package let hostDeviceIdentifierCopies: [Profile]
     package let provenances: [ProvenanceEvidence]
     package let uninspectedEntryIndices: [Int]
     package var complete: Bool { false }
@@ -243,11 +244,10 @@ extension BundleRuleEvidence {
             )
             let structure = bundleStructure(written, findings: findings)
             let bindings = hasExactActiveEnvelope ? RequiredBindingEvaluator.evaluate(written, profileIdentity: profile.identity) : nil
-            let coverage: EnvelopeCoverage?
-            if let structure, let bindings, StructuralRuleEvaluator.modifierContextIsKnown(written) {
-                coverage = BundleRuleEvidence.reconcileActiveEnvelope(profile: profileEvidence, structure: structure, bindings: bindings)
+            let coverage: EnvelopeCoverage? = if let structure, let bindings, StructuralRuleEvaluator.modifierContextIsKnown(written) {
+                BundleRuleEvidence.reconcileActiveEnvelope(profile: profileEvidence, structure: structure, bindings: bindings)
             } else {
-                coverage = nil
+                nil
             }
             return BundleRuleEvidence(
                 bundleSHA256: Data(SHA256.hash(data: graph.json)),
@@ -257,6 +257,12 @@ extension BundleRuleEvidence {
                 bundleRequiredBindings: bindings,
                 activeEnvelopeCoverage: coverage,
                 entryKeyStructures: entryKeyStructures,
+                hostDeviceIdentifierCopies: BundleWrittenEntryChecks.hostDeviceIdentifierCopies(
+                    in: root,
+                    graph: graph,
+                    envelope: hasExactActiveEnvelope ? profile.identity[1] : nil,
+                    indices: indicesByType["Device", default: []]
+                ),
                 provenances: provenances,
                 uninspectedEntryIndices: uninspected
             )
@@ -341,17 +347,8 @@ extension BundleRuleEvidence {
             }
             return references.sorted { $0.id < $1.id }
         }
-
-        private func inapplicableReferences() -> [ReferenceObligation.Reference] {
-            guard hasExactActiveEnvelope else {
-                return []
-            }
-            return GeneratedProfileValidation.exchangeReferenceAbsenceGroups
-                .filter { $0.isAbsent(in: root) }.flatMap(\.references).sorted { $0.id < $1.id }
-        }
     }
 }
-
 
 extension BundleRuleEvidence.Recorder {
     private typealias Finding = BundleRuleEvidence.Finding
@@ -363,6 +360,14 @@ extension BundleRuleEvidence.Recorder {
             return nil
         }
         return BundleRuleEvidence.Finding(rule: ProfileRuleIdentity(id: id, fingerprint: fingerprint), status: status, entryIndices: indices)
+    }
+
+    private func inapplicableReferences() -> [BundleRuleEvidence.ReferenceObligation.Reference] {
+        guard hasExactActiveEnvelope else {
+            return []
+        }
+        return GeneratedProfileValidation.exchangeReferenceAbsenceGroups
+            .filter { $0.isAbsent(in: root) }.flatMap(\.references).sorted { $0.id < $1.id }
     }
 
     private func bundleFindings() -> [Finding] {

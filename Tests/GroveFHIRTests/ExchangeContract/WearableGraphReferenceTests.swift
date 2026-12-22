@@ -6,6 +6,11 @@
 // SPDX-License-Identifier: MIT
 //
 
+#if canImport(CryptoKit)
+import CryptoKit
+#else
+import Crypto
+#endif
 import Foundation
 import ModelsR4
 import Testing
@@ -14,6 +19,8 @@ import Testing
 
 struct WearableGraphReferenceTests {
     private typealias Fixtures = ExchangeRecordFixtures
+
+    private static let exactWearableCorpus = ProcessInfo.processInfo.environment["GROVE_EXACT_WEARABLE_CORPUS"]
 
     private func record() throws -> ExchangeRecord {
         let identifier = try Fixtures.subject().identifier
@@ -81,6 +88,99 @@ struct WearableGraphReferenceTests {
         #expect(graph.json == record.json)
         #expect(result.outcome == .indeterminate)
         WearableGraphReferenceTests.expectSupportingDeferrals(result, in: graph)
+        #expect(!WearableProfileValidator.admissionQualified)
+    }
+
+    @Test
+    func hostSnapshotCopyRetainsBothBindingsAtTheOriginalOccurrence() throws {
+        let graph = try ExchangeGraph(validating: record().json, kind: .active)
+        let host = try #require(graph.bundle.entry?.firstIndex {
+            if case .device(let device)? = $0.resource {
+                return device.meta?.profile == [Profile.groveHostDevice]
+            }
+            return false
+        })
+        let inspected = WearableProfileValidator.validateWithBundleRuleEvidence(graph: graph)
+        let evidence = try #require(inspected.evidence)
+        let copy = try #require(evidence.hostDeviceIdentifierCopies.first { $0.findings.first?.entryIndices == [host] })
+        #expect(evidence.hostDeviceIdentifierCopies.allSatisfy { $0.identity[1] == Profile.groveHostDevice.value?.url.absoluteString })
+        #expect(copy.findings.map(\.rule.id) == [16125, 16211])
+        #expect(copy.findings.allSatisfy { $0.entryIndices == [host] && $0.resourceLocation == "identifier[0].type" && $0.status == .verified })
+        #expect(copy.verifiedReferences.map(\.id) == [4050, 4070])
+        #expect(copy.unverifiedReferenceCount > 0 && !copy.complete && !evidence.complete)
+        #expect(inspected.result.outcome == .indeterminate && !WearableProfileValidator.admissionQualified)
+
+        let entries = try #require(LosslessJSONValue(parsing: graph.json).object?["entry"]?.array)
+        let entry = try #require(entries[host].object)
+        let resource = try #require(entry["resource"]?.object)
+        let identifier = try #require(resource["identifier"]?.array?.first?.object)
+        let type = try #require(identifier["type"]?.object)
+        let coding = try #require(type["coding"]?.array?.first?.object)
+        let foreign = identifier.merging(["value": .string("v0:key:2:" + String(repeating: "a", count: 43))]) { _, new in new }
+        let metadata = coding.merging(["_code": .object(["id": .string("shadow")])]) { _, new in new }
+        let decorated = identifier.merging(["type": .object(["coding": .array([.object(metadata)])])]) { _, new in new }
+        let translated = identifier.merging(["type": .object(["coding": .array([.object(coding), .object(coding)])])]) { _, new in new }
+        for fields: [String: LosslessJSONValue] in [
+            ["identifier": .array([.object(identifier), .object(identifier)])],
+            ["identifier": .array([.object(foreign)])],
+            ["identifier": .array([.object(decorated)])],
+            ["identifier": .array([.object(translated)])],
+            ["meta": .object(["profile": .array([.string("https://grovealliance.org/fhir/mobile/StructureDefinition/grove-recording-device")])])],
+            ["meta": .object([:])]
+        ] {
+            let changed = resource.merging(fields) { _, new in new }
+            let changedEntry = entry.merging(["resource": .object(changed)]) { _, new in new }
+            #expect(BundleWrittenEntryChecks.hostDeviceIdentifierCopy(in: changedEntry, at: host) == nil)
+        }
+        let key = try #require(entry["extension"]?.array?.first)
+        let duplicate = entry.merging(["extension": .array([key, key])]) { _, new in new }
+        #expect(BundleWrittenEntryChecks.hostDeviceIdentifierCopy(in: duplicate, at: host) == nil)
+    }
+
+    @Test(.enabled(if: WearableGraphReferenceTests.exactWearableCorpus != nil))
+    func exactWearableInputsReportOnlyHostSnapshotCopies() throws {
+        let corpus = URL(fileURLWithPath: try #require(Self.exactWearableCorpus))
+        struct Fixture {
+            let name: String
+            let digest: String
+            let hosts: [Int]
+        }
+        let fixtures: [Fixture] = [
+            .init(name: "healthkit-retained.json", digest: "f394fba24dcb14c40112ccbeeb049bc83d9f667a5e076ad7395e155ccb15b854", hosts: [5, 7]),
+            .init(name: "withings-serving-heart-rate.json", digest: "db49626c2f503b65a3202417808a15dc28a2f68a8bdd367c6589a31811e2a463", hosts: [1]),
+            .init(name: "withings-serving-blood-pressure.json", digest: "5392ea0ab7fa2646b285847c50f274788d8800c355d44a16cf746bbc39d6dc78", hosts: [1])
+        ]
+        let host = try #require(Profile.groveHostDevice.value?.url.absoluteString)
+        let rules: [ProfileRuleIdentity] = [
+            .init(id: 16125, fingerprint: "ebacc0509180538b8fb1475699893ee3feb612b6bb7cec8bd7e1376031f69bd1"),
+            .init(id: 16211, fingerprint: "0272d54cac1994493423bb2bd2f4fd1aa4ccd5c7b9942318a11b7aec950f03fe")
+        ]
+        for fixture in fixtures {
+            let input = try Data(contentsOf: corpus.appendingPathComponent(fixture.name))
+            let digest = SHA256.hash(data: input)
+            try #require(digest.map { String(format: "%02x", $0) }.joined() == fixture.digest)
+            let graph = try ExchangeGraph(validating: input, kind: .active)
+            let inspection = WearableProfileValidator.validateWithBundleRuleEvidence(graph: graph)
+            let evidence = try #require(inspection.evidence)
+            let copies = evidence.hostDeviceIdentifierCopies
+            #expect(graph.json == input && evidence.bundleSHA256 == Data(digest))
+            #expect(WearableProfileValidator.validate(graphJSON: input, kind: .active).outcome == .indeterminate)
+            #expect(inspection.result.outcome == .indeterminate && !evidence.complete)
+            try #require(copies.count == fixture.hosts.count)
+            for (copy, index) in zip(copies, fixture.hosts) {
+                #expect(copy.identity == ["org.grovealliance.fhir.mobile#0.10.0", host, "0.10.0"])
+                #expect(copy.findings.map(\.rule) == rules)
+                #expect(copy.findings.allSatisfy {
+                    $0.status == .verified && $0.entryIndices == [index] && $0.resourceLocation == "identifier[0].type"
+                })
+                #expect(copy.verifiedReferences.map(\.id) == [4050, 4070])
+                #expect(copy.verifiedReferences.map(\.fingerprint) == [
+                    "1190e6b1d3c5e8074920ac5d535af88cb793043e6eed63cd7b79f4a9a2d41321",
+                    "94d30cb49f9666adde7257ddbc104472a0610e15f9ba8305b032afc8e2fe96bc"
+                ])
+                #expect(copy.unverifiedReferenceCount > 0 && !copy.complete)
+            }
+        }
         #expect(!WearableProfileValidator.admissionQualified)
     }
 

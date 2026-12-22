@@ -33369,3 +33369,17 @@ extension GeneratedProfileValidation {
         ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-observation","0.10.0"]: .init(field: 1891, rule: .init(id: 772, fingerprint: "8c98b4128aa1eaf05a3b95e5be1c34d50afc1eb62b4420b28334b318407bece4")),
     ]
 }
+
+extension GeneratedProfileValidation {
+    static let hostDeviceIdentifierCopy: BundleWrittenEntryChecks.HostDeviceIdentifierCopyPlan? = .init(
+        identity: ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device","0.10.0"],
+        effectiveRuleCount: 583, effectiveReferenceCount: 110,
+        rules: [
+            .init(id: 16125, fingerprint: "ebacc0509180538b8fb1475699893ee3feb612b6bb7cec8bd7e1376031f69bd1"),
+            .init(id: 16211, fingerprint: "0272d54cac1994493423bb2bd2f4fd1aa4ccd5c7b9942318a11b7aec950f03fe"),
+        ], references: [
+            .init(id: 4050, canonical: "http://hl7.org/fhir/ValueSet/identifier-type|4.0.1", fingerprint: "1190e6b1d3c5e8074920ac5d535af88cb793043e6eed63cd7b79f4a9a2d41321", resolution: "resolved"),
+            .init(id: 4070, canonical: "http://hl7.org/fhir/ValueSet/identifier-type|4.0.1", fingerprint: "94d30cb49f9666adde7257ddbc104472a0610e15f9ba8305b032afc8e2fe96bc", resolution: "resolved"),
+        ]
+    )
+}
