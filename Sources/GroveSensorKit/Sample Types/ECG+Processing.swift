@@ -73,7 +73,12 @@ extension SensorKitECGSession {
         sessions.sorted(by: precedes)
     }
 
-    /// One ECG for each run of the session's voltages with the same state, frequency, lead and guidance; almost always one.
+    /// One ECG for each run of the session's voltages with the same state, frequency, lead and guidance.
+    ///
+    /// - Note: We don't know whether a session with more than one run ever occurs; none has been observed. SensorKit's types
+    ///   allow it, since every sample states its own frequency, lead and session, and a begin or end sample can have voltages.
+    ///   A lead that changes seems impossible with an Apple Watch, whose two leads are the same signal with opposite signs.
+    ///   The split only makes sure that such a session wouldn't be lost, or be stated with facts that don't hold for all of it.
     private static func assemble(_ identifier: String, from groups: [InputGroup], requiresEnd: Bool) throws -> [Self] {
         let states = Set(groups.map(\.state))
         guard states.isSuperset(of: requiresEnd ? [.begin, .active, .end] : [.begin, .active]),
