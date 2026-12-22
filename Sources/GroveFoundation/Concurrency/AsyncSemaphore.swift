@@ -106,55 +106,47 @@ public final class AsyncSemaphore: Sendable {
 
     /// Decreases the semaphore count and throws a `CancellationError` if the current `Task` is cancelled.
     ///
-    /// This method allows the `Task` calling ``waitCheckingCancellation()`` to be cancelled while waiting, throwing a `CancellationError` if the `Task` is cancelled before it can proceed.
-    ///
-    /// - Throws: `CancellationError` if the task is cancelled while waiting.
+    /// Cancellation and granting access are serialized under the semaphore lock.
+    /// Once access is granted, this method returns successfully and the caller must signal even if its task has been cancelled.
+    /// - Throws: `CancellationError` if cancellation takes effect before access is granted.
     public func waitCheckingCancellation() async throws(CancellationError) {
-        if Task.isCancelled { // check if we are already cancelled
-            throw CancellationError()
-        }
-
-        unsafeLock() // this is okay, as the continuation body actually runs sync, so we do no have async code within critical region
-
-        if Task.isCancelled { // check if we got cancelled while acquiring the lock
-            unsafeUnlock()
-            throw CancellationError()
-        }
-
-        value -= 1 // decrease the value
-        if value >= 0 {
-            unsafeUnlock()
-            return
-        }
-
         let id = UUID()
 
         do {
             try await withTaskCancellationHandler {
                 try await withUnsafeThrowingContinuation { (continuation: UnsafeContinuation<Void, Error>) in
-                    if Task.isCancelled {
-                        value += 1 // restore the value
-                        unsafeUnlock()
+                    let result: Result<Void, any Error>? = nsLock.withLock {
+                        guard !Task.isCancelled else {
+                            return .failure(CancellationError())
+                        }
 
-                        continuation.resume(throwing: CancellationError())
-                    } else {
+                        value -= 1
+                        if value >= 0 {
+                            return .success(())
+                        }
+
                         suspendedTasks.append(SuspendedTask(id: id, suspension: .cancelable(continuation)))
-                        unsafeUnlock()
+                        return nil
+                    }
+
+                    if let result {
+                        continuation.resume(with: result)
                     }
                 }
             } onCancel: {
-                let task = nsLock.withLock {
-                    value += 1
-
+                let task: SuspendedTask? = nsLock.withLock {
                     guard let index = suspendedTasks.firstIndex(where: { $0.id == id }) else {
-                        preconditionFailure("Inconsistent internal state reached")
+                        // Registration has not happened, or another operation already completed the wait.
+                        return nil
                     }
 
-                    let task = suspendedTasks[index]
-                    suspendedTasks.remove(at: index)
-                    return task
+                    value += 1
+                    return suspendedTasks.remove(at: index)
                 }
 
+                guard let task else {
+                    return
+                }
                 switch task.suspension {
                 case .regular:
                     preconditionFailure("Tried to cancel a task that was not cancellable!")
