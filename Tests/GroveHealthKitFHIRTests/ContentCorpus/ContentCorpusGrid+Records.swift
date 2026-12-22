@@ -205,6 +205,28 @@ extension ContentCorpusGrid {
         }
     }
 
+    /// Convert vectors for the structured clinical outputs a converting sample actually carries.
+    static var structuredOutputs: [ContentCorpusVector] {
+        var vectors = [
+            convert("vision/glasses", ContentCorpusSource(.visionPrescription(product: "glasses"))),
+            convert("vision/contacts", ContentCorpusSource(.visionPrescription(product: "contacts")))
+        ]
+        if #available(iOS 26, macOS 26, watchOS 26, *) {
+            vectors.append(
+                convert(
+                    "dose-event/taken",
+                    ContentCorpusSource(
+                        .medicationDoseEvent(
+                            logStatus: HKMedicationDoseEvent.LogStatus.taken.rawValue,
+                            scheduleType: HKMedicationDoseEvent.ScheduleType.schedule.rawValue
+                        )
+                    )
+                )
+            )
+        }
+        return vectors
+    }
+
     /// The blood-pressure correlation type identifier.
     static let bloodPressure = HKCorrelationTypeIdentifier.bloodPressure.rawValue
     /// The heart-rate quantity type identifier.

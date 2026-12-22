@@ -101,8 +101,13 @@ struct ExportedGraph {
         }
         func identity(_ entry: BundleEntry?, _ role: GroveIdentifierRole) -> RoledIdentifier? {
             let resource = entry?.resource
-            let identifiers = resource?.get(if: Observation.self)?.identifier ?? resource?.get(if: DocumentReference.self)?.identifier
-                ?? resource?.get(if: Device.self)?.identifier ?? []
+            let identifiers = resource?.get(if: Observation.self)?.identifier
+                ?? resource?.get(if: DocumentReference.self)?.identifier
+                ?? resource?.get(if: Device.self)?.identifier
+                ?? resource?.get(if: MedicationStatement.self)?.identifier
+                ?? resource?.get(if: MedicationAdministration.self)?.identifier
+                ?? resource?.get(if: VisionPrescription.self)?.identifier
+                ?? []
             return identifiers.compactMap { try? RoledIdentifier($0) }.first { $0.role == role }
         }
         let provenanceEntry = entries.first { $0.resource?.get(if: Provenance.self) != nil }

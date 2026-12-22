@@ -215,11 +215,22 @@ extension HealthKitFHIRExporter {
         let companions: [Companion]
 
         var source: Export.Source {
-            Export.Source(uuid: record.sample.uuid, typeIdentifier: record.sample.sampleType.identifier)
+            record.exportSource
         }
 
         init(_ record: Record, exporter: HealthKitFHIRExporter) {
-            let sample = record.sample
+            self.record = record
+            // Only a user-annotated medication has no sample; it states no revision and its policies resolve nothing.
+            guard let sample = record.sample else {
+                content = HealthKitContentPlan[.userAnnotatedMedicationConcept]
+                evidence = nil
+                recording = nil
+                omitted = false
+                revisionOverride = nil
+                primary = .unresolved
+                companions = []
+                return
+            }
             let content = HealthKitContentPlan.plan(for: sample)
             let evidence: HealthKitECGContent.Evidence? = if let content, case let .electrocardiogram(ecg, voltages, _) = record {
                 try? content.ecgEvidence(ecg, voltages: voltages)
@@ -227,7 +238,6 @@ extension HealthKitFHIRExporter {
                 nil
             }
             let omitted = content != nil && record.isWorkoutRoute && exporter.options.route == .omit
-            self.record = record
             self.content = content
             self.evidence = evidence
             self.recording = omitted ? nil : content.flatMap { record.recording(content: $0) }
@@ -283,7 +293,7 @@ extension HealthKitFHIRExporter {
             return delivery([])
         }
         guard let primary = plan.primary, let content = plan.content else {
-            let refusal = HealthKitConversionError.unregisteredSourceType(plan.record.sample.sampleType.identifier)
+            let refusal = HealthKitConversionError.unregisteredSourceType(plan.source.typeIdentifier)
             return delivery([Export(source: plan.source, outcome: .refused(refusal), warnings: [])])
         }
         do {
@@ -323,25 +333,13 @@ extension HealthKitFHIRExporter {
         at instant: Date,
         conversionInstants: [UUID: Date]
     ) throws -> [HealthKitAssembly.Conversion] {
-        let request = assemblyRequest(
-            for: plan.record.sample,
-            revisionOverride: plan.revisionOverride,
-            policies: primary,
-            at: conversionInstants[plan.source.uuid] ?? instant
-        )
+        let request = recordRequest(plan, policies: primary, at: conversionInstants[plan.source.uuid] ?? instant)
+        let sampleRequests = companionRequests(plan, at: instant, conversionInstants: conversionInstants)
         switch plan.record {
-        case .sample, .unsavedSample:
-            let sample = plan.record.sample
-            if case .food(let food) = content.route, let correlation = sample as? HKCorrelation {
-                return try assembly.convertFood(
-                    correlation,
-                    content: food,
-                    members: plan.companions.map(\.sample),
-                    memberRequests: companionRequests(plan, at: instant, conversionInstants: conversionInstants),
-                    request: request
-                )
-            }
-            return try assembly.convert(sample, plan: content, request: request)
+        case .sample(let sample):
+            return try convert(sample, plan: plan, content: content, request: request, memberRequests: sampleRequests)
+        case .unsavedSample(let unsavedSample, source: _):
+            return try convert(unsavedSample.sample, plan: plan, content: content, request: request, memberRequests: sampleRequests)
         case let .electrocardiogram(ecg, voltages, symptoms):
             // An ECG whose evidence did not validate when it was planned is refused now, for the same reason.
             let evidence = try plan.evidence ?? content.ecgEvidence(ecg, voltages: voltages)
@@ -350,7 +348,7 @@ extension HealthKitFHIRExporter {
                 symptoms: symptoms,
                 plan: content,
                 request: request,
-                symptomRequests: companionRequests(plan, at: instant, conversionInstants: conversionInstants)
+                symptomRequests: sampleRequests
             )
         case let .heartbeatSeries(series, _):
             return try assembly.convertHeartbeatSeries(series, recording: plan.recordingPayload(), plan: content, request: request)
@@ -371,7 +369,40 @@ extension HealthKitFHIRExporter {
         case let .clinicalRecord(recording, attachments):
             return try assembly.convertClinicalRecord(recording, attachments: attachments, plan: content, request: request)
         #endif
+        case let .userAnnotatedMedication(boxed):
+            guard #available(iOS 26, macOS 26, watchOS 26, *) else {
+                throw HealthKitConversionError.notYetConvertible(.userAnnotatedMedicationConcept)
+            }
+            return try assembly.convertUserAnnotatedMedication(boxed.medication, plan: content, request: request)
         }
+    }
+
+    /// The request of a planned record: a user-annotated medication, which is not a sample, states no revision.
+    private func recordRequest(_ plan: Plan, policies: ResolvedPolicies, at instant: Date) -> HealthKitAssembly.Request {
+        guard let sample = plan.record.sample else {
+            return HealthKitAssembly.Request(instant: instant, facts: producer.facts, policies: policies)
+        }
+        return assemblyRequest(for: sample, revisionOverride: plan.revisionOverride, policies: policies, at: instant)
+    }
+
+    /// A sample record's graphs: a food correlation with its members, any other sample alone.
+    private func convert(
+        _ sample: HKSample,
+        plan: Plan,
+        content: HealthKitContentPlan,
+        request: HealthKitAssembly.Request,
+        memberRequests: [UUID: HealthKitAssembly.Request]
+    ) throws -> [HealthKitAssembly.Conversion] {
+        if case .food(let food) = content.route, let correlation = sample as? HKCorrelation {
+            return try assembly.convertFood(
+                correlation,
+                content: food,
+                members: plan.companions.map(\.sample),
+                memberRequests: memberRequests,
+                request: request
+            )
+        }
+        return try assembly.convert(sample, plan: content, request: request)
     }
 
     /// The request of each companion of a registered type, keyed by its sample's UUID.
@@ -445,7 +476,7 @@ extension HealthKitFHIRExporter.Record {
             Result { try content.recordingDocument().beatIntervals(seriesStart: series.startDate, heartbeats: beats) }
         case let .workoutRoute(_, locations):
             Result { try content.recordingDocument().locationTrack(locations) }
-        case .sample, .unsavedSample, .electrocardiogram, .fileRecording:
+        case .sample, .unsavedSample, .electrocardiogram, .fileRecording, .userAnnotatedMedication:
             nil
         #if !os(watchOS)
         case .clinicalRecord:

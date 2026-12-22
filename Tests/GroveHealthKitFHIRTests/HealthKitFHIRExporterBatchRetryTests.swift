@@ -81,7 +81,7 @@ struct HealthKitFHIRExporterBatchRetryTests {
         ]
         let exports = try await Fixtures.collect(exporter, inputs)
         let retry = try await Fixtures.collect(exporter, inputs)
-        let ecg = try #require(inputs.first?.sample.uuid)
+        let ecg = try #require(inputs.first?.exportSource.uuid)
         // Each ECG, then its symptoms: nothing refuses a second version of a record.
         try #require(exports.map(\.source.uuid) == [ecg, one.uuid, ecg, one.uuid, two.uuid])
         #expect(exports[0].record?.sourceRecord == exports[2].record?.sourceRecord)
