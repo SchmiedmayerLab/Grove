@@ -106,7 +106,8 @@ struct ProvenancePopulatedBoundsTests {
         let agentReferences: Set = [360, 373, 374, 381, 394, 395]
         let verifiedReferences = try #require(provenance.profile?.verifiedReferences)
         #expect(verifiedReferences.filter { agentReferences.contains($0.id) }.map(\.id) == agentReferences.sorted())
-        #expect(Set([375, 376, 377, 378, 379, 380, 396]).isSubset(of: coverage.unresolvedReferenceIDs))
+        let excluded = try #require(provenance.profile?.inapplicableReferences.filter { (376...380).contains($0.id) })
+        #expect(excluded.map(\.id) == Array(376...380))
         #expect(Set([1617, 1665]).isSubset(of: coverage.unresolvedRuleIDs))
         let source = try #require(GeneratedProfileValidation.activeConversionLogicalSources[structure.identity])
         #expect(source.ruleIDs == [1736, 1761, 1762, 1768])
@@ -135,6 +136,7 @@ struct ProvenancePopulatedBoundsTests {
         #expect(structure.findings.filter { [1546, 1552].contains($0.rule.id) } == [types.occurred, types.recorded])
         #expect(Set([1546, 1552]).isSubset(of: coverage.verifiedRuleIDs))
         let agent = try #require(GeneratedProfileValidation.activeConversionRootAgentBindings[structure.identity])
+        #expect(excluded == agent.nonDeviceTargets)
         #expect(structure.findings.filter { [1601, 1646].contains($0.rule.id) } == [
             agent.aggregate.finding(at: [0]), agent.slice.finding(at: [0])
         ])
@@ -142,7 +144,7 @@ struct ProvenancePopulatedBoundsTests {
         #expect(verifiedReferences.filter { [372, 393].contains($0.id) } == [agent.aggregate.reference, agent.slice.reference])
         #expect(Set([1617, 1665, 13028]).isSubset(of: coverage.unresolvedRuleIDs))
         #expect(Set([375, 396, 3421]).isSubset(of: coverage.unresolvedReferenceIDs))
-        #expect(coverage.unresolvedReferenceIDs.count == (fixture.entryIndex == 9 ? 30 : 20))
+        #expect(coverage.unresolvedReferenceIDs.count == (fixture.entryIndex == 9 ? 25 : 15))
         #expect(Set([436, 445]).isSubset(of: coverage.unresolvedReferenceIDs))
         #expect(coverage.unresolvedRuleIDs.contains(1707))
         #expect(inspection.result == WearableProfileValidator.validate(graph: graph))
@@ -619,7 +621,7 @@ struct ProvenancePopulatedBoundsTests {
             context: (.object(["resource": .object(root)]), true),
             root: root,
             result: .init(errors: [], unresolved: []),
-            targets: [],
+            targetProofs: nil,
             typed: typed
         )
         let profile = try #require(inspected.profile)
@@ -640,7 +642,7 @@ struct ProvenancePopulatedBoundsTests {
             context: (entryWithUnknownContent, true),
             root: root,
             result: .init(errors: [], unresolved: []),
-            targets: [],
+            targetProofs: nil,
             typed: typed
         )
         #expect(plan.ruleIDs.isDisjoint(with: unknown.structure?.findings.map(\.rule.id) ?? []))
@@ -846,7 +848,7 @@ struct ProvenancePopulatedBoundsTests {
         _ entry: [String: LosslessJSONValue], root: [String: LosslessJSONValue], knownEnvelope: Bool = true
     ) -> BundleRuleEvidence.ProvenanceEvidence {
         BundleRuleEvidence.Recorder.provenance(
-            index: 0, context: (.object(entry), knownEnvelope), root: root, result: .init(errors: [], unresolved: []), targets: []
+            index: 0, context: (.object(entry), knownEnvelope), root: root, result: .init(errors: [], unresolved: []), targetProofs: nil
         )
     }
 

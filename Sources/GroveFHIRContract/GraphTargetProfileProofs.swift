@@ -28,6 +28,7 @@ final class GraphTargetProfileProofs {
     private var deviceEvidence: [Int: DeviceProfileValidation.Evidence] = [:]
     private var evaluating: Set<Int> = []
     private let recordingTargets: Bool
+    private let recordedGraphJSON: Data?
     private(set) var provenanceTargets: [Int: [BundleRuleEvidence.Target]] = [:]
 
     init(
@@ -49,10 +50,21 @@ final class GraphTargetProfileProofs {
         self.retractionProfiles = retractionProfiles
         self.kind = graph.kind
         self.rawEntries = rawEntries
-        self.entries = graph.bundle.entry ?? []
+        let entries = graph.bundle.entry ?? []
+        self.entries = entries
         self.requiredCodeSets = requiredCodeSets
-        self.references = references
-        self.recordingTargets = recordingTargets
+        // This comparison is needed only for the opt-in evidence report.
+        let originalEntries = recordingTargets ? (try? LosslessJSONValue(parsing: graph.json))?.object?["entry"] : nil
+        let recordsOriginal = originalEntries.map {
+            $0.canonicalBytes() == LosslessJSONValue.array(rawEntries).canonicalBytes()
+        } == true
+        self.references = recordsOriginal ? .init(entries: entries) : references
+        self.recordingTargets = recordsOriginal
+        self.recordedGraphJSON = recordsOriginal ? graph.json : nil
+    }
+
+    func recordsTargets(for graph: ExchangeGraph) -> Bool {
+        kind == graph.kind && recordedGraphJSON == graph.json
     }
 
     /// A declared claim selects the scoped checks; only a completed target check supplies evidence.
@@ -318,6 +330,31 @@ extension GraphTargetProfileProofs {
 }
 
 extension GraphTargetProfileProofs {
+    /// Use only the root assembler edge recorded for this original conversion.
+    func hasSoleAssemblerDevice(at index: Int, entry: LosslessJSONValue, typed: Provenance) -> Bool {
+        guard kind == .active, let root = originalResource(at: index)?.object, rawEntries[index] == entry,
+              case .provenance(let original)? = entries[index].resource, original.agent.count == 1,
+              let agents = root["agent"]?.array, agents.count == 1, typed.agent.count == 1,
+              let who = agents[0].object?["who"]?.object, who.count == 1,
+              let literal = typed.agent[0].who.reference?.value?.string, typed.agent[0].who.type == nil,
+              original.agent[0].who.reference?.value?.string.utf8.elementsEqual(literal.utf8) == true,
+              who["reference"]?.hasExactString(literal) == true,
+              let device = references.entryIndex(for: literal), device != index,
+              originalResource(at: device)?.object?["resourceType"]?.hasExactString("Device") == true,
+              rawEntries[device].object?["fullUrl"]?.hasExactString(literal) == true,
+              StructuralRuleEvaluator.modifierContextIsKnown(rawEntries[device]) else {
+            return false
+        }
+        let edges = provenanceTargets[index]?.filter { $0.location.hasPrefix("Provenance.agent") }
+        let expected = BundleRuleEvidence.Target(
+            location: "Provenance.agent[0].who",
+            expectedProfiles: GeneratedProvenanceValidation.assemblerClaims,
+            entryIndex: device,
+            status: .verified
+        )
+        return edges == [expected]
+    }
+
     func inspectActiveConversion(at index: Int) throws -> ProfileValidationResult? {
         try _Concurrency.Task<Never, Never>.checkCancellation()
         guard kind == .active, entries.indices.contains(index), case .provenance(let provenance) = entries[index].resource,

@@ -50,6 +50,31 @@ extension BundleRuleEvidence {
         }
     }
 
+    struct DeviceAlternatives {
+        let entryIndex: Int
+        let references: [ReferenceObligation.Reference]
+
+        fileprivate init(index: Int, plan: ConversionProvenanceValidation.RootAgentBindings) {
+            entryIndex = index
+            references = plan.nonDeviceTargets
+        }
+
+        func matches(
+            _ profile: Profile,
+            structure: StructuralProfileEvidence,
+            rootAgent: ConversionProvenanceValidation.OccurrencePlan.Proof?
+        ) -> Bool {
+            guard let plan = GeneratedProfileValidation.activeConversionRootAgentBindings[profile.identity],
+                  rootAgent?.references == [plan.aggregate.reference, plan.slice.reference],
+                  references == plan.nonDeviceTargets,
+                  let shape = GeneratedProfileValidation.activeConversionAgentShapes[profile.identity],
+                  let indices = shape.bindingIndices(in: structure), indices.all == [0], indices.assembler == 0 else {
+                return false
+            }
+            return !profile.findings.isEmpty && profile.findings.allSatisfy { $0.entryIndices == [entryIndex] }
+        }
+    }
+
     struct ConversionRoleReferences: Sendable {
         let rule: ProfileRuleIdentity
         let tableIndex: Int
@@ -132,7 +157,7 @@ extension BundleRuleEvidence {
 extension BundleRuleEvidence.Recorder {
     private struct ConversionEvidence {
         let structure: StructuralProfileEvidence?
-        let proofs: BundleRuleEvidence.ActiveConversionProofs
+        var proofs: BundleRuleEvidence.ActiveConversionProofs
         let time: BundleRuleEvidence.ConversionTimeReferences.Classification?
     }
 
@@ -207,7 +232,7 @@ extension BundleRuleEvidence.Recorder {
         context: (entry: LosslessJSONValue, hasKnownEnvelope: Bool),
         root: [String: LosslessJSONValue],
         result: ProfileValidationResult,
-        targets: [BundleRuleEvidence.Target],
+        targetProofs: GraphTargetProfileProofs?,
         typed: Provenance? = nil
     ) -> BundleRuleEvidence.ProvenanceEvidence {
         let canonical = singleClaim(root)
@@ -219,12 +244,19 @@ extension BundleRuleEvidence.Recorder {
         let exactContext = hasKnownEntry && hasPinnedConversionContext(context, root: root)
         let baseStructure = selected.flatMap { conversionStructure(root, identity: $0.identity, exactContext: exactContext) }
         let requiredBindings = selected.flatMap { RequiredBindingEvaluator.evaluate(.object(root), profileIdentity: $0.identity) }
-        let evidence = if exactContext, let selected {
+        var evidence = if exactContext, let selected {
             proveOccurrences(root, context: (context.entry, selected.identity), typed: typed, structure: baseStructure, bindings: requiredBindings)
         } else {
             ConversionEvidence(structure: baseStructure, proofs: .init(), time: nil)
         }
         let structure = evidence.structure
+        if let typed, let structure, evidence.proofs.rootAgent != nil,
+           let plan = GeneratedProfileValidation.activeConversionRootAgentBindings[structure.identity],
+           let indices = GeneratedProfileValidation.activeConversionAgentShapes[structure.identity]?.bindingIndices(in: structure),
+           indices.all == [0], indices.assembler == 0,
+           targetProofs?.hasSoleAssemblerDevice(at: index, entry: context.entry, typed: typed) == true {
+            evidence.proofs.deviceAlternatives = .init(index: index, plan: plan)
+        }
         let profile = selected.map { selected in
             let references = exactContext
                 ? provenanceReferences(root, identity: selected.identity, bindings: requiredBindings, evidence: evidence)
@@ -250,7 +282,7 @@ extension BundleRuleEvidence.Recorder {
             requiredBindings: requiredBindings,
             scopedValidation: result.outcome,
             supportsTargetInspection: canonical.map { GeneratedProvenanceValidation.observationTargets.keys.contains($0) } == true,
-            targets: targets,
+            targets: targetProofs?.provenanceTargets[index] ?? [],
             referenceObligations: selected?.referenceObligations ?? [],
             activeCoverage: coverage,
             recordVersionIdentifierCopy: evidence.proofs.version?.identifierCopy?.located(in: coverage)
@@ -379,6 +411,7 @@ extension BundleRuleEvidence.Recorder {
             GeneratedProfileValidation.activeConversionAgentShapes[identity]?.verifiedReferences(in: $0, identity: identity)
         } ?? []
         let inapplicable = absence.filter { $0.isAbsent(in: root) }.flatMap(\.references) + (evidence.time?.inapplicable ?? [])
+            + (evidence.proofs.deviceAlternatives?.references ?? [])
         let verified = (evidence.time?.verified ?? []) + role + agent + evidence.proofs.references
         return (verified.sorted { $0.id < $1.id }, inapplicable.sorted { $0.id < $1.id })
     }

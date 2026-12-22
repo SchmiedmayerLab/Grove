@@ -710,6 +710,20 @@ def root_agent_binding_rows(coverage, applications, coverage_sha):
                 f"                reference: {reference_initializer(identity, number, ref)}",
                 "            ),",
             ])
+        # The aggregate Reference has six alternative targets. The Device edge stays open.
+        who = "Provenance.agent.who"
+        targets = [i for i in snapshot["references"] if coverage["references"][i]["element"] == who
+                   and coverage["references"][i]["relation"] == "referenceTarget"]
+        require(sorted(targets) == list(range(375, 381)) and 1617 in rule_owners["unresolved"], "agent target roster")
+        lines.append("            nonDeviceTargets: [")
+        for number, name in enumerate(("Device", "Organization", "Patient", "PractitionerRole", "Practitioner", "RelatedPerson"), 375):
+            canonical = f"http://hl7.org/fhir/StructureDefinition/{name}|4.0.1"
+            actual, ref = core_reference(coverage, snapshot, who, "referenceTarget", canonical, "StructureDefinition")
+            require(actual == number and ref["availableCandidates"] == ref["candidates"]
+                    and ref["executionStatus"] == ref["targetInstanceResolution"] == "unresolved", "agent target identity")
+            if name != "Device":
+                lines.append(f"                {reference_initializer(identity, number, ref)},")
+        lines.append("            ]")
         lines.append("        ),")
         selected.add(owner)
     require(selected == owners, "unexpected root agent binding owners")

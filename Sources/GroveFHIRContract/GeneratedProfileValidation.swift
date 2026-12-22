@@ -24523,6 +24523,13 @@ extension GeneratedProfileValidation {
                 rule: .init(id: 1646, fingerprint: "b9a2fd484e4e7c3cf5c94b87b64a1bc651e44c24d69e8cf34c4858f8360e217d"),
                 reference: .init(id: 393, canonical: "http://hl7.org/fhir/ValueSet/provenance-agent-type|4.0.1", fingerprint: "8c39dded92363f80eca2d0a28d6d1b47afd7c28df67f5ae597fc55432c30fc20", resolution: "resolved")
             ),
+            nonDeviceTargets: [
+                .init(id: 376, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "34389b06abd65197577e93dbed3e90652581dc36c752772a9a0b6f516f288aef", resolution: "resolved"),
+                .init(id: 377, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "0254806aa28a88bb25fa18938dbedee5bec1a19e044dd7579e882ddb7c42401b", resolution: "resolved"),
+                .init(id: 378, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "c990b96d01b44fdeba1013dedee64f8522ad84646ecfe3286858887b6a19db35", resolution: "resolved"),
+                .init(id: 379, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "0d90d0864f0a785863a1d5396d9d175579d2af11091d79d9c7c2e6b228ff1d38", resolution: "resolved"),
+                .init(id: 380, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "8a3c3dc11f5e63275f32833d7714e4e5014cf78982f8a0077cbf42f08f444283", resolution: "resolved"),
+            ]
         ),
         ["org.grovealliance.fhir.providers#0.10.0","https://grovealliance.org/fhir/providers/StructureDefinition/providers-conversion-provenance","0.10.0"]: .init(
             aggregate: .init(
@@ -24533,6 +24540,13 @@ extension GeneratedProfileValidation {
                 rule: .init(id: 1646, fingerprint: "314b112d6fba48e150549e4ab4b918f3815f7a68fd62a338e32cee54c32f7522"),
                 reference: .init(id: 393, canonical: "http://hl7.org/fhir/ValueSet/provenance-agent-type|4.0.1", fingerprint: "108f82022be7f555105077870a8a2c949042c7541a08505c1bae23e4bac8caa4", resolution: "resolved")
             ),
+            nonDeviceTargets: [
+                .init(id: 376, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "1c477b082503c9fa3ba664a710f67f8cafe6b5f4bed3fa83bbc2176292a3b61a", resolution: "resolved"),
+                .init(id: 377, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "08ff6be6be04101cf1a900954eb4a36f78bc7660b1e70a76e90c5dc069fa5e37", resolution: "resolved"),
+                .init(id: 378, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "ae8eed064647b8a9a85c8a39f23209638450ee3c24fb34bb897aa43b5219fc91", resolution: "resolved"),
+                .init(id: 379, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "88d563a18e4a8e9aaaa5d9d18b1136f2192ea0e1d4fa7651e90cf93cba06989e", resolution: "resolved"),
+                .init(id: 380, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "082a299acd0cbc24bec669873705d7a9ea835f27739a52de220158383547fcee", resolution: "resolved"),
+            ]
         ),
     ]
     static let activeConversionTimeReferences: [[String]: BundleRuleEvidence.ConversionTimeReferences] = [

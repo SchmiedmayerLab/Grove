@@ -149,19 +149,21 @@ extension WearableProfileValidator {
             return unresolved("profile.graph-coverage", "Bundle")
         }
         var (errors, pending) = graphHeaderDiagnostics(root, retraction: retractionRoot)
-        var recorder = recordBundleEvidence == nil ? nil : BundleRuleEvidence.Recorder(graph: graph, root: root, retraction: retractionRoot)
         let proofs = GraphTargetProfileProofs(
             graph: graph,
             rawEntries: rawEntries,
             requiredCodeSets: requiredCodeSets,
             references: references ?? ExchangeGraph.ReferenceResolutionContext(entries: entries),
-            recordingTargets: recorder != nil,
+            recordingTargets: recordBundleEvidence != nil,
             clinical: clinical,
             questionnaire: questionnaire,
             studyContext: studyContext,
             recordingDocuments: recordingDocuments,
             retractionProfiles: retractionRoot?.catalog != nil
         )
+        var recorder = recordBundleEvidence == nil
+            ? nil
+            : BundleRuleEvidence.Recorder(graph: graph, root: root, retraction: retractionRoot, targetProofs: proofs)
         let checkedEntryKeyContext = !StructuralRuleEvaluator.hasUnprovedModifierContext(root)
         for index in entries.indices {
             if checkedEntryKeyContext, let failure = BundleWrittenEntryChecks.entryKeyFailure(rawEntries[index], at: index) {
@@ -172,7 +174,6 @@ extension WearableProfileValidator {
                 index: index,
                 written: rawEntries[index],
                 result: result,
-                targets: proofs.provenanceTargets[index] ?? [],
                 retraction: proofs.retractionEvidence[index]
             )
             guard let result else { continue }

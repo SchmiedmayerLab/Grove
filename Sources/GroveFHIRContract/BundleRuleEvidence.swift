@@ -70,6 +70,7 @@ extension BundleRuleEvidence {
         private let inventorySHA256: String
         private let root: [String: LosslessJSONValue]
         private let retraction: RetractionProfileInspection.Checked?
+        private let targetProofs: GraphTargetProfileProofs?
         private var indicesByType: [String: [Int]] = [:]
         private var allIndices: [Int] = []
         private var entryKeys: [Int: BundleWrittenEntryChecks.IdentifierPair] = [:]
@@ -88,7 +89,12 @@ extension BundleRuleEvidence {
                 && inventorySHA256 == GeneratedProfileValidation.exchangeEnvelopeCoverageSHA256
         }
 
-        init?(graph: ExchangeGraph, root: [String: LosslessJSONValue], retraction: RetractionProfileInspection.Checked? = nil) {
+        init?(
+            graph: ExchangeGraph,
+            root: [String: LosslessJSONValue],
+            retraction: RetractionProfileInspection.Checked? = nil,
+            targetProofs: GraphTargetProfileProofs
+        ) {
             guard root["resourceType"]?.string == "Bundle", root["type"]?.string == "collection",
                   root["implicitRules"] == nil, root["_implicitRules"] == nil,
                   let claim = Self.singleClaim(root), let inventorySHA256 = BundleRuleAttributionCatalog.inventorySHA256 else {
@@ -113,13 +119,13 @@ extension BundleRuleEvidence {
             self.inventorySHA256 = inventorySHA256
             self.root = root
             self.retraction = retraction
+            self.targetProofs = targetProofs.recordsTargets(for: graph) ? targetProofs : nil
         }
 
         mutating func observe(
             index: Int,
             written: LosslessJSONValue?,
             result: ProfileValidationResult?,
-            targets: [Target],
             retraction: RetractionProfileInspection.Checked? = nil
         ) {
             allIndices.append(index)
@@ -143,7 +149,7 @@ extension BundleRuleEvidence {
                         context: (.object(entry), root["_entry"] == nil && !StructuralRuleEvaluator.hasUnprovedModifierContext(root)),
                         root: resource,
                         result: result,
-                        targets: targets,
+                        targetProofs: targetProofs,
                         typed: graph.bundle.entry?[index].resource?.get() as? ModelsR4.Provenance
                     ))
                 }

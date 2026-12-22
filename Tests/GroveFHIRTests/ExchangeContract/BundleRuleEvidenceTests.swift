@@ -1349,9 +1349,123 @@ extension BundleRuleEvidenceTests {
 
 extension BundleRuleEvidenceTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["GROVE_EXACT_WEARABLE_CORPUS"] != nil))
+    func assemblerDeviceRequiresOriginalRootEdge() throws {
+        let directory = try #require(ProcessInfo.processInfo.environment["GROVE_EXACT_WEARABLE_CORPUS"])
+        let bytes = try Data(contentsOf: URL(fileURLWithPath: directory).appendingPathComponent("healthkit-retained.json"))
+        let graph = try ExchangeGraph(validating: bytes, kind: .active)
+        let entries = try #require(graph.bundle.entry)
+        let raw = try #require(LosslessJSONValue(parsing: bytes).object?["entry"]?.array)
+        try #require(entries.count == 10 && raw.count == 10)
+        let typed = try #require(entries[9].resource?.get() as? Provenance)
+        let proofs = GraphTargetProfileProofs(
+            graph: graph, rawEntries: raw, requiredCodeSets: [:], references: .init(entries: entries), recordingTargets: true
+        )
+        #expect(!proofs.hasSoleAssemblerDevice(at: 9, entry: raw[9], typed: typed))
+        let result = try #require(proofs.result(at: 9))
+        let targets = try #require(proofs.provenanceTargets[9])
+        #expect(targets.contains { $0.location == "Provenance.agent[0].who" && $0.entryIndex == 6 && $0.status == .verified })
+        #expect(targets.contains { $0.location == "Provenance.entity[0].agent[0].who" && $0.entryIndex == 8 && $0.status == .verified })
+        #expect(proofs.hasSoleAssemblerDevice(at: 9, entry: raw[9], typed: typed))
+        #expect(!proofs.hasSoleAssemblerDevice(at: 8, entry: raw[9], typed: typed))
+
+        var root = try #require(raw[9].object?["resource"]?.object)
+        let assembler = try #require(root["agent"]?.array?.first)
+        var agent = try #require(assembler.object)
+        let other = try #require(raw[8].object?["fullUrl"])
+        agent["who"] = .object(["reference": other])
+        root["agent"] = .array([.object(agent)])
+        let wrong = try JSONDecoder().decode(Provenance.self, from: LosslessJSONValue.object(root).canonicalBytes())
+        #expect(!proofs.hasSoleAssemblerDevice(at: 9, entry: raw[9], typed: wrong))
+        agent["type"] = .object(["coding": .array([.object(["system": .string("https://example.org/roles"), "code": .string("unknown")])])])
+        root["agent"] = .array([assembler, .object(agent)])
+        let extra = try JSONDecoder().decode(Provenance.self, from: LosslessJSONValue.object(root).canonicalBytes())
+        var entry = try #require(raw[9].object)
+        entry["resource"] = .object(root)
+        let spliced = BundleRuleEvidence.Recorder.provenance(
+            index: 9, context: (.object(entry), true), root: root, result: result, targetProofs: proofs, typed: extra
+        )
+        let remaining = try #require(spliced.activeCoverage)
+        #expect(Set(376...380).isSubset(of: remaining.unresolvedReferenceIDs))
+
+        let foreignIndex = GraphTargetProfileProofs(
+            graph: graph, rawEntries: raw, requiredCodeSets: [:], references: .init(entries: entries + [entries[6]]), recordingTargets: true
+        )
+        _ = try #require(foreignIndex.result(at: 9))
+        #expect(foreignIndex.provenanceTargets[9] == targets)
+        #expect(foreignIndex.hasSoleAssemblerDevice(at: 9, entry: raw[9], typed: typed))
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["GROVE_EXACT_WEARABLE_CORPUS"] != nil))
+    func assemblerEvidenceCannotCrossGraphsWithIdenticalProvenance() throws {
+        let directory = try #require(ProcessInfo.processInfo.environment["GROVE_EXACT_WEARABLE_CORPUS"])
+        let bytes = try Data(contentsOf: URL(fileURLWithPath: directory).appendingPathComponent("healthkit-retained.json"))
+        let original = try ExchangeGraph(validating: bytes, kind: .active)
+        let entries = try #require(original.bundle.entry)
+        var root = try #require(LosslessJSONValue(parsing: bytes).object)
+        let originalEntries = try #require(root["entry"]?.array)
+        var rawEntries = originalEntries
+        let proofs = GraphTargetProfileProofs(
+            graph: original, rawEntries: rawEntries, requiredCodeSets: [:], references: .init(entries: entries), recordingTargets: true
+        )
+        let result = try #require(proofs.result(at: 9))
+        #expect(proofs.provenanceTargets[9]?.contains { $0.location == "Provenance.agent[0].who" && $0.status == .verified } == true)
+        var device = try #require(rawEntries[6].object)
+        var resource = try #require(device["resource"]?.object)
+        resource["manufacturer"] = .string("Different synthetic manufacturer")
+        device["resource"] = .object(resource)
+        rawEntries[6] = .object(device)
+        root["entry"] = .array(rawEntries)
+        let other = try ExchangeGraph(validating: LosslessJSONValue.object(root).canonicalBytes(), kind: .active)
+        var recorder = try #require(BundleRuleEvidence.Recorder(graph: other, root: root, targetProofs: proofs))
+        recorder.observe(index: 9, written: rawEntries[9], result: result)
+        let evidence = try #require(recorder.finish().provenances.first)
+        #expect(evidence.targets.isEmpty)
+        let coverage = try #require(evidence.activeCoverage)
+        #expect(Set(376...380).isSubset(of: coverage.unresolvedReferenceIDs))
+
+        let mismatchedProofs = GraphTargetProfileProofs(
+            graph: other, rawEntries: originalEntries, requiredCodeSets: [:], references: .init(entries: entries), recordingTargets: true
+        )
+        _ = mismatchedProofs.result(at: 9)
+        #expect(!mismatchedProofs.recordsTargets(for: other))
+        #expect(mismatchedProofs.provenanceTargets.isEmpty)
+    }
+
+    private func checkDeviceAlternativeClaims(
+        _ graph: ExchangeGraph, conversion: BundleRuleEvidence.ProvenanceEvidence, profile: BundleRuleEvidence.Profile
+    ) throws {
+        let structure = try #require(conversion.structure)
+        let bindings = try #require(conversion.requiredBindings)
+        let proofs = try originalOccurrenceProofs(graph, conversion: conversion, identity: profile.identity)
+        let plan = try #require(GeneratedProfileValidation.activeConversionRootAgentBindings[profile.identity])
+        let foreign = try #require(GeneratedProfileValidation.activeConversionRootAgentBindings.first { $0.key != profile.identity }?.value)
+        let absent = profile.inapplicableReferences.filter { !(376...380).contains($0.id) }
+        func reconcile(_ claims: [BundleRuleEvidence.ReferenceObligation.Reference]) -> BundleRuleEvidence.ProfileCoverage? {
+            let altered = BundleRuleEvidence.Profile(
+                identity: profile.identity,
+                effectiveRuleCount: profile.effectiveRuleCount,
+                effectiveReferenceCount: profile.effectiveReferenceCount,
+                findings: profile.findings,
+                inapplicableReferences: (absent + claims).sorted { $0.id < $1.id },
+                verifiedReferences: profile.verifiedReferences
+            )
+            return BundleRuleEvidence.reconcileActiveProvenance(profile: altered, structure: structure, bindings: bindings, proofs: proofs)
+        }
+        // Original occurrence proofs alone carry no graph-owned target evidence.
+        let baseline = try #require(reconcile([]))
+        let coverage = try #require(conversion.activeCoverage)
+        #expect(baseline.unresolvedReferenceIDs.filter { !(376...380).contains($0) } == coverage.unresolvedReferenceIDs)
+        #expect(reconcile(plan.nonDeviceTargets) == nil)
+        #expect(reconcile(Array(plan.nonDeviceTargets.dropLast())) == nil)
+        var spliced = plan.nonDeviceTargets
+        spliced[0] = foreign.nonDeviceTargets[0]
+        #expect(reconcile(spliced) == nil)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["GROVE_EXACT_WEARABLE_CORPUS"] != nil))
     func exactProducerProvenanceReferenceAbsencePreservesFallback() throws {
         let directory = try #require(ProcessInfo.processInfo.environment["GROVE_EXACT_WEARABLE_CORPUS"])
-        let cases = [("healthkit-retained.json", 30), ("withings-serving-heart-rate.json", 20), ("withings-serving-blood-pressure.json", 20)]
+        let cases = [("healthkit-retained.json", 25), ("withings-serving-heart-rate.json", 15), ("withings-serving-blood-pressure.json", 15)]
         let entityReferenceIDs: Set = [431, 432, 437, 438, 440, 441, 442, 443, 447, 448, 451, 452]
         let snapshotAnnotations: Set = [
             1480, 1488, 1515, 1523, 1536, 1542, 1548, 1571, 1578, 1603, 1614,
@@ -1368,7 +1482,8 @@ extension BundleRuleEvidenceTests {
             let conversion = try #require(inspected.evidence?.provenances.first)
             let profile = try #require(conversion.profile)
             let coverage = try #require(conversion.activeCoverage)
-            let expectedInapplicable = previousReferenceIDs.union(entityReferenceIDs).union([463])
+            try checkDeviceAlternativeClaims(graph, conversion: conversion, profile: profile)
+            let expectedInapplicable = previousReferenceIDs.union(entityReferenceIDs).union([463]).union(376...380)
             #expect(profile.inapplicableReferences.count == expectedInapplicable.count, "\(filename)")
             #expect(Set(profile.inapplicableReferences.map(\.id)) == expectedInapplicable, "\(filename)")
             #expect(profile.verifiedReferences.map(\.id) == [359, 360, 372, 373, 374, 381, 393, 394, 395, 433, 434, 435, 439, 444, 446, 449, 453, 454, 464, 468], "\(filename)")
@@ -1601,7 +1716,7 @@ extension BundleRuleEvidenceTests {
                 context: (.object(entry), hasKnownEnvelope),
                 root: resource,
                 result: .init(errors: [], unresolved: []),
-                targets: []
+                targetProofs: nil
             )
         }
         let positive = try #require(inspect(root).profile)

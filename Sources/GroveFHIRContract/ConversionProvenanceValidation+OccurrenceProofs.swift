@@ -255,6 +255,7 @@ extension ConversionProvenanceValidation {
 
         let aggregate: Binding
         let slice: Binding
+        let nonDeviceTargets: [OccurrencePlan.Reference]
 
         private var ruleIDs: Set<Int> { [aggregate.rule.id, slice.rule.id] }
 

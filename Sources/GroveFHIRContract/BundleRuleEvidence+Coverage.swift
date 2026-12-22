@@ -51,6 +51,7 @@ extension BundleRuleEvidence {
         var version: ConversionProvenanceValidation.OccurrencePlan.Proof?
         var activity: ConversionProvenanceValidation.OccurrencePlan.Proof?
         var rootAgent: ConversionProvenanceValidation.OccurrencePlan.Proof?
+        var deviceAlternatives: DeviceAlternatives?
         var time: ConversionProvenanceValidation.OccurrencePlan.Proof?
 
         var references: [ReferenceObligation.Reference] {
@@ -186,7 +187,9 @@ extension BundleRuleEvidence {
             return nil
         }
         let absenceRoster = absenceGroups.flatMap(\.references) + [timeReferences.occurredPeriod]
-        guard profile.inapplicableReferences.allSatisfy(absenceRoster.contains) else {
+        let alternatives = profile.inapplicableReferences.filter { !absenceRoster.contains($0) }
+        guard alternatives == (proofs.deviceAlternatives?.references ?? []),
+              proofs.deviceAlternatives?.matches(profile, structure: structure, rootAgent: proofs.rootAgent) ?? true else {
             return nil
         }
         let ruleIDs = application.effectiveRuleIDs.sorted()
