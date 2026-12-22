@@ -394,6 +394,7 @@ extension BundleRuleEvidence.Recorder {
         if profile.identity == GeneratedProfileValidation.exchangeEnvelopeIdentity,
            inventorySHA256 == GeneratedProfileValidation.exchangeEnvelopeCoverageSHA256 {
             findings += exactEnvelopeFindings()
+            findings += bundleRuleAbsences()
             findings.sort { $0.rule.id < $1.rule.id }
         }
         return findings
@@ -446,6 +447,18 @@ extension BundleRuleEvidence.Recorder {
             }
             return Finding(rule: .init(id: id, fingerprint: fingerprint), status: status, entryIndices: allIndices)
         }
+    }
+
+    private func bundleRuleAbsences() -> [Finding] {
+        guard StructuralRuleEvaluator.modifierContextIsKnown(.object(root)) else {
+            return []
+        }
+        var findings: [Finding] = []
+        for group in GeneratedProfileValidation.exchangeRuleAbsenceGroups where group.isAbsent(in: root) {
+            let indices = group.scope == .entry ? allIndices : []
+            findings += group.rules.map { .init(rule: $0, status: .notApplicable, entryIndices: indices) }
+        }
+        return findings
     }
 
     private func retractionFindings(_ checked: RetractionProfileInspection.Checked) -> [Finding] {

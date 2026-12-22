@@ -405,6 +405,38 @@ extension ExchangeGraph {
 }
 
 extension ExchangeGraph {
+    /// The caller supplies a verified clinical configuration. It remains separate from the ordinary graph API.
+    static func inspectReceivedClinicalProfiles(
+        json: Data, kind: Kind, clinical: ClinicalInspection
+    ) throws -> ProfileValidationResult {
+        try inspectReceivedScopedProfiles(json: json, kind: kind) { graph, original, references in
+            try WearableProfileValidator.inspectClinicalGraph(
+                graph: graph, original: original, references: references, clinical: clinical
+            )
+        }
+    }
+
+    /// Resource-only QuestionnaireResponse graph checks; an instrument is never inferred from this graph.
+    package static func inspectReceivedQuestionnaireProfiles(json: Data, kind: Kind) throws -> ProfileValidationResult {
+        try inspectReceivedScopedProfiles(json: json, kind: kind) { graph, original, references in
+            try WearableProfileValidator.inspectQuestionnaireGraph(graph: graph, original: original, references: references)
+        }
+    }
+
+    /// Preserves received StudyContext graph checks and inspects only explicitly claimed protocol resources.
+    package static func inspectReceivedStudyContextProfiles(json: Data, kind: Kind) throws -> ProfileValidationResult {
+        try inspectReceivedScopedProfiles(json: json, kind: kind) { graph, original, references in
+            try WearableProfileValidator.inspectStudyContextGraph(graph: graph, original: original, references: references)
+        }
+    }
+
+    /// Checks recording profiles only after existing typed graph, format and record policy validation.
+    package static func inspectReceivedRecordingProfiles(json: Data, kind: Kind) throws -> ProfileValidationResult {
+        try inspectReceivedScopedProfiles(json: json, kind: kind) { graph, original, references in
+            try WearableProfileValidator.inspectRecordingGraph(graph: graph, original: original, references: references)
+        }
+    }
+
     package static func inspectReceivedActiveConversionProfiles(json: Data) throws -> ProfileValidationResult {
         try inspectReceivedLifecycleProfiles(json: json, kind: .active).0
     }

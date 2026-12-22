@@ -41,6 +41,7 @@ DIRECT_PRIMITIVE_BUNDLE_CATALOG = "4f8261fcf4e766c37003a16501e9d26fd63ce47c7259c
 PREVIOUS_REVISION = "66a22f1f567b31d8dce43b14ddd4713c34cea135"
 GUIDE_REPIN_COVERAGE = "abc3282750d790713f7e6c9b840608eabe3ed1ae9e2bdc65035a0d0bfc1c2c47"
 EXACT_GUIDE_COVERAGE = "d89a2ce8ee26b67cbe2a479d4c1cabc0282a39445b604a96eb670c1ab0523f8e"
+STUDY_CONDITION_COVERAGE = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
 EXACT_PREDECESSOR_CATALOG = "83d0055d1294d9d0fe01633f7085b326bb0622e53b8b2481888a5f1bfc08edeb"
 
 
@@ -51,6 +52,11 @@ def require(condition, reason):
 
 def admission_tables(index, roots, coverage, raw, archives, claims, protocol):
     from generate_grove_fhir_heart_rate_admission import admission_swift, projections
+    from generate_grove_fhir_domain_containment import inventory_applications
+    from generate_grove_fhir_clinical_admission import clinical_swift, recording_swift
+    from generate_grove_fhir_questionnaire_admission import questionnaire_swift
+    from generate_grove_fhir_study_admission import study_swift
+    from generate_grove_fhir_adapter_resource_admission import adapter_resource_swift
     from generate_grove_fhir_observation_admission import observation_swift
     from generate_grove_fhir_active_provenance import active_provenance_swift
     from generate_grove_fhir_retraction_admission import retraction_swift
@@ -61,8 +67,14 @@ def admission_tables(index, roots, coverage, raw, archives, claims, protocol):
     coverage_sha = digest(raw)
     core, mobile = archives[CORE], archives[MOBILE]
     opaque, presence = projections(coverage, core, mobile)
+    _, _, domain = inventory_applications(coverage, core, core.parent, REVISION)
     return "".join((
         admission_swift(coverage, coverage_sha, opaque, presence),
+        clinical_swift(index, roots, coverage, claims, opaque, presence, domain, REVISION, coverage_sha),
+        recording_swift(index, roots, coverage, claims, opaque, presence, REVISION, coverage_sha),
+        questionnaire_swift(index, roots, coverage, claims, opaque, presence, domain, REVISION, coverage_sha),
+        study_swift(index, roots, coverage, opaque, presence, domain, REVISION, coverage_sha),
+        adapter_resource_swift(index, roots, coverage, claims, protocol, opaque, presence, coverage_sha=coverage_sha),
         observation_swift(coverage, coverage_sha, opaque, presence),
         active_provenance_swift(coverage, claims, opaque, presence, coverage_sha),
         exchange_envelope_swift(coverage, coverage_sha),
@@ -105,6 +117,7 @@ def exchange_envelope_swift(coverage, coverage_sha):
         require((rule["element"], rule["kind"], actual) == (path, kind, expected_value),
                 f"exchange Bundle rule changed: {identifier}")
         rows.append(f'        {identifier}: "{fingerprint(identity, "rule", rule)}",')
+    rule_absence_rows = exchange_rule_absence_rows(coverage, profile)
     absence_rows = exchange_reference_absence_rows(coverage, profile)
     primitive_rows = exchange_primitive_reference_rows(coverage, profile)
     return "\n".join([
@@ -112,11 +125,71 @@ def exchange_envelope_swift(coverage, coverage_sha):
         f"    static let exchangeEnvelopeIdentity = {canonical_json(identity)}",
         f'    static let exchangeEnvelopeCoverageSHA256 = "{coverage_sha}"',
         "    static let exchangeEnvelopeFingerprints: [Int: String] = [", *rows, "    ]",
+        "    static let exchangeRuleAbsenceGroups: [BundleRuleEvidence.RuleAbsenceGroup] = [",
+        *rule_absence_rows, "    ]",
         "    static let exchangeReferenceAbsenceGroups: [BundleRuleEvidence.ReferenceAbsenceGroup] = [",
         *absence_rows, "    ]",
         "    static let exchangePrimitiveReferences: [BundleRuleEvidence.PrimitiveReferenceCheck] = [",
         *primitive_rows, "    ]", "}", "",
     ])
+
+
+def exchange_rule_absence_rows(coverage, profile):
+    """Attach rules only where the exact optional wire member or its parent is absent."""
+    from generate_grove_fhir_retraction_admission import fingerprint
+
+    expected = (
+        ("root", "id", ((16716, "Bundle.id", "type"),)),
+        ("root", "language", ((16728, "Bundle.language", "binding"),)),
+        ("root", "link", ((16810, "Bundle.link.id", "type"),)),
+        ("identifier", "id", ((16742, "Bundle.identifier.id", "type"),)),
+        ("identifier", "extension", ((16748, "Bundle.identifier.extension", "slicing"),)),
+        ("identifier", "type", ((16757, "Bundle.identifier.type", "binding"),)),
+        ("identifier", "assigner", ((16782, "Bundle.identifier.assigner", "type"),)),
+        ("entry", "id", ((16846, "Bundle.entry.id", "type"),)),
+        ("entry", "search", ((16894, "Bundle.entry.search.id", "type"), (16908, "Bundle.entry.search.mode", "binding"))),
+        ("entry", "request", ((16928, "Bundle.entry.request.id", "type"), (16942, "Bundle.entry.request.method", "binding"))),
+        ("entry", "response", ((16982, "Bundle.entry.response.id", "type"),)),
+    )
+    lines = []
+    snapshot_rules = set(profile["snapshotRules"])
+    for scope, member, rules in expected:
+        lines.append(f"        .init(scope: .{scope}, member: {canonical_json(member)}, rules: [")
+        for identifier, path, kind in rules:
+            rule = coverage["rules"][identifier]
+            require(identifier in snapshot_rules and (rule["element"], rule["kind"]) == (path, kind),
+                    f"exchange optional rule changed: {identifier}")
+        identifiers = {identifier for identifier, _, _ in rules}
+        if scope == "entry" and member in {"search", "request", "response"}:
+            # The runtime checks that this entire branch is absent from every original entry.
+            # Parent bounds, modifier declarations, and references have separate evidence.
+            identifiers.update(exchange_entry_descendant_rules(coverage["rules"], snapshot_rules, member))
+        for identifier in sorted(identifiers):
+            rule = coverage["rules"][identifier]
+            lines.append(f'            .init(id: {identifier}, fingerprint: "{fingerprint(profile["identity"], "rule", rule)}"),')
+        lines.append("        ]),")
+    return lines
+
+
+def exchange_entry_descendant_rules(rules, snapshot_rules, member):
+    path = f"Bundle.entry.{member}."
+    definition = "http://hl7.org/fhir/StructureDefinition/"
+    local_constraints = {
+        ("ele-1", "hasValue() or (children().count() > id.count())", definition + "Element"),
+        ("ext-1", "extension.exists() != value.exists()", definition + "Extension"),
+    }
+    descendants = set()
+    for identifier in snapshot_rules:
+        rule = rules[identifier]
+        if not rule["element"].startswith(path):
+            continue
+        if rule["kind"] in {"min", "max", "type"}:
+            descendants.add(identifier)
+        elif rule["kind"] == "constraint":
+            constraint = rule["value"]
+            if (constraint["key"], constraint["expression"], constraint.get("source")) in local_constraints:
+                descendants.add(identifier)
+    return descendants
 
 
 def exchange_reference_absence_rows(coverage, profile):
@@ -453,8 +526,12 @@ def verify_required_binding_append(prior_raw, current_raw):
 
 def verify_append_only(prior_raw, current_raw):
     """Gate a reviewed successor against its exact retained predecessor."""
-    if digest(prior_raw) in {REQUIRED_BINDING_COVERAGE, GUIDE_REPIN_COVERAGE}:
-        require(digest(current_raw) == EXACT_GUIDE_COVERAGE, "unreviewed exact guide successor")
+    prior_digest = digest(prior_raw)
+    if prior_digest == EXACT_GUIDE_COVERAGE:
+        require(digest(current_raw) == STUDY_CONDITION_COVERAGE, "unreviewed Study condition successor")
+        return
+    if prior_digest in {REQUIRED_BINDING_COVERAGE, GUIDE_REPIN_COVERAGE}:
+        require(digest(current_raw) in {EXACT_GUIDE_COVERAGE, STUDY_CONDITION_COVERAGE}, "unreviewed exact guide successor")
         return
     if digest(prior_raw) == DIRECT_PRIMITIVE_COVERAGE:
         verify_required_binding_append(prior_raw,current_raw)
@@ -543,16 +620,19 @@ def rebind_bundle_catalog(text, coverage_sha):
     """Extend only the exact already-reviewed inventory row; preserve every historical pin."""
     require(len(coverage_sha) == 64 and all(c in "0123456789abcdef" for c in coverage_sha),
             "invalid Bundle coverage digest")
-    if coverage_sha == EXACT_GUIDE_COVERAGE:
+    if coverage_sha in {EXACT_GUIDE_COVERAGE, STUDY_CONDITION_COVERAGE}:
         anchor = '        "f6dd37f9a191a2579798bbaff6404097947562d4": ['
-        prior = f'        "{REVISION}": ["{GUIDE_REPIN_COVERAGE}"],\n'
-        row = f'        "{REVISION}": ["{GUIDE_REPIN_COVERAGE}", "{coverage_sha}"],\n'
-        binding_rows = text.count(prior) + text.count(row)
-        require(binding_rows <= 1, "Bundle attribution source differs from the exact reviewed predecessor")
-        original = text.replace(row, "", 1).replace(prior, "", 1)
+        pins = (GUIDE_REPIN_COVERAGE, EXACT_GUIDE_COVERAGE, STUDY_CONDITION_COVERAGE)
+        rows = [f'        "{REVISION}": [' + ", ".join(f'"{pin}"' for pin in pins[:length]) + "],\n"
+                for length in range(1, len(pins) + 1)]
+        existing = [i for i, row in enumerate(rows) for _ in range(text.count(row))]
+        successor = pins.index(coverage_sha)
+        require(len(existing) <= 1 and (not existing or existing[0] <= successor),
+                "Bundle attribution source differs from the exact reviewed predecessor")
+        original = text.replace(rows[existing[0]], "", 1) if existing else text
         require(digest(original.encode()) == EXACT_PREDECESSOR_CATALOG
                 and original.count(anchor) == 1, "Bundle attribution source differs from the exact reviewed predecessor")
-        return original.replace(anchor, row + anchor, 1)
+        return original.replace(anchor, rows[successor] + anchor, 1)
     require(coverage_sha in {PRIOR_COVERAGE, FULL_COVERAGE, PRIMITIVE_COVERAGE, COMBINED_COVERAGE, DIRECT_PRIMITIVE_COVERAGE, REQUIRED_BINDING_COVERAGE},
             "unreviewed Bundle coverage transition")
     if coverage_sha == REQUIRED_BINDING_COVERAGE:

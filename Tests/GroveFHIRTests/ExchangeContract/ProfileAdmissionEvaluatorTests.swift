@@ -55,4 +55,66 @@ struct ProfileAdmissionEvaluatorTests {
         #expect(!AdmissionSummary().complete)
         #expect(!WearableProfileValidator.admissionQualified)
     }
+
+    @Test
+    func annotationsAndActorPolicyDoNotSupplyRuntimeProof() throws {
+        let application = try #require(GeneratedProfileValidation.clinicalAdmissionApplications.first { $0.identity == Self.document })
+        let disposition = try #require(GeneratedProfileValidation.snapshotRuleDispositions[Self.document])
+        #expect(!application.annotations.isEmpty)
+        #expect(!application.actorPolicy.isEmpty)
+        #expect(application.annotations == disposition.annotations)
+        #expect(application.actorPolicy == disposition.actorPolicy)
+        #expect(Set(application.annotations + application.actorPolicy).isDisjoint(with: application.unresolved))
+        #expect(ProfileAdmissionEvaluator.makePlan(
+            applications: [application], resourceType: "DocumentReference", inventoryCoverage: GeneratedProfileValidation.coverageSHA256
+        ) != nil)
+        let unresolved = try #require(application.unresolved.first)
+        let annotation = try #require(application.annotations.first)
+        let actor = try #require(application.actorPolicy.first)
+        let swapped = replacing(
+            application,
+            annotations: Array(application.annotations.dropFirst()) + [unresolved],
+            actorPolicy: application.actorPolicy,
+            unresolved: Array(application.unresolved.dropFirst()) + [annotation]
+        )
+        let reclassified = replacing(
+            application,
+            annotations: application.annotations,
+            actorPolicy: Array(application.actorPolicy.dropFirst()),
+            unresolved: application.unresolved + [actor]
+        )
+        for changed in [swapped, reclassified] {
+            #expect(ProfileAdmissionEvaluator.makePlan(
+                applications: [changed], resourceType: "DocumentReference", inventoryCoverage: GeneratedProfileValidation.coverageSHA256
+            ) == nil)
+        }
+        #expect(!AdmissionSummary().complete)
+        #expect(!WearableProfileValidator.admissionQualified)
+    }
+
+    private func replacing(
+        _ application: ProfileAdmissionEvaluator.Application, annotations: [Int], actorPolicy: [Int], unresolved: [Int]
+    ) -> ProfileAdmissionEvaluator.Application {
+        .init(
+            identity: application.identity,
+            effectiveCount: application.effectiveCount,
+            typed: application.typed,
+            structural: application.structural,
+            nested: application.nested,
+            inherited: application.inherited,
+            binding: application.binding,
+            opaque: application.opaque,
+            presence: application.presence,
+            staticInvariant: application.staticInvariant,
+            annotations: annotations,
+            actorPolicy: actorPolicy,
+            unresolved: unresolved,
+            typedFallback: application.typedFallback,
+            sourceTypes: application.sourceTypes,
+            choiceApplicability: application.choiceApplicability,
+            identifierSliceBindings: application.identifierSliceBindings,
+            opaqueFields: application.opaqueFields,
+            typedPresenceOverlap: application.typedPresenceOverlap
+        )
+    }
 }

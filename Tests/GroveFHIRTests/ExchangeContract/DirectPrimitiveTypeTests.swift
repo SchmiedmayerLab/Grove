@@ -135,4 +135,35 @@ struct DirectPrimitiveTypeTests {
         }
         if case .notApplicable = evaluate(singleton, [:]) {} else { Issue.record("Absent field supplied a finding") }
     }
+
+    @Test
+    func generatedFailureOnlyPlanAndDetailedAccountingUseSameDirectRule() throws {
+        let identity = Self.document
+        let application = try #require(GeneratedProfileValidation.clinicalAdmissionApplications.first { $0.identity == identity })
+        #expect(application.nested.contains(232))
+        #expect(!application.unresolved.contains(232))
+        let plan = try #require(ProfileAdmissionEvaluator.makePlan(
+            applications: [application], resourceType: "DocumentReference", inventoryCoverage: GeneratedProfileValidation.coverageSHA256
+        ))
+        let wrong: Object = ["resourceType": .string("DocumentReference"), "status": .boolean(true)]
+        let evidence = try #require(StructuralRuleEvaluator.evaluate(.object(wrong), profileIdentity: identity))
+        let failure = try #require(evidence.findings.first { $0.rule.id == 232 })
+        #expect(!failure.passed && failure.failedOccurrenceIndices == [0] && failure.parentIndices.isEmpty)
+        let canonical = try #require(GeneratedProfileValidation.structuralProfiles[identity]).canonicalIdentity
+        let descriptor = try field(identity, 232)
+        let rule = try #require(descriptor.checks.first)
+        #expect(failure.rule == rule.identity(canonicalProfile: canonical))
+        var remaining = 4096
+        let fast = try ProfileAdmissionEvaluator.evaluateCheckedRootThrowing(wrong, plan: plan, skipping: [], remaining: &remaining)
+        #expect(fast.failures.contains(.init(ruleID: 232, location: "DocumentReference.status", kind: .structural)))
+        let valid: Object = ["resourceType": .string("DocumentReference"), "status": .string("current")]
+        let passed = try #require(StructuralRuleEvaluator.evaluate(.object(valid), profileIdentity: identity))
+        #expect(passed.findings.contains { $0.rule.id == 232 && $0.passed })
+        let absent = try #require(StructuralRuleEvaluator.evaluate(.object(["resourceType": .string("DocumentReference")]), profileIdentity: identity))
+        #expect(absent.notApplicableRuleIDs.contains(232))
+        #expect(!passed.unresolvedRuleIDs.contains(232))
+        #expect(StructuralRuleEvaluator.evaluate(.object(valid), profileIdentity: Array(identity.dropLast()) + ["other"]) == nil)
+        #expect(StructuralRuleEvaluator.evaluate(.object(wrong.merging(["modifierExtension": .null]) { _, new in new }), profileIdentity: identity) == nil)
+        #expect(!WearableProfileValidator.admissionQualified)
+    }
 }
