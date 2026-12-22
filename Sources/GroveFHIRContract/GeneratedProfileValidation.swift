@@ -23877,6 +23877,38 @@ extension GeneratedProfileValidation {
             ],
         ],
     ]
+    static let activeConversionTimeReferences: [[String]: BundleRuleEvidence.ConversionTimeReferences] = [
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance","0.10.0"]: .init(
+            recorded: .init(id: 468, canonical: "http://hl7.org/fhir/StructureDefinition/instant", fingerprint: "fe48fda9bfa342ad5ad900d6266c8acb661ab9d6438d058e1b970724ed0949ec", resolution: "resolved"),
+            occurredDateTime: .init(id: 464, canonical: "http://hl7.org/fhir/StructureDefinition/dateTime", fingerprint: "aed2635ba3b95c06ada2b2734eae983a748441c83a6c8c2c76ca5cb9b8105157", resolution: "resolved"),
+            occurredPeriod: .init(id: 463, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "c8bd4da88f2278331572ef893d5bbcf1ada92a9c1ed222b42b688cd2db501cdf", resolution: "resolved")
+        ),
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-conversion-provenance","0.10.0"]: .init(
+            recorded: .init(id: 468, canonical: "http://hl7.org/fhir/StructureDefinition/instant", fingerprint: "43999821f9318b638efea449615e6de79ba4983d651467b59d2839a070edf3a8", resolution: "resolved"),
+            occurredDateTime: .init(id: 464, canonical: "http://hl7.org/fhir/StructureDefinition/dateTime", fingerprint: "68fd9324d52267510c453a7072bd4089d8095e9951b3cb60c40838ba55194ea8", resolution: "resolved"),
+            occurredPeriod: .init(id: 463, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "e8205c3274a2d061761b5e5ec4d5ae3b038b40a0f73ea9cd1818c325bc709857", resolution: "resolved")
+        ),
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance","0.10.0"]: .init(
+            recorded: .init(id: 468, canonical: "http://hl7.org/fhir/StructureDefinition/instant", fingerprint: "c48920c58b1639a831694a5e934560e6dc3353cc494aaa8762d050f1c4579d31", resolution: "resolved"),
+            occurredDateTime: .init(id: 464, canonical: "http://hl7.org/fhir/StructureDefinition/dateTime", fingerprint: "7990692e5f2f2649e5b6e1effaea99e9ba86aa32bea44c302f1cdec82d95db98", resolution: "resolved"),
+            occurredPeriod: .init(id: 463, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "d9c341e68e3b83c157284d12b85a8845d87f9ef421c360aac7d70607486a58c3", resolution: "resolved")
+        ),
+        ["org.grovealliance.fhir.providers#0.10.0","https://grovealliance.org/fhir/providers/StructureDefinition/providers-conversion-provenance","0.10.0"]: .init(
+            recorded: .init(id: 468, canonical: "http://hl7.org/fhir/StructureDefinition/instant", fingerprint: "b8f1dd9a74937f28af046f43ba2bd3073a6f596704e30d662208caa7bd90533e", resolution: "resolved"),
+            occurredDateTime: .init(id: 464, canonical: "http://hl7.org/fhir/StructureDefinition/dateTime", fingerprint: "cac58af5194ec138b9704744330aab9ef1b774d6d53cacd05bf5f764f6838c3a", resolution: "resolved"),
+            occurredPeriod: .init(id: 463, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "af58bacb645034ac2bb4f900e1d8d5208ed94e95919aa26017ae3c58a866114a", resolution: "resolved")
+        ),
+        ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-conversion-provenance","0.10.0"]: .init(
+            recorded: .init(id: 468, canonical: "http://hl7.org/fhir/StructureDefinition/instant", fingerprint: "e29a4c2b51545445add0526567f8da39c6cc3eaaf869bfabf89b1fc84ba88c0b", resolution: "resolved"),
+            occurredDateTime: .init(id: 464, canonical: "http://hl7.org/fhir/StructureDefinition/dateTime", fingerprint: "241d1a945955b9a411fdec2b7abf56fab45d27a2b0bb994884d7bcbd21997b9e", resolution: "resolved"),
+            occurredPeriod: .init(id: 463, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "44d9b87eab6c608cd47adaf15e623fc741442a4515c86cfb160a5a377cefb3de", resolution: "resolved")
+        ),
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-conversion-provenance","0.10.0"]: .init(
+            recorded: .init(id: 468, canonical: "http://hl7.org/fhir/StructureDefinition/instant", fingerprint: "e1ebcd4d25f80a44aa94f8d0ef999f89dfdff0e9a3103e0a06e454e409349bcf", resolution: "resolved"),
+            occurredDateTime: .init(id: 464, canonical: "http://hl7.org/fhir/StructureDefinition/dateTime", fingerprint: "01bcc0078126e479b37d50af4afb5d4ecff624a53ee9563251043a473cc9b875", resolution: "resolved"),
+            occurredPeriod: .init(id: 463, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "5a347707d64b83dc7f90ce266eff00da1cbca751df9387097c4c6a18f2f78446", resolution: "resolved")
+        ),
+    ]
 }
 
 extension GeneratedProfileValidation {

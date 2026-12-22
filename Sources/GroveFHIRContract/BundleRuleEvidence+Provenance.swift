@@ -10,6 +10,34 @@ import Foundation
 
 
 extension BundleRuleEvidence {
+    struct ConversionTimeReferences: Sendable {
+        let recorded: ReferenceObligation.Reference
+        let occurredDateTime: ReferenceObligation.Reference
+        let occurredPeriod: ReferenceObligation.Reference
+
+        func classify(
+            _ root: [String: LosslessJSONValue]
+        ) -> (verified: [ReferenceObligation.Reference], inapplicable: [ReferenceObligation.Reference]) {
+            var verified: [ReferenceObligation.Reference] = []
+            if root["_recorded"] == nil, case .exact = WrittenFHIRInstant.parse(root["recorded"]?.string) {
+                verified.append(recorded)
+            }
+            guard root.keys.allSatisfy({ $0 == "occurredDateTime" || (!$0.hasPrefix("occurred") && !$0.hasPrefix("_occurred")) }),
+                  case .exact = WrittenFHIRInstant.parse(root["occurredDateTime"]?.string) else {
+                return (verified, [])
+            }
+            verified.append(occurredDateTime)
+            return (verified, [occurredPeriod])
+        }
+
+        func containsOnlyEligibleReferences(_ profile: Profile) -> Bool {
+            let verified = profile.verifiedReferences
+            let dateTime = verified.contains(occurredDateTime)
+            return verified.allSatisfy { $0 == recorded || $0 == occurredDateTime }
+                && dateTime == profile.inapplicableReferences.contains(occurredPeriod)
+        }
+    }
+
     /// A target's scoped native result, independent of outstanding reference-profile conformance.
     package struct Target: Equatable, Sendable {
         package enum Status: Equatable, Sendable {
@@ -127,11 +155,8 @@ extension BundleRuleEvidence.Recorder {
             && StructuralRuleEvaluator.modifierContextIsKnown(context.entry)
         let exactContext = hasKnownEntry && hasPinnedConversionContext(context, root: root)
         let structure = selected.flatMap { conversionStructure(root, identity: $0.identity, exactContext: exactContext) }
-        let absenceGroups = selected.flatMap { GeneratedProfileValidation.activeConversionReferenceAbsenceGroups[$0.identity] } ?? []
-        let absentReferences = exactContext
-            ? absenceGroups.filter { $0.isAbsent(in: root) }.flatMap(\.references).sorted { $0.id < $1.id }
-            : []
         let profile = selected.map { selected in
+            let references = exactContext ? provenanceReferences(root, identity: selected.identity) : (verified: [], inapplicable: [])
             var findings = [1478, 1479, 1694, 1770].compactMap { id in
                 let roleMember = role == "source" && GeneratedProvenanceValidation.entityRoleCodes.contains("source")
                 let verified = canAttribute && (id != 1694 || roleMember)
@@ -153,7 +178,8 @@ extension BundleRuleEvidence.Recorder {
                 effectiveRuleCount: selected.effectiveRuleCount,
                 effectiveReferenceCount: selected.effectiveReferenceCount,
                 findings: findings.sorted { $0.rule.id < $1.rule.id },
-                inapplicableReferences: absentReferences
+                inapplicableReferences: references.inapplicable,
+                verifiedReferences: references.verified
             )
         }
         let requiredBindings = selected.flatMap { RequiredBindingEvaluator.evaluate(.object(root), profileIdentity: $0.identity) }
@@ -168,6 +194,15 @@ extension BundleRuleEvidence.Recorder {
             referenceObligations: selected?.referenceObligations ?? [],
             activeCoverage: hasKnownEntry ? Self.reconcile(profile: profile, structure: structure, bindings: requiredBindings) : nil
         )
+    }
+
+    private static func provenanceReferences(
+        _ root: [String: LosslessJSONValue], identity: [String]
+    ) -> (verified: [BundleRuleEvidence.ReferenceObligation.Reference], inapplicable: [BundleRuleEvidence.ReferenceObligation.Reference]) {
+        let absence = GeneratedProfileValidation.activeConversionReferenceAbsenceGroups[identity] ?? []
+        let time = GeneratedProfileValidation.activeConversionTimeReferences[identity]?.classify(root)
+        let inapplicable = absence.filter { $0.isAbsent(in: root) }.flatMap(\.references) + (time?.inapplicable ?? [])
+        return ((time?.verified ?? []).sorted { $0.id < $1.id }, inapplicable.sorted { $0.id < $1.id })
     }
 
     private static func hasPinnedConversionContext(

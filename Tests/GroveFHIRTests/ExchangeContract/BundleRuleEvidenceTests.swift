@@ -1148,8 +1148,8 @@ extension BundleRuleEvidenceTests {
         #expect(Set(referencedIDs).isSubset(of: coverage.unresolvedReferenceIDs))
         let absentIDs = Set(profile.inapplicableReferences.map(\.id))
         #expect(!absentIDs.isEmpty)
-        #expect(profile.verifiedReferences.isEmpty)
-        #expect(coverage.unresolvedReferenceIDs == expectedReferences.filter { !absentIDs.contains($0) })
+        let accountedIDs = absentIDs.union(profile.verifiedReferences.map(\.id))
+        #expect(coverage.unresolvedReferenceIDs == expectedReferences.filter { !accountedIDs.contains($0) })
         #expect(coverage.executedRuleIDs.contains(1478))
         #expect(coverage.unresolvedRuleIDs.contains(16640))
         let partition = coverage.executedRuleIDs + coverage.notApplicableRuleIDs + coverage.unresolvedRuleIDs
@@ -1304,7 +1304,7 @@ extension BundleRuleEvidenceTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["GROVE_EXACT_WEARABLE_CORPUS"] != nil))
     func exactProducerProvenanceReferenceAbsencePreservesFallback() throws {
         let directory = try #require(ProcessInfo.processInfo.environment["GROVE_EXACT_WEARABLE_CORPUS"])
-        let cases = [("healthkit-retained.json", 51), ("withings-serving-heart-rate.json", 41), ("withings-serving-blood-pressure.json", 41)]
+        let cases = [("healthkit-retained.json", 48), ("withings-serving-heart-rate.json", 38), ("withings-serving-blood-pressure.json", 38)]
         let entityReferenceIDs: Set = [431, 432, 437, 438, 440, 441, 442, 443, 447, 448, 451, 452]
         let previousReferenceIDs: Set = [
             361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 382, 383, 384, 385, 386, 387,
@@ -1317,9 +1317,10 @@ extension BundleRuleEvidenceTests {
             let conversion = try #require(inspected.evidence?.provenances.first)
             let profile = try #require(conversion.profile)
             let coverage = try #require(conversion.activeCoverage)
-            #expect(profile.inapplicableReferences.count == 45, "\(filename)")
-            #expect(Set(profile.inapplicableReferences.map(\.id)) == previousReferenceIDs.union(entityReferenceIDs), "\(filename)")
-            #expect(profile.verifiedReferences.isEmpty)
+            let expectedInapplicable = previousReferenceIDs.union(entityReferenceIDs).union([463])
+            #expect(profile.inapplicableReferences.count == expectedInapplicable.count, "\(filename)")
+            #expect(Set(profile.inapplicableReferences.map(\.id)) == expectedInapplicable, "\(filename)")
+            #expect(profile.verifiedReferences.map(\.id) == [464, 468], "\(filename)")
             #expect(coverage.unresolvedReferenceIDs.count == unresolvedCount, "\(filename)")
             let targets = Set(conversion.referenceObligations.flatMap { $0.references.map(\.id) })
             #expect(!targets.isEmpty && targets.isSubset(of: coverage.unresolvedReferenceIDs))
@@ -1327,6 +1328,61 @@ extension BundleRuleEvidenceTests {
             #expect(inspected.result.outcome == .indeterminate)
             #expect(inspected.evidence?.complete == false && !WearableProfileValidator.admissionQualified)
         }
+    }
+
+    @Test
+    func provenanceTimeReferencesRequireExactUnmodifiedWrittenPrimitives() throws {
+        let identity = try #require(GeneratedProfileValidation.activeConversionApplications.first?.identity)
+        let time = try #require(GeneratedProfileValidation.activeConversionTimeReferences[identity])
+        let original: [String: LosslessJSONValue] = [
+            "recorded": .string("2027-01-15T08:01:00.123456789+02:00"),
+            "occurredDateTime": .string("2027-01-15T06:01:00.123456789Z")
+        ]
+        let established = time.classify(original)
+        #expect(established.verified == [time.recorded, time.occurredDateTime])
+        #expect(established.inapplicable == [time.occurredPeriod])
+
+        for (key, value): (String, LosslessJSONValue) in [
+            ("occurredPeriod", .null), ("_occurredPeriod", .null), ("_occurredDateTime", .null),
+            ("occurredString", .string("unexpected arm")), ("occurredDateTime", .string("2027-02-30T08:01:00Z")),
+            ("occurredDateTime", .string("2027-01")), ("occurredDateTime", .null)
+        ] {
+            var altered = original
+            altered[key] = value
+            let result = time.classify(altered)
+            #expect(result.verified == [time.recorded])
+            #expect(result.inapplicable.isEmpty)
+        }
+        var shadowed = original
+        shadowed["_recorded"] = .null
+        #expect(time.classify(shadowed).verified == [time.occurredDateTime])
+    }
+
+    @Test
+    func provenanceTimeReferencesRejectForeignAndUnpairedDispositions() throws {
+        let applications = GeneratedProfileValidation.activeConversionApplications
+        let first = try #require(applications.first)
+        let other = try #require(applications.last)
+        let time = try #require(GeneratedProfileValidation.activeConversionTimeReferences[first.identity])
+        let foreign = try #require(GeneratedProfileValidation.activeConversionTimeReferences[other.identity])
+        let profile = try #require(BundleRuleAttributionCatalog.profile(canonical: first.identity[1]))
+        func eligible(
+            verified: [BundleRuleEvidence.ReferenceObligation.Reference],
+            absent: [BundleRuleEvidence.ReferenceObligation.Reference]
+        ) -> Bool {
+            time.containsOnlyEligibleReferences(.init(
+                identity: profile.identity,
+                effectiveRuleCount: profile.effectiveRuleCount,
+                effectiveReferenceCount: profile.effectiveReferenceCount,
+                findings: [],
+                inapplicableReferences: absent,
+                verifiedReferences: verified
+            ))
+        }
+        #expect(eligible(verified: [time.recorded, time.occurredDateTime], absent: [time.occurredPeriod]))
+        #expect(!eligible(verified: [foreign.recorded], absent: []))
+        #expect(!eligible(verified: [time.occurredDateTime], absent: []))
+        #expect(!eligible(verified: [], absent: [time.occurredPeriod]))
     }
 
     @Test

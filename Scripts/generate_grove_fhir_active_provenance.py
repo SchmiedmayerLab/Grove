@@ -83,6 +83,47 @@ def reference_roster_rows(coverage, identities):
     return lines + ["    ]"]
 
 
+def reference_initializer(identity, number, ref):
+    canonical = canonical_json(ref["canonical"])
+    digest = canonical_json(fingerprint(identity, "reference", ref))
+    return f'.init(id: {number}, canonical: {canonical}, fingerprint: {digest}, resolution: "resolved")'
+
+
+def time_reference_rows(coverage, identities):
+    """Project the literal offset-bearing primitive arms and their unused Period alternative."""
+    snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
+    expected = {
+        "Provenance.recorded": ("instant",),
+        "Provenance.occurred[x]": ("Period", "dateTime"),
+    }
+    core = "http://hl7.org/fhir/StructureDefinition/"
+    lines = ["    static let activeConversionTimeReferences: [[String]: BundleRuleEvidence.ConversionTimeReferences] = ["]
+    for identity in identities:
+        snapshot = snapshots[tuple(identity)]
+        references = {}
+        for path, types in expected.items():
+            rule, = [coverage["rules"][number] for number in snapshot["snapshotRules"]
+                     if coverage["rules"][number]["element"] == path and coverage["rules"][number]["kind"] == "type"]
+            require(rule["path"] == path and sorted(rule["value"], key=lambda item: item["code"]) ==
+                    [{"code": name} for name in types], "unexpected conversion timestamp types")
+            for name in types:
+                canonical = core + name
+                (number, reference), = [(number, coverage["references"][number]) for number in snapshot["references"]
+                                        if coverage["references"][number]["element"] == path
+                                        and coverage["references"][number]["relation"] == "datatype"
+                                        and coverage["references"][number]["canonical"] == canonical]
+                require(reference["applicability"] == "conditional" and reference["resolution"] == "resolved"
+                        and reference["candidates"] == [["hl7.fhir.r4.core#4.0.1", canonical, "4.0.1"]]
+                        and not reference["definitionConflicts"], "unbound conversion timestamp datatype")
+                references[name] = reference_initializer(identity, number, reference)
+        lines.append(f"        {canonical_json(identity)}: .init(")
+        lines.append(f"            recorded: {references['instant']},")
+        lines.append(f"            occurredDateTime: {references['dateTime']},")
+        lines.append(f"            occurredPeriod: {references['Period']}")
+        lines.append("        ),")
+    return lines + ["    ]"]
+
+
 def reference_absence_rows(coverage, identities):
     """Project direct R4 fields with a reviewed original owner shape."""
     snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
@@ -120,9 +161,7 @@ def reference_absence_rows(coverage, identities):
         for (scope, member), refs in sorted(groups.items()):
             lines.append(f"            .init(scope: .{scope}, member: {canonical_json(member)}, references: [")
             for number, ref in refs:
-                canonical = canonical_json(ref["canonical"])
-                digest = canonical_json(fingerprint(identity, "reference", ref))
-                lines.append(f'                .init(id: {number}, canonical: {canonical}, fingerprint: {digest}, resolution: "resolved"),')
+                lines.append(f"                {reference_initializer(identity, number, ref)},")
             lines.append("            ]),")
         lines.append("        ],")
     return lines + ["    ]"]
@@ -215,4 +254,5 @@ def active_provenance_swift(coverage, catalog, opaque, presence, coverage_sha):
     identities = [mode["identity"] for mode in modes]
     return "\n".join(lines + ["    ]", *reference_roster_rows(coverage, identities),
                               *reference_absence_rows(coverage, identities),
-                              *populated_bound_rows(coverage, identities), "}", ""])
+                              *populated_bound_rows(coverage, identities),
+                              *time_reference_rows(coverage, identities), "}", ""])

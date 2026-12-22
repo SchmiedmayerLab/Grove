@@ -142,10 +142,11 @@ extension BundleRuleEvidence {
               application.effectiveCount == selected.effectiveRuleCount,
               let referenceIDs = GeneratedProfileValidation.activeConversionReferenceIDs[selected.identity],
               let absenceGroups = GeneratedProfileValidation.activeConversionReferenceAbsenceGroups[selected.identity],
-              profile.verifiedReferences.isEmpty else {
+              let timeReferences = GeneratedProfileValidation.activeConversionTimeReferences[selected.identity],
+              timeReferences.containsOnlyEligibleReferences(profile) else {
             return nil
         }
-        let absenceRoster = absenceGroups.flatMap(\.references)
+        let absenceRoster = absenceGroups.flatMap(\.references) + [timeReferences.occurredPeriod]
         guard profile.inapplicableReferences.allSatisfy(absenceRoster.contains) else {
             return nil
         }
