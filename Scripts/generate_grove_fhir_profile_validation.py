@@ -945,4 +945,8 @@ def generate(evidence, assets):
     inherited_coverage = generated_inherited_invariants(index, coverage, structural_coverage, nested_coverage)
     coverage["inheritedInvariantCoverage"] = inherited_coverage
     coverage_json = canonical_json(coverage) + "\n"
-    return swift(facts, digest(coverage_json.encode()), structural_coverage, coverage["rules"], nested_coverage, inherited_coverage), coverage_json
+    from generate_grove_fhir_empty_occurrence import empty_occurrence_projection, empty_occurrence_swift
+    coverage_sha = digest(coverage_json.encode())
+    generated = swift(facts, coverage_sha, structural_coverage, coverage["rules"], nested_coverage, inherited_coverage)
+    empty = empty_occurrence_projection(index, coverage)
+    return generated + empty_occurrence_swift(empty, coverage_sha), coverage_json

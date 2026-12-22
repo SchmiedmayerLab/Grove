@@ -21,6 +21,14 @@ struct GeneratedValidationEvidenceTests {
     }
 
     @Test
+    func emptyOccurrenceRosterMatchesPinnedProjection() {
+        #expect(
+            GeneratedProfileValidation.emptyOccurrenceRosterSHA256
+                == "615440aa0c741fdac768c1fc9e1b637b58f2cffa2469aa597b963aa80d928d10"
+        )
+    }
+
+    @Test
     func inheritedCoverageAccountsForNewRuleIDs() throws {
         let nestedProfiles = GeneratedProfileValidation.nestedStructuralProfiles
         let inheritedProfiles = GeneratedProfileValidation.inheritedInvariantProfiles
