@@ -93,6 +93,24 @@ extension BundleRuleEvidence {
         package let status: Status
     }
 
+    /// Extensible binding evidence for the literal record-version copy at extension index zero.
+    /// The containing profile edge locates the occurrence. Its profile conformance is evaluated separately.
+    package struct RecordVersionIdentifierCopy: Equatable, Sendable {
+        package let extensionIdentity: [String]
+        package let bindingRule: ProfileRuleIdentity
+        package let bindingReference: ReferenceObligation.Reference
+        package let containingTypeRule: ProfileRuleIdentity
+        package let containingProfileReference: ReferenceObligation.Reference
+
+        fileprivate func located(in coverage: ProfileCoverage?) -> Self? {
+            guard coverage?.unresolvedRuleIDs.contains(containingTypeRule.id) == true,
+                  coverage?.unresolvedReferenceIDs.contains(containingProfileReference.id) == true else {
+                return nil
+            }
+            return self
+        }
+    }
+
     package struct ProvenanceEvidence: Equatable, Sendable {
         package let entryIndex: Int
         package let profile: Profile?
@@ -105,6 +123,7 @@ extension BundleRuleEvidence {
         package let referenceObligations: [ReferenceObligation]
         /// Available for an exact active conversion profile with compatible source evidence.
         package let activeCoverage: ProfileCoverage?
+        package let recordVersionIdentifierCopy: RecordVersionIdentifierCopy?
     }
 }
 
@@ -154,7 +173,8 @@ extension BundleRuleEvidence.Recorder {
             supportsTargetInspection: false,
             targets: [],
             referenceObligations: checked?.catalog?.referenceObligations ?? [],
-            activeCoverage: nil
+            activeCoverage: nil,
+            recordVersionIdentifierCopy: nil
         )
     }
 
@@ -217,6 +237,11 @@ extension BundleRuleEvidence.Recorder {
                 verifiedReferences: references.verified
             )
         }
+        let coverage = hasKnownEntry
+            ? Self.reconcile(
+                profile: profile, structure: structure, bindings: requiredBindings, source: logicalSource, recordVersion: recordVersion
+            )
+            : nil
         return BundleRuleEvidence.ProvenanceEvidence(
             entryIndex: index,
             profile: profile,
@@ -226,11 +251,8 @@ extension BundleRuleEvidence.Recorder {
             supportsTargetInspection: canonical.map { GeneratedProvenanceValidation.observationTargets.keys.contains($0) } == true,
             targets: targets,
             referenceObligations: selected?.referenceObligations ?? [],
-            activeCoverage: hasKnownEntry
-                ? Self.reconcile(
-                    profile: profile, structure: structure, bindings: requiredBindings, source: logicalSource, recordVersion: recordVersion
-                )
-                : nil
+            activeCoverage: coverage,
+            recordVersionIdentifierCopy: recordVersion?.identifierCopy?.located(in: coverage)
         )
     }
 

@@ -16,7 +16,9 @@ import subprocess
 import tarfile
 import textwrap
 
-from generate_grove_fhir_profile_validation import ENTRY_KEY_POLICY_COVERAGE_SHA256, REVISION, canonical_json
+from generate_grove_fhir_profile_validation import (
+    ENTRY_KEY_POLICY_COVERAGE_SHA256, RESOURCE_COPY_COVERAGE_SHA256, RESOURCE_COPY_REVISION, REVISION, canonical_json,
+)
 from generate_grove_fhir_observation_presence import render_presence
 
 CORE = "hl7.fhir.r4.core#4.0.1"
@@ -52,6 +54,9 @@ PACKAGE_DIGESTS = {
 }
 
 
+RESOURCE_COPY_MOBILE_SHA256 = "657e151ca6b7eadeae32660d69f407b552f7e29383589df48c1cf8100347a8ed"
+
+
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -62,7 +67,9 @@ def require(condition, reason):
 
 
 def package(path, key, inventory):
-    require(digest(path.read_bytes()) == PACKAGE_DIGESTS[key] == inventory["packages"][key]["sha256"],
+    expected = (RESOURCE_COPY_MOBILE_SHA256
+                if key == MOBILE and inventory["guideRevision"] == RESOURCE_COPY_REVISION else PACKAGE_DIGESTS[key])
+    require(digest(path.read_bytes()) == expected == inventory["packages"][key]["sha256"],
             "package identity changed")
     return tarfile.open(path)
 
@@ -257,6 +264,7 @@ def verify_static_pins(text, coverage_sha):
         PIN: "a570a999a8c522d12e823bc26755add210d9c7f862c786dfc9afb378c738b258",
         STUDY_CONDITION_PIN: "d652f76b1ef034cba6b311fd4d6f7ac3c8e1e4c3db81fa9bc8c2a54d393576b9",
         ENTRY_KEY_POLICY_COVERAGE_SHA256: "636087dffd162ea0fe71ea9c05ed9b77ccab0d04ca4dafe3fe5e059ba6ad741f",
+        RESOURCE_COPY_COVERAGE_SHA256: "b2b45746c9c814598d658ed0ab18062b2e585cf8e9f194aeea1de5a5d0824699",
     }
     require(digest((marker + values).encode()) == value_digests.get(coverage_sha), "audiogram value projection changed")
     audiogram = re.fullmatch(

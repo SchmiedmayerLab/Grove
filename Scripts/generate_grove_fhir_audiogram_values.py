@@ -9,7 +9,7 @@ import json
 import subprocess
 import textwrap
 
-from generate_grove_fhir_profile_validation import ENTRY_KEY_POLICY_COVERAGE_SHA256
+from generate_grove_fhir_profile_validation import ENTRY_KEY_POLICY_COVERAGE_SHA256, RESOURCE_COPY_COVERAGE_SHA256
 
 PIN = "d89a2ce8ee26b67cbe2a479d4c1cabc0282a39445b604a96eb670c1ab0523f8e"
 STUDY_CONDITION_PIN = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
@@ -23,7 +23,7 @@ SPECS = {
 
 
 def value_swift(coverage, compiler, coverage_sha, panel):
-    if coverage_sha not in {PIN, STUDY_CONDITION_PIN, ENTRY_KEY_POLICY_COVERAGE_SHA256}:
+    if coverage_sha not in {PIN, STUDY_CONDITION_PIN, ENTRY_KEY_POLICY_COVERAGE_SHA256, RESOURCE_COPY_COVERAGE_SHA256}:
         raise ValueError("Unreviewed audiogram value inventory")
     extension = [panel[0], panel[1].replace("-panel", "-sensitivity-test"), panel[2]]
     lines = ["", "enum GeneratedAudiogramValues {", f"    static let profile = {json.dumps(extension)}",

@@ -19,6 +19,7 @@ extension ConversionProvenanceValidation {
             fileprivate let plan: OccurrencePlan
 
             var references: [Reference] { plan.references }
+            var identifierCopy: BundleRuleEvidence.RecordVersionIdentifierCopy? { plan.identifierCopy }
 
             func adding(to structure: StructuralProfileEvidence) -> StructuralProfileEvidence {
                 StructuralProfileEvidence(
@@ -45,10 +46,25 @@ extension ConversionProvenanceValidation {
         let invariantPrerequisites: [InheritedInvariantFinding]
         let findings: [Finding]
         let references: [Reference]
+        let identifierCopy: BundleRuleEvidence.RecordVersionIdentifierCopy?
 
         var ruleIDs: Set<Int> { Set(findings.map(\.rule.id)) }
         var linkedRuleIDs: Set<Int> {
             ruleIDs.union(prerequisites.map(\.rule.id)).union(invariantPrerequisites.map(\.rule.id))
+        }
+
+        init(
+            prerequisites: [Finding],
+            invariantPrerequisites: [InheritedInvariantFinding],
+            findings: [Finding],
+            references: [Reference],
+            identifierCopy: BundleRuleEvidence.RecordVersionIdentifierCopy? = nil
+        ) {
+            self.prerequisites = prerequisites
+            self.invariantPrerequisites = invariantPrerequisites
+            self.findings = findings
+            self.references = references
+            self.identifierCopy = identifierCopy
         }
 
         static func hasNoBindingClaims(_ bindings: RequiredBindingProfileEvidence, ruleIDs: Set<Int>) -> Bool {

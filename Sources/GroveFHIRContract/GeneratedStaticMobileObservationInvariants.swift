@@ -10,7 +10,7 @@
 // swiftlint:disable all
 
 enum GeneratedStaticMobileObservationInvariants {
-    static let coverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
+    static let coverageSHA256 = "2d5d5e2cf382ca5b1d22885b6906c2e15bb9b848abfea631ceb7e5f2bbd2c34b"
     static let profile = ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate","0.10.0"]
     static let canonicalProfile = "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate\",\"0.10.0\"]"
     static let obs7ValueMember = 497
@@ -482,7 +482,7 @@ enum GeneratedStaticObservationPresenceInvariants {
 }
 
 enum GeneratedStaticDomainContainmentInvariants {
-    static let coverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
+    static let coverageSHA256 = "2d5d5e2cf382ca5b1d22885b6906c2e15bb9b848abfea631ceb7e5f2bbd2c34b"
     struct Rule: Sendable {
         let id: Int
         let canonicalRule: String
@@ -1053,7 +1053,7 @@ enum GeneratedStaticDomainContainmentInvariants {
 }
 
 enum GeneratedAudiogramInvariant {
-    static let coverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
+    static let coverageSHA256 = "2d5d5e2cf382ca5b1d22885b6906c2e15bb9b848abfea631ceb7e5f2bbd2c34b"
     static let profile = ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-panel", "0.10.0"]
     static let key = "healthkit-audiogram-panel-1"
     static let rule = 3350
@@ -1338,7 +1338,7 @@ enum GeneratedAudiogramInvariant {
 
 enum GeneratedAudiogramValues {
     static let profile = ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-sensitivity-test", "0.10.0"]
-    static let coverage = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
+    static let coverage = "2d5d5e2cf382ca5b1d22885b6906c2e15bb9b848abfea631ceb7e5f2bbd2c34b"
     enum Quantity {
         static let planSHA256 = "71041bc0313e7e5053615aa253ad4e2bbd1c4106247cf567d52e0ef4b18257d0"
         static let planBase64 = """

@@ -3,10 +3,10 @@
 # SPDX-License-Identifier: MIT
 
 """Six effective conversion snapshots. Snapshot target alternatives and catalog direct claims are distinct."""
-from generate_grove_fhir_profile_validation import REVISION, canonical_json, digest, required_imposed_profiles
+from generate_grove_fhir_profile_validation import RESOURCE_COPY_REVISION, REVISION, canonical_json, digest, required_imposed_profiles
 from generate_grove_fhir_heart_rate_admission import application_rows, profile_applications
 from generate_grove_fhir_retraction_admission import fingerprint
-from generate_grove_fhir_provenance_validation import ENTITY_ROLES
+from generate_grove_fhir_provenance_validation import ENTITY_ROLES, RECORD_VERSION
 
 BASE = {"mobile": "core", "sensor": "mobile", "providers": "sensor", "sensorkit": "sensor",
         "health-connect": "mobile", "healthkit": "mobile"}
@@ -463,7 +463,87 @@ def logical_source_rows(coverage, applications):
     return lines + ["    ]"]
 
 
-def record_version_rows(coverage, applications):
+def record_version_copy_policy(coverage, protocol):
+    policy = protocol.get("entryIdentity", {}).get("identifierTypeBinding", {})
+    if "resourceCopies" not in policy:
+        require(coverage["guideRevision"] != RESOURCE_COPY_REVISION, "missing record-version copy policy")
+        return None
+    copies = policy["resourceCopies"]
+    element = "Extension.value[x].type"
+    core = "hl7.fhir.r4.core#4.0.1"
+    system = "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
+    value_set = "http://hl7.org/fhir/ValueSet/identifier-type|4.0.1"
+    require(
+        coverage["guideRevision"] == RESOURCE_COPY_REVISION
+        and copies["lifecycle"] == "active"
+        and copies["entryKeyMatch"] == "exact-unextended-single-coding-identifier"
+        and copies["locationsByRole"]["record-version"] == [
+            {"r4Element": "Provenance.extension.value[x].type", "extension": RECORD_VERSION}
+        ]
+        and policy["r4Element"] == element and policy["strength"] == "extensible"
+        and policy["valueSet"] == value_set and policy["codingSystem"] == system
+        and protocol["codeSystems"]["identifierRole"] == system
+        and policy["corePackageSHA256"] == coverage["packages"][core]["sha256"]
+        and policy["noApplicableMember"]["record-version"].strip(),
+        "unexpected Provenance record-version copy policy",
+    )
+    return system, value_set
+
+
+def record_version_copy_rows(coverage, snapshot, version, policy):
+    system, value_set = policy
+    element = "Extension.value[x].type"
+    slice_element = "Provenance.extension:recordVersion"
+
+    def rule(owner, element, path, kind):
+        number, = [i for i in owner["snapshotRules"] if coverage["rules"][i]["element"] == element
+                   and coverage["rules"][i]["kind"] == kind]
+        item = coverage["rules"][number]
+        require(item["path"] == path and item["executionStatus"] == "unresolved", f"unexpected copy rule: {element}")
+        return number, item
+
+    def edge(owner, element, relation, target, kind, canonical):
+        number, = [i for i in owner["references"] if coverage["references"][i]["element"] == element
+                   and coverage["references"][i]["relation"] == relation]
+        item = coverage["references"][number]
+        require(item["canonical"] == canonical and item["resourceType"] == kind
+                and item["applicability"] == "conditional" and item["resolution"] == "resolved"
+                and item["availableCandidates"] == item["candidates"] == [target]
+                and not item["definitionConflicts"] and item["executionStatus"] == "unresolved",
+                f"unexpected copy edge: {element}")
+        return reference_initializer(owner["identity"], number, item)
+
+    _, pattern = rule(version, element, element, "patternCodeableConcept")
+    _, choice = rule(version, "Extension.value[x]", "Extension.value[x]", "type")
+    binding_id, binding = rule(version, element, element, "binding")
+    type_id, containing_type = rule(snapshot, slice_element, "Provenance.extension", "type")
+    require(version["snapshotPresent"] and version["type"] == "Extension"
+            and not {element, "Extension.value[x]"}.intersection(version["prohibitedElements"])
+            and slice_element not in snapshot["prohibitedElements"]
+            and pattern["value"] == {"coding": [{"system": system, "code": "record-version"}]}
+            and choice["value"] == [{"code": "Identifier"}]
+            and binding["value"]["strength"] == "extensible" and binding["value"]["valueSet"] == value_set
+            and containing_type["value"] == [{"code": "Extension", "profile": [RECORD_VERSION]}],
+            "unexpected record-version copy occurrence")
+    binding_edge = edge(version, element, "binding",
+                        ["hl7.fhir.r4.core#4.0.1", value_set.split("|")[0], "4.0.1"], "ValueSet", value_set)
+    profile_edge = edge(snapshot, slice_element, "typeProfile", version["identity"], "StructureDefinition", RECORD_VERSION)
+
+    def stamp(owner, number, item):
+        return f'.init(id: {number}, fingerprint: "{fingerprint(owner["identity"], "rule", item)}")'
+
+    return [
+        "            ], identifierCopy: .init(",
+        f'                extensionIdentity: {canonical_json(version["identity"])},',
+        f"                bindingRule: {stamp(version, binding_id, binding)},",
+        f"                bindingReference: {binding_edge},",
+        f"                containingTypeRule: {stamp(snapshot, type_id, containing_type)},",
+        f"                containingProfileReference: {profile_edge}",
+        "            )",
+    ]
+
+
+def record_version_rows(coverage, applications, protocol):
     """Project the R4 Extension shape and URL discriminator, leaving the imposed profile open."""
     snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
     core = "http://hl7.org/fhir/StructureDefinition/"
@@ -488,7 +568,8 @@ def record_version_rows(coverage, applications):
             "unexpected R4 Extension URL")
     require({"code": "Identifier"} in next(row["value"] for row in core_rules("Extension", "Extension.value[x]")
                                           if row["kind"] == "type"), "missing R4 Identifier choice")
-    version_url = "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-record-version"
+    version_url = RECORD_VERSION
+    copy_policy = record_version_copy_policy(coverage, protocol)
     version = snapshots[("org.grovealliance.fhir.mobile#0.10.0", version_url, "0.10.0")]
     require(any(coverage["rules"][i] == {
         "element": "Extension.url", "path": "Extension.url", "kind": "fixedUri",
@@ -528,11 +609,15 @@ def record_version_rows(coverage, applications):
             number, ref = core_reference(coverage, snapshot, element, "datatype", core + "Extension", "StructureDefinition")
             require(number == expected and ref["executionStatus"] == "unresolved", "unexpected record-version datatype edge")
             lines.append("                " + reference_initializer(identity, number, ref) + ",")
-        lines.extend(["            ]", "        ),"])
+        if copy_policy is None:
+            lines.append("            ]")
+        else:
+            lines.extend(record_version_copy_rows(coverage, snapshot, version, copy_policy))
+        lines.append("        ),")
     return lines + ["    ]"]
 
 
-def active_provenance_swift(coverage, catalog, opaque, presence, coverage_sha):
+def active_provenance_swift(coverage, catalog, opaque, presence, coverage_sha, protocol):
     require(coverage["guideRevision"] == REVISION and coverage["nativeAdmissionQualified"] is False
             and digest((canonical_json(coverage)+"\n").encode()) == coverage_sha, "active Provenance coverage pin")
     modes = mode_rows(coverage, catalog)
@@ -555,6 +640,6 @@ def active_provenance_swift(coverage, catalog, opaque, presence, coverage_sha):
                               *populated_bound_rows(coverage, identities),
                               *agent_shape_rows(coverage, apps),
                               *logical_source_rows(coverage, apps),
-                              *record_version_rows(coverage, apps),
+                              *record_version_rows(coverage, apps, protocol),
                               *time_reference_rows(coverage, identities),
                               *entity_role_reference_rows(coverage, identities), "}", ""])

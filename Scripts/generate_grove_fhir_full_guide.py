@@ -6,7 +6,10 @@
 
 import json
 
-from generate_grove_fhir_profile_validation import ENTRY_KEY_POLICY_COVERAGE_SHA256, REVISION, canonical_json, digest
+from generate_grove_fhir_profile_validation import (
+    ENTRY_KEY_POLICY_COVERAGE_SHA256, ENTRY_KEY_POLICY_REVISION,
+    RESOURCE_COPY_COVERAGE_SHA256, RESOURCE_COPY_REVISION, REVISION, canonical_json, digest,
+)
 
 CORE = "hl7.fhir.r4.core#4.0.1"
 MOBILE = "org.grovealliance.fhir.mobile#0.10.0"
@@ -79,7 +82,7 @@ def admission_tables(index, roots, coverage, raw, archives, claims, protocol):
         study_swift(index, roots, coverage, opaque, presence, domain, REVISION, coverage_sha),
         adapter_resource_swift(index, roots, coverage, claims, protocol, opaque, presence, coverage_sha=coverage_sha),
         observation_swift(coverage, coverage_sha, opaque, presence),
-        active_provenance_swift(coverage, claims, opaque, presence, coverage_sha),
+        active_provenance_swift(coverage, claims, opaque, presence, coverage_sha, protocol),
         exchange_envelope_swift(index, coverage, coverage_sha),
         exchange_entry_key_absence_swift(coverage, protocol),
         retraction_swift(index, roots, coverage, protocol, opaque, presence, REVISION, coverage_sha),
@@ -1018,6 +1021,9 @@ def verify_required_binding_append(prior_raw, current_raw):
 def verify_append_only(prior_raw, current_raw):
     """Gate a reviewed successor against its exact retained predecessor."""
     prior_digest = digest(prior_raw)
+    if prior_digest == ENTRY_KEY_POLICY_COVERAGE_SHA256:
+        require(digest(current_raw) == RESOURCE_COPY_COVERAGE_SHA256, "unreviewed resource-copy policy successor")
+        return
     if prior_digest == STUDY_CONDITION_COVERAGE:
         require(digest(current_raw) == ENTRY_KEY_POLICY_COVERAGE_SHA256, "unreviewed entry-key policy successor")
         return
@@ -1115,8 +1121,15 @@ def rebind_bundle_catalog(text, coverage_sha):
     require(len(coverage_sha) == 64 and all(c in "0123456789abcdef" for c in coverage_sha),
             "invalid Bundle coverage digest")
     anchor = '        "f6dd37f9a191a2579798bbaff6404097947562d4": ['
+    if coverage_sha == RESOURCE_COPY_COVERAGE_SHA256:
+        row = bundle_inventory_row((coverage_sha,), revision=RESOURCE_COPY_REVISION) + "\n"
+        original = text.replace(row, "", 1)
+        candidate = original.replace(anchor, row + anchor, 1)
+        require(original.count(anchor) == 1 and digest(original.encode()) == ENTRY_KEY_POLICY_CATALOG
+                and text in (original, candidate), "Bundle attribution source differs from the exact reviewed predecessor")
+        return candidate
     if coverage_sha == ENTRY_KEY_POLICY_COVERAGE_SHA256:
-        row = f'        "{REVISION}": ["{coverage_sha}"],\n'
+        row = bundle_inventory_row((coverage_sha,), revision=ENTRY_KEY_POLICY_REVISION) + "\n"
         original = text.replace(row, "", 1)
         candidate = original.replace(anchor, row + anchor, 1)
         require(original.count(anchor) == 1 and text in (original, candidate)

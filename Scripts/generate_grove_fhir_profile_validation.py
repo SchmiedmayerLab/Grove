@@ -13,12 +13,15 @@ import tarfile
 from collections import defaultdict, deque
 from pathlib import Path
 
-REVISION = "c8ef98700840a3895dd80f6d8b11a073e31199b7"
+ENTRY_KEY_POLICY_REVISION = "c8ef98700840a3895dd80f6d8b11a073e31199b7"
+RESOURCE_COPY_REVISION = "6563c4530463812b794baabfd0ff9a3e4737421c"
+REVISION = RESOURCE_COPY_REVISION
 VERSION = "0.10.0"
-PROVENANCE_SHA = "093c6802ac13e70ab3ebd5a2e253f06b4412bbae1049fabfddf72176b56a6e5f"
+PROVENANCE_SHA = "5c9cba16df04cdaa327dd4459de9ffa7bf4fe36102012db7cdedb3df85a7938c"
 # Set only when the new signed guide and its reviewed source-build archive are available.
-SOURCE_EVIDENCE_SHA = "bbb085360b074b2a8a912908a9b74a1ef0b18b29caa59c220f42311a09050cba"
+SOURCE_EVIDENCE_SHA = "d2779917a205cbb9972a7c40c0074d0c1c2767c6b1c9bec60223588ebaa606ec"
 ENTRY_KEY_POLICY_COVERAGE_SHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
+RESOURCE_COPY_COVERAGE_SHA256 = "2d5d5e2cf382ca5b1d22885b6906c2e15bb9b848abfea631ceb7e5f2bbd2c34b"
 FHIR = "http://hl7.org/fhir/StructureDefinition/"
 GROVE = "https://grovealliance.org/fhir/"
 R4_STUDY_CONTEXT = ("PlanDefinition", "ResearchStudy", "ResearchSubject")

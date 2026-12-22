@@ -379,7 +379,7 @@ extension ConversionProvenanceValidation {
     static func rolePatternOccurrences(
         in root: [String: LosslessJSONValue], structure: StructuralProfileEvidence
     ) -> [(ruleID: Int, location: String)] {
-        guard structure.inventorySHA256 == "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0",
+        guard structure.inventorySHA256 == GeneratedProfileValidation.activeConversionCoverage,
               StructuralRuleEvaluator.modifierContextIsKnown(.object(root)),
               !_Concurrency.Task<Never, Never>.isCancelled else {
             return []
