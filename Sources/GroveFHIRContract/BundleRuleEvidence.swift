@@ -159,7 +159,11 @@ extension BundleRuleEvidence {
                     provenances.append(Self.retractionProvenance(index: index, root: resource, checked: retraction, outcome: result.outcome))
                 } else {
                     provenances.append(Self.provenance(
-                        index: index, entry: .object(entry), root: resource, result: result, targets: targets
+                        index: index,
+                        context: (.object(entry), root["_entry"] == nil && !StructuralRuleEvaluator.hasUnprovedModifierContext(root)),
+                        root: resource,
+                        result: result,
+                        targets: targets
                     ))
                 }
             }

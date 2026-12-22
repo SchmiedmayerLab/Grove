@@ -112,7 +112,7 @@ extension BundleRuleEvidence.Recorder {
 
     static func provenance(
         index: Int,
-        entry: LosslessJSONValue,
+        context: (entry: LosslessJSONValue, hasKnownEnvelope: Bool),
         root: [String: LosslessJSONValue],
         result: ProfileValidationResult,
         targets: [BundleRuleEvidence.Target]
@@ -124,6 +124,14 @@ extension BundleRuleEvidence.Recorder {
         let role = root["entity"]?.array?.first?.object?["role"]?.string
         let canAttribute = root["implicitRules"] == nil && root["_implicitRules"] == nil && root["modifierExtension"] == nil
         let structure = selected.flatMap { StructuralRuleEvaluator.evaluate(.object(root), profileIdentity: $0.identity) }
+        let hasKnownEntry = root["_resourceType"] == nil && root["_meta"] == nil
+            && StructuralRuleEvaluator.modifierContextIsKnown(context.entry)
+        let absenceGroups = selected.flatMap { GeneratedProfileValidation.activeConversionReferenceAbsenceGroups[$0.identity] } ?? []
+        let absentReferences = context.hasKnownEnvelope && hasKnownEntry && context.entry.object?["_resource"] == nil
+            && root["resourceType"]?.string == "Provenance"
+            && BundleRuleAttributionCatalog.inventorySHA256 == GeneratedProfileValidation.activeConversionCoverage
+            ? absenceGroups.filter { $0.isAbsent(in: root) }.flatMap(\.references).sorted { $0.id < $1.id }
+            : []
         let profile = selected.map { selected in
             var findings = [1478, 1479, 1694, 1770].compactMap { id in
                 let roleMember = role == "source" && GeneratedProvenanceValidation.entityRoleCodes.contains("source")
@@ -145,7 +153,8 @@ extension BundleRuleEvidence.Recorder {
                 identity: selected.identity,
                 effectiveRuleCount: selected.effectiveRuleCount,
                 effectiveReferenceCount: selected.effectiveReferenceCount,
-                findings: findings.sorted { $0.rule.id < $1.rule.id }
+                findings: findings.sorted { $0.rule.id < $1.rule.id },
+                inapplicableReferences: absentReferences
             )
         }
         let requiredBindings = selected.flatMap { RequiredBindingEvaluator.evaluate(.object(root), profileIdentity: $0.identity) }
@@ -158,21 +167,18 @@ extension BundleRuleEvidence.Recorder {
             supportsTargetInspection: canonical.map { GeneratedProvenanceValidation.observationTargets.keys.contains($0) } == true,
             targets: targets,
             referenceObligations: selected?.referenceObligations ?? [],
-            activeCoverage: activeProvenanceCoverage(
-                entry: entry, root: root, profile: profile, structure: structure, bindings: requiredBindings
-            )
+            activeCoverage: hasKnownEntry ? Self.reconcile(profile: profile, structure: structure, bindings: requiredBindings) : nil
         )
     }
 
-    private static func activeProvenanceCoverage(
-        entry: LosslessJSONValue,
-        root: [String: LosslessJSONValue],
+    private static func reconcile(
         profile: BundleRuleEvidence.Profile?,
         structure: StructuralProfileEvidence?,
         bindings: RequiredBindingProfileEvidence?
     ) -> BundleRuleEvidence.ProfileCoverage? {
-        guard let profile, let structure, let bindings, root["_resourceType"] == nil, root["_meta"] == nil,
-              StructuralRuleEvaluator.modifierContextIsKnown(entry) else { return nil }
+        guard let profile, let structure, let bindings else {
+            return nil
+        }
         return BundleRuleEvidence.reconcileActiveProvenance(profile: profile, structure: structure, bindings: bindings)
     }
 

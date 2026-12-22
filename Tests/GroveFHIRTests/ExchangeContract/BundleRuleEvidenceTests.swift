@@ -1146,7 +1146,10 @@ extension BundleRuleEvidenceTests {
         let referencedIDs = conversion.referenceObligations.flatMap { $0.references.map(\.id) }
         #expect(!referencedIDs.isEmpty)
         #expect(Set(referencedIDs).isSubset(of: coverage.unresolvedReferenceIDs))
-        #expect(coverage.unresolvedReferenceIDs == expectedReferences)
+        let absentIDs = Set(profile.inapplicableReferences.map(\.id))
+        #expect(!absentIDs.isEmpty)
+        #expect(profile.verifiedReferences.isEmpty)
+        #expect(coverage.unresolvedReferenceIDs == expectedReferences.filter { !absentIDs.contains($0) })
         #expect(coverage.executedRuleIDs.contains(1478))
         #expect(coverage.unresolvedRuleIDs.contains(16640))
         let partition = coverage.executedRuleIDs + coverage.notApplicableRuleIDs + coverage.unresolvedRuleIDs
@@ -1226,6 +1229,54 @@ extension BundleRuleEvidenceTests {
     }
 
     @Test
+    func rejectsAssemblerWhoReferenceClassifiedAsAbsent() throws {
+        let graph = try ExchangeGraph(validating: record().json, kind: .active)
+        let inspected = WearableProfileValidator.validateWithBundleRuleEvidence(graph: graph)
+        let conversion = try #require(inspected.evidence?.provenances.first)
+        let profile = try #require(conversion.profile)
+        let structure = try #require(conversion.structure)
+        let bindings = try #require(conversion.requiredBindings)
+        let coverage = try #require(conversion.activeCoverage)
+        let assembler = try #require(conversion.referenceObligations.first { $0.element == "Provenance.agent:assembler.who" })
+        let target = try #require(assembler.references.first { $0.id == 396 })
+        try #require(coverage.unresolvedReferenceIDs.contains(target.id))
+        let altered = BundleRuleEvidence.Profile(
+            identity: profile.identity,
+            effectiveRuleCount: profile.effectiveRuleCount,
+            effectiveReferenceCount: profile.effectiveReferenceCount,
+            findings: profile.findings,
+            inapplicableReferences: profile.inapplicableReferences + [target]
+        )
+        #expect(BundleRuleEvidence.reconcileActiveProvenance(profile: altered, structure: structure, bindings: bindings) == nil)
+    }
+
+    @Test
+    func rejectsAbsentReferenceBorrowedFromAnotherConversionProfile() throws {
+        let graph = try ExchangeGraph(validating: record().json, kind: .active)
+        let inspected = WearableProfileValidator.validateWithBundleRuleEvidence(graph: graph)
+        let conversion = try #require(inspected.evidence?.provenances.first)
+        let profile = try #require(conversion.profile)
+        let structure = try #require(conversion.structure)
+        let bindings = try #require(conversion.requiredBindings)
+        _ = try #require(conversion.activeCoverage)
+        let original = try #require(profile.inapplicableReferences.first { $0.id == 361 })
+        let foreign = try #require(GeneratedProfileValidation.activeConversionReferenceAbsenceGroups
+            .filter { $0.key != profile.identity }
+            .values.flatMap { $0.flatMap(\.references) }
+            .first { $0.id == original.id && $0.fingerprint != original.fingerprint })
+        #expect(foreign.canonical == original.canonical)
+        #expect(foreign.resolution == original.resolution)
+        let altered = BundleRuleEvidence.Profile(
+            identity: profile.identity,
+            effectiveRuleCount: profile.effectiveRuleCount,
+            effectiveReferenceCount: profile.effectiveReferenceCount,
+            findings: profile.findings,
+            inapplicableReferences: profile.inapplicableReferences.map { $0.id == original.id ? foreign : $0 }
+        )
+        #expect(BundleRuleEvidence.reconcileActiveProvenance(profile: altered, structure: structure, bindings: bindings) == nil)
+    }
+
+    @Test
     func rejectsBindingEvidenceFromTheWrongConversionScope() throws {
         let graph = try ExchangeGraph(validating: record().json, kind: .active)
         let inspected = WearableProfileValidator.validateWithBundleRuleEvidence(graph: graph)
@@ -1245,5 +1296,100 @@ extension BundleRuleEvidenceTests {
             choiceApplicability: bindings.choiceApplicability
         )
         #expect(BundleRuleEvidence.reconcileActiveProvenance(profile: profile, structure: structure, bindings: wrongScope) == nil)
+    }
+}
+
+
+extension BundleRuleEvidenceTests {
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["GROVE_EXACT_WEARABLE_CORPUS"] != nil))
+    func exactProducerProvenanceReferenceAbsencePreservesFallback() throws {
+        let directory = try #require(ProcessInfo.processInfo.environment["GROVE_EXACT_WEARABLE_CORPUS"])
+        let cases = [("healthkit-retained.json", 63), ("withings-serving-heart-rate.json", 53), ("withings-serving-blood-pressure.json", 53)]
+        for (filename, unresolvedCount) in cases {
+            let bytes = try Data(contentsOf: URL(fileURLWithPath: directory).appendingPathComponent(filename))
+            let graph = try ExchangeGraph(validating: bytes, kind: .active)
+            let inspected = WearableProfileValidator.validateWithBundleRuleEvidence(graph: graph)
+            let conversion = try #require(inspected.evidence?.provenances.first)
+            let profile = try #require(conversion.profile)
+            let coverage = try #require(conversion.activeCoverage)
+            #expect(profile.inapplicableReferences.count == 33, "\(filename)")
+            #expect(profile.verifiedReferences.isEmpty)
+            #expect(coverage.unresolvedReferenceIDs.count == unresolvedCount, "\(filename)")
+            let targets = Set(conversion.referenceObligations.flatMap { $0.references.map(\.id) })
+            #expect(!targets.isEmpty && targets.isSubset(of: coverage.unresolvedReferenceIDs))
+            #expect(inspected.result == WearableProfileValidator.validate(graph: graph))
+            #expect(inspected.result.outcome == .indeterminate)
+            #expect(inspected.evidence?.complete == false && !WearableProfileValidator.admissionQualified)
+        }
+    }
+
+    @Test
+    func provenanceReferenceAbsenceRequiresEveryOriginalOwner() throws {
+        let identity = try #require(GeneratedProfileValidation.activeConversionApplications.first?.identity)
+        let groups = try #require(GeneratedProfileValidation.activeConversionReferenceAbsenceGroups[identity])
+        let onBehalfOf = try #require(groups.first { $0.scope == .agent && $0.member == "onBehalfOf" })
+        let language = try #require(groups.first { $0.scope == .root && $0.member == "language" })
+        let owner: LosslessJSONValue = .object(["who": .object(["reference": .string("Device/example")])])
+        let nonmatching: LosslessJSONValue = .object([
+            "who": .object(["reference": .string("Device/example")]),
+            "type": .object(["text": .string("another role")]),
+            "onBehalfOf": .object(["reference": .string("Organization/example")])
+        ])
+        let shadow: LosslessJSONValue = .object([
+            "who": .object(["reference": .string("Device/example")]), "_onBehalfOf": .object([:])
+        ])
+        #expect(onBehalfOf.isAbsent(in: ["agent": .array([owner, owner])]))
+        for agents: LosslessJSONValue in [
+            owner, .null, .array([]), .array([owner, .null]), .array([owner, .object([:])]),
+            .array([owner, shadow]), .array([owner, nonmatching])
+        ] {
+            #expect(!onBehalfOf.isAbsent(in: ["agent": agents]))
+        }
+        #expect(!onBehalfOf.isAbsent(in: [:]))
+        #expect(!onBehalfOf.isAbsent(in: ["agent": .array([owner]), "_agent": .array([])]))
+        for value: LosslessJSONValue in [.null, .array([]), .object([:]), .string("en")] {
+            #expect(!language.isAbsent(in: ["language": value]))
+            #expect(!language.isAbsent(in: ["_language": value]))
+        }
+    }
+
+    @Test
+    func provenanceReferenceAbsenceRequiresClosedEntryAndExactClaim() throws {
+        let application = try #require(GeneratedProfileValidation.activeConversionApplications.first)
+        let canonical = application.identity[1]
+        let root: [String: LosslessJSONValue] = [
+            "resourceType": .string("Provenance"),
+            "meta": .object(["profile": .array([.string(canonical)])]),
+            "agent": .array([.object(["who": .object(["reference": .string("Device/example")])])])
+        ]
+        func inspect(
+            _ resource: [String: LosslessJSONValue],
+            entryFields: [String: LosslessJSONValue] = [:],
+            hasKnownEnvelope: Bool = true
+        ) -> BundleRuleEvidence.ProvenanceEvidence {
+            var entry = entryFields
+            entry["resource"] = .object(resource)
+            return BundleRuleEvidence.Recorder.provenance(
+                index: 0,
+                context: (.object(entry), hasKnownEnvelope),
+                root: resource,
+                result: .init(errors: [], unresolved: []),
+                targets: []
+            )
+        }
+        let positive = try #require(inspect(root).profile)
+        #expect(!positive.inapplicableReferences.isEmpty)
+        #expect(inspect(root, hasKnownEnvelope: false).profile?.inapplicableReferences.isEmpty == true)
+        #expect(inspect(root, entryFields: ["_resource": .object([:])]).profile?.inapplicableReferences.isEmpty == true)
+        #expect(inspect(root, entryFields: ["_modifierExtension": .array([])]).activeCoverage == nil)
+        let modifier: LosslessJSONValue = .object(["url": .string("https://example.org/unknown"), "valueBoolean": .boolean(true)])
+        var altered = root
+        altered["agent"] = .array([.object(["modifierExtension": .array([modifier])])])
+        #expect(inspect(altered).profile?.inapplicableReferences.isEmpty == true)
+        altered = root
+        altered["meta"] = .object(["profile": .array([.string(canonical + "|0.0.0")])])
+        #expect(inspect(altered).activeCoverage == nil)
+        altered["meta"] = .object(["profile": .array([.string(canonical)]), "_profile": .array([.null])])
+        #expect(inspect(altered).activeCoverage == nil)
     }
 }

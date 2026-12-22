@@ -428,5 +428,46 @@ class FullGuideTests(unittest.TestCase):
             produce.assert_not_called()
 
 
+class ActiveProvenanceReferenceAbsenceTests(unittest.TestCase):
+    def setUp(self):
+        self.identity = ["example#1", "https://example.org/conversion-provenance", "1"]
+        self.field = "Provenance.agent.onBehalfOf"
+        self.slice_field = "Provenance.agent:assembler.onBehalfOf"
+        self.ref = {"element": self.field, "relation": "datatype", "applicability": "conditional",
+                    "resolution": "resolved", "canonical": "http://hl7.org/fhir/StructureDefinition/Reference"}
+        self.coverage = {
+            "snapshots": [{"identity": self.identity, "snapshotRules": [0, 1], "references": list(range(8))}],
+            "rules": [
+                {"kind": "type", "element": element, "path": self.field} for element in (self.field, self.slice_field)
+            ],
+            "references": [
+                self.ref, dict(self.ref, element=self.slice_field),
+                dict(self.ref, element="Provenance.agent:unknown.onBehalfOf"),
+                dict(self.ref, element="Provenance.agent.onBehalfOf.extension:value"),
+                dict(self.ref, element="Provenance.agent.onBehalfOf[x]"),
+                dict(self.ref, relation="base", element="$profile"),
+                dict(self.ref, resolution="missing"), dict(self.ref, applicability="profile"),
+            ],
+        }
+
+    def test_exact_fields_only_and_slice_uses_unsliced_member(self):
+        from generate_grove_fhir_active_provenance import reference_absence_rows
+        from generate_grove_fhir_retraction_admission import fingerprint
+        rows = reference_absence_rows(self.coverage, [self.identity])
+        self.assertEqual(sum("member:" in row for row in rows), 1)
+        self.assertIn('.init(scope: .agent, member: "onBehalfOf"', "\n".join(rows))
+        refs = [row for row in rows if ".init(id:" in row]
+        self.assertEqual(len(refs), 2)
+        for number, row in enumerate(refs):
+            self.assertIn(f".init(id: {number},", row)
+            self.assertIn(fingerprint(self.identity, "reference", self.coverage["references"][number]), row)
+
+    def test_refuses_path_that_does_not_match_the_original_field(self):
+        from generate_grove_fhir_active_provenance import reference_absence_rows
+        self.coverage["rules"][1]["path"] = self.field + "[x]"
+        with self.assertRaisesRegex(ValueError, "reference field shape"):
+            reference_absence_rows(self.coverage, [self.identity])
+
+
 if __name__ == "__main__":
     unittest.main()

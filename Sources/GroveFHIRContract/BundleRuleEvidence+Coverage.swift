@@ -141,7 +141,12 @@ extension BundleRuleEvidence {
               }),
               application.effectiveCount == selected.effectiveRuleCount,
               let referenceIDs = GeneratedProfileValidation.activeConversionReferenceIDs[selected.identity],
-              profile.inapplicableReferences.isEmpty, profile.verifiedReferences.isEmpty else {
+              let absenceGroups = GeneratedProfileValidation.activeConversionReferenceAbsenceGroups[selected.identity],
+              profile.verifiedReferences.isEmpty else {
+            return nil
+        }
+        let absenceRoster = absenceGroups.flatMap(\.references)
+        guard profile.inapplicableReferences.allSatisfy(absenceRoster.contains) else {
             return nil
         }
         let ruleIDs = application.effectiveRuleIDs.sorted()

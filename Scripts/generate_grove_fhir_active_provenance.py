@@ -5,6 +5,7 @@
 """Six effective conversion snapshots. Snapshot target alternatives and catalog direct claims are distinct."""
 from generate_grove_fhir_profile_validation import REVISION, canonical_json, digest, required_imposed_profiles
 from generate_grove_fhir_heart_rate_admission import application_rows, profile_applications
+from generate_grove_fhir_retraction_admission import fingerprint
 
 BASE = {"mobile": "core", "sensor": "mobile", "providers": "sensor", "sensorkit": "sensor",
         "health-connect": "mobile", "healthkit": "mobile"}
@@ -82,6 +83,43 @@ def reference_roster_rows(coverage, identities):
     return lines + ["    ]"]
 
 
+def reference_absence_rows(coverage, identities):
+    """Project direct R4 fields with a reviewed original owner shape."""
+    snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
+    root = {"contained", "implicitRules", "language", "location", "modifierExtension", "policy", "reason", "signature", "text"}
+    agent = {"extension", "modifierExtension", "onBehalfOf", "role"}
+    paths = {f"Provenance.{member}": ("root", member, f"Provenance.{member}") for member in root}
+    for member in agent:
+        path = f"Provenance.agent.{member}"
+        for owner in ("agent", "agent:assembler"):
+            paths[f"Provenance.{owner}.{member}"] = ("agent", member, path)
+
+    lines = ["    static let activeConversionReferenceAbsenceGroups: [[String]: [BundleRuleEvidence.ReferenceAbsenceGroup]] = ["]
+    for identity in identities:
+        snapshot = snapshots[tuple(identity)]
+        type_paths = {rule["element"]: rule["path"] for number in snapshot["snapshotRules"]
+                      if (rule := coverage["rules"][number])["kind"] == "type"}
+        groups = {}
+        for number in sorted(snapshot["references"]):
+            ref = coverage["references"][number]
+            if (ref["element"] not in paths or ref["applicability"] != "conditional" or ref["resolution"] != "resolved"
+                    or ref["relation"] not in {"datatype", "binding", "referenceTarget"}):
+                continue
+            scope, member, path = paths[ref["element"]]
+            require(type_paths.get(ref["element"]) == path, "unexpected active Provenance reference field shape")
+            groups.setdefault((scope, member), []).append((number, ref))
+        lines.append(f"        {canonical_json(identity)}: [")
+        for (scope, member), refs in sorted(groups.items()):
+            lines.append(f"            .init(scope: .{scope}, member: {canonical_json(member)}, references: [")
+            for number, ref in refs:
+                canonical = canonical_json(ref["canonical"])
+                digest = canonical_json(fingerprint(identity, "reference", ref))
+                lines.append(f'                .init(id: {number}, canonical: {canonical}, fingerprint: {digest}, resolution: "resolved"),')
+            lines.append("            ]),")
+        lines.append("        ],")
+    return lines + ["    ]"]
+
+
 def active_provenance_swift(coverage, catalog, opaque, presence, coverage_sha):
     require(coverage["guideRevision"] == REVISION and coverage["nativeAdmissionQualified"] is False
             and digest((canonical_json(coverage)+"\n").encode()) == coverage_sha, "active Provenance coverage pin")
@@ -98,4 +136,6 @@ def active_provenance_swift(coverage, catalog, opaque, presence, coverage_sha):
             claims.setdefault(kinds[tuple(k)], set()).add(k[1])
         policies = ", ".join(canonical_json(t) + ": " + canonical_json(sorted(cs)) for t, cs in sorted(claims.items()))
         lines.append(f'        {canonical_json(mode["identity"])}: .init(rule: {mode["targetRule"]}, profiles: [{policies}]),')
-    return "\n".join(lines + ["    ]", *reference_roster_rows(coverage, [mode["identity"] for mode in modes]), "}", ""])
+    identities = [mode["identity"] for mode in modes]
+    return "\n".join(lines + ["    ]", *reference_roster_rows(coverage, identities),
+                              *reference_absence_rows(coverage, identities), "}", ""])

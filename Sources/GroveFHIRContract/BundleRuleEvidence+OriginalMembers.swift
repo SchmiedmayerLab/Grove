@@ -55,6 +55,7 @@ extension BundleRuleEvidence {
         case root
         case identifier
         case entry
+        case agent
 
         func isAbsent(_ member: String, in root: [String: LosslessJSONValue]) -> Bool {
             func missing(_ member: String, in object: [String: LosslessJSONValue]) -> Bool {
@@ -72,6 +73,18 @@ extension BundleRuleEvidence {
                     return false
                 }
                 return missing(member, in: identifier)
+            case .agent:
+                guard root["_agent"] == nil, let agents = root["agent"]?.array, !agents.isEmpty else {
+                    return false
+                }
+                // An assembler can be any written agent until its discriminator has been proved.
+                return agents.allSatisfy { agent in
+                    guard let object = agent.object, object["_who"] == nil,
+                          let who = object["who"]?.object, !who.isEmpty else {
+                        return false
+                    }
+                    return missing(member, in: object)
+                }
             case .entry:
                 guard root["_entry"] == nil, let entries = root["entry"]?.array, !entries.isEmpty else {
                     return false

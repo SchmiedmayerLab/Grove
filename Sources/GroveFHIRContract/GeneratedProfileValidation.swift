@@ -23171,6 +23171,374 @@ extension GeneratedProfileValidation {
         ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-conversion-provenance","0.10.0"]: [357,358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,397,398,431,432,433,434,435,436,437,438,439,440,441,442,443,444,445,446,447,448,449,450,451,452,453,454,455,456,457,458,459,460,461,462,463,464,465,466,467,468,469,470,473,3421,5090,5091],
         ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-conversion-provenance","0.10.0"]: [358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,397,398,400,401,402,403,404,405,406,407,408,409,410,411,412,413,431,432,433,434,435,436,437,438,439,440,441,442,443,444,445,446,447,448,449,450,451,452,453,454,455,456,457,458,459,460,461,462,463,464,465,466,467,468,469,470,473,3421,4617,5177,5178,5179,5180,5181,5182,5183,5184,5185,5186,5187,5188,5189,5190,5191,5192,5193,5194,5195,5196,5197,5198,5199,5200,5201,5202,5203,5204,5205,5206,5207,5208,5209,5210,5211,5212,5213,5214,5215,5216],
     ]
+    static let activeConversionReferenceAbsenceGroups: [[String]: [BundleRuleEvidence.ReferenceAbsenceGroup]] = [
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance","0.10.0"]: [
+            .init(scope: .agent, member: "extension", references: [
+                .init(id: 361, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "27d76393aa0ea3fe79d60ac857c84d246893c232687181f25d2a17e1768fdd6b", resolution: "resolved"),
+                .init(id: 382, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "07aa6cca912737620b26608af676d2a0f8caa78df587f08bb937056500e64612", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "modifierExtension", references: [
+                .init(id: 362, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "a5beae26795127184c4f788fe227bb06751628e291bdec7bb790a6aa7525d819", resolution: "resolved"),
+                .init(id: 383, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "98a53fb5caba660240ebd76f420369c0e0ec98e02beee4e5b4764ffbbef2bf1c", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "onBehalfOf", references: [
+                .init(id: 363, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "0f1143828c7292429875b776f2d94303624c93ad361e5ceb9276154625f8e6ac", resolution: "resolved"),
+                .init(id: 364, canonical: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1", fingerprint: "26e9bfe35e2ae39fcc2b95cf4ee3de2761b59a90826ba467e9afb97ba7639638", resolution: "resolved"),
+                .init(id: 365, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "51ff314cbea378a1290a9fe44dee636ced14f6b4f42c37f51ceb4efd604c0432", resolution: "resolved"),
+                .init(id: 366, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "dc4ebf912477089e520d7a41dd37caa7b5d7475c82b3123f02ccea7533019a06", resolution: "resolved"),
+                .init(id: 367, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "7e4978a3325aba8ad159a9a03abec21a310bdb96e253d222d6d883352f675c31", resolution: "resolved"),
+                .init(id: 368, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "993c17e01b1bead876d9630bce79f684d1872f84feab245e80b02775e2e2f994", resolution: "resolved"),
+                .init(id: 369, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "ed476e00ab735abb929970c5dd2bf2a50635b933570d3ddfb72b078cfb0eaf20", resolution: "resolved"),
+                .init(id: 384, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "7788dcd19d6004198b62cd39d305f9d18017542b6975eccff35964b6c5878dba", resolution: "resolved"),
+                .init(id: 385, canonical: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1", fingerprint: "5c822a04567e834b8afa0d843262ca37f55ac5e9ef5645d77abfcd0ce68c755a", resolution: "resolved"),
+                .init(id: 386, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "3b24051e84650407519b5d9e78ae1f77a44f269a988e929d5774d9e6c78ce85f", resolution: "resolved"),
+                .init(id: 387, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "dd0b5e5a22759c1b48fac06ab86a1dd98f3fe249785e9cb8f80891c608809ffc", resolution: "resolved"),
+                .init(id: 388, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "40dda717e72a88131b842a7967cdaec98084141ce46e379bceebc7ad22b43777", resolution: "resolved"),
+                .init(id: 389, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "dcc36a3c3c9bedc5d64b4905566bebdadbc2c583a7164b18c7ffb7413e95f197", resolution: "resolved"),
+                .init(id: 390, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "b59a9e4b0c3b772c368e76fac25db2a46effdb00007f18f7d40aa0538ce20fe1", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "role", references: [
+                .init(id: 370, canonical: "http://hl7.org/fhir/ValueSet/security-role-type|4.0.1", fingerprint: "99516d44acc03c230f4b3a6b7ba0dd7e6d02e6077d2a9d69fc0477b7eea687b3", resolution: "resolved"),
+                .init(id: 371, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "c3022f8c33fb0e8d6468309769f1a91ba6e51b98a88209ca8b89afcade052e3f", resolution: "resolved"),
+                .init(id: 391, canonical: "http://hl7.org/fhir/ValueSet/security-role-type|4.0.1", fingerprint: "fe1a36b522b3b5eeb1a7d62ee8ba50916a8bbe040cf544c931394c83faaa876e", resolution: "resolved"),
+                .init(id: 392, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "e1c2c17998479c479ecd648efb34062c991092559c7ccaeb6ac817e5401870d4", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "contained", references: [
+                .init(id: 397, canonical: "http://hl7.org/fhir/StructureDefinition/Resource", fingerprint: "f0af94b014455c798ea3cf5cbf7cb40d12bea099842c5755605195551faa92df", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "implicitRules", references: [
+                .init(id: 456, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "b91bca0e81b2cebc6c82e320906e34f15957af554ef049814ca50e52e20a47ef", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "language", references: [
+                .init(id: 457, canonical: "http://hl7.org/fhir/ValueSet/languages|4.0.1", fingerprint: "379703700c230a9fc6de930413961bbbd7c41ffd2a888e4d3e3361a6d2838a4d", resolution: "resolved"),
+                .init(id: 458, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "fd7729129378d6cf20c1a575eda9779e673552860645f468bad301af12090d9f", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "location", references: [
+                .init(id: 459, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "909b3d3eea0c1c5b7b9112d200b1d1fe65fb4c5dcc22f686d0561c1e25150564", resolution: "resolved"),
+                .init(id: 460, canonical: "http://hl7.org/fhir/StructureDefinition/Location|4.0.1", fingerprint: "bb1bd013f8eccdc7092d06995cdf879827f2c622d90d17001a2fcbe132761f2f", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "modifierExtension", references: [
+                .init(id: 462, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "6ae88b44855f34deef47ed9791c460df628bc524fda9c7743df8887e6d8db0e6", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "policy", references: [
+                .init(id: 465, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "2cdcf32dc7d3ac69aa791c2719b262564dee161edb327aa9e5e6804bf0010054", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "reason", references: [
+                .init(id: 467, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "daf9086ab08e5f0ee2c0322e9ef45d45e8d6b94a2ff613b3e2abc5dc3fb73aa7", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "signature", references: [
+                .init(id: 469, canonical: "http://hl7.org/fhir/StructureDefinition/Signature", fingerprint: "81eebabbc4cd08a7bf1e3b077e53758d773910d3c34c578e4513188e116744b7", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "text", references: [
+                .init(id: 473, canonical: "http://hl7.org/fhir/StructureDefinition/Narrative", fingerprint: "f00d75311f356df91e71db900525e686eb100c7b2330ddd944f9903ab5226f8a", resolution: "resolved"),
+            ]),
+        ],
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-conversion-provenance","0.10.0"]: [
+            .init(scope: .agent, member: "extension", references: [
+                .init(id: 361, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "95f8d409158d405d4a459efea79d7c5aef396ca335efd29d7c7c7b540403662e", resolution: "resolved"),
+                .init(id: 382, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "24635aded9e3b551d31ec34efc35933400b4bfddaedd504d0402f6272a99bf77", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "modifierExtension", references: [
+                .init(id: 362, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "8becae15a81872d25e0d68844a398ee31422972a77518f83c29e00479e78a87f", resolution: "resolved"),
+                .init(id: 383, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "79c76cff8c8d614b04763ef76053c6a4a7e37858cc7a904b24d64296f4376509", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "onBehalfOf", references: [
+                .init(id: 363, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "dada45efa54005ba7797a708320881f3d4f545e01bb7a0ee7663677a2451587f", resolution: "resolved"),
+                .init(id: 364, canonical: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1", fingerprint: "a5cfc8be84e53845c9921e2e8674de0cb5f5acbe7397ebda931b7f4fbf2d22cb", resolution: "resolved"),
+                .init(id: 365, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "92099f58fb2ab50ad6d894c2e3b8b6de564d74d66ffd42bdb0eca8eaa35283ad", resolution: "resolved"),
+                .init(id: 366, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "1adc6ef1e1a35336284b96f5d2f10db6292c0d8c0a5a45dd4c96f24806024226", resolution: "resolved"),
+                .init(id: 367, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "0d420f59840ccf562809182568320ea26607b081d392d889ff39bc9865c2dac0", resolution: "resolved"),
+                .init(id: 368, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "25aebfecf86c83e78b2a1003a16a557d994c725e3c22f751080f9a5489c023ea", resolution: "resolved"),
+                .init(id: 369, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "6ee589e78f043119d0a4e6f13e37cec0ff1065cffbfd9423bed96e7f5ed20321", resolution: "resolved"),
+                .init(id: 384, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "3f37b718971960763362273cdda12c848f0ab6c9aaa9a35b1c85151701f7768d", resolution: "resolved"),
+                .init(id: 385, canonical: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1", fingerprint: "a1e3441cba399a580764d2122dc3a9bb02749cb8c1bf92c0129d45892c46d716", resolution: "resolved"),
+                .init(id: 386, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "92c265f60a825006124d8465cc36727659e33f92b19e08f3e607c1bc9b4fb2be", resolution: "resolved"),
+                .init(id: 387, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "b8ddd028c57a8e64eb778cc4a0597943fc23d033aa36bf744da8a507a341b9f8", resolution: "resolved"),
+                .init(id: 388, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "37305fc420e2406f91e698fd02a3cc8c59b4460f3d691abb01899406171f06ae", resolution: "resolved"),
+                .init(id: 389, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "e39656f7206e658e77044374138e12e52a2bb8b4abdd873b270a177f835da2aa", resolution: "resolved"),
+                .init(id: 390, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "7e3144a182789acb26fa60f4ebabeb0a5a14ae97e00dc2b277d50d16a9bad62f", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "role", references: [
+                .init(id: 370, canonical: "http://hl7.org/fhir/ValueSet/security-role-type|4.0.1", fingerprint: "f1f6ba37ff11bc75e6e14b0a40bb4e5340663587c6d1836f816dfae563ca9957", resolution: "resolved"),
+                .init(id: 371, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "a68b111d420a891a85c6e00ecbbf727e686500a4c3e7feeffbda5530187f7987", resolution: "resolved"),
+                .init(id: 391, canonical: "http://hl7.org/fhir/ValueSet/security-role-type|4.0.1", fingerprint: "6b0629569a78f869c5c12a0be53c8a185cffe5b32d299669b14e9e19c76905d8", resolution: "resolved"),
+                .init(id: 392, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "c3b89990d808e2085f3afbbbe2b48ee5664a319e25fe470310f3a23a879e1f3e", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "contained", references: [
+                .init(id: 397, canonical: "http://hl7.org/fhir/StructureDefinition/Resource", fingerprint: "477433c3c8636a52c61558e166e28ef055a50b9215719eebd6a4bf5b1308dd95", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "implicitRules", references: [
+                .init(id: 456, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "7c0174aaacdf5958104dcd7d3f5847e443660aae37588b51af3363a7e21b59b0", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "language", references: [
+                .init(id: 457, canonical: "http://hl7.org/fhir/ValueSet/languages|4.0.1", fingerprint: "db36a9470bacbb23936f583e9fe9668a7f594816e9ee4972949567e9a8a2b759", resolution: "resolved"),
+                .init(id: 458, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "08c924ff229ee27b117b3a907de5fceb8f5ad9c32fe4e316efe13b5c5d16c59c", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "location", references: [
+                .init(id: 459, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "48f8ea85ae777fe00f3b79bcb94d1819689b5131e8f95015d661d2c03f63f277", resolution: "resolved"),
+                .init(id: 460, canonical: "http://hl7.org/fhir/StructureDefinition/Location|4.0.1", fingerprint: "72f500cb6674014027d47bdb55bea6badd673d2fb2a68b43a895f279c168e833", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "modifierExtension", references: [
+                .init(id: 462, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "2163a2b0121101fc266082a5bd771b31ef753a593cd15bf4a28dc3812d92bc09", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "policy", references: [
+                .init(id: 465, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "4c351de43c4766797c9ad3cdb0358d5e31be2a854943c76f541c82dfaa937bab", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "reason", references: [
+                .init(id: 467, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "9266e29336226b55193f38fdab153cf461eb90f963826018a15a3bd67b68f54b", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "signature", references: [
+                .init(id: 469, canonical: "http://hl7.org/fhir/StructureDefinition/Signature", fingerprint: "9c08624ab43030cd8e04edc9f317dd4f112846856584e2c657bde6614bf99696", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "text", references: [
+                .init(id: 473, canonical: "http://hl7.org/fhir/StructureDefinition/Narrative", fingerprint: "0e302f3d2e443a0db32e7466ba3cf824fae58f997e2dfe2e2e5ab9324aa451a6", resolution: "resolved"),
+            ]),
+        ],
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance","0.10.0"]: [
+            .init(scope: .agent, member: "extension", references: [
+                .init(id: 361, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "fcc16d261a3da84b35555cb723ed8ca08aea3b54aad8303788b5fb3481c25a3b", resolution: "resolved"),
+                .init(id: 382, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "37e8506ae5e90bbe6ef5f80e061e8c1853e4f2f6198907e14462b03c00a38a24", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "modifierExtension", references: [
+                .init(id: 362, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "c82a8add7f6b0953de36159cddcba7eb89e83a4341cac1dde3892d5210eec21e", resolution: "resolved"),
+                .init(id: 383, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "7c243397e70c13684be372074e822823bf5f8bbb98791958c20b0d3c84f9a86f", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "onBehalfOf", references: [
+                .init(id: 363, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "24852399142559e95d3170c712ad84f3d704b791f0a9447257b31bd881b077f6", resolution: "resolved"),
+                .init(id: 364, canonical: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1", fingerprint: "2a60de0e3e0dbe1298ecd33166ed402d9c2fec98395fcad504f76c8b55ac603e", resolution: "resolved"),
+                .init(id: 365, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "6a51fda8a6386ab460b73b583634c3b73d60a35fc7ea9a480d20110522d2433a", resolution: "resolved"),
+                .init(id: 366, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "bb1d21dedb761cbb2cef97008d40d2ed91f2ce89aab04242f35561cfcea6aa20", resolution: "resolved"),
+                .init(id: 367, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "5690675398b5174c2a4bab73cfd02e27b152ad33284b6ec3ff2a2bc4c4bef114", resolution: "resolved"),
+                .init(id: 368, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "ad9f59b6817297c233a7126c69a786f452b66eb48922ffacfdd43643a0793464", resolution: "resolved"),
+                .init(id: 369, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "1f771c516dcc683d2ec5d2ad309558db59616d091b2fdd869f1fbd34624719b2", resolution: "resolved"),
+                .init(id: 384, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "628c37be1c230b516e58792713afa5119d06bfd28c3055336930067d203ca0a5", resolution: "resolved"),
+                .init(id: 385, canonical: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1", fingerprint: "21e7446e1aaacdaeb57751d8bc3cfc68730c5f36beab72c89d6358eb2fd9fb3e", resolution: "resolved"),
+                .init(id: 386, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "c92b074893098820a2eff4b24b4b7a1cde39b6140276ec54ac7bfd7607175017", resolution: "resolved"),
+                .init(id: 387, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "13a99f000df6624a8b20a9b765b2c9f636b16b6836da8b58f5b239bc36807eb9", resolution: "resolved"),
+                .init(id: 388, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "ff19366f35bc5be5d1386545035ec86aa36a663f77048aa3d9049b826e0993c8", resolution: "resolved"),
+                .init(id: 389, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "c2c11be980a67c175ad8fbdf7b804d76eae3f055af0fc7b5d763855a49b089bd", resolution: "resolved"),
+                .init(id: 390, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "06a6890f33575cd6ecb541a08b585b454573951f59c45ff160b242d13aaf2c20", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "role", references: [
+                .init(id: 370, canonical: "http://hl7.org/fhir/ValueSet/security-role-type|4.0.1", fingerprint: "de91ac503b59653b626e3dba79cfd6e479441e120a350e5758b178da0ce277fc", resolution: "resolved"),
+                .init(id: 371, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "ddef3a2db6b74e7fe7f3e2659c5f92ecdbf3d610ca891a335a3dec7fd3873108", resolution: "resolved"),
+                .init(id: 391, canonical: "http://hl7.org/fhir/ValueSet/security-role-type|4.0.1", fingerprint: "a130b16104a38bb0f258f0ab4e6d6f6e65d2cbd05647f1b3515b0d4c280402bf", resolution: "resolved"),
+                .init(id: 392, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "a9a3d3ff378f822a3807581647173322e55225399241f8072621bc1b63bbb502", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "contained", references: [
+                .init(id: 397, canonical: "http://hl7.org/fhir/StructureDefinition/Resource", fingerprint: "7d23d9396f9b67d9158df9435ef08f0c5ccd4e248c30c2a20e5850c694a45c4c", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "implicitRules", references: [
+                .init(id: 456, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "12837eca0f10618f38f677f97e07c56323c1d77fc90dcac9778ac135d010b8a6", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "language", references: [
+                .init(id: 457, canonical: "http://hl7.org/fhir/ValueSet/languages|4.0.1", fingerprint: "cedd1cb57477b0d6a0c1f8b0166a997146932e6219227aecc8a5653a79ee79cc", resolution: "resolved"),
+                .init(id: 458, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "c81de71bfd0c71fcae1471e979c101de76b9122e46083ca2fa16488e1c72f773", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "location", references: [
+                .init(id: 459, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "74c74eeb728648966d445af99f574377e910d924b6281955130d5426dae7be31", resolution: "resolved"),
+                .init(id: 460, canonical: "http://hl7.org/fhir/StructureDefinition/Location|4.0.1", fingerprint: "5eb6a1acb72c0fc912154ebed2a8e887c2d33b4d44e3f3fff8cdc2f548877492", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "modifierExtension", references: [
+                .init(id: 462, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "c1de871f1a379318917310a8be78a65603ea29c13c8459fcfac802be16e636cc", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "policy", references: [
+                .init(id: 465, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "5b982b7567100f65f1e5065e14568f41cd762099be04480bfafad547ff8d7ffa", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "reason", references: [
+                .init(id: 467, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "6d869449bd243cb8267f1d3828a36c5e8a6d298c7192654eb879336f212e6b48", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "signature", references: [
+                .init(id: 469, canonical: "http://hl7.org/fhir/StructureDefinition/Signature", fingerprint: "ec49e31293aae31ac9a04e57963b902f60ccfc9819fa3304be3f93cc44dd1a35", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "text", references: [
+                .init(id: 473, canonical: "http://hl7.org/fhir/StructureDefinition/Narrative", fingerprint: "defa087977d7002fc53d10b3e6f42c642aea8430063579c39c805abf57a466f2", resolution: "resolved"),
+            ]),
+        ],
+        ["org.grovealliance.fhir.providers#0.10.0","https://grovealliance.org/fhir/providers/StructureDefinition/providers-conversion-provenance","0.10.0"]: [
+            .init(scope: .agent, member: "extension", references: [
+                .init(id: 361, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "68a313e0f2146aac5fa23b61d20dac508b55c4ae7abfdcccbbe0cccde8899974", resolution: "resolved"),
+                .init(id: 382, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "feafcd77e3fafd0512dfb91ceeea81f5b6d7baf24a685abfddcd6a8cac7709ee", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "modifierExtension", references: [
+                .init(id: 362, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "7333c07c187f0a5129f9be82a13b5509982ad8f1d3efd8835666d93f2013800f", resolution: "resolved"),
+                .init(id: 383, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "a516cbabcbc2f0acee313910686857cd419aaebf2223142c0adcb5798c6de2fd", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "onBehalfOf", references: [
+                .init(id: 363, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "e868eaee3d92a1789268c65d6935dc13404a578f86a1cd5338a7d1fb4881a653", resolution: "resolved"),
+                .init(id: 364, canonical: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1", fingerprint: "6c587336ec4533271dd5b50b08df7c0fd0bdb696dc938bc3a2927491d6accdbd", resolution: "resolved"),
+                .init(id: 365, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "244a697e75d4b4abc9a8a11e9c9310fb0dee3a298db9e3bd19644fff15f62af7", resolution: "resolved"),
+                .init(id: 366, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "463efc4ed694c475309967780a8c5a2a12fd8e2b32223582a943082833954e87", resolution: "resolved"),
+                .init(id: 367, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "3d3b8d434e2298cffe9cbd80e9bb7ad98765384de09875878c983081dea19d68", resolution: "resolved"),
+                .init(id: 368, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "1cc47014f9a3864718e5c527d4ef07c080b440cddf3db15930d543318d205538", resolution: "resolved"),
+                .init(id: 369, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "9e3b139dc7996a785de0367795e3da9837260085d4cd338cc46f21e906ade6aa", resolution: "resolved"),
+                .init(id: 384, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "cc66a41f3901c5cfeb944bbab0f203211f83e1b12b13b2fe2272eefcc6d49ddb", resolution: "resolved"),
+                .init(id: 385, canonical: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1", fingerprint: "bf08d90902123b96d1942a0f3fd9ca38decd43c2a3bac307a616576384bf864f", resolution: "resolved"),
+                .init(id: 386, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "a5b2961c092ba8cead728deb7cc0b5faa206bae1b0450b1a5c41c61624e54786", resolution: "resolved"),
+                .init(id: 387, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "0779b325edcdf67a67f54d47971e3f9e38aa9453bae648342b8386fe465545af", resolution: "resolved"),
+                .init(id: 388, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "0aac173557f3197b86b58497e03e46d2e4c5375695188137c94bfdf93adab492", resolution: "resolved"),
+                .init(id: 389, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "6ca22fc33cfbb40b3155ff863b18febf1cf8de27ae700574338cee7619b57b41", resolution: "resolved"),
+                .init(id: 390, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "a5afae732452ff451f11fc1ee9b2a05a742f02bd172470186dac2916c4f405bd", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "role", references: [
+                .init(id: 370, canonical: "http://hl7.org/fhir/ValueSet/security-role-type|4.0.1", fingerprint: "96abce8de2a249cd121c26199ec4010d37b13f43b7d46137805411f980cde845", resolution: "resolved"),
+                .init(id: 371, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "bd8ee391452bc142e5fec2584c7b0ebc32bfc965724cba40f2080146d4bfcf9e", resolution: "resolved"),
+                .init(id: 391, canonical: "http://hl7.org/fhir/ValueSet/security-role-type|4.0.1", fingerprint: "4368564dce1dbae3b3369655aecad9b11db68db3d1f1298063002d6cdeb84d94", resolution: "resolved"),
+                .init(id: 392, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "c852b74c658edf34054c84ad79efd4914dc093feb074b1363583a099cf46fb3e", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "contained", references: [
+                .init(id: 397, canonical: "http://hl7.org/fhir/StructureDefinition/Resource", fingerprint: "98bf1c73c35d58d45dbf6ed9e3bfce1ff320e984f16ead87168c92b54c40ee36", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "implicitRules", references: [
+                .init(id: 456, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "17c3f264061a241df8ce358338c3bb3781dad7f202edc9a2cbc72fdfc5e07e94", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "language", references: [
+                .init(id: 457, canonical: "http://hl7.org/fhir/ValueSet/languages|4.0.1", fingerprint: "a54985794a3fe3afd36fed94b167ff0fdf0ddb8ad9f5b86cb11d6a64caeadb6e", resolution: "resolved"),
+                .init(id: 458, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "47d66240ec82e4bb0b51ffed4c2fed7c2a4b40fc0103b30dd29b1cb075ce5798", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "location", references: [
+                .init(id: 459, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "b1a49ef6c8ac61c303e2cbce14ba9609f37c76fc59a127868056ed135eea1871", resolution: "resolved"),
+                .init(id: 460, canonical: "http://hl7.org/fhir/StructureDefinition/Location|4.0.1", fingerprint: "8264b8978c1352849b8354b3e7fc889eb9f175ffc8fb8e6967dab3c98e522a1b", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "modifierExtension", references: [
+                .init(id: 462, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "0f0cfcde6fa5dd54e8999552df4545e0b3babc6f1518321f1aad1879957b4e20", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "policy", references: [
+                .init(id: 465, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "1a98848b040d1d91ea493e66a9a10023bd2bd87de568ed053b3bdb6faa850f09", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "reason", references: [
+                .init(id: 467, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "b550b304e9d4a0bae7d8952395b34d880726b63a93541bbdad88685eed3c4427", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "signature", references: [
+                .init(id: 469, canonical: "http://hl7.org/fhir/StructureDefinition/Signature", fingerprint: "4d5dd29784a7f5c53a69e342ee8dd8ef4261eacb082bccd09a13af2bafea4e07", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "text", references: [
+                .init(id: 473, canonical: "http://hl7.org/fhir/StructureDefinition/Narrative", fingerprint: "060a837ce790031f5786f00b739fd6faba7f6d6edb3e6a99b2dd45eeb5c2aec4", resolution: "resolved"),
+            ]),
+        ],
+        ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-conversion-provenance","0.10.0"]: [
+            .init(scope: .agent, member: "extension", references: [
+                .init(id: 361, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "920047852281e517112d5766af83c6f02d0e425e4908b50246ad9a7f2e4093a9", resolution: "resolved"),
+                .init(id: 382, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "2535b88cadc58db316514200bc602158c11faf62405987cb34be07559f090dae", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "modifierExtension", references: [
+                .init(id: 362, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "e0e6e030b696bb6161931985d9a3470f9988a0d86a22d9071e537cf0a26fb276", resolution: "resolved"),
+                .init(id: 383, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "102590dfb226dd55460dfc5db6e1c9c7441a45be93e4c2e578fa48bab48ab7ad", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "onBehalfOf", references: [
+                .init(id: 363, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "c573a659d38db820d950ba2ec18e4e170a2817990aa8a918019f4fc3232e1015", resolution: "resolved"),
+                .init(id: 364, canonical: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1", fingerprint: "18b392cf8a0a0107fa5bbf02e77471ecee7fac0d42ef75167012b14c40915e58", resolution: "resolved"),
+                .init(id: 365, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "fe86b192dd4ec66b0ad6e90aada39060515ee49368e8cf554d1ef19b5effe7cf", resolution: "resolved"),
+                .init(id: 366, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "4db644de1f42fce542b5dbc43341b71caae459f698e1ff2fa1da80e69446361a", resolution: "resolved"),
+                .init(id: 367, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "070cceb1240ed59dedc5fb96591d52076f5bd877b08af034171b4fa96b7004c4", resolution: "resolved"),
+                .init(id: 368, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "ac4ea73426334c13bd6ce053d84e4e064e57ecbe42daae832946ce608b3c53f8", resolution: "resolved"),
+                .init(id: 369, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "33346330c6fb7c67df31cba31713361d32ebebe1755d2ba60f9c6d2880a1bb6f", resolution: "resolved"),
+                .init(id: 384, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "dd1e0556458da9ec631c1044dbcd574b69f7927a64c309e98c6083030c5f01b2", resolution: "resolved"),
+                .init(id: 385, canonical: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1", fingerprint: "abebd046b9313607b2a4d8383196b60fbf5ce0535f628df3fe3c6c095458bfeb", resolution: "resolved"),
+                .init(id: 386, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "b577a3e99be3457f3f4a85ad456ab1348ebf283740df6005f381d6b8f5f056ff", resolution: "resolved"),
+                .init(id: 387, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "849717e315b1f55e503b2bd59aff69c5f78d2ff4b09ea77c955d57978b0e0408", resolution: "resolved"),
+                .init(id: 388, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "650c713d0edb1c6bb5306f589f0bacb882b26b6837063b0f087a2a8f150f4011", resolution: "resolved"),
+                .init(id: 389, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "a486b21cc824457fa07b26fafdb475e4d61feba2ab831b5be48778e5fbf93a4c", resolution: "resolved"),
+                .init(id: 390, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "bebfd8ed4625c84041599b22d5e8e8a9ce1fadc9a750e19be53c0090d0290c55", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "role", references: [
+                .init(id: 370, canonical: "http://hl7.org/fhir/ValueSet/security-role-type|4.0.1", fingerprint: "428ff2bcdccd4590092b4d6e9a1a7d5f602ed08575354309a0ffffa019a22c03", resolution: "resolved"),
+                .init(id: 371, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "4b6980b6c89fc3b05841104494cb44a3405863e259fa0f70d1942e69f5631cef", resolution: "resolved"),
+                .init(id: 391, canonical: "http://hl7.org/fhir/ValueSet/security-role-type|4.0.1", fingerprint: "4d5267616e31ddda6a13bb0c4758bc7f117884defa14ab6dd3ffa85faae629b6", resolution: "resolved"),
+                .init(id: 392, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "65e552f1990e4edbc7777d8097b96899c1e4a7f9ef50f953dace6ee44454e4da", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "contained", references: [
+                .init(id: 397, canonical: "http://hl7.org/fhir/StructureDefinition/Resource", fingerprint: "73360c623aa584305e807adbe1775f3f7bdedf1f3734662c142b995496b59452", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "implicitRules", references: [
+                .init(id: 456, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "2b982ca8b2696268f8569310583e9c4ae6b64b5e906389b48e39e1c95a66e499", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "language", references: [
+                .init(id: 457, canonical: "http://hl7.org/fhir/ValueSet/languages|4.0.1", fingerprint: "e419501058f672c9b8eecf1fac0736ee8f077f8a92604c5886ce9f0c43edcbc4", resolution: "resolved"),
+                .init(id: 458, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "8df532e22e9c084cb1d05e689d479becc7d29ba79d16a1c10f281eb50caab256", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "location", references: [
+                .init(id: 459, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "46ab40c438804bec5ece9cace4a1e0fb41ff3dd7b4ce08b6e4aa9dcf1290ef7e", resolution: "resolved"),
+                .init(id: 460, canonical: "http://hl7.org/fhir/StructureDefinition/Location|4.0.1", fingerprint: "22b6f048bc5b9d5f95b6e7b02537114920ea038fd313685afb372337aaee0e5f", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "modifierExtension", references: [
+                .init(id: 462, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "8b1434a455ff64136dc43ea74df6e0d311be1d7e52a931c987dd2c42622bd535", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "policy", references: [
+                .init(id: 465, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "a31edc00856c045d9db9a1945e1b1a842cb26820a5bee057033c8402dd228575", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "reason", references: [
+                .init(id: 467, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "117ad9a5d4bac94e52b111fb76b70aa34c7c8f3ceb7cdd0360a3d4449d3603fa", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "signature", references: [
+                .init(id: 469, canonical: "http://hl7.org/fhir/StructureDefinition/Signature", fingerprint: "8c41edfaa1c4d32b6bfc005579f5d57d9ba4baceff2ba99c4c4e0b6df5779438", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "text", references: [
+                .init(id: 473, canonical: "http://hl7.org/fhir/StructureDefinition/Narrative", fingerprint: "381eb43fca6fe7cd1b6a96d16c030d1b774ffe29d1db545d31bba38031797c3d", resolution: "resolved"),
+            ]),
+        ],
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-conversion-provenance","0.10.0"]: [
+            .init(scope: .agent, member: "extension", references: [
+                .init(id: 361, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "f36eef41c4fc1963ac65699d5fb8b05e11cd33566f2da5062a447985428b9a6e", resolution: "resolved"),
+                .init(id: 382, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "4a6e92189c4136978c4976ebf9c95297ae4045709f1fc4d7c9a1683102860f67", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "modifierExtension", references: [
+                .init(id: 362, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "fd20e62bf5128c41986baf5f2c4c181b60f4f2ad194137b87557db0bbead6e17", resolution: "resolved"),
+                .init(id: 383, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "16114c82ec48ec3d2682b158a3a92229cc1753461c09685a83789ecc801c88e9", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "onBehalfOf", references: [
+                .init(id: 363, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "dc652c749229dc47b959f8d40219e8addc51ae4fe50b0442458cea8b832ddc38", resolution: "resolved"),
+                .init(id: 364, canonical: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1", fingerprint: "c1297c863e4ae81f082cc7f3d879326ad7fcf31f84ef3e968affa7fe2e3bb9f1", resolution: "resolved"),
+                .init(id: 365, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "db86d77a80cbdc782adfa9659c6b47c911eb41b6164e32edbee8935e8c814347", resolution: "resolved"),
+                .init(id: 366, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "a7836fba56596f41e0952afcc8f98f784358d05ce3512bbb0d3e5ac591bc4b17", resolution: "resolved"),
+                .init(id: 367, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "7eaf94427eb61664c3dbfcf48e90a498e592a3ce491dceeec7c8f56d2ce4f720", resolution: "resolved"),
+                .init(id: 368, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "394c9399558bcacbea3b238b0fd1ddbc46dbfd94cdf4794d6e4670c7b0792ef7", resolution: "resolved"),
+                .init(id: 369, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "c0f7aa6369d87f0d83dc0468e551df685f8d3c21f96aa4ded8a06743727415cb", resolution: "resolved"),
+                .init(id: 384, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "ddcffd9bc7d3ac9114f5b60d96511264edf9c0c252409cbaa8afc49c66de9137", resolution: "resolved"),
+                .init(id: 385, canonical: "http://hl7.org/fhir/StructureDefinition/Device|4.0.1", fingerprint: "188a1d4581434c067fe2cfba62ed56008e62b41adcc17b612a366d880ab22dd7", resolution: "resolved"),
+                .init(id: 386, canonical: "http://hl7.org/fhir/StructureDefinition/Organization|4.0.1", fingerprint: "fd92bc9ec4ddab1a7899f1351f52089081fbbf54ee2c059a1f6d3d3a2eb5c6a8", resolution: "resolved"),
+                .init(id: 387, canonical: "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1", fingerprint: "f61de56aa234915f287250e83041257606d480e7c51388096ac7e152a0311676", resolution: "resolved"),
+                .init(id: 388, canonical: "http://hl7.org/fhir/StructureDefinition/PractitionerRole|4.0.1", fingerprint: "6e17760423a5165c2b175d64208d938ee23d4cc3a54af13c1b89a4139d5ed924", resolution: "resolved"),
+                .init(id: 389, canonical: "http://hl7.org/fhir/StructureDefinition/Practitioner|4.0.1", fingerprint: "c7fadcdfb03d45009217beb1b3ec01c3a622894c69756d60f12d0d98622ddb6e", resolution: "resolved"),
+                .init(id: 390, canonical: "http://hl7.org/fhir/StructureDefinition/RelatedPerson|4.0.1", fingerprint: "75d8ca5a953f26750bc76a2bff7d16343014c78b92c601758755dba949eedc00", resolution: "resolved"),
+            ]),
+            .init(scope: .agent, member: "role", references: [
+                .init(id: 370, canonical: "http://hl7.org/fhir/ValueSet/security-role-type|4.0.1", fingerprint: "04926df603a109fd60477c6a6fa87edf9f4eb71fda4ef8497512b4a9b2dd8a8b", resolution: "resolved"),
+                .init(id: 371, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "6d508bf0c8f1187b62a48af682be5b2f51f999b5d82a770f46f1c98f21ff2446", resolution: "resolved"),
+                .init(id: 391, canonical: "http://hl7.org/fhir/ValueSet/security-role-type|4.0.1", fingerprint: "bdf8b1a22f6e049ef354c26e0a781538a68ac4d346a957210bda9a0e89523daa", resolution: "resolved"),
+                .init(id: 392, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "9ae02d3d1e8a8a25e3c3301ed101d00870d6c399948f2387ebfa2fe4eb6e756f", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "contained", references: [
+                .init(id: 397, canonical: "http://hl7.org/fhir/StructureDefinition/Resource", fingerprint: "ddfd2bf70ecb1d8f81748dd48eee151046e65d00169b56dc7caa15956bedf107", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "implicitRules", references: [
+                .init(id: 456, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "0489407e63ad1e737c4c08ea36779c7eca3691d7ac03ab202b1704349645e2d0", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "language", references: [
+                .init(id: 457, canonical: "http://hl7.org/fhir/ValueSet/languages|4.0.1", fingerprint: "ab6f5272ebfcaa20d782b2d27feef9cf45ac060696be5b974b32f2b93c1455a6", resolution: "resolved"),
+                .init(id: 458, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "f52aa6c6803e50075490705c17a426c5ae73ea6fd581cd1adba8569448e36608", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "location", references: [
+                .init(id: 459, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "f5e4efb1041463b29e4a31b36b779e5030a9ec0d839086ea3510f78a0927ed78", resolution: "resolved"),
+                .init(id: 460, canonical: "http://hl7.org/fhir/StructureDefinition/Location|4.0.1", fingerprint: "a9f1157a162ee12841d7cae13a7deab6ac22013e04f6e306dccccc3fcd51a9b0", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "modifierExtension", references: [
+                .init(id: 462, canonical: "http://hl7.org/fhir/StructureDefinition/Extension", fingerprint: "441bdb15aafa4f1126f8a684b9b98cf999fb29c3fc8051ba1da81d0e578d6aa0", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "policy", references: [
+                .init(id: 465, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "84732bb586649a49067639454e484a23f91386d72781c6f4f9c7914d1d7bd64e", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "reason", references: [
+                .init(id: 467, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "5e82674929cda95b7903318d7ef43a4222cbd818e26c39e84079c9a7f5551f6c", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "signature", references: [
+                .init(id: 469, canonical: "http://hl7.org/fhir/StructureDefinition/Signature", fingerprint: "3d1be57d64f9a2a75bcf945239a3f80070c9ff6e6b6c9a0602b12ff5c78b0d2c", resolution: "resolved"),
+            ]),
+            .init(scope: .root, member: "text", references: [
+                .init(id: 473, canonical: "http://hl7.org/fhir/StructureDefinition/Narrative", fingerprint: "a75fe5e8ec6e907d6b54d9f055c4e29a1cfce4f4b4899028feecbfa92eb82f6a", resolution: "resolved"),
+            ]),
+        ],
+    ]
 }
 
 extension GeneratedProfileValidation {
