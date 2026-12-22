@@ -15,6 +15,7 @@ extension BundleRuleEvidence {
         let recorded: ReferenceObligation.Reference
         let occurredDateTime: ReferenceObligation.Reference
         let occurredPeriod: ReferenceObligation.Reference
+        var types: (occurred: StructuralProfileEvidence.Finding, recorded: StructuralProfileEvidence.Finding)?
 
         func classify(
             _ root: [String: LosslessJSONValue]
@@ -129,6 +130,12 @@ extension BundleRuleEvidence {
 
 
 extension BundleRuleEvidence.Recorder {
+    private struct ConversionEvidence {
+        let structure: StructuralProfileEvidence?
+        let proofs: BundleRuleEvidence.ActiveConversionProofs
+        let time: BundleRuleEvidence.ConversionTimeReferences.Classification?
+    }
+
     static func retractionProvenance(
         index: Int,
         root: [String: LosslessJSONValue],
@@ -212,18 +219,15 @@ extension BundleRuleEvidence.Recorder {
         let exactContext = hasKnownEntry && hasPinnedConversionContext(context, root: root)
         let baseStructure = selected.flatMap { conversionStructure(root, identity: $0.identity, exactContext: exactContext) }
         let requiredBindings = selected.flatMap { RequiredBindingEvaluator.evaluate(.object(root), profileIdentity: $0.identity) }
-        let (structure, proofs) = exactContext
-            ? proveOccurrences(root, entry: context.entry, typed: typed, structure: baseStructure, bindings: requiredBindings)
-            : (baseStructure, BundleRuleEvidence.ActiveConversionProofs(source: nil, version: nil, activity: nil))
+        let evidence = if exactContext, let selected {
+            proveOccurrences(root, context: (context.entry, selected.identity), typed: typed, structure: baseStructure, bindings: requiredBindings)
+        } else {
+            ConversionEvidence(structure: baseStructure, proofs: .init(), time: nil)
+        }
+        let structure = evidence.structure
         let profile = selected.map { selected in
             let references = exactContext
-                ? provenanceReferences(
-                    root,
-                    identity: selected.identity,
-                    bindings: requiredBindings,
-                    structure: structure,
-                    occurrenceReferences: proofs.references
-                )
+                ? provenanceReferences(root, identity: selected.identity, bindings: requiredBindings, evidence: evidence)
                 : (verified: [], inapplicable: [])
             return BundleRuleEvidence.Profile(
                 identity: selected.identity,
@@ -236,7 +240,7 @@ extension BundleRuleEvidence.Recorder {
         }
         let coverage = hasKnownEntry
             ? Self.reconcile(
-                profile: profile, structure: structure, bindings: requiredBindings, proofs: proofs
+                profile: profile, structure: structure, bindings: requiredBindings, proofs: evidence.proofs
             )
             : nil
         return BundleRuleEvidence.ProvenanceEvidence(
@@ -249,7 +253,7 @@ extension BundleRuleEvidence.Recorder {
             targets: targets,
             referenceObligations: selected?.referenceObligations ?? [],
             activeCoverage: coverage,
-            recordVersionIdentifierCopy: proofs.version?.identifierCopy?.located(in: coverage)
+            recordVersionIdentifierCopy: evidence.proofs.version?.identifierCopy?.located(in: coverage)
         )
     }
 
@@ -282,11 +286,12 @@ extension BundleRuleEvidence.Recorder {
 
     private static func proveOccurrences(
         _ root: [String: LosslessJSONValue],
-        entry: LosslessJSONValue,
+        context: (entry: LosslessJSONValue, identity: [String]),
         typed: Provenance?,
         structure: StructuralProfileEvidence?,
         bindings: RequiredBindingProfileEvidence?
-    ) -> (StructuralProfileEvidence?, BundleRuleEvidence.ActiveConversionProofs) {
+    ) -> ConversionEvidence {
+        let entry = context.entry
         let source = logicalSourceProof(root, entry: entry, typed: typed, structure: structure)
         let sourceStructure = structure.map { source?.adding(to: $0) ?? $0 }
         let version = recordVersionProof(root, entry: entry, structure: sourceStructure, bindings: bindings)
@@ -294,9 +299,14 @@ extension BundleRuleEvidence.Recorder {
         let activity = activityProof(root, entry: entry, typed: typed, structure: versionStructure, bindings: bindings)
         let activityStructure = versionStructure.map { activity?.adding(to: $0) ?? $0 }
         let rootAgent = rootAgentProof(root, entry: entry, typed: typed, structure: activityStructure, bindings: bindings)
-        return (
-            activityStructure.map { rootAgent?.adding(to: $0) ?? $0 },
-            .init(source: source, version: version, activity: activity, rootAgent: rootAgent)
+        let rootAgentStructure = activityStructure.map { rootAgent?.adding(to: $0) ?? $0 }
+        let time = GeneratedProfileValidation.activeConversionTimeReferences[context.identity]?.classify(
+            root, structure: entry.object?["resource"] == .object(root) ? rootAgentStructure : nil
+        )
+        return ConversionEvidence(
+            structure: rootAgentStructure.map { time?.proof?.adding(to: $0) ?? $0 },
+            proofs: .init(source: source, version: version, activity: activity, rootAgent: rootAgent, time: time?.proof),
+            time: time
         )
     }
 
@@ -361,17 +371,16 @@ extension BundleRuleEvidence.Recorder {
         _ root: [String: LosslessJSONValue],
         identity: [String],
         bindings: RequiredBindingProfileEvidence?,
-        structure: StructuralProfileEvidence?,
-        occurrenceReferences: [BundleRuleEvidence.ReferenceObligation.Reference]
+        evidence: ConversionEvidence
     ) -> (verified: [BundleRuleEvidence.ReferenceObligation.Reference], inapplicable: [BundleRuleEvidence.ReferenceObligation.Reference]) {
         let absence = GeneratedProfileValidation.activeConversionReferenceAbsenceGroups[identity] ?? []
-        let time = GeneratedProfileValidation.activeConversionTimeReferences[identity]?.classify(root)
         let role = GeneratedProfileValidation.activeConversionRoleReferences[identity]?.verified(by: bindings, identity: identity) ?? []
-        let agent = structure.flatMap {
+        let agent = evidence.structure.flatMap {
             GeneratedProfileValidation.activeConversionAgentShapes[identity]?.verifiedReferences(in: $0, identity: identity)
         } ?? []
-        let inapplicable = absence.filter { $0.isAbsent(in: root) }.flatMap(\.references) + (time?.inapplicable ?? [])
-        return (((time?.verified ?? []) + role + agent + occurrenceReferences).sorted { $0.id < $1.id }, inapplicable.sorted { $0.id < $1.id })
+        let inapplicable = absence.filter { $0.isAbsent(in: root) }.flatMap(\.references) + (evidence.time?.inapplicable ?? [])
+        let verified = (evidence.time?.verified ?? []) + role + agent + evidence.proofs.references
+        return (verified.sorted { $0.id < $1.id }, inapplicable.sorted { $0.id < $1.id })
     }
 
     private static func hasPinnedConversionContext(
@@ -399,15 +408,7 @@ extension BundleRuleEvidence.Recorder {
         guard let profile, let structure, let bindings else {
             return nil
         }
-        return BundleRuleEvidence.reconcileActiveProvenance(
-            profile: profile,
-            structure: structure,
-            bindings: bindings,
-            source: proofs.source,
-            recordVersion: proofs.version,
-            activity: proofs.activity,
-            rootAgent: proofs.rootAgent
-        )
+        return BundleRuleEvidence.reconcileActiveProvenance(profile: profile, structure: structure, bindings: bindings, proofs: proofs)
     }
 
     static func singleClaim(_ root: [String: LosslessJSONValue]) -> String? {

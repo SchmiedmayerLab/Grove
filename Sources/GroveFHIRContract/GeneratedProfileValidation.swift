@@ -24544,7 +24544,11 @@ extension GeneratedProfileValidation {
         ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-conversion-provenance","0.10.0"]: .init(
             recorded: .init(id: 468, canonical: "http://hl7.org/fhir/StructureDefinition/instant", fingerprint: "43999821f9318b638efea449615e6de79ba4983d651467b59d2839a070edf3a8", resolution: "resolved"),
             occurredDateTime: .init(id: 464, canonical: "http://hl7.org/fhir/StructureDefinition/dateTime", fingerprint: "68fd9324d52267510c453a7072bd4089d8095e9951b3cb60c40838ba55194ea8", resolution: "resolved"),
-            occurredPeriod: .init(id: 463, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "e8205c3274a2d061761b5e5ec4d5ae3b038b40a0f73ea9cd1818c325bc709857", resolution: "resolved")
+            occurredPeriod: .init(id: 463, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "e8205c3274a2d061761b5e5ec4d5ae3b038b40a0f73ea9cd1818c325bc709857", resolution: "resolved"),
+            types: (
+                occurred: .init(rule: .init(id: 1546, fingerprint: "c70e6faa15ea254f1fcd36f2c9532cb3c0759c25dd22995280ac700bcce808f8"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                recorded: .init(rule: .init(id: 1552, fingerprint: "14f1815148e3aaa185ba93919aafcb540a535f814de362aada407c6472c8d5f8"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: [])
+            )
         ),
         ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance","0.10.0"]: .init(
             recorded: .init(id: 468, canonical: "http://hl7.org/fhir/StructureDefinition/instant", fingerprint: "c48920c58b1639a831694a5e934560e6dc3353cc494aaa8762d050f1c4579d31", resolution: "resolved"),
@@ -24554,7 +24558,11 @@ extension GeneratedProfileValidation {
         ["org.grovealliance.fhir.providers#0.10.0","https://grovealliance.org/fhir/providers/StructureDefinition/providers-conversion-provenance","0.10.0"]: .init(
             recorded: .init(id: 468, canonical: "http://hl7.org/fhir/StructureDefinition/instant", fingerprint: "b8f1dd9a74937f28af046f43ba2bd3073a6f596704e30d662208caa7bd90533e", resolution: "resolved"),
             occurredDateTime: .init(id: 464, canonical: "http://hl7.org/fhir/StructureDefinition/dateTime", fingerprint: "cac58af5194ec138b9704744330aab9ef1b774d6d53cacd05bf5f764f6838c3a", resolution: "resolved"),
-            occurredPeriod: .init(id: 463, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "af58bacb645034ac2bb4f900e1d8d5208ed94e95919aa26017ae3c58a866114a", resolution: "resolved")
+            occurredPeriod: .init(id: 463, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "af58bacb645034ac2bb4f900e1d8d5208ed94e95919aa26017ae3c58a866114a", resolution: "resolved"),
+            types: (
+                occurred: .init(rule: .init(id: 1546, fingerprint: "11e2b5b948b1f94fd378667fcdbda2e31b7f2af924838e4c90c1757f5ac96739"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                recorded: .init(rule: .init(id: 1552, fingerprint: "768d88eee35ce2894e4f79f7bfca8705058cbf243baeb5c296f294fbb19d3ad3"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: [])
+            )
         ),
         ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-conversion-provenance","0.10.0"]: .init(
             recorded: .init(id: 468, canonical: "http://hl7.org/fhir/StructureDefinition/instant", fingerprint: "e29a4c2b51545445add0526567f8da39c6cc3eaaf869bfabf89b1fc84ba88c0b", resolution: "resolved"),

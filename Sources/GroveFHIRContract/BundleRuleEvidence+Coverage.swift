@@ -47,10 +47,11 @@ extension BundleRuleEvidence {
     }
 
     struct ActiveConversionProofs {
-        let source: ConversionProvenanceValidation.OccurrencePlan.Proof?
-        let version: ConversionProvenanceValidation.OccurrencePlan.Proof?
-        let activity: ConversionProvenanceValidation.OccurrencePlan.Proof?
+        var source: ConversionProvenanceValidation.OccurrencePlan.Proof?
+        var version: ConversionProvenanceValidation.OccurrencePlan.Proof?
+        var activity: ConversionProvenanceValidation.OccurrencePlan.Proof?
         var rootAgent: ConversionProvenanceValidation.OccurrencePlan.Proof?
+        var time: ConversionProvenanceValidation.OccurrencePlan.Proof?
 
         var references: [ReferenceObligation.Reference] {
             (source?.references ?? []) + (version?.references ?? []) + (activity?.references ?? []) + (rootAgent?.references ?? [])
@@ -164,12 +165,8 @@ extension BundleRuleEvidence {
         profile: Profile,
         structure: StructuralProfileEvidence,
         bindings: RequiredBindingProfileEvidence,
-        source: ConversionProvenanceValidation.LogicalSource.Proof?,
-        recordVersion: ConversionProvenanceValidation.OccurrencePlan.Proof? = nil,
-        activity: ConversionProvenanceValidation.OccurrencePlan.Proof? = nil,
-        rootAgent: ConversionProvenanceValidation.OccurrencePlan.Proof? = nil
+        proofs: ActiveConversionProofs
     ) -> ProfileCoverage? {
-        let proofs = ActiveConversionProofs(source: source, version: recordVersion, activity: activity, rootAgent: rootAgent)
         let digest = GeneratedProfileValidation.activeConversionCoverage
         guard profile.identity.count == 3,
               BundleRuleAttributionCatalog.inventorySHA256 == digest,
@@ -230,6 +227,7 @@ extension BundleRuleEvidence {
               let agent = GeneratedProfileValidation.activeConversionAgentShapes[identity],
               let sourcePlan = GeneratedProfileValidation.activeConversionLogicalSources[identity],
               let versionPlan = GeneratedProfileValidation.activeConversionRecordVersions[identity],
+              time.accepts(proofs.time, profile: profile, structure: structure, bindings: bindings),
               sourcePlan.accepts(proofs.source, profile: profile, structure: structure, bindings: bindings),
               versionPlan.accepts(proofs.version, profile: profile, structure: structure, bindings: bindings) else {
             return false

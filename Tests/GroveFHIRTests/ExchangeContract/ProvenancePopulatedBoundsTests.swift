@@ -106,7 +106,7 @@ struct ProvenancePopulatedBoundsTests {
         let agentReferences: Set = [360, 373, 374, 381, 394, 395]
         let verifiedReferences = try #require(provenance.profile?.verifiedReferences)
         #expect(verifiedReferences.filter { agentReferences.contains($0.id) }.map(\.id) == agentReferences.sorted())
-        #expect(Set([372, 375, 376, 377, 378, 379, 380, 393, 396]).isSubset(of: coverage.unresolvedReferenceIDs))
+        #expect(Set([375, 376, 377, 378, 379, 380, 396]).isSubset(of: coverage.unresolvedReferenceIDs))
         #expect(Set([1617, 1665]).isSubset(of: coverage.unresolvedRuleIDs))
         let source = try #require(GeneratedProfileValidation.activeConversionLogicalSources[structure.identity])
         #expect(source.ruleIDs == [1736, 1761, 1762, 1768])
@@ -131,6 +131,9 @@ struct ProvenancePopulatedBoundsTests {
         #expect(Self.activityRules.isSubset(of: coverage.verifiedRuleIDs))
         #expect(verifiedReferences.filter { $0.id == 359 } == activity.references)
         #expect(coverage.unresolvedRuleIDs.contains(1569) && coverage.unresolvedReferenceIDs.contains(358))
+        let types = try #require(GeneratedProfileValidation.activeConversionTimeReferences[structure.identity]?.types)
+        #expect(structure.findings.filter { [1546, 1552].contains($0.rule.id) } == [types.occurred, types.recorded])
+        #expect(Set([1546, 1552]).isSubset(of: coverage.verifiedRuleIDs))
         let agent = try #require(GeneratedProfileValidation.activeConversionRootAgentBindings[structure.identity])
         #expect(structure.findings.filter { [1601, 1646].contains($0.rule.id) } == [
             agent.aggregate.finding(at: [0]), agent.slice.finding(at: [0])
@@ -353,11 +356,48 @@ struct ProvenancePopulatedBoundsTests {
     }
 
     @Test
+    func timeTypesRequireOriginalReferencesAndExcludePeriod() throws {
+        var root = try #require(LosslessJSONValue(parsing: Self.original).object)
+        root["recorded"] = .string("2026-08-17T23:30:00Z")
+        let base = try agentShape(in: root)
+        let time = try #require(GeneratedProfileValidation.activeConversionTimeReferences[base.identity])
+        let types = try #require(time.types)
+        let proof = try #require(time.classify(root, structure: base).proof)
+        let evidence = recordVersionEvidence(["resource": .object(root)], root: root)
+        let profile = try #require(evidence.profile)
+        let structure = try #require(evidence.structure)
+        let bindings = try #require(evidence.requiredBindings)
+        let coverage = try #require(evidence.activeCoverage)
+        #expect(Set([1546, 1552]).isSubset(of: coverage.verifiedRuleIDs))
+        #expect(time.accepts(proof, profile: profile, structure: structure, bindings: bindings))
+        #expect(!time.accepts(nil, profile: profile, structure: structure, bindings: bindings))
+        for missing in [time.recorded, time.occurredDateTime] {
+            let altered = BundleRuleEvidence.Profile(
+                identity: profile.identity,
+                effectiveRuleCount: profile.effectiveRuleCount,
+                effectiveReferenceCount: profile.effectiveReferenceCount,
+                findings: profile.findings,
+                inapplicableReferences: profile.inapplicableReferences.filter { missing != time.occurredDateTime || $0 != time.occurredPeriod },
+                verifiedReferences: profile.verifiedReferences.filter { $0 != missing }
+            )
+            #expect(!time.accepts(proof, profile: altered, structure: structure, bindings: bindings))
+        }
+
+        root.removeValue(forKey: "occurredDateTime")
+        root["occurredPeriod"] = .object(["start": .string("2026-08-17T23:30:00Z")])
+        let period = recordVersionEvidence(["resource": .object(root)], root: root)
+        let findings = try #require(period.structure).findings.filter { [1546, 1552].contains($0.rule.id) }
+        #expect(findings == [types.recorded])
+        #expect(period.profile?.inapplicableReferences.contains(time.occurredPeriod) == false)
+    }
+
+    @Test
     func rootAgentBindingsKeepTheAssemblerIndexAndLeaveUnknownSiblingsOpen() throws {
         let root = try logicalSourceRoot()
         let agents = try #require(root["agent"]?.array)
         let typed = try JSONDecoder().decode(Provenance.self, from: LosslessJSONValue.object(root).canonicalBytes())
-        let (structure, plan, bindings) = try rootAgentInputs(root)
+        let (structure, bindings) = try rootAgentInputs(root)
+        let plan = try #require(GeneratedProfileValidation.activeConversionRootAgentBindings[structure.identity])
         let proof = try #require(plan.prove(in: root, typed: typed, structure: structure, bindings: bindings))
         #expect(proof.references.map(\.id) == [372, 393])
         #expect(Array(proof.adding(to: structure).findings.suffix(2)) == [
@@ -371,7 +411,7 @@ struct ProvenancePopulatedBoundsTests {
         var changed = root
         changed["agent"] = .array([.object(author.merging(["type": foreign]) { _, new in new }), agents[1]])
         let changedTyped = try JSONDecoder().decode(Provenance.self, from: LosslessJSONValue.object(changed).canonicalBytes())
-        let (changedStructure, _, changedBindings) = try rootAgentInputs(changed)
+        let (changedStructure, changedBindings) = try rootAgentInputs(changed)
         let slice = try #require(plan.prove(in: changed, typed: changedTyped, structure: changedStructure, bindings: changedBindings))
         #expect(slice.references.map(\.id) == [393])
         #expect(slice.adding(to: changedStructure).findings.last == plan.slice.finding(at: [1]))
@@ -384,7 +424,8 @@ struct ProvenancePopulatedBoundsTests {
         let assembler = try #require(agents[1].object)
         let coding = try #require(assembler["type"]?.object?["coding"]?.array?.first?.object)
         let typed = try JSONDecoder().decode(Provenance.self, from: LosslessJSONValue.object(root).canonicalBytes())
-        let (structure, plan, bindings) = try rootAgentInputs(root)
+        let (structure, bindings) = try rootAgentInputs(root)
+        let plan = try #require(GeneratedProfileValidation.activeConversionRootAgentBindings[structure.identity])
         var swapped = root
         swapped["agent"] = .array([agents[1], agents[0]])
         let swappedTyped = try JSONDecoder().decode(Provenance.self, from: LosslessJSONValue.object(swapped).canonicalBytes())
@@ -404,18 +445,15 @@ struct ProvenancePopulatedBoundsTests {
             var changed = root
             let type: LosslessJSONValue = .object(["coding": .array([.object(alteredCoding)])])
             changed["agent"] = .array([agents[0], .object(assembler.merging(["type": type]) { _, new in new })])
-            let (changedStructure, _, changedBindings) = try rootAgentInputs(changed)
+            let (changedStructure, changedBindings) = try rootAgentInputs(changed)
             #expect(plan.prove(in: changed, typed: typed, structure: changedStructure, bindings: changedBindings) == nil)
         }
     }
 
-    private func rootAgentInputs(_ root: [String: LosslessJSONValue]) throws -> (
-        StructuralProfileEvidence, ConversionProvenanceValidation.RootAgentBindings, RequiredBindingProfileEvidence
-    ) {
+    private func rootAgentInputs(_ root: [String: LosslessJSONValue]) throws -> (StructuralProfileEvidence, RequiredBindingProfileEvidence) {
         let structure = try agentShape(in: root)
-        let plan = try #require(GeneratedProfileValidation.activeConversionRootAgentBindings[structure.identity])
         let bindings = try #require(RequiredBindingEvaluator.evaluate(.object(root), profileIdentity: structure.identity))
-        return (structure, plan, bindings)
+        return (structure, bindings)
     }
 
     @Test
@@ -607,7 +645,19 @@ struct ProvenancePopulatedBoundsTests {
         )
         #expect(plan.ruleIDs.isDisjoint(with: unknown.structure?.findings.map(\.rule.id) ?? []))
         #expect(unknown.profile?.verifiedReferences.allSatisfy { !plan.references.contains($0) } == true)
-        #expect(BundleRuleEvidence.reconcileActiveProvenance(profile: profile, structure: structure, bindings: bindings, source: nil) == nil)
+        let time = try #require(GeneratedProfileValidation.activeConversionTimeReferences[base.identity])
+        let timeProof = try #require(time.classify(root, structure: base).proof)
+        let agent = try #require(GeneratedProfileValidation.activeConversionRootAgentBindings[base.identity])
+        let shape = try agentShape(in: root)
+        let agentProof = try #require(agent.prove(in: root, typed: typed, structure: shape, bindings: bindings))
+        var proofs = BundleRuleEvidence.ActiveConversionProofs(rootAgent: agentProof, time: timeProof)
+        #expect(BundleRuleEvidence.reconcileActiveProvenance(
+            profile: profile, structure: structure, bindings: bindings, proofs: proofs
+        ) == nil)
+        proofs.source = proof
+        #expect(BundleRuleEvidence.reconcileActiveProvenance(
+            profile: profile, structure: structure, bindings: bindings, proofs: proofs
+        ) != nil)
         let conflictingPrerequisite = try #require(plan.prerequisites.first).rule.id
         let conflictingBindings = RequiredBindingProfileEvidence(
             identity: bindings.identity,
@@ -618,7 +668,7 @@ struct ProvenancePopulatedBoundsTests {
             choiceApplicability: bindings.choiceApplicability
         )
         #expect(BundleRuleEvidence.reconcileActiveProvenance(
-            profile: profile, structure: structure, bindings: conflictingBindings, source: proof
+            profile: profile, structure: structure, bindings: conflictingBindings, proofs: proofs
         ) == nil)
         let previous = profile.verifiedReferences.filter { reference in
             !plan.references.contains(reference)
@@ -635,7 +685,7 @@ struct ProvenancePopulatedBoundsTests {
                 verifiedReferences: references
             )
             #expect(BundleRuleEvidence.reconcileActiveProvenance(
-                profile: altered, structure: structure, bindings: bindings, source: proof
+                profile: altered, structure: structure, bindings: bindings, proofs: proofs
             ) == nil)
         }
     }
@@ -713,6 +763,8 @@ struct ProvenancePopulatedBoundsTests {
         let entry = try recordVersionEntry()
         let root = try #require(entry["resource"]?.object)
         let base = try agentShape(in: root)
+        let time = try #require(GeneratedProfileValidation.activeConversionTimeReferences[base.identity])
+        let timeProof = try #require(time.classify(root, structure: base).proof)
         let proof = try #require(ConversionProvenanceValidation.RecordVersionExtension.prove(in: entry, structure: base))
         let plan = try #require(GeneratedProfileValidation.activeConversionRecordVersions[base.identity])
         let foreign = try #require(GeneratedProfileValidation.activeConversionRecordVersions.first { $0.key != base.identity }?.value)
@@ -745,10 +797,10 @@ struct ProvenancePopulatedBoundsTests {
         #expect(plan.accepts(proof, profile: profile, structure: structure, bindings: bindings))
         #expect(!shortened.accepts(proof, profile: profile, structure: structure, bindings: bindings))
         #expect(BundleRuleEvidence.reconcileActiveProvenance(
-            profile: profile, structure: structure, bindings: bindings, source: nil, recordVersion: proof
+            profile: profile, structure: structure, bindings: bindings, proofs: .init(version: proof, time: timeProof)
         ) != nil)
         #expect(BundleRuleEvidence.reconcileActiveProvenance(
-            profile: profile, structure: structure, bindings: bindings, source: nil
+            profile: profile, structure: structure, bindings: bindings, proofs: .init(time: timeProof)
         ) == nil)
         let conflicting = RequiredBindingProfileEvidence(
             identity: bindings.identity,
@@ -759,7 +811,7 @@ struct ProvenancePopulatedBoundsTests {
             choiceApplicability: bindings.choiceApplicability
         )
         #expect(BundleRuleEvidence.reconcileActiveProvenance(
-            profile: profile, structure: structure, bindings: conflicting, source: nil, recordVersion: proof
+            profile: profile, structure: structure, bindings: conflicting, proofs: .init(version: proof, time: timeProof)
         ) == nil)
         let altered = BundleRuleEvidence.Profile(
             identity: profile.identity,
@@ -770,7 +822,7 @@ struct ProvenancePopulatedBoundsTests {
             verifiedReferences: profile.verifiedReferences.filter { $0.id != 454 }
         )
         #expect(BundleRuleEvidence.reconcileActiveProvenance(
-            profile: altered, structure: structure, bindings: bindings, source: nil, recordVersion: proof
+            profile: altered, structure: structure, bindings: bindings, proofs: .init(version: proof, time: timeProof)
         ) == nil)
     }
 

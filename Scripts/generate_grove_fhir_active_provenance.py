@@ -12,6 +12,10 @@ from generate_grove_fhir_provenance_validation import AGENT_TYPES, ENTITY_ROLES,
 
 BASE = {"mobile": "core", "sensor": "mobile", "providers": "sensor", "sensorkit": "sensor",
         "health-connect": "mobile", "healthkit": "mobile"}
+HOSTED_CONVERSION_OWNERS = {
+    ("org.grovealliance.fhir.healthkit#0.10.0", HEALTHKIT, "0.10.0"),
+    ("org.grovealliance.fhir.providers#0.10.0", PROVIDERS, "0.10.0"),
+}
 
 
 def require(value, message):
@@ -115,7 +119,7 @@ def core_reference(coverage, snapshot, path, relation, canonical, kind):
     return number, reference
 
 
-def time_reference_rows(coverage, identities):
+def time_reference_rows(coverage, applications, coverage_sha):
     """Project the literal offset-bearing primitive arms and their unused Period alternative."""
     snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
     expected = {
@@ -124,9 +128,12 @@ def time_reference_rows(coverage, identities):
     }
     core = "http://hl7.org/fhir/StructureDefinition/"
     lines = ["    static let activeConversionTimeReferences: [[String]: BundleRuleEvidence.ConversionTimeReferences] = ["]
-    for identity in identities:
+    owners = HOSTED_CONVERSION_OWNERS if coverage_sha == RESOURCE_COPY_COVERAGE_SHA256 else set()
+    selected = set()
+    for identity, _, rule_owners, *_ in applications:
         snapshot = snapshots[tuple(identity)]
         references = {}
+        scoped = tuple(identity) in owners
         for path, types in expected.items():
             rule, = [coverage["rules"][number] for number in snapshot["snapshotRules"]
                      if coverage["rules"][number]["element"] == path and coverage["rules"][number]["kind"] == "type"]
@@ -134,12 +141,26 @@ def time_reference_rows(coverage, identities):
                     [{"code": name} for name in types], "unexpected conversion timestamp types")
             for name in types:
                 number, reference = core_reference(coverage, snapshot, path, "datatype", core + name, "StructureDefinition")
+                if scoped:
+                    require(number == {"Period": 463, "dateTime": 464, "instant": 468}[name]
+                            and reference["executionStatus"] == "unresolved"
+                            and reference["availableCandidates"] == reference["candidates"],
+                            f"unexpected conversion time reference: {identity} {name}")
                 references[name] = reference_initializer(identity, number, reference)
         lines.append(f"        {canonical_json(identity)}: .init(")
         lines.append(f"            recorded: {references['instant']},")
         lines.append(f"            occurredDateTime: {references['dateTime']},")
-        lines.append(f"            occurredPeriod: {references['Period']}")
+        lines.append(f"            occurredPeriod: {references['Period']}" + ("," if scoped else ""))
+        if scoped:
+            selected.add(tuple(identity))
+            findings = []
+            for field, number, path in (("occurred", 1546, "Provenance.occurred[x]"), ("recorded", 1552, "Provenance.recorded")):
+                finding = occurrence_finding(coverage, snapshot, identity, number, path, "type",
+                                             [{"code": code} for code in expected[path]], [], 1, rule_owners["unresolved"])
+                findings.append(f"                {field}: " + finding.removesuffix(","))
+            lines.extend(["            types: (", ",\n".join(findings), "            )"])
         lines.append("        ),")
+    require(selected == owners, "unexpected conversion time type owners")
     return lines + ["    ]"]
 
 
@@ -661,8 +682,7 @@ def root_agent_binding_rows(coverage, applications, coverage_sha):
     declaration = "    static let activeConversionRootAgentBindings: [[String]: ConversionProvenanceValidation.RootAgentBindings] = "
     if coverage_sha != RESOURCE_COPY_COVERAGE_SHA256:
         return [declaration + "[:]"]
-    owners = {("org.grovealliance.fhir.healthkit#0.10.0", HEALTHKIT, "0.10.0"),
-              ("org.grovealliance.fhir.providers#0.10.0", PROVIDERS, "0.10.0")}
+    owners = HOSTED_CONVERSION_OWNERS
     snapshots = {tuple(row["identity"]): row for row in coverage["snapshots"]}
     lines = [declaration + "["]
     selected = set()
@@ -722,5 +742,5 @@ def active_provenance_swift(coverage, catalog, opaque, presence, coverage_sha, p
                               *record_version_rows(coverage, apps, protocol),
                               *activity_rows(coverage, apps, coverage_sha),
                               *root_agent_binding_rows(coverage, apps, coverage_sha),
-                              *time_reference_rows(coverage, identities),
+                              *time_reference_rows(coverage, apps, coverage_sha),
                               *entity_role_reference_rows(coverage, identities), "}", ""])
