@@ -23909,6 +23909,44 @@ extension GeneratedProfileValidation {
             occurredPeriod: .init(id: 463, canonical: "http://hl7.org/fhir/StructureDefinition/Period", fingerprint: "5a347707d64b83dc7f90ce266eff00da1cbca751df9387097c4c6a18f2f78446", resolution: "resolved")
         ),
     ]
+    static let activeConversionRoleReferences: [[String]: BundleRuleEvidence.ConversionRoleReferences] = [
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance","0.10.0"]: .init(
+            rule: .init(id: 1694, fingerprint: "23ace7c104d05b065eab3ebc11305f22aab76e1f2eaee47adf98999fbcd8d846"),
+            tableIndex: 89,
+            binding: .init(id: 433, canonical: "http://hl7.org/fhir/ValueSet/provenance-entity-role|4.0.1", fingerprint: "b2db2d6e3c6422323dda7df68ad2ab8976bf7d9f2633fd667fce368bd1a8aca2", resolution: "resolved"),
+            datatype: .init(id: 434, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "01bac97bb8b510fdcc0524894cbeb213b5cff2c010a4b25fbaac307f04b8a54a", resolution: "resolved")
+        ),
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-conversion-provenance","0.10.0"]: .init(
+            rule: .init(id: 1694, fingerprint: "ec17f9e366b77498a5dbed76a18fba57bbaa1d2a35955cbc8fe4b30a0cb1f1b1"),
+            tableIndex: 89,
+            binding: .init(id: 433, canonical: "http://hl7.org/fhir/ValueSet/provenance-entity-role|4.0.1", fingerprint: "ce3c7bfa0ab00b39d85d16728a34ba3abd9ccfdf0a027e4d7fa0eb4307034941", resolution: "resolved"),
+            datatype: .init(id: 434, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "3466ad20d1b8e17b3e5e5138d1f53bafc47f11c98e0fd5649f81c11edb52c9bb", resolution: "resolved")
+        ),
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance","0.10.0"]: .init(
+            rule: .init(id: 1694, fingerprint: "783d89b922523c48d10f53e51dfe127d3b93ec5cb9c03798662b2bf20d486ae9"),
+            tableIndex: 89,
+            binding: .init(id: 433, canonical: "http://hl7.org/fhir/ValueSet/provenance-entity-role|4.0.1", fingerprint: "953c16c231763f24bee5d7832b28418cff3ee882607741a96062319103ab6c61", resolution: "resolved"),
+            datatype: .init(id: 434, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "248fd0476e8e5fb3a89284c8be2775fa47de2ab5cb1837162c3d9f200c682a99", resolution: "resolved")
+        ),
+        ["org.grovealliance.fhir.providers#0.10.0","https://grovealliance.org/fhir/providers/StructureDefinition/providers-conversion-provenance","0.10.0"]: .init(
+            rule: .init(id: 1694, fingerprint: "01a8a8ed0466024e8c16cd062e4ecb953909772ef0ab4b512ce46be6f878336b"),
+            tableIndex: 89,
+            binding: .init(id: 433, canonical: "http://hl7.org/fhir/ValueSet/provenance-entity-role|4.0.1", fingerprint: "b7e3ffd38d10707bfd2d2ee01311166f4e66c37a6d21fc1b49dba7fb76730317", resolution: "resolved"),
+            datatype: .init(id: 434, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "85bcd8efe3b2bb77d75347c2db75de090f876a1f018f2b71788d2225cea43f5b", resolution: "resolved")
+        ),
+        ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-conversion-provenance","0.10.0"]: .init(
+            rule: .init(id: 1694, fingerprint: "547bb7067ac3d74e87f3fc36bfa562dce28a9c6752211ecc14d7fe3cc64ea3d2"),
+            tableIndex: 89,
+            binding: .init(id: 433, canonical: "http://hl7.org/fhir/ValueSet/provenance-entity-role|4.0.1", fingerprint: "4fd124e58afdf45c5bb7efb87dd790716eca04003bc33519e965de318c8f8d54", resolution: "resolved"),
+            datatype: .init(id: 434, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "7433ac7a1b21c858329a6b3ca0f1a29ff948e0c958762d0cbfbe5e27ac3d4414", resolution: "resolved")
+        ),
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-conversion-provenance","0.10.0"]: .init(
+            rule: .init(id: 1694, fingerprint: "7018fecc5641b5581a2fa064801e56e06a175fa1884a19d7c0f4a5b64953efe0"),
+            tableIndex: 89,
+            binding: .init(id: 433, canonical: "http://hl7.org/fhir/ValueSet/provenance-entity-role|4.0.1", fingerprint: "b7797810db6735d982d054ad6848ce9c0aac199519db65a290d9368d47efc3d6", resolution: "resolved"),
+            datatype: .init(id: 434, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "fba3dc67779d607415147530bda7363248cbf7c1a6f0c528f80128cfa58cacec", resolution: "resolved")
+        ),
+    ]
 }
 
 extension GeneratedProfileValidation {

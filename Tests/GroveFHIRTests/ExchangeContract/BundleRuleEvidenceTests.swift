@@ -1304,7 +1304,7 @@ extension BundleRuleEvidenceTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["GROVE_EXACT_WEARABLE_CORPUS"] != nil))
     func exactProducerProvenanceReferenceAbsencePreservesFallback() throws {
         let directory = try #require(ProcessInfo.processInfo.environment["GROVE_EXACT_WEARABLE_CORPUS"])
-        let cases = [("healthkit-retained.json", 48), ("withings-serving-heart-rate.json", 38), ("withings-serving-blood-pressure.json", 38)]
+        let cases = [("healthkit-retained.json", 46), ("withings-serving-heart-rate.json", 36), ("withings-serving-blood-pressure.json", 36)]
         let entityReferenceIDs: Set = [431, 432, 437, 438, 440, 441, 442, 443, 447, 448, 451, 452]
         let previousReferenceIDs: Set = [
             361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 382, 383, 384, 385, 386, 387,
@@ -1320,7 +1320,7 @@ extension BundleRuleEvidenceTests {
             let expectedInapplicable = previousReferenceIDs.union(entityReferenceIDs).union([463])
             #expect(profile.inapplicableReferences.count == expectedInapplicable.count, "\(filename)")
             #expect(Set(profile.inapplicableReferences.map(\.id)) == expectedInapplicable, "\(filename)")
-            #expect(profile.verifiedReferences.map(\.id) == [464, 468], "\(filename)")
+            #expect(profile.verifiedReferences.map(\.id) == [433, 434, 464, 468], "\(filename)")
             #expect(coverage.unresolvedReferenceIDs.count == unresolvedCount, "\(filename)")
             let targets = Set(conversion.referenceObligations.flatMap { $0.references.map(\.id) })
             #expect(!targets.isEmpty && targets.isSubset(of: coverage.unresolvedReferenceIDs))
@@ -1328,6 +1328,41 @@ extension BundleRuleEvidenceTests {
             #expect(inspected.result.outcome == .indeterminate)
             #expect(inspected.evidence?.complete == false && !WearableProfileValidator.admissionQualified)
         }
+    }
+
+    @Test
+    func provenanceRoleReferencesRequireTheBoundOriginalOccurrence() throws {
+        let applications = GeneratedProfileValidation.activeConversionApplications
+        let identity = try #require(applications.first?.identity)
+        let other = try #require(applications.last?.identity)
+        let role = try #require(GeneratedProfileValidation.activeConversionRoleReferences[identity])
+        func evidence(_ entities: [LosslessJSONValue], identity: [String]) -> RequiredBindingProfileEvidence? {
+            RequiredBindingEvaluator.evaluate(
+                .object(["resourceType": .string("Provenance"), "entity": .array(entities)]),
+                profileIdentity: identity
+            )
+        }
+
+        let original: LosslessJSONValue = .object(["role": .string("source")])
+        let shadowed: LosslessJSONValue = .object(["role": .string("source"), "_role": .object([:])])
+        let unknown: LosslessJSONValue = .object(["role": .string("not-a-role")])
+        let bound = evidence([original], identity: identity)
+        let refs = role.verified(by: bound, identity: identity)
+        #expect(refs == [role.binding, role.datatype])
+        for entities: [LosslessJSONValue] in [[], [shadowed], [unknown], [original, .null], [original, original]] {
+            #expect(role.verified(by: evidence(entities, identity: identity), identity: identity).isEmpty)
+        }
+        #expect(role.verified(by: evidence([original], identity: other), identity: identity).isEmpty)
+        let time = try #require(GeneratedProfileValidation.activeConversionTimeReferences[identity])
+        let profile = try #require(BundleRuleAttributionCatalog.profile(canonical: identity[1]))
+        let incomplete = BundleRuleEvidence.Profile(
+            identity: profile.identity,
+            effectiveRuleCount: profile.effectiveRuleCount,
+            effectiveReferenceCount: profile.effectiveReferenceCount,
+            findings: [],
+            verifiedReferences: [role.binding]
+        )
+        #expect(!time.containsOnlyEligibleReferences(incomplete, verifiedRole: refs))
     }
 
     @Test

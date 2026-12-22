@@ -30,11 +30,37 @@ extension BundleRuleEvidence {
             return (verified, [occurredPeriod])
         }
 
-        func containsOnlyEligibleReferences(_ profile: Profile) -> Bool {
+        func containsOnlyEligibleReferences(_ profile: Profile, verifiedRole: [ReferenceObligation.Reference] = []) -> Bool {
             let verified = profile.verifiedReferences
             let dateTime = verified.contains(occurredDateTime)
-            return verified.allSatisfy { $0 == recorded || $0 == occurredDateTime }
+            let remaining = verified.filter { $0 != recorded && $0 != occurredDateTime }
+            return (remaining.isEmpty || (remaining.count == verifiedRole.count && remaining.allSatisfy(verifiedRole.contains)))
                 && dateTime == profile.inapplicableReferences.contains(occurredPeriod)
+        }
+    }
+
+    struct ConversionRoleReferences: Sendable {
+        let rule: ProfileRuleIdentity
+        let tableIndex: Int
+        let binding: ReferenceObligation.Reference
+        let datatype: ReferenceObligation.Reference
+
+        func verified(
+            by evidence: RequiredBindingProfileEvidence?, identity: [String]
+        ) -> [ReferenceObligation.Reference] {
+            guard let evidence, evidence.identity == identity,
+                  evidence.inventorySHA256 == GeneratedProfileValidation.activeConversionCoverage,
+                  !evidence.unresolvedRuleIDs.contains(rule.id), !evidence.notApplicableRuleIDs.contains(rule.id) else {
+                return []
+            }
+            let findings = evidence.findings.filter { $0.ruleID == rule.id }
+            guard findings.count == 1, let finding = findings.first, finding.fingerprint == rule.fingerprint,
+                  finding.tableIndex == tableIndex, finding.field == "entity.role", finding.occurrences.count == 1,
+                  let occurrence = finding.occurrences.first, occurrence.index == 0,
+                  occurrence.parentIndices.isEmpty, occurrence.membership == .member else {
+                return []
+            }
+            return [binding, datatype]
         }
     }
 
@@ -155,8 +181,11 @@ extension BundleRuleEvidence.Recorder {
             && StructuralRuleEvaluator.modifierContextIsKnown(context.entry)
         let exactContext = hasKnownEntry && hasPinnedConversionContext(context, root: root)
         let structure = selected.flatMap { conversionStructure(root, identity: $0.identity, exactContext: exactContext) }
+        let requiredBindings = selected.flatMap { RequiredBindingEvaluator.evaluate(.object(root), profileIdentity: $0.identity) }
         let profile = selected.map { selected in
-            let references = exactContext ? provenanceReferences(root, identity: selected.identity) : (verified: [], inapplicable: [])
+            let references = exactContext
+                ? provenanceReferences(root, identity: selected.identity, bindings: requiredBindings)
+                : (verified: [], inapplicable: [])
             var findings = [1478, 1479, 1694, 1770].compactMap { id in
                 let roleMember = role == "source" && GeneratedProvenanceValidation.entityRoleCodes.contains("source")
                 let verified = canAttribute && (id != 1694 || roleMember)
@@ -182,7 +211,6 @@ extension BundleRuleEvidence.Recorder {
                 verifiedReferences: references.verified
             )
         }
-        let requiredBindings = selected.flatMap { RequiredBindingEvaluator.evaluate(.object(root), profileIdentity: $0.identity) }
         return BundleRuleEvidence.ProvenanceEvidence(
             entryIndex: index,
             profile: profile,
@@ -197,12 +225,13 @@ extension BundleRuleEvidence.Recorder {
     }
 
     private static func provenanceReferences(
-        _ root: [String: LosslessJSONValue], identity: [String]
+        _ root: [String: LosslessJSONValue], identity: [String], bindings: RequiredBindingProfileEvidence?
     ) -> (verified: [BundleRuleEvidence.ReferenceObligation.Reference], inapplicable: [BundleRuleEvidence.ReferenceObligation.Reference]) {
         let absence = GeneratedProfileValidation.activeConversionReferenceAbsenceGroups[identity] ?? []
         let time = GeneratedProfileValidation.activeConversionTimeReferences[identity]?.classify(root)
+        let role = GeneratedProfileValidation.activeConversionRoleReferences[identity]?.verified(by: bindings, identity: identity) ?? []
         let inapplicable = absence.filter { $0.isAbsent(in: root) }.flatMap(\.references) + (time?.inapplicable ?? [])
-        return ((time?.verified ?? []).sorted { $0.id < $1.id }, inapplicable.sorted { $0.id < $1.id })
+        return (((time?.verified ?? []) + role).sorted { $0.id < $1.id }, inapplicable.sorted { $0.id < $1.id })
     }
 
     private static func hasPinnedConversionContext(

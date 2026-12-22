@@ -6,6 +6,7 @@
 from generate_grove_fhir_profile_validation import REVISION, canonical_json, digest, required_imposed_profiles
 from generate_grove_fhir_heart_rate_admission import application_rows, profile_applications
 from generate_grove_fhir_retraction_admission import fingerprint
+from generate_grove_fhir_provenance_validation import ENTITY_ROLES
 
 BASE = {"mobile": "core", "sensor": "mobile", "providers": "sensor", "sensorkit": "sensor",
         "health-connect": "mobile", "healthkit": "mobile"}
@@ -89,6 +90,18 @@ def reference_initializer(identity, number, ref):
     return f'.init(id: {number}, canonical: {canonical}, fingerprint: {digest}, resolution: "resolved")'
 
 
+def core_reference(coverage, snapshot, path, relation, canonical, kind):
+    (number, reference), = [(number, coverage["references"][number]) for number in snapshot["references"]
+                            if coverage["references"][number]["element"] == path
+                            and coverage["references"][number]["relation"] == relation
+                            and coverage["references"][number]["canonical"] == canonical]
+    require(reference["applicability"] == "conditional" and reference["resolution"] == "resolved"
+            and reference["resourceType"] == kind
+            and reference["candidates"] == [["hl7.fhir.r4.core#4.0.1", canonical.split("|")[0], "4.0.1"]]
+            and not reference["definitionConflicts"], f"unbound conversion reference: {path}")
+    return number, reference
+
+
 def time_reference_rows(coverage, identities):
     """Project the literal offset-bearing primitive arms and their unused Period alternative."""
     snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
@@ -107,19 +120,44 @@ def time_reference_rows(coverage, identities):
             require(rule["path"] == path and sorted(rule["value"], key=lambda item: item["code"]) ==
                     [{"code": name} for name in types], "unexpected conversion timestamp types")
             for name in types:
-                canonical = core + name
-                (number, reference), = [(number, coverage["references"][number]) for number in snapshot["references"]
-                                        if coverage["references"][number]["element"] == path
-                                        and coverage["references"][number]["relation"] == "datatype"
-                                        and coverage["references"][number]["canonical"] == canonical]
-                require(reference["applicability"] == "conditional" and reference["resolution"] == "resolved"
-                        and reference["candidates"] == [["hl7.fhir.r4.core#4.0.1", canonical, "4.0.1"]]
-                        and not reference["definitionConflicts"], "unbound conversion timestamp datatype")
+                number, reference = core_reference(coverage, snapshot, path, "datatype", core + name, "StructureDefinition")
                 references[name] = reference_initializer(identity, number, reference)
         lines.append(f"        {canonical_json(identity)}: .init(")
         lines.append(f"            recorded: {references['instant']},")
         lines.append(f"            occurredDateTime: {references['dateTime']},")
         lines.append(f"            occurredPeriod: {references['Period']}")
+        lines.append("        ),")
+    return lines + ["    ]"]
+
+
+def entity_role_reference_rows(coverage, identities):
+    """Use the generated required membership check for the literal entity role references."""
+    snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
+    binding = coverage["requiredBindingCoverage"]
+    profiles = {tuple(profile["identity"]): profile for profile in binding["profiles"]}
+    path = "Provenance.entity.role"
+    lines = ["    static let activeConversionRoleReferences: [[String]: BundleRuleEvidence.ConversionRoleReferences] = ["]
+    for identity in identities:
+        snapshot = snapshots[tuple(identity)]
+        rules = [(number, coverage["rules"][number]) for number in snapshot["snapshotRules"] if coverage["rules"][number]["element"] == path]
+        (number, rule), = [(key, item) for key, item in rules if item["kind"] == "binding"]
+        datatype, = [item for _, item in rules if item["kind"] == "type"]
+        require(rule["path"] == datatype["path"] == path and datatype["value"] == [{"code": "code"}]
+                and rule["value"]["strength"] == "required" and rule["value"]["valueSet"] == ENTITY_ROLES,
+                "unexpected conversion role binding")
+        field, = [binding["fields"][offset] for offset in profiles[tuple(identity)]["fieldIndexes"]
+                  if binding["fields"][offset]["ruleID"] == number]
+        require(field["nestedPrimitive"] == "provenanceRole" and field["name"] == "role"
+                and field["kind"] == "code" and field["repeating"] is False, "unexpected conversion role membership plan")
+        terminology = core_reference(coverage, snapshot, path, "binding", ENTITY_ROLES, "ValueSet")
+        require(binding["tables"][field["table"]]["valueSet"]["identity"] == terminology[1]["candidates"][0],
+                "conversion role binding table differs")
+        code = core_reference(coverage, snapshot, path, "datatype", "http://hl7.org/fhir/StructureDefinition/code", "StructureDefinition")
+        lines.append(f"        {canonical_json(identity)}: .init(")
+        lines.append(f'            rule: .init(id: {number}, fingerprint: "{fingerprint(identity, "rule", rule)}"),')
+        lines.append(f"            tableIndex: {field['table']},")
+        lines.append(f"            binding: {reference_initializer(identity, *terminology)},")
+        lines.append(f"            datatype: {reference_initializer(identity, *code)}")
         lines.append("        ),")
     return lines + ["    ]"]
 
@@ -255,4 +293,5 @@ def active_provenance_swift(coverage, catalog, opaque, presence, coverage_sha):
     return "\n".join(lines + ["    ]", *reference_roster_rows(coverage, identities),
                               *reference_absence_rows(coverage, identities),
                               *populated_bound_rows(coverage, identities),
-                              *time_reference_rows(coverage, identities), "}", ""])
+                              *time_reference_rows(coverage, identities),
+                              *entity_role_reference_rows(coverage, identities), "}", ""])

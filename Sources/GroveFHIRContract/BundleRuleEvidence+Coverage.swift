@@ -143,7 +143,10 @@ extension BundleRuleEvidence {
               let referenceIDs = GeneratedProfileValidation.activeConversionReferenceIDs[selected.identity],
               let absenceGroups = GeneratedProfileValidation.activeConversionReferenceAbsenceGroups[selected.identity],
               let timeReferences = GeneratedProfileValidation.activeConversionTimeReferences[selected.identity],
-              timeReferences.containsOnlyEligibleReferences(profile) else {
+              let roleReferences = GeneratedProfileValidation.activeConversionRoleReferences[selected.identity],
+              timeReferences.containsOnlyEligibleReferences(
+                  profile, verifiedRole: roleReferences.verified(by: bindings, identity: selected.identity)
+              ) else {
             return nil
         }
         let absenceRoster = absenceGroups.flatMap(\.references) + [timeReferences.occurredPeriod]
