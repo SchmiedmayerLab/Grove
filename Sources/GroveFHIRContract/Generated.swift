@@ -7611,6 +7611,7 @@ public enum ProviderImplementationStatus: String, CaseIterable, Sendable {
 
 /// Provider envelope constants from the pinned adapter catalog.
 package enum ProviderContract {
+    package static let sourcePrecisionAdapters: Set<String> = ["google-health-api", "oura", "withings"]
     package static let adapterID = "providers"
     package static let providerExtension: FHIRPrimitive<FHIRURI> = "https://grovealliance.org/fhir/providers/StructureDefinition/provider"
     package static let sourceTypeExtension: FHIRPrimitive<FHIRURI> = "https://grovealliance.org/fhir/providers/StructureDefinition/provider-source-type"
