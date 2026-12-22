@@ -130,7 +130,8 @@ extension BundleRuleEvidence {
         profile: Profile,
         structure: StructuralProfileEvidence,
         bindings: RequiredBindingProfileEvidence,
-        source: ConversionProvenanceValidation.LogicalSource.Proof?
+        source: ConversionProvenanceValidation.LogicalSource.Proof?,
+        recordVersion: ConversionProvenanceValidation.OccurrencePlan.Proof? = nil
     ) -> ProfileCoverage? {
         let digest = GeneratedProfileValidation.activeConversionCoverage
         guard profile.identity.count == 3,
@@ -147,7 +148,9 @@ extension BundleRuleEvidence {
               let nonModifierRuleIDs = GeneratedProfileValidation.activeConversionNonModifierRuleIDs[selected.identity],
               let absenceGroups = GeneratedProfileValidation.activeConversionReferenceAbsenceGroups[selected.identity],
               let timeReferences = GeneratedProfileValidation.activeConversionTimeReferences[selected.identity],
-              hasEligibleConversionReferences(profile, structure: structure, bindings: bindings, time: timeReferences, source: source) else {
+              hasEligibleConversionReferences(
+                  profile, structure: structure, bindings: bindings, time: timeReferences, proofs: (source, recordVersion)
+              ) else {
             return nil
         }
         let absenceRoster = absenceGroups.flatMap(\.references) + [timeReferences.occurredPeriod]
@@ -185,19 +188,15 @@ extension BundleRuleEvidence {
         structure: StructuralProfileEvidence,
         bindings: RequiredBindingProfileEvidence,
         time: ConversionTimeReferences,
-        source: ConversionProvenanceValidation.LogicalSource.Proof?
+        proofs: (source: ConversionProvenanceValidation.OccurrencePlan.Proof?, version: ConversionProvenanceValidation.OccurrencePlan.Proof?)
     ) -> Bool {
         let identity = profile.identity
         guard let role = GeneratedProfileValidation.activeConversionRoleReferences[identity],
               let agent = GeneratedProfileValidation.activeConversionAgentShapes[identity],
-              let sourcePlan = GeneratedProfileValidation.activeConversionLogicalSources[identity] else {
-            return false
-        }
-        let sourceRuleIDs = source == nil ? sourcePlan.ruleIDs : sourcePlan.linkedRuleIDs
-        guard !profile.findings.contains(where: { sourceRuleIDs.contains($0.rule.id) }),
-              !bindings.findings.contains(where: { sourceRuleIDs.contains($0.ruleID) }),
-              sourceRuleIDs.isDisjoint(with: bindings.unresolvedRuleIDs),
-              sourceRuleIDs.isDisjoint(with: bindings.notApplicableRuleIDs) else {
+              let sourcePlan = GeneratedProfileValidation.activeConversionLogicalSources[identity],
+              let versionPlan = GeneratedProfileValidation.activeConversionRecordVersions[identity],
+              sourcePlan.accepts(proofs.source, profile: profile, structure: structure, bindings: bindings),
+              versionPlan.accepts(proofs.version, profile: profile, structure: structure, bindings: bindings) else {
             return false
         }
         let datatypeReferences = agent.verifiedReferences(in: structure, identity: identity)
@@ -208,19 +207,11 @@ extension BundleRuleEvidence {
                 return false
             }
         }
-        if let source {
-            guard source.matches(structure), source.references == sourcePlan.references else {
-                return false
-            }
-        } else if structure.findings.contains(where: { sourceRuleIDs.contains($0.rule.id) })
-                    || structure.invariantFindings.contains(where: { sourceRuleIDs.contains($0.rule.id) }) {
-            return false
-        }
         return time.containsOnlyEligibleReferences(
             profile,
             verifiedAdditional: role.verified(by: bindings, identity: identity) + datatypeReferences,
             requiresAdditional: !datatypeReferences.isEmpty,
-            requiredReferences: source?.references ?? []
+            requiredReferences: (proofs.source?.references ?? []) + (proofs.version?.references ?? [])
         )
     }
 

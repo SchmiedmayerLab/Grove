@@ -10,13 +10,13 @@ import Foundation
 import ModelsR4
 
 extension ConversionProvenanceValidation {
-    struct LogicalSource: Sendable {
+    struct OccurrencePlan: Equatable, Sendable {
         typealias Finding = StructuralProfileEvidence.Finding
         typealias Reference = BundleRuleEvidence.ReferenceObligation.Reference
 
         struct Proof {
             fileprivate let identity: [String]
-            fileprivate let plan: LogicalSource
+            fileprivate let plan: OccurrencePlan
 
             var references: [Reference] { plan.references }
 
@@ -41,18 +41,70 @@ extension ConversionProvenanceValidation {
             }
         }
 
+        let prerequisites: [Finding]
+        let invariantPrerequisites: [InheritedInvariantFinding]
+        let findings: [Finding]
+        let references: [Reference]
+
+        var ruleIDs: Set<Int> { Set(findings.map(\.rule.id)) }
+        var linkedRuleIDs: Set<Int> {
+            ruleIDs.union(prerequisites.map(\.rule.id)).union(invariantPrerequisites.map(\.rule.id))
+        }
+
+        static func hasNoBindingClaims(_ bindings: RequiredBindingProfileEvidence, ruleIDs: Set<Int>) -> Bool {
+            !bindings.findings.contains { ruleIDs.contains($0.ruleID) }
+                && ruleIDs.isDisjoint(with: bindings.unresolvedRuleIDs)
+                && ruleIDs.isDisjoint(with: bindings.notApplicableRuleIDs)
+        }
+
+        fileprivate func prove(in structure: StructuralProfileEvidence) -> Proof? {
+            guard structure.unmappedRuleCount >= findings.count, matches(structure, additions: []) else {
+                return nil
+            }
+            return Proof(identity: structure.identity, plan: self)
+        }
+
+        func accepts(
+            _ proof: Proof?,
+            profile: BundleRuleEvidence.Profile,
+            structure: StructuralProfileEvidence,
+            bindings: RequiredBindingProfileEvidence
+        ) -> Bool {
+            let ids = proof == nil ? ruleIDs : linkedRuleIDs
+            guard !profile.findings.contains(where: { ids.contains($0.rule.id) }), Self.hasNoBindingClaims(bindings, ruleIDs: ids) else {
+                return false
+            }
+            if let proof {
+                return proof.plan == self && proof.matches(structure)
+            }
+            return !structure.findings.contains { ids.contains($0.rule.id) }
+                && !structure.invariantFindings.contains { ids.contains($0.rule.id) }
+        }
+
+        private func matches(_ structure: StructuralProfileEvidence, additions: [Finding]) -> Bool {
+            let linked = linkedRuleIDs
+            guard structure.inventorySHA256 == GeneratedProfileValidation.activeConversionCoverage,
+                  linked.isDisjoint(with: structure.unresolvedRuleIDs),
+                  linked.isDisjoint(with: structure.notApplicableRuleIDs),
+                  structure.invariantFindings.filter({ linked.contains($0.rule.id) }) == invariantPrerequisites else {
+                return false
+            }
+            let expected = prerequisites + additions
+            let actual = structure.findings.filter { linked.contains($0.rule.id) }
+            return actual.count == expected.count && actual.sorted { $0.rule.id < $1.rule.id } == expected.sorted {
+                $0.rule.id < $1.rule.id
+            }
+        }
+    }
+
+    enum LogicalSource {
+        typealias Proof = OccurrencePlan.Proof
+
         private static let rootMembers: Set<String> = [
             "resourceType", "id", "meta", "extension", "target", "occurredDateTime", "occurredPeriod",
             "recorded", "activity", "agent", "entity"
         ]
         private static let entityMembers: Set<String> = ["role", "what", "agent"]
-
-        let prerequisites: [Finding]
-        let findings: [Finding]
-        let references: [Reference]
-
-        var ruleIDs: Set<Int> { Set(findings.map(\.rule.id)) }
-        var linkedRuleIDs: Set<Int> { Set(prerequisites.map(\.rule.id)).union(ruleIDs) }
 
         static func prove(
             _ root: [String: LosslessJSONValue], typed: Provenance, structure: StructuralProfileEvidence
@@ -60,8 +112,7 @@ extension ConversionProvenanceValidation {
             let identity = structure.identity
             let facts = GeneratedProvenanceValidation.self
             guard let plan = GeneratedProfileValidation.activeConversionLogicalSources[identity],
-                  structure.unmappedRuleCount >= plan.findings.count,
-                  plan.matches(structure, additions: []),
+                  let proof = plan.prove(in: structure),
                   root.keys.allSatisfy(rootMembers.contains),
                   root["resourceType"]?.hasExactString("Provenance") == true,
                   let meta = root["meta"]?.object, meta.count == 1,
@@ -84,7 +135,7 @@ extension ConversionProvenanceValidation {
                   !_Concurrency.Task<Never, Never>.isCancelled else {
                 return nil
             }
-            return Proof(identity: identity, plan: plan)
+            return proof
         }
 
         private static func alignsSourceAgent(_ field: LosslessJSONValue?, typed: [ProvenanceAgent]) -> Bool {
@@ -124,20 +175,54 @@ extension ConversionProvenanceValidation {
             return coding.system?.value?.url.absoluteString.utf8.elementsEqual(role.system.utf8) == true
                 && coding.code?.value?.string.utf8.elementsEqual(role.code.utf8) == true
         }
+    }
+}
 
-        private func matches(_ structure: StructuralProfileEvidence, additions: [Finding]) -> Bool {
-            let linked = linkedRuleIDs
-            guard structure.inventorySHA256 == GeneratedProfileValidation.activeConversionCoverage,
-                  linked.isDisjoint(with: structure.unresolvedRuleIDs),
-                  linked.isDisjoint(with: structure.notApplicableRuleIDs),
-                  !structure.invariantFindings.contains(where: { linked.contains($0.rule.id) }) else {
-                return false
+
+extension ConversionProvenanceValidation {
+    /// Diagnostic evidence for the sole, literal record-version Extension in an active, graph-validated entry.
+    enum RecordVersionExtension {
+        static func prove(
+            in entry: [String: LosslessJSONValue], structure: StructuralProfileEvidence
+        ) -> OccurrencePlan.Proof? {
+            let identity = structure.identity
+            guard let plan = GeneratedProfileValidation.activeConversionRecordVersions[identity],
+                  let root = entry["resource"]?.object, root["_extension"] == nil,
+                  root["resourceType"]?.hasExactString("Provenance") == true,
+                  BundleRuleEvidence.Recorder.singleClaim(root)?.utf8.elementsEqual(identity[1].utf8) == true,
+                  entry["_extension"] == nil,
+                  let version = identifier(in: root, url: GeneratedProvenanceValidation.recordVersionURL),
+                  let key = identifier(in: entry, url: BundleWrittenEntryChecks.entryKeyURL),
+                  version.system.utf8.elementsEqual(key.system.utf8),
+                  version.value.utf8.elementsEqual(key.value.utf8),
+                  !_Concurrency.Task<Never, Never>.isCancelled else {
+                return nil
             }
-            let expected = prerequisites + additions
-            let actual = structure.findings.filter { linked.contains($0.rule.id) }
-            return actual.count == expected.count && actual.sorted { $0.rule.id < $1.rule.id } == expected.sorted {
-                $0.rule.id < $1.rule.id
+            // Reuse the existing slice bounds and ele-1/ext-1 results at offset zero.
+            return plan.prove(in: structure)
+        }
+
+        private static func identifier(
+            in object: [String: LosslessJSONValue], url: String
+        ) -> (system: String, value: String)? {
+            // ExchangeGraph binds the two typed record-version identities. Check that their original literals
+            // occupy the same closed wire shapes and agree byte for byte.
+            let role = GeneratedProvenanceValidation.recordVersion
+            guard let extensions = object["extension"]?.array, extensions.count == 1,
+                  let item = extensions.first?.object, item.count == 2,
+                  item["url"]?.hasExactString(url) == true,
+                  let identifier = item["valueIdentifier"]?.object, identifier.count == 3,
+                  let system = identifier["system"]?.string, InheritedInvariantEvaluator.literalAbsoluteURL(system),
+                  let value = identifier["value"]?.string, value.utf8.prefix(257).count <= 256,
+                  ExchangeIdentity.isCanonicalOpaqueIdentifierValue(value),
+                  let type = identifier["type"]?.object, type.count == 1,
+                  let codings = type["coding"]?.array, codings.count == 1,
+                  let coding = codings.first?.object, coding.count == 2,
+                  coding["system"]?.hasExactString(role.system) == true,
+                  coding["code"]?.hasExactString(role.code) == true else {
+                return nil
             }
+            return (system, value)
         }
     }
 }

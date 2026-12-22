@@ -404,6 +404,18 @@ def agent_shape_rows(coverage, applications):
     return lines + ["    ]"]
 
 
+def occurrence_finding(coverage, snapshot, identity, number, path, kind, value, parents, count, owner_ids, *,
+                       element=None, selected=False):
+    item = coverage["rules"][number]
+    require(number in snapshot["snapshotRules"] and number in owner_ids
+            and item == {"element": element or path, "path": path, "kind": kind, "value": value, "executionStatus": "unresolved"},
+            f"unexpected Provenance occurrence rule: {number}")
+    rule = f'.init(id: {number}, fingerprint: "{fingerprint(identity, "rule", item)}")'
+    selection = ", selectedOccurrenceIndices: [0]" if selected else ""
+    return (f".init(rule: {rule}, passed: true, occurrenceCount: {count}, "
+            f"parentIndices: {parents}, failedOccurrenceIndices: []{selection}),")
+
+
 def logical_source_rows(coverage, applications):
     """Bind the supported literal Reference and Identifier proof to its snapshot."""
     snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
@@ -431,18 +443,9 @@ def logical_source_rows(coverage, applications):
         bounds += [(maximum, path, "max", "1", parents, 1), (minimum, path, "min", 1, parents, 1)]
     edges = [(435, what, "Reference"), (439, identifier, "Identifier"), (444, identifier + ".system", "uri"),
              (446, identifier + ".type", "CodeableConcept"), (449, identifier + ".value", "string")]
-    lines = ["    static let activeConversionLogicalSources: [[String]: ConversionProvenanceValidation.LogicalSource] = ["]
+    lines = ["    static let activeConversionLogicalSources: [[String]: ConversionProvenanceValidation.OccurrencePlan] = ["]
     for identity, _, owners, *_ in applications:
         snapshot = snapshots[tuple(identity)]
-
-        def finding(number, path, kind, value, parents, count, owner_ids):
-            item = coverage["rules"][number]
-            require(number in snapshot["snapshotRules"] and number in owner_ids
-                    and item == {"element": path, "path": path, "kind": kind, "value": value, "executionStatus": "unresolved"},
-                    f"unexpected logical source rule: {number}")
-            rule = f'.init(id: {number}, fingerprint: "{fingerprint(identity, "rule", item)}")'
-            return (f".init(rule: {rule}, passed: true, occurrenceCount: {count}, "
-                    f"parentIndices: {parents}, failedOccurrenceIndices: []),")
 
         refs = []
         for expected, path, datatype in edges:
@@ -451,11 +454,80 @@ def logical_source_rows(coverage, applications):
             refs.append(reference_initializer(identity, number, ref) + ",")
         lines.append(f"        {canonical_json(identity)}: .init(")
         lines.append("            prerequisites: [")
-        lines.extend("                " + finding(*row, owners["structural"] | owners["nested"]) for row in bounds)
-        lines.append("            ], findings: [")
-        lines.extend("                " + finding(*row, 1, owners["unresolved"]) for row in kinds)
+        lines.extend("                " + occurrence_finding(coverage, snapshot, identity, *row, owners["structural"] | owners["nested"]) for row in bounds)
+        lines.extend(["            ], invariantPrerequisites: [], findings: ["])
+        lines.extend("                " + occurrence_finding(coverage, snapshot, identity, *row, 1, owners["unresolved"]) for row in kinds)
         lines.append("            ], references: [")
         lines.extend("                " + ref for ref in refs)
+        lines.extend(["            ]", "        ),"])
+    return lines + ["    ]"]
+
+
+def record_version_rows(coverage, applications):
+    """Project the R4 Extension shape and URL discriminator, leaving the imposed profile open."""
+    snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
+    core = "http://hl7.org/fhir/StructureDefinition/"
+    path = "Provenance.extension"
+    slice_element = path + ":recordVersion"
+
+    def core_rules(owner, element):
+        snapshot = snapshots[("hl7.fhir.r4.core#4.0.1", core + owner, "4.0.1")]
+        return [coverage["rules"][i] for i in snapshot["snapshotRules"]
+                if coverage["rules"][i]["element"] == element]
+
+    def constraint(owner, key, expression):
+        value, = [item["value"] for item in core_rules(owner, owner)
+                  if item["kind"] == "constraint" and item["value"]["key"] == key]
+        require(value["expression"] == expression and value["severity"] == "error", f"unexpected {key}")
+        return {**value, "source": core + owner}
+
+    url_rules = core_rules("Extension", "Extension.url")
+    require({row["kind"]: row["value"] for row in url_rules if row["kind"] in {"min", "max", "type"}}
+            == {"min": 1, "max": "1", "type": [{"code": "http://hl7.org/fhirpath/System.String",
+                "extension": [{"url": core + "structuredefinition-fhir-type", "valueUrl": "uri"}]}]},
+            "unexpected R4 Extension URL")
+    require({"code": "Identifier"} in next(row["value"] for row in core_rules("Extension", "Extension.value[x]")
+                                          if row["kind"] == "type"), "missing R4 Identifier choice")
+    version_url = "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-record-version"
+    version = snapshots[("org.grovealliance.fhir.mobile#0.10.0", version_url, "0.10.0")]
+    require(any(coverage["rules"][i] == {
+        "element": "Extension.url", "path": "Extension.url", "kind": "fixedUri",
+        "value": version_url, "executionStatus": "unresolved",
+    } for i in version["snapshotRules"]), "unexpected record-version discriminator")
+    ele = constraint("Element", "ele-1", "hasValue() or (children().count() > id.count())")
+    ext = constraint("Extension", "ext-1", "extension.exists() != value.exists()")
+    lines = ["    static let activeConversionRecordVersions: [[String]: ConversionProvenanceValidation.OccurrencePlan] = ["]
+    for identity, _, owners, *_ in applications:
+        snapshot = snapshots[tuple(identity)]
+        lines.extend([f"        {canonical_json(identity)}: .init(", "            prerequisites: ["])
+        for number, element, kind, expected in (
+            (1516, path, "max", "*"), (1517, path, "min", 1),
+            (1524, slice_element, "max", "1"), (1525, slice_element, "min", 1),
+        ):
+            lines.append("                " + occurrence_finding(
+                coverage, snapshot, identity, number, path, kind, expected, [], 1, owners["unresolved"], element=element
+            ))
+        lines.append("            ], invariantPrerequisites: [")
+        for number, expected in ((1521, ele), (1522, ext)):
+            item = coverage["rules"][number]
+            require(number in snapshot["snapshotRules"] and number in owners["inherited"]
+                    and item == {"element": slice_element, "path": path, "kind": "constraint", "value": expected,
+                                 "executionStatus": "unresolved"}, f"unexpected record-version invariant: {number}")
+            lines.append(f'                .init(rule: .init(id: {number}, fingerprint: "{fingerprint(identity, "rule", item)}"), '
+                         "occurrenceIndices: [0], passed: true),")
+        lines.append("            ], findings: [")
+        for number, element, kind, expected in (
+            (1518, path, "slicing", {"discriminator": [{"path": "url", "type": "value"}], "ordered": False, "rules": "open"}),
+            (1519, path, "type", [{"code": "Extension"}]),
+        ):
+            lines.append("                " + occurrence_finding(
+                coverage, snapshot, identity, number, path, kind, expected, [], 1, owners["unresolved"], element=element, selected=True
+            ))
+        lines.append("            ], references: [")
+        for expected, element in ((453, path), (454, slice_element)):
+            number, ref = core_reference(coverage, snapshot, element, "datatype", core + "Extension", "StructureDefinition")
+            require(number == expected and ref["executionStatus"] == "unresolved", "unexpected record-version datatype edge")
+            lines.append("                " + reference_initializer(identity, number, ref) + ",")
         lines.extend(["            ]", "        ),"])
     return lines + ["    ]"]
 
@@ -483,5 +555,6 @@ def active_provenance_swift(coverage, catalog, opaque, presence, coverage_sha):
                               *populated_bound_rows(coverage, identities),
                               *agent_shape_rows(coverage, apps),
                               *logical_source_rows(coverage, apps),
+                              *record_version_rows(coverage, apps),
                               *time_reference_rows(coverage, identities),
                               *entity_role_reference_rows(coverage, identities), "}", ""])

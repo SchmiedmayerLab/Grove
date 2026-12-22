@@ -114,7 +114,17 @@ struct ProvenancePopulatedBoundsTests {
         #expect(structure.findings.filter { source.ruleIDs.contains($0.rule.id) } == source.findings)
         #expect(source.prerequisites.allSatisfy(structure.findings.contains))
         #expect(source.ruleIDs.isSubset(of: coverage.verifiedRuleIDs))
-        #expect(coverage.unresolvedReferenceIDs.count == (fixture.entryIndex == 9 ? 35 : 25))
+        let version = try #require(GeneratedProfileValidation.activeConversionRecordVersions[structure.identity])
+        #expect(version.ruleIDs == [1518, 1519])
+        #expect(version.invariantPrerequisites.map(\.rule.id) == [1521, 1522])
+        #expect(version.invariantPrerequisites.allSatisfy(structure.invariantFindings.contains))
+        #expect(version.linkedRuleIDs.isSubset(of: coverage.verifiedRuleIDs))
+        #expect(version.references.map(\.id) == [453, 454])
+        #expect(structure.findings.filter { version.ruleIDs.contains($0.rule.id) } == version.findings)
+        #expect(version.findings.allSatisfy { $0.selectedOccurrenceIndices == [0] })
+        #expect(verifiedReferences.filter { [453, 454].contains($0.id) } == version.references)
+        #expect(coverage.unresolvedRuleIDs.contains(1527) && coverage.unresolvedReferenceIDs.contains(455))
+        #expect(coverage.unresolvedReferenceIDs.count == (fixture.entryIndex == 9 ? 33 : 23))
         #expect(Set([436, 445]).isSubset(of: coverage.unresolvedReferenceIDs))
         #expect(coverage.unresolvedRuleIDs.contains(1707))
         #expect(inspection.result == WearableProfileValidator.validate(graph: graph))
@@ -453,6 +463,14 @@ struct ProvenancePopulatedBoundsTests {
         let structure = try #require(inspected.structure)
         let bindings = try #require(inspected.requiredBindings)
         #expect(inspected.activeCoverage != nil)
+        let shortened = ConversionProvenanceValidation.OccurrencePlan(
+            prerequisites: [],
+            invariantPrerequisites: plan.invariantPrerequisites,
+            findings: plan.findings,
+            references: plan.references
+        )
+        #expect(plan.accepts(proof, profile: profile, structure: structure, bindings: bindings))
+        #expect(!shortened.accepts(proof, profile: profile, structure: structure, bindings: bindings))
         let entryWithUnknownContent: LosslessJSONValue = .object(["resource": .object(root), "unknown": .boolean(true)])
         let unknown = BundleRuleEvidence.Recorder.provenance(
             index: 0,
@@ -495,6 +513,141 @@ struct ProvenancePopulatedBoundsTests {
                 profile: altered, structure: structure, bindings: bindings, source: proof
             ) == nil)
         }
+    }
+
+    @Test
+    func recordVersionRequiresTheOriginalExtensionAndEntryKey() throws {
+        let entry = try recordVersionEntry()
+        let root = try #require(entry["resource"]?.object)
+        let version = try #require(root["extension"]?.array?.first?.object)
+        let identifier = try #require(version["valueIdentifier"]?.object)
+        let shadow: LosslessJSONValue = .object(["id": .string("shadow")])
+        let good = recordVersionEvidence(entry, root: root)
+        #expect(good.activeCoverage?.verifiedRuleIDs.contains(1518) == true)
+        #expect(good.profile?.verifiedReferences.map(\.id).filter { [453, 454].contains($0) } == [453, 454])
+
+        let changedID = identifier.merging(["value": .string("v0:key:2:" + String(repeating: "a", count: 43))]) { _, new in new }
+        let alteredExtensions: [[LosslessJSONValue]] = [
+            [.object(version.merging(["url": .string("https://example.org/version")]) { _, new in new })],
+            [.object(version), .object(version)],
+            [.object(["url": .string("https://example.org/sibling"), "valueBoolean": .boolean(true)]), .object(version)],
+            [.object(version.merging(["valueIdentifier": .object(changedID)]) { _, new in new })],
+            [.object(version.merging(["_url": shadow]) { _, new in new })],
+            [.object(version.merging(["_valueIdentifier": shadow]) { _, new in new })],
+            [.object(version.merging(["valueIdentifier": .object(identifier.merging(["_value": shadow]) { _, new in new })]) { _, new in new })],
+            [.object(version.merging(["extension": .array([shadow])]) { _, new in new })],
+            [.object(version.merging(["valueString": .string("other choice")]) { _, new in new })],
+            [.object(version.merging(["modifierExtension": .array([shadow])]) { _, new in new })]
+        ]
+        for extensions in alteredExtensions {
+            let changed = root.merging(["extension": .array(extensions)]) { _, new in new }
+            let changedEntry = entry.merging(["resource": .object(changed)]) { _, new in new }
+            expectNoRecordVersion(recordVersionEvidence(changedEntry, root: changed))
+        }
+        let modifiedEntry = entry.merging(["modifierExtension": .array([shadow])]) { _, new in new }
+        expectNoRecordVersion(recordVersionEvidence(modifiedEntry, root: root))
+        expectNoRecordVersion(recordVersionEvidence(entry, root: root, knownEnvelope: false))
+        let mismatchedRoot = root.merging(["_extension": shadow]) { _, new in new }
+        expectNoRecordVersion(recordVersionEvidence(entry, root: mismatchedRoot))
+        let wrongKey = LosslessJSONValue.array([
+            .object(["url": .string(BundleWrittenEntryChecks.entryKeyURL), "valueIdentifier": .object(changedID)])
+        ])
+        expectNoRecordVersion(recordVersionEvidence(entry.merging(["extension": wrongKey]) { _, new in new }, root: root))
+    }
+
+    @Test
+    func recordVersionRejectsSplicedPrerequisitesAndConflictingDispositions() throws {
+        let entry = try recordVersionEntry()
+        let root = try #require(entry["resource"]?.object)
+        let base = try agentShape(in: root)
+        let proof = try #require(ConversionProvenanceValidation.RecordVersionExtension.prove(in: entry, structure: base))
+        let plan = try #require(GeneratedProfileValidation.activeConversionRecordVersions[base.identity])
+        let foreign = try #require(GeneratedProfileValidation.activeConversionRecordVersions.first { $0.key != base.identity }?.value)
+        let original = try #require(plan.prerequisites.first)
+        let borrowed = try #require(foreign.prerequisites.first)
+        let missing = base.findings.filter { $0.rule.id != original.rule.id }
+        for rows in [missing, missing + [borrowed], base.findings + [original]] {
+            let altered = replacingFindings(in: base, structure: rows, invariants: base.invariantFindings)
+            #expect(ConversionProvenanceValidation.RecordVersionExtension.prove(in: entry, structure: altered) == nil)
+        }
+
+        let invariant = try #require(plan.invariantPrerequisites.first)
+        let foreignInvariant = try #require(foreign.invariantPrerequisites.first)
+        let rest = base.invariantFindings.filter { $0.rule.id != invariant.rule.id }
+        for rows in [rest, rest + [foreignInvariant], base.invariantFindings + [invariant]] {
+            let altered = replacingFindings(in: base, structure: base.findings, invariants: rows)
+            #expect(ConversionProvenanceValidation.RecordVersionExtension.prove(in: entry, structure: altered) == nil)
+        }
+
+        let evidence = recordVersionEvidence(entry, root: root)
+        let profile = try #require(evidence.profile)
+        let structure = try #require(evidence.structure)
+        let bindings = try #require(evidence.requiredBindings)
+        let shortened = ConversionProvenanceValidation.OccurrencePlan(
+            prerequisites: plan.prerequisites,
+            invariantPrerequisites: [],
+            findings: plan.findings,
+            references: plan.references
+        )
+        #expect(plan.accepts(proof, profile: profile, structure: structure, bindings: bindings))
+        #expect(!shortened.accepts(proof, profile: profile, structure: structure, bindings: bindings))
+        #expect(BundleRuleEvidence.reconcileActiveProvenance(
+            profile: profile, structure: structure, bindings: bindings, source: nil, recordVersion: proof
+        ) != nil)
+        #expect(BundleRuleEvidence.reconcileActiveProvenance(
+            profile: profile, structure: structure, bindings: bindings, source: nil
+        ) == nil)
+        let conflicting = RequiredBindingProfileEvidence(
+            identity: bindings.identity,
+            inventorySHA256: bindings.inventorySHA256,
+            findings: bindings.findings,
+            unresolvedRuleIDs: bindings.unresolvedRuleIDs,
+            notApplicableRuleIDs: bindings.notApplicableRuleIDs + [original.rule.id],
+            choiceApplicability: bindings.choiceApplicability
+        )
+        #expect(BundleRuleEvidence.reconcileActiveProvenance(
+            profile: profile, structure: structure, bindings: conflicting, source: nil, recordVersion: proof
+        ) == nil)
+        let altered = BundleRuleEvidence.Profile(
+            identity: profile.identity,
+            effectiveRuleCount: profile.effectiveRuleCount,
+            effectiveReferenceCount: profile.effectiveReferenceCount,
+            findings: profile.findings,
+            inapplicableReferences: profile.inapplicableReferences,
+            verifiedReferences: profile.verifiedReferences.filter { $0.id != 454 }
+        )
+        #expect(BundleRuleEvidence.reconcileActiveProvenance(
+            profile: altered, structure: structure, bindings: bindings, source: nil, recordVersion: proof
+        ) == nil)
+    }
+
+    private func recordVersionEntry() throws -> [String: LosslessJSONValue] {
+        var root = try #require(LosslessJSONValue(parsing: Self.original).object)
+        var version = try #require(root["extension"]?.array?.first?.object)
+        var identifier = try #require(version["valueIdentifier"]?.object)
+        identifier["value"] = .string("v0:key:1:" + String(repeating: "a", count: 43))
+        version["valueIdentifier"] = .object(identifier)
+        root["extension"] = .array([.object(version)])
+        return [
+            "resource": .object(root),
+            "fullUrl": .string("urn:uuid:6ebccd5b-7e54-5cf7-834c-073cec12ac8d"),
+            "extension": .array([
+                .object(["url": .string(BundleWrittenEntryChecks.entryKeyURL), "valueIdentifier": .object(identifier)])
+            ])
+        ]
+    }
+
+    private func recordVersionEvidence(
+        _ entry: [String: LosslessJSONValue], root: [String: LosslessJSONValue], knownEnvelope: Bool = true
+    ) -> BundleRuleEvidence.ProvenanceEvidence {
+        BundleRuleEvidence.Recorder.provenance(
+            index: 0, context: (.object(entry), knownEnvelope), root: root, result: .init(errors: [], unresolved: []), targets: []
+        )
+    }
+
+    private func expectNoRecordVersion(_ evidence: BundleRuleEvidence.ProvenanceEvidence) {
+        #expect(evidence.structure?.findings.contains { [1518, 1519].contains($0.rule.id) } != true)
+        #expect(evidence.profile?.verifiedReferences.contains { [453, 454].contains($0.id) } != true)
     }
 
     private func logicalSourceRoot() throws -> [String: LosslessJSONValue] {
