@@ -125,11 +125,14 @@ extension ManagedAsynchronousAccess where E == any Error {
     /// - Parameter error: A custom error that is thrown instead of the cancellation error.
     public func cancelAll(error: E? = nil) {
         markCancelled()
-        if let continuation {
-            self.continuation = nil
-            continuation.resume(throwing: error ?? CancellationError())
-        }
+        let continuation = self.continuation
+        self.continuation = nil
+        continuation?.resume(throwing: error ?? CancellationError())
         access.cancelAll()
+        // Cancel queued waits before returning the active access's permit.
+        if continuation != nil {
+            access.signal()
+        }
     }
 }
 
@@ -179,10 +182,13 @@ extension ManagedAsynchronousAccess where Value == Void, E == Never {
     /// The continuation will be resumed. Make sure to propagate cancellation information yourself.
     public func cancelAll() {
         markCancelled()
-        if let continuation {
-            self.continuation = nil
-            continuation.resume()
-        }
+        let continuation = self.continuation
+        self.continuation = nil
+        continuation?.resume()
         access.cancelAll()
+        // Cancel queued waits before returning the active access's permit.
+        if continuation != nil {
+            access.signal()
+        }
     }
 }
