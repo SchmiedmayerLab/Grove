@@ -40,10 +40,12 @@ public final class StudyEnrollment: Identifiable {
         StudyManager.studyBundlesDirectory.appendingPathComponent(self.id.uuidString, conformingTo: .studyBundle)
     }
     
-    /// The study.
+    /// The study package for the currently **adopted** revision.
     ///
-    /// - Note: In some circumstances (e.g., if the `StudyDefinition` schema changes, and this enrollment has yet to be updated),
-    ///     this value may initially be `nil` for a bit, until ``StudyManager/informAboutStudies(_:)`` was called.
+    /// - Note: In some circumstances (e.g., if the `StudyDefinition` schema changes, and this enrollment has yet to be
+    ///     updated), this value may initially be `nil` until the app adopts a compatible revision with
+    ///     ``StudyManager/adoptStudyRevision(_:)`` (discovery via ``StudyManager/informAboutStudies(_:)`` alone does
+    ///     not refresh this package).
     @Transient public private(set) lazy var studyBundle: StudyBundle? = {
         try? .init(bundleUrl: studyBundleUrl)
     }()
