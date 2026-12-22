@@ -718,7 +718,10 @@ extension StudyManager {
     ///     ofType sampleType: SampleType<Sample>
     /// ) async throws -> HealthKitAnchorCommitAction? {
     ///     // if the fetch fails, this throws, and the samples will be delivered again
-    ///     guard try await !studyManager.fetchStudyEnrollments().isEmpty else {
+    ///     let isEnrolled = try await MainActor.run {
+    ///         try !studyManager.fetchStudyEnrollments().isEmpty
+    ///     }
+    ///     guard isEnrolled else {
     ///         return nil
     ///     }
     ///     // ...
