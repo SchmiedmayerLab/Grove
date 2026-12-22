@@ -59,6 +59,7 @@ extension BundleRuleEvidence {
         case entity
         case entityWhat
         case entityIdentifier
+        case observationReferenceRange
 
         private func missing(_ member: String, in object: [String: LosslessJSONValue]) -> Bool {
             object[member] == nil && object["_" + member] == nil
@@ -66,8 +67,8 @@ extension BundleRuleEvidence {
 
         func isAbsent(_ member: String, in root: [String: LosslessJSONValue]) -> Bool {
             switch self {
-            case .root:
-                return missing(member, in: root)
+            case .root, .observationReferenceRange:
+                return missing(member, in: root) && (self == .root || componentRangesAreAbsent(in: root))
             case .identifier:
                 return identifierMemberIsAbsent(member, in: root)
             case .agent:
@@ -94,6 +95,25 @@ extension BundleRuleEvidence {
                     }
                     return missing(member, in: object)
                 }
+            }
+        }
+
+        // Observation.component.referenceRange reuses the root definition by contentReference.
+        private func componentRangesAreAbsent(in root: [String: LosslessJSONValue]) -> Bool {
+            guard root["_component"] == nil else {
+                return false
+            }
+            guard let written = root["component"] else {
+                return true
+            }
+            guard let components = written.array, !components.isEmpty else {
+                return false
+            }
+            return components.allSatisfy { component in
+                guard let object = component.object, !object.isEmpty else {
+                    return false
+                }
+                return missing("referenceRange", in: object)
             }
         }
 

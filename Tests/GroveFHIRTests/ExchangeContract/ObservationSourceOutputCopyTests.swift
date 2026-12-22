@@ -193,7 +193,17 @@ extension ObservationSourceOutputCopyTests {
             let copy = copies.first { $0.identity == identity }
             let references = try #require(GeneratedProfileValidation.wearableObservationScopes[identity]?.references)
             let verified = Set(copy?.verifiedReferences.map(\.id) ?? [])
-            #expect(coverage.unresolvedReferenceIDs == references.filter { !verified.contains($0) })
+            let groups = try #require(GeneratedProfileValidation.observationReferenceAbsenceGroups[identity])
+            let expected = groups
+                .filter { $0.member != "component" || report.heartRate != nil }
+                .flatMap(\.references)
+                .sorted { $0.id < $1.id }
+            #expect(application.inapplicableReferences == expected)
+            #expect(expected.count == (report.heartRate == nil ? 38 : 46))
+            let absent = Set(expected.map(\.id))
+            #expect(verified.isDisjoint(with: absent))
+            #expect(coverage.unresolvedReferenceIDs == references.filter { !verified.contains($0) && !absent.contains($0) })
+            #expect(Set([159, 161, 297]).isSubset(of: coverage.unresolvedReferenceIDs))
             let occurrences = try conditionalOccurrenceEvidenceIDs(structure, excluding: [])
             let accounted = Set(coverage.verifiedRuleIDs + coverage.notApplicableRuleIDs)
             conditional += occurrences.intersection(accounted).count
@@ -263,5 +273,126 @@ extension ObservationSourceOutputCopyTests {
             withUnsafeCurrentTask { $0?.cancel() }
             #expect(BundleRuleEvidence.observations(in: root, indices: [index], proofs: proofs).isEmpty)
         }.value
+    }
+}
+
+
+extension ObservationSourceOutputCopyTests {
+    @Test
+    func referenceGroupsMatchOriginalSnapshotFingerprints() throws {
+        // SHA-256 of member:id:fingerprint lines from the pinned inventory, ordered by member and reference ID.
+        let digests = [
+            "grove-mobile-heart-rate": "f645fc2d1714105ac846950d5c1082e083e4efef3cc97c494c35f79226c8f4b7",
+            "grove-mobile-blood-pressure": "e760720596e13f959b876a686de7806b211431beaf68c425554c96a0341bccee",
+            "healthkit-observation": "8063eb21a1bbc8dafa6f70c3c6a93eab8bec0eb980a9418e18ec2ad037896cbe",
+            "withings-observation": "1cfc62b313e0b25499e8a4c022e54d6e9f5ee116f6535effb057594a9f380880",
+            "bp": "102beddde0d865f731a95e13af395e94b3034cefa6aff8964e87b4fe8d14bfc3",
+            "heartrate": "f15fcbe0cba2f4cf9f4815bdb36dce7bbd72aa6f6f18c5c43049579659847a88",
+            "vitalsigns": "205835778f899a9ce4f584374983518a63c08226ac8df15a228f029a5556c607"
+        ]
+        let owners = GeneratedProfileValidation.observationReferenceAbsenceGroups
+        #expect(owners.count == digests.count)
+        for (identity, groups) in owners {
+            let name = try #require(identity[1].split(separator: "/").last)
+            let expected = try #require(digests[String(name)])
+            let rows = groups.flatMap { group in
+                group.references.map { "\(group.member):\($0.id):\($0.fingerprint)" }
+            }
+            let hash = SHA256.hash(data: Data(rows.joined(separator: "\n").utf8))
+            #expect(hash.map { String(format: "%02x", $0) }.joined() == expected)
+        }
+    }
+
+    @Test
+    func populatedObservationBranchesKeepTheirOriginalReferences() throws {
+        let record = try ExchangeRecordFixtures.record()
+        let original = try inspectedObservation(record.json)
+        let reference: [String: Any] = [
+            "type": "Observation", "identifier": ["system": "https://study.example.org/records", "value": "one"]
+        ]
+        let linked = try inspectedObservation(ExchangeRecordFixtures.json(of: record, changing: "Observation") {
+            $0["performer"] = [["display": "Practitioner"]]
+            $0["derivedFrom"] = [reference]
+        })
+        for application in linked.applications {
+            let groups = try #require(GeneratedProfileValidation.observationReferenceAbsenceGroups[application.structure.identity])
+            let retained = groups.filter { $0.member == "performer" || $0.member == "derivedFrom" }
+            let ids = Set(retained.flatMap(\.references).map(\.id))
+            #expect(ids.count == 14 && ids.isSubset(of: application.coverage.unresolvedReferenceIDs))
+            #expect(application.inapplicableReferences.count == 32)
+        }
+        let populated = try ExchangeRecordFixtures.json(of: record, changing: "Observation") { observation in
+            observation["performer"] = [["display": "Practitioner"]]
+            observation["derivedFrom"] = [reference]
+            observation["basedOn"] = [["display": "Order"]]
+            observation["partOf"] = [["display": "Procedure"]]
+            let component: [String: Any] = ["code": ["text": "Context"], "referenceRange": [["text": "Range"]]]
+            observation["component"] = [component]
+        }
+        let present = try inspectedObservation(populated)
+        let direct = try inspectedObservation(ExchangeRecordFixtures.json(of: record, changing: "Observation") {
+            $0["referenceRange"] = [["text": "Range"]]
+        })
+        for application in original.applications {
+            let identity = application.structure.identity
+            let groups = try #require(GeneratedProfileValidation.observationReferenceAbsenceGroups[identity])
+            let all = Set(groups.flatMap(\.references).map(\.id))
+            #expect(all.count == 46 && all == Set(application.inapplicableReferences.map(\.id)))
+            let reached = try #require(present.applications.first { $0.structure.identity == identity })
+            #expect(reached.inapplicableReferences.isEmpty)
+            #expect(all.isSubset(of: reached.coverage.unresolvedReferenceIDs))
+            let ranges = try #require(groups.first { $0.member == "referenceRange" })
+            let root = try #require(direct.applications.first { $0.structure.identity == identity })
+            #expect(Set(ranges.references.map(\.id)).isSubset(of: root.coverage.unresolvedReferenceIDs))
+            #expect(root.inapplicableReferences.count == 36)
+        }
+    }
+
+    private func inspectedObservation(_ bytes: Data) throws -> BundleRuleEvidence.ObservationEvidence {
+        let graph = try ExchangeGraph(validating: bytes, kind: .active)
+        let inspection = WearableProfileValidator.validateWithBundleRuleEvidence(graph: graph)
+        let evidence = try #require(inspection.evidence)
+        #expect(inspection.result == WearableProfileValidator.validate(graph: graph))
+        #expect(inspection.result.diagnostics.contains { $0.code == "profile.graph-coverage" })
+        #expect(evidence.bundleSHA256 == Data(SHA256.hash(data: bytes)))
+        #expect(!evidence.complete && !WearableProfileValidator.admissionQualified)
+        return try #require(evidence.observations.first)
+    }
+
+    @Test
+    func malformedMembersCannotSupplyObservationAbsence() throws {
+        let record = try ExchangeRecordFixtures.record()
+        let original = try inspectedObservation(record.json)
+        let application = try #require(original.applications.first)
+        let groups = try #require(GeneratedProfileValidation.observationReferenceAbsenceGroups[application.structure.identity])
+        let entries = try #require(LosslessJSONValue(parsing: record.json).object?["entry"]?.array)
+        let root = try #require(entries[original.entryIndex].object?["resource"]?.object)
+        for group in groups {
+            #expect(group.isAbsent(in: root))
+            for key in [group.member, "_" + group.member] {
+                var altered = root
+                altered[key] = .null
+                #expect(!group.isAbsent(in: altered))
+                let bytes = try ExchangeRecordFixtures.json(of: record, changing: "Observation") { $0[key] = NSNull() }
+                #expect(throws: ExchangeGraphError.self) { try ExchangeGraph(validating: bytes, kind: .active) }
+            }
+        }
+        let range = try #require(groups.first { $0.member == "referenceRange" })
+        #expect(!range.isAbsent(in: ["component": .array([.object(["_referenceRange": .null])])]))
+        #expect(!range.isAbsent(in: ["_component": .null]))
+    }
+
+    @Test
+    func originalComponentModifierWithholdsObservationEvidence() throws {
+        let bytes = try ExchangeRecordFixtures.json(of: ExchangeRecordFixtures.record(), changing: "Observation") {
+            let modifier: [String: Any] = ["url": "https://example.org/unknown", "valueBoolean": true]
+            let component: [String: Any] = ["code": ["text": "Context"], "modifierExtension": [modifier]]
+            $0["component"] = [component]
+        }
+        let graph = try ExchangeGraph(validating: bytes, kind: .active)
+        let inspection = WearableProfileValidator.validateWithBundleRuleEvidence(graph: graph)
+        #expect(inspection.evidence?.observations.isEmpty == true)
+        #expect(inspection.result == WearableProfileValidator.validate(graph: graph))
+        #expect(!WearableProfileValidator.admissionQualified)
     }
 }

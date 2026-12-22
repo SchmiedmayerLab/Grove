@@ -151,23 +151,60 @@ def source_output_copy_rows(coverage, protocol):
     return lines + ["    ]"]
 
 
+def reference_absence_rows(coverage, owner):
+    """Only unsliced, fixed paths with a single resolved target per inventory edge."""
+    members = {
+        "basedOn": (), "derivedFrom": (), "partOf": (), "performer": (),
+        "component": ("code", "dataAbsentReason", "extension", "interpretation"),
+        "referenceRange": ("age", "appliesTo", "extension", "high", "low", "text", "type"),
+    }
+    rules = [coverage["rules"][i] for i in owner["snapshotRules"]]
+    ordinary = {r["element"] for r in rules if r["kind"] == "isModifier" and r["element"] == r["path"]
+                and r["value"] is False}
+    optional = {r["element"] for r in rules if r["kind"] == "min" and r["element"] == r["path"] and r["value"] == 0}
+    identity = owner["identity"]
+    lines = [f"        {canonical_json(identity)}: ["]
+    for member, children in sorted(members.items()):
+        root = "Observation." + member
+        if root not in optional:
+            continue
+        paths = {root, *(root + "." + child for child in children)}
+        require(paths <= ordinary, f"unexpected Observation modifier or path: {member}")
+        scope = "observationReferenceRange" if member == "referenceRange" else "root"
+        lines.append(f"            .init(scope: .{scope}, member: {canonical_json(member)}, references: [")
+        for number in sorted(owner["references"]):
+            ref = coverage["references"][number]
+            if ref["element"] not in paths or ref["relation"] not in {"datatype", "binding", "referenceTarget"}:
+                continue
+            require(ref["applicability"] == "conditional" and ref["executionStatus"] == "unresolved"
+                    and ref["resolution"] == "resolved" and not ref["definitionConflicts"]
+                    and len(ref["candidates"]) == 1 and ref["availableCandidates"] == ref["candidates"],
+                    f"ambiguous Observation reference: {number}")
+            lines.append(f"                {reference_initializer(identity, number, ref)},")
+        lines.append("            ]),")
+    return lines + ["        ],"]
+
+
 def wearable_observation_rows(coverage, coverage_sha256):
     """Retain exact reference rosters and explicit non-modifier declarations for the selected scalar snapshots."""
     declaration = "    static let wearableObservationScopes: [[String]: (references: [Int], nonModifiers: [Int])]"
+    groups = "    static let observationReferenceAbsenceGroups: [[String]: [BundleRuleEvidence.ReferenceAbsenceGroup]]"
     if coverage_sha256 != RESOURCE_COPY_COVERAGE_SHA256:
-        return [declaration + " = [:]"]
+        return [declaration + " = [:]", groups + " = [:]"]
+    absence = [groups + " = ["]
     lines = [declaration + " = ["]
     for canonical in (MOBILE, GROVE + "mobile/StructureDefinition/grove-mobile-blood-pressure", HEALTHKIT, WITHINGS,
                       FHIR + "heartrate", FHIR + "bp", FHIR + "vitalsigns"):
         owner, = [row for row in coverage["snapshots"] if row["identity"][1] == canonical]
         require(owner["type"] == "Observation" and owner["snapshotPresent"], "unavailable wearable Observation")
+        absence.extend(reference_absence_rows(coverage, owner))
         metadata = [i for i in owner["snapshotRules"] if coverage["rules"][i]["kind"] == "isModifier"
                     and coverage["rules"][i]["value"] is False]
         lines.extend([f'        {canonical_json(owner["identity"])}: (',
                       f'            references: {canonical_json(sorted(owner["references"]))},',
                       f'            nonModifiers: {canonical_json(sorted(metadata))}',
                       "        ),"])
-    return lines + ["    ]"]
+    return lines + ["    ]", *absence, "    ]"]
 
 
 def observation_swift(coverage, coverage_sha256, opaque_projection, presence_projection, protocol):

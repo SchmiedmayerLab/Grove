@@ -345,6 +345,7 @@ extension BundleRuleEvidence {
         package struct Application: Equatable, Sendable {
             package let structure: StructuralProfileEvidence
             package let requiredBindings: RequiredBindingProfileEvidence
+            package let inapplicableReferences: [ReferenceObligation.Reference]
             package let coverage: ProfileCoverage
         }
 
@@ -365,6 +366,7 @@ extension BundleRuleEvidence {
         }
         let composed: [ObservationEvidence] = indices.compactMap { index in
             guard !Task.isCancelled, entries.indices.contains(index),
+                  entries[index].object?["_resource"] == nil,
                   let source = proofs.observationSource(at: index),
                   let written = entries[index].object?["resource"], let resource = written.object,
                   let (profile, _) = ScalarObservationProfile.claim(in: resource),
@@ -412,10 +414,13 @@ extension BundleRuleEvidence {
               GeneratedProfileValidation.heartRateAdmissionCoverageSHA256 == GeneratedProfileValidation.coverageSHA256,
               let application = applications.first(where: { $0.identity == identity }),
               let roster = GeneratedProfileValidation.wearableObservationScopes[identity],
+              let groups = GeneratedProfileValidation.observationReferenceAbsenceGroups[identity],
+              let root = written.object,
               structure.unresolvedReferenceCount == roster.references.count,
               let bindings = RequiredBindingEvaluator.evaluate(written, profileIdentity: identity) else {
             return nil
         }
+        let absent = groups.filter { $0.isAbsent(in: root) }.flatMap(\.references).sorted { $0.id < $1.id }
         var findings = copy?.findings ?? []
         if let typed {
             for finding in typed.findings.values {
@@ -427,6 +432,7 @@ extension BundleRuleEvidence {
             effectiveRuleCount: application.effectiveCount,
             effectiveReferenceCount: roster.references.count,
             findings: findings,
+            inapplicableReferences: absent,
             verifiedReferences: copy?.verifiedReferences ?? []
         )
         let scope = CoverageScope(
@@ -439,6 +445,6 @@ extension BundleRuleEvidence {
         guard let coverage = reconcile(profile: profile, structure: structure, bindings: bindings, scope: scope) else {
             return nil
         }
-        return .init(structure: structure, requiredBindings: bindings, coverage: coverage)
+        return .init(structure: structure, requiredBindings: bindings, inapplicableReferences: absent, coverage: coverage)
     }
 }
