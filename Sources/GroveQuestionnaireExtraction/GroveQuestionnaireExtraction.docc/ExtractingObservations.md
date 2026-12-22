@@ -40,16 +40,19 @@ A standalone measurement is an item marked `observationExtract = true` that carr
 }
 ```
 
-The item's code selects the Grove measurement contract, and the contract then judges the answer: units must match the contract's UCUM unit, coded results must come from the measurement's admitted set, and a panel answered only in part refuses.
+The item's code selects the Grove measurement contract, and the contract then judges the answer: units must match the contract's UCUM unit, coded results must come from the measurement's admitted set, a value must lie in the measurement's domain, and a panel answered only in part refuses.
 A marked item or panel the participant left unanswered states no reading and extracts nothing, even when the instrument declares it `required`: a disabled required item is legitimately absent, and enforcing required answers is the pair validator's job, not extraction's.
+Measurements extract wherever the response answers them, including in a follow-up beneath an answer and in a repeating group.
+A record states each measurement once, so a response that answers one twice refuses, whether in two occurrences of a repeating group or at two items with the same code.
 Nothing is inferred from answer shapes alone, so adding extraction to an instrument is a content change, not an app change.
 
 ## Previewing synthetic measurements
 
 Call ``QuestionnaireObservationPreview/project(questionnaire:responseItems:)`` with synthetic response items to inspect the measurements declared by an instrument.
 Each result carries a FHIR code and categories with either an Observation value or a panel of Observation components.
-The preview omits element IDs and extensions and requires unique sibling link IDs and children under `item`.
-Pair validation and exchange admission are separate.
+The preview runs the exporter's own extraction, so an answer that extraction refuses throws the same ``ObservationExtractionError`` in both.
+It omits element IDs and extensions.
+Pair validation is separate, and so is what a record needs beyond its measurements, such as the writer context and the subject.
 
 ## Exporting the pair
 

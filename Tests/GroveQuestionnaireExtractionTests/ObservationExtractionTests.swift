@@ -51,16 +51,6 @@ struct ObservationExtractionTests {
         value: .reference(Reference(reference: "Patient/preview-private"))
     )
 
-    private static func removeMagnitude(from item: inout QuestionnaireResponseItem) throws {
-        let answer = try #require(item.answer?.first)
-        guard case .quantity(var quantity) = answer.value else {
-            Issue.record("The fixture answer has no quantity")
-            return
-        }
-        quantity.value = nil
-        item.answer?[0].value = .quantity(quantity)
-    }
-
     private static func fixture<Resource: Decodable>(_ name: String, as type: Resource.Type) throws -> Resource {
         let url = try #require(Bundle.module.url(
             forResource: name,
@@ -299,63 +289,12 @@ struct ObservationExtractionTests {
         #expect(value.comparator == FHIRPrimitive(.lessThan))
     }
 
-    @Test("Preview refuses quantities without a magnitude", arguments: ["body-weight", "systolic"])
-    func previewRefusesUnitOnlyQuantity(linkID: String) throws {
-        let questionnaire = try Self.fixture("HomeVitals_questionnaire", as: ModelsR4.Questionnaire.self)
-        let response = try Self.fixture("HomeVitals_response", as: ModelsR4.QuestionnaireResponse.self)
-        var items = try #require(response.item)
-        if linkID == "body-weight" {
-            let weight = try #require(items.firstIndex { $0.linkId.value?.string == linkID })
-            try Self.removeMagnitude(from: &items[weight])
-        } else {
-            let panel = try #require(items.firstIndex { $0.linkId.value?.string == "blood-pressure" })
-            var children = try #require(items[panel].item)
-            let component = try #require(children.firstIndex { $0.linkId.value?.string == linkID })
-            try Self.removeMagnitude(from: &children[component])
-            items[panel].item = children
-        }
-        #expect(throws: ObservationExtractionError.answerMissing(linkID: linkID)) {
-            try QuestionnaireObservationPreview.project(questionnaire: questionnaire, responseItems: items)
-        }
-    }
-
     @Test("Preview refuses a partially answered panel")
     func previewRefusesIncompletePanel() throws {
         let questionnaire = try Self.fixture("HomeVitals_questionnaire", as: ModelsR4.Questionnaire.self)
         let response = try Self.response(skipping: ["diastolic"])
         #expect(throws: ObservationExtractionError.componentIncomplete(measurement: "blood-pressure", missing: "8462-4")) {
             try QuestionnaireObservationPreview.project(questionnaire: questionnaire, responseItems: try #require(response.item))
-        }
-    }
-
-    @Test("Preview refuses repeated siblings before extraction can select only the first")
-    func previewRefusesRepeatedOccurrences() throws {
-        var questionnaire = try Self.fixture("HomeVitals_questionnaire", as: ModelsR4.Questionnaire.self)
-        let response = try Self.fixture("HomeVitals_response", as: ModelsR4.QuestionnaireResponse.self)
-        let definition = try #require(questionnaire.item?.firstIndex { $0.linkId.value?.string == "blood-pressure" })
-        questionnaire.item?[definition].repeats = FHIRPrimitive(FHIRBool(true))
-        var items = try #require(response.item)
-        let panel = try #require(items.first { $0.linkId.value?.string == "blood-pressure" })
-        items.append(panel)
-        #expect(throws: QuestionnaireObservationPreview.LayoutError.repeatedResponseItem(linkID: "blood-pressure")) {
-            try QuestionnaireObservationPreview.project(questionnaire: questionnaire, responseItems: items)
-        }
-    }
-
-    @Test("Preview refuses answer-nested items the extraction walk cannot visit")
-    func previewRefusesAnswerNestedItems() throws {
-        var questionnaire = try Self.fixture("HomeVitals_questionnaire", as: ModelsR4.Questionnaire.self)
-        let response = try Self.fixture("HomeVitals_response", as: ModelsR4.QuestionnaireResponse.self)
-        let linkID = "measured-blood-pressure".asFHIRStringPrimitive()
-        var parent = QuestionnaireItem(linkId: linkID, type: FHIRPrimitive(.boolean))
-        parent.item = try #require(questionnaire.item?.filter { $0.linkId.value?.string == "blood-pressure" })
-        questionnaire.item = [parent]
-        var answer = QuestionnaireResponseItemAnswer(value: .boolean(FHIRPrimitive(FHIRBool(true))))
-        answer.item = try #require(response.item?.filter { $0.linkId.value?.string == "blood-pressure" })
-        var parentResponse = QuestionnaireResponseItem(linkId: linkID)
-        parentResponse.answer = [answer]
-        #expect(throws: QuestionnaireObservationPreview.LayoutError.answerNestedResponseItems(linkID: "measured-blood-pressure")) {
-            try QuestionnaireObservationPreview.project(questionnaire: questionnaire, responseItems: [parentResponse])
         }
     }
 

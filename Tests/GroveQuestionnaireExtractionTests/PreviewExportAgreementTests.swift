@@ -1,0 +1,230 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import Foundation
+import GroveFHIRContract
+@testable import GroveQuestionnaireExtraction
+import ModelsR4
+import Testing
+
+
+/// Holds the preview to what the exporter makes of the same answers: the same measurements, or the same refusal.
+///
+/// Every case varies the guide's Home Vitals pair, which answers a body weight and a blood pressure panel.
+@Suite("Preview and export agreement")
+struct PreviewExportAgreementTests {
+    private static let weightCode = "29463-7"
+    private static let bloodPressureCode = "85354-9"
+
+    private var questionnaire: ModelsR4.Questionnaire
+    private var response: ModelsR4.QuestionnaireResponse
+
+    init() throws {
+        let record = try QuestionnaireExportFixtures.guideRecord()
+        questionnaire = record.questionnaire
+        response = record.response
+    }
+
+    private static func question(
+        _ linkID: String,
+        _ type: QuestionnaireItemType,
+        repeats: Bool = false,
+        children: [QuestionnaireItem] = []
+    ) -> QuestionnaireItem {
+        var item = QuestionnaireItem(linkId: linkID.asFHIRStringPrimitive(), type: FHIRPrimitive(type))
+        item.repeats = repeats ? FHIRPrimitive(FHIRBool(true)) : nil
+        item.item = children.isEmpty ? nil : children
+        return item
+    }
+
+    private static func group(_ linkID: String, _ children: [QuestionnaireResponseItem]) -> QuestionnaireResponseItem {
+        var item = QuestionnaireResponseItem(linkId: linkID.asFHIRStringPrimitive())
+        item.item = children
+        return item
+    }
+
+    private static func answer(
+        _ linkID: String,
+        _ value: QuestionnaireResponseItemAnswer.ValueX,
+        followUps: [QuestionnaireResponseItem] = []
+    ) -> QuestionnaireResponseItem {
+        var answer = QuestionnaireResponseItemAnswer(value: value)
+        answer.item = followUps.isEmpty ? nil : followUps
+        var item = QuestionnaireResponseItem(linkId: linkID.asFHIRStringPrimitive())
+        item.answer = [answer]
+        return item
+    }
+
+    private static func removeMagnitude(from item: inout QuestionnaireResponseItem) throws {
+        guard case .quantity(var quantity)? = item.answer?.first?.value else {
+            Issue.record("The fixture answer has no quantity")
+            return
+        }
+        quantity.value = nil
+        item.answer?[0].value = .quantity(quantity)
+    }
+
+    private func definition(_ linkID: String) throws -> QuestionnaireItem {
+        try #require(questionnaire.item?.first { $0.linkId.value?.string == linkID })
+    }
+
+    private func answered(_ linkID: String) throws -> QuestionnaireResponseItem {
+        try #require(response.item?.first { $0.linkId.value?.string == linkID })
+    }
+
+    /// Changes the answered panel's `linkID` component.
+    private mutating func changeComponent(_ linkID: String, _ change: (inout [QuestionnaireResponseItem], Int) throws -> Void) throws {
+        let panel = try #require(response.item?.firstIndex { $0.linkId.value?.string == "blood-pressure" })
+        var components = try #require(response.item?[panel].item)
+        try change(&components, try #require(components.firstIndex { $0.linkId.value?.string == linkID }))
+        response.item?[panel].item = components
+    }
+
+    private func expectMeasurements(_ codes: [String]) async throws {
+        let previews = try QuestionnaireObservationPreview.project(questionnaire: questionnaire, responseItems: response.item ?? [])
+        let record = try await QuestionnaireExportFixtures.exported(.init(questionnaire: questionnaire, response: response))
+        let observations = try record.observations
+        #expect(previews.map { $0.code.coding?.first?.code?.value?.string } == codes)
+        #expect(previews.map(\.code) == observations.map(\.code))
+        for (preview, observation) in zip(previews, observations) {
+            switch preview.content {
+            case .scalar(let value):
+                #expect(observation.value == value)
+            case .panel(let components):
+                #expect(observation.component == components)
+            }
+        }
+    }
+
+    private func expectRefusal(_ error: ObservationExtractionError) async throws {
+        #expect(throws: error) {
+            try QuestionnaireObservationPreview.project(questionnaire: questionnaire, responseItems: response.item ?? [])
+        }
+        let exporter = try QuestionnaireExportFixtures.exporter(QuestionnaireExportFixtures.producer())
+        let exports = try await QuestionnaireExportFixtures.collect(exporter, [.init(questionnaire: questionnaire, response: response)])
+        guard case .refused(let refusal)? = exports.first?.outcome else {
+            Issue.record("The export emitted a record")
+            return
+        }
+        #expect(refusal == error)
+    }
+
+    // MARK: Layouts
+
+    @Test("A measurement asked as a follow-up extracts from the answer it is nested in")
+    mutating func followUpMeasurementExtracts() async throws {
+        questionnaire.item = [
+            try definition("body-weight"),
+            Self.question("has-cuff", .boolean, children: [try definition("blood-pressure")])
+        ]
+        response.item = [
+            try answered("body-weight"),
+            Self.answer("has-cuff", .boolean(FHIRPrimitive(FHIRBool(true))), followUps: [try answered("blood-pressure")])
+        ]
+        try await expectMeasurements([Self.weightCode, Self.bloodPressureCode])
+    }
+
+    @Test("Follow-ups and repeated groups that measure nothing leave the measurements to extract")
+    mutating func unmarkedLayoutsExtract() async throws {
+        questionnaire.item? += [
+            Self.question("slept-badly", .boolean, children: [Self.question("reason", .string)]),
+            Self.question("medication", .group, repeats: true, children: [Self.question("name", .string)])
+        ]
+        response.item? += [
+            Self.answer("slept-badly", .boolean(FHIRPrimitive(FHIRBool(true))), followUps: [Self.answer("reason", .string("Noise"))]),
+            Self.group("medication", [Self.answer("name", .string("A"))]),
+            Self.group("medication", [Self.answer("name", .string("B"))])
+        ]
+        try await expectMeasurements([Self.weightCode, Self.bloodPressureCode])
+    }
+
+    @Test("A repeating group answering a measurement in one occurrence extracts it, whichever occurrence that is")
+    mutating func measurementInALaterOccurrenceExtracts() async throws {
+        questionnaire.item = [
+            Self.question("visit", .group, repeats: true, children: [Self.question("note", .string), try definition("blood-pressure")])
+        ]
+        response.item = [
+            Self.group("visit", [Self.answer("note", .string("No cuff"))]),
+            Self.group("visit", [try answered("blood-pressure")])
+        ]
+        try await expectMeasurements([Self.bloodPressureCode])
+    }
+
+    // MARK: Refusals
+
+    @Test("A second reading of a repeated panel refuses instead of being dropped", arguments: [false, true])
+    mutating func repeatedPanelRefuses(inRepeatedGroup: Bool) async throws {
+        let panel = try answered("blood-pressure")
+        if inRepeatedGroup {
+            questionnaire.item = [Self.question("visit", .group, repeats: true, children: [try definition("blood-pressure")])]
+            response.item = [Self.group("visit", [panel]), Self.group("visit", [panel])]
+        } else {
+            response.item?.append(panel)
+        }
+        try await expectRefusal(.repeatedMeasurement(linkID: "blood-pressure", measurement: "blood-pressure"))
+    }
+
+    @Test("Two answered items with one measurement code refuse, naming the second")
+    mutating func secondItemWithTheSameCodeRefuses() async throws {
+        var definition = try definition("body-weight")
+        definition.linkId = "evening-weight"
+        questionnaire.item?.append(definition)
+        // Answering only one of them states one reading.
+        try await expectMeasurements([Self.weightCode, Self.bloodPressureCode])
+
+        var evening = try answered("body-weight")
+        evening.linkId = "evening-weight"
+        response.item?.append(evening)
+        try await expectRefusal(.repeatedMeasurement(linkID: "evening-weight", measurement: "body-weight"))
+    }
+
+    @Test("A panel component answered twice refuses instead of keeping the first answer")
+    mutating func repeatedComponentRefuses() async throws {
+        try changeComponent("systolic") { components, index in
+            components.append(components[index])
+        }
+        try await expectRefusal(.multipleAnswers(linkID: "systolic"))
+    }
+
+    @Test("A quantity without a number refuses", arguments: ["body-weight", "systolic"])
+    mutating func unitOnlyQuantityRefuses(linkID: String) async throws {
+        if linkID == "body-weight" {
+            let weight = try #require(response.item?.firstIndex { $0.linkId.value?.string == linkID })
+            var item = try answered(linkID)
+            try Self.removeMagnitude(from: &item)
+            response.item?[weight] = item
+        } else {
+            try changeComponent(linkID) { components, index in
+                try Self.removeMagnitude(from: &components[index])
+            }
+        }
+        try await expectRefusal(.answerMissing(linkID: linkID))
+    }
+
+    @Test("A value extracts only within the measurement's domain", arguments: [(-1, false), (0, true), (100, true), (150, false)])
+    mutating func valueDomainIsHeld(percent: Decimal, admitted: Bool) async throws {
+        let contract = MeasurementCatalog.oxygenSaturation
+        var definition = try definition("body-weight")
+        definition.linkId = "oxygen-saturation"
+        definition.code = [Coding(code: contract.code.code.asFHIRStringPrimitive(), system: contract.code.system.asFHIRURIPrimitive())]
+        questionnaire.item = [definition]
+        response.item = [
+            Self.answer("oxygen-saturation", .quantity(Quantity(
+                code: "%",
+                system: "http://unitsofmeasure.org",
+                unit: "%",
+                value: FHIRPrimitive(FHIRDecimal(percent))
+            )))
+        ]
+        if admitted {
+            try await expectMeasurements([contract.code.code])
+        } else {
+            try await expectRefusal(.valueOutsideDomain(linkID: "oxygen-saturation"))
+        }
+    }
+}

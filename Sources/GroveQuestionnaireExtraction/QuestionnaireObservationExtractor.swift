@@ -27,12 +27,15 @@ public enum ObservationExtractionError: Error, Equatable, Sendable {
     case sourceIsNotTheSubject
     case contradictoryExtractionMarking(linkID: String)
     case itemCodeMissing(linkID: String)
-    /// A marked item's answer carries no value.
+    /// A marked item's answer carries no value, such as a quantity that states only its unit.
     ///
     /// An unanswered item is not a refusal: it states no reading, so it extracts nothing.
     case answerMissing(linkID: String)
     /// A repeating item carried several answers; projecting one of them would lose the rest.
     case multipleAnswers(linkID: String)
+    /// The response answers one measurement a second time, at `linkID`: in another occurrence of a repeating group, or at
+    /// another item with the same code. A record states each measurement once, so keeping either reading would lose the other.
+    case repeatedMeasurement(linkID: String, measurement: String)
     case unitMissing(linkID: String)
     case unitMismatch(linkID: String, expected: String, answered: String)
     case measurementNotInCatalog(linkID: String, system: String, code: String)
@@ -46,6 +49,8 @@ public enum ObservationExtractionError: Error, Equatable, Sendable {
     case unsupportedAnswer(linkID: String)
     case unsupportedRelationship(linkID: String, relationship: String)
     case answerNotInMeasurement(linkID: String, code: String)
+    /// The answered number is outside the values the measurement can take, such as an oxygen saturation of 150 %.
+    case valueOutsideDomain(linkID: String)
     case incompleteWriterContext
     case writerContextMissing
     /// The instrument marks nothing for extraction, or the response answers none of the marked
@@ -72,7 +77,6 @@ enum ExtractedValue: Equatable {
 
     /// One component's fixed code and the value answered for it.
     struct Component: Equatable {
-        let linkID: String
         let code: CodingContract
         let value: Quantity
     }
@@ -99,7 +103,6 @@ enum ExtractedValue: Equatable {
 
 /// One measurement the pair extracts to, bound to its catalog contract.
 struct ExtractedMeasurement {
-    let linkID: String
     let contract: MeasurementContract
     let value: ExtractedValue
     let categories: [CodeableConcept]
@@ -117,6 +120,9 @@ struct ExtractedMeasurement {
 /// disables it, and enforcing required answers is the pair validator's job. A panel is all-or-nothing: no component answered
 /// extracts nothing, some answered refuses, because the panel's profile requires every component
 /// and dropping the answered ones would silently discard what the participant stated.
+///
+/// The walk follows every occurrence of a repeating group, and the follow-ups beneath an answer. A record states each
+/// measurement once, so a second reading of one refuses.
 struct QuestionnaireObservationExtractor {
     let questionnaire: ModelsR4.Questionnaire
 
@@ -126,44 +132,62 @@ struct QuestionnaireObservationExtractor {
         }
     }
 
-    /// The item's one answer.
+    /// The one answer the item's occurrences state, or nil when they state none.
     ///
     /// A repeating item's further answers have no projection yet, and keeping only the first would
     /// silently drop what the participant answered.
     private static func singleAnswer(
-        of item: ModelsR4.QuestionnaireResponseItem,
+        of occurrences: [QuestionnaireResponseItem],
         linkID: String
     ) throws -> QuestionnaireResponseItemAnswer? {
-        guard let answers = item.answer, answers.count > 1 else {
-            return item.answer?.first
+        let answers = occurrences.flatMap { $0.answer ?? [] }
+        guard answers.count <= 1 else {
+            throw ObservationExtractionError.multipleAnswers(linkID: linkID)
         }
-        throw ObservationExtractionError.multipleAnswers(linkID: linkID)
+        return answers.first
+    }
+
+    /// Every occurrence of the item among `items`: a repeating group states one response item per repetition.
+    private static func occurrences(
+        of item: ModelsR4.QuestionnaireItem,
+        in items: [QuestionnaireResponseItem]
+    ) -> [QuestionnaireResponseItem] {
+        guard let linkID = item.linkId.value?.string else {
+            return []
+        }
+        return items.filter { $0.linkId.value?.string == linkID }
     }
 
     func extractMeasurements(from responseItems: [QuestionnaireResponseItem]) throws -> [ExtractedMeasurement] {
         var extracted: [ExtractedMeasurement] = []
         for item in questionnaire.item ?? [] {
-            try appendExtractions(
-                from: item,
-                answers: responseItem(linkID: item.linkId.value?.string, in: responseItems),
-                into: &extracted
-            )
+            try appendExtractions(from: item, answeredIn: responseItems, into: &extracted)
         }
         return extracted
     }
 
     // MARK: Item Walk
 
+    /// Appends the measurements of `item` and its children, answered among `responseItems`.
     private func appendExtractions(
         from item: ModelsR4.QuestionnaireItem,
-        answers: ModelsR4.QuestionnaireResponseItem?,
+        answeredIn responseItems: [QuestionnaireResponseItem],
         into extracted: inout [ExtractedMeasurement]
     ) throws {
         let linkID = item.linkId.value?.string ?? ""
+        let occurrences = Self.occurrences(of: item, in: responseItems)
         let marking = try item.extractionMarking()
         switch marking {
         case .standalone, .independent:
-            if let measurement = try measurement(for: item, answers: answers, linkID: linkID) {
+            // An item the response omits is still checked, so an instrument that cannot extract refuses whatever is answered.
+            let answered: [QuestionnaireResponseItem?] = occurrences.isEmpty ? [nil] : occurrences
+            for answers in answered {
+                guard let measurement = try measurement(for: item, answers: answers, linkID: linkID) else {
+                    continue
+                }
+                guard !extracted.contains(where: { $0.contract.id == measurement.contract.id }) else {
+                    throw ObservationExtractionError.repeatedMeasurement(linkID: linkID, measurement: measurement.contract.id)
+                }
                 extracted.append(measurement)
             }
         case .member, .derived:
@@ -176,12 +200,9 @@ struct QuestionnaireObservationExtractor {
         case .component, nil:
             // A bare component marking has no parent Observation here; it is consumed by the
             // parent's walk below, so at this level only recursion remains.
+            let children = occurrences.flatMap(\.nestedItems)
             for child in item.item ?? [] {
-                try appendExtractions(
-                    from: child,
-                    answers: responseItem(linkID: child.linkId.value?.string, in: answers?.item ?? []),
-                    into: &extracted
-                )
+                try appendExtractions(from: child, answeredIn: children, into: &extracted)
             }
         }
     }
@@ -215,7 +236,6 @@ struct QuestionnaireObservationExtractor {
             return nil
         }
         return ExtractedMeasurement(
-            linkID: linkID,
             contract: contract,
             value: value,
             categories: item.extractionCategories
@@ -231,7 +251,7 @@ struct QuestionnaireObservationExtractor {
         contract: MeasurementContract,
         linkID: String
     ) throws -> ExtractedValue? {
-        guard let answer = try answers.flatMap({ try Self.singleAnswer(of: $0, linkID: linkID) }) else {
+        guard let answers, let answer = try Self.singleAnswer(of: [answers], linkID: linkID) else {
             return nil
         }
         if let quantity = try numericQuantity(answer, item: item, declared: contract.quantity, linkID: linkID) {
@@ -289,19 +309,15 @@ struct QuestionnaireObservationExtractor {
                 throw ObservationExtractionError.componentNotInMeasurement(linkID: childLinkID, code: code)
             }
             let componentCode = CodingContract(system: component.system, code: component.code)
-            let answered = responseItem(linkID: childLinkID, in: answers?.item ?? [])
-            guard let answer = try answered.flatMap({ try Self.singleAnswer(of: $0, linkID: childLinkID) }) else {
+            let answered = Self.occurrences(of: child, in: answers?.nestedItems ?? [])
+            guard let answer = try Self.singleAnswer(of: answered, linkID: childLinkID) else {
                 unanswered.insert(componentCode)
                 continue
             }
             guard let quantity = try numericQuantity(answer, item: child, declared: component.quantity, linkID: childLinkID) else {
                 throw ObservationExtractionError.unsupportedAnswer(linkID: childLinkID)
             }
-            components.append(ExtractedValue.Component(
-                linkID: childLinkID,
-                code: componentCode,
-                value: quantity
-            ))
+            components.append(ExtractedValue.Component(code: componentCode, value: quantity))
         }
         // The measurement's own completeness rule: every declared component or nothing. A panel
         // left entirely unanswered states no reading, but only if the instrument marks every component.
@@ -320,11 +336,15 @@ struct QuestionnaireObservationExtractor {
         return components.isEmpty ? nil : .components(components)
     }
 
+    /// The quantity as the measurement states it: a number the contract's domain admits, in the contract's unit.
     private func validated(
         _ quantity: Quantity,
         against declared: QuantityContract?,
         linkID: String
     ) throws -> Quantity {
+        guard let value = quantity.value?.value?.decimal, !value.isNaN else {
+            throw ObservationExtractionError.answerMissing(linkID: linkID)
+        }
         guard let declared else {
             return quantity
         }
@@ -336,6 +356,9 @@ struct QuestionnaireObservationExtractor {
                 expected: declared.code,
                 answered: answeredCode
             )
+        }
+        guard declared.valueDomain?.contains(value) ?? true else {
+            throw ObservationExtractionError.valueOutsideDomain(linkID: linkID)
         }
         // An answer may spell the display as the UCUM code; the catalog owns the emitted display.
         var normalized = quantity
@@ -390,19 +413,6 @@ struct QuestionnaireObservationExtractor {
         )
         return try validated(quantity, against: declared, linkID: linkID)
     }
-
-
-    // MARK: Lookup
-
-    private func responseItem(
-        linkID: String?,
-        in items: [QuestionnaireResponseItem]
-    ) -> QuestionnaireResponseItem? {
-        guard let linkID else {
-            return nil
-        }
-        return items.first { $0.linkId.value?.string == linkID }
-    }
 }
 
 
@@ -416,5 +426,13 @@ extension QuestionnaireObservationExtractor {
             throw ObservationExtractionError.subjectMissing
         }
         return try extractMeasurements(from: response.item ?? [])
+    }
+}
+
+
+extension QuestionnaireResponseItem {
+    /// The items beneath this one: a group's children, and a question's follow-ups, which FHIR nests in the answer they follow.
+    fileprivate var nestedItems: [QuestionnaireResponseItem] {
+        (item ?? []) + (answer ?? []).flatMap { $0.item ?? [] }
     }
 }

@@ -19,55 +19,36 @@ public struct QuestionnaireObservationPreview: Equatable, Sendable {
         case panel([ObservationComponent])
     }
 
-    /// A response layout that the preview cannot project without losing answers.
-    public enum LayoutError: Error, Equatable, Sendable {
-        case repeatedResponseItem(linkID: String)
-        case answerNestedResponseItems(linkID: String)
-    }
-
     public let code: CodeableConcept
     public let categories: [CodeableConcept]
     public let content: Content
 
     /// Projects answered, extraction-marked measurements in questionnaire order.
     ///
-    /// Supply synthetic response items with unique sibling link IDs and children under `item`.
-    /// Repeated item occurrences and children under `answer.item` are refused because the extraction
-    /// walk cannot represent them. Unanswered measurements are omitted. A partly answered panel or
-    /// a supplied quantity without a numeric magnitude throws.
+    /// Supply the synthetic answers as the `item` of a response to the questionnaire, laid out as FHIR nests them:
+    /// a group's children in its `item`, and a question's follow-ups in the `item` of the answer they follow.
+    ///
+    /// Unanswered measurements are omitted. Extraction is the exporter's own, so answers it refuses throw the same
+    /// ``ObservationExtractionError`` here, such as a partly answered panel or a second reading of one measurement.
     /// The result contains displayable terminology and value fields. FHIR element IDs and extensions
-    /// are omitted. Pair validation and exchange admission are separate.
+    /// are omitted. Pair validation and the facts a record needs beyond its measurements are separate.
     public static func project(
         questionnaire: ModelsR4.Questionnaire,
         responseItems: [QuestionnaireResponseItem]
     ) throws -> [Self] {
-        try validateLayout(responseItems)
-        return try QuestionnaireObservationExtractor(questionnaire: questionnaire)
-            .extractMeasurements(from: responseItems).map { try $0.preview() }
-    }
-
-    private static func validateLayout(_ items: [QuestionnaireResponseItem]) throws {
-        var linkIDs: Set<String> = []
-        for item in items {
-            let linkID = item.linkId.value?.string ?? ""
-            guard linkIDs.insert(linkID).inserted else {
-                throw LayoutError.repeatedResponseItem(linkID: linkID)
-            }
-            guard item.answer?.contains(where: { $0.item?.isEmpty == false }) != true else {
-                throw LayoutError.answerNestedResponseItems(linkID: linkID)
-            }
-            try validateLayout(item.item ?? [])
-        }
+        try QuestionnaireObservationExtractor(questionnaire: questionnaire)
+            .extractMeasurements(from: responseItems)
+            .map { $0.preview() }
     }
 }
 
 
 extension ExtractedMeasurement {
-    func preview() throws -> QuestionnaireObservationPreview {
+    fileprivate func preview() -> QuestionnaireObservationPreview {
         QuestionnaireObservationPreview(
             code: GraphFrame.codeableConcept(contract.code),
             categories: categories.map(previewConcept),
-            content: try value.previewValue(linkID: linkID).observationContent
+            content: value.previewValue.observationContent
         )
     }
 }
@@ -75,22 +56,16 @@ extension ExtractedMeasurement {
 
 extension ExtractedValue {
     /// Rebuilds only the fields shown in authoring previews before assembling the native content.
-    fileprivate func previewValue(linkID: String) throws -> Self {
+    fileprivate var previewValue: Self {
         switch self {
         case .quantity(let quantity):
-            .quantity(try previewQuantity(quantity, linkID: linkID))
+            .quantity(previewQuantity(quantity))
         case .boolean:
             self
         case .codeableConcept(let concept):
             .codeableConcept(previewConcept(concept))
         case .components(let components):
-            .components(try components.map { component in
-                Component(
-                    linkID: component.linkID,
-                    code: component.code,
-                    value: try previewQuantity(component.value, linkID: component.linkID)
-                )
-            })
+            .components(components.map { Component(code: $0.code, value: previewQuantity($0.value)) })
         }
     }
 }
@@ -111,16 +86,13 @@ private func previewConcept(_ concept: CodeableConcept) -> CodeableConcept {
 }
 
 
-private func previewQuantity(_ quantity: Quantity, linkID: String) throws -> Quantity {
-    guard let value = quantity.value?.value, !value.decimal.isNaN else {
-        throw ObservationExtractionError.answerMissing(linkID: linkID)
-    }
-    return Quantity(
+private func previewQuantity(_ quantity: Quantity) -> Quantity {
+    Quantity(
         code: primitivePayload(quantity.code),
         comparator: primitivePayload(quantity.comparator),
         system: primitivePayload(quantity.system),
         unit: primitivePayload(quantity.unit),
-        value: FHIRPrimitive(value)
+        value: primitivePayload(quantity.value)
     )
 }
 
