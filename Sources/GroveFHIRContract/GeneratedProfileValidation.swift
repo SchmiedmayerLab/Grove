@@ -33477,7 +33477,7 @@ extension GeneratedProfileValidation {
 }
 
 extension GeneratedProfileValidation {
-    static let deviceIdentifierCopies: [String: BundleWrittenEntryChecks.DeviceIdentifierCopyPlan] = [
+    static let deviceIdentifierCopies: [String: BundleWrittenEntryChecks.DeviceEvidencePlan] = [
         "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-application-device": .init(
             identity: ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-application-device","0.10.0"],
             effectiveRuleCount: 584, effectiveReferenceCount: 111,
@@ -33518,6 +33518,67 @@ extension GeneratedProfileValidation {
             ], references: [
                 .init(id: 4050, canonical: "http://hl7.org/fhir/ValueSet/identifier-type|4.0.1", fingerprint: "2fdea42952069df50e62a371fb961c127fea72c8755922d13a4c65f3928d8f6d", resolution: "resolved"),
                 .init(id: 4070, canonical: "http://hl7.org/fhir/ValueSet/identifier-type|4.0.1", fingerprint: "7ee066a4639fec78297141df4d444bd6a8184e4e9d65bae970fcc8aa8ef26fc5", resolution: "resolved"),
+            ]
+        ),
+    ]
+}
+
+extension GeneratedProfileValidation {
+    static let deviceStatusPlans: [String: BundleWrittenEntryChecks.DeviceEvidencePlan] = [
+        "http://hl7.org/fhir/StructureDefinition/Device": .init(
+            identity: ["hl7.fhir.r4.core#4.0.1","http://hl7.org/fhir/StructureDefinition/Device","4.0.1"],
+            effectiveRuleCount: 357, effectiveReferenceCount: 71,
+            rules: [
+                .init(id: 2984, fingerprint: "109558bd29ca958da004a49d13d725cccc802563a1e5eb197b10d81ac8447543"),
+                .init(id: 2985, fingerprint: "65a3b1becc26be25107ee88942f001b4e5b9fe249397ef466cb015ea5d69cf46"),
+                .init(id: 2988, fingerprint: "9f9e385509a4c09c7e09c82f9af4696abc3b216d43faf560245cf42012bec9dd"),
+                .init(id: 2989, fingerprint: "eb8f0f75707d63f1741f54a41cb3452a1510ae9efa493e7ea56d6812ff016ae6"),
+                .init(id: 2990, fingerprint: "329a65cc40848afb2b3ea876acca3e3465dec4d5819c081333a1f9e6b713d08a"),
+            ], references: [
+                .init(id: 816, canonical: "http://hl7.org/fhir/ValueSet/device-status|4.0.1", fingerprint: "0051ee2590c0c4e5970bff89a088f63c86db5053c5ebd4562d5fb21edfea1387", resolution: "resolved"),
+                .init(id: 817, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "b7fefa86af1e5a24a5336d28e6ebb80ee8604f611a4b6dbc1398412619e3c619", resolution: "resolved"),
+            ]
+        ),
+        "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-application-device": .init(
+            identity: ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-application-device","0.10.0"],
+            effectiveRuleCount: 584, effectiveReferenceCount: 111,
+            rules: [
+                .init(id: 2984, fingerprint: "35be2c24df56a3ca00bd852231c94a527bf6c3a1a7b3ab402b0ef134cf3453aa"),
+                .init(id: 2985, fingerprint: "4bcfd535fec45b6ca1e92e27558003521f5754b2e9f715a9a1b2382fc3171ff8"),
+                .init(id: 2988, fingerprint: "4fb5e05520316c84f5e95cccb26edb8a377395573dedb9f94fb403bde6db1ecc"),
+                .init(id: 2989, fingerprint: "8b834747377c75920a7ff2ab74b9c700802b25783de7f8bb6dee1dfb2e56998f"),
+                .init(id: 2990, fingerprint: "fb424f663aba8f9db859511c71f53215f84efb56c00a8bcf707971989754d96d"),
+            ], references: [
+                .init(id: 816, canonical: "http://hl7.org/fhir/ValueSet/device-status|4.0.1", fingerprint: "2eda770716386754e3d5e28e5e5b2942c82958a54d001c6604d1b70a3e6dce7c", resolution: "resolved"),
+                .init(id: 817, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "c3f38454b763d60e490f73faf779caabc4780487dd502c49b3edb5538689f012", resolution: "resolved"),
+            ]
+        ),
+        "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-application-device": .init(
+            identity: ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-application-device","0.10.0"],
+            effectiveRuleCount: 577, effectiveReferenceCount: 110,
+            rules: [
+                .init(id: 2984, fingerprint: "0f040dfa4f617f47a403ad8db74bf0c974eb5601733bca668a2c15f410006c0f"),
+                .init(id: 2985, fingerprint: "053d9a014ea7ccf9605cd053b47ef7ed560a0638f58ee5ecfcfae8c219e7499d"),
+                .init(id: 2988, fingerprint: "bed6654ceab9d07968aadcecba2bff26b8d1832738ff43284acf46fe6c3a30ce"),
+                .init(id: 2989, fingerprint: "cbcf14fca50dc9e86799366051c0fe4507447e8c8452e6f2bb39c67e3f7f3c5e"),
+                .init(id: 2990, fingerprint: "d8fb40ce0ef506711f60261e8cda8c78f2f44e1d49bfda8a9a2556ab1c23ce3d"),
+            ], references: [
+                .init(id: 816, canonical: "http://hl7.org/fhir/ValueSet/device-status|4.0.1", fingerprint: "fa3719b8ec395d73836d0f4f8f7c9ac83ed2550cc6ebd6423cff7b3a6d914e19", resolution: "resolved"),
+                .init(id: 817, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "435e68dd24fcc5ab5a1388363c839ae532183a3ab1aa1ce53a767a1577865f54", resolution: "resolved"),
+            ]
+        ),
+        "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device": .init(
+            identity: ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device","0.10.0"],
+            effectiveRuleCount: 583, effectiveReferenceCount: 110,
+            rules: [
+                .init(id: 2984, fingerprint: "245883c07968fbd196cfd3ffebaca1a401a47ef93cbbab533f1f824aa1414f87"),
+                .init(id: 2985, fingerprint: "8438e9495a204b267add81c62db5d2cef2585bab0bf73acadbd532f5eaaa8612"),
+                .init(id: 2988, fingerprint: "27043c69ee6a1f2960839fde20d2ab02516f857d6a70bb1d6d0671dbdb5caa88"),
+                .init(id: 2989, fingerprint: "6fedd671530d318bebeeccf3ae134e9e94789e5a275a8cdaa11a016a3d7ae9c3"),
+                .init(id: 2990, fingerprint: "f986d01f8d58752f8d5cbc9d7dd28396f4faa3f94a601de12af1d547b44ead69"),
+            ], references: [
+                .init(id: 816, canonical: "http://hl7.org/fhir/ValueSet/device-status|4.0.1", fingerprint: "c1d591ba55d446e6cc0eb89d1e89766a9123b726defc4b011d27b56bae107211", resolution: "resolved"),
+                .init(id: 817, canonical: "http://hl7.org/fhir/StructureDefinition/code", fingerprint: "e64dbaeb2ece26242635b74a185c55ee6881d88022869f1cb08a31486dbbed20", resolution: "resolved"),
             ]
         ),
     ]

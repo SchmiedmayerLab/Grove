@@ -52,6 +52,7 @@ package struct BundleRuleEvidence: Equatable, Sendable {
     package let bundleRequiredBindings: RequiredBindingProfileEvidence?
     package let activeEnvelopeCoverage: EnvelopeCoverage?
     package let entryKeyStructures: [EntryKeyStructure]
+    package let deviceStatuses: [Profile]
     package let deviceIdentifierCopies: [Profile]
     package let provenances: [ProvenanceEvidence]
     package let observationSourceOutputCopies: [Profile]
@@ -226,6 +227,7 @@ extension BundleRuleEvidence {
                 bundleRequiredBindings: bindings,
                 activeEnvelopeCoverage: coverage,
                 entryKeyStructures: entryKeyStructures,
+                deviceStatuses: hasExactActiveEnvelope ? targetProofs?.deviceStatuses(for: provenances) ?? [] : [],
                 deviceIdentifierCopies: BundleWrittenEntryChecks.deviceIdentifierCopies(
                     in: root,
                     graph: graph,

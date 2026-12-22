@@ -165,7 +165,7 @@ def device_literal_evidence_swift(roster, report, projection, coverage_sha):
 def device_identifier_copy_swift(coverage, protocol):
     """Project only the Identifier.type bindings owned by each exact Device claim."""
     prefix = ["", "extension GeneratedProfileValidation {"]
-    declaration = "    static let deviceIdentifierCopies: [String: BundleWrittenEntryChecks.DeviceIdentifierCopyPlan]"
+    declaration = "    static let deviceIdentifierCopies: [String: BundleWrittenEntryChecks.DeviceEvidencePlan]"
     policy = protocol.get("entryIdentity", {}).get("identifierTypeBinding", {})
     if "resourceCopies" not in policy:
         require(coverage["guideRevision"] != RESOURCE_COPY_REVISION, "missing Device copy policy")
@@ -246,4 +246,44 @@ def device_identifier_copy_swift(coverage, protocol):
             "            ]",
             "        ),",
         ])
+    return "\n".join(lines + ["    ]", "}", ""])
+
+
+def device_status_swift(coverage, coverage_sha):
+    """Bind the populated status checks to the original assembler and host profile owners."""
+    from generate_grove_fhir_profile_validation import RESOURCE_COPY_COVERAGE_SHA256
+    lines = ["", "extension GeneratedProfileValidation {"]
+    declaration = "    static let deviceStatusPlans: [String: BundleWrittenEntryChecks.DeviceEvidencePlan]"
+    if coverage_sha != RESOURCE_COPY_COVERAGE_SHA256:
+        return "\n".join(lines + [declaration + " = [:]", "}", ""])
+    lines.append(declaration + " = [")
+    owners = [[CORE, FHIR + "Device", "4.0.1"]]
+    for package, name in (("healthkit", "healthkit-application-device"), ("mobile", "grove-application-device"),
+                          ("mobile", "grove-host-device")):
+        owners.append([f"org.grovealliance.fhir.{package}#0.10.0",
+                       f"https://grovealliance.org/fhir/{package}/StructureDefinition/{name}", "0.10.0"])
+    path = "Device.status"
+    value_set = "http://hl7.org/fhir/ValueSet/device-status|4.0.1"
+    for identity in owners:
+        snapshot, = [s for s in coverage["snapshots"] if s["identity"] == identity]
+        rules = {i: coverage["rules"][i] for i in snapshot["snapshotRules"] if coverage["rules"][i]["element"] == path}
+        require(snapshot["type"] == "Device" and path not in snapshot["prohibitedElements"]
+                and rules[2984]["value"]["strength"] == "required" and rules[2984]["value"]["valueSet"] == value_set
+                and rules[2985]["value"]["key"] == "ele-1" and rules[2986]["value"] is True
+                and rules[2988]["value"] == "1" and rules[2989]["value"] == 0
+                and rules[2990]["value"] == [{"code": "code"}], f"unexpected Device status: {identity}")
+        lines.extend([f"        {canonical_json(identity[1])}: .init(",
+                      f"            identity: {canonical_json(identity)},",
+                      f'            effectiveRuleCount: {len(snapshot["snapshotRules"])}, effectiveReferenceCount: {len(snapshot["references"])},',
+                      "            rules: ["])
+        for number in (2984, 2985, 2988, 2989, 2990):
+            lines.append(f'                .init(id: {number}, fingerprint: "{fingerprint(identity, "rule", rules[number])}"),')
+        lines.append("            ], references: [")
+        for expected, relation, canonical, kind in ((816, "binding", value_set, "ValueSet"),
+                                                     (817, "datatype", FHIR + "code", "StructureDefinition")):
+            number, ref = core_reference(coverage, snapshot, path, relation, canonical, kind)
+            require(number == expected and ref["executionStatus"] == "unresolved"
+                    and ref["availableCandidates"] == ref["candidates"], f"unexpected Device status reference: {identity}")
+            lines.append(f"                {reference_initializer(identity, number, ref)},")
+        lines.extend(["            ]", "        ),"])
     return "\n".join(lines + ["    ]", "}", ""])

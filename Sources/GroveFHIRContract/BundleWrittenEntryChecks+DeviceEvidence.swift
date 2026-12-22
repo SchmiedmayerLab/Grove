@@ -10,7 +10,7 @@ import Foundation
 import ModelsR4
 
 extension BundleWrittenEntryChecks {
-    struct DeviceIdentifierCopyPlan: Sendable {
+    struct DeviceEvidencePlan: Sendable {
         let identity: [String]
         let effectiveRuleCount: Int
         let effectiveReferenceCount: Int
@@ -128,5 +128,48 @@ extension BundleWrittenEntryChecks {
         return RequiredBindingEvaluator.literalCodingSelection(
             ["system": writtenSystem, "code": writtenCode], system: system, code: code
         )
+    }
+}
+
+
+extension BundleWrittenEntryChecks {
+    /// One literal occurrence supplies independent evidence for the declared profile and R4 Device.
+    /// Status membership does not settle the modifier's interpretation or target conformance.
+    static func deviceStatuses(
+        _ written: LosslessJSONValue, at index: Int, canonical: String
+    ) -> [BundleRuleEvidence.Profile] {
+        let core = "http://hl7.org/fhir/StructureDefinition/Device"
+        guard canonical != core, let root = written.object, root["resourceType"]?.hasExactString("Device") == true,
+              root["_resourceType"] == nil, root["status"]?.string != nil, root["_status"] == nil,
+              let claim = GeneratedProfileValidation.deviceStatusPlans[canonical],
+              claim.identity[1].utf8.elementsEqual(canonical.utf8), hasProfileOnlyMeta(in: root, canonical: canonical),
+              let base = GeneratedProfileValidation.deviceStatusPlans[core] else {
+            return []
+        }
+        return [claim, base].compactMap { plan in
+            guard !_Concurrency.Task<Never, Never>.isCancelled,
+                  let structure = StructuralRuleEvaluator.evaluate(written, profileIdentity: plan.identity),
+                  let bindings = RequiredBindingEvaluator.evaluate(written, profileIdentity: plan.identity),
+                  let binding = bindings.findings.first(where: { $0.ruleID == 2984 }),
+                  !bindings.unresolvedRuleIDs.contains(binding.ruleID),
+                  binding.occurrences == [.init(index: 0, membership: .member, matchingCodingIndices: [], unresolvedCodingIndices: [])],
+                  let invariant = structure.invariantFindings.first(where: { $0.rule.id == 2985 }),
+                  invariant.passed, invariant.occurrenceIndices == [0] else {
+                return nil
+            }
+            let checks = structure.findings.filter { [2988, 2989, 2990].contains($0.rule.id) }
+            let membership = ProfileRuleIdentity(id: binding.ruleID, fingerprint: binding.fingerprint)
+            guard checks.allSatisfy({ $0.passed && $0.occurrenceCount == 1 && $0.parentIndices.isEmpty }),
+                  [membership, invariant.rule] + checks.map(\.rule).sorted(by: { $0.id < $1.id }) == plan.rules else {
+                return nil
+            }
+            return .init(
+                identity: plan.identity,
+                effectiveRuleCount: plan.effectiveRuleCount,
+                effectiveReferenceCount: plan.effectiveReferenceCount,
+                findings: plan.rules.map { .init(rule: $0, status: .verified, entryIndices: [index], resourceLocation: "status") },
+                verifiedReferences: plan.references
+            )
+        }
     }
 }

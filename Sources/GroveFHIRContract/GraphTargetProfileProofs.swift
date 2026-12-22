@@ -355,6 +355,36 @@ extension GraphTargetProfileProofs {
         return edges == [expected]
     }
 
+    /// Follow only the checked root assembler and its own host. Source agents can claim the same profiles.
+    func deviceStatuses(for provenances: [BundleRuleEvidence.ProvenanceEvidence]) -> [BundleRuleEvidence.Profile] {
+        var indices = Set<Int>()
+        for conversion in provenances where conversion.activeCoverage != nil {
+            guard let profile = conversion.profile,
+                  let plan = GeneratedProfileValidation.activeConversionRootAgentBindings[profile.identity],
+                  plan.nonDeviceTargets.allSatisfy(profile.inapplicableReferences.contains),
+                  let assembler = provenanceTargets[conversion.entryIndex]?.first(where: {
+                      $0.location == "Provenance.agent[0].who" && $0.status == .verified
+                  })?.entryIndex else {
+                continue
+            }
+            indices.insert(assembler)
+            if let literal = originalResource(at: assembler)?.object?["parent"]?.object?["reference"]?.string,
+               let host = references.entryIndex(for: literal),
+               let canonical = Profile.groveHostDevice.value?.url.absoluteString,
+               deviceEvidence[host]?.establishes(profile: canonical) == true {
+                indices.insert(host)
+            }
+        }
+        return indices.sorted().flatMap { index -> [BundleRuleEvidence.Profile] in
+            guard let resource = originalResource(at: index), let device = deviceEvidence[index],
+                  device.identity.count == 3, device.establishes(profile: device.identity[1]),
+                  StructuralRuleEvaluator.modifierContextIsKnown(rawEntries[index]) else {
+                return []
+            }
+            return BundleWrittenEntryChecks.deviceStatuses(resource, at: index, canonical: device.identity[1])
+        }
+    }
+
     func inspectActiveConversion(at index: Int) throws -> ProfileValidationResult? {
         try _Concurrency.Task<Never, Never>.checkCancellation()
         guard kind == .active, entries.indices.contains(index), case .provenance(let provenance) = entries[index].resource,

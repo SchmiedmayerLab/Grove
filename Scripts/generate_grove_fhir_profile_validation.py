@@ -1773,14 +1773,15 @@ def generate_from_index(index, archives, roots, closure, assets, catalog_files, 
         coverage, empty_projection, present_projection, root_bounds, digest(coverage_json.encode())
     )
     from generate_grove_fhir_device_literal_evidence import (
-        device_literal_evidence, device_literal_evidence_swift, device_identifier_copy_swift,
+        device_literal_evidence, device_literal_evidence_swift, device_identifier_copy_swift, device_status_swift,
     )
     device_literals = device_literal_evidence_swift(
         device_literal_evidence(index, coverage, empty_projection), coverage, empty_projection, digest(coverage_json.encode())
     )
     device_identifier_copy = device_identifier_copy_swift(coverage, exchange_protocol)
+    device_status = device_status_swift(coverage, digest(coverage_json.encode()))
     system_types = observation_identifier_system_types(index, coverage, facts, digest(coverage_json.encode()))
-    return generated + binding_swift(required_bindings, coverage["rules"]) + admission + absence + present + empty + identifier_bounds + identifier_types + present_nodes + device_literals + system_types + device_identifier_copy, coverage_json
+    return generated + binding_swift(required_bindings, coverage["rules"]) + admission + absence + present + empty + identifier_bounds + identifier_types + present_nodes + device_literals + system_types + device_identifier_copy + device_status, coverage_json
 
 
 def verify_public_source(evidence, assets):

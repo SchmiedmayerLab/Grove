@@ -247,6 +247,7 @@ struct WearableGraphReferenceTests {
             let graph = try ExchangeGraph(validating: input, kind: .active)
             let inspection = WearableProfileValidator.validateWithBundleRuleEvidence(graph: graph)
             let evidence = try #require(inspection.evidence)
+            try checkAssemblerStatuses(evidence, healthKit: fixture.name == "healthkit-retained.json")
             let copies = evidence.deviceIdentifierCopies
             #expect(graph.json == input && evidence.bundleSHA256 == Data(digest))
             #expect(WearableProfileValidator.validate(graphJSON: input, kind: .active).outcome == .indeterminate)
@@ -264,6 +265,49 @@ struct WearableGraphReferenceTests {
             }
         }
         #expect(!WearableProfileValidator.admissionQualified)
+    }
+
+    private func checkAssemblerStatuses(_ evidence: BundleRuleEvidence, healthKit: Bool) throws {
+        let core = ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Device", "4.0.1"]
+        let application = healthKit ? DeviceCopyOwner.healthKitApplication : DeviceCopyOwner.groveApplication
+        let entries = healthKit ? [5, 5, 6, 6] : [1, 1, 2, 2]
+        let reports = evidence.deviceStatuses
+        try #require(reports.map(\.identity) == [DeviceCopyOwner.host.identity, core, application.identity, core])
+        for (report, index) in zip(reports, entries) {
+            #expect(report.findings.map(\.rule.id) == [2984, 2985, 2988, 2989, 2990])
+            #expect(report.findings.allSatisfy {
+                $0.entryIndices == [index] && $0.resourceLocation == "status" && $0.status == .verified
+            })
+            #expect(report.verifiedReferences.map(\.id) == [816, 817])
+            #expect(!report.complete && report.unmappedRuleCount > 0 && report.unverifiedReferenceCount > 0)
+        }
+        let coverage = try #require(evidence.provenances.first?.activeCoverage)
+        #expect(Set([1617, 1665]).isSubset(of: coverage.unresolvedRuleIDs))
+        #expect(Set([375, 396]).isSubset(of: coverage.unresolvedReferenceIDs))
+    }
+
+    @Test
+    func deviceStatusRequiresOneOriginalUnextendedMember() throws {
+        let canonical = DeviceCopyOwner.host.identity[1]
+        var resource: [String: LosslessJSONValue] = [
+            "resourceType": .string("Device"), "meta": .object(["profile": .array([.string(canonical)])]),
+            "status": .string("active")
+        ]
+        func reports(_ claim: String) -> [BundleRuleEvidence.Profile] {
+            BundleWrittenEntryChecks.deviceStatuses(.object(resource), at: 5, canonical: claim)
+        }
+        let valid = reports(canonical)
+        try #require(valid.count == 2)
+        #expect(valid[0].findings.map(\.rule) != valid[1].findings.map(\.rule))
+        #expect(valid[0].verifiedReferences != valid[1].verifiedReferences)
+        #expect(reports(DeviceCopyOwner.groveApplication.identity[1]).isEmpty)
+        resource["_status"] = .object(["id": .string("extra")])
+        #expect(reports(canonical).isEmpty)
+        resource["_status"] = nil
+        for invalid: LosslessJSONValue? in [nil, .null, .string("unsupported"), .string(" active"), .array([.string("active")])] {
+            resource["status"] = invalid
+            #expect(reports(canonical).isEmpty)
+        }
     }
 
     @Test
