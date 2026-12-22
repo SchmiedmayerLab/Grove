@@ -278,18 +278,26 @@ class FullGuideTests(unittest.TestCase):
         old_row = f'        "{full.STUDY_CONDITION_REVISION}": ["{full.GUIDE_REPIN_COVERAGE}"],\n'
         successor = f'        "{full.STUDY_CONDITION_REVISION}": ["{full.GUIDE_REPIN_COVERAGE}", "{full.EXACT_GUIDE_COVERAGE}"],\n'
         condition_row = successor.removesuffix("],\n") + f', "{full.STUDY_CONDITION_COVERAGE}"],\n'
-        text = previous.replace(anchor, condition_row + anchor, 1)
-        historical = text.replace(condition_row, successor, 1)
-        previous = text.replace(condition_row, "", 1)
+        formatted_condition_row = (
+            f'        "{full.STUDY_CONDITION_REVISION}": [\n'
+            f'            "{full.GUIDE_REPIN_COVERAGE}",\n'
+            f'            "{full.EXACT_GUIDE_COVERAGE}",\n'
+            f'            "{full.STUDY_CONDITION_COVERAGE}"\n'
+            '        ],\n'
+        )
+        text = previous.replace(anchor, formatted_condition_row + anchor, 1)
+        historical = text.replace(formatted_condition_row, successor, 1)
         self.assertEqual(full.rebind_bundle_catalog(previous, full.EXACT_GUIDE_COVERAGE), historical)
         self.assertEqual(full.rebind_bundle_catalog(historical, full.EXACT_GUIDE_COVERAGE), historical)
-        self.assertEqual(full.rebind_bundle_catalog(text.replace(condition_row, old_row), full.EXACT_GUIDE_COVERAGE), historical)
+        self.assertEqual(full.rebind_bundle_catalog(text.replace(formatted_condition_row, old_row), full.EXACT_GUIDE_COVERAGE), historical)
         with self.assertRaisesRegex(ValueError, "exact reviewed predecessor"):
             full.rebind_bundle_catalog(historical + old_row, full.EXACT_GUIDE_COVERAGE)
         with self.assertRaisesRegex(ValueError, "exact reviewed predecessor"):
             full.rebind_bundle_catalog(historical + successor, full.EXACT_GUIDE_COVERAGE)
         self.assertEqual(full.rebind_bundle_catalog(historical, full.STUDY_CONDITION_COVERAGE), text)
         self.assertEqual(full.rebind_bundle_catalog(text, full.STUDY_CONDITION_COVERAGE), text)
+        legacy_study = text.replace(formatted_condition_row, condition_row, 1)
+        self.assertEqual(full.rebind_bundle_catalog(legacy_study, full.STUDY_CONDITION_COVERAGE), text)
         with patch.object(full, "REVISION", "0" * 40):
             self.assertEqual(full.rebind_bundle_catalog(historical, full.STUDY_CONDITION_COVERAGE), text)
         with self.assertRaisesRegex(ValueError, "exact reviewed predecessor"):

@@ -1103,8 +1103,8 @@ def verify_append_only(prior_raw, current_raw):
     # Bundle attribution rows. Rebind the handwritten digest only after review.
 
 
-def bundle_inventory_row(pins, *, legacy=False):
-    prefix = f'        "{PREVIOUS_REVISION}": ['
+def bundle_inventory_row(pins, *, legacy=False, revision=PREVIOUS_REVISION):
+    prefix = f'        "{revision}": ['
     if legacy or len(pins) == 1:
         return prefix + ", ".join(f'"{pin}"' for pin in pins) + "],"
     return prefix + "\n" + ",\n".join(f'            "{pin}"' for pin in pins) + "\n        ],"
@@ -1126,16 +1126,19 @@ def rebind_bundle_catalog(text, coverage_sha):
         return candidate
     if coverage_sha in {EXACT_GUIDE_COVERAGE, STUDY_CONDITION_COVERAGE}:
         pins = (GUIDE_REPIN_COVERAGE, EXACT_GUIDE_COVERAGE, STUDY_CONDITION_COVERAGE)
-        rows = [f'        "{STUDY_CONDITION_REVISION}": [' + ", ".join(f'"{pin}"' for pin in pins[:length]) + "],\n"
+        rows = [bundle_inventory_row(pins[:length], legacy=True, revision=STUDY_CONDITION_REVISION) + "\n"
                 for length in range(1, len(pins) + 1)]
-        existing = [i for i, row in enumerate(rows) for _ in range(text.count(row))]
+        formatted_study = bundle_inventory_row(pins, revision=STUDY_CONDITION_REVISION) + "\n"
+        variants = [*enumerate(rows), (len(pins) - 1, formatted_study)]
+        existing = [(index, row) for index, row in variants for _ in range(text.count(row))]
         successor = pins.index(coverage_sha)
-        require(len(existing) <= 1 and (not existing or existing[0] <= successor),
+        require(len(existing) <= 1 and (not existing or existing[0][0] <= successor),
                 "Bundle attribution source differs from the exact reviewed predecessor")
-        original = text.replace(rows[existing[0]], "", 1) if existing else text
+        original = text.replace(existing[0][1], "", 1) if existing else text
         require(digest(original.encode()) == EXACT_PREDECESSOR_CATALOG
                 and original.count(anchor) == 1, "Bundle attribution source differs from the exact reviewed predecessor")
-        return original.replace(anchor, rows[successor] + anchor, 1)
+        row = formatted_study if coverage_sha == STUDY_CONDITION_COVERAGE else rows[successor]
+        return original.replace(anchor, row + anchor, 1)
     require(coverage_sha in {PRIOR_COVERAGE, FULL_COVERAGE, PRIMITIVE_COVERAGE, COMBINED_COVERAGE, DIRECT_PRIMITIVE_COVERAGE, REQUIRED_BINDING_COVERAGE},
             "unreviewed Bundle coverage transition")
     if coverage_sha == REQUIRED_BINDING_COVERAGE:
