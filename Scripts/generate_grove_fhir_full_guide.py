@@ -45,6 +45,7 @@ EXACT_GUIDE_COVERAGE = "d89a2ce8ee26b67cbe2a479d4c1cabc0282a39445b604a96eb670c1a
 STUDY_CONDITION_COVERAGE = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e2161cdc2f65a3b"
 EXACT_PREDECESSOR_CATALOG = "83d0055d1294d9d0fe01633f7085b326bb0622e53b8b2481888a5f1bfc08edeb"
 STUDY_CONDITION_CATALOG = "48a45dd6f3a7ca341915bfdb5ed194739b55430bc8a176511bcf7cbf73c6edc9"
+ENTRY_KEY_POLICY_CATALOG = "6bf78a25a89ee1aeb4305d7e9b2343884e821bf4a122ebd3618228944f56364c"
 
 
 def require(condition, reason):
@@ -1117,9 +1118,12 @@ def rebind_bundle_catalog(text, coverage_sha):
     if coverage_sha == ENTRY_KEY_POLICY_COVERAGE_SHA256:
         row = f'        "{REVISION}": ["{coverage_sha}"],\n'
         original = text.replace(row, "", 1)
-        require(digest(original.encode()) == STUDY_CONDITION_CATALOG
-                and original.count(anchor) == 1, "Bundle attribution source differs from the exact reviewed predecessor")
-        return original.replace(anchor, row + anchor, 1)
+        candidate = original.replace(anchor, row + anchor, 1)
+        require(original.count(anchor) == 1 and text in (original, candidate)
+                and (digest(original.encode()) == STUDY_CONDITION_CATALOG
+                     or digest(candidate.encode()) == ENTRY_KEY_POLICY_CATALOG),
+                "Bundle attribution source differs from the exact reviewed predecessor")
+        return candidate
     if coverage_sha in {EXACT_GUIDE_COVERAGE, STUDY_CONDITION_COVERAGE}:
         pins = (GUIDE_REPIN_COVERAGE, EXACT_GUIDE_COVERAGE, STUDY_CONDITION_COVERAGE)
         rows = [f'        "{STUDY_CONDITION_REVISION}": [' + ", ".join(f'"{pin}"' for pin in pins[:length]) + "],\n"

@@ -238,7 +238,7 @@ class FullGuideTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 opaque.render(self.raw)
 
-    def test_bundle_rebind_exact_historical_and_formatted_catalogs(self):
+    def test_bundle_rebind_exact_current_catalog(self):
         root = Path(__file__).resolve().parents[2]
         text = (root / "Sources/GroveFHIRContract/BundleRuleAttributionCatalog.swift").read_text(encoding="utf-8")
         current_pin = profiles.ENTRY_KEY_POLICY_COVERAGE_SHA256
@@ -246,14 +246,39 @@ class FullGuideTests(unittest.TestCase):
         historical_text = text.replace(current_row, "", 1)
         candidate_text = full.rebind_bundle_catalog(historical_text, current_pin)
         self.assertEqual(candidate_text.count(current_row), 1)
+        self.assertEqual(candidate_text, text)
         self.assertEqual(full.rebind_bundle_catalog(candidate_text, current_pin), candidate_text)
-        with self.assertRaisesRegex(ValueError, "exact reviewed predecessor"):
-            full.rebind_bundle_catalog(candidate_text + current_row, current_pin)
-        text = historical_text
+        fingerprint = "2523b77928ba50667d8be41c3129e756285d41828e60cc769be57035a0248e79"
+        self.assertIn(fingerprint, text)
+        for invalid in (
+            candidate_text + current_row,
+            candidate_text.replace("effectiveRuleCount", "changedRuleCount", 1),
+            candidate_text.replace(fingerprint, "3" + fingerprint[1:], 1),
+            historical_text + current_row,
+        ):
+            with self.assertRaisesRegex(ValueError, "exact reviewed predecessor"):
+                full.rebind_bundle_catalog(invalid, current_pin)
+
+    def test_bundle_rebind_historical_and_formatted_rows(self):
+        # Keep transition tests independent of new attribution rows in the current catalog.
+        anchor = '        "f6dd37f9a191a2579798bbaff6404097947562d4": ['
+        current_legacy_pins = (
+            full.PRIOR_COVERAGE, full.FULL_COVERAGE, full.COMBINED_COVERAGE,
+            full.DIRECT_PRIMITIVE_COVERAGE, full.REQUIRED_BINDING_COVERAGE,
+        )
+        previous = (
+            '    let inventories = [\n'
+            '        "9979c5e1": ["prior"],\n'
+            f'{full.bundle_inventory_row(current_legacy_pins)}\n'
+            f'{anchor}"other"],\n'
+            '    ]\n'
+            '    let effectiveRuleCount = 42\n'
+        )
+        self.enterContext(patch.object(full, "EXACT_PREDECESSOR_CATALOG", profiles.digest(previous.encode())))
         old_row = f'        "{full.STUDY_CONDITION_REVISION}": ["{full.GUIDE_REPIN_COVERAGE}"],\n'
         successor = f'        "{full.STUDY_CONDITION_REVISION}": ["{full.GUIDE_REPIN_COVERAGE}", "{full.EXACT_GUIDE_COVERAGE}"],\n'
         condition_row = successor.removesuffix("],\n") + f', "{full.STUDY_CONDITION_COVERAGE}"],\n'
-        self.assertEqual(text.count(condition_row), 1)
+        text = previous.replace(anchor, condition_row + anchor, 1)
         historical = text.replace(condition_row, successor, 1)
         previous = text.replace(condition_row, "", 1)
         self.assertEqual(full.rebind_bundle_catalog(previous, full.EXACT_GUIDE_COVERAGE), historical)
@@ -284,12 +309,19 @@ class FullGuideTests(unittest.TestCase):
             return (f'        "{full.PREVIOUS_REVISION}": [\n'
                     + ",\n".join(f'            "{pin}"' for pin in pins) + "\n        ],")
 
-        current = row(required)
+        current = row(current_legacy_pins)
         self.assertEqual(text.count(current), 1)
 
         def catalog(pins, legacy=False):
             return text.replace(current, row(pins, legacy))
 
+        for name, pins in (
+            ("PRIOR_BUNDLE_CATALOG", prior),
+            ("FULL_BUNDLE_CATALOG", guide),
+            ("COMBINED_BUNDLE_CATALOG", combined),
+            ("DIRECT_PRIMITIVE_BUNDLE_CATALOG", direct),
+        ):
+            self.enterContext(patch.object(full, name, profiles.digest(catalog(pins, legacy=True).encode())))
         transitions = (
             (prior, prior, full.PRIOR_BUNDLE_CATALOG),
             (prior, guide, full.PRIOR_BUNDLE_CATALOG),
