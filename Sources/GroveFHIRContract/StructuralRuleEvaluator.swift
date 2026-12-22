@@ -75,12 +75,6 @@ package struct StructuralProfileEvidence: Equatable, Sendable {
     }
 }
 
-/// Evidence tied to the original received Observation bytes and its selected profile closure.
-package struct StructuralObservationEvidence: Equatable, Sendable {
-    package let observationSHA256: Data
-    package let profiles: [StructuralProfileEvidence]
-}
-
 /// Bounded traversal of already parsed direct and nested wire members. Unmapped rules and references remain unresolved.
 package enum StructuralRuleEvaluator {
     enum WireKind: Sendable {
@@ -209,7 +203,6 @@ package enum StructuralRuleEvaluator {
         case unresolved
     }
 
-    private static let identitiesByCanonical = Dictionary(grouping: GeneratedProfileValidation.structuralProfiles.keys) { $0[1] }
     // Work is bounded per selected profile; a field that cannot be fully inspected defers.
     static let occurrenceBudget = 4096
 
@@ -277,32 +270,6 @@ package enum StructuralRuleEvaluator {
         return addConditionalEvidence(
             prior, root: root, profile: profile, emptyProfile: emptyProfile, knownModifierContext: knownModifierContext
         )
-    }
-
-    /// Scalar claims have already been recognized by the existing dispatch; imposed profiles are implicit.
-    static func scalarEvidence(_ written: LosslessJSONValue, original: Data) -> StructuralObservationEvidence? {
-        guard let root = written.object, let meta = root["meta"]?.object,
-              meta["_profile"] == nil, meta["modifierExtension"] == nil,
-              let (profile, adapter) = ScalarObservationProfile.claim(in: root) else {
-            return nil
-        }
-        let facts = profile.facts
-        let adapterCanonical: String?
-        switch adapter {
-        case .mobile: adapterCanonical = nil
-        case .healthKit: adapterCanonical = GeneratedProfileValidation.heartRate.healthKitProfile
-        case .withings: adapterCanonical = GeneratedProfileValidation.heartRate.withingsProfile
-        }
-        let selected = [facts.mobileProfile] + facts.imposedProfiles + facts.inheritedProfiles + [adapterCanonical].compactMap { $0 }
-        var profiles: [StructuralProfileEvidence] = []
-        for canonical in selected {
-            guard let candidates = identitiesByCanonical[canonical], candidates.count == 1,
-                  let identity = candidates.first, let evidence = evaluate(written, profileIdentity: identity) else {
-                return nil
-            }
-            profiles.append(evidence)
-        }
-        return StructuralObservationEvidence(observationSHA256: Data(SHA256.hash(data: original)), profiles: profiles)
     }
 }
 

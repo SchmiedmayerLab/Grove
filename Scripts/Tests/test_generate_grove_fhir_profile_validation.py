@@ -901,25 +901,15 @@ class PinnedScalarTests(unittest.TestCase):
         self.assertEqual(set(steps["constraintKeys"]), {
             "grove-mobile-step-count-value-domain-1", "grove-step-count-result-1", "grove-step-count-period-1"})
 
-        # Shuffling catalogs cannot change the Swift bytes or the original rule inventory digest.
+        # Shuffling catalogs preserves the facts and the field order used for rendering.
         shuffled = deepcopy(self.catalogs)
         shuffled[0]["measurements"].reverse()
         shuffled[2]["rows"].reverse()
-        other = generator.scalar_profiles(self.index, self.roots, shuffled, self.heart)
-        displays = generator.recording_method_displays(self.index, self.roots)
-        coverage = generator.digest((generator.canonical_json({
-            **self.report, "heartRateRuleCoverage": self.rule_coverage, "structuralRuleCoverage": self.structural,
-            "nestedStructuralRuleCoverage": self.nested, "inheritedInvariantCoverage": self.inherited,
-        }) + "\n").encode())
-        devices = generator.device_facts(self.index, self.roots, self.device_versions)
-        original_panel = generator.blood_pressure_facts(self.index, self.roots, self.catalogs, self.heart)
-        shuffled_panel = generator.blood_pressure_facts(self.index, self.roots, shuffled, self.heart)
-        arguments = (self.structural, self.report["rules"], self.nested, self.inherited, generator.SOURCE_EVIDENCE_SHA)
+        self.assertEqual(json.dumps(generator.scalar_profiles(self.index, self.roots, shuffled, self.heart)), json.dumps(facts))
         self.assertEqual(
-            generator.swift(self.heart, coverage, other, displays, shuffled_panel, devices, *arguments),
-            generator.swift(self.heart, coverage, facts, displays, original_panel, devices, *arguments),
+            json.dumps(generator.blood_pressure_facts(self.index, self.roots, shuffled, self.heart)),
+            json.dumps(generator.blood_pressure_facts(self.index, self.roots, self.catalogs, self.heart)),
         )
-
 
     def test_structural_descriptors_use_exact_profile_members_and_wire_cardinality(self):
         rules = self.report["rules"]

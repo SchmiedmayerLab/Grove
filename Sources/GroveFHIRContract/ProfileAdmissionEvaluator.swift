@@ -12,7 +12,7 @@ enum AdmissionPredicateOutcome {
 
 struct AdmissionFailure: Hashable, Sendable {
     enum Kind: String, Hashable, Sendable {
-        case structural, inherited, binding, staticInvariant, presence, clinicalPayload
+        case structural, inherited, binding, staticInvariant, clinicalPayload
     }
 
     let ruleID: Int

@@ -69,29 +69,6 @@ enum StaticObservationPresenceEvaluator {
         return evidence
     }
 
-    static func collectFailures(
-        _ root: [String: LosslessJSONValue], layouts: [Int], remaining: inout Int, into failures: inout [AdmissionFailure]
-    ) {
-        for layout in layouts {
-            visit(root, layout: layout, remaining: &remaining, detailed: false) { rule, result in
-                guard case .known(let outcomes) = result else {
-                    return
-                }
-                for item in outcomes {
-                    let location: String
-                    switch rule.context {
-                    case .rootAbsence: location = "Observation.dataAbsentReason"
-                    case .rootResult: location = "Observation"
-                    case .range: location = "Observation.referenceRange[\(item.indices[0])]"
-                    case .low: location = "Observation.referenceRange[\(item.indices[0])].low.comparator"
-                    case .high: location = "Observation.referenceRange[\(item.indices[0])].high.comparator"
-                    }
-                    failures.append(.init(ruleID: rule.id, location: location, kind: .presence))
-                }
-            }
-        }
-    }
-
     private static func visit(
         _ root: [String: LosslessJSONValue],
         layout index: Int,

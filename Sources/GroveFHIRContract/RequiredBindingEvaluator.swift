@@ -294,12 +294,6 @@ package enum RequiredBindingEvaluator {
 }
 
 extension RequiredBindingEvaluator {
-    static func collectFailures(
-        _ root: Object, fields: [Int], skipping: Set<Int>, remaining: inout Int, into failures: inout [AdmissionFailure]
-    ) {
-        _ = try? collectFailuresThrowing(root, fields: fields, skipping: skipping, remaining: &remaining, into: &failures)
-    }
-
     static func collectFailuresThrowing(
         _ root: Object,
         fields: [Int],
