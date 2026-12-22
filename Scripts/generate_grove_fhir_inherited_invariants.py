@@ -602,6 +602,30 @@ def append_identifier_slice_fields(projection, index, report, profiles, snapshot
 COMPONENT_PATH = "Observation.component"
 COMPONENT_CHILDREN = {"code", "value[x]", "dataAbsentReason", "interpretation", "extension", "referenceRange"}
 QUANTITY_CHILDREN = {"value", "comparator", "unit", "system", "code", "extension"}
+PRESSURE_COMPONENT_CODES = {"8480-6", "8462-4"}
+
+
+def component_fixed_pressure_code(rules, identifiers, elements, occurrence, selector, element_id, target, prohibited):
+    """Map the fixed literal only at a proved named pressure Quantity code."""
+    path = occurrence + ".value[x]"
+    if (element_id != path + ".code" or selector["system"] != "http://loinc.org"
+            or selector["code"] not in PRESSURE_COMPONENT_CODES
+            or target["repeating"] or target["choice"]
+            or [arm["typeCode"] for arm in target["arms"]] != ["code"]):
+        return None
+    unit = elements[element_id]
+    system = elements.get(path + ".system", {})
+    if (unit.get("type") != [{"code": "code"}] or unit.get("fixedCode") != "mm[Hg]"
+            or path + ".system" in prohibited or system.get("type") != [{"code": "uri"}]
+            or system.get("fixedUri") != "http://unitsofmeasure.org"):
+        return None
+    for identifier in identifiers:
+        rule = rules[identifier]
+        if rule["kind"] == "fixedCode":
+            if rule.get("path") != unit["path"] or rule["value"] != unit["fixedCode"]:
+                raise ValueError(f"component fixed code inventory disagreement: {element_id}")
+            return {"ruleID": identifier, "value": rule["value"]}
+    return None
 
 
 def component_descendant_path(projection, index, source, elements, occurrence_id, element_id, prohibited):
@@ -652,7 +676,7 @@ def append_component_occurrence_fields(projection, index, report, profiles, snap
 
     rules = report["rules"]
     partitions, partition_ids, partition_sources = [], {}, {}
-    applications = 0
+    applications = fixed_applications = 0
     for profile in profiles:
         identity = tuple(profile["identity"])
         row = snapshots[identity]
@@ -678,11 +702,14 @@ def append_component_occurrence_fields(projection, index, report, profiles, snap
         partition = {"closed": closed, "patterns": list(selectors.values()), "shape": arms[0]["shape"]}
         roles = {key: offset for offset, key in enumerate(selectors)}
         unmapped = set(profile["unmappedRuleIDs"])
-        by_element = defaultdict(list)
+        by_element, fixed_by_element = defaultdict(list), defaultdict(list)
+        fixed_codes = []
         for identifier in row["snapshotRules"]:
             rule = rules[identifier]
             if identifier in unmapped and rule["kind"] == "constraint" and rule["value"].get("key") in EXPRESSIONS:
                 by_element[rule["element"]].append(identifier)
+            if identifier in unmapped and rule["kind"] == "fixedCode":
+                fixed_by_element[rule["element"]].append(identifier)
         for element_id, identifiers in by_element.items():
             occurrence_id = ".".join(element_id.split(".", 2)[:2])
             if occurrence_id not in selectors or element_id in prohibited:
@@ -714,10 +741,20 @@ def append_component_occurrence_fields(projection, index, report, profiles, snap
                 field = {"parents": descriptors[:-1], "target": descriptors[-1], "checks": checks,
                          "componentOccurrence": {"element": occurrence_id, "partition": partition_index,
                                                  "pattern": roles[occurrence_id]}}
-                profile["fieldIndexes"].append(projection.intern(projection.fields, projection.field_ids, field))
+                field_index = projection.intern(projection.fields, projection.field_ids, field)
+                profile["fieldIndexes"].append(field_index)
+                if element_id in fixed_by_element and (fixed := component_fixed_pressure_code(
+                    rules, fixed_by_element[element_id], elements, occurrence_id, selectors[occurrence_id], element_id,
+                    target, prohibited,
+                )):
+                    fixed_codes.append({"fieldIndex": field_index, **fixed})
+                    unmapped.remove(fixed["ruleID"])
                 unmapped -= {check["ruleID"] for check in checks}
                 applications += len(checks)
                 projection.reasons["sliceRootOrDepth"] -= len(checks)
+        if fixed_codes:
+            profile["componentFixedCodes"] = fixed_codes
+            fixed_applications += len(fixed_codes)
         profile["unmappedRuleIDs"] = sorted(unmapped)
     # Keep selection shapes separate from invariant targets. Read the component's
     # direct wire members, choice objects and their immediate object children.
@@ -727,7 +764,7 @@ def append_component_occurrence_fields(projection, index, report, profiles, snap
         if selection_shape is None:
             raise ValueError("component selection shape disagrees with the proved core component")
         partitions[partition_index]["shape"] = selection_shape
-    return applications, partitions
+    return applications, fixed_applications, partitions
 
 
 def generated_inherited_invariants(index, report, direct, nested, bindings=None):
@@ -816,14 +853,15 @@ def generated_inherited_invariants(index, report, direct, nested, bindings=None)
     url_slice_applications = append_url_slice_fields(projection, index, report, profiles, snapshots)
     effective_choice_applications = append_effective_choice_fields(projection, index, report, profiles, snapshots)
     identifier_slice_applications = append_identifier_slice_fields(projection, index, report, profiles, snapshots, bindings) if bindings is not None else 0
-    component_applications, partitions = append_component_occurrence_fields(projection, index, report, profiles, snapshots)
+    component_applications, fixed_applications, partitions = append_component_occurrence_fields(projection, index, report, profiles, snapshots)
     return {"profiles": profiles, "members": projection.members, "shapes": projection.shapes,
             "fields": projection.fields, "excludedRuleCounts": dict(sorted(projection.reasons.items())),
             "urlSliceApplications": url_slice_applications,
             "effectiveChoiceApplications": effective_choice_applications,
             "identifierSliceApplications": identifier_slice_applications,
             "componentApplications": component_applications, "componentPartitions": partitions,
-            "scope": "Exact inherited ele-1 and ext-1 at proved unsliced paths, selected URL-discriminated Extension slices, closed effective choice slices, selected type-pattern Identifier slices, and named code-pattern Observation component slices."}
+            "componentFixedCodeApplications": fixed_applications,
+            "scope": "Exact inherited ele-1 and ext-1 at proved unsliced paths, selected URL-discriminated Extension slices, closed effective choice slices, selected type-pattern Identifier slices, and named code-pattern Observation component slices. Includes fixed UCUM pressure codes on proved Quantity paths."}
 
 
 def inherited_swift(coverage, rules, quote, array):
@@ -867,5 +905,15 @@ def inherited_swift(coverage, rules, quote, array):
     for profile in coverage["profiles"]:
         lines.append(f'        {array(profile["identity"])}: .init(fields: {profile["fieldIndexes"]}, '
                      f'unmappedRuleCount: {len(profile["unmappedRuleIDs"])}),')
-    lines.extend(["    ]"])
+    lines.extend(["    ]", "", "    static let componentFixedCodes: [[String]: [StructuralRuleEvaluator.ComponentFixedCode]] = ["])
+    for profile in coverage["profiles"]:
+        if fixed_codes := profile.get("componentFixedCodes"):
+            lines.append(f'        {array(profile["identity"])}: [')
+            for check in fixed_codes:
+                identifier = check["ruleID"]
+                lines.append(f'            .init(field: {check["fieldIndex"]}, rule: .init(id: {identifier}, '
+                             f'canonicalRule: {quote(canonical_json(rules[identifier]))}, '
+                             f'predicate: .literalCode({quote(check["value"])}, allowsPressureCode: true))),')
+            lines.append("        ],")
+    lines.append("    ]")
     return lines

@@ -186,6 +186,7 @@ enum InheritedInvariantEvaluator {
     }
 
     struct Evaluation {
+        let componentModifierContextIsKnown: Bool
         var findings: [InheritedInvariantFinding] = []
         var unresolved: [Int] = []
         var notApplicable: [Int] = []
@@ -212,13 +213,13 @@ enum InheritedInvariantEvaluator {
         canonicalIdentity: String,
         remaining: inout Int
     ) -> Evaluation {
-        var result = Evaluation()
         var modifierBudget = StructuralRuleEvaluator.occurrenceBudget
         let hasComponentFields = profile.fields.contains {
             GeneratedProfileValidation.inheritedInvariantFields[$0].component != nil
         }
         let componentModifierContextIsKnown = hasComponentFields
             && StructuralRuleEvaluator.modifierContextIsKnown(.object(root), remaining: &modifierBudget)
+        var result = Evaluation(componentModifierContextIsKnown: componentModifierContextIsKnown)
         for index in profile.fields {
             let field = GeneratedProfileValidation.inheritedInvariantFields[index]
             guard field.component == nil || componentModifierContextIsKnown,
@@ -244,12 +245,12 @@ enum InheritedInvariantEvaluator {
         return result
     }
 
-    private static func locate(
-        _ field: Field, root: [String: LosslessJSONValue], remaining: inout Int
+    static func locate(
+        _ field: Field, root: [String: LosslessJSONValue], remaining: inout Int, includeTarget: Bool = true
     ) -> LocatedResult {
         let rootOccurrence = Occurrence(index: 0, members: root, hasValue: false, representation: .object, shape: nil, typeCode: nil)
         var located = [Located(indices: [], occurrence: rootOccurrence)]
-        for (position, index) in (field.parents + [field.target]).enumerated() {
+        for (position, index) in (includeTarget ? field.parents + [field.target] : field.parents).enumerated() {
             let member = GeneratedProfileValidation.inheritedInvariantMembers[index]
             var next: [Located] = []
             for parent in located {

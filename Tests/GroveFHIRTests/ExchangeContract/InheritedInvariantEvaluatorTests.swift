@@ -100,7 +100,61 @@ struct InheritedInvariantEvaluatorTests {
             let result = try evaluate(#"{"resourceType":"Observation","component":[\#(selected),\#(sibling)]}"#, profile: profile)
             #expect(Set([systolic, diastolic]).isSubset(of: result.unresolvedRuleIDs))
             #expect(!result.invariantFindings.contains { [systolic, diastolic].contains($0.rule.id) })
+            #expect(Set([16452, 16549]).isSubset(of: result.unresolvedRuleIDs))
+            #expect(!result.findings.contains { [16452, 16549].contains($0.rule.id) })
         }
+    }
+
+    @Test
+    func namedPressureQuantityFixedCodesUsePhysicalIndices() throws {
+        let profile = [
+            heartRate[0], "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure", heartRate[2]
+        ]
+        for code in ["mm[Hg]", "kg"] {
+            let result = try evaluate(
+                #"""
+                {"resourceType":"Observation","component":[
+                    {"code":{"coding":[{"system":"http://loinc.org","code":"other"}]},"valueQuantity":{"code":"kg"}},
+                    {"code":{"coding":[{"system":"http://loinc.org","code":"8462-4"}]},"valueQuantity":{"code":"mm[Hg]"}},
+                    {"code":{"coding":[{"system":"http://loinc.org","code":"8480-6"}]},"valueQuantity":{"code":"\#(code)"}}
+                ]}
+                """#,
+                profile: profile
+            )
+            let systolic = try #require(result.findings.first { $0.rule.id == 16452 })
+            let diastolic = try #require(result.findings.first { $0.rule.id == 16549 })
+            #expect(systolic.passed == (code == "mm[Hg]"))
+            #expect(systolic.parentIndices == [2, 0])
+            #expect(systolic.failedOccurrenceIndices == (code == "mm[Hg]" ? [] : [0]))
+            #expect(diastolic.passed)
+            #expect(diastolic.parentIndices == [1, 0])
+        }
+    }
+
+    @Test(arguments: [
+        ("", true),
+        (#","valueString":"120""#, false),
+        (#","valueQuantity":{"value":120}"#, false),
+        (#","valueQuantity":{"code":"mm[Hg]","_code":{"id":"tag"}}"#, false),
+        (#","valueQuantity":{"_code":{"id":"tag"}}"#, false),
+        (#","valueQuantity":{"code":null}"#, false),
+        (#","valueQuantity":{"code":"mm[Hg] "}"#, false),
+        (#","valueQuantity":{"code":"[unsupported]"}"#, false),
+        (#","valueQuantity":{"code":"mm[Hg]"},"valueString":"120""#, false),
+        (#","valueQuantity":{"code":"mm[Hg]","modifierExtension":[]}"#, false),
+        (#","valueQuantity":{"code":"mm[Hg]","unknown":true}"#, false)
+    ])
+    func fixedPressureCodeDefersUnprovedQuantity(_ suffix: String, absent: Bool) throws {
+        let profile = [
+            heartRate[0], "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure", heartRate[2]
+        ]
+        let result = try evaluate(
+            #"{"resourceType":"Observation","component":[{"code":{"coding":[{"system":"http://loinc.org","code":"8480-6"}]}\#(suffix)}]}"#,
+            profile: profile
+        )
+        #expect(!result.findings.contains { $0.rule.id == 16452 })
+        #expect(result.notApplicableRuleIDs.contains(16452) == absent)
+        #expect(result.unresolvedRuleIDs.contains(16452) == !absent)
     }
 
     @Test

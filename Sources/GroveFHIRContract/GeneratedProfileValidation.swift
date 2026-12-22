@@ -11,12 +11,12 @@
 
 /// Snapshot-derived facts for first-stage heart-rate validation. They do not establish rule execution or admission qualification.
 package enum GeneratedProfileValidation {
-    package static let guideRevision = "66a22f1f567b31d8dce43b14ddd4713c34cea135"
+    package static let guideRevision = "67cdc0bbd97b6881a185a9847279a149b3be6df8"
     package static let guideVersion = "0.10.0"
     package static let fhirVersion = "4.0.1"
-    package static let buildProvenanceSHA256 = "817129cce3595c8ed916a995efe4a4007e44d35bdb3cbe582c5f639249e34680"
-    package static let sourceEvidenceSHA256 = "e8b44ce5303143d29835f4eb3398e9115bc2594167a17dbaba4a713590becb11"
-    package static let coverageSHA256 = "ea7a1753a398f4b2ceb11e8f2ea4fd71dde579d14455f9000f581930c49df04d"
+    package static let buildProvenanceSHA256 = "6ede820675f73d38b75b8efb9c1a2664ba54f48f40c9ce192a3d04cd844f3e32"
+    package static let sourceEvidenceSHA256 = "b8e5eb699b4ad84d382f9da5c38247fe159e4f47070afa342bb3e786991c2371"
+    package static let coverageSHA256 = "c8764c4bd3b254bda098cccf2cd2abbefe9c88a855fc721b8d772ec4254e91f3"
     package static let nativeAdmissionQualified = false
 
     package struct Cardinality: Hashable, Sendable {
@@ -134,12 +134,12 @@ package enum GeneratedProfileValidation {
             .init(identity: "hl7.fhir.r4.core#4.0.1", sha256: "ebd7731df7d36b5b7d39d5fb6c9d77b44bb7fe5742f1a2e87f164738c3289d44"),
             .init(identity: "hl7.fhir.uv.extensions.r4#5.4.0", sha256: "e93eb1ece7d14e6b3dfaa7af5ac510577957cb5fd2b61ef95cdcfbbdca81c96d"),
             .init(identity: "hl7.terminology.r4#7.5.0", sha256: "1da3004587602c3f5120061abc2309fef1f96668a477a9964354fa9af6fa6e60"),
-            .init(identity: "org.grovealliance.fhir.clinical-records#0.10.0", sha256: "4c8aa61b94d532b44d795121d4fe5020f94124a2118b9a9ae0fca11c418c6733"),
-            .init(identity: "org.grovealliance.fhir.healthkit#0.10.0", sha256: "ab64c5c73237996fb4244c026fb9de27a0264d73e07a788c552d9cd6cac6bab3"),
-            .init(identity: "org.grovealliance.fhir.mobile#0.10.0", sha256: "d408e48d906a398f3c558ac52970de90e36c6ad157b335193d59a865cf2064b0"),
-            .init(identity: "org.grovealliance.fhir.providers#0.10.0", sha256: "2b66312ee2f06704738d4140af69c8dc8047008032b580b8b8c7671003171902"),
-            .init(identity: "org.grovealliance.fhir.sensor#0.10.0", sha256: "39948926650518ae147ffcc76059a10c92d3834bf51ce81d3fccfd821fc7b17e"),
-            .init(identity: "org.grovealliance.fhir.withings#0.10.0", sha256: "590d294da20f70e4913208fabcf1090bce1552f5fe9d5265ad0b1a68f6052957"),
+            .init(identity: "org.grovealliance.fhir.clinical-records#0.10.0", sha256: "7363e90e1588ff605e062db53cd92a07c1754d99d81666b9aea3087d735ac214"),
+            .init(identity: "org.grovealliance.fhir.healthkit#0.10.0", sha256: "f86604bbded58e283382abc2f7897235ba09dc60458eb6e6d1ed967219be9df0"),
+            .init(identity: "org.grovealliance.fhir.mobile#0.10.0", sha256: "e07eda3f010cb0bb00d788a91994fb576bc9d5a4c7d828ae3d4c68fae4153125"),
+            .init(identity: "org.grovealliance.fhir.providers#0.10.0", sha256: "e764d992e0577d454096fe0eae3695994d30df0b026b7c8723589db3f102853c"),
+            .init(identity: "org.grovealliance.fhir.sensor#0.10.0", sha256: "80585f594da7efa2eb63e5e93edc0c24182d0b9e4c6e106b3f511f09f2e2f200"),
+            .init(identity: "org.grovealliance.fhir.withings#0.10.0", sha256: "7f22849728eca1175e6f34aee068886cd12032a203874f801944369225b9f326"),
         ]
     )
 
@@ -10974,7 +10974,7 @@ package enum GeneratedProfileValidation {
         ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-basal-body-temperature", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795, 845, 846, 847, 848, 849, 850, 851, 852, 853, 854, 855, 856, 857, 858, 859, 860, 861, 862, 863, 864, 865], unmappedRuleCount: 622),
         ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-basal-energy", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779, 845, 846, 847, 848, 849, 850, 851, 852, 853, 854, 855, 856, 857, 858, 859, 860, 861, 862, 863, 864, 865], unmappedRuleCount: 614),
         ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-glucose-unspecified-specimen", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795, 845, 846, 847, 848, 849, 850, 851, 852, 853, 854, 855, 856, 857, 858, 859, 860, 861, 862, 863, 864, 865], unmappedRuleCount: 623),
-        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 792, 793, 794, 795, 845, 846, 847, 848, 849, 850, 851, 852, 853, 854, 855, 856, 857, 858, 859, 860, 861, 862, 863, 864, 865, 1422, 1423, 1424, 1425, 1426, 1427, 1428, 1429, 1430, 1431, 1432, 1433, 1434, 1435, 1436, 1437, 1438, 1439, 1440, 1441, 1442, 1443], unmappedRuleCount: 759),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 792, 793, 794, 795, 845, 846, 847, 848, 849, 850, 851, 852, 853, 854, 855, 856, 857, 858, 859, 860, 861, 862, 863, 864, 865, 1422, 1423, 1424, 1425, 1426, 1427, 1428, 1429, 1430, 1431, 1432, 1433, 1434, 1435, 1436, 1437, 1438, 1439, 1440, 1441, 1442, 1443], unmappedRuleCount: 757),
         ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-fat-percentage", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795, 845, 846, 847, 848, 849, 850, 851, 852, 853, 854, 855, 856, 857, 858, 859, 860, 861, 862, 863, 864, 865], unmappedRuleCount: 625),
         ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-height", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795, 845, 846, 847, 848, 849, 850, 851, 852, 853, 854, 855, 856, 857, 858, 859, 860, 861, 862, 863, 864, 865], unmappedRuleCount: 624),
         ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-temperature", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795, 845, 846, 847, 848, 849, 850, 851, 852, 853, 854, 855, 856, 857, 858, 859, 860, 861, 862, 863, 864, 865], unmappedRuleCount: 624),
@@ -11105,10 +11105,17 @@ package enum GeneratedProfileValidation {
         ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-vascular-age", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795, 845, 846, 847, 848, 849, 850, 851, 852, 853, 854, 855, 856, 857, 858, 859, 860, 861, 862, 863, 864, 865], unmappedRuleCount: 622),
         ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-visceral-fat-index", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795, 845, 846, 847, 848, 849, 850, 851, 852, 853, 854, 855, 856, 857, 858, 859, 860, 861, 862, 863, 864, 865], unmappedRuleCount: 622),
     ]
+
+    static let componentFixedCodes: [[String]: [StructuralRuleEvaluator.ComponentFixedCode]] = [
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure", "0.10.0"]: [
+            .init(field: 1430, rule: .init(id: 16452, canonicalRule: "{\"element\":\"Observation.component:systolic.value[x].code\",\"executionStatus\":\"unresolved\",\"kind\":\"fixedCode\",\"path\":\"Observation.component.value[x].code\",\"value\":\"mm[Hg]\"}", predicate: .literalCode("mm[Hg]", allowsPressureCode: true))),
+            .init(field: 1441, rule: .init(id: 16549, canonicalRule: "{\"element\":\"Observation.component:diastolic.value[x].code\",\"executionStatus\":\"unresolved\",\"kind\":\"fixedCode\",\"path\":\"Observation.component.value[x].code\",\"value\":\"mm[Hg]\"}", predicate: .literalCode("mm[Hg]", allowsPressureCode: true))),
+        ],
+    ]
 }
 
 extension GeneratedProfileValidation {
-    static let emptyOccurrenceCoverageSHA256 = "ea7a1753a398f4b2ceb11e8f2ea4fd71dde579d14455f9000f581930c49df04d"
+    static let emptyOccurrenceCoverageSHA256 = "c8764c4bd3b254bda098cccf2cd2abbefe9c88a855fc721b8d772ec4254e91f3"
     static let emptyOccurrenceRosterSHA256 = "615440aa0c741fdac768c1fc9e1b637b58f2cffa2469aa597b963aa80d928d10"
     static let emptyOccurrenceMembers: [InheritedInvariantEvaluator.Member] = [
         .init(logical: "approvalDate", choice: false, knownNames: ["_approvalDate","approvalDate"], arms: []),
