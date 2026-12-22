@@ -40,6 +40,8 @@ import class UIKit.UIApplication
 /// - ``init(preferredLocale:persistence:)``
 ///
 /// ### Study Enrollment
+/// - ``studyEnrollments``
+/// - ``fetchStudyEnrollments()``
 /// - ``enroll(in:enrollmentDate:)``
 /// - ``unenroll(from:)``
 /// - ``informAboutStudies(_:)``
@@ -74,6 +76,11 @@ public final class StudyManager: Module, EnvironmentAccessible, Sendable {
     /// outcome a participant records hangs off a row keyed by it.
     static let studyComponentTaskIdPrefix = "studyComponentTask."
     
+    /// The schema of the database the ``StudyManager`` stores its enrollments in.
+    nonisolated static var modelSchema: Schema {
+        Schema([StudyEnrollment.self], version: Schema.Version(0, 0, 2))
+    }
+    
     
     @Dependency(HealthKit.self) var healthKit
     @Dependency(Scheduler.self) var scheduler
@@ -105,38 +112,44 @@ public final class StudyManager: Module, EnvironmentAccessible, Sendable {
     private var outcomesObserverToken: AnyObject?
     
     /// All ``StudyEnrollment``s currently registered with the ``StudyManager``.
+    ///
+    /// - Important: This is also empty if the enrollments can't be fetched.
+    ///     Use ``fetchStudyEnrollments()`` where a failed fetch must not be treated as the user not being enrolled in any study.
     public var studyEnrollments: [StudyEnrollment] {
-        (try? modelContext.fetch(FetchDescriptor<StudyEnrollment>())) ?? []
+        (try? fetchStudyEnrollments()) ?? []
     }
     
     /// Creates a new Study Manager, using the specified persistence configuration
     ///
     /// - parameter preferredLocale: The study manager's preferred locale.
     /// - parameter persistence: How the study manager should persist its data, such as enrollments. Defaults to using an on-disk Swift Data store.
-    nonisolated public init(
+    nonisolated public convenience init(
         preferredLocale: Locale = .autoupdatingCurrent,
         persistence: PersistenceConfiguration = .onDisk
     ) {
+        let schema = Self.modelSchema
+        let config: ModelConfiguration
+        switch persistence {
+        case .onDisk:
+            // The sandbox guard this replaced existed only because the store lived in ~/Documents.
+            guard let url = StudyStorage.prepareStore() else {
+                fatalError("Could not determine where \(StudyManager.self) should store its data.")
+            }
+            config = ModelConfiguration("GroveStudy", schema: schema, url: url)
+        case .inMemory:
+            config = ModelConfiguration("GroveStudy", schema: schema, isStoredInMemoryOnly: true)
+        }
+        self.init(preferredLocale: preferredLocale, modelConfiguration: config)
+    }
+    
+    /// Creates a new Study Manager, using the store described by the specified model configuration.
+    nonisolated init(preferredLocale: Locale = .autoupdatingCurrent, modelConfiguration: ModelConfiguration) {
         self.preferredLocale = preferredLocale
-        self.modelContainer = { () -> ModelContainer in
-            let schema = Schema([StudyEnrollment.self], version: Schema.Version(0, 0, 2))
-            let config: ModelConfiguration
-            switch persistence {
-            case .onDisk:
-                // The sandbox guard this replaced existed only because the store lived in ~/Documents.
-                guard let url = StudyStorage.prepareStore() else {
-                    fatalError("Could not determine where \(StudyManager.self) should store its data.")
-                }
-                config = ModelConfiguration("GroveStudy", schema: schema, url: url)
-            case .inMemory:
-                config = ModelConfiguration("GroveStudy", schema: schema, isStoredInMemoryOnly: true)
-            }
-            do {
-                return try ModelContainer(for: schema, configurations: [config])
-            } catch {
-                fatalError("Could not create ModelContainer: \(error)")
-            }
-        }()
+        do {
+            self.modelContainer = try ModelContainer(for: Self.modelSchema, configurations: [modelConfiguration])
+        } catch {
+            fatalError("Could not create ModelContainer: \(error)")
+        }
     }
     
     
@@ -692,6 +705,28 @@ extension StudyManager {
         try modelContext.save()
     }
     
+    
+    /// Fetches all ``StudyEnrollment``s currently registered with the ``StudyManager``.
+    ///
+    /// Unlike ``studyEnrollments``, this function throws if the enrollments can't be fetched.
+    /// An empty result therefore always means that the user isn't enrolled in any study.
+    ///
+    /// Use it for decisions that can't be undone, such as whether to discard health data because the user isn't enrolled:
+    /// ```swift
+    /// func handleNewSamples<Sample>(
+    ///     _ addedSamples: some Collection<Sample> & Sendable,
+    ///     ofType sampleType: SampleType<Sample>
+    /// ) async throws -> HealthKitAnchorCommitAction? {
+    ///     // if the fetch fails, this throws, and the samples will be delivered again
+    ///     guard try await !studyManager.fetchStudyEnrollments().isEmpty else {
+    ///         return nil
+    ///     }
+    ///     // ...
+    /// }
+    /// ```
+    public func fetchStudyEnrollments() throws -> [StudyEnrollment] {
+        try modelContext.fetch(FetchDescriptor<StudyEnrollment>())
+    }
     
     /// Fetches the ``StudyEnrollment`` for the specified ``StudyEnrollment/ID``.
     public func enrollment(withId id: StudyEnrollment.ID) -> StudyEnrollment? {

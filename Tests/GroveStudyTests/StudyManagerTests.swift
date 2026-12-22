@@ -20,6 +20,8 @@ import GroveScheduler
 @testable import GroveStudy
 @testable import GroveStudyDefinition
 import GroveTesting
+import SQLite3
+import SwiftData
 import Testing
 
 
@@ -748,6 +750,38 @@ final class StudyManagerTests {
         #expect(try scheduler.queryAllTasks().count == totalTasksBefore)
         #expect(try scheduler.queryAllTasks().filter { $0.id == runTaskId }.count == 2)
         #expect(try snapshotEvents() == eventsBefore)
+    }
+    
+    
+    @Test
+    func failedEnrollmentsFetchThrows() throws {
+        let storeDirectory = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: storeDirectory, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: storeDirectory)
+        }
+        let storeUrl = storeDirectory.appending(path: "GroveStudy.sqlite", directoryHint: .notDirectory)
+        let studyManager = StudyManager(modelConfiguration: ModelConfiguration(schema: StudyManager.modelSchema, url: storeUrl))
+        #expect(try studyManager.fetchStudyEnrollments().isEmpty)
+        
+        let enrollment = try StudyEnrollment(enrollmentDate: .now, studyBundle: studyBundle)
+        studyManager.modelContext.insert(enrollment)
+        try studyManager.modelContext.save()
+        #expect(try studyManager.fetchStudyEnrollments().map(\.id) == [enrollment.id])
+        #expect(studyManager.studyEnrollments.map(\.id) == [enrollment.id])
+        
+        // Take the enrollments' table away behind SwiftData's back, so that reading the store fails.
+        var database: OpaquePointer?
+        defer {
+            sqlite3_close(database)
+        }
+        try #require(sqlite3_open(storeUrl.path, &database) == SQLITE_OK)
+        try #require(sqlite3_exec(database, "DROP TABLE ZSTUDYENROLLMENT", nil, nil, nil) == SQLITE_OK)
+        
+        #expect(throws: (any Error).self) {
+            try studyManager.fetchStudyEnrollments()
+        }
+        #expect(studyManager.studyEnrollments.isEmpty)
     }
     
     
