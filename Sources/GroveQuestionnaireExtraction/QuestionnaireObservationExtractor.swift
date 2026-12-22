@@ -101,13 +101,22 @@ enum ExtractedValue: Equatable {
 }
 
 
-/// One occurrence of a marked item, bound to the contract its code names, before its answers are read.
+/// One place the response can answer a marked item, bound to the contract the item's code names, before the answers are read.
 struct MarkedItem {
+    /// A panel's component item, bound to the component its code names.
+    struct Component {
+        let linkID: String
+        let item: ModelsR4.QuestionnaireItem
+        let contract: ComponentContract
+    }
+
     let linkID: String
     let item: ModelsR4.QuestionnaireItem
     let contract: MeasurementContract
-    /// Nil when the response omits the item.
-    let answers: ModelsR4.QuestionnaireResponseItem?
+    /// Empty for a standalone measurement.
+    let components: [Component]
+    /// The item's own occurrence, or for a panel the items beneath it in one context. Empty when the response omits the item.
+    let answers: [QuestionnaireResponseItem]
 }
 
 
@@ -192,8 +201,11 @@ struct QuestionnaireObservationExtractor {
         switch marking {
         case .standalone, .independent:
             let contract = try contract(of: item, linkID: linkID)
-            let answered: [QuestionnaireResponseItem?] = occurrences.isEmpty ? [nil] : occurrences
-            marked += answered.map { MarkedItem(linkID: linkID, item: item, contract: contract, answers: $0) }
+            let components = try contract.components.isEmpty ? [] : components(of: item, contract: contract)
+            let answers = components.isEmpty ? occurrences.map { [$0] } : occurrences.flatMap(\.nestedContexts)
+            marked += (answers.isEmpty ? [[]] : answers).map {
+                MarkedItem(linkID: linkID, item: item, contract: contract, components: components, answers: $0)
+            }
         case .member, .derived:
             // SDC links these to a parent Observation; emitting them unlinked would misstate
             // the relationship, so they refuse until the linkage is implemented.
@@ -204,7 +216,7 @@ struct QuestionnaireObservationExtractor {
         case .component, nil:
             // A bare component marking has no parent Observation here; it is consumed by the
             // parent's walk below, so at this level only recursion remains.
-            let children = occurrences.flatMap(\.nestedItems)
+            let children = occurrences.flatMap(\.nestedContexts).flatMap(\.self)
             for child in item.item ?? [] {
                 try appendMarkedItems(from: child, answeredIn: children, into: &marked)
             }
@@ -227,18 +239,33 @@ struct QuestionnaireObservationExtractor {
         return contract
     }
 
+    /// The panel's component items. The instrument must mark one for every component the measurement declares.
+    private func components(of item: ModelsR4.QuestionnaireItem, contract: MeasurementContract) throws -> [MarkedItem.Component] {
+        var components: [MarkedItem.Component] = []
+        for child in item.item ?? [] where try child.extractionMarking() == .component {
+            let linkID = child.linkId.value?.string ?? ""
+            guard let coding = child.code?.first,
+                  let system = coding.system?.value?.url.absoluteString,
+                  let code = coding.code?.value?.string else {
+                throw ObservationExtractionError.itemCodeMissing(linkID: linkID)
+            }
+            guard let component = contract.components.first(where: { $0.system == system && $0.code == code }) else {
+                throw ObservationExtractionError.componentNotInMeasurement(linkID: linkID, code: code)
+            }
+            components.append(MarkedItem.Component(linkID: linkID, item: child, contract: component))
+        }
+        for declared in contract.components where !components.contains(where: { $0.contract.id == declared.id }) {
+            throw ObservationExtractionError.componentIncomplete(measurement: contract.id, missing: declared.code)
+        }
+        return components
+    }
+
     /// Whether the response answers the marked item, or for a panel any of its components, whatever the answers state.
-    func isAnswered(_ marked: MarkedItem) throws -> Bool {
-        guard let answers = marked.answers else {
-            return false
-        }
-        guard !marked.contract.components.isEmpty else {
-            return answers.answer?.isEmpty == false
-        }
-        return try (marked.item.item ?? []).contains { child in
-            try child.extractionMarking() == .component
-                && Self.occurrences(of: child, in: answers.nestedItems).contains { $0.answer?.isEmpty == false }
-        }
+    func isAnswered(_ marked: MarkedItem) -> Bool {
+        let answered = marked.components.isEmpty
+            ? marked.answers
+            : marked.components.flatMap { Self.occurrences(of: $0.item, in: marked.answers) }
+        return answered.contains { $0.answer?.isEmpty == false }
     }
 
     // MARK: Values
@@ -251,7 +278,7 @@ struct QuestionnaireObservationExtractor {
         var measurements: [ExtractedMeasurement] = []
         for marked in markedItems {
             let contract = marked.contract
-            guard let value = try contract.components.isEmpty ? scalarValue(of: marked) : componentValue(of: marked) else {
+            guard let value = try marked.components.isEmpty ? scalarValue(of: marked) : componentValue(of: marked) else {
                 continue
             }
             guard !measurements.contains(where: { $0.contract.id == contract.id }) else {
@@ -265,7 +292,7 @@ struct QuestionnaireObservationExtractor {
     /// The item's value, or nil when it has no answer.
     private func scalarValue(of marked: MarkedItem) throws -> ExtractedValue? {
         let (item, contract, linkID) = (marked.item, marked.contract, marked.linkID)
-        guard let answers = marked.answers, let answer = try Self.singleAnswer(of: [answers], linkID: linkID) else {
+        guard let answer = try Self.singleAnswer(of: marked.answers, linkID: linkID) else {
             return nil
         }
         if let quantity = try numericQuantity(answer, item: item, declared: contract.quantity, linkID: linkID) {
@@ -301,52 +328,33 @@ struct QuestionnaireObservationExtractor {
         return .codeableConcept(CodeableConcept(coding: [coding]))
     }
 
-    /// The panel's components, or nil when none of them is answered.
+    /// The panel's components, or nil when none of them is answered. Once one is answered, every declared component must be.
     private func componentValue(of marked: MarkedItem) throws -> ExtractedValue? {
-        let contract = marked.contract
-        // Each answer of a question is a context of its own, so components beneath several of them are not one panel.
-        _ = try Self.singleAnswer(of: marked.answers.map { [$0] } ?? [], linkID: marked.linkID)
         var components: [ExtractedValue.Component] = []
-        var unanswered: Set<CodingContract> = []
-        for child in marked.item.item ?? [] {
-            guard try child.extractionMarking() == .component else {
+        for component in marked.components {
+            let answered = Self.occurrences(of: component.item, in: marked.answers)
+            guard let answer = try Self.singleAnswer(of: answered, linkID: component.linkID) else {
                 continue
             }
-            let childLinkID = child.linkId.value?.string ?? ""
-            guard let coding = child.code?.first,
-                  let system = coding.system?.value?.url.absoluteString,
-                  let code = coding.code?.value?.string else {
-                throw ObservationExtractionError.itemCodeMissing(linkID: childLinkID)
+            guard let quantity = try numericQuantity(
+                answer,
+                item: component.item,
+                declared: component.contract.quantity,
+                linkID: component.linkID
+            ) else {
+                throw ObservationExtractionError.unsupportedAnswer(linkID: component.linkID)
             }
-            guard let component = contract.components.first(where: { $0.system == system && $0.code == code }) else {
-                throw ObservationExtractionError.componentNotInMeasurement(linkID: childLinkID, code: code)
-            }
-            let componentCode = CodingContract(system: component.system, code: component.code)
-            let answered = Self.occurrences(of: child, in: marked.answers?.nestedItems ?? [])
-            guard let answer = try Self.singleAnswer(of: answered, linkID: childLinkID) else {
-                unanswered.insert(componentCode)
-                continue
-            }
-            guard let quantity = try numericQuantity(answer, item: child, declared: component.quantity, linkID: childLinkID) else {
-                throw ObservationExtractionError.unsupportedAnswer(linkID: childLinkID)
-            }
-            components.append(ExtractedValue.Component(code: componentCode, value: quantity))
+            let code = CodingContract(system: component.contract.system, code: component.contract.code)
+            components.append(ExtractedValue.Component(code: code, value: quantity))
         }
-        // The measurement's own completeness rule: every declared component or nothing. A panel
-        // left entirely unanswered states no reading, but only if the instrument marks every component.
-        for declared in contract.components {
-            let declaredCode = CodingContract(system: declared.system, code: declared.code)
-            guard !components.contains(where: { $0.code == declaredCode }) else {
-                continue
-            }
-            guard components.isEmpty, unanswered.contains(declaredCode) else {
-                throw ObservationExtractionError.componentIncomplete(
-                    measurement: contract.id,
-                    missing: declared.code
-                )
-            }
+        guard !components.isEmpty else {
+            return nil
         }
-        return components.isEmpty ? nil : .components(components)
+        for declared in marked.contract.components
+        where !components.contains(where: { $0.code == CodingContract(system: declared.system, code: declared.code) }) {
+            throw ObservationExtractionError.componentIncomplete(measurement: marked.contract.id, missing: declared.code)
+        }
+        return .components(components)
     }
 
     /// The quantity as the measurement states it: a number the contract's domain admits, in the contract's unit.
@@ -445,8 +453,8 @@ extension QuestionnaireObservationExtractor {
 
 
 extension QuestionnaireResponseItem {
-    /// The items beneath this one: a group's children, and a question's follow-ups, which FHIR nests in the answer they follow.
-    fileprivate var nestedItems: [QuestionnaireResponseItem] {
-        (item ?? []) + (answer ?? []).flatMap { $0.item ?? [] }
+    /// The items beneath this one, by the context they are answered in: a group's children, and the follow-ups of each answer.
+    fileprivate var nestedContexts: [[QuestionnaireResponseItem]] {
+        [item ?? []] + (answer ?? []).map { $0.item ?? [] }
     }
 }

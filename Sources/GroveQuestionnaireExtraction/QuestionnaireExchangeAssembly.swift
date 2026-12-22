@@ -105,7 +105,7 @@ struct ExtractedResponse {
         let markedItems = try extractor.markedItems(of: response)
         // A record must carry at least one source output; an unmarked instrument, or a response answering none of its
         // marked items, refuses here, before any identity is minted.
-        guard try markedItems.contains(where: extractor.isAnswered) else {
+        guard markedItems.contains(where: extractor.isAnswered) else {
             throw ObservationExtractionError.noExtractableMeasurements
         }
         guard let writer = try response.writerContext() else {

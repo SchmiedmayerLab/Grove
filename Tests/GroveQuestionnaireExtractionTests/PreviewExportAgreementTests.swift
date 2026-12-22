@@ -85,6 +85,21 @@ struct PreviewExportAgreementTests {
         response.item?[panel].item = components
     }
 
+    /// Asks the panel as a repeating question whose answers each carry the components `answers` names.
+    private mutating func askPanelPerAnswer(_ answers: [[QuestionnaireResponseItem]]) throws {
+        var panel = try definition("blood-pressure")
+        panel.type = FHIRPrimitive(.choice)
+        panel.repeats = FHIRPrimitive(FHIRBool(true))
+        questionnaire.item = [try definition("body-weight"), panel]
+        var item = QuestionnaireResponseItem(linkId: "blood-pressure")
+        item.answer = answers.enumerated().map { index, components in
+            var answer = QuestionnaireResponseItemAnswer(value: .coding(Coding(code: "time-\(index)".asFHIRStringPrimitive())))
+            answer.item = components.isEmpty ? nil : components
+            return answer
+        }
+        response.item = [try answered("body-weight"), item]
+    }
+
     private func expectMeasurements(_ codes: [String]) async throws {
         let previews = try QuestionnaireObservationPreview.project(questionnaire: questionnaire, responseItems: response.item ?? [])
         let record = try await QuestionnaireExportFixtures.exported(.init(questionnaire: questionnaire, response: response))
@@ -155,6 +170,16 @@ struct PreviewExportAgreementTests {
         try await expectMeasurements([Self.bloodPressureCode])
     }
 
+    @Test("Answers of a panel's question that answer no component leave the other readings to extract")
+    mutating func panelAnswersWithoutComponentsExtract() async throws {
+        let components = try #require(try answered("blood-pressure").item)
+        try askPanelPerAnswer([[], components])
+        try await expectMeasurements([Self.weightCode, Self.bloodPressureCode])
+
+        try askPanelPerAnswer([[], []])
+        try await expectMeasurements([Self.weightCode])
+    }
+
     // MARK: Refusals
 
     @Test("A second reading of a repeated panel refuses instead of being dropped", arguments: [false, true])
@@ -193,19 +218,18 @@ struct PreviewExportAgreementTests {
 
     @Test("Components beneath separate answers refuse instead of forming one panel")
     mutating func componentsOfSeparateAnswersRefuse() async throws {
-        var panel = try definition("blood-pressure")
-        panel.type = FHIRPrimitive(.choice)
-        panel.repeats = FHIRPrimitive(FHIRBool(true))
-        questionnaire.item = [panel]
         let components = try #require(try answered("blood-pressure").item)
-        var item = QuestionnaireResponseItem(linkId: "blood-pressure")
-        item.answer = zip(["morning", "evening"], components).map { time, component in
-            var answer = QuestionnaireResponseItemAnswer(value: .coding(Coding(code: time.asFHIRStringPrimitive())))
-            answer.item = [component]
-            return answer
-        }
-        response.item = [item]
-        try await expectRefusal(.multipleAnswers(linkID: "blood-pressure"))
+        try askPanelPerAnswer(components.map { [$0] })
+        try await expectRefusal(.componentIncomplete(measurement: "blood-pressure", missing: "8462-4"))
+    }
+
+    @Test("A panel instrument missing a component refuses, even when the response leaves the panel unanswered")
+    mutating func incompletePanelInstrumentRefuses() async throws {
+        var panel = try definition("blood-pressure")
+        panel.item = panel.item?.filter { $0.linkId.value?.string == "systolic" }
+        questionnaire.item = [panel]
+        response.item = nil
+        try await expectRefusal(.componentIncomplete(measurement: "blood-pressure", missing: "8462-4"))
     }
 
     @Test("A quantity without a number refuses", arguments: ["body-weight", "systolic"])

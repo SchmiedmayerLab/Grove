@@ -105,7 +105,7 @@ extension ExtractedResponse {
     /// source-output identity a record mints for that measurement.
     func retractionTargets() throws -> [RetractionRecord.Target] {
         var measurementIDs: [String] = []
-        for marked in markedItems where try extractor.isAnswered(marked) && !measurementIDs.contains(marked.contract.id) {
+        for marked in markedItems where extractor.isAnswered(marked) && !measurementIDs.contains(marked.contract.id) {
             measurementIDs.append(marked.contract.id)
         }
         return try measurementIDs.map { measurementID in
