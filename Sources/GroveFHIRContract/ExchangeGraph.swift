@@ -208,47 +208,6 @@ public struct ExchangeGraph: Sendable {
         return returning(Self(validated: decodedBundle, json: jsonData, kind: kind), original, references)
     }
 
-    /// Whether the bytes state exactly what the decoded model encodes: the same members, elements and scalars. A number
-    /// may differ in lexeme only, as the model rewrites a decimal such as `72.0`; a value the model rewrote, such as a
-    /// canonical whose empty version it dropped or a decimal it rounded, is refused, as the rules decided over the
-    /// rewritten value. Bytes with no `grove-canonical-json-v0` reading are refused at the first resource that has none.
-    private static func validateKeptContent(
-        of jsonData: Data,
-        parsed: Result<LosslessJSONValue, LosslessJSONValue.ParseError>?,
-        serialized: Result<Any, any Error>?,
-        model: WireJSONEncoder.RetentionEncoding?,
-        decoded bundle: ModelsR4.Bundle
-    ) throws(ReceivedJSONFailure) -> LosslessJSONValue {
-        let given = if let parsed {
-            try? parsed.get()
-        } else {
-            try? LosslessJSONValue(parsing: jsonData)
-        }
-        guard let given else {
-            let location = serialized.flatMap { firstNonCanonicalResource(in: $0) } ?? "Bundle"
-            throw .invalid(diagnostic(.mobileExchangeCanonicalJson, location: location))
-        }
-        let kept = model?.kept ?? (model?.json ?? (try? wireEncoder.encode(bundle))).flatMap { try? LosslessJSONValue(parsing: $0) }
-        guard let kept, given.isKept(as: kept) else {
-            throw .model(.invalidEntries("Serialized Bundle carries content the model does not keep"))
-        }
-        return given
-    }
-
-    /// Where the first entry resource without a canonical reading sits, or `nil` when every one has one.
-    private static func firstNonCanonicalResource(in serialized: Result<Any, any Error>) -> String? {
-        let root = (try? serialized.get()) as? [String: Any]
-        let entries = root?["entry"] as? [[String: Any]] ?? []
-        for (index, entry) in entries.enumerated() {
-            if let resource = entry["resource"],
-               let bytes = try? JSONSerialization.data(withJSONObject: resource),
-               (try? LosslessJSONValue(parsing: bytes)) == nil {
-                return "Bundle.entry[\(index)].resource"
-            }
-        }
-        return nil
-    }
-
     /// Runs `body` in its own autorelease pool where there is one, so the Foundation temporaries of
     /// encoding, parsing and validating one graph are released with that graph rather than with the
     /// caller's pool, which a batch conversion may not drain until thousands of graphs later.
@@ -351,6 +310,47 @@ public struct ExchangeGraph: Sendable {
 
 
 extension ExchangeGraph {
+    /// Whether the bytes state exactly what the decoded model encodes: the same members, elements and scalars. A number
+    /// may differ in lexeme only, as the model rewrites a decimal such as `72.0`; a value the model rewrote, such as a
+    /// canonical whose empty version it dropped or a decimal it rounded, is refused, as the rules decided over the
+    /// rewritten value. Bytes with no `grove-canonical-json-v0` reading are refused at the first resource that has none.
+    private static func validateKeptContent(
+        of jsonData: Data,
+        parsed: Result<LosslessJSONValue, LosslessJSONValue.ParseError>?,
+        serialized: Result<Any, any Error>?,
+        model: WireJSONEncoder.RetentionEncoding?,
+        decoded bundle: ModelsR4.Bundle
+    ) throws(ReceivedJSONFailure) -> LosslessJSONValue {
+        let given = if let parsed {
+            try? parsed.get()
+        } else {
+            try? LosslessJSONValue(parsing: jsonData)
+        }
+        guard let given else {
+            let location = serialized.flatMap { firstNonCanonicalResource(in: $0) } ?? "Bundle"
+            throw .invalid(diagnostic(.mobileExchangeCanonicalJson, location: location))
+        }
+        let kept = model?.kept ?? (model?.json ?? (try? wireEncoder.encode(bundle))).flatMap { try? LosslessJSONValue(parsing: $0) }
+        guard let kept, given.isKept(as: kept) else {
+            throw .model(.invalidEntries("Serialized Bundle carries content the model does not keep"))
+        }
+        return given
+    }
+
+    /// Where the first entry resource without a canonical reading sits, or `nil` when every one has one.
+    private static func firstNonCanonicalResource(in serialized: Result<Any, any Error>) -> String? {
+        let root = (try? serialized.get()) as? [String: Any]
+        let entries = root?["entry"] as? [[String: Any]] ?? []
+        for (index, entry) in entries.enumerated() {
+            if let resource = entry["resource"],
+               let bytes = try? JSONSerialization.data(withJSONObject: resource),
+               (try? LosslessJSONValue(parsing: bytes)) == nil {
+                return "Bundle.entry[\(index)].resource"
+            }
+        }
+        return nil
+    }
+
     /// The decoded Bundle's structural tree and retained content for received graph validation.
     /// Fall back to the same Foundation encoding when the wire encoder cannot encode the model.
     private static func receivedEncoding(of bundle: ModelsR4.Bundle) throws -> WireJSONEncoder.RetentionEncoding {

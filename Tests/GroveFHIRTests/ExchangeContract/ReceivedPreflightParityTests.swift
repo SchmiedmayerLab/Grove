@@ -124,15 +124,20 @@ struct ReceivedPreflightParityTests {
         var retraction = try #require(LosslessJSONValue(parsing: ExchangeRecordFixtures.retraction().json).object)
         retraction["entry"] = .array([try outputEntry(contained)])
 
-        let cases: [(root: [String: LosslessJSONValue], kind: ExchangeGraph.Kind, failure: ExchangeGraphError)] = [
-            (active, .active, .ruleViolation(.mobileExchangeContainedResourceProhibited)),
-            (retraction, .retraction, .ruleViolation(.mobileRetractionNoClinicalCopy))
+        struct ContainmentCase {
+            let root: [String: LosslessJSONValue]
+            let kind: ExchangeGraph.Kind
+            let failure: ExchangeGraphError
+        }
+        let cases = [
+            ContainmentCase(root: active, kind: .active, failure: .ruleViolation(.mobileExchangeContainedResourceProhibited)),
+            ContainmentCase(root: retraction, kind: .retraction, failure: .ruleViolation(.mobileRetractionNoClinicalCopy))
         ]
-        for (root, kind, failure) in cases {
-            let bytes = LosslessJSONValue.object(root).canonicalBytes()
-            #expect(try check(bytes, eligible: true, kind: kind) == .invalid(failure))
+        for scenario in cases {
+            let bytes = LosslessJSONValue.object(scenario.root).canonicalBytes()
+            #expect(try check(bytes, eligible: true, kind: scenario.kind) == .invalid(scenario.failure))
             let model = try JSONDecoder().decode(ModelsR4.Bundle.self, from: bytes)
-            #expect(throws: failure) { try ExchangeGraph(kind: kind, bundle: model) }
+            #expect(throws: scenario.failure) { try ExchangeGraph(kind: scenario.kind, bundle: model) }
         }
     }
 

@@ -11,6 +11,24 @@ package import Foundation
 
 /// The normative Grove Mobile exchange-entry identity checks a graph runs before it is accepted.
 package enum ExchangeIdentity {
+    private enum JSONChildren {
+        case object(Dictionary<String, Any>.Values.Iterator)
+        case array(IndexingIterator<[Any]>)
+
+        mutating func next() -> Any? {
+            switch self {
+            case .object(var iterator):
+                let value = iterator.next()
+                self = .object(iterator)
+                return value
+            case .array(var iterator):
+                let value = iterator.next()
+                self = .array(iterator)
+                return value
+            }
+        }
+    }
+
     /// Verifies that one Grove Identifier namespace has one graph role throughout a Bundle.
     ///
     /// The check covers nested identifier-only References and Provenance entities as well as
@@ -45,24 +63,6 @@ package enum ExchangeIdentity {
                 )
             }
             roleBySystem[system] = role
-        }
-    }
-
-    private enum JSONChildren {
-        case object(Dictionary<String, Any>.Values.Iterator)
-        case array(IndexingIterator<[Any]>)
-
-        mutating func next() -> Any? {
-            switch self {
-            case .object(var iterator):
-                let value = iterator.next()
-                self = .object(iterator)
-                return value
-            case .array(var iterator):
-                let value = iterator.next()
-                self = .array(iterator)
-                return value
-            }
         }
     }
 
