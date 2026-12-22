@@ -123,13 +123,12 @@ extension BundleRuleEvidence.Recorder {
         // The written role also has to be the known required R4 code. This is membership only.
         let role = root["entity"]?.array?.first?.object?["role"]?.string
         let canAttribute = root["implicitRules"] == nil && root["_implicitRules"] == nil && root["modifierExtension"] == nil
-        let structure = selected.flatMap { StructuralRuleEvaluator.evaluate(.object(root), profileIdentity: $0.identity) }
         let hasKnownEntry = root["_resourceType"] == nil && root["_meta"] == nil
             && StructuralRuleEvaluator.modifierContextIsKnown(context.entry)
+        let exactContext = hasKnownEntry && hasPinnedConversionContext(context, root: root)
+        let structure = selected.flatMap { conversionStructure(root, identity: $0.identity, exactContext: exactContext) }
         let absenceGroups = selected.flatMap { GeneratedProfileValidation.activeConversionReferenceAbsenceGroups[$0.identity] } ?? []
-        let absentReferences = context.hasKnownEnvelope && hasKnownEntry && context.entry.object?["_resource"] == nil
-            && root["resourceType"]?.string == "Provenance"
-            && BundleRuleAttributionCatalog.inventorySHA256 == GeneratedProfileValidation.activeConversionCoverage
+        let absentReferences = exactContext
             ? absenceGroups.filter { $0.isAbsent(in: root) }.flatMap(\.references).sorted { $0.id < $1.id }
             : []
         let profile = selected.map { selected in
@@ -169,6 +168,22 @@ extension BundleRuleEvidence.Recorder {
             referenceObligations: selected?.referenceObligations ?? [],
             activeCoverage: hasKnownEntry ? Self.reconcile(profile: profile, structure: structure, bindings: requiredBindings) : nil
         )
+    }
+
+    private static func hasPinnedConversionContext(
+        _ context: (entry: LosslessJSONValue, hasKnownEnvelope: Bool), root: [String: LosslessJSONValue]
+    ) -> Bool {
+        context.hasKnownEnvelope && context.entry.object?["_resource"] == nil
+            && root["resourceType"]?.hasExactString("Provenance") == true
+            && BundleRuleAttributionCatalog.inventorySHA256 == GeneratedProfileValidation.activeConversionCoverage
+    }
+
+    private static func conversionStructure(
+        _ root: [String: LosslessJSONValue], identity: [String], exactContext: Bool
+    ) -> StructuralProfileEvidence? {
+        StructuralRuleEvaluator.evaluate(.object(root), profileIdentity: identity).map {
+            exactContext ? ConversionProvenanceValidation.addPopulatedBounds(in: root, to: $0) : $0
+        }
     }
 
     private static func reconcile(

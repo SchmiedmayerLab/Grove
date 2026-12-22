@@ -120,6 +120,74 @@ def reference_absence_rows(coverage, identities):
     return lines + ["    ]"]
 
 
+def populated_bound_rows(coverage, identities):
+    """Bind the reviewed wire readers to each effective conversion snapshot."""
+    snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
+    fields = {
+        "extensions": ("extension", "extension", ("Extension",), "*"),
+        "recordVersion": ("extension:recordVersion", "extension", ("Extension",), "1"),
+        "occurred": ("occurred[x]", "occurred[x]", ("Period", "dateTime"), "1"),
+        "agentWho": ("agent.who", "agent.who", ("Reference",), "1"),
+        "assemblerType": ("agent:assembler.type", "agent.type", ("CodeableConcept",), "1"),
+        "assemblerWho": ("agent:assembler.who", "agent.who", ("Reference",), "1"),
+    }
+    version_url = "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-record-version"
+    assembler_system = "http://terminology.hl7.org/CodeSystem/provenance-participant-type"
+    lines = ["    static let activeConversionPopulatedBounds: [[String]: "
+             "[ConversionProvenanceValidation.PopulatedField: [StructuralRuleEvaluator.Rule]]] = ["]
+    for identity in identities:
+        indexed = {}
+        for number in snapshots[tuple(identity)]["snapshotRules"]:
+            rule = coverage["rules"][number]
+            indexed.setdefault((rule["element"], rule["kind"]), []).append((number, rule))
+
+        def row(element, kind):
+            (number, rule), = indexed[("Provenance." + element, kind)]
+            return number, rule
+
+        def exact_bound(rule, expected):
+            value = rule["value"]
+            return type(value) is type(expected) and value == expected
+
+        def slices(parent):
+            prefix = f"Provenance.{parent}:"
+            return {element.removeprefix(prefix) for element, kind in indexed
+                    if element.startswith(prefix) and kind in {"min", "max"} and "." not in element.removeprefix(prefix)}
+
+        require(slices("extension") == {"recordVersion"} and slices("agent") == {"assembler"},
+                "unexpected Provenance slice roster")
+        require(row("extension", "slicing")[1]["value"] == {
+                    "discriminator": [{"path": "url", "type": "value"}], "ordered": False, "rules": "open"}
+                and row("extension:recordVersion", "type")[1]["value"] == [
+                    {"code": "Extension", "profile": [version_url]}]
+                and row("agent", "slicing")[1]["value"] == {
+                    "discriminator": [{"path": "type", "type": "pattern"}], "rules": "open"}
+                and row("agent:assembler.type", "patternCodeableConcept")[1]["value"] == {
+                    "coding": [{"code": "assembler", "system": assembler_system}]},
+                "unexpected Provenance discriminator")
+        require(exact_bound(row("agent", "min")[1], 1) and exact_bound(row("agent", "max")[1], "*")
+                and exact_bound(row("agent:assembler", "min")[1], 1)
+                and exact_bound(row("agent:assembler", "max")[1], "1"), "unexpected Provenance agent bounds")
+
+        lines.append(f"        {canonical_json(identity)}: [")
+        for field, (element, path, codes, maximum) in fields.items():
+            type_rule = row(element, "type")[1]
+            path = "Provenance." + path
+            require(type_rule["path"] == path and sorted(arm["code"] for arm in type_rule["value"]) == list(codes),
+                    f"unexpected Provenance wire type: {element}")
+            lines.append(f"            .{field}: [")
+            for kind, expected in (("max", maximum), ("min", 1)):
+                number, rule = row(element, kind)
+                require(rule["path"] == path and exact_bound(rule, expected)
+                        and rule["executionStatus"] == "unresolved", f"unexpected Provenance bound: {element}.{kind}")
+                predicate = ".unboundedMaximum" if expected == "*" else f".{kind}imum({expected})"
+                lines.append(f"                .init(id: {number}, canonicalRule: {canonical_json(canonical_json(rule))}, "
+                             f"predicate: {predicate}),")
+            lines.append("            ],")
+        lines.append("        ],")
+    return lines + ["    ]"]
+
+
 def active_provenance_swift(coverage, catalog, opaque, presence, coverage_sha):
     require(coverage["guideRevision"] == REVISION and coverage["nativeAdmissionQualified"] is False
             and digest((canonical_json(coverage)+"\n").encode()) == coverage_sha, "active Provenance coverage pin")
@@ -138,4 +206,5 @@ def active_provenance_swift(coverage, catalog, opaque, presence, coverage_sha):
         lines.append(f'        {canonical_json(mode["identity"])}: .init(rule: {mode["targetRule"]}, profiles: [{policies}]),')
     identities = [mode["identity"] for mode in modes]
     return "\n".join(lines + ["    ]", *reference_roster_rows(coverage, identities),
-                              *reference_absence_rows(coverage, identities), "}", ""])
+                              *reference_absence_rows(coverage, identities),
+                              *populated_bound_rows(coverage, identities), "}", ""])
