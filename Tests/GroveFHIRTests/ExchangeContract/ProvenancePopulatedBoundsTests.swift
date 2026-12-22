@@ -529,14 +529,12 @@ struct ProvenancePopulatedBoundsTests {
         let profile = try #require(good.profile)
         let plan = try #require(GeneratedProfileValidation.activeConversionRecordVersions[profile.identity])
         #expect(good.recordVersionIdentifierCopy == plan.identifierCopy)
-        if GeneratedProfileValidation.guideRevision == "6563c4530463812b794baabfd0ff9a3e4737421c" {
-            let copy = try #require(good.recordVersionIdentifierCopy)
-            #expect(copy.extensionIdentity[1] == GeneratedProvenanceValidation.recordVersionURL)
-            #expect(copy.bindingReference.canonical == "http://hl7.org/fhir/ValueSet/identifier-type|4.0.1")
-            #expect(copy.containingProfileReference.canonical == GeneratedProvenanceValidation.recordVersionURL)
-            #expect(good.activeCoverage?.unresolvedReferenceIDs.contains(copy.containingProfileReference.id) == true)
-            #expect(good.activeCoverage?.unresolvedRuleIDs.contains(copy.containingTypeRule.id) == true)
-        }
+        let copy = try #require(good.recordVersionIdentifierCopy)
+        #expect(copy.extensionIdentity[1] == GeneratedProvenanceValidation.recordVersionURL)
+        #expect(copy.bindingReference.canonical == "http://hl7.org/fhir/ValueSet/identifier-type|4.0.1")
+        #expect(copy.containingProfileReference.canonical == GeneratedProvenanceValidation.recordVersionURL)
+        #expect(good.activeCoverage?.unresolvedReferenceIDs.contains(copy.containingProfileReference.id) == true)
+        #expect(good.activeCoverage?.unresolvedRuleIDs.contains(copy.containingTypeRule.id) == true)
 
         let changedID = identifier.merging(["value": .string("v0:key:2:" + String(repeating: "a", count: 43))]) { _, new in new }
         let alteredExtensions: [[LosslessJSONValue]] = [

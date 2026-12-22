@@ -54,7 +54,7 @@ PACKAGE_DIGESTS = {
 }
 
 
-RESOURCE_COPY_MOBILE_SHA256 = "657e151ca6b7eadeae32660d69f407b552f7e29383589df48c1cf8100347a8ed"
+RESOURCE_COPY_MOBILE_SHA256 = "ddbde960730a1a4e8060a30e52c95dfbc42adba32f8f35b7e99f4d58edc2aa98"
 
 
 def digest(data):
@@ -264,7 +264,7 @@ def verify_static_pins(text, coverage_sha):
         PIN: "a570a999a8c522d12e823bc26755add210d9c7f862c786dfc9afb378c738b258",
         STUDY_CONDITION_PIN: "d652f76b1ef034cba6b311fd4d6f7ac3c8e1e4c3db81fa9bc8c2a54d393576b9",
         ENTRY_KEY_POLICY_COVERAGE_SHA256: "636087dffd162ea0fe71ea9c05ed9b77ccab0d04ca4dafe3fe5e059ba6ad741f",
-        RESOURCE_COPY_COVERAGE_SHA256: "b2b45746c9c814598d658ed0ab18062b2e585cf8e9f194aeea1de5a5d0824699",
+        RESOURCE_COPY_COVERAGE_SHA256: "2c5687a2170b16aa81e3d494f3f15c3f5d658b42ce5e9abe18b216113068241f",
     }
     require(digest((marker + values).encode()) == value_digests.get(coverage_sha), "audiogram value projection changed")
     audiogram = re.fullmatch(

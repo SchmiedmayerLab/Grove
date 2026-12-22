@@ -143,7 +143,7 @@ class FullGuideTests(unittest.TestCase):
         }
         protocol = {"entryIdentity": {"identifierTypeBinding": policy}, "codeSystems": {"identifierRole": system}}
         coverage = {
-            "guideRevision": "6563c4530463812b794baabfd0ff9a3e4737421c",
+            "guideRevision": profiles.RESOURCE_COPY_REVISION,
             "packages": {full.CORE: {"sha256": "a" * 64}},
             "rules": [
                 rule(containing, "type", [{"code": "Extension", "profile": [version[1]]}], path="Provenance.extension"),
@@ -320,7 +320,12 @@ class FullGuideTests(unittest.TestCase):
         self.assertEqual(full.rebind_bundle_catalog(text, profiles.RESOURCE_COPY_COVERAGE_SHA256), text)
         with self.assertRaisesRegex(ValueError, "exact reviewed predecessor"):
             full.rebind_bundle_catalog(text + successor, profiles.RESOURCE_COPY_COVERAGE_SHA256)
-        text = predecessor
+        predecessor_pin = full.RESOURCE_COPY_PREDECESSOR_COVERAGE
+        predecessor_row = full.bundle_inventory_row((predecessor_pin,), revision=full.RESOURCE_COPY_PREDECESSOR_REVISION) + "\n"
+        text = predecessor.replace(predecessor_row, "", 1)
+        self.assertEqual(full.rebind_bundle_catalog(text, predecessor_pin), predecessor)
+        with self.assertRaisesRegex(ValueError, "exact reviewed predecessor"):
+            full.rebind_bundle_catalog(text, profiles.RESOURCE_COPY_COVERAGE_SHA256)
         current_pin = profiles.ENTRY_KEY_POLICY_COVERAGE_SHA256
         current_row = full.bundle_inventory_row((current_pin,), revision=profiles.ENTRY_KEY_POLICY_REVISION) + "\n"
         historical_text = text.replace(current_row, "", 1)

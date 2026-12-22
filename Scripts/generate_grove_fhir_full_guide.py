@@ -49,6 +49,9 @@ STUDY_CONDITION_COVERAGE = "a9f69dc2939aa27a359fc999b60cf4d5b829f5f560d2d1c84e21
 EXACT_PREDECESSOR_CATALOG = "83d0055d1294d9d0fe01633f7085b326bb0622e53b8b2481888a5f1bfc08edeb"
 STUDY_CONDITION_CATALOG = "48a45dd6f3a7ca341915bfdb5ed194739b55430bc8a176511bcf7cbf73c6edc9"
 ENTRY_KEY_POLICY_CATALOG = "6bf78a25a89ee1aeb4305d7e9b2343884e821bf4a122ebd3618228944f56364c"
+RESOURCE_COPY_PREDECESSOR_REVISION = "6563c4530463812b794baabfd0ff9a3e4737421c"
+RESOURCE_COPY_PREDECESSOR_COVERAGE = "2d5d5e2cf382ca5b1d22885b6906c2e15bb9b848abfea631ceb7e5f2bbd2c34b"
+RESOURCE_COPY_PREDECESSOR_CATALOG = "43fa2897c225421f8264b467d8a75ea54fce8572363f4d8fcea828aaf0439710"
 
 
 def require(condition, reason):
@@ -1021,8 +1024,11 @@ def verify_required_binding_append(prior_raw, current_raw):
 def verify_append_only(prior_raw, current_raw):
     """Gate a reviewed successor against its exact retained predecessor."""
     prior_digest = digest(prior_raw)
+    if prior_digest == RESOURCE_COPY_PREDECESSOR_COVERAGE:
+        require(digest(current_raw) == RESOURCE_COPY_COVERAGE_SHA256, "unreviewed hosted resource-copy successor")
+        return
     if prior_digest == ENTRY_KEY_POLICY_COVERAGE_SHA256:
-        require(digest(current_raw) == RESOURCE_COPY_COVERAGE_SHA256, "unreviewed resource-copy policy successor")
+        require(digest(current_raw) == RESOURCE_COPY_PREDECESSOR_COVERAGE, "unreviewed resource-copy policy successor")
         return
     if prior_digest == STUDY_CONDITION_COVERAGE:
         require(digest(current_raw) == ENTRY_KEY_POLICY_COVERAGE_SHA256, "unreviewed entry-key policy successor")
@@ -1123,6 +1129,13 @@ def rebind_bundle_catalog(text, coverage_sha):
     anchor = '        "f6dd37f9a191a2579798bbaff6404097947562d4": ['
     if coverage_sha == RESOURCE_COPY_COVERAGE_SHA256:
         row = bundle_inventory_row((coverage_sha,), revision=RESOURCE_COPY_REVISION) + "\n"
+        original = text.replace(row, "", 1)
+        candidate = original.replace(anchor, row + anchor, 1)
+        require(original.count(anchor) == 1 and digest(original.encode()) == RESOURCE_COPY_PREDECESSOR_CATALOG
+                and text in (original, candidate), "Bundle attribution source differs from the exact reviewed predecessor")
+        return candidate
+    if coverage_sha == RESOURCE_COPY_PREDECESSOR_COVERAGE:
+        row = bundle_inventory_row((coverage_sha,), revision=RESOURCE_COPY_PREDECESSOR_REVISION) + "\n"
         original = text.replace(row, "", 1)
         candidate = original.replace(anchor, row + anchor, 1)
         require(original.count(anchor) == 1 and digest(original.encode()) == ENTRY_KEY_POLICY_CATALOG

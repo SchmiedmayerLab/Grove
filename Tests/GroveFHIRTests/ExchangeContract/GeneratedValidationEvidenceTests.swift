@@ -19,12 +19,12 @@ import Testing
 struct GeneratedValidationEvidenceTests {
     @Test
     func profileMetadataMatchesPinnedGuide() {
-        #expect(GeneratedProfileValidation.guideRevision == "6563c4530463812b794baabfd0ff9a3e4737421c")
+        #expect(GeneratedProfileValidation.guideRevision == "3466af3753033fd6bad0a3c91534f45d23af7c83")
         #expect(GeneratedProfileValidation.guideVersion == "0.10.0")
         #expect(GeneratedProfileValidation.fhirVersion == "4.0.1")
-        #expect(GeneratedProfileValidation.buildProvenanceSHA256 == "5c9cba16df04cdaa327dd4459de9ffa7bf4fe36102012db7cdedb3df85a7938c")
-        #expect(GeneratedProfileValidation.sourceEvidenceSHA256 == "d2779917a205cbb9972a7c40c0074d0c1c2767c6b1c9bec60223588ebaa606ec")
-        let coverage = "2d5d5e2cf382ca5b1d22885b6906c2e15bb9b848abfea631ceb7e5f2bbd2c34b"
+        #expect(GeneratedProfileValidation.buildProvenanceSHA256 == "2614ec1ad4ca7c886a26235b3512ac5be246d729bef252a0a2d497828f94037b")
+        #expect(GeneratedProfileValidation.sourceEvidenceSHA256 == "915d637149197ba92e444ebf89825173909f286e3090ff7650990f6e1fc31ade")
+        let coverage = "1831999ce1263617d0374da74879161e65166330aa8069831fa25ff93b1a7915"
         #expect(GeneratedProfileValidation.coverageSHA256 == coverage)
         #expect(GeneratedProfileValidation.activeConversionCoverage == coverage)
         #expect(BundleRuleAttributionCatalog.inventorySHA256 == coverage)
