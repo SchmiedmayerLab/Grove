@@ -12,7 +12,7 @@
 struct FHIRPathFunctionCall {
     let evaluator: FHIRPathEvaluator
     let name: String
-    let params: [FHIRPathParser.ExpressionContext]
+    let params: [FHIRPathExpressionPlan.Node]
     let input: [FHIRPathValue]
     let focus: [FHIRPathValue]
 

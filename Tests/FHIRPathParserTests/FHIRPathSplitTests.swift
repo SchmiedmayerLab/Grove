@@ -51,6 +51,7 @@ struct FHIRPathSplitTests {
         #expect(try evaluate("split('é')", focus: focus) == [.string("e\u{301}🔥"), .string("")])
         let fields = try evaluate("split(%separator)", focus: focus, constants: ["separator": [.string("\u{301}")]])
         #expect(fields == [.string("e"), .string("🔥é")])
+        #expect(try evaluate("split('\u{301}')", focus: focus) == fields)
         #expect(try evaluate("'🔥a🔥'.split('🔥')") == [.string(""), .string("a"), .string("")])
     }
 
