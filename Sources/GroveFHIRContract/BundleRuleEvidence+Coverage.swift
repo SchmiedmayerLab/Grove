@@ -146,10 +146,7 @@ extension BundleRuleEvidence {
               let nonModifierRuleIDs = GeneratedProfileValidation.activeConversionNonModifierRuleIDs[selected.identity],
               let absenceGroups = GeneratedProfileValidation.activeConversionReferenceAbsenceGroups[selected.identity],
               let timeReferences = GeneratedProfileValidation.activeConversionTimeReferences[selected.identity],
-              let roleReferences = GeneratedProfileValidation.activeConversionRoleReferences[selected.identity],
-              timeReferences.containsOnlyEligibleReferences(
-                  profile, verifiedRole: roleReferences.verified(by: bindings, identity: selected.identity)
-              ) else {
+              hasEligibleConversionReferences(profile, structure: structure, bindings: bindings, time: timeReferences) else {
             return nil
         }
         let absenceRoster = absenceGroups.flatMap(\.references) + [timeReferences.occurredPeriod]
@@ -179,6 +176,29 @@ extension BundleRuleEvidence {
                 referenceIDs: referenceIDs,
                 nonModifierRuleIDs: nonModifierRuleIDs
             )
+        )
+    }
+
+    private static func hasEligibleConversionReferences(
+        _ profile: Profile, structure: StructuralProfileEvidence, bindings: RequiredBindingProfileEvidence, time: ConversionTimeReferences
+    ) -> Bool {
+        let identity = profile.identity
+        guard let role = GeneratedProfileValidation.activeConversionRoleReferences[identity],
+              let agent = GeneratedProfileValidation.activeConversionAgentShapes[identity] else {
+            return false
+        }
+        let datatypeReferences = agent.verifiedReferences(in: structure, identity: identity)
+        if datatypeReferences.isEmpty {
+            let ids = agent.ruleIDs
+            guard !structure.findings.contains(where: { ids.contains($0.rule.id) }),
+                  !structure.invariantFindings.contains(where: { ids.contains($0.rule.id) }) else {
+                return false
+            }
+        }
+        return time.containsOnlyEligibleReferences(
+            profile,
+            verifiedAdditional: role.verified(by: bindings, identity: identity) + datatypeReferences,
+            requiresAdditional: !datatypeReferences.isEmpty
         )
     }
 

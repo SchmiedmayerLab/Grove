@@ -1177,7 +1177,9 @@ extension BundleRuleEvidenceTests {
             identity: profile.identity,
             effectiveRuleCount: profile.effectiveRuleCount,
             effectiveReferenceCount: profile.effectiveReferenceCount,
-            findings: profile.findings + [duplicate]
+            findings: profile.findings + [duplicate],
+            inapplicableReferences: profile.inapplicableReferences,
+            verifiedReferences: profile.verifiedReferences
         )
         let reconciled = try #require(BundleRuleEvidence.reconcileActiveProvenance(
             profile: conflicting, structure: structure, bindings: pending
@@ -1214,7 +1216,9 @@ extension BundleRuleEvidenceTests {
             identity: profile.identity,
             effectiveRuleCount: profile.effectiveRuleCount,
             effectiveReferenceCount: profile.effectiveReferenceCount,
-            findings: profile.findings.filter { $0.rule.id != original.rule.id } + [replacement]
+            findings: profile.findings.filter { $0.rule.id != original.rule.id } + [replacement],
+            inapplicableReferences: profile.inapplicableReferences,
+            verifiedReferences: profile.verifiedReferences
         )
         let reconciled = try #require(BundleRuleEvidence.reconcileActiveProvenance(
             profile: altered, structure: structure, bindings: bindings
@@ -1316,7 +1320,7 @@ extension BundleRuleEvidenceTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["GROVE_EXACT_WEARABLE_CORPUS"] != nil))
     func exactProducerProvenanceReferenceAbsencePreservesFallback() throws {
         let directory = try #require(ProcessInfo.processInfo.environment["GROVE_EXACT_WEARABLE_CORPUS"])
-        let cases = [("healthkit-retained.json", 46), ("withings-serving-heart-rate.json", 36), ("withings-serving-blood-pressure.json", 36)]
+        let cases = [("healthkit-retained.json", 40), ("withings-serving-heart-rate.json", 30), ("withings-serving-blood-pressure.json", 30)]
         let entityReferenceIDs: Set = [431, 432, 437, 438, 440, 441, 442, 443, 447, 448, 451, 452]
         let snapshotAnnotations: Set = [
             1480, 1488, 1515, 1523, 1536, 1542, 1548, 1571, 1578, 1603, 1614,
@@ -1336,7 +1340,7 @@ extension BundleRuleEvidenceTests {
             let expectedInapplicable = previousReferenceIDs.union(entityReferenceIDs).union([463])
             #expect(profile.inapplicableReferences.count == expectedInapplicable.count, "\(filename)")
             #expect(Set(profile.inapplicableReferences.map(\.id)) == expectedInapplicable, "\(filename)")
-            #expect(profile.verifiedReferences.map(\.id) == [433, 434, 464, 468], "\(filename)")
+            #expect(profile.verifiedReferences.map(\.id) == [360, 373, 374, 381, 394, 395, 433, 434, 464, 468], "\(filename)")
             #expect(coverage.unresolvedReferenceIDs.count == unresolvedCount, "\(filename)")
             #expect(snapshotAnnotations.isSubset(of: coverage.annotationRuleIDs), "\(filename)")
             #expect(snapshotAnnotations.isDisjoint(with: coverage.executedRuleIDs), "\(filename)")
@@ -1381,7 +1385,7 @@ extension BundleRuleEvidenceTests {
             findings: [],
             verifiedReferences: [role.binding]
         )
-        #expect(!time.containsOnlyEligibleReferences(incomplete, verifiedRole: refs))
+        #expect(!time.containsOnlyEligibleReferences(incomplete, verifiedAdditional: refs))
     }
 
     @Test
@@ -1587,5 +1591,44 @@ extension BundleRuleEvidenceTests {
         #expect(inspect(altered).activeCoverage == nil)
         altered["meta"] = .object(["profile": .array([.string(canonical)]), "_profile": .array([.null])])
         #expect(inspect(altered).activeCoverage == nil)
+
+        let assembler = GeneratedProvenanceValidation.assembler
+        var agentRoot = root
+        let coding: LosslessJSONValue = .object(["system": .string(assembler.system), "code": .string(assembler.code)])
+        let writtenAgent: LosslessJSONValue = .object([
+            "type": .object(["coding": .array([coding])]),
+            "who": .object(["reference": .string("Device/example")])
+        ])
+        agentRoot["agent"] = .array([writtenAgent])
+        let proved = inspect(agentRoot)
+        let profile = try #require(proved.profile)
+        let structure = try #require(proved.structure)
+        let bindings = try #require(proved.requiredBindings)
+        let coverage = try #require(proved.activeCoverage)
+        let datatypeIDs = [360, 373, 374, 381, 394, 395]
+        #expect(profile.verifiedReferences.map(\.id) == datatypeIDs)
+        #expect(Set([1577, 1582, 1583, 1602, 1606, 1613, 1623, 1628, 1647, 1653, 1660]).isSubset(of: coverage.verifiedRuleIDs))
+        #expect(Set([1617, 1665]).isSubset(of: coverage.unresolvedRuleIDs))
+        #expect(Set([372, 375, 376, 377, 378, 379, 380, 393, 396]).isSubset(of: coverage.unresolvedReferenceIDs))
+
+        #expect(inspect(agentRoot, hasKnownEnvelope: false).profile?.verifiedReferences.isEmpty == true)
+        #expect(inspect(agentRoot, entryFields: ["_resource": .object([:])]).profile?.verifiedReferences.isEmpty == true)
+        #expect(inspect(agentRoot, entryFields: ["_modifierExtension": .array([])]).activeCoverage == nil)
+        let foreign = try #require(GeneratedProfileValidation.activeConversionAgentShapes
+            .first { $0.key != profile.identity }?.value.assemblerWho.datatype)
+        let expected = try #require(profile.verifiedReferences.last)
+        #expect(foreign.id == expected.id && foreign.fingerprint != expected.fingerprint)
+        let missingLast = Array(profile.verifiedReferences.dropLast())
+        for references in [missingLast + [foreign], missingLast, []] {
+            let altered = BundleRuleEvidence.Profile(
+                identity: profile.identity,
+                effectiveRuleCount: profile.effectiveRuleCount,
+                effectiveReferenceCount: profile.effectiveReferenceCount,
+                findings: profile.findings,
+                inapplicableReferences: profile.inapplicableReferences,
+                verifiedReferences: references
+            )
+            #expect(BundleRuleEvidence.reconcileActiveProvenance(profile: altered, structure: structure, bindings: bindings) == nil)
+        }
     }
 }

@@ -23885,6 +23885,242 @@ extension GeneratedProfileValidation {
             ],
         ],
     ]
+    static let activeConversionAgentShapes: [[String]: ConversionProvenanceValidation.AgentShape] = [
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance","0.10.0"]: .init(
+            slicing: .init(id: 1582, fingerprint: "94d899201ca39e4d191680b88c3aa9e44223b1aafc7c6e5737882d514f9522c7"),
+            agent: .init(shape: 41,
+                invariant: .init(id: 1577, canonicalRule: "{\"element\":\"Provenance.agent\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "659b320268dc3d8f95d176baf8a2f002432a512fad2f44efdd11230c183227cb",
+                type: .init(id: 1583, fingerprint: "8257979bd03bbfc69d9f3f6888eb54d1368a9dffecb43c2ec01a73604d9ad542"),
+                datatype: .init(id: 360, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement", fingerprint: "d5c930acc91ac6b92cdb7ae3f0952e310ed1e47e0cf3554bfc888edf4bc8b749", resolution: "resolved")
+            ),
+            type: .init(shape: 4,
+                invariant: .init(id: 1602, canonicalRule: "{\"element\":\"Provenance.agent.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "e58d5fb952601fbd8f608f7f76431a9f93091e19655367454d8ce8a13cf28c02",
+                type: .init(id: 1606, fingerprint: "0e7f77c92714d15127f48605ff6c3d7fe80eb46df173851e59164e72bb3b266b"),
+                datatype: .init(id: 373, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "8114990abc72b9bf2515feb26ed16ebcf3c194bec860bd943ecb57d28311f6d2", resolution: "resolved")
+            ),
+            who: .init(shape: 5,
+                invariant: .init(id: 1613, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "74e4ca1cb17af40ab4161f7c16d140bf0c68b465b718bb0f9b88fbaa4e6d31c1",
+                type: nil,
+                datatype: .init(id: 374, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "8aea33275578cde3f0f880d97355ce7af8b7b576f4b668709b3495edc07f0408", resolution: "resolved")
+            ),
+            assembler: .init(shape: 41,
+                invariant: .init(id: 1623, canonicalRule: "{\"element\":\"Provenance.agent:assembler\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "2b10f4277f19c3f2f782188cb20bbf62cb4fa2a595862a525e5d531044f2dcc4",
+                type: .init(id: 1628, fingerprint: "e33f5cf1421b51f08917a74fa90f0dbafc8e92e82699df8e0c4e189b61e0771e"),
+                datatype: .init(id: 381, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement", fingerprint: "e7fee6dde234ec8623920df9ecea90be50dfef982e64e7dd696e63a31404d70b", resolution: "resolved")
+            ),
+            assemblerType: .init(shape: 4,
+                invariant: .init(id: 1647, canonicalRule: "{\"element\":\"Provenance.agent:assembler.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "738b83bb706b8ed89b863a34bc86c30274689d1776e9d931b272ec47ff45d7eb",
+                type: .init(id: 1653, fingerprint: "12e5d1b4e4d3cefbc6b9bf9821d05ef05c6e30eb3105b376a7faaf874f98e732"),
+                datatype: .init(id: 394, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "5383b4a6b4daadd2294dcdd21639f7aae14baa5fff9b74907e490f9f964a0ac5", resolution: "resolved")
+            ),
+            assemblerWho: .init(shape: 5,
+                invariant: .init(id: 1660, canonicalRule: "{\"element\":\"Provenance.agent:assembler.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "c21e48a04ca1e4ad5abc8724caa3d3539b66e660a43da0d7417d5b1924d9cd76",
+                type: nil,
+                datatype: .init(id: 395, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "bf0f5d89bc88088d009ff25daeba7648889978f27dabd6dd8feb2fd9dc9af357", resolution: "resolved")
+            ),
+        ),
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-conversion-provenance","0.10.0"]: .init(
+            slicing: .init(id: 1582, fingerprint: "57c0c6281243d8503fea79e2437bedf6a5eab142b647a31db69e5d356cf7848d"),
+            agent: .init(shape: 41,
+                invariant: .init(id: 1577, canonicalRule: "{\"element\":\"Provenance.agent\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "d74b1b087a98061100964a96d51c316fd4fca447ea99a9e6b52e9e2fa569cd06",
+                type: .init(id: 1583, fingerprint: "166af525677cf99616667a7f1a88ba7b7a1c2efdb614a678909b37b39427af08"),
+                datatype: .init(id: 360, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement", fingerprint: "37d25b40a29fafcaf8cbac337096a735a173db0b74819ad75d8a9b7c90c17d94", resolution: "resolved")
+            ),
+            type: .init(shape: 4,
+                invariant: .init(id: 1602, canonicalRule: "{\"element\":\"Provenance.agent.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "e7d6d7df240e6a3491b1955ac0575a59ab6ca5466a53b49e50296d79ed0519f4",
+                type: .init(id: 1606, fingerprint: "3d41ab66adfd6158d319e19f2983f418cae01d01be589f5c973c06a23de5bb21"),
+                datatype: .init(id: 373, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "ac6ea28e740d2cde899af1885828216dceb12fd4cbc05afc51001ba9bca56c63", resolution: "resolved")
+            ),
+            who: .init(shape: 5,
+                invariant: .init(id: 1613, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "53c04267b27635c82321ec9ab8e8a44b08e36db6c674843679ad71474acab952",
+                type: nil,
+                datatype: .init(id: 374, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "7b73a0794c410a7bc9ff2b2ec7925880349172dc69ac2cd0e62c4a5be8741278", resolution: "resolved")
+            ),
+            assembler: .init(shape: 41,
+                invariant: .init(id: 1623, canonicalRule: "{\"element\":\"Provenance.agent:assembler\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "e30ada674fb845e80e91b74bd16e8f91fb0e789a61f2948995f8976ac65a8043",
+                type: .init(id: 1628, fingerprint: "2fe38c5ee7560dcad5c493c3e17528174b9776b62e99ea696e010f49e80be731"),
+                datatype: .init(id: 381, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement", fingerprint: "793b6214bc36a5e39cb51868d47b26df0b916782bd229431a9555c7819449eb7", resolution: "resolved")
+            ),
+            assemblerType: .init(shape: 4,
+                invariant: .init(id: 1647, canonicalRule: "{\"element\":\"Provenance.agent:assembler.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "15d7e3bce59c8fdcccde21fecfec452eb02d849f59b12d1b6c4e8269ae283955",
+                type: .init(id: 1653, fingerprint: "27bc15e8b9170e992805cd860c144a0766c5d116950ad7c24dc6bc314ab8543a"),
+                datatype: .init(id: 394, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "2901a90489c18c3232612589e4bbe5de75a4d3f1114bb7b57ccb8a134903ce03", resolution: "resolved")
+            ),
+            assemblerWho: .init(shape: 5,
+                invariant: .init(id: 1660, canonicalRule: "{\"element\":\"Provenance.agent:assembler.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "f7053797a6cd431d5fc076e6d811526a083ad69752431bd344db4d295231dd6c",
+                type: nil,
+                datatype: .init(id: 395, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "91b515d1da6208c231eeadc516621c38ba20656f7873358eaa6386a005d5561a", resolution: "resolved")
+            ),
+        ),
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance","0.10.0"]: .init(
+            slicing: .init(id: 1582, fingerprint: "b690aa782fae703a7c2aa6521274377db94f1bb06c178d1339302c79b3c98b21"),
+            agent: .init(shape: 41,
+                invariant: .init(id: 1577, canonicalRule: "{\"element\":\"Provenance.agent\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "1372cf9857494c5431a38a8b799f6500dcf4f57b97ef1b00472754e49fe6ab62",
+                type: .init(id: 1583, fingerprint: "03db1d6cf2900b03b646c7ed5b9725069cc54f78b8be567e1e82effd10f37ef3"),
+                datatype: .init(id: 360, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement", fingerprint: "aea4bf265cad8dc2718ab00767cdaf66f8d7ea511a823f6a5e2496ee9376b4e7", resolution: "resolved")
+            ),
+            type: .init(shape: 4,
+                invariant: .init(id: 1602, canonicalRule: "{\"element\":\"Provenance.agent.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "f73a4ecb325afac57e44928a42aee915ced600f4d966995cb01e458590eb88ae",
+                type: .init(id: 1606, fingerprint: "81e17e99ff2a11591077b63e9ecd318c572d7d968a04284ef90d9954980f1288"),
+                datatype: .init(id: 373, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "ed5e2e518a2a27b8a7ce90f506f285396ac6f9dec148062eefd936ff8633dc45", resolution: "resolved")
+            ),
+            who: .init(shape: 5,
+                invariant: .init(id: 1613, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "e07841de82adb290c97d2533b1ef6ffd25b662af59bb35e55f6b07b3a38f0618",
+                type: nil,
+                datatype: .init(id: 374, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "f583d22977a58181dc6464f711b2f79c1eec94e6e959da092e9f073b61232469", resolution: "resolved")
+            ),
+            assembler: .init(shape: 41,
+                invariant: .init(id: 1623, canonicalRule: "{\"element\":\"Provenance.agent:assembler\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "fdd2c2038a96eecec1ab61ce34d6518618e724b2437d47d3583b0ebb0e34e111",
+                type: .init(id: 1628, fingerprint: "4e42f08f4c07c6ecfbf68936e3b9df197c39909c1c88854b09c047e3fe0ba29f"),
+                datatype: .init(id: 381, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement", fingerprint: "dffa7f494c0338d5bd19152d0852cce8a90f0446751e212f449d4fd5b29935ca", resolution: "resolved")
+            ),
+            assemblerType: .init(shape: 4,
+                invariant: .init(id: 1647, canonicalRule: "{\"element\":\"Provenance.agent:assembler.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "2366fc91b80f766836d6ca87dd98a71f047ec1f0c04a9ae1da6ae011cac3fd68",
+                type: .init(id: 1653, fingerprint: "8f12bba57149f01f61e1e6d451142aba875295e385b2227024356727f831185b"),
+                datatype: .init(id: 394, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "4ab49ceaf2248a2b78fa6cd4e11255645ae7df18f542bf68f7ad197196e0ef1c", resolution: "resolved")
+            ),
+            assemblerWho: .init(shape: 5,
+                invariant: .init(id: 1660, canonicalRule: "{\"element\":\"Provenance.agent:assembler.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "f57e33ea646e3c8ec2b278a7837df24d47fab02ad388846b3b3a7dee8d688c35",
+                type: nil,
+                datatype: .init(id: 395, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "a8db642a6a89bd725129c08e6e28f29517df4dc742ada825edf9c94d861bbfdd", resolution: "resolved")
+            ),
+        ),
+        ["org.grovealliance.fhir.providers#0.10.0","https://grovealliance.org/fhir/providers/StructureDefinition/providers-conversion-provenance","0.10.0"]: .init(
+            slicing: .init(id: 1582, fingerprint: "7abf6787f9acde99f6bb06ac4fd98b4b7680665c0752523df00645be30ca2790"),
+            agent: .init(shape: 41,
+                invariant: .init(id: 1577, canonicalRule: "{\"element\":\"Provenance.agent\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "9addf1924653efe8a702256cb0c27a4d2d10b6593bbe22215fbfc0e640a6564b",
+                type: .init(id: 1583, fingerprint: "1abdb669387ba59ffb35eedd2c71f4ce023132ce873bdb036d2ec36af4159a39"),
+                datatype: .init(id: 360, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement", fingerprint: "29bc56acaaa8007f0d6132c0f30dccb47b7246def112923d82192aa14bf626ab", resolution: "resolved")
+            ),
+            type: .init(shape: 4,
+                invariant: .init(id: 1602, canonicalRule: "{\"element\":\"Provenance.agent.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "e38f51afaa48f5a3137e7055eefc2929a692a25c2f35f95780b24cc908060813",
+                type: .init(id: 1606, fingerprint: "9616c3fa39efdb6bc3661afe03a0a7b80cb1768b98c1a6e79607965efacd2bb1"),
+                datatype: .init(id: 373, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "a9d9be16fc758e9c75e5b8369cb80bfa78630ab90eb3b22f90e23bb8a6be52fd", resolution: "resolved")
+            ),
+            who: .init(shape: 5,
+                invariant: .init(id: 1613, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "1a8da6b6d54e5159fc3ddcb2b23fd553781c8f87edd07645c0e9fcabd28991a9",
+                type: nil,
+                datatype: .init(id: 374, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "62a5c1da656fddb7d1fff681405abe195213dbe9708b3925435c143df4a7f539", resolution: "resolved")
+            ),
+            assembler: .init(shape: 41,
+                invariant: .init(id: 1623, canonicalRule: "{\"element\":\"Provenance.agent:assembler\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "bff5eb8a35bdfa4395172b992ded810ecd8d905714a30ad93aad68febfc693b0",
+                type: .init(id: 1628, fingerprint: "b4be200aaceeae8a0b5c6dfd6d9f24289b1c41678fe61fb9d193076f484a80da"),
+                datatype: .init(id: 381, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement", fingerprint: "f85b9bbd94d83bc19c5b10a2e874dc4afc69948c0ff3c25868a8f56eb69355bf", resolution: "resolved")
+            ),
+            assemblerType: .init(shape: 4,
+                invariant: .init(id: 1647, canonicalRule: "{\"element\":\"Provenance.agent:assembler.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "5f2aaab8008a350d46094edd56040bf622042e870d857033ac0ac6a7b8d8eaa6",
+                type: .init(id: 1653, fingerprint: "77ee8f48b721551033103d0fd991fe5d89ad3c41f915748dd03d799ce122d997"),
+                datatype: .init(id: 394, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "e8877a7ece86ac50f95711045ea31945a9ff522566f049b2e6bb0ee1ff5f9377", resolution: "resolved")
+            ),
+            assemblerWho: .init(shape: 5,
+                invariant: .init(id: 1660, canonicalRule: "{\"element\":\"Provenance.agent:assembler.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "2eaba637c6f10ff19a02335b81cd51d035b234bdee6ca3ba39f85ef44c2a7fb4",
+                type: nil,
+                datatype: .init(id: 395, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "27c96ceedee102fd8e9e522bf704d0b400f56a70ac7348d97ce48b914cca57c6", resolution: "resolved")
+            ),
+        ),
+        ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-conversion-provenance","0.10.0"]: .init(
+            slicing: .init(id: 1582, fingerprint: "45ba8fef64711b3b2f5f06d7c317a58ce35f017dc26f16abcc2395bdb99b4a7b"),
+            agent: .init(shape: 41,
+                invariant: .init(id: 1577, canonicalRule: "{\"element\":\"Provenance.agent\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "0e967c81d730ee6e1f974fb304bd97a068dfc9bb26a0e790a4a5e55e66617892",
+                type: .init(id: 1583, fingerprint: "2f3785bc9123c9e10d6688df6902247e3d07a658cfd13eb4ee841a75a81ae1f5"),
+                datatype: .init(id: 360, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement", fingerprint: "bd175095d33ed5b44cf4f63742f6d09b025ac324b1077dd13d313c1111406b7a", resolution: "resolved")
+            ),
+            type: .init(shape: 4,
+                invariant: .init(id: 1602, canonicalRule: "{\"element\":\"Provenance.agent.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "48e642e1514f113813ed0590dbcd26b7b54e833b15d98881891b1153ddcc3477",
+                type: .init(id: 1606, fingerprint: "430d3ffc4757fc787391a6b2665d8e55bf481d346aee941e7b076280c1cca34d"),
+                datatype: .init(id: 373, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "6e96d2ab819b6fcc4cadcf061ec9dbf9554778b46bd7deb66343cd0a0782c906", resolution: "resolved")
+            ),
+            who: .init(shape: 5,
+                invariant: .init(id: 1613, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "f912620c77008de23d886bd8f1ae7ab58248869eb0b83b727d3aa80277e925ca",
+                type: nil,
+                datatype: .init(id: 374, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "7d2a1e6d0c1d9d38b6fc96aabc073db2dd05a76b3f08bcd2b9946a935a33a1c5", resolution: "resolved")
+            ),
+            assembler: .init(shape: 41,
+                invariant: .init(id: 1623, canonicalRule: "{\"element\":\"Provenance.agent:assembler\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "d6f81cdc12011f52f180db824599b541bc761f837a2a991681f87ab5aa74413a",
+                type: .init(id: 1628, fingerprint: "faf4b718630066f0ce6b42d59333d86b099fdd0a913f8852db25077804d05f26"),
+                datatype: .init(id: 381, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement", fingerprint: "0a36ecc149b8275680a95d7f71d721110442ad4946e5b805d7eb38edc4acc2b8", resolution: "resolved")
+            ),
+            assemblerType: .init(shape: 4,
+                invariant: .init(id: 1647, canonicalRule: "{\"element\":\"Provenance.agent:assembler.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "851be30b663b89cc3c55ae4c27dd96a1912aee7868e92ff7deccff921add40c0",
+                type: .init(id: 1653, fingerprint: "8cf59eb338498676eec9787969f1e4983954889b5dc82d6dd5b9e6ebb637e4be"),
+                datatype: .init(id: 394, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "cdbd25086d239346c9867e2730e91588571761f8fac6bcb2037c34077f67dcaf", resolution: "resolved")
+            ),
+            assemblerWho: .init(shape: 5,
+                invariant: .init(id: 1660, canonicalRule: "{\"element\":\"Provenance.agent:assembler.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "0abbf4cc0fc884bdbb1a3dc16a560abb9c46b9951bd363fa8c173cc76afe2827",
+                type: nil,
+                datatype: .init(id: 395, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "7d700a93a3496be8910a466b4bd1ef0006edeba64cb4985925747eefc64457f6", resolution: "resolved")
+            ),
+        ),
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-conversion-provenance","0.10.0"]: .init(
+            slicing: .init(id: 1582, fingerprint: "4e0adb68eca7c7429bf724175aba3550d1a0967f7762ddb5d1c01695016af51c"),
+            agent: .init(shape: 41,
+                invariant: .init(id: 1577, canonicalRule: "{\"element\":\"Provenance.agent\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "74417de9cef449d9bbaa5215cf897a7b32a4ac6b7a41623d4e96102257c10928",
+                type: .init(id: 1583, fingerprint: "636f20a80d2fb0356c5eb347b893f3d01b3aa31076538967d9a21f7075574244"),
+                datatype: .init(id: 360, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement", fingerprint: "004d81b511ba1dd41f8323ee900dbe07eb069336bd76731de9ef09324e6db7b6", resolution: "resolved")
+            ),
+            type: .init(shape: 4,
+                invariant: .init(id: 1602, canonicalRule: "{\"element\":\"Provenance.agent.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "ae365c548757df49b135faa198f993574c229e948d0f6998603f402b74d879c8",
+                type: .init(id: 1606, fingerprint: "68fe7de9f54087bb23bc3d628ce8e2794dfe281f137381103f0066eb1df44b88"),
+                datatype: .init(id: 373, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "9281e5e460e6168b9624198f7ba806d49d15c1e5f6f780e491d3831b882ec9e2", resolution: "resolved")
+            ),
+            who: .init(shape: 5,
+                invariant: .init(id: 1613, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "70e994a168f3e48d297315750263ff20a2467d56e36f650aa434bf800d21ca80",
+                type: nil,
+                datatype: .init(id: 374, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "7a5d2e716f3edbbcfceb0f80045063b092cf2ad4e0285b9f018dd95f31410b9f", resolution: "resolved")
+            ),
+            assembler: .init(shape: 41,
+                invariant: .init(id: 1623, canonicalRule: "{\"element\":\"Provenance.agent:assembler\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "e4b1fea8e22e89b481e71e39410404baa17cca90f4f9a7fc2cef3929f1ec96ab",
+                type: .init(id: 1628, fingerprint: "5736016ab458bfbb86878bcaeee3a95b2bce3828e61c492971a6da5e4551d41e"),
+                datatype: .init(id: 381, canonical: "http://hl7.org/fhir/StructureDefinition/BackboneElement", fingerprint: "a92cfb54cc5b33355add23b046e76b05728db43cefcf9c26f89bb75357c7fbe1", resolution: "resolved")
+            ),
+            assemblerType: .init(shape: 4,
+                invariant: .init(id: 1647, canonicalRule: "{\"element\":\"Provenance.agent:assembler.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "4a3340fd936a84c63a51f80b3310cf0a7c6f7a1113484edbbf59fa786817938e",
+                type: .init(id: 1653, fingerprint: "35fae06aaea6d8c22b50427110c6ff1217f25fa8835f88083900e9faf0ca22f9"),
+                datatype: .init(id: 394, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "b07236d633f33a34a223546e3e0e1ecd3743bc0007d055231f773d7f12a811d2", resolution: "resolved")
+            ),
+            assemblerWho: .init(shape: 5,
+                invariant: .init(id: 1660, canonicalRule: "{\"element\":\"Provenance.agent:assembler.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+                fingerprint: "9325800525d66774dfef148ec64f36eeefd7fc9c25f50b797abc93af816213c0",
+                type: nil,
+                datatype: .init(id: 395, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "5fb5be1fdf83ac9fe2155366f383afb4f4d29310966b9aed64a6bfa8d8633471", resolution: "resolved")
+            ),
+        ),
+    ]
     static let activeConversionTimeReferences: [[String]: BundleRuleEvidence.ConversionTimeReferences] = [
         ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance","0.10.0"]: .init(
             recorded: .init(id: 468, canonical: "http://hl7.org/fhir/StructureDefinition/instant", fingerprint: "fe48fda9bfa342ad5ad900d6266c8acb661ab9d6438d058e1b970724ed0949ec", resolution: "resolved"),

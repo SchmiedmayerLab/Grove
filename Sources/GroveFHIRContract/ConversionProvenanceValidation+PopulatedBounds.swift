@@ -10,6 +10,11 @@ extension ConversionProvenanceValidation {
     private typealias Original = InheritedInvariantEvaluator
     private typealias WrittenObject = [String: LosslessJSONValue]
     private typealias Count = (parents: AdmissionOccurrencePath, count: Int)
+    struct AgentOccurrence {
+        let agent: InheritedInvariantEvaluator.Occurrence
+        let path: AdmissionOccurrencePath
+        let references: [InheritedInvariantEvaluator.Occurrence]
+    }
 
     enum PopulatedField: Hashable, Sendable {
         case extensions, recordVersion, occurred, agentWho, assemblerType, assemblerWho
@@ -40,6 +45,15 @@ extension ConversionProvenanceValidation {
             return structure
         }
 
+        return recordPopulatedEvidence(in: root, structure: structure, bounds: bounds, canonicalIdentity: definition.canonicalIdentity)
+    }
+
+    private static func recordPopulatedEvidence(
+        in root: WrittenObject,
+        structure: StructuralProfileEvidence,
+        bounds: [PopulatedField: [StructuralRuleEvaluator.Rule]],
+        canonicalIdentity: String
+    ) -> StructuralProfileEvidence {
         let prior = Set(structure.findings.map(\.rule.id) + structure.invariantFindings.map(\.rule.id)
             + structure.unresolvedRuleIDs + structure.notApplicableRuleIDs)
         var findings: [StructuralProfileEvidence.Finding] = []
@@ -55,12 +69,24 @@ extension ConversionProvenanceValidation {
                 guard rows.count == counts.count else {
                     continue
                 }
-                findings += rows.map { $0.evidence(canonicalProfile: definition.canonicalIdentity) }
+                findings += rows.map { $0.evidence(canonicalProfile: canonicalIdentity) }
                 mapped += 1
             }
         }
 
-        readPopulatedCounts(root, record: record)
+        var invariants: [InheritedInvariantFinding] = []
+        readPopulatedCounts(root, record: record) { agents, assemblerIndex, remaining in
+            guard let shape = GeneratedProfileValidation.activeConversionAgentShapes[structure.identity],
+                  prior.isDisjoint(with: shape.ruleIDs),
+                  let evidence = shape.evaluate(
+                      agents: agents, assemblerIndex: assemblerIndex, remaining: &remaining
+                  ) else {
+                return
+            }
+            findings += evidence.structure
+            invariants = evidence.invariants
+            mapped += shape.ruleIDs.count
+        }
         guard mapped > 0, mapped <= structure.unmappedRuleCount, !Task.isCancelled else {
             return structure
         }
@@ -68,7 +94,7 @@ extension ConversionProvenanceValidation {
             identity: structure.identity,
             inventorySHA256: structure.inventorySHA256,
             findings: structure.findings + findings,
-            invariantFindings: structure.invariantFindings,
+            invariantFindings: structure.invariantFindings + invariants,
             unresolvedRuleIDs: structure.unresolvedRuleIDs,
             notApplicableRuleIDs: structure.notApplicableRuleIDs,
             effectiveRuleCount: structure.effectiveRuleCount,
@@ -79,13 +105,17 @@ extension ConversionProvenanceValidation {
         )
     }
 
-    private static func readPopulatedCounts(_ root: WrittenObject, record: (PopulatedField, [Count]) -> Void) {
+    private static func readPopulatedCounts(
+        _ root: WrittenObject,
+        record: (PopulatedField, [Count]) -> Void,
+        observeAgents: ([AgentOccurrence], Int, inout Int) -> Void
+    ) {
         var remaining = StructuralRuleEvaluator.occurrenceBudget
         recordExtensionBounds(root, remaining: &remaining, record: record)
         if let count = occurredCount(root, remaining: &remaining) {
             record(.occurred, [(.init(), count)])
         }
-        recordAgentBounds(root, remaining: &remaining, record: record)
+        recordAgentBounds(root, remaining: &remaining, record: record, observe: observeAgents)
     }
 
     private static func objectArm(_ name: String, _ type: String, repeating: Bool = false) -> Original.Arm {
@@ -157,21 +187,24 @@ extension ConversionProvenanceValidation {
     }
 
     private static func recordAgentBounds(
-        _ root: WrittenObject, remaining: inout Int, record: (PopulatedField, [Count]) -> Void
+        _ root: WrittenObject,
+        remaining: inout Int,
+        record: (PopulatedField, [Count]) -> Void,
+        observe: ([AgentOccurrence], Int, inout Int) -> Void
     ) {
         let arm = objectArm("agent", "BackboneElement", repeating: true)
         guard case .known(let agents) = arm.read(root, remaining: &remaining, allowEmptyObject: false) else {
             return
         }
-        let whoCounts: [Count] = agents.compactMap { agent in
+        let literalAgents: [AgentOccurrence] = agents.compactMap { agent in
             guard let parents = AdmissionOccurrencePath().appending(agent.index),
-                  let count = whoCount(agent.members, remaining: &remaining) else {
+                  case .known(let references) = literalWho(agent.members, remaining: &remaining) else {
                 return nil
             }
-            return (parents, count)
+            return .init(agent: agent, path: parents, references: references)
         }
-        if whoCounts.count == agents.count {
-            record(.agentWho, whoCounts)
+        if literalAgents.count == agents.count {
+            record(.agentWho, literalAgents.map { ($0.path, $0.references.count) })
         }
 
         let partition = StructuralRuleEvaluator.EmptyPartition(closed: false, selectors: [
@@ -187,26 +220,29 @@ extension ConversionProvenanceValidation {
         }
         // Exact slice membership already proved a singleton literal CodeableConcept at type.
         record(.assemblerType, [(parents, 1)])
-        if let who = whoCounts.first(where: { $0.parents[0] == assembler.index }) {
-            record(.assemblerWho, [who])
+        if let who = literalAgents.first(where: { $0.agent.index == assembler.index }) {
+            record(.assemblerWho, [(who.path, who.references.count)])
+        }
+        if literalAgents.count == agents.count {
+            observe(literalAgents, assembler.index, &remaining)
         }
     }
 
-    private static func whoCount(_ agent: WrittenObject, remaining: inout Int) -> Int? {
+    private static func literalWho(_ agent: WrittenObject, remaining: inout Int) -> Original.ReadResult {
         let arm = objectArm("who", "Reference")
         guard case .known(let references) = arm.read(agent, remaining: &remaining, allowEmptyObject: false) else {
-            return nil
+            return .unresolved
         }
         guard let reference = references.first else {
-            return 0
+            return .known([])
         }
         // Prove the producer's literal Reference shape without inspecting its target.
         let members = reference.members
         guard members.keys.allSatisfy({ $0 == "reference" || $0 == "type" }),
               members["reference"]?.string?.isEmpty == false,
               members["type"].map({ $0.string?.isEmpty == false }) ?? true else {
-            return nil
+            return .unresolved
         }
-        return 1
+        return .known(references)
     }
 }
