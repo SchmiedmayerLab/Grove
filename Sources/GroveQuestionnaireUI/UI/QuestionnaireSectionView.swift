@@ -89,7 +89,8 @@ struct QuestionnaireSectionView<Header: View>: View {
             .safeAreaPadding(.top, Self.cardGap / 2)
             .modifier(PageNaming(title: pageTitle, subtitle: pageSubtitle, inBar: progress.contains(.bar)))
             .modifier(PageProgressReporting(fraction: pageFraction))
-            .questionnaireActions { primaryAction }
+            // Under the keyboard: riding on it, Submit read as the end of the page while questions waited below the field.
+            .questionnaireActionsUnderKeyboard { primaryAction }
             #if os(iOS)
             .questionnaireFormBackground()
             #endif

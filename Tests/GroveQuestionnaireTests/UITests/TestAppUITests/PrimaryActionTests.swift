@@ -56,6 +56,32 @@ final class PrimaryActionTests: TestAppUITests, @unchecked Sendable {
     }
 
 
+    /// The button stays at the foot of the screen while the keyboard is up, under it: riding on the keyboard, it read as
+    /// the end of the page while questions still waited below the field.
+    @MainActor
+    func testTheButtonStaysUnderTheKeyboard() throws {
+        launchAppAndStartExample("Simple Number Entry", in: .modelValues)
+        let field = questionnaire.question("t0").element.textFields.firstMatch
+        XCTAssert(waitUntil(timeout: 10) { field.exists })
+        let button = questionnaire.primaryAction
+        let restingFrame = button.frame
+
+        field.tap()
+        let keyboard = app.keyboards.firstMatch
+        let screenBottom = app.windows.firstMatch.frame.maxY
+        // With a hardware keyboard attached, the software one is parked below the screen.
+        guard waitUntil(timeout: 3, { keyboard.exists && keyboard.frame.minY < screenBottom }) else {
+            throw XCTSkip("A hardware keyboard is attached; there is no keyboard to cover the button.")
+        }
+        XCTAssert(waitUntil(timeout: 3) { keyboard.frame.minY < restingFrame.minY }, "the keyboard covers the button")
+        XCTAssertEqual(button.frame, restingFrame, "which stays where it was")
+        XCTAssert(questionnaire.question("t1").element.isHittable, "the next question shows above the keyboard")
+
+        questionnaire.dismissKeyboard()
+        XCTAssert(waitUntil(timeout: 3) { button.isHittable })
+    }
+
+
     /// A consumer editing a record it can reopen asks for `Done`; the completion page's button always reads that way.
     @MainActor
     func testDoneReplacesSubmitWhenNothingIsHandedOff() {

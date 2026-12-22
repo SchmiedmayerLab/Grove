@@ -14,6 +14,10 @@ import XCTGroveQuestionnaire
 
 /// The answer controls the renderer draws, and the kinds an app can bring itself.
 final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
+    /// How long PencilKit gets to report a stroke or an erase once the pen has lifted. It draws the stroke at once and
+    /// mostly reports it within half a second, but on a CI simulator it has taken 11 seconds.
+    private static let strokeTimeout: TimeInterval = 20
+
     #if targetEnvironment(simulator)
     @MainActor
     func testFirstShortStrokeIsRecorded() {
@@ -29,7 +33,7 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         // XCTest holds for 0.1 seconds before dragging at its default velocity.
         start.press(forDuration: 0.1, thenDragTo: end)
 
-        XCTAssert(waitUntil(timeout: 5) {
+        XCTAssert(waitUntil(timeout: Self.strokeTimeout) {
             app.buttons["Done"].exists && app.buttons["Undo"].exists && app.buttons["Undo"].isEnabled
         }, "The first short stroke was not recorded.")
     }
@@ -67,7 +71,7 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         let strokeEnd = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.6))
         strokeStart.press(forDuration: 0.1, thenDragTo: strokeEnd)
         // the stroke is drawn at once but filed into the history a moment after the pen lifts
-        XCTAssert(waitUntil(timeout: 2) {
+        XCTAssert(waitUntil(timeout: Self.strokeTimeout) {
             app.buttons["Done"].exists && app.buttons["Undo"].exists && app.buttons["Undo"].isEnabled
         })
         XCTAssert(app.buttons["Undo"].exists)
@@ -87,7 +91,7 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         strokeStart.press(forDuration: 0.1, thenDragTo: strokeEnd)
         // the pass along the stroke takes it out entirely, and the erase is one step of the history;
         // PencilKit reports the erase only once the pen lifts, so Undo has to wait for the editor to show it
-        XCTAssert(waitUntil(timeout: 5) { closeEditor.exists })
+        XCTAssert(waitUntil(timeout: Self.strokeTimeout) { closeEditor.exists })
         XCTAssert(app.buttons["Undo"].isEnabled)
         app.buttons["Undo"].tap()
         XCTAssert(waitUntil(timeout: 2) { app.buttons["Done"].exists })
@@ -112,7 +116,7 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         let strokeStart = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.4))
         let strokeEnd = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.6))
         strokeStart.press(forDuration: 0.1, thenDragTo: strokeEnd)
-        XCTAssert(waitUntil(timeout: 2) {
+        XCTAssert(waitUntil(timeout: Self.strokeTimeout) {
             app.buttons["Done"].exists && app.buttons["Undo"].exists && app.buttons["Undo"].isEnabled
         })
         let undo = app.buttons["Undo"]
@@ -121,7 +125,7 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
 
         app.buttons["AnnotationEraser"].tap()
         strokeStart.press(forDuration: 0.1, thenDragTo: strokeEnd)
-        XCTAssert(waitUntil(timeout: 2) { !app.buttons["Done"].exists })
+        XCTAssert(waitUntil(timeout: Self.strokeTimeout) { !app.buttons["Done"].exists })
         XCTAssertEqual(undo.frame, undoFrame)
         // The tap goes where Undo was while the drawing had its stroke, as soon as the drawing is empty.
         app.coordinate(withNormalizedOffset: .zero)
