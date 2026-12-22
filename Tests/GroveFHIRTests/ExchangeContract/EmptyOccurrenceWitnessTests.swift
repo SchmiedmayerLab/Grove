@@ -141,6 +141,40 @@ struct EmptyOccurrenceWitnessTests {
     }
 
     @Test
+    func failedBoundDoesNotPublishPartialCounts() throws {
+        let member = try #require(GeneratedProfileValidation.emptyOccurrenceMembers.firstIndex { $0.logical == "udiCarrier" })
+        let finite = GeneratedProfileValidation.Cardinality(minimum: 1, maximum: 1)
+        let step = StructuralRuleEvaluator.EmptyStep(
+            member: member, aggregate: finite, selected: finite, partition: nil, slice: nil, backingValue: false
+        )
+        let carrier = LosslessJSONValue.object(["deviceIdentifier": .string("one")])
+        for carriers in [[carrier], [carrier, carrier]] {
+            var walker = StructuralRuleEvaluator.EmptyWalker(root: ["udiCarrier": .array(carriers)])
+            walker.remaining = 20
+            var counts: [Int] = []
+            let result = walker.resolve(step, parent: 0, onPresent: { _, count in counts.append(count) })
+            if carriers.count == 1, case .present = result {
+                #expect(counts == [1])
+            } else if carriers.count == 2, case .unresolved = result {
+                #expect(counts.isEmpty)
+            } else {
+                Issue.record("Unexpected bounded collection state")
+            }
+        }
+    }
+
+    @Test
+    func extensionSliceAbsenceRequiresAnUnambiguousURL() throws {
+        let absent = try evidence(#"{"resourceType":"Observation"}"#, profile: Self.observation)
+        #expect(absent.notApplicable.contains(716))
+        for body in [#"{"id":"no-url"}"#, #"{"_url":{"id":"companion"}}"#] {
+            let raw = #"{"resourceType":"Observation","extension":["# + body + "]}"
+            let ambiguous = try evidence(raw, profile: Self.observation)
+            #expect(!ambiguous.notApplicable.contains(716))
+        }
+    }
+
+    @Test
     func literalSlicePartitionAndUnknownModifier() throws {
         let selector = StructuralRuleEvaluator.EmptySelector.extensionURL("https://example.test/known")
         let occurrence = InheritedInvariantEvaluator.Occurrence(
