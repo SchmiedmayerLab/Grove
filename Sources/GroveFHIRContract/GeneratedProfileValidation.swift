@@ -16,7 +16,7 @@ package enum GeneratedProfileValidation {
     package static let fhirVersion = "4.0.1"
     package static let buildProvenanceSHA256 = "817129cce3595c8ed916a995efe4a4007e44d35bdb3cbe582c5f639249e34680"
     package static let sourceEvidenceSHA256 = "e8b44ce5303143d29835f4eb3398e9115bc2594167a17dbaba4a713590becb11"
-    package static let coverageSHA256 = "90dd61032fb10656dba6e5e29c734a059b527b98be74f1d9ec119577f5131c77"
+    package static let coverageSHA256 = "9d11beffe592abd32c4ddc1701a5cd456286946e557cd3955228189fd4a326c8"
     package static let nativeAdmissionQualified = false
 
     package struct Cardinality: Hashable, Sendable {
@@ -142,4 +142,2694 @@ package enum GeneratedProfileValidation {
             .init(identity: "org.grovealliance.fhir.withings#0.10.0", sha256: "590d294da20f70e4913208fabcf1090bce1552f5fe9d5265ad0b1a68f6052957"),
         ]
     )
+
+    // Shared descriptors for direct structural predicates.
+    static let structuralFields: [StructuralRuleEvaluator.Field] = [
+        .init(name: "id", repeating: false, wireKind: .string, checks: [
+            .init(id: 24187, canonicalRule: "{\"element\":\"ActivityDefinition.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "meta", repeating: false, wireKind: .object, checks: [
+            .init(id: 24192, canonicalRule: "{\"element\":\"ActivityDefinition.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.meta\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "language", repeating: false, wireKind: .string, checks: [
+            .init(id: 24204, canonicalRule: "{\"element\":\"ActivityDefinition.language\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.language\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .object, checks: [
+            .init(id: 24209, canonicalRule: "{\"element\":\"ActivityDefinition.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.text\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "url", repeating: false, wireKind: .string, checks: [
+            .init(id: 24231, canonicalRule: "{\"element\":\"ActivityDefinition.url\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.url\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "version", repeating: false, wireKind: .string, checks: [
+            .init(id: 24242, canonicalRule: "{\"element\":\"ActivityDefinition.version\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.version\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "name", repeating: false, wireKind: .string, checks: [
+            .init(id: 24249, canonicalRule: "{\"element\":\"ActivityDefinition.name\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.name\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "title", repeating: false, wireKind: .string, checks: [
+            .init(id: 24254, canonicalRule: "{\"element\":\"ActivityDefinition.title\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.title\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "subtitle", repeating: false, wireKind: .string, checks: [
+            .init(id: 24259, canonicalRule: "{\"element\":\"ActivityDefinition.subtitle\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.subtitle\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "status", repeating: false, wireKind: .string, checks: [
+            .init(id: 24266, canonicalRule: "{\"element\":\"ActivityDefinition.status\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.status\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 24267, canonicalRule: "{\"element\":\"ActivityDefinition.status\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"ActivityDefinition.status\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "experimental", repeating: false, wireKind: .boolean, checks: [
+            .init(id: 24272, canonicalRule: "{\"element\":\"ActivityDefinition.experimental\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.experimental\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 24274, canonicalRule: "{\"element\":\"ActivityDefinition.experimental\",\"executionStatus\":\"unresolved\",\"kind\":\"type\",\"path\":\"ActivityDefinition.experimental\",\"value\":[{\"code\":\"boolean\"}]}", predicate: .booleanType),
+        ]),
+        .init(name: "date", repeating: false, wireKind: .string, checks: [
+            .init(id: 24284, canonicalRule: "{\"element\":\"ActivityDefinition.date\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.date\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "publisher", repeating: false, wireKind: .string, checks: [
+            .init(id: 24289, canonicalRule: "{\"element\":\"ActivityDefinition.publisher\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.publisher\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "description", repeating: false, wireKind: .string, checks: [
+            .init(id: 24299, canonicalRule: "{\"element\":\"ActivityDefinition.description\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.description\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "purpose", repeating: false, wireKind: .string, checks: [
+            .init(id: 24315, canonicalRule: "{\"element\":\"ActivityDefinition.purpose\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.purpose\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "usage", repeating: false, wireKind: .string, checks: [
+            .init(id: 24320, canonicalRule: "{\"element\":\"ActivityDefinition.usage\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.usage\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "copyright", repeating: false, wireKind: .string, checks: [
+            .init(id: 24325, canonicalRule: "{\"element\":\"ActivityDefinition.copyright\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.copyright\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "approvalDate", repeating: false, wireKind: .string, checks: [
+            .init(id: 24330, canonicalRule: "{\"element\":\"ActivityDefinition.approvalDate\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.approvalDate\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "lastReviewDate", repeating: false, wireKind: .string, checks: [
+            .init(id: 24335, canonicalRule: "{\"element\":\"ActivityDefinition.lastReviewDate\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.lastReviewDate\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "effectivePeriod", repeating: false, wireKind: .object, checks: [
+            .init(id: 24340, canonicalRule: "{\"element\":\"ActivityDefinition.effectivePeriod\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.effectivePeriod\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "kind", repeating: false, wireKind: .string, checks: [
+            .init(id: 24383, canonicalRule: "{\"element\":\"ActivityDefinition.kind\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.kind\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "profile", repeating: false, wireKind: .string, checks: [
+            .init(id: 24389, canonicalRule: "{\"element\":\"ActivityDefinition.profile\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.profile\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "code", repeating: false, wireKind: .object, checks: [
+            .init(id: 24395, canonicalRule: "{\"element\":\"ActivityDefinition.code\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.code\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "intent", repeating: false, wireKind: .string, checks: [
+            .init(id: 24402, canonicalRule: "{\"element\":\"ActivityDefinition.intent\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.intent\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "priority", repeating: false, wireKind: .string, checks: [
+            .init(id: 24409, canonicalRule: "{\"element\":\"ActivityDefinition.priority\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.priority\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "doNotPerform", repeating: false, wireKind: .boolean, checks: [
+            .init(id: 24415, canonicalRule: "{\"element\":\"ActivityDefinition.doNotPerform\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.doNotPerform\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 24417, canonicalRule: "{\"element\":\"ActivityDefinition.doNotPerform\",\"executionStatus\":\"unresolved\",\"kind\":\"type\",\"path\":\"ActivityDefinition.doNotPerform\",\"value\":[{\"code\":\"boolean\"}]}", predicate: .booleanType),
+        ]),
+        .init(name: "location", repeating: false, wireKind: .object, checks: [
+            .init(id: 24425, canonicalRule: "{\"element\":\"ActivityDefinition.location\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.location\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "quantity", repeating: false, wireKind: .object, checks: [
+            .init(id: 24471, canonicalRule: "{\"element\":\"ActivityDefinition.quantity\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.quantity\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "transform", repeating: false, wireKind: .string, checks: [
+            .init(id: 24502, canonicalRule: "{\"element\":\"ActivityDefinition.transform\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.transform\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, checks: [
+            .init(id: 16714, canonicalRule: "{\"element\":\"Bundle.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "meta", repeating: false, wireKind: .object, checks: [
+            .init(id: 16719, canonicalRule: "{\"element\":\"Bundle.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.meta\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "language", repeating: false, wireKind: .string, checks: [
+            .init(id: 16731, canonicalRule: "{\"element\":\"Bundle.language\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.language\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "identifier", repeating: false, wireKind: .object, checks: [
+            .init(id: 16736, canonicalRule: "{\"element\":\"Bundle.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.identifier\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .string, checks: [
+            .init(id: 16786, canonicalRule: "{\"element\":\"Bundle.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 16787, canonicalRule: "{\"element\":\"Bundle.type\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Bundle.type\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "timestamp", repeating: false, wireKind: .string, checks: [
+            .init(id: 16792, canonicalRule: "{\"element\":\"Bundle.timestamp\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.timestamp\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "total", repeating: false, wireKind: .number, checks: [
+            .init(id: 16799, canonicalRule: "{\"element\":\"Bundle.total\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.total\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "signature", repeating: false, wireKind: .object, checks: [
+            .init(id: 17022, canonicalRule: "{\"element\":\"Bundle.signature\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.signature\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, checks: [
+            .init(id: 2771, canonicalRule: "{\"element\":\"Device.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "meta", repeating: false, wireKind: .object, checks: [
+            .init(id: 2776, canonicalRule: "{\"element\":\"Device.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.meta\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "language", repeating: false, wireKind: .string, checks: [
+            .init(id: 2788, canonicalRule: "{\"element\":\"Device.language\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.language\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .object, checks: [
+            .init(id: 2793, canonicalRule: "{\"element\":\"Device.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.text\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "definition", repeating: false, wireKind: .object, checks: [
+            .init(id: 2928, canonicalRule: "{\"element\":\"Device.definition\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.definition\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "status", repeating: false, wireKind: .string, checks: [
+            .init(id: 2988, canonicalRule: "{\"element\":\"Device.status\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.status\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "distinctIdentifier", repeating: false, wireKind: .string, checks: [
+            .init(id: 2999, canonicalRule: "{\"element\":\"Device.distinctIdentifier\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.distinctIdentifier\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "manufacturer", repeating: false, wireKind: .string, checks: [
+            .init(id: 3004, canonicalRule: "{\"element\":\"Device.manufacturer\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.manufacturer\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "manufactureDate", repeating: false, wireKind: .string, checks: [
+            .init(id: 3009, canonicalRule: "{\"element\":\"Device.manufactureDate\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.manufactureDate\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "expirationDate", repeating: false, wireKind: .string, checks: [
+            .init(id: 3014, canonicalRule: "{\"element\":\"Device.expirationDate\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.expirationDate\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "lotNumber", repeating: false, wireKind: .string, checks: [
+            .init(id: 3019, canonicalRule: "{\"element\":\"Device.lotNumber\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.lotNumber\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "serialNumber", repeating: false, wireKind: .string, checks: [
+            .init(id: 3024, canonicalRule: "{\"element\":\"Device.serialNumber\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.serialNumber\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "modelNumber", repeating: false, wireKind: .string, checks: [
+            .init(id: 3100, canonicalRule: "{\"element\":\"Device.modelNumber\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.modelNumber\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "partNumber", repeating: false, wireKind: .string, checks: [
+            .init(id: 3105, canonicalRule: "{\"element\":\"Device.partNumber\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.partNumber\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .object, checks: [
+            .init(id: 3111, canonicalRule: "{\"element\":\"Device.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "patient", repeating: false, wireKind: .object, checks: [
+            .init(id: 3305, canonicalRule: "{\"element\":\"Device.patient\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.patient\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "owner", repeating: false, wireKind: .object, checks: [
+            .init(id: 3310, canonicalRule: "{\"element\":\"Device.owner\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.owner\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "location", repeating: false, wireKind: .object, checks: [
+            .init(id: 3320, canonicalRule: "{\"element\":\"Device.location\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.location\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "url", repeating: false, wireKind: .string, checks: [
+            .init(id: 3325, canonicalRule: "{\"element\":\"Device.url\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.url\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "parent", repeating: false, wireKind: .object, checks: [
+            .init(id: 3340, canonicalRule: "{\"element\":\"Device.parent\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.parent\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, checks: [
+            .init(id: 9, canonicalRule: "{\"element\":\"DocumentReference.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "meta", repeating: false, wireKind: .object, checks: [
+            .init(id: 14, canonicalRule: "{\"element\":\"DocumentReference.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.meta\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "language", repeating: false, wireKind: .string, checks: [
+            .init(id: 26, canonicalRule: "{\"element\":\"DocumentReference.language\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.language\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .object, checks: [
+            .init(id: 31, canonicalRule: "{\"element\":\"DocumentReference.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.text\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "masterIdentifier", repeating: false, wireKind: .object, checks: [
+            .init(id: 53, canonicalRule: "{\"element\":\"DocumentReference.masterIdentifier\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.masterIdentifier\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "status", repeating: false, wireKind: .string, checks: [
+            .init(id: 230, canonicalRule: "{\"element\":\"DocumentReference.status\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.status\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 231, canonicalRule: "{\"element\":\"DocumentReference.status\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.status\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "docStatus", repeating: false, wireKind: .string, checks: [
+            .init(id: 236, canonicalRule: "{\"element\":\"DocumentReference.docStatus\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.docStatus\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .object, checks: [
+            .init(id: 242, canonicalRule: "{\"element\":\"DocumentReference.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "subject", repeating: false, wireKind: .object, checks: [
+            .init(id: 254, canonicalRule: "{\"element\":\"DocumentReference.subject\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.subject\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "date", repeating: false, wireKind: .string, checks: [
+            .init(id: 260, canonicalRule: "{\"element\":\"DocumentReference.date\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.date\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "authenticator", repeating: false, wireKind: .object, checks: [
+            .init(id: 271, canonicalRule: "{\"element\":\"DocumentReference.authenticator\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.authenticator\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "custodian", repeating: false, wireKind: .object, checks: [
+            .init(id: 276, canonicalRule: "{\"element\":\"DocumentReference.custodian\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.custodian\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "description", repeating: false, wireKind: .string, checks: [
+            .init(id: 351, canonicalRule: "{\"element\":\"DocumentReference.description\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.description\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "content", repeating: true, wireKind: .object, checks: [
+            .init(id: 363, canonicalRule: "{\"element\":\"DocumentReference.content\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.content\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "context", repeating: false, wireKind: .object, checks: [
+            .init(id: 495, canonicalRule: "{\"element\":\"DocumentReference.context\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.context\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, checks: [
+            .init(id: 13822, canonicalRule: "{\"element\":\"MedicationAdministration.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "meta", repeating: false, wireKind: .object, checks: [
+            .init(id: 13827, canonicalRule: "{\"element\":\"MedicationAdministration.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.meta\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "language", repeating: false, wireKind: .string, checks: [
+            .init(id: 13839, canonicalRule: "{\"element\":\"MedicationAdministration.language\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.language\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .object, checks: [
+            .init(id: 13844, canonicalRule: "{\"element\":\"MedicationAdministration.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.text\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "status", repeating: false, wireKind: .string, checks: [
+            .init(id: 14080, canonicalRule: "{\"element\":\"MedicationAdministration.status\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.status\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 14081, canonicalRule: "{\"element\":\"MedicationAdministration.status\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"MedicationAdministration.status\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "category", repeating: false, wireKind: .object, checks: [
+            .init(id: 14093, canonicalRule: "{\"element\":\"MedicationAdministration.category\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.category\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "subject", repeating: false, wireKind: .object, checks: [
+            .init(id: 14188, canonicalRule: "{\"element\":\"MedicationAdministration.subject\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.subject\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 14189, canonicalRule: "{\"element\":\"MedicationAdministration.subject\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"MedicationAdministration.subject\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "context", repeating: false, wireKind: .object, checks: [
+            .init(id: 14194, canonicalRule: "{\"element\":\"MedicationAdministration.context\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.context\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "request", repeating: false, wireKind: .object, checks: [
+            .init(id: 27079, canonicalRule: "{\"element\":\"MedicationAdministration.request\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.request\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "dosage", repeating: false, wireKind: .object, checks: [
+            .init(id: 14296, canonicalRule: "{\"element\":\"MedicationAdministration.dosage\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.dosage\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, checks: [
+            .init(id: 15111, canonicalRule: "{\"element\":\"MedicationStatement.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationStatement.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "meta", repeating: false, wireKind: .object, checks: [
+            .init(id: 15116, canonicalRule: "{\"element\":\"MedicationStatement.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationStatement.meta\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "language", repeating: false, wireKind: .string, checks: [
+            .init(id: 15128, canonicalRule: "{\"element\":\"MedicationStatement.language\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationStatement.language\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .object, checks: [
+            .init(id: 15133, canonicalRule: "{\"element\":\"MedicationStatement.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationStatement.text\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "status", repeating: false, wireKind: .string, checks: [
+            .init(id: 15432, canonicalRule: "{\"element\":\"MedicationStatement.status\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationStatement.status\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 15433, canonicalRule: "{\"element\":\"MedicationStatement.status\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"MedicationStatement.status\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "category", repeating: false, wireKind: .object, checks: [
+            .init(id: 15444, canonicalRule: "{\"element\":\"MedicationStatement.category\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationStatement.category\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "subject", repeating: false, wireKind: .object, checks: [
+            .init(id: 15480, canonicalRule: "{\"element\":\"MedicationStatement.subject\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationStatement.subject\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 15481, canonicalRule: "{\"element\":\"MedicationStatement.subject\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"MedicationStatement.subject\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "context", repeating: false, wireKind: .object, checks: [
+            .init(id: 15486, canonicalRule: "{\"element\":\"MedicationStatement.context\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationStatement.context\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "dateAsserted", repeating: false, wireKind: .string, checks: [
+            .init(id: 15496, canonicalRule: "{\"element\":\"MedicationStatement.dateAsserted\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationStatement.dateAsserted\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "informationSource", repeating: false, wireKind: .object, checks: [
+            .init(id: 15501, canonicalRule: "{\"element\":\"MedicationStatement.informationSource\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationStatement.informationSource\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, checks: [
+            .init(id: 640, canonicalRule: "{\"element\":\"Observation.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "meta", repeating: false, wireKind: .object, checks: [
+            .init(id: 645, canonicalRule: "{\"element\":\"Observation.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.meta\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "language", repeating: false, wireKind: .string, checks: [
+            .init(id: 657, canonicalRule: "{\"element\":\"Observation.language\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.language\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .object, checks: [
+            .init(id: 662, canonicalRule: "{\"element\":\"Observation.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.text\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "status", repeating: false, wireKind: .string, checks: [
+            .init(id: 963, canonicalRule: "{\"element\":\"Observation.status\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.status\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 964, canonicalRule: "{\"element\":\"Observation.status\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.status\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "code", repeating: false, wireKind: .object, checks: [
+            .init(id: 977, canonicalRule: "{\"element\":\"Observation.code\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.code\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 978, canonicalRule: "{\"element\":\"Observation.code\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.code\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "subject", repeating: false, wireKind: .object, checks: [
+            .init(id: 984, canonicalRule: "{\"element\":\"Observation.subject\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.subject\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "encounter", repeating: false, wireKind: .object, checks: [
+            .init(id: 995, canonicalRule: "{\"element\":\"Observation.encounter\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.encounter\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "issued", repeating: false, wireKind: .string, checks: [
+            .init(id: 1114, canonicalRule: "{\"element\":\"Observation.issued\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.issued\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "dataAbsentReason", repeating: false, wireKind: .object, checks: [
+            .init(id: 1180, canonicalRule: "{\"element\":\"Observation.dataAbsentReason\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.dataAbsentReason\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "bodySite", repeating: false, wireKind: .object, checks: [
+            .init(id: 1198, canonicalRule: "{\"element\":\"Observation.bodySite\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.bodySite\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "method", repeating: false, wireKind: .object, checks: [
+            .init(id: 1205, canonicalRule: "{\"element\":\"Observation.method\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.method\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "specimen", repeating: false, wireKind: .object, checks: [
+            .init(id: 1212, canonicalRule: "{\"element\":\"Observation.specimen\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.specimen\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "device", repeating: false, wireKind: .object, checks: [
+            .init(id: 1217, canonicalRule: "{\"element\":\"Observation.device\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.device\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, checks: [
+            .init(id: 24548, canonicalRule: "{\"element\":\"PlanDefinition.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "meta", repeating: false, wireKind: .object, checks: [
+            .init(id: 24553, canonicalRule: "{\"element\":\"PlanDefinition.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.meta\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "language", repeating: false, wireKind: .string, checks: [
+            .init(id: 24565, canonicalRule: "{\"element\":\"PlanDefinition.language\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.language\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .object, checks: [
+            .init(id: 24570, canonicalRule: "{\"element\":\"PlanDefinition.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.text\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "url", repeating: false, wireKind: .string, checks: [
+            .init(id: 24592, canonicalRule: "{\"element\":\"PlanDefinition.url\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.url\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "version", repeating: false, wireKind: .string, checks: [
+            .init(id: 24603, canonicalRule: "{\"element\":\"PlanDefinition.version\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.version\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "name", repeating: false, wireKind: .string, checks: [
+            .init(id: 24610, canonicalRule: "{\"element\":\"PlanDefinition.name\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.name\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "title", repeating: false, wireKind: .string, checks: [
+            .init(id: 24615, canonicalRule: "{\"element\":\"PlanDefinition.title\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.title\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "subtitle", repeating: false, wireKind: .string, checks: [
+            .init(id: 24620, canonicalRule: "{\"element\":\"PlanDefinition.subtitle\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.subtitle\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .object, checks: [
+            .init(id: 24626, canonicalRule: "{\"element\":\"PlanDefinition.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "status", repeating: false, wireKind: .string, checks: [
+            .init(id: 24633, canonicalRule: "{\"element\":\"PlanDefinition.status\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.status\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 24634, canonicalRule: "{\"element\":\"PlanDefinition.status\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"PlanDefinition.status\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "experimental", repeating: false, wireKind: .boolean, checks: [
+            .init(id: 24639, canonicalRule: "{\"element\":\"PlanDefinition.experimental\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.experimental\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 24641, canonicalRule: "{\"element\":\"PlanDefinition.experimental\",\"executionStatus\":\"unresolved\",\"kind\":\"type\",\"path\":\"PlanDefinition.experimental\",\"value\":[{\"code\":\"boolean\"}]}", predicate: .booleanType),
+        ]),
+        .init(name: "date", repeating: false, wireKind: .string, checks: [
+            .init(id: 24651, canonicalRule: "{\"element\":\"PlanDefinition.date\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.date\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "publisher", repeating: false, wireKind: .string, checks: [
+            .init(id: 24656, canonicalRule: "{\"element\":\"PlanDefinition.publisher\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.publisher\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "description", repeating: false, wireKind: .string, checks: [
+            .init(id: 24666, canonicalRule: "{\"element\":\"PlanDefinition.description\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.description\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "purpose", repeating: false, wireKind: .string, checks: [
+            .init(id: 24682, canonicalRule: "{\"element\":\"PlanDefinition.purpose\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.purpose\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "usage", repeating: false, wireKind: .string, checks: [
+            .init(id: 24687, canonicalRule: "{\"element\":\"PlanDefinition.usage\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.usage\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "copyright", repeating: false, wireKind: .string, checks: [
+            .init(id: 24692, canonicalRule: "{\"element\":\"PlanDefinition.copyright\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.copyright\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "approvalDate", repeating: false, wireKind: .string, checks: [
+            .init(id: 24697, canonicalRule: "{\"element\":\"PlanDefinition.approvalDate\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.approvalDate\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "lastReviewDate", repeating: false, wireKind: .string, checks: [
+            .init(id: 24702, canonicalRule: "{\"element\":\"PlanDefinition.lastReviewDate\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.lastReviewDate\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "effectivePeriod", repeating: false, wireKind: .object, checks: [
+            .init(id: 24707, canonicalRule: "{\"element\":\"PlanDefinition.effectivePeriod\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.effectivePeriod\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, checks: [
+            .init(id: 1484, canonicalRule: "{\"element\":\"Provenance.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "meta", repeating: false, wireKind: .object, checks: [
+            .init(id: 1489, canonicalRule: "{\"element\":\"Provenance.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.meta\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "language", repeating: false, wireKind: .string, checks: [
+            .init(id: 1501, canonicalRule: "{\"element\":\"Provenance.language\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.language\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .object, checks: [
+            .init(id: 1506, canonicalRule: "{\"element\":\"Provenance.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.text\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "target", repeating: true, wireKind: .object, checks: [
+            .init(id: 1538, canonicalRule: "{\"element\":\"Provenance.target\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.target\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "recorded", repeating: false, wireKind: .string, checks: [
+            .init(id: 1549, canonicalRule: "{\"element\":\"Provenance.recorded\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.recorded\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 1550, canonicalRule: "{\"element\":\"Provenance.recorded\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.recorded\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "location", repeating: false, wireKind: .object, checks: [
+            .init(id: 1560, canonicalRule: "{\"element\":\"Provenance.location\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.location\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "activity", repeating: false, wireKind: .object, checks: [
+            .init(id: 1572, canonicalRule: "{\"element\":\"Provenance.activity\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.activity\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "agent", repeating: true, wireKind: .object, checks: [
+            .init(id: 1580, canonicalRule: "{\"element\":\"Provenance.agent\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.agent\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, checks: [
+            .init(id: 19233, canonicalRule: "{\"element\":\"Questionnaire.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "meta", repeating: false, wireKind: .object, checks: [
+            .init(id: 19238, canonicalRule: "{\"element\":\"Questionnaire.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.meta\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "language", repeating: false, wireKind: .string, checks: [
+            .init(id: 19250, canonicalRule: "{\"element\":\"Questionnaire.language\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.language\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .object, checks: [
+            .init(id: 19256, canonicalRule: "{\"element\":\"Questionnaire.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.text\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "url", repeating: false, wireKind: .string, checks: [
+            .init(id: 19462, canonicalRule: "{\"element\":\"Questionnaire.url\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.url\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "version", repeating: false, wireKind: .string, checks: [
+            .init(id: 19473, canonicalRule: "{\"element\":\"Questionnaire.version\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.version\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "name", repeating: false, wireKind: .string, checks: [
+            .init(id: 19480, canonicalRule: "{\"element\":\"Questionnaire.name\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.name\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "title", repeating: false, wireKind: .string, checks: [
+            .init(id: 19485, canonicalRule: "{\"element\":\"Questionnaire.title\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.title\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "status", repeating: false, wireKind: .string, checks: [
+            .init(id: 19498, canonicalRule: "{\"element\":\"Questionnaire.status\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.status\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 19499, canonicalRule: "{\"element\":\"Questionnaire.status\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Questionnaire.status\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "experimental", repeating: false, wireKind: .boolean, checks: [
+            .init(id: 19504, canonicalRule: "{\"element\":\"Questionnaire.experimental\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.experimental\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 19506, canonicalRule: "{\"element\":\"Questionnaire.experimental\",\"executionStatus\":\"unresolved\",\"kind\":\"type\",\"path\":\"Questionnaire.experimental\",\"value\":[{\"code\":\"boolean\"}]}", predicate: .booleanType),
+        ]),
+        .init(name: "date", repeating: false, wireKind: .string, checks: [
+            .init(id: 19539, canonicalRule: "{\"element\":\"Questionnaire.date\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.date\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "publisher", repeating: false, wireKind: .string, checks: [
+            .init(id: 19544, canonicalRule: "{\"element\":\"Questionnaire.publisher\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.publisher\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "description", repeating: false, wireKind: .string, checks: [
+            .init(id: 19554, canonicalRule: "{\"element\":\"Questionnaire.description\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.description\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "purpose", repeating: false, wireKind: .string, checks: [
+            .init(id: 19570, canonicalRule: "{\"element\":\"Questionnaire.purpose\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.purpose\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "copyright", repeating: false, wireKind: .string, checks: [
+            .init(id: 19575, canonicalRule: "{\"element\":\"Questionnaire.copyright\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.copyright\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "approvalDate", repeating: false, wireKind: .string, checks: [
+            .init(id: 19580, canonicalRule: "{\"element\":\"Questionnaire.approvalDate\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.approvalDate\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "lastReviewDate", repeating: false, wireKind: .string, checks: [
+            .init(id: 19585, canonicalRule: "{\"element\":\"Questionnaire.lastReviewDate\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.lastReviewDate\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "effectivePeriod", repeating: false, wireKind: .object, checks: [
+            .init(id: 19590, canonicalRule: "{\"element\":\"Questionnaire.effectivePeriod\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.effectivePeriod\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, checks: [
+            .init(id: 20219, canonicalRule: "{\"element\":\"QuestionnaireResponse.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "meta", repeating: false, wireKind: .object, checks: [
+            .init(id: 20224, canonicalRule: "{\"element\":\"QuestionnaireResponse.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.meta\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "language", repeating: false, wireKind: .string, checks: [
+            .init(id: 20236, canonicalRule: "{\"element\":\"QuestionnaireResponse.language\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.language\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .object, checks: [
+            .init(id: 20242, canonicalRule: "{\"element\":\"QuestionnaireResponse.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.text\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "identifier", repeating: false, wireKind: .object, checks: [
+            .init(id: 20429, canonicalRule: "{\"element\":\"QuestionnaireResponse.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.identifier\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "questionnaire", repeating: false, wireKind: .string, checks: [
+            .init(id: 20491, canonicalRule: "{\"element\":\"QuestionnaireResponse.questionnaire\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.questionnaire\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "status", repeating: false, wireKind: .string, checks: [
+            .init(id: 20522, canonicalRule: "{\"element\":\"QuestionnaireResponse.status\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.status\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 20523, canonicalRule: "{\"element\":\"QuestionnaireResponse.status\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"QuestionnaireResponse.status\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "subject", repeating: false, wireKind: .object, checks: [
+            .init(id: 20528, canonicalRule: "{\"element\":\"QuestionnaireResponse.subject\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.subject\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "encounter", repeating: false, wireKind: .object, checks: [
+            .init(id: 20534, canonicalRule: "{\"element\":\"QuestionnaireResponse.encounter\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.encounter\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "authored", repeating: false, wireKind: .string, checks: [
+            .init(id: 20539, canonicalRule: "{\"element\":\"QuestionnaireResponse.authored\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.authored\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "author", repeating: false, wireKind: .object, checks: [
+            .init(id: 20545, canonicalRule: "{\"element\":\"QuestionnaireResponse.author\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.author\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "source", repeating: false, wireKind: .object, checks: [
+            .init(id: 20551, canonicalRule: "{\"element\":\"QuestionnaireResponse.source\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.source\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, checks: [
+            .init(id: 2051, canonicalRule: "{\"element\":\"Specimen.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "meta", repeating: false, wireKind: .object, checks: [
+            .init(id: 2056, canonicalRule: "{\"element\":\"Specimen.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.meta\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "language", repeating: false, wireKind: .string, checks: [
+            .init(id: 2068, canonicalRule: "{\"element\":\"Specimen.language\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.language\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .object, checks: [
+            .init(id: 2073, canonicalRule: "{\"element\":\"Specimen.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.text\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "accessionIdentifier", repeating: false, wireKind: .object, checks: [
+            .init(id: 2210, canonicalRule: "{\"element\":\"Specimen.accessionIdentifier\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.accessionIdentifier\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "status", repeating: false, wireKind: .string, checks: [
+            .init(id: 2217, canonicalRule: "{\"element\":\"Specimen.status\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.status\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .object, checks: [
+            .init(id: 2224, canonicalRule: "{\"element\":\"Specimen.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "subject", repeating: false, wireKind: .object, checks: [
+            .init(id: 2230, canonicalRule: "{\"element\":\"Specimen.subject\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.subject\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "receivedTime", repeating: false, wireKind: .string, checks: [
+            .init(id: 2236, canonicalRule: "{\"element\":\"Specimen.receivedTime\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.receivedTime\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "collection", repeating: false, wireKind: .object, checks: [
+            .init(id: 2251, canonicalRule: "{\"element\":\"Specimen.collection\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.collection\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, checks: [
+            .init(id: 25203, canonicalRule: "{\"element\":\"Task.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "meta", repeating: false, wireKind: .object, checks: [
+            .init(id: 25208, canonicalRule: "{\"element\":\"Task.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.meta\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "language", repeating: false, wireKind: .string, checks: [
+            .init(id: 25220, canonicalRule: "{\"element\":\"Task.language\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.language\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .object, checks: [
+            .init(id: 25225, canonicalRule: "{\"element\":\"Task.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.text\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "instantiatesCanonical", repeating: false, wireKind: .string, checks: [
+            .init(id: 25299, canonicalRule: "{\"element\":\"Task.instantiatesCanonical\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.instantiatesCanonical\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "instantiatesUri", repeating: false, wireKind: .string, checks: [
+            .init(id: 25305, canonicalRule: "{\"element\":\"Task.instantiatesUri\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.instantiatesUri\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "groupIdentifier", repeating: false, wireKind: .object, checks: [
+            .init(id: 25315, canonicalRule: "{\"element\":\"Task.groupIdentifier\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.groupIdentifier\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "status", repeating: false, wireKind: .string, checks: [
+            .init(id: 25327, canonicalRule: "{\"element\":\"Task.status\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.status\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 25328, canonicalRule: "{\"element\":\"Task.status\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Task.status\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "statusReason", repeating: false, wireKind: .object, checks: [
+            .init(id: 25334, canonicalRule: "{\"element\":\"Task.statusReason\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.statusReason\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "businessStatus", repeating: false, wireKind: .object, checks: [
+            .init(id: 25364, canonicalRule: "{\"element\":\"Task.businessStatus\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.businessStatus\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "intent", repeating: false, wireKind: .string, checks: [
+            .init(id: 25371, canonicalRule: "{\"element\":\"Task.intent\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.intent\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 25372, canonicalRule: "{\"element\":\"Task.intent\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Task.intent\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "priority", repeating: false, wireKind: .string, checks: [
+            .init(id: 25378, canonicalRule: "{\"element\":\"Task.priority\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.priority\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "code", repeating: false, wireKind: .object, checks: [
+            .init(id: 25385, canonicalRule: "{\"element\":\"Task.code\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.code\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "description", repeating: false, wireKind: .string, checks: [
+            .init(id: 25392, canonicalRule: "{\"element\":\"Task.description\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.description\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "focus", repeating: false, wireKind: .object, checks: [
+            .init(id: 25397, canonicalRule: "{\"element\":\"Task.focus\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.focus\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "for", repeating: false, wireKind: .object, checks: [
+            .init(id: 25402, canonicalRule: "{\"element\":\"Task.for\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.for\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "encounter", repeating: false, wireKind: .object, checks: [
+            .init(id: 25489, canonicalRule: "{\"element\":\"Task.encounter\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.encounter\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "executionPeriod", repeating: false, wireKind: .object, checks: [
+            .init(id: 25494, canonicalRule: "{\"element\":\"Task.executionPeriod\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.executionPeriod\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "authoredOn", repeating: false, wireKind: .string, checks: [
+            .init(id: 25501, canonicalRule: "{\"element\":\"Task.authoredOn\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.authoredOn\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "lastModified", repeating: false, wireKind: .string, checks: [
+            .init(id: 25508, canonicalRule: "{\"element\":\"Task.lastModified\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.lastModified\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "requester", repeating: false, wireKind: .object, checks: [
+            .init(id: 25514, canonicalRule: "{\"element\":\"Task.requester\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.requester\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "owner", repeating: false, wireKind: .object, checks: [
+            .init(id: 25525, canonicalRule: "{\"element\":\"Task.owner\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.owner\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "location", repeating: false, wireKind: .object, checks: [
+            .init(id: 25530, canonicalRule: "{\"element\":\"Task.location\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.location\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "reasonCode", repeating: false, wireKind: .object, checks: [
+            .init(id: 25536, canonicalRule: "{\"element\":\"Task.reasonCode\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.reasonCode\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "reasonReference", repeating: false, wireKind: .object, checks: [
+            .init(id: 25541, canonicalRule: "{\"element\":\"Task.reasonReference\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.reasonReference\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "restriction", repeating: false, wireKind: .object, checks: [
+            .init(id: 25561, canonicalRule: "{\"element\":\"Task.restriction\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.restriction\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, checks: [
+            .init(id: 15543, canonicalRule: "{\"element\":\"VisionPrescription.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "meta", repeating: false, wireKind: .object, checks: [
+            .init(id: 15548, canonicalRule: "{\"element\":\"VisionPrescription.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.meta\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "language", repeating: false, wireKind: .string, checks: [
+            .init(id: 15560, canonicalRule: "{\"element\":\"VisionPrescription.language\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.language\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .object, checks: [
+            .init(id: 15565, canonicalRule: "{\"element\":\"VisionPrescription.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.text\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "status", repeating: false, wireKind: .string, checks: [
+            .init(id: 15784, canonicalRule: "{\"element\":\"VisionPrescription.status\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.status\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 15785, canonicalRule: "{\"element\":\"VisionPrescription.status\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"VisionPrescription.status\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "created", repeating: false, wireKind: .string, checks: [
+            .init(id: 15789, canonicalRule: "{\"element\":\"VisionPrescription.created\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.created\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 15790, canonicalRule: "{\"element\":\"VisionPrescription.created\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"VisionPrescription.created\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "patient", repeating: false, wireKind: .object, checks: [
+            .init(id: 15795, canonicalRule: "{\"element\":\"VisionPrescription.patient\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.patient\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 15796, canonicalRule: "{\"element\":\"VisionPrescription.patient\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"VisionPrescription.patient\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "encounter", repeating: false, wireKind: .object, checks: [
+            .init(id: 15801, canonicalRule: "{\"element\":\"VisionPrescription.encounter\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.encounter\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "dateWritten", repeating: false, wireKind: .string, checks: [
+            .init(id: 15806, canonicalRule: "{\"element\":\"VisionPrescription.dateWritten\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.dateWritten\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 15807, canonicalRule: "{\"element\":\"VisionPrescription.dateWritten\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"VisionPrescription.dateWritten\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "prescriber", repeating: false, wireKind: .object, checks: [
+            .init(id: 15812, canonicalRule: "{\"element\":\"VisionPrescription.prescriber\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.prescriber\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 15813, canonicalRule: "{\"element\":\"VisionPrescription.prescriber\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"VisionPrescription.prescriber\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "lensSpecification", repeating: true, wireKind: .object, checks: [
+            .init(id: 15882, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"VisionPrescription.lensSpecification\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "subject", repeating: false, wireKind: .object, checks: [
+            .init(id: 984, canonicalRule: "{\"element\":\"Observation.subject\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.subject\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 985, canonicalRule: "{\"element\":\"Observation.subject\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.subject\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "url", repeating: false, wireKind: .string, checks: [
+            .init(id: 19462, canonicalRule: "{\"element\":\"Questionnaire.url\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.url\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 19463, canonicalRule: "{\"element\":\"Questionnaire.url\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Questionnaire.url\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "questionnaire", repeating: false, wireKind: .string, checks: [
+            .init(id: 20491, canonicalRule: "{\"element\":\"QuestionnaireResponse.questionnaire\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.questionnaire\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 20492, canonicalRule: "{\"element\":\"QuestionnaireResponse.questionnaire\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"QuestionnaireResponse.questionnaire\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "authored", repeating: false, wireKind: .string, checks: [
+            .init(id: 20539, canonicalRule: "{\"element\":\"QuestionnaireResponse.authored\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.authored\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 20540, canonicalRule: "{\"element\":\"QuestionnaireResponse.authored\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"QuestionnaireResponse.authored\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "status", repeating: false, wireKind: .string, checks: [
+            .init(id: 227, canonicalRule: "{\"element\":\"DocumentReference.status\",\"executionStatus\":\"unresolved\",\"kind\":\"fixedCode\",\"path\":\"DocumentReference.status\",\"value\":\"current\"}", predicate: .literalCode("current")),
+            .init(id: 230, canonicalRule: "{\"element\":\"DocumentReference.status\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.status\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 231, canonicalRule: "{\"element\":\"DocumentReference.status\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.status\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .object, checks: [
+            .init(id: 242, canonicalRule: "{\"element\":\"DocumentReference.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 243, canonicalRule: "{\"element\":\"DocumentReference.type\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.type\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "subject", repeating: false, wireKind: .object, checks: [
+            .init(id: 254, canonicalRule: "{\"element\":\"DocumentReference.subject\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.subject\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 255, canonicalRule: "{\"element\":\"DocumentReference.subject\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.subject\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "date", repeating: false, wireKind: .string, checks: [
+            .init(id: 260, canonicalRule: "{\"element\":\"DocumentReference.date\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.date\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 261, canonicalRule: "{\"element\":\"DocumentReference.date\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.date\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "relatesTo", repeating: true, wireKind: .object, checks: [
+            .init(id: 281, canonicalRule: "{\"element\":\"DocumentReference.relatesTo\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.relatesTo\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 282, canonicalRule: "{\"element\":\"DocumentReference.relatesTo\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.relatesTo\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "content", repeating: true, wireKind: .object, checks: [
+            .init(id: 362, canonicalRule: "{\"element\":\"DocumentReference.content\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.content\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 363, canonicalRule: "{\"element\":\"DocumentReference.content\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.content\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "method", repeating: false, wireKind: .object, checks: [
+            .init(id: 1205, canonicalRule: "{\"element\":\"Observation.method\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.method\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 1206, canonicalRule: "{\"element\":\"Observation.method\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.method\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "issued", repeating: false, wireKind: .string, checks: [
+            .init(id: 1385, canonicalRule: "{\"element\":\"Observation.issued\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.issued\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "issued", repeating: false, wireKind: .string, checks: [
+            .init(id: 1114, canonicalRule: "{\"element\":\"Observation.issued\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.issued\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 1437, canonicalRule: "{\"element\":\"Observation.issued\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.issued\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "note", repeating: true, wireKind: .object, checks: [
+            .init(id: 1439, canonicalRule: "{\"element\":\"Observation.note\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.note\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "specimen", repeating: false, wireKind: .object, checks: [
+            .init(id: 1212, canonicalRule: "{\"element\":\"Observation.specimen\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.specimen\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 1471, canonicalRule: "{\"element\":\"Observation.specimen\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.specimen\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "activity", repeating: false, wireKind: .object, checks: [
+            .init(id: 1572, canonicalRule: "{\"element\":\"Provenance.activity\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.activity\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 1573, canonicalRule: "{\"element\":\"Provenance.activity\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.activity\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "entity", repeating: true, wireKind: .object, checks: [
+            .init(id: 1673, canonicalRule: "{\"element\":\"Provenance.entity\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.entity\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 1674, canonicalRule: "{\"element\":\"Provenance.entity\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.entity\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "status", repeating: false, wireKind: .string, checks: [
+            .init(id: 2217, canonicalRule: "{\"element\":\"Specimen.status\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.status\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 2219, canonicalRule: "{\"element\":\"Specimen.status\",\"executionStatus\":\"unresolved\",\"kind\":\"patternCode\",\"path\":\"Specimen.status\",\"value\":\"available\"}", predicate: .literalCode("available")),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .object, checks: [
+            .init(id: 2224, canonicalRule: "{\"element\":\"Specimen.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 2225, canonicalRule: "{\"element\":\"Specimen.type\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Specimen.type\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "subject", repeating: false, wireKind: .object, checks: [
+            .init(id: 2230, canonicalRule: "{\"element\":\"Specimen.subject\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.subject\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 2231, canonicalRule: "{\"element\":\"Specimen.subject\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Specimen.subject\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "category", repeating: true, wireKind: .object, checks: [
+            .init(id: 13059, canonicalRule: "{\"element\":\"Observation.category\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.category\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 13060, canonicalRule: "{\"element\":\"Observation.category\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.category\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "dataAbsentReason", repeating: false, wireKind: .object, checks: [
+            .init(id: 13190, canonicalRule: "{\"element\":\"Observation.dataAbsentReason\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.dataAbsentReason\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "derivedFrom", repeating: true, wireKind: .object, checks: [
+            .init(id: 13191, canonicalRule: "{\"element\":\"Observation.derivedFrom\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.derivedFrom\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 13192, canonicalRule: "{\"element\":\"Observation.derivedFrom\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.derivedFrom\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "interpretation", repeating: true, wireKind: .object, checks: [
+            .init(id: 13247, canonicalRule: "{\"element\":\"Observation.interpretation\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.interpretation\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 13248, canonicalRule: "{\"element\":\"Observation.interpretation\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.interpretation\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "hasMember", repeating: true, wireKind: .object, checks: [
+            .init(id: 13584, canonicalRule: "{\"element\":\"Observation.hasMember\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.hasMember\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "performer", repeating: true, wireKind: .object, checks: [
+            .init(id: 14236, canonicalRule: "{\"element\":\"MedicationAdministration.performer\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.performer\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "request", repeating: false, wireKind: .object, checks: [
+            .init(id: 14280, canonicalRule: "{\"element\":\"MedicationAdministration.request\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.request\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "status", repeating: false, wireKind: .string, checks: [
+            .init(id: 15429, canonicalRule: "{\"element\":\"MedicationStatement.status\",\"executionStatus\":\"unresolved\",\"kind\":\"fixedCode\",\"path\":\"MedicationStatement.status\",\"value\":\"active\"}", predicate: .literalCode("active")),
+            .init(id: 15432, canonicalRule: "{\"element\":\"MedicationStatement.status\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationStatement.status\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 15433, canonicalRule: "{\"element\":\"MedicationStatement.status\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"MedicationStatement.status\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "dosage", repeating: true, wireKind: .object, checks: [
+            .init(id: 15527, canonicalRule: "{\"element\":\"MedicationStatement.dosage\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationStatement.dosage\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "status", repeating: false, wireKind: .string, checks: [
+            .init(id: 15781, canonicalRule: "{\"element\":\"VisionPrescription.status\",\"executionStatus\":\"unresolved\",\"kind\":\"fixedCode\",\"path\":\"VisionPrescription.status\",\"value\":\"active\"}", predicate: .literalCode("active")),
+            .init(id: 15784, canonicalRule: "{\"element\":\"VisionPrescription.status\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.status\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 15785, canonicalRule: "{\"element\":\"VisionPrescription.status\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"VisionPrescription.status\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "lensSpecification", repeating: true, wireKind: .object, checks: [
+            .init(id: 15881, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.lensSpecification\",\"value\":\"2\"}", predicate: .maximum(2)),
+            .init(id: 15882, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"VisionPrescription.lensSpecification\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "specimen", repeating: false, wireKind: .object, checks: [
+            .init(id: 16373, canonicalRule: "{\"element\":\"Observation.specimen\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.specimen\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .string, checks: [
+            .init(id: 16786, canonicalRule: "{\"element\":\"Bundle.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 16787, canonicalRule: "{\"element\":\"Bundle.type\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Bundle.type\",\"value\":1}", predicate: .minimum(1)),
+            .init(id: 16788, canonicalRule: "{\"element\":\"Bundle.type\",\"executionStatus\":\"unresolved\",\"kind\":\"patternCode\",\"path\":\"Bundle.type\",\"value\":\"collection\"}", predicate: .literalCode("collection")),
+        ]),
+        .init(name: "timestamp", repeating: false, wireKind: .string, checks: [
+            .init(id: 16792, canonicalRule: "{\"element\":\"Bundle.timestamp\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.timestamp\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 16793, canonicalRule: "{\"element\":\"Bundle.timestamp\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Bundle.timestamp\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "entry", repeating: true, wireKind: .object, checks: [
+            .init(id: 16839, canonicalRule: "{\"element\":\"Bundle.entry\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Bundle.entry\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "language", repeating: false, wireKind: .string, checks: [
+            .init(id: 19250, canonicalRule: "{\"element\":\"Questionnaire.language\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.language\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 19251, canonicalRule: "{\"element\":\"Questionnaire.language\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Questionnaire.language\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "version", repeating: false, wireKind: .string, checks: [
+            .init(id: 19473, canonicalRule: "{\"element\":\"Questionnaire.version\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.version\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 19474, canonicalRule: "{\"element\":\"Questionnaire.version\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Questionnaire.version\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "subjectType", repeating: true, wireKind: .string, checks: [
+            .init(id: 19509, canonicalRule: "{\"element\":\"Questionnaire.subjectType\",\"executionStatus\":\"unresolved\",\"kind\":\"fixedCode\",\"path\":\"Questionnaire.subjectType\",\"value\":\"Patient\"}", predicate: .literalCode("Patient")),
+            .init(id: 19511, canonicalRule: "{\"element\":\"Questionnaire.subjectType\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.subjectType\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 19512, canonicalRule: "{\"element\":\"Questionnaire.subjectType\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Questionnaire.subjectType\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "item", repeating: true, wireKind: .object, checks: [
+            .init(id: 19619, canonicalRule: "{\"element\":\"Questionnaire.item\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Questionnaire.item\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "language", repeating: false, wireKind: .string, checks: [
+            .init(id: 20236, canonicalRule: "{\"element\":\"QuestionnaireResponse.language\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.language\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 20237, canonicalRule: "{\"element\":\"QuestionnaireResponse.language\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"QuestionnaireResponse.language\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "identifier", repeating: false, wireKind: .object, checks: [
+            .init(id: 20429, canonicalRule: "{\"element\":\"QuestionnaireResponse.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.identifier\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 20430, canonicalRule: "{\"element\":\"QuestionnaireResponse.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"QuestionnaireResponse.identifier\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "subject", repeating: false, wireKind: .object, checks: [
+            .init(id: 20528, canonicalRule: "{\"element\":\"QuestionnaireResponse.subject\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.subject\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 20529, canonicalRule: "{\"element\":\"QuestionnaireResponse.subject\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"QuestionnaireResponse.subject\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "component", repeating: true, wireKind: .object, checks: [
+            .init(id: 13491, canonicalRule: "{\"element\":\"Observation.component\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.component\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "component", repeating: true, wireKind: .object, checks: [
+            .init(id: 13490, canonicalRule: "{\"element\":\"Observation.component\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.component\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 13491, canonicalRule: "{\"element\":\"Observation.component\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.component\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "derivedFrom", repeating: true, wireKind: .object, checks: [
+            .init(id: 13191, canonicalRule: "{\"element\":\"Observation.derivedFrom\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.derivedFrom\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "focus", repeating: true, wireKind: .object, checks: [
+            .init(id: 23816, canonicalRule: "{\"element\":\"Observation.focus\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.focus\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "url", repeating: false, wireKind: .string, checks: [
+            .init(id: 24231, canonicalRule: "{\"element\":\"ActivityDefinition.url\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.url\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 24232, canonicalRule: "{\"element\":\"ActivityDefinition.url\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"ActivityDefinition.url\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "version", repeating: false, wireKind: .string, checks: [
+            .init(id: 24242, canonicalRule: "{\"element\":\"ActivityDefinition.version\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.version\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 24243, canonicalRule: "{\"element\":\"ActivityDefinition.version\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"ActivityDefinition.version\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "kind", repeating: false, wireKind: .string, checks: [
+            .init(id: 24381, canonicalRule: "{\"element\":\"ActivityDefinition.kind\",\"executionStatus\":\"unresolved\",\"kind\":\"fixedCode\",\"path\":\"ActivityDefinition.kind\",\"value\":\"Task\"}", predicate: .literalCode("Task")),
+            .init(id: 24383, canonicalRule: "{\"element\":\"ActivityDefinition.kind\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.kind\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 24384, canonicalRule: "{\"element\":\"ActivityDefinition.kind\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"ActivityDefinition.kind\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "intent", repeating: false, wireKind: .string, checks: [
+            .init(id: 24400, canonicalRule: "{\"element\":\"ActivityDefinition.intent\",\"executionStatus\":\"unresolved\",\"kind\":\"fixedCode\",\"path\":\"ActivityDefinition.intent\",\"value\":\"order\"}", predicate: .literalCode("order")),
+            .init(id: 24402, canonicalRule: "{\"element\":\"ActivityDefinition.intent\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.intent\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 24403, canonicalRule: "{\"element\":\"ActivityDefinition.intent\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"ActivityDefinition.intent\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "url", repeating: false, wireKind: .string, checks: [
+            .init(id: 24592, canonicalRule: "{\"element\":\"PlanDefinition.url\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.url\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 24593, canonicalRule: "{\"element\":\"PlanDefinition.url\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"PlanDefinition.url\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "version", repeating: false, wireKind: .string, checks: [
+            .init(id: 24603, canonicalRule: "{\"element\":\"PlanDefinition.version\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.version\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 24604, canonicalRule: "{\"element\":\"PlanDefinition.version\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"PlanDefinition.version\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "action", repeating: true, wireKind: .object, checks: [
+            .init(id: 24844, canonicalRule: "{\"element\":\"PlanDefinition.action\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"PlanDefinition.action\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "code", repeating: false, wireKind: .object, checks: [
+            .init(id: 24395, canonicalRule: "{\"element\":\"ActivityDefinition.code\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.code\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 25184, canonicalRule: "{\"element\":\"ActivityDefinition.code\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"ActivityDefinition.code\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "identifier", repeating: true, wireKind: .object, checks: [
+            .init(id: 25247, canonicalRule: "{\"element\":\"Task.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.identifier\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 25248, canonicalRule: "{\"element\":\"Task.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Task.identifier\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "instantiatesCanonical", repeating: false, wireKind: .string, checks: [
+            .init(id: 25299, canonicalRule: "{\"element\":\"Task.instantiatesCanonical\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.instantiatesCanonical\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 25300, canonicalRule: "{\"element\":\"Task.instantiatesCanonical\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Task.instantiatesCanonical\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "intent", repeating: false, wireKind: .string, checks: [
+            .init(id: 25369, canonicalRule: "{\"element\":\"Task.intent\",\"executionStatus\":\"unresolved\",\"kind\":\"fixedCode\",\"path\":\"Task.intent\",\"value\":\"order\"}", predicate: .literalCode("order")),
+            .init(id: 25371, canonicalRule: "{\"element\":\"Task.intent\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.intent\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 25372, canonicalRule: "{\"element\":\"Task.intent\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Task.intent\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "code", repeating: false, wireKind: .object, checks: [
+            .init(id: 25385, canonicalRule: "{\"element\":\"Task.code\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.code\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 25386, canonicalRule: "{\"element\":\"Task.code\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Task.code\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "for", repeating: false, wireKind: .object, checks: [
+            .init(id: 25402, canonicalRule: "{\"element\":\"Task.for\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.for\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 25403, canonicalRule: "{\"element\":\"Task.for\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Task.for\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "authoredOn", repeating: false, wireKind: .string, checks: [
+            .init(id: 25501, canonicalRule: "{\"element\":\"Task.authoredOn\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.authoredOn\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 25502, canonicalRule: "{\"element\":\"Task.authoredOn\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Task.authoredOn\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "lastModified", repeating: false, wireKind: .string, checks: [
+            .init(id: 25508, canonicalRule: "{\"element\":\"Task.lastModified\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.lastModified\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 25509, canonicalRule: "{\"element\":\"Task.lastModified\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Task.lastModified\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+    ]
+
+    static let structuralProfiles: [[String]: StructuralRuleEvaluator.Profile] = [
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/ActivityDefinition", "4.0.1"]: .init(resourceType: "ActivityDefinition", canonicalIdentity: "[\"hl7.fhir.r4.core#4.0.1\",\"http://hl7.org/fhir/StructureDefinition/ActivityDefinition\",\"4.0.1\"]", fields: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Bundle", "4.0.1"]: .init(resourceType: "Bundle", canonicalIdentity: "[\"hl7.fhir.r4.core#4.0.1\",\"http://hl7.org/fhir/StructureDefinition/Bundle\",\"4.0.1\"]", fields: [29, 30, 31, 32, 33, 34, 35, 36]),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Device", "4.0.1"]: .init(resourceType: "Device", canonicalIdentity: "[\"hl7.fhir.r4.core#4.0.1\",\"http://hl7.org/fhir/StructureDefinition/Device\",\"4.0.1\"]", fields: [37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/DocumentReference", "4.0.1"]: .init(resourceType: "DocumentReference", canonicalIdentity: "[\"hl7.fhir.r4.core#4.0.1\",\"http://hl7.org/fhir/StructureDefinition/DocumentReference\",\"4.0.1\"]", fields: [57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71]),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/MedicationAdministration", "4.0.1"]: .init(resourceType: "MedicationAdministration", canonicalIdentity: "[\"hl7.fhir.r4.core#4.0.1\",\"http://hl7.org/fhir/StructureDefinition/MedicationAdministration\",\"4.0.1\"]", fields: [72, 73, 74, 75, 76, 77, 78, 79, 80, 81]),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/MedicationStatement", "4.0.1"]: .init(resourceType: "MedicationStatement", canonicalIdentity: "[\"hl7.fhir.r4.core#4.0.1\",\"http://hl7.org/fhir/StructureDefinition/MedicationStatement\",\"4.0.1\"]", fields: [82, 83, 84, 85, 86, 87, 88, 89, 90, 91]),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Observation", "4.0.1"]: .init(resourceType: "Observation", canonicalIdentity: "[\"hl7.fhir.r4.core#4.0.1\",\"http://hl7.org/fhir/StructureDefinition/Observation\",\"4.0.1\"]", fields: [92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105]),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/PlanDefinition", "4.0.1"]: .init(resourceType: "PlanDefinition", canonicalIdentity: "[\"hl7.fhir.r4.core#4.0.1\",\"http://hl7.org/fhir/StructureDefinition/PlanDefinition\",\"4.0.1\"]", fields: [106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126]),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Provenance", "4.0.1"]: .init(resourceType: "Provenance", canonicalIdentity: "[\"hl7.fhir.r4.core#4.0.1\",\"http://hl7.org/fhir/StructureDefinition/Provenance\",\"4.0.1\"]", fields: [127, 128, 129, 130, 131, 132, 133, 134, 135]),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Questionnaire", "4.0.1"]: .init(resourceType: "Questionnaire", canonicalIdentity: "[\"hl7.fhir.r4.core#4.0.1\",\"http://hl7.org/fhir/StructureDefinition/Questionnaire\",\"4.0.1\"]", fields: [136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153]),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/QuestionnaireResponse", "4.0.1"]: .init(resourceType: "QuestionnaireResponse", canonicalIdentity: "[\"hl7.fhir.r4.core#4.0.1\",\"http://hl7.org/fhir/StructureDefinition/QuestionnaireResponse\",\"4.0.1\"]", fields: [154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165]),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Specimen", "4.0.1"]: .init(resourceType: "Specimen", canonicalIdentity: "[\"hl7.fhir.r4.core#4.0.1\",\"http://hl7.org/fhir/StructureDefinition/Specimen\",\"4.0.1\"]", fields: [166, 167, 168, 169, 170, 171, 172, 173, 174, 175]),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Task", "4.0.1"]: .init(resourceType: "Task", canonicalIdentity: "[\"hl7.fhir.r4.core#4.0.1\",\"http://hl7.org/fhir/StructureDefinition/Task\",\"4.0.1\"]", fields: [176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201]),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/VisionPrescription", "4.0.1"]: .init(resourceType: "VisionPrescription", canonicalIdentity: "[\"hl7.fhir.r4.core#4.0.1\",\"http://hl7.org/fhir/StructureDefinition/VisionPrescription\",\"4.0.1\"]", fields: [202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212]),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/bodyheight", "4.0.1"]: .init(resourceType: "Observation", canonicalIdentity: "[\"hl7.fhir.r4.core#4.0.1\",\"http://hl7.org/fhir/StructureDefinition/bodyheight\",\"4.0.1\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/bodytemp", "4.0.1"]: .init(resourceType: "Observation", canonicalIdentity: "[\"hl7.fhir.r4.core#4.0.1\",\"http://hl7.org/fhir/StructureDefinition/bodytemp\",\"4.0.1\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/bodyweight", "4.0.1"]: .init(resourceType: "Observation", canonicalIdentity: "[\"hl7.fhir.r4.core#4.0.1\",\"http://hl7.org/fhir/StructureDefinition/bodyweight\",\"4.0.1\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/bp", "4.0.1"]: .init(resourceType: "Observation", canonicalIdentity: "[\"hl7.fhir.r4.core#4.0.1\",\"http://hl7.org/fhir/StructureDefinition/bp\",\"4.0.1\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/heartrate", "4.0.1"]: .init(resourceType: "Observation", canonicalIdentity: "[\"hl7.fhir.r4.core#4.0.1\",\"http://hl7.org/fhir/StructureDefinition/heartrate\",\"4.0.1\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/oxygensat", "4.0.1"]: .init(resourceType: "Observation", canonicalIdentity: "[\"hl7.fhir.r4.core#4.0.1\",\"http://hl7.org/fhir/StructureDefinition/oxygensat\",\"4.0.1\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/resprate", "4.0.1"]: .init(resourceType: "Observation", canonicalIdentity: "[\"hl7.fhir.r4.core#4.0.1\",\"http://hl7.org/fhir/StructureDefinition/resprate\",\"4.0.1\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/vitalsigns", "4.0.1"]: .init(resourceType: "Observation", canonicalIdentity: "[\"hl7.fhir.r4.core#4.0.1\",\"http://hl7.org/fhir/StructureDefinition/vitalsigns\",\"4.0.1\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["hl7.fhir.uv.sdc#4.0.0", "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire", "4.0.0"]: .init(resourceType: "Questionnaire", canonicalIdentity: "[\"hl7.fhir.uv.sdc#4.0.0\",\"http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire\",\"4.0.0\"]", fields: [136, 137, 138, 139, 214, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153]),
+        ["hl7.fhir.uv.sdc#4.0.0", "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaireresponse", "4.0.0"]: .init(resourceType: "QuestionnaireResponse", canonicalIdentity: "[\"hl7.fhir.uv.sdc#4.0.0\",\"http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaireresponse\",\"4.0.0\"]", fields: [154, 155, 156, 157, 158, 215, 160, 161, 162, 216, 164, 165]),
+        ["org.grovealliance.fhir.clinical-records#0.10.0", "https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-attachment", "0.10.0"]: .init(resourceType: "DocumentReference", canonicalIdentity: "[\"org.grovealliance.fhir.clinical-records#0.10.0\",\"https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-attachment\",\"0.10.0\"]", fields: [57, 58, 59, 60, 61, 217, 63, 218, 219, 220, 67, 68, 221, 69, 222, 71]),
+        ["org.grovealliance.fhir.clinical-records#0.10.0", "https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-document", "0.10.0"]: .init(resourceType: "DocumentReference", canonicalIdentity: "[\"org.grovealliance.fhir.clinical-records#0.10.0\",\"https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-document\",\"0.10.0\"]", fields: [57, 58, 59, 60, 61, 62, 63, 218, 219, 220, 67, 68, 69, 222, 71]),
+        ["org.grovealliance.fhir.google-health#0.10.0", "https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-daily-resting-heart-rate", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.google-health#0.10.0\",\"https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-daily-resting-heart-rate\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 223, 104, 105]),
+        ["org.grovealliance.fhir.google-health#0.10.0", "https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-observation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.google-health#0.10.0\",\"https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-observation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-basal-metabolic-rate", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.health-connect#0.10.0\",\"https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-basal-metabolic-rate\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 225, 101, 226, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-capillary-blood-glucose", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.health-connect#0.10.0\",\"https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-capillary-blood-glucose\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 225, 101, 226, 102, 103, 227, 105]),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance", "0.10.0"]: .init(resourceType: "Provenance", canonicalIdentity: "[\"org.grovealliance.fhir.health-connect#0.10.0\",\"https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance\",\"0.10.0\"]", fields: [127, 128, 129, 130, 131, 132, 133, 228, 229]),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-energy-from-fat", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.health-connect#0.10.0\",\"https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-energy-from-fat\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 225, 101, 226, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-fat-trans", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.health-connect#0.10.0\",\"https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-fat-trans\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 225, 101, 226, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-fat-unsaturated", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.health-connect#0.10.0\",\"https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-fat-unsaturated\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 225, 101, 226, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-folic-acid", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.health-connect#0.10.0\",\"https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-folic-acid\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 225, 101, 226, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-elevation-gained", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.health-connect#0.10.0\",\"https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-elevation-gained\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 225, 101, 226, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-interstitial-glucose", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.health-connect#0.10.0\",\"https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-interstitial-glucose\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 225, 101, 226, 102, 103, 227, 105]),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-menstruation-period", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.health-connect#0.10.0\",\"https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-menstruation-period\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 225, 101, 226, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-observation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.health-connect#0.10.0\",\"https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-observation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 225, 101, 226, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-serum-plasma-glucose", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.health-connect#0.10.0\",\"https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-serum-plasma-glucose\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 225, 101, 226, 102, 103, 227, 105]),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-specimen", "0.10.0"]: .init(resourceType: "Specimen", canonicalIdentity: "[\"org.grovealliance.fhir.health-connect#0.10.0\",\"https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-specimen\",\"0.10.0\"]", fields: [166, 167, 168, 169, 170, 230, 231, 232, 174, 175]),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-step-cadence", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.health-connect#0.10.0\",\"https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-step-cadence\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 225, 101, 226, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-total-energy", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.health-connect#0.10.0\",\"https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-total-energy\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 225, 101, 226, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-whole-blood-glucose", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.health-connect#0.10.0\",\"https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-whole-blood-glucose\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 225, 101, 226, 102, 103, 227, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-exercise-time", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-exercise-time\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-move-time", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-move-time\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-stand-hour", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-stand-hour\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-stand-time", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-stand-time\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-application-device", "0.10.0"]: .init(resourceType: "Device", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-application-device\",\"0.10.0\"]", fields: [37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-atrial-fibrillation-burden", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-atrial-fibrillation-burden\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 223, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-panel", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-panel\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-biological-sex", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-biological-sex\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bladder-incontinence", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bladder-incontinence\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bleeding-after-menopause", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bleeding-after-menopause\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bleeding-after-pregnancy", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bleeding-after-pregnancy\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bleeding-during-pregnancy", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bleeding-during-pregnancy\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-blood-alcohol-content", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-blood-alcohol-content\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-blood-type", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-blood-type\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-cda-document", "0.10.0"]: .init(resourceType: "DocumentReference", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-cda-document\",\"0.10.0\"]", fields: [57, 58, 59, 60, 61, 62, 63, 218, 219, 220, 67, 68, 69, 222, 71]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-clinical-record-attachment", "0.10.0"]: .init(resourceType: "DocumentReference", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-clinical-record-attachment\",\"0.10.0\"]", fields: [57, 58, 59, 60, 61, 217, 63, 218, 219, 220, 67, 68, 221, 69, 222, 71]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-clinical-record-document", "0.10.0"]: .init(resourceType: "DocumentReference", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-clinical-record-document\",\"0.10.0\"]", fields: [57, 58, 59, 60, 61, 62, 63, 218, 219, 220, 67, 68, 69, 222, 71]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-contraceptive-use", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-contraceptive-use\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-conversion-provenance", "0.10.0"]: .init(resourceType: "Provenance", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-conversion-provenance\",\"0.10.0\"]", fields: [127, 128, 129, 130, 131, 132, 133, 228, 229]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-cycling-functional-threshold-power", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-cycling-functional-threshold-power\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-date-of-birth", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-date-of-birth\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-ecg-average-heart-rate-observation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-ecg-average-heart-rate-observation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 233, 97, 213, 99, 224, 234, 102, 103, 104, 105, 235]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-ecg-observation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-ecg-observation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 234, 236, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-environmental-audio-exposure", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-environmental-audio-exposure\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-environmental-audio-exposure-notification", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-environmental-audio-exposure-notification\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-environmental-sound-reduction", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-environmental-sound-reduction\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-fitzpatrick-skin-type", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-fitzpatrick-skin-type\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-food-correlation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-food-correlation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105, 237]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-forced-expiratory-volume-1", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-forced-expiratory-volume-1\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-forced-vital-capacity", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-forced-vital-capacity\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-gad7-assessment", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-gad7-assessment\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-handwashing-session", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-handwashing-session\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-headphone-audio-exposure", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-headphone-audio-exposure\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-headphone-audio-exposure-notification", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-headphone-audio-exposure-notification\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-heart-rate-recovery-one-minute", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-heart-rate-recovery-one-minute\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-high-heart-rate-notification", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-high-heart-rate-notification\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-hypertension-notification", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-hypertension-notification\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-infrequent-menstrual-cycles", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-infrequent-menstrual-cycles\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-inhaler-usage", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-inhaler-usage\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-insulin-delivery", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-insulin-delivery\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-irregular-heart-rhythm-notification", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-irregular-heart-rhythm-notification\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-irregular-menstrual-cycles", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-irregular-menstrual-cycles\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-lactation-status", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-lactation-status\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-low-cardio-fitness-notification", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-low-cardio-fitness-notification\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-low-heart-rate-notification", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-low-heart-rate-notification\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-medication-dose-event", "0.10.0"]: .init(resourceType: "MedicationAdministration", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-medication-dose-event\",\"0.10.0\"]", fields: [72, 73, 74, 75, 76, 77, 78, 79, 238, 239, 81]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-menopausal-state", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-menopausal-state\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-number-of-alcoholic-beverages", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-number-of-alcoholic-beverages\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-number-of-times-fallen", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-number-of-times-fallen\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-observation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-observation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-peak-expiratory-flow-rate", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-peak-expiratory-flow-rate\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-peripheral-perfusion-index", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-peripheral-perfusion-index\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-persistent-intermenstrual-bleeding", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-persistent-intermenstrual-bleeding\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-phq9-assessment", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-phq9-assessment\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-physical-effort", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-physical-effort\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-pregnancy-status", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-pregnancy-status\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-pregnancy-test-result", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-pregnancy-test-result\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-progesterone-test-result", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-progesterone-test-result\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-prolonged-menstrual-periods", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-prolonged-menstrual-periods\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-recording-document", "0.10.0"]: .init(resourceType: "DocumentReference", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-recording-document\",\"0.10.0\"]", fields: [57, 58, 59, 60, 61, 62, 63, 218, 219, 220, 67, 68, 69, 222, 71]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-running-ground-contact-time", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-running-ground-contact-time\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-running-stride-length", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-running-stride-length\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-running-vertical-oscillation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-running-vertical-oscillation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-six-minute-walk-test-distance", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-six-minute-walk-test-distance\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 223, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-sleep-apnea-notification", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-sleep-apnea-notification\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-sleeping-breathing-disturbances", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-sleeping-breathing-disturbances\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 223, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-stair-ascent-speed", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-stair-ascent-speed\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-stair-descent-speed", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-stair-descent-speed\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-state-of-mind", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-state-of-mind\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-swimming-stroke-count", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-swimming-stroke-count\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-abdominal-cramps", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-abdominal-cramps\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-acne", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-acne\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-appetite-changes", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-appetite-changes\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-bloating", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-bloating\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-breast-pain", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-breast-pain\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-chest-tightness-or-pain", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-chest-tightness-or-pain\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-chills", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-chills\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-constipation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-constipation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-coughing", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-coughing\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-diarrhea", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-diarrhea\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-dizziness", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-dizziness\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-dry-skin", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-dry-skin\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-fainting", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-fainting\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-fatigue", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-fatigue\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-fever", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-fever\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-generalized-body-ache", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-generalized-body-ache\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-hair-loss", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-hair-loss\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-headache", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-headache\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-heartburn", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-heartburn\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-hot-flashes", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-hot-flashes\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-loss-of-smell", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-loss-of-smell\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-loss-of-taste", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-loss-of-taste\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-lower-back-pain", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-lower-back-pain\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-memory-lapse", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-memory-lapse\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-mood-changes", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-mood-changes\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-nausea", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-nausea\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-night-sweats", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-night-sweats\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-pelvic-pain", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-pelvic-pain\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-rapid-pounding-or-fluttering-heartbeat", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-rapid-pounding-or-fluttering-heartbeat\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-runny-nose", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-runny-nose\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-shortness-of-breath", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-shortness-of-breath\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-sinus-congestion", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-sinus-congestion\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-skipped-heartbeat", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-skipped-heartbeat\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-sleep-changes", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-sleep-changes\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-sore-throat", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-sore-throat\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-vomiting", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-vomiting\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-wheezing", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-wheezing\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-time-in-daylight", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-time-in-daylight\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-toothbrushing-session", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-toothbrushing-session\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-underwater-depth", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-underwater-depth\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-user-annotated-medication", "0.10.0"]: .init(resourceType: "MedicationStatement", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-user-annotated-medication\",\"0.10.0\"]", fields: [82, 83, 84, 85, 240, 87, 88, 89, 90, 91, 241]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-uv-exposure", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-uv-exposure\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-vaginal-dryness", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-vaginal-dryness\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-vision-prescription", "0.10.0"]: .init(resourceType: "VisionPrescription", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-vision-prescription\",\"0.10.0\"]", fields: [202, 203, 204, 205, 242, 207, 208, 209, 210, 211, 243]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-waist-circumference", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-waist-circumference\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-asymmetry", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-asymmetry\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-double-support", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-double-support\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-heart-rate-average", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-heart-rate-average\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 223, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-speed", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-speed\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-steadiness", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-steadiness\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 223, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-steadiness-notification", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-steadiness-notification\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-step-length", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-step-length\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-water-temperature", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-water-temperature\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-wheelchair-use", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-wheelchair-use\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-workout-effort-score", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.healthkit#0.10.0\",\"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-workout-effort-score\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-application-device", "0.10.0"]: .init(resourceType: "Device", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-application-device\",\"0.10.0\"]", fields: [37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device", "0.10.0"]: .init(resourceType: "Device", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device\",\"0.10.0\"]", fields: [37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-active-energy", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-active-energy\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-basal-body-temperature", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-basal-body-temperature\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-basal-energy", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-basal-energy\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-glucose-unspecified-specimen", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-glucose-unspecified-specimen\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 244, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-fat-percentage", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-fat-percentage\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-height", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-height\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-temperature", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-temperature\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-water-mass", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-water-mass\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-weight", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-weight\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-bone-mass", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-bone-mass\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-cervical-mucus-quality", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-cervical-mucus-quality\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance", "0.10.0"]: .init(resourceType: "Provenance", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance\",\"0.10.0\"]", fields: [127, 128, 129, 130, 131, 132, 133, 228, 229]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-cycling-cadence", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-cycling-cadence\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-deep-sleep-duration", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-deep-sleep-duration\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 223, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-biotin", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-biotin\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-caffeine", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-caffeine\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-calcium", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-calcium\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-carbohydrates", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-carbohydrates\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-chloride", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-chloride\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-cholesterol", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-cholesterol\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-chromium", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-chromium\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-copper", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-copper\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-energy", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-energy\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-monounsaturated", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-monounsaturated\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-polyunsaturated", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-polyunsaturated\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-saturated", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-saturated\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-total", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-total\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fiber", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fiber\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-folate", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-folate\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-iodine", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-iodine\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-iron", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-iron\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-magnesium", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-magnesium\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-manganese", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-manganese\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-molybdenum", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-molybdenum\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-niacin", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-niacin\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-pantothenic-acid", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-pantothenic-acid\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-phosphorus", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-phosphorus\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-potassium", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-potassium\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-protein", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-protein\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-riboflavin", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-riboflavin\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-selenium", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-selenium\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-sodium", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-sodium\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-sugar", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-sugar\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-thiamin", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-thiamin\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-a", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-a\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-b12", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-b12\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-b6", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-b6\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-c", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-c\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-d", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-d\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-e", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-e\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-k", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-k\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-zinc", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-zinc\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-distance", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-distance\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-electrodermal-activity", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-electrodermal-activity\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-exchange-bundle", "0.10.0"]: .init(resourceType: "Bundle", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-exchange-bundle\",\"0.10.0\"]", fields: [29, 30, 31, 32, 245, 246, 35, 247, 36]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-flights-climbed", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-flights-climbed\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-fluid-intake", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-fluid-intake\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate-variability-rmssd", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate-variability-rmssd\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate-variability-sdnn", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate-variability-sdnn\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-intermenstrual-bleeding", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-intermenstrual-bleeding\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-lean-body-mass", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-lean-body-mass\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-light-sleep-duration", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-light-sleep-duration\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 223, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-menstruation-flow", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-menstruation-flow\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-mindfulness-session", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-mindfulness-session\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-ovulation-test-result", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-ovulation-test-result\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-oxygen-saturation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-oxygen-saturation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-oxygen-saturation-daily-average", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-oxygen-saturation-daily-average\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 223, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-power", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-power\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-rem-sleep-duration", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-rem-sleep-duration\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 223, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-respiratory-rate", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-respiratory-rate\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-respiratory-rate-average", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-respiratory-rate-average\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 223, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-resting-heart-rate", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-resting-heart-rate\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-retraction-bundle", "0.10.0"]: .init(resourceType: "Bundle", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-retraction-bundle\",\"0.10.0\"]", fields: [29, 30, 31, 32, 245, 246, 35, 247, 36]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-retraction-provenance", "0.10.0"]: .init(resourceType: "Provenance", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-retraction-provenance\",\"0.10.0\"]", fields: [127, 128, 129, 130, 131, 132, 133, 228, 229]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sexual-activity", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sexual-activity\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-skin-temperature", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-skin-temperature\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-awake-duration", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-awake-duration\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 223, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-duration", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-duration\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-heart-rate", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-heart-rate\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 223, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-stage", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-stage\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-speed", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-speed\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-step-count", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-step-count\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-vo2-max", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-vo2-max\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-wheelchair-push-count", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-wheelchair-push-count\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-workout", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-workout\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-workout-segment", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-workout-segment\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-recording-device", "0.10.0"]: .init(resourceType: "Device", canonicalIdentity: "[\"org.grovealliance.fhir.mobile#0.10.0\",\"https://grovealliance.org/fhir/mobile/StructureDefinition/grove-recording-device\",\"0.10.0\"]", fields: [37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]),
+        ["org.grovealliance.fhir.oura#0.10.0", "https://grovealliance.org/fhir/oura/StructureDefinition/oura-cardiovascular-age", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.oura#0.10.0\",\"https://grovealliance.org/fhir/oura/StructureDefinition/oura-cardiovascular-age\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.oura#0.10.0", "https://grovealliance.org/fhir/oura/StructureDefinition/oura-observation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.oura#0.10.0\",\"https://grovealliance.org/fhir/oura/StructureDefinition/oura-observation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.oura#0.10.0", "https://grovealliance.org/fhir/oura/StructureDefinition/oura-readiness-score", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.oura#0.10.0\",\"https://grovealliance.org/fhir/oura/StructureDefinition/oura-readiness-score\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.providers#0.10.0", "https://grovealliance.org/fhir/providers/StructureDefinition/providers-conversion-provenance", "0.10.0"]: .init(resourceType: "Provenance", canonicalIdentity: "[\"org.grovealliance.fhir.providers#0.10.0\",\"https://grovealliance.org/fhir/providers/StructureDefinition/providers-conversion-provenance\",\"0.10.0\"]", fields: [127, 128, 129, 130, 131, 132, 133, 228, 229]),
+        ["org.grovealliance.fhir.providers#0.10.0", "https://grovealliance.org/fhir/providers/StructureDefinition/providers-recording-document", "0.10.0"]: .init(resourceType: "DocumentReference", canonicalIdentity: "[\"org.grovealliance.fhir.providers#0.10.0\",\"https://grovealliance.org/fhir/providers/StructureDefinition/providers-recording-document\",\"0.10.0\"]", fields: [57, 58, 59, 60, 61, 62, 63, 218, 219, 220, 67, 68, 69, 222, 71]),
+        ["org.grovealliance.fhir.questionnaire#0.10.0", "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire", "0.10.0"]: .init(resourceType: "Questionnaire", canonicalIdentity: "[\"org.grovealliance.fhir.questionnaire#0.10.0\",\"https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire\",\"0.10.0\"]", fields: [136, 137, 248, 139, 214, 249, 142, 143, 144, 145, 250, 146, 147, 148, 149, 150, 151, 152, 153, 251]),
+        ["org.grovealliance.fhir.questionnaire#0.10.0", "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire-response", "0.10.0"]: .init(resourceType: "QuestionnaireResponse", canonicalIdentity: "[\"org.grovealliance.fhir.questionnaire#0.10.0\",\"https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire-response\",\"0.10.0\"]", fields: [154, 155, 252, 157, 253, 215, 160, 254, 162, 216, 164, 165]),
+        ["org.grovealliance.fhir.sensor#0.10.0", "https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-conversion-provenance", "0.10.0"]: .init(resourceType: "Provenance", canonicalIdentity: "[\"org.grovealliance.fhir.sensor#0.10.0\",\"https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-conversion-provenance\",\"0.10.0\"]", fields: [127, 128, 129, 130, 131, 132, 133, 228, 229]),
+        ["org.grovealliance.fhir.sensor#0.10.0", "https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-ecg-observation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.sensor#0.10.0\",\"https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-ecg-observation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 234, 102, 103, 104, 105, 255]),
+        ["org.grovealliance.fhir.sensor#0.10.0", "https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-recording-document", "0.10.0"]: .init(resourceType: "DocumentReference", canonicalIdentity: "[\"org.grovealliance.fhir.sensor#0.10.0\",\"https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-recording-document\",\"0.10.0\"]", fields: [57, 58, 59, 60, 61, 62, 63, 218, 219, 220, 67, 68, 69, 222, 71]),
+        ["org.grovealliance.fhir.sensor#0.10.0", "https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-sampled-data-observation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.sensor#0.10.0\",\"https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-sampled-data-observation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 234, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-accelerometer-observation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.sensorkit#0.10.0\",\"https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-accelerometer-observation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 234, 102, 103, 104, 105, 235]),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-conversion-provenance", "0.10.0"]: .init(resourceType: "Provenance", canonicalIdentity: "[\"org.grovealliance.fhir.sensorkit#0.10.0\",\"https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-conversion-provenance\",\"0.10.0\"]", fields: [127, 128, 129, 130, 131, 132, 133, 228, 229]),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-device-usage-observation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.sensorkit#0.10.0\",\"https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-device-usage-observation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 234, 102, 103, 104, 105, 235]),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-ecg-observation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.sensorkit#0.10.0\",\"https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-ecg-observation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 234, 102, 223, 104, 105, 235, 256]),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-keyboard-metrics-observation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.sensorkit#0.10.0\",\"https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-keyboard-metrics-observation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 234, 102, 103, 104, 105, 235]),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-messages-usage-observation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.sensorkit#0.10.0\",\"https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-messages-usage-observation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 234, 102, 103, 104, 105, 257]),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-observation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.sensorkit#0.10.0\",\"https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-observation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-on-wrist-observation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.sensorkit#0.10.0\",\"https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-on-wrist-observation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 234, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-phone-usage-observation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.sensorkit#0.10.0\",\"https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-phone-usage-observation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 234, 102, 103, 104, 105, 257]),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-ppg-observation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.sensorkit#0.10.0\",\"https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-ppg-observation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 234, 102, 103, 104, 105, 235]),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-recording-document", "0.10.0"]: .init(resourceType: "DocumentReference", canonicalIdentity: "[\"org.grovealliance.fhir.sensorkit#0.10.0\",\"https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-recording-document\",\"0.10.0\"]", fields: [57, 58, 59, 60, 61, 62, 63, 218, 219, 220, 67, 68, 69, 222, 71]),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-sleep-session-observation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.sensorkit#0.10.0\",\"https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-sleep-session-observation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 234, 102, 103, 104, 105, 257]),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-visit-observation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.sensorkit#0.10.0\",\"https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-visit-observation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 258, 99, 224, 234, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-wrist-temperature-observation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.sensorkit#0.10.0\",\"https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-wrist-temperature-observation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 234, 102, 103, 104, 105, 235]),
+        ["org.grovealliance.fhir.study#0.10.0", "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-component", "0.10.0"]: .init(resourceType: "ActivityDefinition", canonicalIdentity: "[\"org.grovealliance.fhir.study#0.10.0\",\"https://grovealliance.org/fhir/study/StructureDefinition/grove-study-component\",\"0.10.0\"]", fields: [0, 1, 2, 3, 259, 260, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 261, 21, 22, 262, 24, 25, 26, 27, 28]),
+        ["org.grovealliance.fhir.study#0.10.0", "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-protocol", "0.10.0"]: .init(resourceType: "PlanDefinition", canonicalIdentity: "[\"org.grovealliance.fhir.study#0.10.0\",\"https://grovealliance.org/fhir/study/StructureDefinition/grove-study-protocol\",\"0.10.0\"]", fields: [106, 107, 108, 109, 263, 264, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 265]),
+        ["org.grovealliance.fhir.study#0.10.0", "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-questionnaire-component", "0.10.0"]: .init(resourceType: "ActivityDefinition", canonicalIdentity: "[\"org.grovealliance.fhir.study#0.10.0\",\"https://grovealliance.org/fhir/study/StructureDefinition/grove-study-questionnaire-component\",\"0.10.0\"]", fields: [0, 1, 2, 3, 259, 260, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 261, 21, 266, 262, 24, 25, 26, 27, 28]),
+        ["org.grovealliance.fhir.study#0.10.0", "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-questionnaire-task", "0.10.0"]: .init(resourceType: "Task", canonicalIdentity: "[\"org.grovealliance.fhir.study#0.10.0\",\"https://grovealliance.org/fhir/study/StructureDefinition/grove-study-questionnaire-task\",\"0.10.0\"]", fields: [176, 177, 178, 179, 267, 268, 181, 182, 183, 184, 185, 269, 187, 270, 189, 190, 271, 192, 193, 272, 273, 196, 197, 198, 199, 200, 201]),
+        ["org.grovealliance.fhir.study#0.10.0", "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-task", "0.10.0"]: .init(resourceType: "Task", canonicalIdentity: "[\"org.grovealliance.fhir.study#0.10.0\",\"https://grovealliance.org/fhir/study/StructureDefinition/grove-study-task\",\"0.10.0\"]", fields: [176, 177, 178, 179, 267, 268, 181, 182, 183, 184, 185, 269, 187, 188, 189, 190, 271, 192, 193, 272, 273, 196, 197, 198, 199, 200, 201]),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-atrial-fibrillation-notification-ecg", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.withings#0.10.0\",\"https://grovealliance.org/fhir/withings/StructureDefinition/withings-atrial-fibrillation-notification-ecg\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-atrial-fibrillation-notification-ppg", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.withings#0.10.0\",\"https://grovealliance.org/fhir/withings/StructureDefinition/withings-atrial-fibrillation-notification-ppg\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-body-fat-mass", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.withings#0.10.0\",\"https://grovealliance.org/fhir/withings/StructureDefinition/withings-body-fat-mass\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-corrected-qt-interval", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.withings#0.10.0\",\"https://grovealliance.org/fhir/withings/StructureDefinition/withings-corrected-qt-interval\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-extracellular-water-mass", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.withings#0.10.0\",\"https://grovealliance.org/fhir/withings/StructureDefinition/withings-extracellular-water-mass\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-intracellular-water-mass", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.withings#0.10.0\",\"https://grovealliance.org/fhir/withings/StructureDefinition/withings-intracellular-water-mass\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-muscle-mass", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.withings#0.10.0\",\"https://grovealliance.org/fhir/withings/StructureDefinition/withings-muscle-mass\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-nerve-health-score", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.withings#0.10.0\",\"https://grovealliance.org/fhir/withings/StructureDefinition/withings-nerve-health-score\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-observation", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.withings#0.10.0\",\"https://grovealliance.org/fhir/withings/StructureDefinition/withings-observation\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 224, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-pr-interval", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.withings#0.10.0\",\"https://grovealliance.org/fhir/withings/StructureDefinition/withings-pr-interval\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-pulse-wave-velocity", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.withings#0.10.0\",\"https://grovealliance.org/fhir/withings/StructureDefinition/withings-pulse-wave-velocity\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-qrs-duration", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.withings#0.10.0\",\"https://grovealliance.org/fhir/withings/StructureDefinition/withings-qrs-duration\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-qt-interval", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.withings#0.10.0\",\"https://grovealliance.org/fhir/withings/StructureDefinition/withings-qt-interval\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-vascular-age", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.withings#0.10.0\",\"https://grovealliance.org/fhir/withings/StructureDefinition/withings-vascular-age\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-visceral-fat-index", "0.10.0"]: .init(resourceType: "Observation", canonicalIdentity: "[\"org.grovealliance.fhir.withings#0.10.0\",\"https://grovealliance.org/fhir/withings/StructureDefinition/withings-visceral-fat-index\",\"0.10.0\"]", fields: [92, 93, 94, 95, 96, 97, 213, 99, 100, 101, 102, 103, 104, 105]),
+    ]
+
+    // Shared descriptors for nested structural predicates.
+    static let nestedStructuralFields: [StructuralRuleEvaluator.Field] = [
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "participant", repeating: true, wireKind: .object)], checks: [
+            .init(id: 24434, canonicalRule: "{\"element\":\"ActivityDefinition.participant.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.participant.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .string, parents: [.init(name: "participant", repeating: true, wireKind: .object)], checks: [
+            .init(id: 24453, canonicalRule: "{\"element\":\"ActivityDefinition.participant.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.participant.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 24454, canonicalRule: "{\"element\":\"ActivityDefinition.participant.type\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"ActivityDefinition.participant.type\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "role", repeating: false, wireKind: .object, parents: [.init(name: "participant", repeating: true, wireKind: .object)], checks: [
+            .init(id: 24459, canonicalRule: "{\"element\":\"ActivityDefinition.participant.role\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.participant.role\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "dynamicValue", repeating: true, wireKind: .object)], checks: [
+            .init(id: 24511, canonicalRule: "{\"element\":\"ActivityDefinition.dynamicValue.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.dynamicValue.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "path", repeating: false, wireKind: .string, parents: [.init(name: "dynamicValue", repeating: true, wireKind: .object)], checks: [
+            .init(id: 24529, canonicalRule: "{\"element\":\"ActivityDefinition.dynamicValue.path\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"ActivityDefinition.dynamicValue.path\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 24530, canonicalRule: "{\"element\":\"ActivityDefinition.dynamicValue.path\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"ActivityDefinition.dynamicValue.path\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "link", repeating: true, wireKind: .object)], checks: [
+            .init(id: 16808, canonicalRule: "{\"element\":\"Bundle.link.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.link.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "relation", repeating: false, wireKind: .string, parents: [.init(name: "link", repeating: true, wireKind: .object)], checks: [
+            .init(id: 16826, canonicalRule: "{\"element\":\"Bundle.link.relation\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.link.relation\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 16827, canonicalRule: "{\"element\":\"Bundle.link.relation\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Bundle.link.relation\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "url", repeating: false, wireKind: .string, parents: [.init(name: "link", repeating: true, wireKind: .object)], checks: [
+            .init(id: 16831, canonicalRule: "{\"element\":\"Bundle.link.url\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.link.url\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 16832, canonicalRule: "{\"element\":\"Bundle.link.url\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Bundle.link.url\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "entry", repeating: true, wireKind: .object)], checks: [
+            .init(id: 16844, canonicalRule: "{\"element\":\"Bundle.entry.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.entry.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "fullUrl", repeating: false, wireKind: .string, parents: [.init(name: "entry", repeating: true, wireKind: .object)], checks: [
+            .init(id: 16876, canonicalRule: "{\"element\":\"Bundle.entry.fullUrl\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.entry.fullUrl\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "search", repeating: false, wireKind: .object, parents: [.init(name: "entry", repeating: true, wireKind: .object)], checks: [
+            .init(id: 27836, canonicalRule: "{\"element\":\"Bundle.entry.search\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.entry.search\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "entry", repeating: true, wireKind: .object), .init(name: "search", repeating: false, wireKind: .object)], checks: [
+            .init(id: 16892, canonicalRule: "{\"element\":\"Bundle.entry.search.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.entry.search.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "mode", repeating: false, wireKind: .string, parents: [.init(name: "entry", repeating: true, wireKind: .object), .init(name: "search", repeating: false, wireKind: .object)], checks: [
+            .init(id: 16911, canonicalRule: "{\"element\":\"Bundle.entry.search.mode\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.entry.search.mode\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "score", repeating: false, wireKind: .number, parents: [.init(name: "entry", repeating: true, wireKind: .object), .init(name: "search", repeating: false, wireKind: .object)], checks: [
+            .init(id: 16916, canonicalRule: "{\"element\":\"Bundle.entry.search.score\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.entry.search.score\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "request", repeating: false, wireKind: .object, parents: [.init(name: "entry", repeating: true, wireKind: .object)], checks: [
+            .init(id: 27837, canonicalRule: "{\"element\":\"Bundle.entry.request\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.entry.request\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "entry", repeating: true, wireKind: .object), .init(name: "request", repeating: false, wireKind: .object)], checks: [
+            .init(id: 16926, canonicalRule: "{\"element\":\"Bundle.entry.request.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.entry.request.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "method", repeating: false, wireKind: .string, parents: [.init(name: "entry", repeating: true, wireKind: .object), .init(name: "request", repeating: false, wireKind: .object)], checks: [
+            .init(id: 16945, canonicalRule: "{\"element\":\"Bundle.entry.request.method\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.entry.request.method\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 16946, canonicalRule: "{\"element\":\"Bundle.entry.request.method\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Bundle.entry.request.method\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "url", repeating: false, wireKind: .string, parents: [.init(name: "entry", repeating: true, wireKind: .object), .init(name: "request", repeating: false, wireKind: .object)], checks: [
+            .init(id: 16950, canonicalRule: "{\"element\":\"Bundle.entry.request.url\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.entry.request.url\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 16951, canonicalRule: "{\"element\":\"Bundle.entry.request.url\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Bundle.entry.request.url\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "ifNoneMatch", repeating: false, wireKind: .string, parents: [.init(name: "entry", repeating: true, wireKind: .object), .init(name: "request", repeating: false, wireKind: .object)], checks: [
+            .init(id: 16955, canonicalRule: "{\"element\":\"Bundle.entry.request.ifNoneMatch\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.entry.request.ifNoneMatch\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "ifModifiedSince", repeating: false, wireKind: .string, parents: [.init(name: "entry", repeating: true, wireKind: .object), .init(name: "request", repeating: false, wireKind: .object)], checks: [
+            .init(id: 16960, canonicalRule: "{\"element\":\"Bundle.entry.request.ifModifiedSince\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.entry.request.ifModifiedSince\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "ifMatch", repeating: false, wireKind: .string, parents: [.init(name: "entry", repeating: true, wireKind: .object), .init(name: "request", repeating: false, wireKind: .object)], checks: [
+            .init(id: 16965, canonicalRule: "{\"element\":\"Bundle.entry.request.ifMatch\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.entry.request.ifMatch\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "ifNoneExist", repeating: false, wireKind: .string, parents: [.init(name: "entry", repeating: true, wireKind: .object), .init(name: "request", repeating: false, wireKind: .object)], checks: [
+            .init(id: 16970, canonicalRule: "{\"element\":\"Bundle.entry.request.ifNoneExist\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.entry.request.ifNoneExist\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "response", repeating: false, wireKind: .object, parents: [.init(name: "entry", repeating: true, wireKind: .object)], checks: [
+            .init(id: 27838, canonicalRule: "{\"element\":\"Bundle.entry.response\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.entry.response\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "entry", repeating: true, wireKind: .object), .init(name: "response", repeating: false, wireKind: .object)], checks: [
+            .init(id: 16980, canonicalRule: "{\"element\":\"Bundle.entry.response.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.entry.response.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "status", repeating: false, wireKind: .string, parents: [.init(name: "entry", repeating: true, wireKind: .object), .init(name: "response", repeating: false, wireKind: .object)], checks: [
+            .init(id: 16998, canonicalRule: "{\"element\":\"Bundle.entry.response.status\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.entry.response.status\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 16999, canonicalRule: "{\"element\":\"Bundle.entry.response.status\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Bundle.entry.response.status\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "location", repeating: false, wireKind: .string, parents: [.init(name: "entry", repeating: true, wireKind: .object), .init(name: "response", repeating: false, wireKind: .object)], checks: [
+            .init(id: 17003, canonicalRule: "{\"element\":\"Bundle.entry.response.location\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.entry.response.location\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "etag", repeating: false, wireKind: .string, parents: [.init(name: "entry", repeating: true, wireKind: .object), .init(name: "response", repeating: false, wireKind: .object)], checks: [
+            .init(id: 17008, canonicalRule: "{\"element\":\"Bundle.entry.response.etag\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.entry.response.etag\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "lastModified", repeating: false, wireKind: .string, parents: [.init(name: "entry", repeating: true, wireKind: .object), .init(name: "response", repeating: false, wireKind: .object)], checks: [
+            .init(id: 17013, canonicalRule: "{\"element\":\"Bundle.entry.response.lastModified\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.entry.response.lastModified\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "udiCarrier", repeating: true, wireKind: .object)], checks: [
+            .init(id: 2937, canonicalRule: "{\"element\":\"Device.udiCarrier.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.udiCarrier.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "deviceIdentifier", repeating: false, wireKind: .string, parents: [.init(name: "udiCarrier", repeating: true, wireKind: .object)], checks: [
+            .init(id: 2955, canonicalRule: "{\"element\":\"Device.udiCarrier.deviceIdentifier\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.udiCarrier.deviceIdentifier\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "issuer", repeating: false, wireKind: .string, parents: [.init(name: "udiCarrier", repeating: true, wireKind: .object)], checks: [
+            .init(id: 2960, canonicalRule: "{\"element\":\"Device.udiCarrier.issuer\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.udiCarrier.issuer\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "jurisdiction", repeating: false, wireKind: .string, parents: [.init(name: "udiCarrier", repeating: true, wireKind: .object)], checks: [
+            .init(id: 2965, canonicalRule: "{\"element\":\"Device.udiCarrier.jurisdiction\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.udiCarrier.jurisdiction\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "carrierAIDC", repeating: false, wireKind: .string, parents: [.init(name: "udiCarrier", repeating: true, wireKind: .object)], checks: [
+            .init(id: 2970, canonicalRule: "{\"element\":\"Device.udiCarrier.carrierAIDC\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.udiCarrier.carrierAIDC\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "carrierHRF", repeating: false, wireKind: .string, parents: [.init(name: "udiCarrier", repeating: true, wireKind: .object)], checks: [
+            .init(id: 2975, canonicalRule: "{\"element\":\"Device.udiCarrier.carrierHRF\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.udiCarrier.carrierHRF\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "entryType", repeating: false, wireKind: .string, parents: [.init(name: "udiCarrier", repeating: true, wireKind: .object)], checks: [
+            .init(id: 2981, canonicalRule: "{\"element\":\"Device.udiCarrier.entryType\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.udiCarrier.entryType\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "deviceName", repeating: true, wireKind: .object)], checks: [
+            .init(id: 3035, canonicalRule: "{\"element\":\"Device.deviceName.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.deviceName.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "name", repeating: false, wireKind: .string, parents: [.init(name: "deviceName", repeating: true, wireKind: .object)], checks: [
+            .init(id: 3053, canonicalRule: "{\"element\":\"Device.deviceName.name\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.deviceName.name\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 3054, canonicalRule: "{\"element\":\"Device.deviceName.name\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Device.deviceName.name\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .string, parents: [.init(name: "deviceName", repeating: true, wireKind: .object)], checks: [
+            .init(id: 3059, canonicalRule: "{\"element\":\"Device.deviceName.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.deviceName.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 3060, canonicalRule: "{\"element\":\"Device.deviceName.type\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Device.deviceName.type\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "specialization", repeating: true, wireKind: .object)], checks: [
+            .init(id: 3120, canonicalRule: "{\"element\":\"Device.specialization.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.specialization.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "systemType", repeating: false, wireKind: .object, parents: [.init(name: "specialization", repeating: true, wireKind: .object)], checks: [
+            .init(id: 3138, canonicalRule: "{\"element\":\"Device.specialization.systemType\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.specialization.systemType\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 3139, canonicalRule: "{\"element\":\"Device.specialization.systemType\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Device.specialization.systemType\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "version", repeating: false, wireKind: .string, parents: [.init(name: "specialization", repeating: true, wireKind: .object)], checks: [
+            .init(id: 3143, canonicalRule: "{\"element\":\"Device.specialization.version\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.specialization.version\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "version", repeating: true, wireKind: .object)], checks: [
+            .init(id: 3153, canonicalRule: "{\"element\":\"Device.version.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.version.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .object, parents: [.init(name: "version", repeating: true, wireKind: .object)], checks: [
+            .init(id: 3171, canonicalRule: "{\"element\":\"Device.version.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.version.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "component", repeating: false, wireKind: .object, parents: [.init(name: "version", repeating: true, wireKind: .object)], checks: [
+            .init(id: 3176, canonicalRule: "{\"element\":\"Device.version.component\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.version.component\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "value", repeating: false, wireKind: .string, parents: [.init(name: "version", repeating: true, wireKind: .object)], checks: [
+            .init(id: 3181, canonicalRule: "{\"element\":\"Device.version.value\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.version.value\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 3182, canonicalRule: "{\"element\":\"Device.version.value\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Device.version.value\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "property", repeating: true, wireKind: .object)], checks: [
+            .init(id: 3272, canonicalRule: "{\"element\":\"Device.property.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.property.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .object, parents: [.init(name: "property", repeating: true, wireKind: .object)], checks: [
+            .init(id: 3290, canonicalRule: "{\"element\":\"Device.property.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Device.property.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 3291, canonicalRule: "{\"element\":\"Device.property.type\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Device.property.type\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "relatesTo", repeating: true, wireKind: .object)], checks: [
+            .init(id: 286, canonicalRule: "{\"element\":\"DocumentReference.relatesTo.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.relatesTo.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "code", repeating: false, wireKind: .string, parents: [.init(name: "relatesTo", repeating: true, wireKind: .object)], checks: [
+            .init(id: 306, canonicalRule: "{\"element\":\"DocumentReference.relatesTo.code\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.relatesTo.code\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 307, canonicalRule: "{\"element\":\"DocumentReference.relatesTo.code\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.relatesTo.code\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "target", repeating: false, wireKind: .object, parents: [.init(name: "relatesTo", repeating: true, wireKind: .object)], checks: [
+            .init(id: 311, canonicalRule: "{\"element\":\"DocumentReference.relatesTo.target\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.relatesTo.target\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 312, canonicalRule: "{\"element\":\"DocumentReference.relatesTo.target\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.relatesTo.target\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "content", repeating: true, wireKind: .object)], checks: [
+            .init(id: 367, canonicalRule: "{\"element\":\"DocumentReference.content.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.content.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "attachment", repeating: false, wireKind: .object, parents: [.init(name: "content", repeating: true, wireKind: .object)], checks: [
+            .init(id: 386, canonicalRule: "{\"element\":\"DocumentReference.content.attachment\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.content.attachment\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 387, canonicalRule: "{\"element\":\"DocumentReference.content.attachment\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.content.attachment\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "format", repeating: false, wireKind: .object, parents: [.init(name: "content", repeating: true, wireKind: .object)], checks: [
+            .init(id: 451, canonicalRule: "{\"element\":\"DocumentReference.content.format\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.content.format\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "context", repeating: false, wireKind: .object)], checks: [
+            .init(id: 499, canonicalRule: "{\"element\":\"DocumentReference.context.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.context.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "period", repeating: false, wireKind: .object, parents: [.init(name: "context", repeating: false, wireKind: .object)], checks: [
+            .init(id: 528, canonicalRule: "{\"element\":\"DocumentReference.context.period\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.context.period\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "facilityType", repeating: false, wireKind: .object, parents: [.init(name: "context", repeating: false, wireKind: .object)], checks: [
+            .init(id: 534, canonicalRule: "{\"element\":\"DocumentReference.context.facilityType\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.context.facilityType\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "practiceSetting", repeating: false, wireKind: .object, parents: [.init(name: "context", repeating: false, wireKind: .object)], checks: [
+            .init(id: 540, canonicalRule: "{\"element\":\"DocumentReference.context.practiceSetting\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.context.practiceSetting\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "sourcePatientInfo", repeating: false, wireKind: .object, parents: [.init(name: "context", repeating: false, wireKind: .object)], checks: [
+            .init(id: 545, canonicalRule: "{\"element\":\"DocumentReference.context.sourcePatientInfo\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.context.sourcePatientInfo\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "performer", repeating: true, wireKind: .object)], checks: [
+            .init(id: 14240, canonicalRule: "{\"element\":\"MedicationAdministration.performer.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.performer.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "function", repeating: false, wireKind: .object, parents: [.init(name: "performer", repeating: true, wireKind: .object)], checks: [
+            .init(id: 14259, canonicalRule: "{\"element\":\"MedicationAdministration.performer.function\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.performer.function\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "actor", repeating: false, wireKind: .object, parents: [.init(name: "performer", repeating: true, wireKind: .object)], checks: [
+            .init(id: 14264, canonicalRule: "{\"element\":\"MedicationAdministration.performer.actor\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.performer.actor\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 14265, canonicalRule: "{\"element\":\"MedicationAdministration.performer.actor\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"MedicationAdministration.performer.actor\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "dosage", repeating: false, wireKind: .object)], checks: [
+            .init(id: 14301, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.dosage.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .string, parents: [.init(name: "dosage", repeating: false, wireKind: .object)], checks: [
+            .init(id: 27083, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.dosage.text\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "site", repeating: false, wireKind: .object, parents: [.init(name: "dosage", repeating: false, wireKind: .object)], checks: [
+            .init(id: 27085, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.site\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.dosage.site\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "route", repeating: false, wireKind: .object, parents: [.init(name: "dosage", repeating: false, wireKind: .object)], checks: [
+            .init(id: 27087, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.route\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.dosage.route\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "method", repeating: false, wireKind: .object, parents: [.init(name: "dosage", repeating: false, wireKind: .object)], checks: [
+            .init(id: 27089, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.method\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.dosage.method\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "dose", repeating: false, wireKind: .object, parents: [.init(name: "dosage", repeating: false, wireKind: .object)], checks: [
+            .init(id: 14343, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.dose\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.dosage.dose\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "referenceRange", repeating: true, wireKind: .object)], checks: [
+            .init(id: 1228, canonicalRule: "{\"element\":\"Observation.referenceRange.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.referenceRange.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "low", repeating: false, wireKind: .object, parents: [.init(name: "referenceRange", repeating: true, wireKind: .object)], checks: [
+            .init(id: 1248, canonicalRule: "{\"element\":\"Observation.referenceRange.low\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.referenceRange.low\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "high", repeating: false, wireKind: .object, parents: [.init(name: "referenceRange", repeating: true, wireKind: .object)], checks: [
+            .init(id: 1255, canonicalRule: "{\"element\":\"Observation.referenceRange.high\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.referenceRange.high\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .object, parents: [.init(name: "referenceRange", repeating: true, wireKind: .object)], checks: [
+            .init(id: 1261, canonicalRule: "{\"element\":\"Observation.referenceRange.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.referenceRange.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .string, parents: [.init(name: "referenceRange", repeating: true, wireKind: .object)], checks: [
+            .init(id: 1277, canonicalRule: "{\"element\":\"Observation.referenceRange.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.referenceRange.text\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "component", repeating: true, wireKind: .object)], checks: [
+            .init(id: 1299, canonicalRule: "{\"element\":\"Observation.component.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.component.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "code", repeating: false, wireKind: .object, parents: [.init(name: "component", repeating: true, wireKind: .object)], checks: [
+            .init(id: 1318, canonicalRule: "{\"element\":\"Observation.component.code\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.component.code\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 1319, canonicalRule: "{\"element\":\"Observation.component.code\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.component.code\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "dataAbsentReason", repeating: false, wireKind: .object, parents: [.init(name: "component", repeating: true, wireKind: .object)], checks: [
+            .init(id: 1330, canonicalRule: "{\"element\":\"Observation.component.dataAbsentReason\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.component.dataAbsentReason\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "goal", repeating: true, wireKind: .object)], checks: [
+            .init(id: 24752, canonicalRule: "{\"element\":\"PlanDefinition.goal.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.goal.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "category", repeating: false, wireKind: .object, parents: [.init(name: "goal", repeating: true, wireKind: .object)], checks: [
+            .init(id: 24771, canonicalRule: "{\"element\":\"PlanDefinition.goal.category\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.goal.category\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "description", repeating: false, wireKind: .object, parents: [.init(name: "goal", repeating: true, wireKind: .object)], checks: [
+            .init(id: 24777, canonicalRule: "{\"element\":\"PlanDefinition.goal.description\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.goal.description\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 24778, canonicalRule: "{\"element\":\"PlanDefinition.goal.description\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"PlanDefinition.goal.description\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "priority", repeating: false, wireKind: .object, parents: [.init(name: "goal", repeating: true, wireKind: .object)], checks: [
+            .init(id: 24783, canonicalRule: "{\"element\":\"PlanDefinition.goal.priority\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.goal.priority\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "start", repeating: false, wireKind: .object, parents: [.init(name: "goal", repeating: true, wireKind: .object)], checks: [
+            .init(id: 24789, canonicalRule: "{\"element\":\"PlanDefinition.goal.start\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.goal.start\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "goal", repeating: true, wireKind: .object), .init(name: "target", repeating: true, wireKind: .object)], checks: [
+            .init(id: 24809, canonicalRule: "{\"element\":\"PlanDefinition.goal.target.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.goal.target.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "measure", repeating: false, wireKind: .object, parents: [.init(name: "goal", repeating: true, wireKind: .object), .init(name: "target", repeating: true, wireKind: .object)], checks: [
+            .init(id: 24828, canonicalRule: "{\"element\":\"PlanDefinition.goal.target.measure\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.goal.target.measure\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "action", repeating: true, wireKind: .object)], checks: [
+            .init(id: 24848, canonicalRule: "{\"element\":\"PlanDefinition.action.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.action.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "prefix", repeating: false, wireKind: .string, parents: [.init(name: "action", repeating: true, wireKind: .object)], checks: [
+            .init(id: 24866, canonicalRule: "{\"element\":\"PlanDefinition.action.prefix\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.action.prefix\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "title", repeating: false, wireKind: .string, parents: [.init(name: "action", repeating: true, wireKind: .object)], checks: [
+            .init(id: 24871, canonicalRule: "{\"element\":\"PlanDefinition.action.title\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.action.title\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "description", repeating: false, wireKind: .string, parents: [.init(name: "action", repeating: true, wireKind: .object)], checks: [
+            .init(id: 24877, canonicalRule: "{\"element\":\"PlanDefinition.action.description\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.action.description\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "textEquivalent", repeating: false, wireKind: .string, parents: [.init(name: "action", repeating: true, wireKind: .object)], checks: [
+            .init(id: 24882, canonicalRule: "{\"element\":\"PlanDefinition.action.textEquivalent\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.action.textEquivalent\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "priority", repeating: false, wireKind: .string, parents: [.init(name: "action", repeating: true, wireKind: .object)], checks: [
+            .init(id: 24888, canonicalRule: "{\"element\":\"PlanDefinition.action.priority\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.action.priority\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "action", repeating: true, wireKind: .object), .init(name: "condition", repeating: true, wireKind: .object)], checks: [
+            .init(id: 24929, canonicalRule: "{\"element\":\"PlanDefinition.action.condition.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.action.condition.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "kind", repeating: false, wireKind: .string, parents: [.init(name: "action", repeating: true, wireKind: .object), .init(name: "condition", repeating: true, wireKind: .object)], checks: [
+            .init(id: 24948, canonicalRule: "{\"element\":\"PlanDefinition.action.condition.kind\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.action.condition.kind\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 24949, canonicalRule: "{\"element\":\"PlanDefinition.action.condition.kind\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"PlanDefinition.action.condition.kind\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "action", repeating: true, wireKind: .object), .init(name: "relatedAction", repeating: true, wireKind: .object)], checks: [
+            .init(id: 24972, canonicalRule: "{\"element\":\"PlanDefinition.action.relatedAction.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.action.relatedAction.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "actionId", repeating: false, wireKind: .string, parents: [.init(name: "action", repeating: true, wireKind: .object), .init(name: "relatedAction", repeating: true, wireKind: .object)], checks: [
+            .init(id: 24990, canonicalRule: "{\"element\":\"PlanDefinition.action.relatedAction.actionId\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.action.relatedAction.actionId\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 24991, canonicalRule: "{\"element\":\"PlanDefinition.action.relatedAction.actionId\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"PlanDefinition.action.relatedAction.actionId\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "relationship", repeating: false, wireKind: .string, parents: [.init(name: "action", repeating: true, wireKind: .object), .init(name: "relatedAction", repeating: true, wireKind: .object)], checks: [
+            .init(id: 24996, canonicalRule: "{\"element\":\"PlanDefinition.action.relatedAction.relationship\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.action.relatedAction.relationship\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 24997, canonicalRule: "{\"element\":\"PlanDefinition.action.relatedAction.relationship\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"PlanDefinition.action.relatedAction.relationship\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "action", repeating: true, wireKind: .object), .init(name: "participant", repeating: true, wireKind: .object)], checks: [
+            .init(id: 25015, canonicalRule: "{\"element\":\"PlanDefinition.action.participant.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.action.participant.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .string, parents: [.init(name: "action", repeating: true, wireKind: .object), .init(name: "participant", repeating: true, wireKind: .object)], checks: [
+            .init(id: 25034, canonicalRule: "{\"element\":\"PlanDefinition.action.participant.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.action.participant.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 25035, canonicalRule: "{\"element\":\"PlanDefinition.action.participant.type\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"PlanDefinition.action.participant.type\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "role", repeating: false, wireKind: .object, parents: [.init(name: "action", repeating: true, wireKind: .object), .init(name: "participant", repeating: true, wireKind: .object)], checks: [
+            .init(id: 25040, canonicalRule: "{\"element\":\"PlanDefinition.action.participant.role\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.action.participant.role\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .object, parents: [.init(name: "action", repeating: true, wireKind: .object)], checks: [
+            .init(id: 25046, canonicalRule: "{\"element\":\"PlanDefinition.action.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.action.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "groupingBehavior", repeating: false, wireKind: .string, parents: [.init(name: "action", repeating: true, wireKind: .object)], checks: [
+            .init(id: 25052, canonicalRule: "{\"element\":\"PlanDefinition.action.groupingBehavior\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.action.groupingBehavior\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "selectionBehavior", repeating: false, wireKind: .string, parents: [.init(name: "action", repeating: true, wireKind: .object)], checks: [
+            .init(id: 25058, canonicalRule: "{\"element\":\"PlanDefinition.action.selectionBehavior\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.action.selectionBehavior\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "requiredBehavior", repeating: false, wireKind: .string, parents: [.init(name: "action", repeating: true, wireKind: .object)], checks: [
+            .init(id: 25064, canonicalRule: "{\"element\":\"PlanDefinition.action.requiredBehavior\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.action.requiredBehavior\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "precheckBehavior", repeating: false, wireKind: .string, parents: [.init(name: "action", repeating: true, wireKind: .object)], checks: [
+            .init(id: 25070, canonicalRule: "{\"element\":\"PlanDefinition.action.precheckBehavior\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.action.precheckBehavior\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "cardinalityBehavior", repeating: false, wireKind: .string, parents: [.init(name: "action", repeating: true, wireKind: .object)], checks: [
+            .init(id: 25076, canonicalRule: "{\"element\":\"PlanDefinition.action.cardinalityBehavior\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.action.cardinalityBehavior\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "transform", repeating: false, wireKind: .string, parents: [.init(name: "action", repeating: true, wireKind: .object)], checks: [
+            .init(id: 25087, canonicalRule: "{\"element\":\"PlanDefinition.action.transform\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.action.transform\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "action", repeating: true, wireKind: .object), .init(name: "dynamicValue", repeating: true, wireKind: .object)], checks: [
+            .init(id: 25096, canonicalRule: "{\"element\":\"PlanDefinition.action.dynamicValue.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.action.dynamicValue.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "path", repeating: false, wireKind: .string, parents: [.init(name: "action", repeating: true, wireKind: .object), .init(name: "dynamicValue", repeating: true, wireKind: .object)], checks: [
+            .init(id: 25114, canonicalRule: "{\"element\":\"PlanDefinition.action.dynamicValue.path\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"PlanDefinition.action.dynamicValue.path\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "agent", repeating: true, wireKind: .object)], checks: [
+            .init(id: 1585, canonicalRule: "{\"element\":\"Provenance.agent.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.agent.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .object, parents: [.init(name: "agent", repeating: true, wireKind: .object)], checks: [
+            .init(id: 1604, canonicalRule: "{\"element\":\"Provenance.agent.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.agent.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "who", repeating: false, wireKind: .object, parents: [.init(name: "agent", repeating: true, wireKind: .object)], checks: [
+            .init(id: 1615, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.agent.who\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 1616, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.agent.who\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "onBehalfOf", repeating: false, wireKind: .object, parents: [.init(name: "agent", repeating: true, wireKind: .object)], checks: [
+            .init(id: 1620, canonicalRule: "{\"element\":\"Provenance.agent.onBehalfOf\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.agent.onBehalfOf\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "entity", repeating: true, wireKind: .object)], checks: [
+            .init(id: 1678, canonicalRule: "{\"element\":\"Provenance.entity.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.entity.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "role", repeating: false, wireKind: .string, parents: [.init(name: "entity", repeating: true, wireKind: .object)], checks: [
+            .init(id: 1697, canonicalRule: "{\"element\":\"Provenance.entity.role\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.entity.role\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 1698, canonicalRule: "{\"element\":\"Provenance.entity.role\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.entity.role\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "what", repeating: false, wireKind: .object, parents: [.init(name: "entity", repeating: true, wireKind: .object)], checks: [
+            .init(id: 1704, canonicalRule: "{\"element\":\"Provenance.entity.what\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.entity.what\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 1705, canonicalRule: "{\"element\":\"Provenance.entity.what\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.entity.what\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "item", repeating: true, wireKind: .object)], checks: [
+            .init(id: 19623, canonicalRule: "{\"element\":\"Questionnaire.item.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.item.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "linkId", repeating: false, wireKind: .string, parents: [.init(name: "item", repeating: true, wireKind: .object)], checks: [
+            .init(id: 19897, canonicalRule: "{\"element\":\"Questionnaire.item.linkId\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.item.linkId\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 19898, canonicalRule: "{\"element\":\"Questionnaire.item.linkId\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Questionnaire.item.linkId\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "definition", repeating: false, wireKind: .string, parents: [.init(name: "item", repeating: true, wireKind: .object)], checks: [
+            .init(id: 19903, canonicalRule: "{\"element\":\"Questionnaire.item.definition\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.item.definition\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "prefix", repeating: false, wireKind: .string, parents: [.init(name: "item", repeating: true, wireKind: .object)], checks: [
+            .init(id: 19917, canonicalRule: "{\"element\":\"Questionnaire.item.prefix\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.item.prefix\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .string, parents: [.init(name: "item", repeating: true, wireKind: .object)], checks: [
+            .init(id: 19923, canonicalRule: "{\"element\":\"Questionnaire.item.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.item.text\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .string, parents: [.init(name: "item", repeating: true, wireKind: .object)], checks: [
+            .init(id: 19930, canonicalRule: "{\"element\":\"Questionnaire.item.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.item.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 19931, canonicalRule: "{\"element\":\"Questionnaire.item.type\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Questionnaire.item.type\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "item", repeating: true, wireKind: .object), .init(name: "enableWhen", repeating: true, wireKind: .object)], checks: [
+            .init(id: 19943, canonicalRule: "{\"element\":\"Questionnaire.item.enableWhen.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.item.enableWhen.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "question", repeating: false, wireKind: .string, parents: [.init(name: "item", repeating: true, wireKind: .object), .init(name: "enableWhen", repeating: true, wireKind: .object)], checks: [
+            .init(id: 19961, canonicalRule: "{\"element\":\"Questionnaire.item.enableWhen.question\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.item.enableWhen.question\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 19962, canonicalRule: "{\"element\":\"Questionnaire.item.enableWhen.question\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Questionnaire.item.enableWhen.question\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "operator", repeating: false, wireKind: .string, parents: [.init(name: "item", repeating: true, wireKind: .object), .init(name: "enableWhen", repeating: true, wireKind: .object)], checks: [
+            .init(id: 19967, canonicalRule: "{\"element\":\"Questionnaire.item.enableWhen.operator\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.item.enableWhen.operator\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 19968, canonicalRule: "{\"element\":\"Questionnaire.item.enableWhen.operator\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Questionnaire.item.enableWhen.operator\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "enableBehavior", repeating: false, wireKind: .string, parents: [.init(name: "item", repeating: true, wireKind: .object)], checks: [
+            .init(id: 19981, canonicalRule: "{\"element\":\"Questionnaire.item.enableBehavior\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.item.enableBehavior\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "required", repeating: false, wireKind: .boolean, parents: [.init(name: "item", repeating: true, wireKind: .object)], checks: [
+            .init(id: 19988, canonicalRule: "{\"element\":\"Questionnaire.item.required\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.item.required\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "repeats", repeating: false, wireKind: .boolean, parents: [.init(name: "item", repeating: true, wireKind: .object)], checks: [
+            .init(id: 19996, canonicalRule: "{\"element\":\"Questionnaire.item.repeats\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.item.repeats\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "readOnly", repeating: false, wireKind: .boolean, parents: [.init(name: "item", repeating: true, wireKind: .object)], checks: [
+            .init(id: 20004, canonicalRule: "{\"element\":\"Questionnaire.item.readOnly\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.item.readOnly\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "maxLength", repeating: false, wireKind: .number, parents: [.init(name: "item", repeating: true, wireKind: .object)], checks: [
+            .init(id: 20011, canonicalRule: "{\"element\":\"Questionnaire.item.maxLength\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.item.maxLength\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "answerValueSet", repeating: false, wireKind: .string, parents: [.init(name: "item", repeating: true, wireKind: .object)], checks: [
+            .init(id: 20018, canonicalRule: "{\"element\":\"Questionnaire.item.answerValueSet\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.item.answerValueSet\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "item", repeating: true, wireKind: .object), .init(name: "answerOption", repeating: true, wireKind: .object)], checks: [
+            .init(id: 20030, canonicalRule: "{\"element\":\"Questionnaire.item.answerOption.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.item.answerOption.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "initialSelected", repeating: false, wireKind: .boolean, parents: [.init(name: "item", repeating: true, wireKind: .object), .init(name: "answerOption", repeating: true, wireKind: .object)], checks: [
+            .init(id: 20162, canonicalRule: "{\"element\":\"Questionnaire.item.answerOption.initialSelected\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.item.answerOption.initialSelected\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "item", repeating: true, wireKind: .object), .init(name: "initial", repeating: true, wireKind: .object)], checks: [
+            .init(id: 20174, canonicalRule: "{\"element\":\"Questionnaire.item.initial.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Questionnaire.item.initial.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "item", repeating: true, wireKind: .object)], checks: [
+            .init(id: 20625, canonicalRule: "{\"element\":\"QuestionnaireResponse.item.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.item.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "linkId", repeating: false, wireKind: .string, parents: [.init(name: "item", repeating: true, wireKind: .object)], checks: [
+            .init(id: 20658, canonicalRule: "{\"element\":\"QuestionnaireResponse.item.linkId\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.item.linkId\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 20659, canonicalRule: "{\"element\":\"QuestionnaireResponse.item.linkId\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"QuestionnaireResponse.item.linkId\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "definition", repeating: false, wireKind: .string, parents: [.init(name: "item", repeating: true, wireKind: .object)], checks: [
+            .init(id: 20664, canonicalRule: "{\"element\":\"QuestionnaireResponse.item.definition\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.item.definition\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .string, parents: [.init(name: "item", repeating: true, wireKind: .object)], checks: [
+            .init(id: 20669, canonicalRule: "{\"element\":\"QuestionnaireResponse.item.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.item.text\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "item", repeating: true, wireKind: .object), .init(name: "answer", repeating: true, wireKind: .object)], checks: [
+            .init(id: 20680, canonicalRule: "{\"element\":\"QuestionnaireResponse.item.answer.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.item.answer.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "collection", repeating: false, wireKind: .object)], checks: [
+            .init(id: 2255, canonicalRule: "{\"element\":\"Specimen.collection.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.collection.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "collector", repeating: false, wireKind: .object, parents: [.init(name: "collection", repeating: false, wireKind: .object)], checks: [
+            .init(id: 2273, canonicalRule: "{\"element\":\"Specimen.collection.collector\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.collection.collector\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "quantity", repeating: false, wireKind: .object, parents: [.init(name: "collection", repeating: false, wireKind: .object)], checks: [
+            .init(id: 2289, canonicalRule: "{\"element\":\"Specimen.collection.quantity\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.collection.quantity\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "method", repeating: false, wireKind: .object, parents: [.init(name: "collection", repeating: false, wireKind: .object)], checks: [
+            .init(id: 2295, canonicalRule: "{\"element\":\"Specimen.collection.method\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.collection.method\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "bodySite", repeating: false, wireKind: .object, parents: [.init(name: "collection", repeating: false, wireKind: .object)], checks: [
+            .init(id: 2301, canonicalRule: "{\"element\":\"Specimen.collection.bodySite\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.collection.bodySite\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "processing", repeating: true, wireKind: .object)], checks: [
+            .init(id: 2316, canonicalRule: "{\"element\":\"Specimen.processing.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.processing.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "description", repeating: false, wireKind: .string, parents: [.init(name: "processing", repeating: true, wireKind: .object)], checks: [
+            .init(id: 2334, canonicalRule: "{\"element\":\"Specimen.processing.description\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.processing.description\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "procedure", repeating: false, wireKind: .object, parents: [.init(name: "processing", repeating: true, wireKind: .object)], checks: [
+            .init(id: 2340, canonicalRule: "{\"element\":\"Specimen.processing.procedure\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.processing.procedure\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "container", repeating: true, wireKind: .object)], checks: [
+            .init(id: 2359, canonicalRule: "{\"element\":\"Specimen.container.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.container.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "description", repeating: false, wireKind: .string, parents: [.init(name: "container", repeating: true, wireKind: .object)], checks: [
+            .init(id: 2382, canonicalRule: "{\"element\":\"Specimen.container.description\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.container.description\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .object, parents: [.init(name: "container", repeating: true, wireKind: .object)], checks: [
+            .init(id: 2388, canonicalRule: "{\"element\":\"Specimen.container.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.container.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "capacity", repeating: false, wireKind: .object, parents: [.init(name: "container", repeating: true, wireKind: .object)], checks: [
+            .init(id: 2394, canonicalRule: "{\"element\":\"Specimen.container.capacity\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.container.capacity\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "specimenQuantity", repeating: false, wireKind: .object, parents: [.init(name: "container", repeating: true, wireKind: .object)], checks: [
+            .init(id: 2400, canonicalRule: "{\"element\":\"Specimen.container.specimenQuantity\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Specimen.container.specimenQuantity\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "restriction", repeating: false, wireKind: .object)], checks: [
+            .init(id: 25565, canonicalRule: "{\"element\":\"Task.restriction.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.restriction.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "repetitions", repeating: false, wireKind: .number, parents: [.init(name: "restriction", repeating: false, wireKind: .object)], checks: [
+            .init(id: 25583, canonicalRule: "{\"element\":\"Task.restriction.repetitions\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.restriction.repetitions\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "period", repeating: false, wireKind: .object, parents: [.init(name: "restriction", repeating: false, wireKind: .object)], checks: [
+            .init(id: 25588, canonicalRule: "{\"element\":\"Task.restriction.period\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.restriction.period\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "input", repeating: true, wireKind: .object)], checks: [
+            .init(id: 25604, canonicalRule: "{\"element\":\"Task.input.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.input.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .object, parents: [.init(name: "input", repeating: true, wireKind: .object)], checks: [
+            .init(id: 25623, canonicalRule: "{\"element\":\"Task.input.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.input.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 25624, canonicalRule: "{\"element\":\"Task.input.type\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Task.input.type\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "output", repeating: true, wireKind: .object)], checks: [
+            .init(id: 29741, canonicalRule: "{\"element\":\"Task.output.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.output.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .object, parents: [.init(name: "output", repeating: true, wireKind: .object)], checks: [
+            .init(id: 29760, canonicalRule: "{\"element\":\"Task.output.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.output.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 29761, canonicalRule: "{\"element\":\"Task.output.type\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Task.output.type\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "lensSpecification", repeating: true, wireKind: .object)], checks: [
+            .init(id: 15886, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.lensSpecification.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "product", repeating: false, wireKind: .object, parents: [.init(name: "lensSpecification", repeating: true, wireKind: .object)], checks: [
+            .init(id: 15930, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.product\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.lensSpecification.product\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 15931, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.product\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"VisionPrescription.lensSpecification.product\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "eye", repeating: false, wireKind: .string, parents: [.init(name: "lensSpecification", repeating: true, wireKind: .object)], checks: [
+            .init(id: 15937, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.eye\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.lensSpecification.eye\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 15938, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.eye\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"VisionPrescription.lensSpecification.eye\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "sphere", repeating: false, wireKind: .number, parents: [.init(name: "lensSpecification", repeating: true, wireKind: .object)], checks: [
+            .init(id: 15943, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.sphere\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.lensSpecification.sphere\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "cylinder", repeating: false, wireKind: .number, parents: [.init(name: "lensSpecification", repeating: true, wireKind: .object)], checks: [
+            .init(id: 15949, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.cylinder\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.lensSpecification.cylinder\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "axis", repeating: false, wireKind: .number, parents: [.init(name: "lensSpecification", repeating: true, wireKind: .object)], checks: [
+            .init(id: 15954, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.axis\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.lensSpecification.axis\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "lensSpecification", repeating: true, wireKind: .object), .init(name: "prism", repeating: true, wireKind: .object)], checks: [
+            .init(id: 15964, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.prism.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.lensSpecification.prism.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "amount", repeating: false, wireKind: .number, parents: [.init(name: "lensSpecification", repeating: true, wireKind: .object), .init(name: "prism", repeating: true, wireKind: .object)], checks: [
+            .init(id: 15982, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.prism.amount\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.lensSpecification.prism.amount\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 15983, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.prism.amount\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"VisionPrescription.lensSpecification.prism.amount\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "base", repeating: false, wireKind: .string, parents: [.init(name: "lensSpecification", repeating: true, wireKind: .object), .init(name: "prism", repeating: true, wireKind: .object)], checks: [
+            .init(id: 15988, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.prism.base\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.lensSpecification.prism.base\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 15989, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.prism.base\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"VisionPrescription.lensSpecification.prism.base\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "add", repeating: false, wireKind: .number, parents: [.init(name: "lensSpecification", repeating: true, wireKind: .object)], checks: [
+            .init(id: 15993, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.add\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.lensSpecification.add\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "power", repeating: false, wireKind: .number, parents: [.init(name: "lensSpecification", repeating: true, wireKind: .object)], checks: [
+            .init(id: 27126, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.power\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.lensSpecification.power\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "backCurve", repeating: false, wireKind: .number, parents: [.init(name: "lensSpecification", repeating: true, wireKind: .object)], checks: [
+            .init(id: 16003, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.backCurve\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.lensSpecification.backCurve\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "diameter", repeating: false, wireKind: .number, parents: [.init(name: "lensSpecification", repeating: true, wireKind: .object)], checks: [
+            .init(id: 16008, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.diameter\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.lensSpecification.diameter\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "duration", repeating: false, wireKind: .object, parents: [.init(name: "lensSpecification", repeating: true, wireKind: .object)], checks: [
+            .init(id: 27127, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.duration\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.lensSpecification.duration\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "color", repeating: false, wireKind: .string, parents: [.init(name: "lensSpecification", repeating: true, wireKind: .object)], checks: [
+            .init(id: 27129, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.color\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.lensSpecification.color\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "brand", repeating: false, wireKind: .string, parents: [.init(name: "lensSpecification", repeating: true, wireKind: .object)], checks: [
+            .init(id: 16024, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.brand\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.lensSpecification.brand\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "code", repeating: false, wireKind: .object)], checks: [
+            .init(id: 13126, canonicalRule: "{\"element\":\"Observation.code.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.code.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .string, parents: [.init(name: "code", repeating: false, wireKind: .object)], checks: [
+            .init(id: 13186, canonicalRule: "{\"element\":\"Observation.code.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.code.text\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "source", repeating: false, wireKind: .object)], checks: [
+            .init(id: 20556, canonicalRule: "{\"element\":\"QuestionnaireResponse.source.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.source.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "reference", repeating: false, wireKind: .string, parents: [.init(name: "source", repeating: false, wireKind: .object)], checks: [
+            .init(id: 20596, canonicalRule: "{\"element\":\"QuestionnaireResponse.source.reference\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.source.reference\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .string, parents: [.init(name: "source", repeating: false, wireKind: .object)], checks: [
+            .init(id: 20602, canonicalRule: "{\"element\":\"QuestionnaireResponse.source.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.source.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "identifier", repeating: false, wireKind: .object, parents: [.init(name: "source", repeating: false, wireKind: .object)], checks: [
+            .init(id: 20607, canonicalRule: "{\"element\":\"QuestionnaireResponse.source.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.source.identifier\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "display", repeating: false, wireKind: .string, parents: [.init(name: "source", repeating: false, wireKind: .object)], checks: [
+            .init(id: 20613, canonicalRule: "{\"element\":\"QuestionnaireResponse.source.display\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.source.display\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "relatesTo", repeating: true, wireKind: .object), .init(name: "target", repeating: false, wireKind: .object)], checks: [
+            .init(id: 315, canonicalRule: "{\"element\":\"DocumentReference.relatesTo.target.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.relatesTo.target.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "reference", repeating: false, wireKind: .string, parents: [.init(name: "relatesTo", repeating: true, wireKind: .object), .init(name: "target", repeating: false, wireKind: .object)], checks: [
+            .init(id: 328, canonicalRule: "{\"element\":\"DocumentReference.relatesTo.target.reference\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.relatesTo.target.reference\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 329, canonicalRule: "{\"element\":\"DocumentReference.relatesTo.target.reference\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.relatesTo.target.reference\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .string, parents: [.init(name: "relatesTo", repeating: true, wireKind: .object), .init(name: "target", repeating: false, wireKind: .object)], checks: [
+            .init(id: 335, canonicalRule: "{\"element\":\"DocumentReference.relatesTo.target.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.relatesTo.target.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "identifier", repeating: false, wireKind: .object, parents: [.init(name: "relatesTo", repeating: true, wireKind: .object), .init(name: "target", repeating: false, wireKind: .object)], checks: [
+            .init(id: 340, canonicalRule: "{\"element\":\"DocumentReference.relatesTo.target.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.relatesTo.target.identifier\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "display", repeating: false, wireKind: .string, parents: [.init(name: "relatesTo", repeating: true, wireKind: .object), .init(name: "target", repeating: false, wireKind: .object)], checks: [
+            .init(id: 346, canonicalRule: "{\"element\":\"DocumentReference.relatesTo.target.display\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.relatesTo.target.display\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "content", repeating: true, wireKind: .object), .init(name: "attachment", repeating: false, wireKind: .object)], checks: [
+            .init(id: 390, canonicalRule: "{\"element\":\"DocumentReference.content.attachment.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.content.attachment.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "contentType", repeating: false, wireKind: .string, parents: [.init(name: "content", repeating: true, wireKind: .object), .init(name: "attachment", repeating: false, wireKind: .object)], checks: [
+            .init(id: 403, canonicalRule: "{\"element\":\"DocumentReference.content.attachment.contentType\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.content.attachment.contentType\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 404, canonicalRule: "{\"element\":\"DocumentReference.content.attachment.contentType\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.content.attachment.contentType\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "language", repeating: false, wireKind: .string, parents: [.init(name: "content", repeating: true, wireKind: .object), .init(name: "attachment", repeating: false, wireKind: .object)], checks: [
+            .init(id: 410, canonicalRule: "{\"element\":\"DocumentReference.content.attachment.language\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.content.attachment.language\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "data", repeating: false, wireKind: .string, parents: [.init(name: "content", repeating: true, wireKind: .object), .init(name: "attachment", repeating: false, wireKind: .object)], checks: [
+            .init(id: 415, canonicalRule: "{\"element\":\"DocumentReference.content.attachment.data\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.content.attachment.data\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "url", repeating: false, wireKind: .string, parents: [.init(name: "content", repeating: true, wireKind: .object), .init(name: "attachment", repeating: false, wireKind: .object)], checks: [
+            .init(id: 420, canonicalRule: "{\"element\":\"DocumentReference.content.attachment.url\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.content.attachment.url\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "size", repeating: false, wireKind: .number, parents: [.init(name: "content", repeating: true, wireKind: .object), .init(name: "attachment", repeating: false, wireKind: .object)], checks: [
+            .init(id: 425, canonicalRule: "{\"element\":\"DocumentReference.content.attachment.size\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.content.attachment.size\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 426, canonicalRule: "{\"element\":\"DocumentReference.content.attachment.size\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.content.attachment.size\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "hash", repeating: false, wireKind: .string, parents: [.init(name: "content", repeating: true, wireKind: .object), .init(name: "attachment", repeating: false, wireKind: .object)], checks: [
+            .init(id: 431, canonicalRule: "{\"element\":\"DocumentReference.content.attachment.hash\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.content.attachment.hash\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 432, canonicalRule: "{\"element\":\"DocumentReference.content.attachment.hash\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.content.attachment.hash\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "title", repeating: false, wireKind: .string, parents: [.init(name: "content", repeating: true, wireKind: .object), .init(name: "attachment", repeating: false, wireKind: .object)], checks: [
+            .init(id: 438, canonicalRule: "{\"element\":\"DocumentReference.content.attachment.title\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.content.attachment.title\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "creation", repeating: false, wireKind: .string, parents: [.init(name: "content", repeating: true, wireKind: .object), .init(name: "attachment", repeating: false, wireKind: .object)], checks: [
+            .init(id: 444, canonicalRule: "{\"element\":\"DocumentReference.content.attachment.creation\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.content.attachment.creation\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "format", repeating: false, wireKind: .object, parents: [.init(name: "content", repeating: true, wireKind: .object)], checks: [
+            .init(id: 451, canonicalRule: "{\"element\":\"DocumentReference.content.format\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.content.format\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 452, canonicalRule: "{\"element\":\"DocumentReference.content.format\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"DocumentReference.content.format\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "content", repeating: true, wireKind: .object), .init(name: "format", repeating: false, wireKind: .object)], checks: [
+            .init(id: 457, canonicalRule: "{\"element\":\"DocumentReference.content.format.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.content.format.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "system", repeating: false, wireKind: .string, parents: [.init(name: "content", repeating: true, wireKind: .object), .init(name: "format", repeating: false, wireKind: .object)], checks: [
+            .init(id: 469, canonicalRule: "{\"element\":\"DocumentReference.content.format.system\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.content.format.system\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "version", repeating: false, wireKind: .string, parents: [.init(name: "content", repeating: true, wireKind: .object), .init(name: "format", repeating: false, wireKind: .object)], checks: [
+            .init(id: 474, canonicalRule: "{\"element\":\"DocumentReference.content.format.version\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.content.format.version\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "code", repeating: false, wireKind: .string, parents: [.init(name: "content", repeating: true, wireKind: .object), .init(name: "format", repeating: false, wireKind: .object)], checks: [
+            .init(id: 479, canonicalRule: "{\"element\":\"DocumentReference.content.format.code\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.content.format.code\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "display", repeating: false, wireKind: .string, parents: [.init(name: "content", repeating: true, wireKind: .object), .init(name: "format", repeating: false, wireKind: .object)], checks: [
+            .init(id: 485, canonicalRule: "{\"element\":\"DocumentReference.content.format.display\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.content.format.display\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "userSelected", repeating: false, wireKind: .boolean, parents: [.init(name: "content", repeating: true, wireKind: .object), .init(name: "format", repeating: false, wireKind: .object)], checks: [
+            .init(id: 490, canonicalRule: "{\"element\":\"DocumentReference.content.format.userSelected\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"DocumentReference.content.format.userSelected\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "note", repeating: true, wireKind: .object)], checks: [
+            .init(id: 1442, canonicalRule: "{\"element\":\"Observation.note.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.note.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "time", repeating: false, wireKind: .string, parents: [.init(name: "note", repeating: true, wireKind: .object)], checks: [
+            .init(id: 1459, canonicalRule: "{\"element\":\"Observation.note.time\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.note.time\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .string, parents: [.init(name: "note", repeating: true, wireKind: .object)], checks: [
+            .init(id: 1464, canonicalRule: "{\"element\":\"Observation.note.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.note.text\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 1465, canonicalRule: "{\"element\":\"Observation.note.text\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.note.text\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "entity", repeating: true, wireKind: .object), .init(name: "what", repeating: false, wireKind: .object)], checks: [
+            .init(id: 1709, canonicalRule: "{\"element\":\"Provenance.entity.what.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.entity.what.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "reference", repeating: false, wireKind: .string, parents: [.init(name: "entity", repeating: true, wireKind: .object), .init(name: "what", repeating: false, wireKind: .object)], checks: [
+            .init(id: 1722, canonicalRule: "{\"element\":\"Provenance.entity.what.reference\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.entity.what.reference\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .string, parents: [.init(name: "entity", repeating: true, wireKind: .object), .init(name: "what", repeating: false, wireKind: .object)], checks: [
+            .init(id: 1728, canonicalRule: "{\"element\":\"Provenance.entity.what.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.entity.what.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "identifier", repeating: false, wireKind: .object, parents: [.init(name: "entity", repeating: true, wireKind: .object), .init(name: "what", repeating: false, wireKind: .object)], checks: [
+            .init(id: 1733, canonicalRule: "{\"element\":\"Provenance.entity.what.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.entity.what.identifier\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 1734, canonicalRule: "{\"element\":\"Provenance.entity.what.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.entity.what.identifier\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "entity", repeating: true, wireKind: .object), .init(name: "what", repeating: false, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 1738, canonicalRule: "{\"element\":\"Provenance.entity.what.identifier.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.entity.what.identifier.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "use", repeating: false, wireKind: .string, parents: [.init(name: "entity", repeating: true, wireKind: .object), .init(name: "what", repeating: false, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 1752, canonicalRule: "{\"element\":\"Provenance.entity.what.identifier.use\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.entity.what.identifier.use\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .object, parents: [.init(name: "entity", repeating: true, wireKind: .object), .init(name: "what", repeating: false, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 1758, canonicalRule: "{\"element\":\"Provenance.entity.what.identifier.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.entity.what.identifier.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 1759, canonicalRule: "{\"element\":\"Provenance.entity.what.identifier.type\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.entity.what.identifier.type\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "system", repeating: false, wireKind: .string, parents: [.init(name: "entity", repeating: true, wireKind: .object), .init(name: "what", repeating: false, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 1765, canonicalRule: "{\"element\":\"Provenance.entity.what.identifier.system\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.entity.what.identifier.system\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 1766, canonicalRule: "{\"element\":\"Provenance.entity.what.identifier.system\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.entity.what.identifier.system\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "value", repeating: false, wireKind: .string, parents: [.init(name: "entity", repeating: true, wireKind: .object), .init(name: "what", repeating: false, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 1773, canonicalRule: "{\"element\":\"Provenance.entity.what.identifier.value\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.entity.what.identifier.value\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 1774, canonicalRule: "{\"element\":\"Provenance.entity.what.identifier.value\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.entity.what.identifier.value\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "period", repeating: false, wireKind: .object, parents: [.init(name: "entity", repeating: true, wireKind: .object), .init(name: "what", repeating: false, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 1779, canonicalRule: "{\"element\":\"Provenance.entity.what.identifier.period\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.entity.what.identifier.period\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "assigner", repeating: false, wireKind: .object, parents: [.init(name: "entity", repeating: true, wireKind: .object), .init(name: "what", repeating: false, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 1784, canonicalRule: "{\"element\":\"Provenance.entity.what.identifier.assigner\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.entity.what.identifier.assigner\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "display", repeating: false, wireKind: .string, parents: [.init(name: "entity", repeating: true, wireKind: .object), .init(name: "what", repeating: false, wireKind: .object)], checks: [
+            .init(id: 1790, canonicalRule: "{\"element\":\"Provenance.entity.what.display\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.entity.what.display\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "category", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13062, canonicalRule: "{\"element\":\"Observation.category.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.category.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "coding", repeating: true, wireKind: .object, parents: [.init(name: "category", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13074, canonicalRule: "{\"element\":\"Observation.category.coding\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.category.coding\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 13075, canonicalRule: "{\"element\":\"Observation.category.coding\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.category.coding\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "category", repeating: true, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13079, canonicalRule: "{\"element\":\"Observation.category.coding.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.category.coding.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "system", repeating: false, wireKind: .string, parents: [.init(name: "category", repeating: true, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13092, canonicalRule: "{\"element\":\"Observation.category.coding.system\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.category.coding.system\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 13093, canonicalRule: "{\"element\":\"Observation.category.coding.system\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.category.coding.system\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "version", repeating: false, wireKind: .string, parents: [.init(name: "category", repeating: true, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13098, canonicalRule: "{\"element\":\"Observation.category.coding.version\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.category.coding.version\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "code", repeating: false, wireKind: .string, parents: [.init(name: "category", repeating: true, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13104, canonicalRule: "{\"element\":\"Observation.category.coding.code\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.category.coding.code\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 13105, canonicalRule: "{\"element\":\"Observation.category.coding.code\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.category.coding.code\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "display", repeating: false, wireKind: .string, parents: [.init(name: "category", repeating: true, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13111, canonicalRule: "{\"element\":\"Observation.category.coding.display\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.category.coding.display\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "userSelected", repeating: false, wireKind: .boolean, parents: [.init(name: "category", repeating: true, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13116, canonicalRule: "{\"element\":\"Observation.category.coding.userSelected\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.category.coding.userSelected\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .string, parents: [.init(name: "category", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13122, canonicalRule: "{\"element\":\"Observation.category.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.category.text\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "coding", repeating: true, wireKind: .object, parents: [.init(name: "code", repeating: false, wireKind: .object)], checks: [
+            .init(id: 13138, canonicalRule: "{\"element\":\"Observation.code.coding\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.code.coding\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 13139, canonicalRule: "{\"element\":\"Observation.code.coding\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.code.coding\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "code", repeating: false, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13143, canonicalRule: "{\"element\":\"Observation.code.coding.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.code.coding.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "system", repeating: false, wireKind: .string, parents: [.init(name: "code", repeating: false, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13156, canonicalRule: "{\"element\":\"Observation.code.coding.system\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.code.coding.system\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 13157, canonicalRule: "{\"element\":\"Observation.code.coding.system\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.code.coding.system\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "version", repeating: false, wireKind: .string, parents: [.init(name: "code", repeating: false, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13162, canonicalRule: "{\"element\":\"Observation.code.coding.version\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.code.coding.version\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "code", repeating: false, wireKind: .string, parents: [.init(name: "code", repeating: false, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13168, canonicalRule: "{\"element\":\"Observation.code.coding.code\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.code.coding.code\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 13169, canonicalRule: "{\"element\":\"Observation.code.coding.code\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.code.coding.code\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "display", repeating: false, wireKind: .string, parents: [.init(name: "code", repeating: false, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13175, canonicalRule: "{\"element\":\"Observation.code.coding.display\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.code.coding.display\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "userSelected", repeating: false, wireKind: .boolean, parents: [.init(name: "code", repeating: false, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13180, canonicalRule: "{\"element\":\"Observation.code.coding.userSelected\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.code.coding.userSelected\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "derivedFrom", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13195, canonicalRule: "{\"element\":\"Observation.derivedFrom.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.derivedFrom.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "reference", repeating: false, wireKind: .string, parents: [.init(name: "derivedFrom", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13208, canonicalRule: "{\"element\":\"Observation.derivedFrom.reference\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.derivedFrom.reference\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 13209, canonicalRule: "{\"element\":\"Observation.derivedFrom.reference\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.derivedFrom.reference\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .string, parents: [.init(name: "derivedFrom", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13215, canonicalRule: "{\"element\":\"Observation.derivedFrom.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.derivedFrom.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "identifier", repeating: false, wireKind: .object, parents: [.init(name: "derivedFrom", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13220, canonicalRule: "{\"element\":\"Observation.derivedFrom.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.derivedFrom.identifier\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "display", repeating: false, wireKind: .string, parents: [.init(name: "derivedFrom", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13226, canonicalRule: "{\"element\":\"Observation.derivedFrom.display\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.derivedFrom.display\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "interpretation", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13251, canonicalRule: "{\"element\":\"Observation.interpretation.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.interpretation.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "coding", repeating: true, wireKind: .object, parents: [.init(name: "interpretation", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13263, canonicalRule: "{\"element\":\"Observation.interpretation.coding\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.interpretation.coding\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 13264, canonicalRule: "{\"element\":\"Observation.interpretation.coding\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.interpretation.coding\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "interpretation", repeating: true, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13268, canonicalRule: "{\"element\":\"Observation.interpretation.coding.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.interpretation.coding.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "system", repeating: false, wireKind: .string, parents: [.init(name: "interpretation", repeating: true, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13281, canonicalRule: "{\"element\":\"Observation.interpretation.coding.system\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.interpretation.coding.system\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "version", repeating: false, wireKind: .string, parents: [.init(name: "interpretation", repeating: true, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13286, canonicalRule: "{\"element\":\"Observation.interpretation.coding.version\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.interpretation.coding.version\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "code", repeating: false, wireKind: .string, parents: [.init(name: "interpretation", repeating: true, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13291, canonicalRule: "{\"element\":\"Observation.interpretation.coding.code\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.interpretation.coding.code\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "display", repeating: false, wireKind: .string, parents: [.init(name: "interpretation", repeating: true, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13297, canonicalRule: "{\"element\":\"Observation.interpretation.coding.display\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.interpretation.coding.display\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "userSelected", repeating: false, wireKind: .boolean, parents: [.init(name: "interpretation", repeating: true, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13302, canonicalRule: "{\"element\":\"Observation.interpretation.coding.userSelected\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.interpretation.coding.userSelected\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .string, parents: [.init(name: "interpretation", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13308, canonicalRule: "{\"element\":\"Observation.interpretation.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.interpretation.text\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "method", repeating: false, wireKind: .object)], checks: [
+            .init(id: 13313, canonicalRule: "{\"element\":\"Observation.method.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.method.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "coding", repeating: true, wireKind: .object, parents: [.init(name: "method", repeating: false, wireKind: .object)], checks: [
+            .init(id: 13325, canonicalRule: "{\"element\":\"Observation.method.coding\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.method.coding\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 13326, canonicalRule: "{\"element\":\"Observation.method.coding\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.method.coding\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "method", repeating: false, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13330, canonicalRule: "{\"element\":\"Observation.method.coding.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.method.coding.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "system", repeating: false, wireKind: .string, parents: [.init(name: "method", repeating: false, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13343, canonicalRule: "{\"element\":\"Observation.method.coding.system\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.method.coding.system\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "version", repeating: false, wireKind: .string, parents: [.init(name: "method", repeating: false, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13348, canonicalRule: "{\"element\":\"Observation.method.coding.version\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.method.coding.version\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "code", repeating: false, wireKind: .string, parents: [.init(name: "method", repeating: false, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13353, canonicalRule: "{\"element\":\"Observation.method.coding.code\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.method.coding.code\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "display", repeating: false, wireKind: .string, parents: [.init(name: "method", repeating: false, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13359, canonicalRule: "{\"element\":\"Observation.method.coding.display\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.method.coding.display\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "userSelected", repeating: false, wireKind: .boolean, parents: [.init(name: "method", repeating: false, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13364, canonicalRule: "{\"element\":\"Observation.method.coding.userSelected\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.method.coding.userSelected\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .string, parents: [.init(name: "method", repeating: false, wireKind: .object)], checks: [
+            .init(id: 13370, canonicalRule: "{\"element\":\"Observation.method.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.method.text\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "hasMember", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13375, canonicalRule: "{\"element\":\"Observation.hasMember.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.hasMember.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "reference", repeating: false, wireKind: .string, parents: [.init(name: "hasMember", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13418, canonicalRule: "{\"element\":\"Observation.hasMember.reference\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.hasMember.reference\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .string, parents: [.init(name: "hasMember", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13425, canonicalRule: "{\"element\":\"Observation.hasMember.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.hasMember.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "identifier", repeating: false, wireKind: .object, parents: [.init(name: "hasMember", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13431, canonicalRule: "{\"element\":\"Observation.hasMember.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.hasMember.identifier\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "hasMember", repeating: true, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 13436, canonicalRule: "{\"element\":\"Observation.hasMember.identifier.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.hasMember.identifier.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "use", repeating: false, wireKind: .string, parents: [.init(name: "hasMember", repeating: true, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 13450, canonicalRule: "{\"element\":\"Observation.hasMember.identifier.use\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.hasMember.identifier.use\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .object, parents: [.init(name: "hasMember", repeating: true, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 13456, canonicalRule: "{\"element\":\"Observation.hasMember.identifier.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.hasMember.identifier.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 13457, canonicalRule: "{\"element\":\"Observation.hasMember.identifier.type\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.hasMember.identifier.type\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "system", repeating: false, wireKind: .string, parents: [.init(name: "hasMember", repeating: true, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 13463, canonicalRule: "{\"element\":\"Observation.hasMember.identifier.system\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.hasMember.identifier.system\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 13464, canonicalRule: "{\"element\":\"Observation.hasMember.identifier.system\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.hasMember.identifier.system\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "value", repeating: false, wireKind: .string, parents: [.init(name: "hasMember", repeating: true, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 13470, canonicalRule: "{\"element\":\"Observation.hasMember.identifier.value\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.hasMember.identifier.value\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 13471, canonicalRule: "{\"element\":\"Observation.hasMember.identifier.value\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.hasMember.identifier.value\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "period", repeating: false, wireKind: .object, parents: [.init(name: "hasMember", repeating: true, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 13476, canonicalRule: "{\"element\":\"Observation.hasMember.identifier.period\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.hasMember.identifier.period\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "assigner", repeating: false, wireKind: .object, parents: [.init(name: "hasMember", repeating: true, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 13481, canonicalRule: "{\"element\":\"Observation.hasMember.identifier.assigner\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.hasMember.identifier.assigner\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "display", repeating: false, wireKind: .string, parents: [.init(name: "hasMember", repeating: true, wireKind: .object)], checks: [
+            .init(id: 13487, canonicalRule: "{\"element\":\"Observation.hasMember.display\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.hasMember.display\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .string, parents: [.init(name: "dosage", repeating: false, wireKind: .object)], checks: [
+            .init(id: 14319, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.dosage.text\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "site", repeating: false, wireKind: .object, parents: [.init(name: "dosage", repeating: false, wireKind: .object)], checks: [
+            .init(id: 14325, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.site\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.dosage.site\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "route", repeating: false, wireKind: .object, parents: [.init(name: "dosage", repeating: false, wireKind: .object)], checks: [
+            .init(id: 14331, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.route\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.dosage.route\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "method", repeating: false, wireKind: .object, parents: [.init(name: "dosage", repeating: false, wireKind: .object)], checks: [
+            .init(id: 14337, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.method\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.dosage.method\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "dose", repeating: false, wireKind: .object, parents: [.init(name: "dosage", repeating: false, wireKind: .object)], checks: [
+            .init(id: 14343, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.dose\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.dosage.dose\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 14344, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.dose\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"MedicationAdministration.dosage.dose\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "dosage", repeating: false, wireKind: .object), .init(name: "dose", repeating: false, wireKind: .object)], checks: [
+            .init(id: 14348, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.dose.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.dosage.dose.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "value", repeating: false, wireKind: .number, parents: [.init(name: "dosage", repeating: false, wireKind: .object), .init(name: "dose", repeating: false, wireKind: .object)], checks: [
+            .init(id: 14360, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.dose.value\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.dosage.dose.value\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 14361, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.dose.value\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"MedicationAdministration.dosage.dose.value\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "comparator", repeating: false, wireKind: .string, parents: [.init(name: "dosage", repeating: false, wireKind: .object), .init(name: "dose", repeating: false, wireKind: .object)], checks: [
+            .init(id: 14368, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.dose.comparator\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.dosage.dose.comparator\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "unit", repeating: false, wireKind: .string, parents: [.init(name: "dosage", repeating: false, wireKind: .object), .init(name: "dose", repeating: false, wireKind: .object)], checks: [
+            .init(id: 14375, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.dose.unit\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.dosage.dose.unit\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "system", repeating: false, wireKind: .string, parents: [.init(name: "dosage", repeating: false, wireKind: .object), .init(name: "dose", repeating: false, wireKind: .object)], checks: [
+            .init(id: 14382, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.dose.system\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.dosage.dose.system\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 14383, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.dose.system\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"MedicationAdministration.dosage.dose.system\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "code", repeating: false, wireKind: .string, parents: [.init(name: "dosage", repeating: false, wireKind: .object), .init(name: "dose", repeating: false, wireKind: .object)], checks: [
+            .init(id: 14388, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.dose.code\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"MedicationAdministration.dosage.dose.code\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 14389, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.dose.code\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"MedicationAdministration.dosage.dose.code\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "prescriber", repeating: false, wireKind: .object)], checks: [
+            .init(id: 15816, canonicalRule: "{\"element\":\"VisionPrescription.prescriber.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.prescriber.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "reference", repeating: false, wireKind: .string, parents: [.init(name: "prescriber", repeating: false, wireKind: .object)], checks: [
+            .init(id: 15859, canonicalRule: "{\"element\":\"VisionPrescription.prescriber.reference\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.prescriber.reference\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .string, parents: [.init(name: "prescriber", repeating: false, wireKind: .object)], checks: [
+            .init(id: 15865, canonicalRule: "{\"element\":\"VisionPrescription.prescriber.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.prescriber.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "identifier", repeating: false, wireKind: .object, parents: [.init(name: "prescriber", repeating: false, wireKind: .object)], checks: [
+            .init(id: 15870, canonicalRule: "{\"element\":\"VisionPrescription.prescriber.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.prescriber.identifier\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "display", repeating: false, wireKind: .string, parents: [.init(name: "prescriber", repeating: false, wireKind: .object)], checks: [
+            .init(id: 15876, canonicalRule: "{\"element\":\"VisionPrescription.prescriber.display\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.prescriber.display\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "sphere", repeating: false, wireKind: .number, parents: [.init(name: "lensSpecification", repeating: true, wireKind: .object)], checks: [
+            .init(id: 15943, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.sphere\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.lensSpecification.sphere\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 15944, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.sphere\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"VisionPrescription.lensSpecification.sphere\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "prism", repeating: true, wireKind: .object, parents: [.init(name: "lensSpecification", repeating: true, wireKind: .object)], checks: [
+            .init(id: 15959, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.prism\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.lensSpecification.prism\",\"value\":\"2\"}", predicate: .maximum(2)),
+        ]),
+        .init(name: "power", repeating: false, wireKind: .number, parents: [.init(name: "lensSpecification", repeating: true, wireKind: .object)], checks: [
+            .init(id: 15998, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.power\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.lensSpecification.power\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "duration", repeating: false, wireKind: .object, parents: [.init(name: "lensSpecification", repeating: true, wireKind: .object)], checks: [
+            .init(id: 16014, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.duration\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.lensSpecification.duration\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "color", repeating: false, wireKind: .string, parents: [.init(name: "lensSpecification", repeating: true, wireKind: .object)], checks: [
+            .init(id: 16019, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.color\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.lensSpecification.color\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "note", repeating: true, wireKind: .object, parents: [.init(name: "lensSpecification", repeating: true, wireKind: .object)], checks: [
+            .init(id: 16029, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.note\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"VisionPrescription.lensSpecification.note\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 16740, canonicalRule: "{\"element\":\"Bundle.identifier.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.identifier.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "use", repeating: false, wireKind: .string, parents: [.init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 16754, canonicalRule: "{\"element\":\"Bundle.identifier.use\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.identifier.use\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .object, parents: [.init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 16760, canonicalRule: "{\"element\":\"Bundle.identifier.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.identifier.type\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "system", repeating: false, wireKind: .string, parents: [.init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 16765, canonicalRule: "{\"element\":\"Bundle.identifier.system\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.identifier.system\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "value", repeating: false, wireKind: .string, parents: [.init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 16770, canonicalRule: "{\"element\":\"Bundle.identifier.value\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.identifier.value\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "period", repeating: false, wireKind: .object, parents: [.init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 16775, canonicalRule: "{\"element\":\"Bundle.identifier.period\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.identifier.period\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "assigner", repeating: false, wireKind: .object, parents: [.init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 16780, canonicalRule: "{\"element\":\"Bundle.identifier.assigner\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.identifier.assigner\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "fullUrl", repeating: false, wireKind: .string, parents: [.init(name: "entry", repeating: true, wireKind: .object)], checks: [
+            .init(id: 16876, canonicalRule: "{\"element\":\"Bundle.entry.fullUrl\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.entry.fullUrl\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 16877, canonicalRule: "{\"element\":\"Bundle.entry.fullUrl\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Bundle.entry.fullUrl\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "search", repeating: false, wireKind: .object, parents: [.init(name: "entry", repeating: true, wireKind: .object)], checks: [
+            .init(id: 16888, canonicalRule: "{\"element\":\"Bundle.entry.search\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.entry.search\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "request", repeating: false, wireKind: .object, parents: [.init(name: "entry", repeating: true, wireKind: .object)], checks: [
+            .init(id: 16922, canonicalRule: "{\"element\":\"Bundle.entry.request\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.entry.request\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "response", repeating: false, wireKind: .object, parents: [.init(name: "entry", repeating: true, wireKind: .object)], checks: [
+            .init(id: 16976, canonicalRule: "{\"element\":\"Bundle.entry.response\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Bundle.entry.response\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "target", repeating: true, wireKind: .object)], checks: [
+            .init(id: 17133, canonicalRule: "{\"element\":\"Provenance.target.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.target.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "reference", repeating: false, wireKind: .string, parents: [.init(name: "target", repeating: true, wireKind: .object)], checks: [
+            .init(id: 17160, canonicalRule: "{\"element\":\"Provenance.target.reference\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.target.reference\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .string, parents: [.init(name: "target", repeating: true, wireKind: .object)], checks: [
+            .init(id: 17166, canonicalRule: "{\"element\":\"Provenance.target.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.target.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "identifier", repeating: false, wireKind: .object, parents: [.init(name: "target", repeating: true, wireKind: .object)], checks: [
+            .init(id: 17172, canonicalRule: "{\"element\":\"Provenance.target.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.target.identifier\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 17173, canonicalRule: "{\"element\":\"Provenance.target.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.target.identifier\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "target", repeating: true, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 17177, canonicalRule: "{\"element\":\"Provenance.target.identifier.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.target.identifier.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "use", repeating: false, wireKind: .string, parents: [.init(name: "target", repeating: true, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 17191, canonicalRule: "{\"element\":\"Provenance.target.identifier.use\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.target.identifier.use\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .object, parents: [.init(name: "target", repeating: true, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 17197, canonicalRule: "{\"element\":\"Provenance.target.identifier.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.target.identifier.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 17198, canonicalRule: "{\"element\":\"Provenance.target.identifier.type\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.target.identifier.type\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "system", repeating: false, wireKind: .string, parents: [.init(name: "target", repeating: true, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 17203, canonicalRule: "{\"element\":\"Provenance.target.identifier.system\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.target.identifier.system\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 17204, canonicalRule: "{\"element\":\"Provenance.target.identifier.system\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.target.identifier.system\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "value", repeating: false, wireKind: .string, parents: [.init(name: "target", repeating: true, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 17210, canonicalRule: "{\"element\":\"Provenance.target.identifier.value\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.target.identifier.value\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 17211, canonicalRule: "{\"element\":\"Provenance.target.identifier.value\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Provenance.target.identifier.value\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "period", repeating: false, wireKind: .object, parents: [.init(name: "target", repeating: true, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 17216, canonicalRule: "{\"element\":\"Provenance.target.identifier.period\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.target.identifier.period\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "assigner", repeating: false, wireKind: .object, parents: [.init(name: "target", repeating: true, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 17221, canonicalRule: "{\"element\":\"Provenance.target.identifier.assigner\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.target.identifier.assigner\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "display", repeating: false, wireKind: .string, parents: [.init(name: "target", repeating: true, wireKind: .object)], checks: [
+            .init(id: 17227, canonicalRule: "{\"element\":\"Provenance.target.display\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Provenance.target.display\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 20434, canonicalRule: "{\"element\":\"QuestionnaireResponse.identifier.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.identifier.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "use", repeating: false, wireKind: .string, parents: [.init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 20448, canonicalRule: "{\"element\":\"QuestionnaireResponse.identifier.use\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.identifier.use\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .object, parents: [.init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 20454, canonicalRule: "{\"element\":\"QuestionnaireResponse.identifier.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.identifier.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "system", repeating: false, wireKind: .string, parents: [.init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 20459, canonicalRule: "{\"element\":\"QuestionnaireResponse.identifier.system\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.identifier.system\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 20460, canonicalRule: "{\"element\":\"QuestionnaireResponse.identifier.system\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"QuestionnaireResponse.identifier.system\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "value", repeating: false, wireKind: .string, parents: [.init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 20465, canonicalRule: "{\"element\":\"QuestionnaireResponse.identifier.value\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.identifier.value\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 20466, canonicalRule: "{\"element\":\"QuestionnaireResponse.identifier.value\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"QuestionnaireResponse.identifier.value\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "period", repeating: false, wireKind: .object, parents: [.init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 20471, canonicalRule: "{\"element\":\"QuestionnaireResponse.identifier.period\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.identifier.period\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "assigner", repeating: false, wireKind: .object, parents: [.init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 20476, canonicalRule: "{\"element\":\"QuestionnaireResponse.identifier.assigner\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"QuestionnaireResponse.identifier.assigner\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "component", repeating: true, wireKind: .object), .init(name: "code", repeating: false, wireKind: .object)], checks: [
+            .init(id: 21136, canonicalRule: "{\"element\":\"Observation.component.code.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.component.code.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "coding", repeating: true, wireKind: .object, parents: [.init(name: "component", repeating: true, wireKind: .object), .init(name: "code", repeating: false, wireKind: .object)], checks: [
+            .init(id: 21149, canonicalRule: "{\"element\":\"Observation.component.code.coding\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.component.code.coding\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "component", repeating: true, wireKind: .object), .init(name: "code", repeating: false, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 21153, canonicalRule: "{\"element\":\"Observation.component.code.coding.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.component.code.coding.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "system", repeating: false, wireKind: .string, parents: [.init(name: "component", repeating: true, wireKind: .object), .init(name: "code", repeating: false, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 21165, canonicalRule: "{\"element\":\"Observation.component.code.coding.system\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.component.code.coding.system\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 21166, canonicalRule: "{\"element\":\"Observation.component.code.coding.system\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.component.code.coding.system\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "version", repeating: false, wireKind: .string, parents: [.init(name: "component", repeating: true, wireKind: .object), .init(name: "code", repeating: false, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 21171, canonicalRule: "{\"element\":\"Observation.component.code.coding.version\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.component.code.coding.version\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "code", repeating: false, wireKind: .string, parents: [.init(name: "component", repeating: true, wireKind: .object), .init(name: "code", repeating: false, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 21176, canonicalRule: "{\"element\":\"Observation.component.code.coding.code\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.component.code.coding.code\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 21177, canonicalRule: "{\"element\":\"Observation.component.code.coding.code\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.component.code.coding.code\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "display", repeating: false, wireKind: .string, parents: [.init(name: "component", repeating: true, wireKind: .object), .init(name: "code", repeating: false, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 21183, canonicalRule: "{\"element\":\"Observation.component.code.coding.display\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.component.code.coding.display\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "userSelected", repeating: false, wireKind: .boolean, parents: [.init(name: "component", repeating: true, wireKind: .object), .init(name: "code", repeating: false, wireKind: .object), .init(name: "coding", repeating: true, wireKind: .object)], checks: [
+            .init(id: 21188, canonicalRule: "{\"element\":\"Observation.component.code.coding.userSelected\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.component.code.coding.userSelected\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .string, parents: [.init(name: "component", repeating: true, wireKind: .object), .init(name: "code", repeating: false, wireKind: .object)], checks: [
+            .init(id: 21194, canonicalRule: "{\"element\":\"Observation.component.code.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.component.code.text\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "dataAbsentReason", repeating: false, wireKind: .object, parents: [.init(name: "component", repeating: true, wireKind: .object)], checks: [
+            .init(id: 21302, canonicalRule: "{\"element\":\"Observation.component.dataAbsentReason\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.component.dataAbsentReason\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "focus", repeating: true, wireKind: .object)], checks: [
+            .init(id: 23820, canonicalRule: "{\"element\":\"Observation.focus.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.focus.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "reference", repeating: false, wireKind: .string, parents: [.init(name: "focus", repeating: true, wireKind: .object)], checks: [
+            .init(id: 23833, canonicalRule: "{\"element\":\"Observation.focus.reference\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.focus.reference\",\"value\":\"0\"}", predicate: .maximum(0)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .string, parents: [.init(name: "focus", repeating: true, wireKind: .object)], checks: [
+            .init(id: 23840, canonicalRule: "{\"element\":\"Observation.focus.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.focus.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 23841, canonicalRule: "{\"element\":\"Observation.focus.type\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.focus.type\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "identifier", repeating: false, wireKind: .object, parents: [.init(name: "focus", repeating: true, wireKind: .object)], checks: [
+            .init(id: 23846, canonicalRule: "{\"element\":\"Observation.focus.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.focus.identifier\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 23847, canonicalRule: "{\"element\":\"Observation.focus.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.focus.identifier\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "focus", repeating: true, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 23851, canonicalRule: "{\"element\":\"Observation.focus.identifier.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.focus.identifier.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "use", repeating: false, wireKind: .string, parents: [.init(name: "focus", repeating: true, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 23865, canonicalRule: "{\"element\":\"Observation.focus.identifier.use\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.focus.identifier.use\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .object, parents: [.init(name: "focus", repeating: true, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 23871, canonicalRule: "{\"element\":\"Observation.focus.identifier.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.focus.identifier.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "system", repeating: false, wireKind: .string, parents: [.init(name: "focus", repeating: true, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 23876, canonicalRule: "{\"element\":\"Observation.focus.identifier.system\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.focus.identifier.system\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 23877, canonicalRule: "{\"element\":\"Observation.focus.identifier.system\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.focus.identifier.system\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "value", repeating: false, wireKind: .string, parents: [.init(name: "focus", repeating: true, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 23882, canonicalRule: "{\"element\":\"Observation.focus.identifier.value\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.focus.identifier.value\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 23883, canonicalRule: "{\"element\":\"Observation.focus.identifier.value\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Observation.focus.identifier.value\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "period", repeating: false, wireKind: .object, parents: [.init(name: "focus", repeating: true, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 23888, canonicalRule: "{\"element\":\"Observation.focus.identifier.period\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.focus.identifier.period\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "assigner", repeating: false, wireKind: .object, parents: [.init(name: "focus", repeating: true, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 23893, canonicalRule: "{\"element\":\"Observation.focus.identifier.assigner\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.focus.identifier.assigner\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "display", repeating: false, wireKind: .string, parents: [.init(name: "focus", repeating: true, wireKind: .object)], checks: [
+            .init(id: 23899, canonicalRule: "{\"element\":\"Observation.focus.display\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Observation.focus.display\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "identifier", repeating: true, wireKind: .object)], checks: [
+            .init(id: 25252, canonicalRule: "{\"element\":\"Task.identifier.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.identifier.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "use", repeating: false, wireKind: .string, parents: [.init(name: "identifier", repeating: true, wireKind: .object)], checks: [
+            .init(id: 25266, canonicalRule: "{\"element\":\"Task.identifier.use\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.identifier.use\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .object, parents: [.init(name: "identifier", repeating: true, wireKind: .object)], checks: [
+            .init(id: 25272, canonicalRule: "{\"element\":\"Task.identifier.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.identifier.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "system", repeating: false, wireKind: .string, parents: [.init(name: "identifier", repeating: true, wireKind: .object)], checks: [
+            .init(id: 25277, canonicalRule: "{\"element\":\"Task.identifier.system\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.identifier.system\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 25278, canonicalRule: "{\"element\":\"Task.identifier.system\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Task.identifier.system\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "value", repeating: false, wireKind: .string, parents: [.init(name: "identifier", repeating: true, wireKind: .object)], checks: [
+            .init(id: 25283, canonicalRule: "{\"element\":\"Task.identifier.value\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.identifier.value\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 25284, canonicalRule: "{\"element\":\"Task.identifier.value\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Task.identifier.value\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "period", repeating: false, wireKind: .object, parents: [.init(name: "identifier", repeating: true, wireKind: .object)], checks: [
+            .init(id: 25289, canonicalRule: "{\"element\":\"Task.identifier.period\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.identifier.period\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "assigner", repeating: false, wireKind: .object, parents: [.init(name: "identifier", repeating: true, wireKind: .object)], checks: [
+            .init(id: 25294, canonicalRule: "{\"element\":\"Task.identifier.assigner\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.identifier.assigner\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "statusReason", repeating: false, wireKind: .object)], checks: [
+            .init(id: 25339, canonicalRule: "{\"element\":\"Task.statusReason.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.statusReason.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "coding", repeating: true, wireKind: .object, parents: [.init(name: "statusReason", repeating: false, wireKind: .object)], checks: [
+            .init(id: 25351, canonicalRule: "{\"element\":\"Task.statusReason.coding\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.statusReason.coding\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 25352, canonicalRule: "{\"element\":\"Task.statusReason.coding\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Task.statusReason.coding\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "text", repeating: false, wireKind: .string, parents: [.init(name: "statusReason", repeating: false, wireKind: .object)], checks: [
+            .init(id: 25358, canonicalRule: "{\"element\":\"Task.statusReason.text\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.statusReason.text\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "for", repeating: false, wireKind: .object)], checks: [
+            .init(id: 25407, canonicalRule: "{\"element\":\"Task.for.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.for.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "reference", repeating: false, wireKind: .string, parents: [.init(name: "for", repeating: false, wireKind: .object)], checks: [
+            .init(id: 25420, canonicalRule: "{\"element\":\"Task.for.reference\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.for.reference\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .string, parents: [.init(name: "for", repeating: false, wireKind: .object)], checks: [
+            .init(id: 25426, canonicalRule: "{\"element\":\"Task.for.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.for.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "identifier", repeating: false, wireKind: .object, parents: [.init(name: "for", repeating: false, wireKind: .object)], checks: [
+            .init(id: 25431, canonicalRule: "{\"element\":\"Task.for.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.for.identifier\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 25432, canonicalRule: "{\"element\":\"Task.for.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Task.for.identifier\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "id", repeating: false, wireKind: .string, parents: [.init(name: "for", repeating: false, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 25436, canonicalRule: "{\"element\":\"Task.for.identifier.id\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.for.identifier.id\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "use", repeating: false, wireKind: .string, parents: [.init(name: "for", repeating: false, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 25450, canonicalRule: "{\"element\":\"Task.for.identifier.use\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.for.identifier.use\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "type", repeating: false, wireKind: .object, parents: [.init(name: "for", repeating: false, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 25456, canonicalRule: "{\"element\":\"Task.for.identifier.type\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.for.identifier.type\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "system", repeating: false, wireKind: .string, parents: [.init(name: "for", repeating: false, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 25461, canonicalRule: "{\"element\":\"Task.for.identifier.system\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.for.identifier.system\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 25462, canonicalRule: "{\"element\":\"Task.for.identifier.system\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Task.for.identifier.system\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "value", repeating: false, wireKind: .string, parents: [.init(name: "for", repeating: false, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 25467, canonicalRule: "{\"element\":\"Task.for.identifier.value\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.for.identifier.value\",\"value\":\"1\"}", predicate: .maximum(1)),
+            .init(id: 25468, canonicalRule: "{\"element\":\"Task.for.identifier.value\",\"executionStatus\":\"unresolved\",\"kind\":\"min\",\"path\":\"Task.for.identifier.value\",\"value\":1}", predicate: .minimum(1)),
+        ]),
+        .init(name: "period", repeating: false, wireKind: .object, parents: [.init(name: "for", repeating: false, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 25473, canonicalRule: "{\"element\":\"Task.for.identifier.period\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.for.identifier.period\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "assigner", repeating: false, wireKind: .object, parents: [.init(name: "for", repeating: false, wireKind: .object), .init(name: "identifier", repeating: false, wireKind: .object)], checks: [
+            .init(id: 25478, canonicalRule: "{\"element\":\"Task.for.identifier.assigner\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.for.identifier.assigner\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+        .init(name: "display", repeating: false, wireKind: .string, parents: [.init(name: "for", repeating: false, wireKind: .object)], checks: [
+            .init(id: 25484, canonicalRule: "{\"element\":\"Task.for.display\",\"executionStatus\":\"unresolved\",\"kind\":\"max\",\"path\":\"Task.for.display\",\"value\":\"1\"}", predicate: .maximum(1)),
+        ]),
+    ]
+
+    static let nestedStructuralProfiles: [[String]: StructuralRuleEvaluator.NestedProfile] = [
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/ActivityDefinition", "4.0.1"]: .init(fields: [0, 1, 2, 3, 4], effectiveRuleCount: 357, unmappedRuleCount: 318, unresolvedReferenceCount: 93, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Bundle", "4.0.1"]: .init(fields: [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27], effectiveRuleCount: 273, unmappedRuleCount: 236, unresolvedReferenceCount: 46, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Device", "4.0.1"]: .init(fields: [28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46], effectiveRuleCount: 357, unmappedRuleCount: 313, unresolvedReferenceCount: 71, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/DocumentReference", "4.0.1"]: .init(fields: [47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57], effectiveRuleCount: 253, unmappedRuleCount: 223, unresolvedReferenceCount: 71, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/MedicationAdministration", "4.0.1"]: .init(fields: [58, 59, 60, 61, 62, 63, 64, 65, 66], effectiveRuleCount: 236, unmappedRuleCount: 214, unresolvedReferenceCount: 73, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/MedicationStatement", "4.0.1"]: .init(fields: [], effectiveRuleCount: 147, unmappedRuleCount: 135, unresolvedReferenceCount: 55, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Observation", "4.0.1"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 289, unmappedRuleCount: 264, unresolvedReferenceCount: 121, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/PlanDefinition", "4.0.1"]: .init(fields: [75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104], effectiveRuleCount: 588, unmappedRuleCount: 530, unresolvedReferenceCount: 141, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Provenance", "4.0.1"]: .init(fields: [105, 106, 107, 108, 109, 110, 111], effectiveRuleCount: 180, unmappedRuleCount: 160, unresolvedReferenceCount: 51, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Questionnaire", "4.0.1"]: .init(fields: [112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129], effectiveRuleCount: 387, unmappedRuleCount: 345, unresolvedReferenceCount: 102, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/QuestionnaireResponse", "4.0.1"]: .init(fields: [130, 131, 132, 133, 134], effectiveRuleCount: 184, unmappedRuleCount: 165, unresolvedReferenceCount: 62, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Specimen", "4.0.1"]: .init(fields: [135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147], effectiveRuleCount: 267, unmappedRuleCount: 244, unresolvedReferenceCount: 72, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Task", "4.0.1"]: .init(fields: [148, 149, 150, 151, 152, 153, 154], effectiveRuleCount: 313, unmappedRuleCount: 276, unresolvedReferenceCount: 187, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/VisionPrescription", "4.0.1"]: .init(fields: [155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170], effectiveRuleCount: 216, unmappedRuleCount: 180, unresolvedReferenceCount: 46, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/bodyheight", "4.0.1"]: .init(fields: [171, 172, 67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 498, unmappedRuleCount: 470, unresolvedReferenceCount: 137, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/bodytemp", "4.0.1"]: .init(fields: [171, 172, 67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 498, unmappedRuleCount: 470, unresolvedReferenceCount: 137, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/bodyweight", "4.0.1"]: .init(fields: [171, 172, 67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 498, unmappedRuleCount: 470, unresolvedReferenceCount: 137, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/bp", "4.0.1"]: .init(fields: [171, 172, 67, 68, 69, 70, 71], effectiveRuleCount: 796, unmappedRuleCount: 772, unresolvedReferenceCount: 187, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/heartrate", "4.0.1"]: .init(fields: [171, 172, 67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 498, unmappedRuleCount: 470, unresolvedReferenceCount: 136, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/oxygensat", "4.0.1"]: .init(fields: [171, 172, 67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 498, unmappedRuleCount: 470, unresolvedReferenceCount: 136, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/resprate", "4.0.1"]: .init(fields: [171, 172, 67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 498, unmappedRuleCount: 470, unresolvedReferenceCount: 136, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/vitalsigns", "4.0.1"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 376, unmappedRuleCount: 350, unresolvedReferenceCount: 128, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["hl7.fhir.uv.sdc#4.0.0", "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire", "4.0.0"]: .init(fields: [112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129], effectiveRuleCount: 537, unmappedRuleCount: 494, unresolvedReferenceCount: 133, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["hl7.fhir.uv.sdc#4.0.0", "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaireresponse", "4.0.0"]: .init(fields: [173, 174, 175, 176, 177, 130, 131, 132, 133, 134], effectiveRuleCount: 384, unmappedRuleCount: 358, unresolvedReferenceCount: 105, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.clinical-records#0.10.0", "https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-attachment", "0.10.0"]: .init(fields: [47, 48, 49, 178, 179, 180, 181, 182, 50, 51, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 53, 54, 55, 56, 57], effectiveRuleCount: 554, unmappedRuleCount: 492, unresolvedReferenceCount: 124, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.clinical-records#0.10.0", "https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-document", "0.10.0"]: .init(fields: [47, 48, 49, 50, 51, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 53, 54, 55, 56, 57], effectiveRuleCount: 570, unmappedRuleCount: 517, unresolvedReferenceCount: 129, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.google-health#0.10.0", "https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-daily-resting-heart-rate", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 724, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.google-health#0.10.0", "https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-observation", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 713, unmappedRuleCount: 687, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-basal-metabolic-rate", "0.10.0"]: .init(fields: [199, 200, 201, 67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 795, unmappedRuleCount: 763, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-capillary-blood-glucose", "0.10.0"]: .init(fields: [199, 200, 201, 67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 796, unmappedRuleCount: 763, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance", "0.10.0"]: .init(fields: [109, 110, 111, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213], effectiveRuleCount: 457, unmappedRuleCount: 424, unresolvedReferenceCount: 117, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-energy-from-fat", "0.10.0"]: .init(fields: [199, 200, 201, 67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 795, unmappedRuleCount: 763, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-fat-trans", "0.10.0"]: .init(fields: [199, 200, 201, 67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 795, unmappedRuleCount: 763, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-fat-unsaturated", "0.10.0"]: .init(fields: [199, 200, 201, 67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 795, unmappedRuleCount: 763, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-folic-acid", "0.10.0"]: .init(fields: [199, 200, 201, 67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 795, unmappedRuleCount: 763, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-elevation-gained", "0.10.0"]: .init(fields: [199, 200, 201, 67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 795, unmappedRuleCount: 763, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-interstitial-glucose", "0.10.0"]: .init(fields: [199, 200, 201, 67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 796, unmappedRuleCount: 763, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-menstruation-period", "0.10.0"]: .init(fields: [199, 200, 201, 67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 750, unmappedRuleCount: 718, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-observation", "0.10.0"]: .init(fields: [199, 200, 201, 67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 748, unmappedRuleCount: 716, unresolvedReferenceCount: 200, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-serum-plasma-glucose", "0.10.0"]: .init(fields: [199, 200, 201, 67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 796, unmappedRuleCount: 763, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-specimen", "0.10.0"]: .init(fields: [135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147], effectiveRuleCount: 379, unmappedRuleCount: 353, unresolvedReferenceCount: 90, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-step-cadence", "0.10.0"]: .init(fields: [199, 200, 201, 67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 795, unmappedRuleCount: 763, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-total-energy", "0.10.0"]: .init(fields: [199, 200, 201, 67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 795, unmappedRuleCount: 763, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-whole-blood-glucose", "0.10.0"]: .init(fields: [199, 200, 201, 67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 796, unmappedRuleCount: 763, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-exercise-time", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-move-time", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-stand-hour", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-stand-time", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-application-device", "0.10.0"]: .init(fields: [28, 29, 30, 31, 32, 33, 34, 38, 39, 40, 45, 46], effectiveRuleCount: 584, unmappedRuleCount: 550, unresolvedReferenceCount: 111, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-atrial-fibrillation-burden", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 808, unmappedRuleCount: 785, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-panel", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 10008, unmappedRuleCount: 9986, unresolvedReferenceCount: 2688, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-biological-sex", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bladder-incontinence", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bleeding-after-menopause", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bleeding-after-pregnancy", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bleeding-during-pregnancy", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-blood-alcohol-content", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 807, unmappedRuleCount: 785, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-blood-type", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-cda-document", "0.10.0"]: .init(fields: [47, 48, 49, 50, 51, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 53, 54, 55, 56, 57], effectiveRuleCount: 653, unmappedRuleCount: 600, unresolvedReferenceCount: 146, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-clinical-record-attachment", "0.10.0"]: .init(fields: [47, 48, 49, 178, 179, 180, 181, 182, 50, 51, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 53, 54, 55, 56, 57], effectiveRuleCount: 574, unmappedRuleCount: 512, unresolvedReferenceCount: 128, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-clinical-record-document", "0.10.0"]: .init(fields: [47, 48, 49, 50, 51, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 53, 54, 55, 56, 57], effectiveRuleCount: 654, unmappedRuleCount: 601, unresolvedReferenceCount: 146, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-contraceptive-use", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-conversion-provenance", "0.10.0"]: .init(fields: [109, 110, 111, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213], effectiveRuleCount: 348, unmappedRuleCount: 315, unresolvedReferenceCount: 96, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-cycling-functional-threshold-power", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-date-of-birth", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 758, unmappedRuleCount: 736, unresolvedReferenceCount: 189, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-ecg-average-heart-rate-observation", "0.10.0"]: .init(fields: [214, 215, 216, 217, 218, 219, 220, 221, 222, 171, 223, 224, 225, 226, 227, 228, 229, 172, 67, 68, 69, 70, 71, 230, 231, 232, 233, 234], effectiveRuleCount: 990, unmappedRuleCount: 934, unresolvedReferenceCount: 218, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-ecg-observation", "0.10.0"]: .init(fields: [235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 67, 68, 69, 70, 71, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264], effectiveRuleCount: 1090, unmappedRuleCount: 1031, unresolvedReferenceCount: 254, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-environmental-audio-exposure", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-environmental-audio-exposure-notification", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-environmental-sound-reduction", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-fitzpatrick-skin-type", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-food-correlation", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 758, unmappedRuleCount: 735, unresolvedReferenceCount: 197, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-forced-expiratory-volume-1", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-forced-vital-capacity", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-gad7-assessment", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-handwashing-session", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-headphone-audio-exposure", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-headphone-audio-exposure-notification", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-heart-rate-recovery-one-minute", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-high-heart-rate-notification", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 856, unmappedRuleCount: 834, unresolvedReferenceCount: 208, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-hypertension-notification", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-infrequent-menstrual-cycles", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-inhaler-usage", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 806, unmappedRuleCount: 784, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-insulin-delivery", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 859, unmappedRuleCount: 837, unresolvedReferenceCount: 208, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-irregular-heart-rhythm-notification", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-irregular-menstrual-cycles", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-lactation-status", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-low-cardio-fitness-notification", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 856, unmappedRuleCount: 834, unresolvedReferenceCount: 208, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-low-heart-rate-notification", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 856, unmappedRuleCount: 834, unresolvedReferenceCount: 208, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-medication-dose-event", "0.10.0"]: .init(fields: [61, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275], effectiveRuleCount: 590, unmappedRuleCount: 561, unresolvedReferenceCount: 136, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-menopausal-state", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-number-of-alcoholic-beverages", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 806, unmappedRuleCount: 784, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-number-of-times-fallen", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 806, unmappedRuleCount: 784, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-observation", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 757, unmappedRuleCount: 735, unresolvedReferenceCount: 200, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-peak-expiratory-flow-rate", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-peripheral-perfusion-index", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 807, unmappedRuleCount: 785, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-persistent-intermenstrual-bleeding", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-phq9-assessment", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-physical-effort", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-pregnancy-status", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-pregnancy-test-result", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-progesterone-test-result", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-prolonged-menstrual-periods", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-recording-document", "0.10.0"]: .init(fields: [47, 48, 49, 50, 51, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 53, 54, 55, 56, 57], effectiveRuleCount: 651, unmappedRuleCount: 598, unresolvedReferenceCount: 146, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-running-ground-contact-time", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-running-stride-length", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-running-vertical-oscillation", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-six-minute-walk-test-distance", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 805, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-sleep-apnea-notification", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-sleeping-breathing-disturbances", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 805, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-stair-ascent-speed", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-stair-descent-speed", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-state-of-mind", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 1027, unmappedRuleCount: 1005, unresolvedReferenceCount: 244, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-swimming-stroke-count", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 806, unmappedRuleCount: 784, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-abdominal-cramps", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-acne", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-appetite-changes", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-bloating", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-breast-pain", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-chest-tightness-or-pain", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-chills", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-constipation", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-coughing", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-diarrhea", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-dizziness", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-dry-skin", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-fainting", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-fatigue", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-fever", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-generalized-body-ache", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-hair-loss", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-headache", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-heartburn", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-hot-flashes", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-loss-of-smell", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-loss-of-taste", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-lower-back-pain", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-memory-lapse", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-mood-changes", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-nausea", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-night-sweats", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-pelvic-pain", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-rapid-pounding-or-fluttering-heartbeat", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-runny-nose", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-shortness-of-breath", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-sinus-congestion", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-skipped-heartbeat", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-sleep-changes", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-sore-throat", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-vomiting", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-wheezing", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-time-in-daylight", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-toothbrushing-session", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-underwater-depth", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-user-annotated-medication", "0.10.0"]: .init(fields: [], effectiveRuleCount: 430, unmappedRuleCount: 416, unresolvedReferenceCount: 109, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-uv-exposure", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-vaginal-dryness", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-vision-prescription", "0.10.0"]: .init(fields: [276, 277, 278, 279, 280, 155, 156, 157, 281, 159, 160, 282, 161, 162, 163, 164, 283, 166, 167, 284, 285, 170, 286], effectiveRuleCount: 499, unmappedRuleCount: 453, unresolvedReferenceCount: 102, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-waist-circumference", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-asymmetry", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 807, unmappedRuleCount: 785, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-double-support", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 807, unmappedRuleCount: 785, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-heart-rate-average", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 805, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-speed", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-steadiness", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 808, unmappedRuleCount: 785, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-steadiness-notification", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 814, unmappedRuleCount: 792, unresolvedReferenceCount: 202, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-step-length", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-water-temperature", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-wheelchair-use", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 759, unmappedRuleCount: 737, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-workout-effort-score", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 804, unmappedRuleCount: 782, unresolvedReferenceCount: 196, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-application-device", "0.10.0"]: .init(fields: [28, 29, 30, 31, 32, 33, 34, 38, 39, 40, 45, 46], effectiveRuleCount: 577, unmappedRuleCount: 543, unresolvedReferenceCount: 110, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device", "0.10.0"]: .init(fields: [28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 45, 46], effectiveRuleCount: 583, unmappedRuleCount: 544, unresolvedReferenceCount: 110, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-active-energy", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-basal-body-temperature", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-basal-energy", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-glucose-unspecified-specimen", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 874, unmappedRuleCount: 852, unresolvedReferenceCount: 219, requiredImposedProfiles: [["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/bp", "4.0.1"]], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-fat-percentage", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 726, unmappedRuleCount: 700, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-height", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 725, unmappedRuleCount: 699, unresolvedReferenceCount: 180, requiredImposedProfiles: [["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/bodyheight", "4.0.1"]], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-temperature", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 725, unmappedRuleCount: 699, unresolvedReferenceCount: 180, requiredImposedProfiles: [["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/bodytemp", "4.0.1"]], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-water-mass", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-weight", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 725, unmappedRuleCount: 699, unresolvedReferenceCount: 180, requiredImposedProfiles: [["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/bodyweight", "4.0.1"]], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-bone-mass", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-cervical-mucus-quality", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 734, unmappedRuleCount: 712, unresolvedReferenceCount: 185, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance", "0.10.0"]: .init(fields: [109, 110, 111, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213], effectiveRuleCount: 329, unmappedRuleCount: 296, unresolvedReferenceCount: 90, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-cycling-cadence", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-deep-sleep-duration", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 724, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-biotin", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-caffeine", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-calcium", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-carbohydrates", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-chloride", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-cholesterol", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-chromium", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-copper", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-energy", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-monounsaturated", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-polyunsaturated", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-saturated", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-total", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fiber", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-folate", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-iodine", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-iron", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-magnesium", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-manganese", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-molybdenum", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-niacin", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-pantothenic-acid", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-phosphorus", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-potassium", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-protein", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-riboflavin", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-selenium", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-sodium", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-sugar", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-thiamin", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-a", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-b12", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-b6", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-c", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-d", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-e", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-k", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-zinc", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-distance", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-electrodermal-activity", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-exchange-bundle", "0.10.0"]: .init(fields: [287, 288, 289, 290, 291, 292, 293, 5, 6, 7, 8, 294, 295, 296, 297], effectiveRuleCount: 339, unmappedRuleCount: 309, unresolvedReferenceCount: 58, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-flights-climbed", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 725, unmappedRuleCount: 699, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-fluid-intake", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 725, unmappedRuleCount: 699, unresolvedReferenceCount: 181, requiredImposedProfiles: [["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/heartrate", "4.0.1"]], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate-variability-rmssd", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 180, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate-variability-sdnn", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-intermenstrual-bleeding", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 678, unmappedRuleCount: 652, unresolvedReferenceCount: 173, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-lean-body-mass", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-light-sleep-duration", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 724, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-menstruation-flow", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 734, unmappedRuleCount: 712, unresolvedReferenceCount: 185, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-mindfulness-session", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-ovulation-test-result", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 678, unmappedRuleCount: 652, unresolvedReferenceCount: 173, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-oxygen-saturation", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 728, unmappedRuleCount: 702, unresolvedReferenceCount: 180, requiredImposedProfiles: [["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/oxygensat", "4.0.1"]], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-oxygen-saturation-daily-average", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 727, unmappedRuleCount: 700, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-power", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-rem-sleep-duration", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 724, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-respiratory-rate", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 725, unmappedRuleCount: 699, unresolvedReferenceCount: 180, requiredImposedProfiles: [["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/resprate", "4.0.1"]], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-respiratory-rate-average", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 696, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-resting-heart-rate", "0.10.0"]: .init(fields: [171, 172, 67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 755, unmappedRuleCount: 727, unresolvedReferenceCount: 184, requiredImposedProfiles: [["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/heartrate", "4.0.1"]], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-retraction-bundle", "0.10.0"]: .init(fields: [287, 288, 289, 290, 291, 292, 293, 5, 6, 7, 8, 294, 295, 296, 297], effectiveRuleCount: 329, unmappedRuleCount: 299, unresolvedReferenceCount: 58, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-retraction-provenance", "0.10.0"]: .init(fields: [298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 109, 110, 111, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213], effectiveRuleCount: 420, unmappedRuleCount: 371, unresolvedReferenceCount: 109, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sexual-activity", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 678, unmappedRuleCount: 652, unresolvedReferenceCount: 173, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-skin-temperature", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-awake-duration", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 724, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-duration", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 177, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-heart-rate", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 696, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-stage", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 678, unmappedRuleCount: 652, unresolvedReferenceCount: 173, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-speed", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-step-count", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 728, unmappedRuleCount: 702, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-vo2-max", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-wheelchair-push-count", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 726, unmappedRuleCount: 700, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-workout", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 1843, unmappedRuleCount: 1821, unresolvedReferenceCount: 387, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-workout-segment", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 1164, unmappedRuleCount: 1142, unresolvedReferenceCount: 263, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-recording-device", "0.10.0"]: .init(fields: [28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 45, 46], effectiveRuleCount: 816, unmappedRuleCount: 777, unresolvedReferenceCount: 152, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.oura#0.10.0", "https://grovealliance.org/fhir/oura/StructureDefinition/oura-cardiovascular-age", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.oura#0.10.0", "https://grovealliance.org/fhir/oura/StructureDefinition/oura-observation", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 713, unmappedRuleCount: 687, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.oura#0.10.0", "https://grovealliance.org/fhir/oura/StructureDefinition/oura-readiness-score", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.providers#0.10.0", "https://grovealliance.org/fhir/providers/StructureDefinition/providers-conversion-provenance", "0.10.0"]: .init(fields: [109, 110, 111, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213], effectiveRuleCount: 329, unmappedRuleCount: 296, unresolvedReferenceCount: 86, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.providers#0.10.0", "https://grovealliance.org/fhir/providers/StructureDefinition/providers-recording-document", "0.10.0"]: .init(fields: [47, 48, 49, 50, 51, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 53, 54, 55, 56, 57], effectiveRuleCount: 586, unmappedRuleCount: 533, unresolvedReferenceCount: 133, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.questionnaire#0.10.0", "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire", "0.10.0"]: .init(fields: [112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129], effectiveRuleCount: 1004, unmappedRuleCount: 955, unresolvedReferenceCount: 226, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.questionnaire#0.10.0", "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire-response", "0.10.0"]: .init(fields: [310, 311, 312, 313, 314, 315, 316, 173, 174, 175, 176, 177, 130, 131, 132, 133, 134], effectiveRuleCount: 658, unmappedRuleCount: 620, unresolvedReferenceCount: 154, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.sensor#0.10.0", "https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-conversion-provenance", "0.10.0"]: .init(fields: [109, 110, 111, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213], effectiveRuleCount: 329, unmappedRuleCount: 296, unresolvedReferenceCount: 86, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.sensor#0.10.0", "https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-ecg-observation", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326], effectiveRuleCount: 843, unmappedRuleCount: 805, unresolvedReferenceCount: 197, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.sensor#0.10.0", "https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-recording-document", "0.10.0"]: .init(fields: [47, 48, 49, 50, 51, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 53, 54, 55, 56, 57], effectiveRuleCount: 569, unmappedRuleCount: 516, unresolvedReferenceCount: 129, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.sensor#0.10.0", "https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-sampled-data-observation", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 776, unmappedRuleCount: 750, unresolvedReferenceCount: 188, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-accelerometer-observation", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 905, unmappedRuleCount: 881, unresolvedReferenceCount: 218, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-conversion-provenance", "0.10.0"]: .init(fields: [109, 110, 111, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213], effectiveRuleCount: 465, unmappedRuleCount: 432, unresolvedReferenceCount: 138, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-device-usage-observation", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 950, unmappedRuleCount: 926, unresolvedReferenceCount: 215, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-ecg-observation", "0.10.0"]: .init(fields: [244, 245, 246, 247, 248, 249, 250, 251, 252, 67, 68, 69, 70, 71, 72, 73, 317, 325, 326], effectiveRuleCount: 886, unmappedRuleCount: 843, unresolvedReferenceCount: 199, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-keyboard-metrics-observation", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 1629, unmappedRuleCount: 1605, unresolvedReferenceCount: 341, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-messages-usage-observation", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 1002, unmappedRuleCount: 979, unresolvedReferenceCount: 236, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-observation", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 683, unmappedRuleCount: 657, unresolvedReferenceCount: 185, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-on-wrist-observation", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 820, unmappedRuleCount: 798, unresolvedReferenceCount: 203, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-phone-usage-observation", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 1047, unmappedRuleCount: 1024, unresolvedReferenceCount: 233, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-ppg-observation", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 1002, unmappedRuleCount: 978, unresolvedReferenceCount: 236, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-recording-document", "0.10.0"]: .init(fields: [47, 48, 49, 50, 51, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 53, 54, 55, 56, 57], effectiveRuleCount: 578, unmappedRuleCount: 525, unresolvedReferenceCount: 131, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-sleep-session-observation", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 754, unmappedRuleCount: 727, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-visit-observation", "0.10.0"]: .init(fields: [327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 67, 68, 69, 70, 71], effectiveRuleCount: 1055, unmappedRuleCount: 1016, unresolvedReferenceCount: 255, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-wrist-temperature-observation", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71], effectiveRuleCount: 815, unmappedRuleCount: 791, unresolvedReferenceCount: 202, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.study#0.10.0", "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-component", "0.10.0"]: .init(fields: [0, 1, 2, 3, 4], effectiveRuleCount: 362, unmappedRuleCount: 317, unresolvedReferenceCount: 93, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.study#0.10.0", "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-protocol", "0.10.0"]: .init(fields: [75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104], effectiveRuleCount: 591, unmappedRuleCount: 530, unresolvedReferenceCount: 138, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.study#0.10.0", "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-questionnaire-component", "0.10.0"]: .init(fields: [0, 1, 2, 3, 4], effectiveRuleCount: 420, unmappedRuleCount: 374, unresolvedReferenceCount: 104, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.study#0.10.0", "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-questionnaire-task", "0.10.0"]: .init(fields: [339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 148, 149, 150], effectiveRuleCount: 743, unmappedRuleCount: 676, unresolvedReferenceCount: 215, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.study#0.10.0", "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-task", "0.10.0"]: .init(fields: [339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 148, 149, 150], effectiveRuleCount: 634, unmappedRuleCount: 568, unresolvedReferenceCount: 197, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-atrial-fibrillation-notification-ecg", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 678, unmappedRuleCount: 652, unresolvedReferenceCount: 173, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-atrial-fibrillation-notification-ppg", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 678, unmappedRuleCount: 652, unresolvedReferenceCount: 173, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-body-fat-mass", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-corrected-qt-interval", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-extracellular-water-mass", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-intracellular-water-mass", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-muscle-mass", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-nerve-health-score", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-observation", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 713, unmappedRuleCount: 687, unresolvedReferenceCount: 190, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-pr-interval", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-pulse-wave-velocity", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-qrs-duration", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-qt-interval", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-vascular-age", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-visceral-fat-index", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+    ]
 }

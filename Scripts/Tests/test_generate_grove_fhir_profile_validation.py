@@ -231,6 +231,24 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertEqual(report["buildProvenanceSHA256"], generator.PROVENANCE_SHA)
         self.assertEqual(report["ruleExecutionStatus"], "unresolved")
         self.assertFalse(report["nativeAdmissionQualified"])
+        direct = report["structuralRuleCoverage"]
+        nested = report["nestedStructuralRuleCoverage"]
+        snapshots = {tuple(row["identity"]): set(row["snapshotRules"]) for row in report["snapshots"]}
+        direct_profiles = {tuple(profile["identity"]): profile for profile in direct["profiles"]}
+        self.assertTrue(nested["profiles"])
+        for profile in nested["profiles"]:
+            identity = tuple(profile["identity"])
+            direct_ids = {
+                check["ruleID"] for field in direct_profiles[identity]["fieldIndexes"] for check in direct["fields"][field]["checks"]
+            }
+            nested_ids = {
+                check["ruleID"] for field in profile["fieldIndexes"] for check in nested["fields"][field]["checks"]
+            }
+            unresolved_ids = set(profile["unmappedRuleIDs"])
+            self.assertFalse(direct_ids & nested_ids)
+            self.assertFalse((direct_ids | nested_ids) & unresolved_ids)
+            self.assertEqual(snapshots[identity], direct_ids | nested_ids | unresolved_ids)
+            self.assertFalse(profile["complete"])
         facts = report["heartRateFacts"]
         self.assertEqual(facts["imposedProfiles"], [generator.HEART_RATE])
         self.assertEqual(facts["inheritedProfiles"], [generator.VITAL_SIGNS])

@@ -1,0 +1,21 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+extension LosslessJSONValue {
+    var object: [String: LosslessJSONValue]? { // swiftlint:disable:this discouraged_optional_collection
+        if case .object(let value) = self { value } else { nil }
+    }
+
+    var array: [LosslessJSONValue]? { // swiftlint:disable:this discouraged_optional_collection
+        if case .array(let value) = self { value } else { nil }
+    }
+
+    var string: String? {
+        if case .string(let value) = self { value } else { nil }
+    }
+}
