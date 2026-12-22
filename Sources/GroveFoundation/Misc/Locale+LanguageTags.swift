@@ -20,7 +20,11 @@ extension Locale {
         let offered = (base.map { [$0] } ?? []) + translations
         var exactTags = [identifier(.bcp47)]
         if let code = language.languageCode?.identifier, let region = region?.identifier {
-            exactTags.append("\(code)-\(region)")
+            // zh-HK is written in Traditional Chinese, so it is no exact match for zh-Hans-HK.
+            let regionalTag = "\(code)-\(region)"
+            if Locale.Language(identifier: regionalTag).script == language.script {
+                exactTags.append(regionalTag)
+            }
             // Foundation can minimize an ICU identifier such as zh_Hant_TW to zh-TW.
             // Try its script-bearing form if the application offers no exact regional match.
             if let script = language.script?.identifier {

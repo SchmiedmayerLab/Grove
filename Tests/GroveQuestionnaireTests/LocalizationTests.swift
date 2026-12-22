@@ -200,6 +200,9 @@ struct LocalizationTests {
         ("zh_HK", "en-US", ["zh-CN", "zh-TW"], "zh-TW"),
         ("sr_Latn_RS", "en-US", ["sr-Cyrl", "sr-Latn"], "sr-Latn"),
         ("sr_RS", "en-US", ["sr-Cyrl", "sr-Latn"], "sr-Cyrl"),
+        // A tag of the locale's region is no match in another script.
+        ("zh_Hans_HK", "en-US", ["zh-HK", "zh-Hans"], "zh-Hans"),
+        ("sr_Latn_RS", "en-US", ["sr-Latn-BA", "sr-RS"], "sr-Latn-BA"),
         // The script comes before the base language's precedence, and a shared language before the base.
         ("zh_TW", "zh-Hans", ["zh-Hant"], "zh-Hant"),
         ("zh_TW", "en-US", ["zh-Hans"], "zh-Hans")
