@@ -19,4 +19,16 @@ struct GeneratedValidationEvidenceTests {
         #expect(GeneratedProfileValidation.buildProvenanceSHA256 == "817129cce3595c8ed916a995efe4a4007e44d35bdb3cbe582c5f639249e34680")
         #expect(GeneratedProfileValidation.sourceEvidenceSHA256 == "e8b44ce5303143d29835f4eb3398e9115bc2594167a17dbaba4a713590becb11")
     }
+
+    @Test
+    func inheritedCoverageAccountsForNewRuleIDs() throws {
+        let nestedProfiles = GeneratedProfileValidation.nestedStructuralProfiles
+        let inheritedProfiles = GeneratedProfileValidation.inheritedInvariantProfiles
+        #expect(Set(nestedProfiles.keys) == Set(inheritedProfiles.keys))
+        for (identity, nested) in nestedProfiles {
+            let inherited = try #require(inheritedProfiles[identity])
+            let ruleIDs = Set(inherited.fields.flatMap { GeneratedProfileValidation.inheritedInvariantFields[$0].checks.map(\.id) })
+            #expect(nested.unmappedRuleCount == inherited.unmappedRuleCount + ruleIDs.count, "\(identity)")
+        }
+    }
 }

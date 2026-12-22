@@ -4,6 +4,7 @@
 #
 # SPDX-License-Identifier: MIT
 
+from copy import deepcopy
 import json
 import os
 import subprocess
@@ -249,6 +250,8 @@ class ProfileGenerationTests(unittest.TestCase):
             self.assertFalse((direct_ids | nested_ids) & unresolved_ids)
             self.assertEqual(snapshots[identity], direct_ids | nested_ids | unresolved_ids)
             self.assertFalse(profile["complete"])
+        self.assert_pinned_inherited_coverage(report, nested)
+
         facts = report["heartRateFacts"]
         self.assertEqual(facts["imposedProfiles"], [generator.HEART_RATE])
         self.assertEqual(facts["inheritedProfiles"], [generator.VITAL_SIGNS])
@@ -284,6 +287,202 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertEqual(facts["withingsProvider"]["fixedCode"], "withings")
         self.assertFalse(any(ref["resolution"] != "resolved" for ref in report["references"]
                              if ref["relation"] in {"base", "imposed"}))
+
+    def assert_pinned_inherited_coverage(self, report, nested):
+        from generate_grove_fhir_inherited_invariants import EXPRESSIONS
+
+        inherited = report["inheritedInvariantCoverage"]
+        profiles = inherited["profiles"]
+        members, shapes, fields = (inherited[key] for key in ("members", "shapes", "fields"))
+        self.assertEqual(len(profiles), 305)
+        applications = {"urlSliceApplications": 0, "effectiveChoiceApplications": 0}
+        prior = {tuple(profile["identity"]): profile for profile in nested["profiles"]}
+        snapshots = {tuple(row["identity"]): row for row in report["snapshots"]}
+        self.assertEqual({tuple(profile["identity"]) for profile in profiles}, set(prior))
+        for profile in profiles:
+            identity = tuple(profile["identity"])
+            row = snapshots[identity]
+            mapped = set()
+            for field_index in profile["fieldIndexes"]:
+                field = fields[field_index]
+                path_members = [members[i] for i in field["parents"] + [field["target"]]]
+                self.assertTrue(all(member["arms"] for member in path_members))
+                path = ".".join([row["type"]] + [
+                    member["logical"] + ("[x]" if member["choice"] else "") for member in path_members
+                ])
+                expected_element = path
+                if "effectiveChoice" in field:
+                    applications["effectiveChoiceApplications"] += len(field["checks"])
+                    if choice_element := field["effectiveChoice"].get("element"):
+                        expected_element = choice_element + path[len("Observation.effective[x]"):]
+                if "urlSlice" in field:
+                    if "effectiveChoice" not in field:
+                        applications["urlSliceApplications"] += len(field["checks"])
+                    expected_element = field["urlSlice"]["element"]
+                for check in field["checks"]:
+                    identifier = check["ruleID"]
+                    self.assertNotIn(identifier, mapped)
+                    mapped.add(identifier)
+                    rule = report["rules"][identifier]
+                    source, expression, predicate = EXPRESSIONS[rule["value"]["key"]]
+                    self.assertEqual(rule["element"], expected_element)
+                    self.assertEqual(rule["path"], path)
+                    self.assertEqual(rule["value"]["expression"], expression)
+                    self.assertEqual(rule["value"]["severity"], "error")
+                    self.assertEqual(check["predicate"], predicate)
+                    self.assertIn(rule["value"]["source"], {generator.FHIR + source, generator.FHIR + source + "|4.0.1"})
+            residual = set(profile["unmappedRuleIDs"])
+            self.assertEqual(mapped | residual, set(prior[identity]["unmappedRuleIDs"]))
+            self.assertFalse(mapped & residual)
+            for key in ("effectiveRuleCount", "unresolvedReferenceIDs", "requiredImposedProfiles", "unresolvedProfileReferenceIDs"):
+                self.assertEqual(profile[key], prior[identity][key])
+            self.assertFalse(profile["complete"])
+
+        self.assertEqual(applications, {key: inherited[key] for key in applications})
+        self.assertTrue(all(applications.values()))
+        self.assertTrue(all(count >= 0 for count in inherited["excludedRuleCounts"].values()))
+
+        [mobile] = [profile for profile in profiles if profile["identity"][1] == generator.MOBILE]
+        mobile_fields = [fields[i] for i in mobile["fieldIndexes"]]
+        [extension] = [field for field in mobile_fields if not field["parents"] and "urlSlice" not in field and members[field["target"]]["logical"] == "extension"]
+        [arm] = members[extension["target"]]["arms"]
+        [child] = [members[i] for i in shapes[arm["shape"]]["children"] if members[i]["logical"] == "extension"]
+        self.assertTrue(child["repeating"])
+        self.assertEqual([arm["typeCode"] for arm in child["arms"]], ["Extension"])
+        [choice] = [field for field in mobile_fields if not field["parents"] and members[field["target"]]["logical"] == "value"]
+        self.assertEqual([arm["name"] for arm in members[choice["target"]]["arms"]], ["valueQuantity"])
+        self.assertIn("valueString", members[choice["target"]]["knownNames"])
+
+    @unittest.skipUnless(os.getenv("GROVE_PROFILE_SOURCE_EVIDENCE") and os.getenv("GROVE_PROFILE_VALIDATOR_ASSETS"),
+                         "exact offline package evidence is not configured")
+    def test_inherited_invariants_refuse_semantic_drift_and_slice_ancestors(self):
+        from generate_grove_fhir_inherited_invariants import generated_inherited_invariants
+
+        source = generator.read_source(Path(os.environ["GROVE_PROFILE_SOURCE_EVIDENCE"]))
+        assets = Path(os.environ["GROVE_PROFILE_VALIDATOR_ASSETS"])
+        packages, archives, roots, closure = generator.verified_inputs(source, assets)
+        index = generator.load_resources(packages, archives, closure, assets)
+        report = generator.inventory(index, roots, packages, closure, generator.heart_rate_facts(index, roots, source.machine))
+        direct = generator.structural_rule_coverage(index, report)
+        nested = generator.nested_structural_rule_coverage(index, report, direct)
+        inherited = generated_inherited_invariants(index, report, direct, nested)
+        [mobile] = [p for p in inherited["profiles"] if p["identity"][1] == generator.MOBILE]
+        checks = [check for i in mobile["fieldIndexes"] for check in inherited["fields"][i]["checks"]]
+        [rule_id] = [check["ruleID"] for check in checks if report["rules"][check["ruleID"]]["element"] == "Observation.status"]
+        for change in ({"expression": "true"}, {"source": "http://example.org/Other"}):
+            rules = list(report["rules"])
+            rules[rule_id] = deepcopy(rules[rule_id])
+            rules[rule_id]["value"].update(change)
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "inherited invariant provenance disagreement"):
+                generated_inherited_invariants(index, {**report, "rules": rules}, direct, nested)
+        [questionnaire] = [p for p in inherited["profiles"] if p["identity"][1].endswith("/grove-questionnaire")]
+        resource = index.resources[(*questionnaire["identity"], "StructureDefinition")]
+        item = generator.rows(resource)["Questionnaire.item"]
+        item["slicing"] = {"discriminator": [{"type": "value", "path": "linkId"}], "rules": "open"}
+        updated = generated_inherited_invariants(index, report, direct, nested)
+        [profile] = [p for p in updated["profiles"] if p["identity"] == questionnaire["identity"]]
+        for field_index in profile["fieldIndexes"]:
+            field = updated["fields"][field_index]
+            self.assertFalse(any(updated["members"][member]["logical"] == "item" for member in field["parents"]))
+
+        self.assert_url_slices(index, inherited)
+        self.assert_effective_choices(index, report)
+
+
+    def assert_url_slices(self, index, inherited):
+        from generate_grove_fhir_inherited_invariants import extension_slice_selectors
+        [mobile] = [p for p in inherited["profiles"] if p["identity"][1] == generator.MOBILE]
+        resource = index.resources[(*mobile["identity"], "StructureDefinition")]
+        elements = generator.rows(resource)
+        aggregate = elements["Observation.extension"]
+        selectors = extension_slice_selectors(index, mobile["identity"][0], aggregate, elements)
+        self.assertEqual(set(selectors), {
+            "Observation.extension:writerRecordVersion", "Observation.extension:recordingMethod",
+            "Observation.extension:gatewayDevice", "Observation.extension:researchStudy",
+        })
+        writer = selectors["Observation.extension:writerRecordVersion"]
+        self.assertEqual(writer["url"], generator.GROVE + "mobile/StructureDefinition/grove-writer-record-version")
+        self.assertEqual(writer["profile"][1], writer["url"])
+        for mutation in ("wrongDiscriminator", "duplicateURL", "unknownProfile", "reslice", "localURL", "rootPattern"):
+            changed = deepcopy(elements)
+            if mutation == "wrongDiscriminator":
+                changed["Observation.extension"]["slicing"]["discriminator"][0]["path"] = "value"
+            elif mutation == "duplicateURL":
+                changed["Observation.extension:recordingMethod"]["type"] = deepcopy(
+                    changed["Observation.extension:writerRecordVersion"]["type"])
+            elif mutation == "unknownProfile":
+                changed["Observation.extension:recordingMethod"]["type"][0]["profile"] = ["https://example.org/unknown"]
+            elif mutation == "reslice":
+                e = changed["Observation.extension:recordingMethod"]
+                e["slicing"] = {"discriminator": [{"type": "value", "path": "url"}], "rules": "open"}
+            elif mutation == "localURL":
+                changed["Observation.extension:gatewayDevice.url"]["fixedUri"] = "https://example.org/other"
+            else:
+                changed["Observation.extension:gatewayDevice"]["patternExtension"] = {"url": "https://example.org/other"}
+            with self.subTest(mutation=mutation):
+                self.assertEqual(extension_slice_selectors(
+                    index, mobile["identity"][0], changed["Observation.extension"], changed), {})
+        target = index.resources[(*writer["profile"], "StructureDefinition")]
+        for location in ("Observation.extension", "Observation.extension:recordingMethod", "Observation.extension:gatewayDevice.url"):
+            changed = deepcopy(elements)
+            changed[location]["isModifier"] = True
+            with self.subTest(modifierLocation=location):
+                self.assertEqual(extension_slice_selectors(
+                    index, mobile["identity"][0], changed["Observation.extension"], changed), {})
+        target_root = generator.rows(target)["Extension"]
+        saved_root = deepcopy(target_root)
+        try:
+            target_root["isModifier"] = True
+            self.assertEqual(extension_slice_selectors(index, mobile["identity"][0], aggregate, elements), {})
+        finally:
+            target_root.clear()
+            target_root.update(saved_root)
+        url_element = generator.rows(target)["Extension.url"]
+        original = deepcopy(url_element)
+        try:
+            url_element["patternUri"] = "https://example.org/conflict"
+            self.assertEqual(extension_slice_selectors(index, mobile["identity"][0], aggregate, elements), {})
+        finally:
+            url_element.clear()
+            url_element.update(original)
+        original_base = target["baseDefinition"]
+        try:
+            target["baseDefinition"] = "http://hl7.org/fhir/StructureDefinition/Element"
+            self.assertEqual(extension_slice_selectors(index, mobile["identity"][0], aggregate, elements), {})
+        finally:
+            target["baseDefinition"] = original_base
+
+    def assert_effective_choices(self, index, report):
+        from generate_grove_fhir_inherited_invariants import effective_choice_slices
+        mobile = next(row for row in report["snapshots"] if row["identity"][1] == generator.MOBILE)
+        narrowed = next(row for row in report["snapshots"] if row["identity"][1].endswith("/grove-mobile-step-count"))
+        for row, expected in ((mobile, {"dateTime", "Period"}), (narrowed, {"Period"})):
+            elements = generator.rows(index.resources[(*row["identity"], "StructureDefinition")])
+            proof = effective_choice_slices(index, row["identity"][0], elements)
+            self.assertIsNotNone(proof)
+            self.assertEqual(set(proof[2].values()), expected)
+        elements = generator.rows(index.resources[(*mobile["identity"], "StructureDefinition")])
+        for mutation in ("open", "ordered", "wrongDiscriminator", "duplicateType", "missingSibling", "reslice"):
+            changed = deepcopy(elements)
+            root = changed["Observation.effective[x]"]
+            if mutation == "open":
+                root["slicing"]["rules"] = "open"
+            elif mutation == "ordered":
+                root["slicing"]["ordered"] = True
+            elif mutation == "wrongDiscriminator":
+                root["slicing"]["discriminator"] = [{"type": "value", "path": "$this"}]
+            elif mutation == "duplicateType":
+                changed["Observation.effective[x]:effectivePeriod"]["type"] = [{"code": "dateTime"}]
+            elif mutation == "missingSibling":
+                del changed["Observation.effective[x]:effectivePeriod"]
+            else:
+                changed["Observation.effective[x]:effectivePeriod"]["sliceName"] = "effectivePeriod/other"
+            with self.subTest(mutation=mutation):
+                self.assertIsNone(effective_choice_slices(index, mobile["identity"][0], changed))
+        changed = deepcopy(elements)
+        changed["Observation.effective[x]"]["type"] = [{"code": "Period"}]
+        changed["Observation.effective[x]:effectiveDateTime"]["min"] = 1
+        self.assertIsNone(effective_choice_slices(index, mobile["identity"][0], changed))
 
 
 if __name__ == "__main__":

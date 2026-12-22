@@ -16,7 +16,7 @@ package enum GeneratedProfileValidation {
     package static let fhirVersion = "4.0.1"
     package static let buildProvenanceSHA256 = "817129cce3595c8ed916a995efe4a4007e44d35bdb3cbe582c5f639249e34680"
     package static let sourceEvidenceSHA256 = "e8b44ce5303143d29835f4eb3398e9115bc2594167a17dbaba4a713590becb11"
-    package static let coverageSHA256 = "9d11beffe592abd32c4ddc1701a5cd456286946e557cd3955228189fd4a326c8"
+    package static let coverageSHA256 = "104f1ddd89d71c5479e1e8451f7954b0cf3a7a6b380b95f6c5a59f0569f45fc6"
     package static let nativeAdmissionQualified = false
 
     package struct Cardinality: Hashable, Sendable {
@@ -2831,5 +2831,4537 @@ package enum GeneratedProfileValidation {
         ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-qt-interval", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
         ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-vascular-age", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
         ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-visceral-fat-index", "0.10.0"]: .init(fields: [67, 68, 69, 70, 71, 72, 73, 74], effectiveRuleCount: 723, unmappedRuleCount: 697, unresolvedReferenceCount: 179, requiredImposedProfiles: [], unresolvedProfileReferenceIDs: []),
+    ]
+
+    // Shared wire occurrence plans for inherited element invariants.
+    static let inheritedInvariantMembers: [InheritedInvariantEvaluator.Member] = [
+        .init(logical: "id", choice: false, knownNames: ["id", "_id"], arms: [
+            .init(name: "id", repeating: false, wireKind: .string, representation: .scalar, typeCode: "http://hl7.org/fhirpath/System.String", shape: nil),
+        ]),
+        .init(logical: "extension", choice: false, knownNames: ["extension", "_extension"], arms: [
+        ]),
+        .init(logical: "versionId", choice: false, knownNames: ["versionId", "_versionId"], arms: [
+            .init(name: "versionId", repeating: false, wireKind: .string, representation: .primitive, typeCode: "id", shape: nil),
+        ]),
+        .init(logical: "lastUpdated", choice: false, knownNames: ["lastUpdated", "_lastUpdated"], arms: [
+            .init(name: "lastUpdated", repeating: false, wireKind: .string, representation: .primitive, typeCode: "instant", shape: nil),
+        ]),
+        .init(logical: "source", choice: false, knownNames: ["source", "_source"], arms: [
+            .init(name: "source", repeating: false, wireKind: .string, representation: .primitive, typeCode: "uri", shape: nil),
+        ]),
+        .init(logical: "profile", choice: false, knownNames: ["profile", "_profile"], arms: [
+            .init(name: "profile", repeating: true, wireKind: .string, representation: .primitive, typeCode: "canonical", shape: nil),
+        ]),
+        .init(logical: "security", choice: false, knownNames: ["security", "_security"], arms: [
+            .init(name: "security", repeating: true, wireKind: .object, representation: .object, typeCode: "Coding", shape: nil),
+        ]),
+        .init(logical: "tag", choice: false, knownNames: ["tag", "_tag"], arms: [
+            .init(name: "tag", repeating: true, wireKind: .object, representation: .object, typeCode: "Coding", shape: nil),
+        ]),
+        .init(logical: "meta", choice: false, knownNames: ["meta", "_meta"], arms: [
+            .init(name: "meta", repeating: false, wireKind: .object, representation: .object, typeCode: "Meta", shape: 0),
+        ]),
+        .init(logical: "language", choice: false, knownNames: ["language", "_language"], arms: [
+            .init(name: "language", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "status", choice: false, knownNames: ["status", "_status"], arms: [
+            .init(name: "status", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "div", choice: false, knownNames: ["div", "_div"], arms: [
+        ]),
+        .init(logical: "text", choice: false, knownNames: ["text", "_text"], arms: [
+            .init(name: "text", repeating: false, wireKind: .object, representation: .object, typeCode: "Narrative", shape: 1),
+        ]),
+        .init(logical: "extension", choice: false, knownNames: ["extension", "_extension"], arms: [
+            .init(name: "extension", repeating: true, wireKind: .object, representation: .object, typeCode: "Extension", shape: nil),
+        ]),
+        .init(logical: "url", choice: false, knownNames: ["url", "_url"], arms: [
+            .init(name: "url", repeating: false, wireKind: .string, representation: .scalar, typeCode: "http://hl7.org/fhirpath/System.String", shape: nil),
+        ]),
+        .init(logical: "value", choice: true, knownNames: ["valueBase64Binary", "_valueBase64Binary", "valueBoolean", "_valueBoolean", "valueCanonical", "_valueCanonical", "valueCode", "_valueCode", "valueDate", "_valueDate", "valueDateTime", "_valueDateTime", "valueDecimal", "_valueDecimal", "valueId", "_valueId", "valueInstant", "_valueInstant", "valueInteger", "_valueInteger", "valueMarkdown", "_valueMarkdown", "valueOid", "_valueOid", "valuePositiveInt", "_valuePositiveInt", "valueString", "_valueString", "valueTime", "_valueTime", "valueUnsignedInt", "_valueUnsignedInt", "valueUri", "_valueUri", "valueUrl", "_valueUrl", "valueUuid", "_valueUuid", "valueAddress", "_valueAddress", "valueAge", "_valueAge", "valueAnnotation", "_valueAnnotation", "valueAttachment", "_valueAttachment", "valueCodeableConcept", "_valueCodeableConcept", "valueCoding", "_valueCoding", "valueContactPoint", "_valueContactPoint", "valueCount", "_valueCount", "valueDistance", "_valueDistance", "valueDuration", "_valueDuration", "valueHumanName", "_valueHumanName", "valueIdentifier", "_valueIdentifier", "valueMoney", "_valueMoney", "valuePeriod", "_valuePeriod", "valueQuantity", "_valueQuantity", "valueRange", "_valueRange", "valueRatio", "_valueRatio", "valueReference", "_valueReference", "valueSampledData", "_valueSampledData", "valueSignature", "_valueSignature", "valueTiming", "_valueTiming", "valueContactDetail", "_valueContactDetail", "valueContributor", "_valueContributor", "valueDataRequirement", "_valueDataRequirement", "valueExpression", "_valueExpression", "valueParameterDefinition", "_valueParameterDefinition", "valueRelatedArtifact", "_valueRelatedArtifact", "valueTriggerDefinition", "_valueTriggerDefinition", "valueUsageContext", "_valueUsageContext", "valueDosage", "_valueDosage", "valueMeta", "_valueMeta"], arms: [
+            .init(name: "valueBoolean", repeating: false, wireKind: .boolean, representation: .primitive, typeCode: "boolean", shape: nil),
+            .init(name: "valueCanonical", repeating: false, wireKind: .string, representation: .primitive, typeCode: "canonical", shape: nil),
+            .init(name: "valueCode", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+            .init(name: "valueDateTime", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+            .init(name: "valueDecimal", repeating: false, wireKind: .number, representation: .primitive, typeCode: "decimal", shape: nil),
+            .init(name: "valueId", repeating: false, wireKind: .string, representation: .primitive, typeCode: "id", shape: nil),
+            .init(name: "valueInstant", repeating: false, wireKind: .string, representation: .primitive, typeCode: "instant", shape: nil),
+            .init(name: "valueInteger", repeating: false, wireKind: .number, representation: .primitive, typeCode: "integer", shape: nil),
+            .init(name: "valueMarkdown", repeating: false, wireKind: .string, representation: .primitive, typeCode: "markdown", shape: nil),
+            .init(name: "valuePositiveInt", repeating: false, wireKind: .number, representation: .primitive, typeCode: "positiveInt", shape: nil),
+            .init(name: "valueString", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+            .init(name: "valueUnsignedInt", repeating: false, wireKind: .number, representation: .primitive, typeCode: "unsignedInt", shape: nil),
+            .init(name: "valueUri", repeating: false, wireKind: .string, representation: .primitive, typeCode: "uri", shape: nil),
+            .init(name: "valueUrl", repeating: false, wireKind: .string, representation: .primitive, typeCode: "url", shape: nil),
+            .init(name: "valueAnnotation", repeating: false, wireKind: .object, representation: .object, typeCode: "Annotation", shape: nil),
+            .init(name: "valueAttachment", repeating: false, wireKind: .object, representation: .object, typeCode: "Attachment", shape: nil),
+            .init(name: "valueCodeableConcept", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+            .init(name: "valueCoding", repeating: false, wireKind: .object, representation: .object, typeCode: "Coding", shape: nil),
+            .init(name: "valueContactPoint", repeating: false, wireKind: .object, representation: .object, typeCode: "ContactPoint", shape: nil),
+            .init(name: "valueIdentifier", repeating: false, wireKind: .object, representation: .object, typeCode: "Identifier", shape: nil),
+            .init(name: "valuePeriod", repeating: false, wireKind: .object, representation: .object, typeCode: "Period", shape: nil),
+            .init(name: "valueQuantity", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: nil),
+            .init(name: "valueReference", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+            .init(name: "valueSignature", repeating: false, wireKind: .object, representation: .object, typeCode: "Signature", shape: nil),
+            .init(name: "valueContactDetail", repeating: false, wireKind: .object, representation: .object, typeCode: "ContactDetail", shape: nil),
+            .init(name: "valueRelatedArtifact", repeating: false, wireKind: .object, representation: .object, typeCode: "RelatedArtifact", shape: nil),
+            .init(name: "valueUsageContext", repeating: false, wireKind: .object, representation: .object, typeCode: "UsageContext", shape: nil),
+            .init(name: "valueDosage", repeating: false, wireKind: .object, representation: .object, typeCode: "Dosage", shape: nil),
+            .init(name: "valueMeta", repeating: false, wireKind: .object, representation: .object, typeCode: "Meta", shape: nil),
+        ]),
+        .init(logical: "extension", choice: false, knownNames: ["extension", "_extension"], arms: [
+            .init(name: "extension", repeating: true, wireKind: .object, representation: .object, typeCode: "Extension", shape: 2),
+        ]),
+        .init(logical: "url", choice: false, knownNames: ["url", "_url"], arms: [
+            .init(name: "url", repeating: false, wireKind: .string, representation: .primitive, typeCode: "uri", shape: nil),
+        ]),
+        .init(logical: "use", choice: false, knownNames: ["use", "_use"], arms: [
+            .init(name: "use", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "type", choice: false, knownNames: ["type", "_type"], arms: [
+            .init(name: "type", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "system", choice: false, knownNames: ["system", "_system"], arms: [
+            .init(name: "system", repeating: false, wireKind: .string, representation: .primitive, typeCode: "uri", shape: nil),
+        ]),
+        .init(logical: "value", choice: false, knownNames: ["value", "_value"], arms: [
+            .init(name: "value", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "period", choice: false, knownNames: ["period", "_period"], arms: [
+            .init(name: "period", repeating: false, wireKind: .object, representation: .object, typeCode: "Period", shape: nil),
+        ]),
+        .init(logical: "assigner", choice: false, knownNames: ["assigner", "_assigner"], arms: [
+            .init(name: "assigner", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "identifier", choice: false, knownNames: ["identifier", "_identifier"], arms: [
+            .init(name: "identifier", repeating: true, wireKind: .object, representation: .object, typeCode: "Identifier", shape: 3),
+        ]),
+        .init(logical: "version", choice: false, knownNames: ["version", "_version"], arms: [
+            .init(name: "version", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "name", choice: false, knownNames: ["name", "_name"], arms: [
+            .init(name: "name", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "title", choice: false, knownNames: ["title", "_title"], arms: [
+            .init(name: "title", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "subtitle", choice: false, knownNames: ["subtitle", "_subtitle"], arms: [
+            .init(name: "subtitle", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "experimental", choice: false, knownNames: ["experimental", "_experimental"], arms: [
+            .init(name: "experimental", repeating: false, wireKind: .boolean, representation: .primitive, typeCode: "boolean", shape: nil),
+        ]),
+        .init(logical: "coding", choice: false, knownNames: ["coding", "_coding"], arms: [
+            .init(name: "coding", repeating: true, wireKind: .object, representation: .object, typeCode: "Coding", shape: nil),
+        ]),
+        .init(logical: "text", choice: false, knownNames: ["text", "_text"], arms: [
+            .init(name: "text", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "reference", choice: false, knownNames: ["reference", "_reference"], arms: [
+            .init(name: "reference", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "type", choice: false, knownNames: ["type", "_type"], arms: [
+            .init(name: "type", repeating: false, wireKind: .string, representation: .primitive, typeCode: "uri", shape: nil),
+        ]),
+        .init(logical: "identifier", choice: false, knownNames: ["identifier", "_identifier"], arms: [
+            .init(name: "identifier", repeating: false, wireKind: .object, representation: .object, typeCode: "Identifier", shape: nil),
+        ]),
+        .init(logical: "display", choice: false, knownNames: ["display", "_display"], arms: [
+            .init(name: "display", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "subject", choice: true, knownNames: ["subjectCodeableConcept", "_subjectCodeableConcept", "subjectReference", "_subjectReference"], arms: [
+            .init(name: "subjectCodeableConcept", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+            .init(name: "subjectReference", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "date", choice: false, knownNames: ["date", "_date"], arms: [
+            .init(name: "date", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+        ]),
+        .init(logical: "publisher", choice: false, knownNames: ["publisher", "_publisher"], arms: [
+            .init(name: "publisher", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "telecom", choice: false, knownNames: ["telecom", "_telecom"], arms: [
+            .init(name: "telecom", repeating: true, wireKind: .object, representation: .object, typeCode: "ContactPoint", shape: nil),
+        ]),
+        .init(logical: "contact", choice: false, knownNames: ["contact", "_contact"], arms: [
+            .init(name: "contact", repeating: true, wireKind: .object, representation: .object, typeCode: "ContactDetail", shape: 6),
+        ]),
+        .init(logical: "description", choice: false, knownNames: ["description", "_description"], arms: [
+            .init(name: "description", repeating: false, wireKind: .string, representation: .primitive, typeCode: "markdown", shape: nil),
+        ]),
+        .init(logical: "code", choice: false, knownNames: ["code", "_code"], arms: [
+            .init(name: "code", repeating: false, wireKind: .object, representation: .object, typeCode: "Coding", shape: nil),
+        ]),
+        .init(logical: "value", choice: true, knownNames: ["valueCodeableConcept", "_valueCodeableConcept", "valueQuantity", "_valueQuantity", "valueRange", "_valueRange", "valueReference", "_valueReference"], arms: [
+            .init(name: "valueCodeableConcept", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+            .init(name: "valueQuantity", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: nil),
+            .init(name: "valueReference", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "useContext", choice: false, knownNames: ["useContext", "_useContext"], arms: [
+            .init(name: "useContext", repeating: true, wireKind: .object, representation: .object, typeCode: "UsageContext", shape: 7),
+        ]),
+        .init(logical: "jurisdiction", choice: false, knownNames: ["jurisdiction", "_jurisdiction"], arms: [
+            .init(name: "jurisdiction", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "purpose", choice: false, knownNames: ["purpose", "_purpose"], arms: [
+            .init(name: "purpose", repeating: false, wireKind: .string, representation: .primitive, typeCode: "markdown", shape: nil),
+        ]),
+        .init(logical: "usage", choice: false, knownNames: ["usage", "_usage"], arms: [
+            .init(name: "usage", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "copyright", choice: false, knownNames: ["copyright", "_copyright"], arms: [
+            .init(name: "copyright", repeating: false, wireKind: .string, representation: .primitive, typeCode: "markdown", shape: nil),
+        ]),
+        .init(logical: "start", choice: false, knownNames: ["start", "_start"], arms: [
+            .init(name: "start", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+        ]),
+        .init(logical: "end", choice: false, knownNames: ["end", "_end"], arms: [
+            .init(name: "end", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+        ]),
+        .init(logical: "effectivePeriod", choice: false, knownNames: ["effectivePeriod", "_effectivePeriod"], arms: [
+            .init(name: "effectivePeriod", repeating: false, wireKind: .object, representation: .object, typeCode: "Period", shape: 8),
+        ]),
+        .init(logical: "topic", choice: false, knownNames: ["topic", "_topic"], arms: [
+            .init(name: "topic", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "author", choice: false, knownNames: ["author", "_author"], arms: [
+            .init(name: "author", repeating: true, wireKind: .object, representation: .object, typeCode: "ContactDetail", shape: 6),
+        ]),
+        .init(logical: "editor", choice: false, knownNames: ["editor", "_editor"], arms: [
+            .init(name: "editor", repeating: true, wireKind: .object, representation: .object, typeCode: "ContactDetail", shape: 6),
+        ]),
+        .init(logical: "reviewer", choice: false, knownNames: ["reviewer", "_reviewer"], arms: [
+            .init(name: "reviewer", repeating: true, wireKind: .object, representation: .object, typeCode: "ContactDetail", shape: 6),
+        ]),
+        .init(logical: "endorser", choice: false, knownNames: ["endorser", "_endorser"], arms: [
+            .init(name: "endorser", repeating: true, wireKind: .object, representation: .object, typeCode: "ContactDetail", shape: 6),
+        ]),
+        .init(logical: "type", choice: false, knownNames: ["type", "_type"], arms: [
+            .init(name: "type", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "label", choice: false, knownNames: ["label", "_label"], arms: [
+            .init(name: "label", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "citation", choice: false, knownNames: ["citation", "_citation"], arms: [
+            .init(name: "citation", repeating: false, wireKind: .string, representation: .primitive, typeCode: "markdown", shape: nil),
+        ]),
+        .init(logical: "url", choice: false, knownNames: ["url", "_url"], arms: [
+            .init(name: "url", repeating: false, wireKind: .string, representation: .primitive, typeCode: "url", shape: nil),
+        ]),
+        .init(logical: "document", choice: false, knownNames: ["document", "_document"], arms: [
+            .init(name: "document", repeating: false, wireKind: .object, representation: .object, typeCode: "Attachment", shape: nil),
+        ]),
+        .init(logical: "resource", choice: false, knownNames: ["resource", "_resource"], arms: [
+            .init(name: "resource", repeating: false, wireKind: .string, representation: .primitive, typeCode: "canonical", shape: nil),
+        ]),
+        .init(logical: "relatedArtifact", choice: false, knownNames: ["relatedArtifact", "_relatedArtifact"], arms: [
+            .init(name: "relatedArtifact", repeating: true, wireKind: .object, representation: .object, typeCode: "RelatedArtifact", shape: 9),
+        ]),
+        .init(logical: "library", choice: false, knownNames: ["library", "_library"], arms: [
+            .init(name: "library", repeating: true, wireKind: .string, representation: .primitive, typeCode: "canonical", shape: nil),
+        ]),
+        .init(logical: "kind", choice: false, knownNames: ["kind", "_kind"], arms: [
+            .init(name: "kind", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "profile", choice: false, knownNames: ["profile", "_profile"], arms: [
+            .init(name: "profile", repeating: false, wireKind: .string, representation: .primitive, typeCode: "canonical", shape: nil),
+        ]),
+        .init(logical: "code", choice: false, knownNames: ["code", "_code"], arms: [
+            .init(name: "code", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "intent", choice: false, knownNames: ["intent", "_intent"], arms: [
+            .init(name: "intent", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "priority", choice: false, knownNames: ["priority", "_priority"], arms: [
+            .init(name: "priority", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "doNotPerform", choice: false, knownNames: ["doNotPerform", "_doNotPerform"], arms: [
+            .init(name: "doNotPerform", repeating: false, wireKind: .boolean, representation: .primitive, typeCode: "boolean", shape: nil),
+        ]),
+        .init(logical: "timing", choice: true, knownNames: ["timingTiming", "_timingTiming", "timingDateTime", "_timingDateTime", "timingAge", "_timingAge", "timingPeriod", "_timingPeriod", "timingRange", "_timingRange", "timingDuration", "_timingDuration"], arms: [
+            .init(name: "timingDateTime", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+            .init(name: "timingPeriod", repeating: false, wireKind: .object, representation: .object, typeCode: "Period", shape: 8),
+        ]),
+        .init(logical: "location", choice: false, knownNames: ["location", "_location"], arms: [
+            .init(name: "location", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "modifierExtension", choice: false, knownNames: ["modifierExtension", "_modifierExtension"], arms: [
+            .init(name: "modifierExtension", repeating: true, wireKind: .object, representation: .object, typeCode: "Extension", shape: nil),
+        ]),
+        .init(logical: "role", choice: false, knownNames: ["role", "_role"], arms: [
+            .init(name: "role", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "participant", choice: false, knownNames: ["participant", "_participant"], arms: [
+            .init(name: "participant", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 10),
+        ]),
+        .init(logical: "participant", choice: false, knownNames: ["participant", "_participant"], arms: [
+            .init(name: "participant", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "role", choice: false, knownNames: ["role", "_role"], arms: [
+            .init(name: "role", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "product", choice: true, knownNames: ["productReference", "_productReference", "productCodeableConcept", "_productCodeableConcept"], arms: [
+            .init(name: "productReference", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+            .init(name: "productCodeableConcept", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "value", choice: false, knownNames: ["value", "_value"], arms: [
+            .init(name: "value", repeating: false, wireKind: .number, representation: .primitive, typeCode: "decimal", shape: nil),
+        ]),
+        .init(logical: "comparator", choice: false, knownNames: ["comparator", "_comparator"], arms: [
+            .init(name: "comparator", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "unit", choice: false, knownNames: ["unit", "_unit"], arms: [
+            .init(name: "unit", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "code", choice: false, knownNames: ["code", "_code"], arms: [
+            .init(name: "code", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "quantity", choice: false, knownNames: ["quantity", "_quantity"], arms: [
+            .init(name: "quantity", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: 11),
+        ]),
+        .init(logical: "sequence", choice: false, knownNames: ["sequence", "_sequence"], arms: [
+            .init(name: "sequence", repeating: false, wireKind: .number, representation: .primitive, typeCode: "integer", shape: nil),
+        ]),
+        .init(logical: "additionalInstruction", choice: false, knownNames: ["additionalInstruction", "_additionalInstruction"], arms: [
+            .init(name: "additionalInstruction", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "patientInstruction", choice: false, knownNames: ["patientInstruction", "_patientInstruction"], arms: [
+            .init(name: "patientInstruction", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "timing", choice: false, knownNames: ["timing", "_timing"], arms: [
+        ]),
+        .init(logical: "asNeeded", choice: true, knownNames: ["asNeededBoolean", "_asNeededBoolean", "asNeededCodeableConcept", "_asNeededCodeableConcept"], arms: [
+            .init(name: "asNeededBoolean", repeating: false, wireKind: .boolean, representation: .primitive, typeCode: "boolean", shape: nil),
+            .init(name: "asNeededCodeableConcept", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "site", choice: false, knownNames: ["site", "_site"], arms: [
+            .init(name: "site", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "route", choice: false, knownNames: ["route", "_route"], arms: [
+            .init(name: "route", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "method", choice: false, knownNames: ["method", "_method"], arms: [
+            .init(name: "method", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "doseAndRate", choice: false, knownNames: ["doseAndRate", "_doseAndRate"], arms: [
+        ]),
+        .init(logical: "maxDosePerPeriod", choice: false, knownNames: ["maxDosePerPeriod", "_maxDosePerPeriod"], arms: [
+        ]),
+        .init(logical: "maxDosePerAdministration", choice: false, knownNames: ["maxDosePerAdministration", "_maxDosePerAdministration"], arms: [
+            .init(name: "maxDosePerAdministration", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: nil),
+        ]),
+        .init(logical: "maxDosePerLifetime", choice: false, knownNames: ["maxDosePerLifetime", "_maxDosePerLifetime"], arms: [
+            .init(name: "maxDosePerLifetime", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: nil),
+        ]),
+        .init(logical: "dosage", choice: false, knownNames: ["dosage", "_dosage"], arms: [
+            .init(name: "dosage", repeating: true, wireKind: .object, representation: .object, typeCode: "Dosage", shape: 12),
+        ]),
+        .init(logical: "bodySite", choice: false, knownNames: ["bodySite", "_bodySite"], arms: [
+            .init(name: "bodySite", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "specimenRequirement", choice: false, knownNames: ["specimenRequirement", "_specimenRequirement"], arms: [
+            .init(name: "specimenRequirement", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "observationRequirement", choice: false, knownNames: ["observationRequirement", "_observationRequirement"], arms: [
+            .init(name: "observationRequirement", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "observationResultRequirement", choice: false, knownNames: ["observationResultRequirement", "_observationResultRequirement"], arms: [
+            .init(name: "observationResultRequirement", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "transform", choice: false, knownNames: ["transform", "_transform"], arms: [
+            .init(name: "transform", repeating: false, wireKind: .string, representation: .primitive, typeCode: "canonical", shape: nil),
+        ]),
+        .init(logical: "path", choice: false, knownNames: ["path", "_path"], arms: [
+            .init(name: "path", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "expression", choice: false, knownNames: ["expression", "_expression"], arms: [
+        ]),
+        .init(logical: "dynamicValue", choice: false, knownNames: ["dynamicValue", "_dynamicValue"], arms: [
+            .init(name: "dynamicValue", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 13),
+        ]),
+        .init(logical: "dynamicValue", choice: false, knownNames: ["dynamicValue", "_dynamicValue"], arms: [
+            .init(name: "dynamicValue", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "identifier", choice: false, knownNames: ["identifier", "_identifier"], arms: [
+            .init(name: "identifier", repeating: false, wireKind: .object, representation: .object, typeCode: "Identifier", shape: 3),
+        ]),
+        .init(logical: "timestamp", choice: false, knownNames: ["timestamp", "_timestamp"], arms: [
+            .init(name: "timestamp", repeating: false, wireKind: .string, representation: .primitive, typeCode: "instant", shape: nil),
+        ]),
+        .init(logical: "total", choice: false, knownNames: ["total", "_total"], arms: [
+            .init(name: "total", repeating: false, wireKind: .number, representation: .primitive, typeCode: "unsignedInt", shape: nil),
+        ]),
+        .init(logical: "relation", choice: false, knownNames: ["relation", "_relation"], arms: [
+            .init(name: "relation", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "link", choice: false, knownNames: ["link", "_link"], arms: [
+            .init(name: "link", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 14),
+        ]),
+        .init(logical: "link", choice: false, knownNames: ["link", "_link"], arms: [
+            .init(name: "link", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "link", choice: false, knownNames: ["link", "_link"], arms: [
+        ]),
+        .init(logical: "fullUrl", choice: false, knownNames: ["fullUrl", "_fullUrl"], arms: [
+            .init(name: "fullUrl", repeating: false, wireKind: .string, representation: .primitive, typeCode: "uri", shape: nil),
+        ]),
+        .init(logical: "resource", choice: false, knownNames: ["resource", "_resource"], arms: [
+        ]),
+        .init(logical: "search", choice: false, knownNames: ["search", "_search"], arms: [
+            .init(name: "search", repeating: false, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "request", choice: false, knownNames: ["request", "_request"], arms: [
+            .init(name: "request", repeating: false, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "response", choice: false, knownNames: ["response", "_response"], arms: [
+            .init(name: "response", repeating: false, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "entry", choice: false, knownNames: ["entry", "_entry"], arms: [
+            .init(name: "entry", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 15),
+        ]),
+        .init(logical: "entry", choice: false, knownNames: ["entry", "_entry"], arms: [
+            .init(name: "entry", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "mode", choice: false, knownNames: ["mode", "_mode"], arms: [
+            .init(name: "mode", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "score", choice: false, knownNames: ["score", "_score"], arms: [
+            .init(name: "score", repeating: false, wireKind: .number, representation: .primitive, typeCode: "decimal", shape: nil),
+        ]),
+        .init(logical: "search", choice: false, knownNames: ["search", "_search"], arms: [
+            .init(name: "search", repeating: false, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 16),
+        ]),
+        .init(logical: "method", choice: false, knownNames: ["method", "_method"], arms: [
+            .init(name: "method", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "ifNoneMatch", choice: false, knownNames: ["ifNoneMatch", "_ifNoneMatch"], arms: [
+            .init(name: "ifNoneMatch", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "ifModifiedSince", choice: false, knownNames: ["ifModifiedSince", "_ifModifiedSince"], arms: [
+            .init(name: "ifModifiedSince", repeating: false, wireKind: .string, representation: .primitive, typeCode: "instant", shape: nil),
+        ]),
+        .init(logical: "ifMatch", choice: false, knownNames: ["ifMatch", "_ifMatch"], arms: [
+            .init(name: "ifMatch", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "ifNoneExist", choice: false, knownNames: ["ifNoneExist", "_ifNoneExist"], arms: [
+            .init(name: "ifNoneExist", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "request", choice: false, knownNames: ["request", "_request"], arms: [
+            .init(name: "request", repeating: false, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 17),
+        ]),
+        .init(logical: "status", choice: false, knownNames: ["status", "_status"], arms: [
+            .init(name: "status", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "location", choice: false, knownNames: ["location", "_location"], arms: [
+            .init(name: "location", repeating: false, wireKind: .string, representation: .primitive, typeCode: "uri", shape: nil),
+        ]),
+        .init(logical: "etag", choice: false, knownNames: ["etag", "_etag"], arms: [
+            .init(name: "etag", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "lastModified", choice: false, knownNames: ["lastModified", "_lastModified"], arms: [
+            .init(name: "lastModified", repeating: false, wireKind: .string, representation: .primitive, typeCode: "instant", shape: nil),
+        ]),
+        .init(logical: "outcome", choice: false, knownNames: ["outcome", "_outcome"], arms: [
+        ]),
+        .init(logical: "response", choice: false, knownNames: ["response", "_response"], arms: [
+            .init(name: "response", repeating: false, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 18),
+        ]),
+        .init(logical: "type", choice: false, knownNames: ["type", "_type"], arms: [
+            .init(name: "type", repeating: true, wireKind: .object, representation: .object, typeCode: "Coding", shape: nil),
+        ]),
+        .init(logical: "when", choice: false, knownNames: ["when", "_when"], arms: [
+            .init(name: "when", repeating: false, wireKind: .string, representation: .primitive, typeCode: "instant", shape: nil),
+        ]),
+        .init(logical: "who", choice: false, knownNames: ["who", "_who"], arms: [
+            .init(name: "who", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "onBehalfOf", choice: false, knownNames: ["onBehalfOf", "_onBehalfOf"], arms: [
+            .init(name: "onBehalfOf", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "targetFormat", choice: false, knownNames: ["targetFormat", "_targetFormat"], arms: [
+            .init(name: "targetFormat", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "sigFormat", choice: false, knownNames: ["sigFormat", "_sigFormat"], arms: [
+            .init(name: "sigFormat", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "data", choice: false, knownNames: ["data", "_data"], arms: [
+        ]),
+        .init(logical: "signature", choice: false, knownNames: ["signature", "_signature"], arms: [
+            .init(name: "signature", repeating: false, wireKind: .object, representation: .object, typeCode: "Signature", shape: 19),
+        ]),
+        .init(logical: "definition", choice: false, knownNames: ["definition", "_definition"], arms: [
+            .init(name: "definition", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "deviceIdentifier", choice: false, knownNames: ["deviceIdentifier", "_deviceIdentifier"], arms: [
+            .init(name: "deviceIdentifier", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "issuer", choice: false, knownNames: ["issuer", "_issuer"], arms: [
+            .init(name: "issuer", repeating: false, wireKind: .string, representation: .primitive, typeCode: "uri", shape: nil),
+        ]),
+        .init(logical: "jurisdiction", choice: false, knownNames: ["jurisdiction", "_jurisdiction"], arms: [
+            .init(name: "jurisdiction", repeating: false, wireKind: .string, representation: .primitive, typeCode: "uri", shape: nil),
+        ]),
+        .init(logical: "carrierAIDC", choice: false, knownNames: ["carrierAIDC", "_carrierAIDC"], arms: [
+        ]),
+        .init(logical: "carrierHRF", choice: false, knownNames: ["carrierHRF", "_carrierHRF"], arms: [
+            .init(name: "carrierHRF", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "entryType", choice: false, knownNames: ["entryType", "_entryType"], arms: [
+            .init(name: "entryType", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "udiCarrier", choice: false, knownNames: ["udiCarrier", "_udiCarrier"], arms: [
+            .init(name: "udiCarrier", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 20),
+        ]),
+        .init(logical: "udiCarrier", choice: false, knownNames: ["udiCarrier", "_udiCarrier"], arms: [
+            .init(name: "udiCarrier", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "statusReason", choice: false, knownNames: ["statusReason", "_statusReason"], arms: [
+            .init(name: "statusReason", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "distinctIdentifier", choice: false, knownNames: ["distinctIdentifier", "_distinctIdentifier"], arms: [
+            .init(name: "distinctIdentifier", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "manufacturer", choice: false, knownNames: ["manufacturer", "_manufacturer"], arms: [
+            .init(name: "manufacturer", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "manufactureDate", choice: false, knownNames: ["manufactureDate", "_manufactureDate"], arms: [
+            .init(name: "manufactureDate", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+        ]),
+        .init(logical: "expirationDate", choice: false, knownNames: ["expirationDate", "_expirationDate"], arms: [
+            .init(name: "expirationDate", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+        ]),
+        .init(logical: "lotNumber", choice: false, knownNames: ["lotNumber", "_lotNumber"], arms: [
+            .init(name: "lotNumber", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "serialNumber", choice: false, knownNames: ["serialNumber", "_serialNumber"], arms: [
+            .init(name: "serialNumber", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "deviceName", choice: false, knownNames: ["deviceName", "_deviceName"], arms: [
+            .init(name: "deviceName", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 21),
+        ]),
+        .init(logical: "deviceName", choice: false, knownNames: ["deviceName", "_deviceName"], arms: [
+            .init(name: "deviceName", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "modelNumber", choice: false, knownNames: ["modelNumber", "_modelNumber"], arms: [
+            .init(name: "modelNumber", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "partNumber", choice: false, knownNames: ["partNumber", "_partNumber"], arms: [
+            .init(name: "partNumber", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "type", choice: false, knownNames: ["type", "_type"], arms: [
+            .init(name: "type", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "systemType", choice: false, knownNames: ["systemType", "_systemType"], arms: [
+            .init(name: "systemType", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "specialization", choice: false, knownNames: ["specialization", "_specialization"], arms: [
+            .init(name: "specialization", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 22),
+        ]),
+        .init(logical: "specialization", choice: false, knownNames: ["specialization", "_specialization"], arms: [
+            .init(name: "specialization", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "systemType", choice: false, knownNames: ["systemType", "_systemType"], arms: [
+            .init(name: "systemType", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "component", choice: false, knownNames: ["component", "_component"], arms: [
+            .init(name: "component", repeating: false, wireKind: .object, representation: .object, typeCode: "Identifier", shape: nil),
+        ]),
+        .init(logical: "version", choice: false, knownNames: ["version", "_version"], arms: [
+            .init(name: "version", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 23),
+        ]),
+        .init(logical: "version", choice: false, knownNames: ["version", "_version"], arms: [
+            .init(name: "version", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "component", choice: false, knownNames: ["component", "_component"], arms: [
+            .init(name: "component", repeating: false, wireKind: .object, representation: .object, typeCode: "Identifier", shape: 3),
+        ]),
+        .init(logical: "valueQuantity", choice: false, knownNames: ["valueQuantity", "_valueQuantity"], arms: [
+            .init(name: "valueQuantity", repeating: true, wireKind: .object, representation: .object, typeCode: "Quantity", shape: nil),
+        ]),
+        .init(logical: "valueCode", choice: false, knownNames: ["valueCode", "_valueCode"], arms: [
+            .init(name: "valueCode", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "property", choice: false, knownNames: ["property", "_property"], arms: [
+            .init(name: "property", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 24),
+        ]),
+        .init(logical: "property", choice: false, knownNames: ["property", "_property"], arms: [
+            .init(name: "property", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "valueQuantity", choice: false, knownNames: ["valueQuantity", "_valueQuantity"], arms: [
+            .init(name: "valueQuantity", repeating: true, wireKind: .object, representation: .object, typeCode: "Quantity", shape: 11),
+        ]),
+        .init(logical: "valueCode", choice: false, knownNames: ["valueCode", "_valueCode"], arms: [
+            .init(name: "valueCode", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "patient", choice: false, knownNames: ["patient", "_patient"], arms: [
+            .init(name: "patient", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "owner", choice: false, knownNames: ["owner", "_owner"], arms: [
+            .init(name: "owner", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "system", choice: false, knownNames: ["system", "_system"], arms: [
+            .init(name: "system", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "rank", choice: false, knownNames: ["rank", "_rank"], arms: [
+            .init(name: "rank", repeating: false, wireKind: .number, representation: .primitive, typeCode: "positiveInt", shape: nil),
+        ]),
+        .init(logical: "contact", choice: false, knownNames: ["contact", "_contact"], arms: [
+            .init(name: "contact", repeating: true, wireKind: .object, representation: .object, typeCode: "ContactPoint", shape: 25),
+        ]),
+        .init(logical: "author", choice: true, knownNames: ["authorReference", "_authorReference", "authorString", "_authorString"], arms: [
+            .init(name: "authorReference", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+            .init(name: "authorString", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "time", choice: false, knownNames: ["time", "_time"], arms: [
+            .init(name: "time", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+        ]),
+        .init(logical: "text", choice: false, knownNames: ["text", "_text"], arms: [
+            .init(name: "text", repeating: false, wireKind: .string, representation: .primitive, typeCode: "markdown", shape: nil),
+        ]),
+        .init(logical: "note", choice: false, knownNames: ["note", "_note"], arms: [
+            .init(name: "note", repeating: true, wireKind: .object, representation: .object, typeCode: "Annotation", shape: 26),
+        ]),
+        .init(logical: "safety", choice: false, knownNames: ["safety", "_safety"], arms: [
+            .init(name: "safety", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "parent", choice: false, knownNames: ["parent", "_parent"], arms: [
+            .init(name: "parent", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "masterIdentifier", choice: false, knownNames: ["masterIdentifier", "_masterIdentifier"], arms: [
+            .init(name: "masterIdentifier", repeating: false, wireKind: .object, representation: .object, typeCode: "Identifier", shape: 3),
+        ]),
+        .init(logical: "docStatus", choice: false, knownNames: ["docStatus", "_docStatus"], arms: [
+            .init(name: "docStatus", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "category", choice: false, knownNames: ["category", "_category"], arms: [
+            .init(name: "category", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "subject", choice: false, knownNames: ["subject", "_subject"], arms: [
+            .init(name: "subject", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "date", choice: false, knownNames: ["date", "_date"], arms: [
+            .init(name: "date", repeating: false, wireKind: .string, representation: .primitive, typeCode: "instant", shape: nil),
+        ]),
+        .init(logical: "author", choice: false, knownNames: ["author", "_author"], arms: [
+            .init(name: "author", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "authenticator", choice: false, knownNames: ["authenticator", "_authenticator"], arms: [
+            .init(name: "authenticator", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "custodian", choice: false, knownNames: ["custodian", "_custodian"], arms: [
+            .init(name: "custodian", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "target", choice: false, knownNames: ["target", "_target"], arms: [
+            .init(name: "target", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "relatesTo", choice: false, knownNames: ["relatesTo", "_relatesTo"], arms: [
+            .init(name: "relatesTo", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 27),
+        ]),
+        .init(logical: "relatesTo", choice: false, knownNames: ["relatesTo", "_relatesTo"], arms: [
+            .init(name: "relatesTo", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "target", choice: false, knownNames: ["target", "_target"], arms: [
+            .init(name: "target", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "description", choice: false, knownNames: ["description", "_description"], arms: [
+            .init(name: "description", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "securityLabel", choice: false, knownNames: ["securityLabel", "_securityLabel"], arms: [
+            .init(name: "securityLabel", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "attachment", choice: false, knownNames: ["attachment", "_attachment"], arms: [
+            .init(name: "attachment", repeating: false, wireKind: .object, representation: .object, typeCode: "Attachment", shape: nil),
+        ]),
+        .init(logical: "format", choice: false, knownNames: ["format", "_format"], arms: [
+            .init(name: "format", repeating: false, wireKind: .object, representation: .object, typeCode: "Coding", shape: nil),
+        ]),
+        .init(logical: "content", choice: false, knownNames: ["content", "_content"], arms: [
+            .init(name: "content", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 28),
+        ]),
+        .init(logical: "content", choice: false, knownNames: ["content", "_content"], arms: [
+            .init(name: "content", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "contentType", choice: false, knownNames: ["contentType", "_contentType"], arms: [
+            .init(name: "contentType", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "size", choice: false, knownNames: ["size", "_size"], arms: [
+            .init(name: "size", repeating: false, wireKind: .number, representation: .primitive, typeCode: "unsignedInt", shape: nil),
+        ]),
+        .init(logical: "hash", choice: false, knownNames: ["hash", "_hash"], arms: [
+        ]),
+        .init(logical: "creation", choice: false, knownNames: ["creation", "_creation"], arms: [
+            .init(name: "creation", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+        ]),
+        .init(logical: "attachment", choice: false, knownNames: ["attachment", "_attachment"], arms: [
+            .init(name: "attachment", repeating: false, wireKind: .object, representation: .object, typeCode: "Attachment", shape: 29),
+        ]),
+        .init(logical: "userSelected", choice: false, knownNames: ["userSelected", "_userSelected"], arms: [
+            .init(name: "userSelected", repeating: false, wireKind: .boolean, representation: .primitive, typeCode: "boolean", shape: nil),
+        ]),
+        .init(logical: "format", choice: false, knownNames: ["format", "_format"], arms: [
+            .init(name: "format", repeating: false, wireKind: .object, representation: .object, typeCode: "Coding", shape: 30),
+        ]),
+        .init(logical: "encounter", choice: false, knownNames: ["encounter", "_encounter"], arms: [
+            .init(name: "encounter", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "event", choice: false, knownNames: ["event", "_event"], arms: [
+            .init(name: "event", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "facilityType", choice: false, knownNames: ["facilityType", "_facilityType"], arms: [
+            .init(name: "facilityType", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "practiceSetting", choice: false, knownNames: ["practiceSetting", "_practiceSetting"], arms: [
+            .init(name: "practiceSetting", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "sourcePatientInfo", choice: false, knownNames: ["sourcePatientInfo", "_sourcePatientInfo"], arms: [
+            .init(name: "sourcePatientInfo", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "related", choice: false, knownNames: ["related", "_related"], arms: [
+            .init(name: "related", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "context", choice: false, knownNames: ["context", "_context"], arms: [
+            .init(name: "context", repeating: false, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 31),
+        ]),
+        .init(logical: "context", choice: false, knownNames: ["context", "_context"], arms: [
+            .init(name: "context", repeating: false, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "encounter", choice: false, knownNames: ["encounter", "_encounter"], arms: [
+            .init(name: "encounter", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "event", choice: false, knownNames: ["event", "_event"], arms: [
+            .init(name: "event", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "period", choice: false, knownNames: ["period", "_period"], arms: [
+            .init(name: "period", repeating: false, wireKind: .object, representation: .object, typeCode: "Period", shape: 8),
+        ]),
+        .init(logical: "facilityType", choice: false, knownNames: ["facilityType", "_facilityType"], arms: [
+            .init(name: "facilityType", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "practiceSetting", choice: false, knownNames: ["practiceSetting", "_practiceSetting"], arms: [
+            .init(name: "practiceSetting", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "sourcePatientInfo", choice: false, knownNames: ["sourcePatientInfo", "_sourcePatientInfo"], arms: [
+            .init(name: "sourcePatientInfo", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "related", choice: false, knownNames: ["related", "_related"], arms: [
+            .init(name: "related", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "instantiates", choice: false, knownNames: ["instantiates", "_instantiates"], arms: [
+            .init(name: "instantiates", repeating: true, wireKind: .string, representation: .primitive, typeCode: "uri", shape: nil),
+        ]),
+        .init(logical: "partOf", choice: false, knownNames: ["partOf", "_partOf"], arms: [
+            .init(name: "partOf", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "category", choice: false, knownNames: ["category", "_category"], arms: [
+            .init(name: "category", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "medication", choice: true, knownNames: ["medicationCodeableConcept", "_medicationCodeableConcept", "medicationReference", "_medicationReference"], arms: [
+            .init(name: "medicationCodeableConcept", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+            .init(name: "medicationReference", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "context", choice: false, knownNames: ["context", "_context"], arms: [
+            .init(name: "context", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "supportingInformation", choice: false, knownNames: ["supportingInformation", "_supportingInformation"], arms: [
+            .init(name: "supportingInformation", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "effective", choice: true, knownNames: ["effectiveDateTime", "_effectiveDateTime", "effectivePeriod", "_effectivePeriod"], arms: [
+            .init(name: "effectiveDateTime", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+            .init(name: "effectivePeriod", repeating: false, wireKind: .object, representation: .object, typeCode: "Period", shape: 8),
+        ]),
+        .init(logical: "function", choice: false, knownNames: ["function", "_function"], arms: [
+            .init(name: "function", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "actor", choice: false, knownNames: ["actor", "_actor"], arms: [
+            .init(name: "actor", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "performer", choice: false, knownNames: ["performer", "_performer"], arms: [
+            .init(name: "performer", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 32),
+        ]),
+        .init(logical: "performer", choice: false, knownNames: ["performer", "_performer"], arms: [
+            .init(name: "performer", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "function", choice: false, knownNames: ["function", "_function"], arms: [
+            .init(name: "function", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "actor", choice: false, knownNames: ["actor", "_actor"], arms: [
+            .init(name: "actor", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "reasonCode", choice: false, knownNames: ["reasonCode", "_reasonCode"], arms: [
+            .init(name: "reasonCode", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "reasonReference", choice: false, knownNames: ["reasonReference", "_reasonReference"], arms: [
+            .init(name: "reasonReference", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "request", choice: false, knownNames: ["request", "_request"], arms: [
+            .init(name: "request", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "device", choice: false, knownNames: ["device", "_device"], arms: [
+            .init(name: "device", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "dose", choice: false, knownNames: ["dose", "_dose"], arms: [
+            .init(name: "dose", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: nil),
+        ]),
+        .init(logical: "rate", choice: true, knownNames: ["rateRatio", "_rateRatio", "rateQuantity", "_rateQuantity"], arms: [
+            .init(name: "rateQuantity", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: nil),
+        ]),
+        .init(logical: "dosage", choice: false, knownNames: ["dosage", "_dosage"], arms: [
+            .init(name: "dosage", repeating: false, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 33),
+        ]),
+        .init(logical: "dosage", choice: false, knownNames: ["dosage", "_dosage"], arms: [
+            .init(name: "dosage", repeating: false, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "site", choice: false, knownNames: ["site", "_site"], arms: [
+            .init(name: "site", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "route", choice: false, knownNames: ["route", "_route"], arms: [
+            .init(name: "route", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "method", choice: false, knownNames: ["method", "_method"], arms: [
+            .init(name: "method", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "dose", choice: false, knownNames: ["dose", "_dose"], arms: [
+            .init(name: "dose", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: 11),
+        ]),
+        .init(logical: "rate", choice: true, knownNames: ["rateRatio", "_rateRatio", "rateQuantity", "_rateQuantity"], arms: [
+            .init(name: "rateQuantity", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: 11),
+        ]),
+        .init(logical: "eventHistory", choice: false, knownNames: ["eventHistory", "_eventHistory"], arms: [
+            .init(name: "eventHistory", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "basedOn", choice: false, knownNames: ["basedOn", "_basedOn"], arms: [
+            .init(name: "basedOn", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "dateAsserted", choice: false, knownNames: ["dateAsserted", "_dateAsserted"], arms: [
+            .init(name: "dateAsserted", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+        ]),
+        .init(logical: "informationSource", choice: false, knownNames: ["informationSource", "_informationSource"], arms: [
+            .init(name: "informationSource", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "derivedFrom", choice: false, knownNames: ["derivedFrom", "_derivedFrom"], arms: [
+            .init(name: "derivedFrom", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "focus", choice: false, knownNames: ["focus", "_focus"], arms: [
+            .init(name: "focus", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "encounter", choice: false, knownNames: ["encounter", "_encounter"], arms: [
+            .init(name: "encounter", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "effective", choice: true, knownNames: ["effectiveDateTime", "_effectiveDateTime", "effectivePeriod", "_effectivePeriod", "effectiveTiming", "_effectiveTiming", "effectiveInstant", "_effectiveInstant"], arms: [
+            .init(name: "effectiveDateTime", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+            .init(name: "effectivePeriod", repeating: false, wireKind: .object, representation: .object, typeCode: "Period", shape: 8),
+            .init(name: "effectiveInstant", repeating: false, wireKind: .string, representation: .primitive, typeCode: "instant", shape: nil),
+        ]),
+        .init(logical: "issued", choice: false, knownNames: ["issued", "_issued"], arms: [
+            .init(name: "issued", repeating: false, wireKind: .string, representation: .primitive, typeCode: "instant", shape: nil),
+        ]),
+        .init(logical: "performer", choice: false, knownNames: ["performer", "_performer"], arms: [
+            .init(name: "performer", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "value", choice: true, knownNames: ["valueQuantity", "_valueQuantity", "valueCodeableConcept", "_valueCodeableConcept", "valueString", "_valueString", "valueBoolean", "_valueBoolean", "valueInteger", "_valueInteger", "valueRange", "_valueRange", "valueRatio", "_valueRatio", "valueSampledData", "_valueSampledData", "valueTime", "_valueTime", "valueDateTime", "_valueDateTime", "valuePeriod", "_valuePeriod"], arms: [
+            .init(name: "valueQuantity", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: 11),
+            .init(name: "valueCodeableConcept", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+            .init(name: "valueString", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+            .init(name: "valueBoolean", repeating: false, wireKind: .boolean, representation: .primitive, typeCode: "boolean", shape: nil),
+            .init(name: "valueInteger", repeating: false, wireKind: .number, representation: .primitive, typeCode: "integer", shape: nil),
+            .init(name: "valueDateTime", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+            .init(name: "valuePeriod", repeating: false, wireKind: .object, representation: .object, typeCode: "Period", shape: 8),
+        ]),
+        .init(logical: "dataAbsentReason", choice: false, knownNames: ["dataAbsentReason", "_dataAbsentReason"], arms: [
+            .init(name: "dataAbsentReason", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "interpretation", choice: false, knownNames: ["interpretation", "_interpretation"], arms: [
+            .init(name: "interpretation", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "bodySite", choice: false, knownNames: ["bodySite", "_bodySite"], arms: [
+            .init(name: "bodySite", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "specimen", choice: false, knownNames: ["specimen", "_specimen"], arms: [
+            .init(name: "specimen", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "device", choice: false, knownNames: ["device", "_device"], arms: [
+            .init(name: "device", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "low", choice: false, knownNames: ["low", "_low"], arms: [
+            .init(name: "low", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: nil),
+        ]),
+        .init(logical: "high", choice: false, knownNames: ["high", "_high"], arms: [
+            .init(name: "high", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: nil),
+        ]),
+        .init(logical: "appliesTo", choice: false, knownNames: ["appliesTo", "_appliesTo"], arms: [
+            .init(name: "appliesTo", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "age", choice: false, knownNames: ["age", "_age"], arms: [
+        ]),
+        .init(logical: "referenceRange", choice: false, knownNames: ["referenceRange", "_referenceRange"], arms: [
+            .init(name: "referenceRange", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 34),
+        ]),
+        .init(logical: "referenceRange", choice: false, knownNames: ["referenceRange", "_referenceRange"], arms: [
+            .init(name: "referenceRange", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "low", choice: false, knownNames: ["low", "_low"], arms: [
+            .init(name: "low", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: 11),
+        ]),
+        .init(logical: "high", choice: false, knownNames: ["high", "_high"], arms: [
+            .init(name: "high", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: 11),
+        ]),
+        .init(logical: "appliesTo", choice: false, knownNames: ["appliesTo", "_appliesTo"], arms: [
+            .init(name: "appliesTo", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "hasMember", choice: false, knownNames: ["hasMember", "_hasMember"], arms: [
+            .init(name: "hasMember", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "code", choice: false, knownNames: ["code", "_code"], arms: [
+            .init(name: "code", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "value", choice: true, knownNames: ["valueQuantity", "_valueQuantity", "valueCodeableConcept", "_valueCodeableConcept", "valueString", "_valueString", "valueBoolean", "_valueBoolean", "valueInteger", "_valueInteger", "valueRange", "_valueRange", "valueRatio", "_valueRatio", "valueSampledData", "_valueSampledData", "valueTime", "_valueTime", "valueDateTime", "_valueDateTime", "valuePeriod", "_valuePeriod"], arms: [
+            .init(name: "valueQuantity", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: nil),
+            .init(name: "valueCodeableConcept", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+            .init(name: "valueString", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+            .init(name: "valueBoolean", repeating: false, wireKind: .boolean, representation: .primitive, typeCode: "boolean", shape: nil),
+            .init(name: "valueInteger", repeating: false, wireKind: .number, representation: .primitive, typeCode: "integer", shape: nil),
+            .init(name: "valueDateTime", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+            .init(name: "valuePeriod", repeating: false, wireKind: .object, representation: .object, typeCode: "Period", shape: nil),
+        ]),
+        .init(logical: "dataAbsentReason", choice: false, knownNames: ["dataAbsentReason", "_dataAbsentReason"], arms: [
+            .init(name: "dataAbsentReason", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "interpretation", choice: false, knownNames: ["interpretation", "_interpretation"], arms: [
+            .init(name: "interpretation", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "referenceRange", choice: false, knownNames: ["referenceRange", "_referenceRange"], arms: [
+        ]),
+        .init(logical: "component", choice: false, knownNames: ["component", "_component"], arms: [
+            .init(name: "component", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 35),
+        ]),
+        .init(logical: "component", choice: false, knownNames: ["component", "_component"], arms: [
+            .init(name: "component", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "category", choice: false, knownNames: ["category", "_category"], arms: [
+            .init(name: "category", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "description", choice: false, knownNames: ["description", "_description"], arms: [
+            .init(name: "description", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "priority", choice: false, knownNames: ["priority", "_priority"], arms: [
+            .init(name: "priority", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "start", choice: false, knownNames: ["start", "_start"], arms: [
+            .init(name: "start", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "addresses", choice: false, knownNames: ["addresses", "_addresses"], arms: [
+            .init(name: "addresses", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "documentation", choice: false, knownNames: ["documentation", "_documentation"], arms: [
+            .init(name: "documentation", repeating: true, wireKind: .object, representation: .object, typeCode: "RelatedArtifact", shape: nil),
+        ]),
+        .init(logical: "target", choice: false, knownNames: ["target", "_target"], arms: [
+            .init(name: "target", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "goal", choice: false, knownNames: ["goal", "_goal"], arms: [
+            .init(name: "goal", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 36),
+        ]),
+        .init(logical: "goal", choice: false, knownNames: ["goal", "_goal"], arms: [
+            .init(name: "goal", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "description", choice: false, knownNames: ["description", "_description"], arms: [
+            .init(name: "description", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "priority", choice: false, knownNames: ["priority", "_priority"], arms: [
+            .init(name: "priority", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "start", choice: false, knownNames: ["start", "_start"], arms: [
+            .init(name: "start", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "addresses", choice: false, knownNames: ["addresses", "_addresses"], arms: [
+            .init(name: "addresses", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "documentation", choice: false, knownNames: ["documentation", "_documentation"], arms: [
+            .init(name: "documentation", repeating: true, wireKind: .object, representation: .object, typeCode: "RelatedArtifact", shape: 9),
+        ]),
+        .init(logical: "measure", choice: false, knownNames: ["measure", "_measure"], arms: [
+            .init(name: "measure", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "detail", choice: true, knownNames: ["detailQuantity", "_detailQuantity", "detailRange", "_detailRange", "detailCodeableConcept", "_detailCodeableConcept"], arms: [
+            .init(name: "detailQuantity", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: nil),
+            .init(name: "detailCodeableConcept", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "due", choice: false, knownNames: ["due", "_due"], arms: [
+        ]),
+        .init(logical: "target", choice: false, knownNames: ["target", "_target"], arms: [
+            .init(name: "target", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 37),
+        ]),
+        .init(logical: "measure", choice: false, knownNames: ["measure", "_measure"], arms: [
+            .init(name: "measure", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "detail", choice: true, knownNames: ["detailQuantity", "_detailQuantity", "detailRange", "_detailRange", "detailCodeableConcept", "_detailCodeableConcept"], arms: [
+            .init(name: "detailQuantity", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: 11),
+            .init(name: "detailCodeableConcept", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "prefix", choice: false, knownNames: ["prefix", "_prefix"], arms: [
+            .init(name: "prefix", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "textEquivalent", choice: false, knownNames: ["textEquivalent", "_textEquivalent"], arms: [
+            .init(name: "textEquivalent", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "code", choice: false, knownNames: ["code", "_code"], arms: [
+            .init(name: "code", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "reason", choice: false, knownNames: ["reason", "_reason"], arms: [
+            .init(name: "reason", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "goalId", choice: false, knownNames: ["goalId", "_goalId"], arms: [
+            .init(name: "goalId", repeating: true, wireKind: .string, representation: .primitive, typeCode: "id", shape: nil),
+        ]),
+        .init(logical: "subject", choice: true, knownNames: ["subjectCodeableConcept", "_subjectCodeableConcept", "subjectReference", "_subjectReference"], arms: [
+            .init(name: "subjectCodeableConcept", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+            .init(name: "subjectReference", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "trigger", choice: false, knownNames: ["trigger", "_trigger"], arms: [
+        ]),
+        .init(logical: "condition", choice: false, knownNames: ["condition", "_condition"], arms: [
+            .init(name: "condition", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "input", choice: false, knownNames: ["input", "_input"], arms: [
+        ]),
+        .init(logical: "output", choice: false, knownNames: ["output", "_output"], arms: [
+        ]),
+        .init(logical: "relatedAction", choice: false, knownNames: ["relatedAction", "_relatedAction"], arms: [
+            .init(name: "relatedAction", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "timing", choice: true, knownNames: ["timingDateTime", "_timingDateTime", "timingAge", "_timingAge", "timingPeriod", "_timingPeriod", "timingDuration", "_timingDuration", "timingRange", "_timingRange", "timingTiming", "_timingTiming"], arms: [
+            .init(name: "timingDateTime", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+            .init(name: "timingPeriod", repeating: false, wireKind: .object, representation: .object, typeCode: "Period", shape: nil),
+        ]),
+        .init(logical: "groupingBehavior", choice: false, knownNames: ["groupingBehavior", "_groupingBehavior"], arms: [
+            .init(name: "groupingBehavior", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "selectionBehavior", choice: false, knownNames: ["selectionBehavior", "_selectionBehavior"], arms: [
+            .init(name: "selectionBehavior", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "requiredBehavior", choice: false, knownNames: ["requiredBehavior", "_requiredBehavior"], arms: [
+            .init(name: "requiredBehavior", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "precheckBehavior", choice: false, knownNames: ["precheckBehavior", "_precheckBehavior"], arms: [
+            .init(name: "precheckBehavior", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "cardinalityBehavior", choice: false, knownNames: ["cardinalityBehavior", "_cardinalityBehavior"], arms: [
+            .init(name: "cardinalityBehavior", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "definition", choice: true, knownNames: ["definitionCanonical", "_definitionCanonical", "definitionUri", "_definitionUri"], arms: [
+            .init(name: "definitionCanonical", repeating: false, wireKind: .string, representation: .primitive, typeCode: "canonical", shape: nil),
+            .init(name: "definitionUri", repeating: false, wireKind: .string, representation: .primitive, typeCode: "uri", shape: nil),
+        ]),
+        .init(logical: "action", choice: false, knownNames: ["action", "_action"], arms: [
+        ]),
+        .init(logical: "action", choice: false, knownNames: ["action", "_action"], arms: [
+            .init(name: "action", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 38),
+        ]),
+        .init(logical: "action", choice: false, knownNames: ["action", "_action"], arms: [
+            .init(name: "action", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "code", choice: false, knownNames: ["code", "_code"], arms: [
+            .init(name: "code", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "reason", choice: false, knownNames: ["reason", "_reason"], arms: [
+            .init(name: "reason", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "condition", choice: false, knownNames: ["condition", "_condition"], arms: [
+            .init(name: "condition", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 39),
+        ]),
+        .init(logical: "actionId", choice: false, knownNames: ["actionId", "_actionId"], arms: [
+            .init(name: "actionId", repeating: false, wireKind: .string, representation: .primitive, typeCode: "id", shape: nil),
+        ]),
+        .init(logical: "relationship", choice: false, knownNames: ["relationship", "_relationship"], arms: [
+            .init(name: "relationship", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "offset", choice: true, knownNames: ["offsetDuration", "_offsetDuration", "offsetRange", "_offsetRange"], arms: [
+        ]),
+        .init(logical: "relatedAction", choice: false, knownNames: ["relatedAction", "_relatedAction"], arms: [
+            .init(name: "relatedAction", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 40),
+        ]),
+        .init(logical: "timing", choice: true, knownNames: ["timingDateTime", "_timingDateTime", "timingAge", "_timingAge", "timingPeriod", "_timingPeriod", "timingDuration", "_timingDuration", "timingRange", "_timingRange", "timingTiming", "_timingTiming"], arms: [
+            .init(name: "timingDateTime", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+            .init(name: "timingPeriod", repeating: false, wireKind: .object, representation: .object, typeCode: "Period", shape: 8),
+        ]),
+        .init(logical: "target", choice: false, knownNames: ["target", "_target"], arms: [
+            .init(name: "target", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "occurred", choice: true, knownNames: ["occurredPeriod", "_occurredPeriod", "occurredDateTime", "_occurredDateTime"], arms: [
+            .init(name: "occurredPeriod", repeating: false, wireKind: .object, representation: .object, typeCode: "Period", shape: 8),
+            .init(name: "occurredDateTime", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+        ]),
+        .init(logical: "recorded", choice: false, knownNames: ["recorded", "_recorded"], arms: [
+            .init(name: "recorded", repeating: false, wireKind: .string, representation: .primitive, typeCode: "instant", shape: nil),
+        ]),
+        .init(logical: "policy", choice: false, knownNames: ["policy", "_policy"], arms: [
+            .init(name: "policy", repeating: true, wireKind: .string, representation: .primitive, typeCode: "uri", shape: nil),
+        ]),
+        .init(logical: "activity", choice: false, knownNames: ["activity", "_activity"], arms: [
+            .init(name: "activity", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "role", choice: false, knownNames: ["role", "_role"], arms: [
+            .init(name: "role", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "agent", choice: false, knownNames: ["agent", "_agent"], arms: [
+            .init(name: "agent", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 41),
+        ]),
+        .init(logical: "agent", choice: false, knownNames: ["agent", "_agent"], arms: [
+            .init(name: "agent", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "role", choice: false, knownNames: ["role", "_role"], arms: [
+            .init(name: "role", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "who", choice: false, knownNames: ["who", "_who"], arms: [
+            .init(name: "who", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "onBehalfOf", choice: false, knownNames: ["onBehalfOf", "_onBehalfOf"], arms: [
+            .init(name: "onBehalfOf", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "role", choice: false, knownNames: ["role", "_role"], arms: [
+            .init(name: "role", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "what", choice: false, knownNames: ["what", "_what"], arms: [
+            .init(name: "what", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "agent", choice: false, knownNames: ["agent", "_agent"], arms: [
+        ]),
+        .init(logical: "entity", choice: false, knownNames: ["entity", "_entity"], arms: [
+            .init(name: "entity", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 42),
+        ]),
+        .init(logical: "entity", choice: false, knownNames: ["entity", "_entity"], arms: [
+            .init(name: "entity", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "what", choice: false, knownNames: ["what", "_what"], arms: [
+            .init(name: "what", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "signature", choice: false, knownNames: ["signature", "_signature"], arms: [
+            .init(name: "signature", repeating: true, wireKind: .object, representation: .object, typeCode: "Signature", shape: 19),
+        ]),
+        .init(logical: "derivedFrom", choice: false, knownNames: ["derivedFrom", "_derivedFrom"], arms: [
+            .init(name: "derivedFrom", repeating: true, wireKind: .string, representation: .primitive, typeCode: "canonical", shape: nil),
+        ]),
+        .init(logical: "subjectType", choice: false, knownNames: ["subjectType", "_subjectType"], arms: [
+            .init(name: "subjectType", repeating: true, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "code", choice: false, knownNames: ["code", "_code"], arms: [
+            .init(name: "code", repeating: true, wireKind: .object, representation: .object, typeCode: "Coding", shape: 30),
+        ]),
+        .init(logical: "linkId", choice: false, knownNames: ["linkId", "_linkId"], arms: [
+            .init(name: "linkId", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "definition", choice: false, knownNames: ["definition", "_definition"], arms: [
+            .init(name: "definition", repeating: false, wireKind: .string, representation: .primitive, typeCode: "uri", shape: nil),
+        ]),
+        .init(logical: "code", choice: false, knownNames: ["code", "_code"], arms: [
+            .init(name: "code", repeating: true, wireKind: .object, representation: .object, typeCode: "Coding", shape: nil),
+        ]),
+        .init(logical: "enableWhen", choice: false, knownNames: ["enableWhen", "_enableWhen"], arms: [
+            .init(name: "enableWhen", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "enableBehavior", choice: false, knownNames: ["enableBehavior", "_enableBehavior"], arms: [
+            .init(name: "enableBehavior", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "required", choice: false, knownNames: ["required", "_required"], arms: [
+            .init(name: "required", repeating: false, wireKind: .boolean, representation: .primitive, typeCode: "boolean", shape: nil),
+        ]),
+        .init(logical: "repeats", choice: false, knownNames: ["repeats", "_repeats"], arms: [
+            .init(name: "repeats", repeating: false, wireKind: .boolean, representation: .primitive, typeCode: "boolean", shape: nil),
+        ]),
+        .init(logical: "readOnly", choice: false, knownNames: ["readOnly", "_readOnly"], arms: [
+            .init(name: "readOnly", repeating: false, wireKind: .boolean, representation: .primitive, typeCode: "boolean", shape: nil),
+        ]),
+        .init(logical: "maxLength", choice: false, knownNames: ["maxLength", "_maxLength"], arms: [
+            .init(name: "maxLength", repeating: false, wireKind: .number, representation: .primitive, typeCode: "integer", shape: nil),
+        ]),
+        .init(logical: "answerValueSet", choice: false, knownNames: ["answerValueSet", "_answerValueSet"], arms: [
+            .init(name: "answerValueSet", repeating: false, wireKind: .string, representation: .primitive, typeCode: "canonical", shape: nil),
+        ]),
+        .init(logical: "answerOption", choice: false, knownNames: ["answerOption", "_answerOption"], arms: [
+            .init(name: "answerOption", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "initial", choice: false, knownNames: ["initial", "_initial"], arms: [
+            .init(name: "initial", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "item", choice: false, knownNames: ["item", "_item"], arms: [
+        ]),
+        .init(logical: "item", choice: false, knownNames: ["item", "_item"], arms: [
+            .init(name: "item", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 43),
+        ]),
+        .init(logical: "item", choice: false, knownNames: ["item", "_item"], arms: [
+            .init(name: "item", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "question", choice: false, knownNames: ["question", "_question"], arms: [
+            .init(name: "question", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "operator", choice: false, knownNames: ["operator", "_operator"], arms: [
+            .init(name: "operator", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "answer", choice: true, knownNames: ["answerBoolean", "_answerBoolean", "answerDecimal", "_answerDecimal", "answerInteger", "_answerInteger", "answerDate", "_answerDate", "answerDateTime", "_answerDateTime", "answerTime", "_answerTime", "answerString", "_answerString", "answerCoding", "_answerCoding", "answerQuantity", "_answerQuantity", "answerReference", "_answerReference"], arms: [
+            .init(name: "answerBoolean", repeating: false, wireKind: .boolean, representation: .primitive, typeCode: "boolean", shape: nil),
+            .init(name: "answerDecimal", repeating: false, wireKind: .number, representation: .primitive, typeCode: "decimal", shape: nil),
+            .init(name: "answerInteger", repeating: false, wireKind: .number, representation: .primitive, typeCode: "integer", shape: nil),
+            .init(name: "answerDateTime", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+            .init(name: "answerString", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+            .init(name: "answerCoding", repeating: false, wireKind: .object, representation: .object, typeCode: "Coding", shape: nil),
+            .init(name: "answerQuantity", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: nil),
+            .init(name: "answerReference", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "enableWhen", choice: false, knownNames: ["enableWhen", "_enableWhen"], arms: [
+            .init(name: "enableWhen", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 44),
+        ]),
+        .init(logical: "answer", choice: true, knownNames: ["answerBoolean", "_answerBoolean", "answerDecimal", "_answerDecimal", "answerInteger", "_answerInteger", "answerDate", "_answerDate", "answerDateTime", "_answerDateTime", "answerTime", "_answerTime", "answerString", "_answerString", "answerCoding", "_answerCoding", "answerQuantity", "_answerQuantity", "answerReference", "_answerReference"], arms: [
+            .init(name: "answerBoolean", repeating: false, wireKind: .boolean, representation: .primitive, typeCode: "boolean", shape: nil),
+            .init(name: "answerDecimal", repeating: false, wireKind: .number, representation: .primitive, typeCode: "decimal", shape: nil),
+            .init(name: "answerInteger", repeating: false, wireKind: .number, representation: .primitive, typeCode: "integer", shape: nil),
+            .init(name: "answerDateTime", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+            .init(name: "answerString", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+            .init(name: "answerCoding", repeating: false, wireKind: .object, representation: .object, typeCode: "Coding", shape: 30),
+            .init(name: "answerQuantity", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: 11),
+            .init(name: "answerReference", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "value", choice: true, knownNames: ["valueInteger", "_valueInteger", "valueDate", "_valueDate", "valueTime", "_valueTime", "valueString", "_valueString", "valueCoding", "_valueCoding", "valueReference", "_valueReference"], arms: [
+            .init(name: "valueInteger", repeating: false, wireKind: .number, representation: .primitive, typeCode: "integer", shape: nil),
+            .init(name: "valueString", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+            .init(name: "valueCoding", repeating: false, wireKind: .object, representation: .object, typeCode: "Coding", shape: nil),
+            .init(name: "valueReference", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "initialSelected", choice: false, knownNames: ["initialSelected", "_initialSelected"], arms: [
+            .init(name: "initialSelected", repeating: false, wireKind: .boolean, representation: .primitive, typeCode: "boolean", shape: nil),
+        ]),
+        .init(logical: "answerOption", choice: false, knownNames: ["answerOption", "_answerOption"], arms: [
+            .init(name: "answerOption", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 45),
+        ]),
+        .init(logical: "value", choice: true, knownNames: ["valueInteger", "_valueInteger", "valueDate", "_valueDate", "valueTime", "_valueTime", "valueString", "_valueString", "valueCoding", "_valueCoding", "valueReference", "_valueReference"], arms: [
+            .init(name: "valueInteger", repeating: false, wireKind: .number, representation: .primitive, typeCode: "integer", shape: nil),
+            .init(name: "valueString", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+            .init(name: "valueCoding", repeating: false, wireKind: .object, representation: .object, typeCode: "Coding", shape: 30),
+            .init(name: "valueReference", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "value", choice: true, knownNames: ["valueBoolean", "_valueBoolean", "valueDecimal", "_valueDecimal", "valueInteger", "_valueInteger", "valueDate", "_valueDate", "valueDateTime", "_valueDateTime", "valueTime", "_valueTime", "valueString", "_valueString", "valueUri", "_valueUri", "valueAttachment", "_valueAttachment", "valueCoding", "_valueCoding", "valueQuantity", "_valueQuantity", "valueReference", "_valueReference"], arms: [
+            .init(name: "valueBoolean", repeating: false, wireKind: .boolean, representation: .primitive, typeCode: "boolean", shape: nil),
+            .init(name: "valueDecimal", repeating: false, wireKind: .number, representation: .primitive, typeCode: "decimal", shape: nil),
+            .init(name: "valueInteger", repeating: false, wireKind: .number, representation: .primitive, typeCode: "integer", shape: nil),
+            .init(name: "valueDateTime", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+            .init(name: "valueString", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+            .init(name: "valueUri", repeating: false, wireKind: .string, representation: .primitive, typeCode: "uri", shape: nil),
+            .init(name: "valueAttachment", repeating: false, wireKind: .object, representation: .object, typeCode: "Attachment", shape: nil),
+            .init(name: "valueCoding", repeating: false, wireKind: .object, representation: .object, typeCode: "Coding", shape: nil),
+            .init(name: "valueQuantity", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: nil),
+            .init(name: "valueReference", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "initial", choice: false, knownNames: ["initial", "_initial"], arms: [
+            .init(name: "initial", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 46),
+        ]),
+        .init(logical: "value", choice: true, knownNames: ["valueBoolean", "_valueBoolean", "valueDecimal", "_valueDecimal", "valueInteger", "_valueInteger", "valueDate", "_valueDate", "valueDateTime", "_valueDateTime", "valueTime", "_valueTime", "valueString", "_valueString", "valueUri", "_valueUri", "valueAttachment", "_valueAttachment", "valueCoding", "_valueCoding", "valueQuantity", "_valueQuantity", "valueReference", "_valueReference"], arms: [
+            .init(name: "valueBoolean", repeating: false, wireKind: .boolean, representation: .primitive, typeCode: "boolean", shape: nil),
+            .init(name: "valueDecimal", repeating: false, wireKind: .number, representation: .primitive, typeCode: "decimal", shape: nil),
+            .init(name: "valueInteger", repeating: false, wireKind: .number, representation: .primitive, typeCode: "integer", shape: nil),
+            .init(name: "valueDateTime", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+            .init(name: "valueString", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+            .init(name: "valueUri", repeating: false, wireKind: .string, representation: .primitive, typeCode: "uri", shape: nil),
+            .init(name: "valueAttachment", repeating: false, wireKind: .object, representation: .object, typeCode: "Attachment", shape: 29),
+            .init(name: "valueCoding", repeating: false, wireKind: .object, representation: .object, typeCode: "Coding", shape: 30),
+            .init(name: "valueQuantity", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: 11),
+            .init(name: "valueReference", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "questionnaire", choice: false, knownNames: ["questionnaire", "_questionnaire"], arms: [
+            .init(name: "questionnaire", repeating: false, wireKind: .string, representation: .primitive, typeCode: "canonical", shape: nil),
+        ]),
+        .init(logical: "authored", choice: false, knownNames: ["authored", "_authored"], arms: [
+            .init(name: "authored", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+        ]),
+        .init(logical: "author", choice: false, knownNames: ["author", "_author"], arms: [
+            .init(name: "author", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "source", choice: false, knownNames: ["source", "_source"], arms: [
+            .init(name: "source", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "answer", choice: false, knownNames: ["answer", "_answer"], arms: [
+            .init(name: "answer", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "item", choice: false, knownNames: ["item", "_item"], arms: [
+            .init(name: "item", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 47),
+        ]),
+        .init(logical: "answer", choice: false, knownNames: ["answer", "_answer"], arms: [
+            .init(name: "answer", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 48),
+        ]),
+        .init(logical: "accessionIdentifier", choice: false, knownNames: ["accessionIdentifier", "_accessionIdentifier"], arms: [
+            .init(name: "accessionIdentifier", repeating: false, wireKind: .object, representation: .object, typeCode: "Identifier", shape: 3),
+        ]),
+        .init(logical: "receivedTime", choice: false, knownNames: ["receivedTime", "_receivedTime"], arms: [
+            .init(name: "receivedTime", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+        ]),
+        .init(logical: "parent", choice: false, knownNames: ["parent", "_parent"], arms: [
+            .init(name: "parent", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "request", choice: false, knownNames: ["request", "_request"], arms: [
+            .init(name: "request", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "collector", choice: false, knownNames: ["collector", "_collector"], arms: [
+            .init(name: "collector", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "collected", choice: true, knownNames: ["collectedDateTime", "_collectedDateTime", "collectedPeriod", "_collectedPeriod"], arms: [
+            .init(name: "collectedDateTime", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+            .init(name: "collectedPeriod", repeating: false, wireKind: .object, representation: .object, typeCode: "Period", shape: nil),
+        ]),
+        .init(logical: "duration", choice: false, knownNames: ["duration", "_duration"], arms: [
+        ]),
+        .init(logical: "quantity", choice: false, knownNames: ["quantity", "_quantity"], arms: [
+            .init(name: "quantity", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: nil),
+        ]),
+        .init(logical: "bodySite", choice: false, knownNames: ["bodySite", "_bodySite"], arms: [
+            .init(name: "bodySite", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "fastingStatus", choice: true, knownNames: ["fastingStatusCodeableConcept", "_fastingStatusCodeableConcept", "fastingStatusDuration", "_fastingStatusDuration"], arms: [
+            .init(name: "fastingStatusCodeableConcept", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "collection", choice: false, knownNames: ["collection", "_collection"], arms: [
+            .init(name: "collection", repeating: false, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 49),
+        ]),
+        .init(logical: "collection", choice: false, knownNames: ["collection", "_collection"], arms: [
+            .init(name: "collection", repeating: false, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "collector", choice: false, knownNames: ["collector", "_collector"], arms: [
+            .init(name: "collector", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "collected", choice: true, knownNames: ["collectedDateTime", "_collectedDateTime", "collectedPeriod", "_collectedPeriod"], arms: [
+            .init(name: "collectedDateTime", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+            .init(name: "collectedPeriod", repeating: false, wireKind: .object, representation: .object, typeCode: "Period", shape: 8),
+        ]),
+        .init(logical: "fastingStatus", choice: true, knownNames: ["fastingStatusCodeableConcept", "_fastingStatusCodeableConcept", "fastingStatusDuration", "_fastingStatusDuration"], arms: [
+            .init(name: "fastingStatusCodeableConcept", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "procedure", choice: false, knownNames: ["procedure", "_procedure"], arms: [
+            .init(name: "procedure", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "additive", choice: false, knownNames: ["additive", "_additive"], arms: [
+            .init(name: "additive", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "time", choice: true, knownNames: ["timeDateTime", "_timeDateTime", "timePeriod", "_timePeriod"], arms: [
+            .init(name: "timeDateTime", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+            .init(name: "timePeriod", repeating: false, wireKind: .object, representation: .object, typeCode: "Period", shape: nil),
+        ]),
+        .init(logical: "processing", choice: false, knownNames: ["processing", "_processing"], arms: [
+            .init(name: "processing", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 50),
+        ]),
+        .init(logical: "processing", choice: false, knownNames: ["processing", "_processing"], arms: [
+            .init(name: "processing", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "procedure", choice: false, knownNames: ["procedure", "_procedure"], arms: [
+            .init(name: "procedure", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "additive", choice: false, knownNames: ["additive", "_additive"], arms: [
+            .init(name: "additive", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "time", choice: true, knownNames: ["timeDateTime", "_timeDateTime", "timePeriod", "_timePeriod"], arms: [
+            .init(name: "timeDateTime", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+            .init(name: "timePeriod", repeating: false, wireKind: .object, representation: .object, typeCode: "Period", shape: 8),
+        ]),
+        .init(logical: "identifier", choice: false, knownNames: ["identifier", "_identifier"], arms: [
+            .init(name: "identifier", repeating: true, wireKind: .object, representation: .object, typeCode: "Identifier", shape: nil),
+        ]),
+        .init(logical: "capacity", choice: false, knownNames: ["capacity", "_capacity"], arms: [
+            .init(name: "capacity", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: nil),
+        ]),
+        .init(logical: "specimenQuantity", choice: false, knownNames: ["specimenQuantity", "_specimenQuantity"], arms: [
+            .init(name: "specimenQuantity", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: nil),
+        ]),
+        .init(logical: "additive", choice: true, knownNames: ["additiveCodeableConcept", "_additiveCodeableConcept", "additiveReference", "_additiveReference"], arms: [
+            .init(name: "additiveCodeableConcept", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+            .init(name: "additiveReference", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "container", choice: false, knownNames: ["container", "_container"], arms: [
+            .init(name: "container", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 51),
+        ]),
+        .init(logical: "container", choice: false, knownNames: ["container", "_container"], arms: [
+            .init(name: "container", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "capacity", choice: false, knownNames: ["capacity", "_capacity"], arms: [
+            .init(name: "capacity", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: 11),
+        ]),
+        .init(logical: "specimenQuantity", choice: false, knownNames: ["specimenQuantity", "_specimenQuantity"], arms: [
+            .init(name: "specimenQuantity", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: 11),
+        ]),
+        .init(logical: "additive", choice: true, knownNames: ["additiveCodeableConcept", "_additiveCodeableConcept", "additiveReference", "_additiveReference"], arms: [
+            .init(name: "additiveCodeableConcept", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+            .init(name: "additiveReference", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "condition", choice: false, knownNames: ["condition", "_condition"], arms: [
+            .init(name: "condition", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "instantiatesCanonical", choice: false, knownNames: ["instantiatesCanonical", "_instantiatesCanonical"], arms: [
+            .init(name: "instantiatesCanonical", repeating: false, wireKind: .string, representation: .primitive, typeCode: "canonical", shape: nil),
+        ]),
+        .init(logical: "instantiatesUri", choice: false, knownNames: ["instantiatesUri", "_instantiatesUri"], arms: [
+            .init(name: "instantiatesUri", repeating: false, wireKind: .string, representation: .primitive, typeCode: "uri", shape: nil),
+        ]),
+        .init(logical: "groupIdentifier", choice: false, knownNames: ["groupIdentifier", "_groupIdentifier"], arms: [
+            .init(name: "groupIdentifier", repeating: false, wireKind: .object, representation: .object, typeCode: "Identifier", shape: 3),
+        ]),
+        .init(logical: "statusReason", choice: false, knownNames: ["statusReason", "_statusReason"], arms: [
+            .init(name: "statusReason", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "businessStatus", choice: false, knownNames: ["businessStatus", "_businessStatus"], arms: [
+            .init(name: "businessStatus", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "focus", choice: false, knownNames: ["focus", "_focus"], arms: [
+            .init(name: "focus", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "for", choice: false, knownNames: ["for", "_for"], arms: [
+            .init(name: "for", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "executionPeriod", choice: false, knownNames: ["executionPeriod", "_executionPeriod"], arms: [
+            .init(name: "executionPeriod", repeating: false, wireKind: .object, representation: .object, typeCode: "Period", shape: 8),
+        ]),
+        .init(logical: "authoredOn", choice: false, knownNames: ["authoredOn", "_authoredOn"], arms: [
+            .init(name: "authoredOn", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+        ]),
+        .init(logical: "lastModified", choice: false, knownNames: ["lastModified", "_lastModified"], arms: [
+            .init(name: "lastModified", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+        ]),
+        .init(logical: "requester", choice: false, knownNames: ["requester", "_requester"], arms: [
+            .init(name: "requester", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "performerType", choice: false, knownNames: ["performerType", "_performerType"], arms: [
+            .init(name: "performerType", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "reasonCode", choice: false, knownNames: ["reasonCode", "_reasonCode"], arms: [
+            .init(name: "reasonCode", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "reasonReference", choice: false, knownNames: ["reasonReference", "_reasonReference"], arms: [
+            .init(name: "reasonReference", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "insurance", choice: false, knownNames: ["insurance", "_insurance"], arms: [
+            .init(name: "insurance", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "relevantHistory", choice: false, knownNames: ["relevantHistory", "_relevantHistory"], arms: [
+            .init(name: "relevantHistory", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "repetitions", choice: false, knownNames: ["repetitions", "_repetitions"], arms: [
+            .init(name: "repetitions", repeating: false, wireKind: .number, representation: .primitive, typeCode: "positiveInt", shape: nil),
+        ]),
+        .init(logical: "recipient", choice: false, knownNames: ["recipient", "_recipient"], arms: [
+            .init(name: "recipient", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "restriction", choice: false, knownNames: ["restriction", "_restriction"], arms: [
+            .init(name: "restriction", repeating: false, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 52),
+        ]),
+        .init(logical: "restriction", choice: false, knownNames: ["restriction", "_restriction"], arms: [
+            .init(name: "restriction", repeating: false, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "recipient", choice: false, knownNames: ["recipient", "_recipient"], arms: [
+            .init(name: "recipient", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "input", choice: false, knownNames: ["input", "_input"], arms: [
+            .init(name: "input", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 53),
+        ]),
+        .init(logical: "input", choice: false, knownNames: ["input", "_input"], arms: [
+            .init(name: "input", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "value", choice: true, knownNames: ["valueBase64Binary", "_valueBase64Binary", "valueBoolean", "_valueBoolean", "valueCanonical", "_valueCanonical", "valueCode", "_valueCode", "valueDate", "_valueDate", "valueDateTime", "_valueDateTime", "valueDecimal", "_valueDecimal", "valueId", "_valueId", "valueInstant", "_valueInstant", "valueInteger", "_valueInteger", "valueMarkdown", "_valueMarkdown", "valueOid", "_valueOid", "valuePositiveInt", "_valuePositiveInt", "valueString", "_valueString", "valueTime", "_valueTime", "valueUnsignedInt", "_valueUnsignedInt", "valueUri", "_valueUri", "valueUrl", "_valueUrl", "valueUuid", "_valueUuid", "valueAddress", "_valueAddress", "valueAge", "_valueAge", "valueAnnotation", "_valueAnnotation", "valueAttachment", "_valueAttachment", "valueCodeableConcept", "_valueCodeableConcept", "valueCoding", "_valueCoding", "valueContactPoint", "_valueContactPoint", "valueCount", "_valueCount", "valueDistance", "_valueDistance", "valueDuration", "_valueDuration", "valueHumanName", "_valueHumanName", "valueIdentifier", "_valueIdentifier", "valueMoney", "_valueMoney", "valuePeriod", "_valuePeriod", "valueQuantity", "_valueQuantity", "valueRange", "_valueRange", "valueRatio", "_valueRatio", "valueReference", "_valueReference", "valueSampledData", "_valueSampledData", "valueSignature", "_valueSignature", "valueTiming", "_valueTiming", "valueContactDetail", "_valueContactDetail", "valueContributor", "_valueContributor", "valueDataRequirement", "_valueDataRequirement", "valueExpression", "_valueExpression", "valueParameterDefinition", "_valueParameterDefinition", "valueRelatedArtifact", "_valueRelatedArtifact", "valueTriggerDefinition", "_valueTriggerDefinition", "valueUsageContext", "_valueUsageContext", "valueDosage", "_valueDosage", "valueMeta", "_valueMeta"], arms: [
+            .init(name: "valueBoolean", repeating: false, wireKind: .boolean, representation: .primitive, typeCode: "boolean", shape: nil),
+            .init(name: "valueCanonical", repeating: false, wireKind: .string, representation: .primitive, typeCode: "canonical", shape: nil),
+            .init(name: "valueCode", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+            .init(name: "valueDateTime", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+            .init(name: "valueDecimal", repeating: false, wireKind: .number, representation: .primitive, typeCode: "decimal", shape: nil),
+            .init(name: "valueId", repeating: false, wireKind: .string, representation: .primitive, typeCode: "id", shape: nil),
+            .init(name: "valueInstant", repeating: false, wireKind: .string, representation: .primitive, typeCode: "instant", shape: nil),
+            .init(name: "valueInteger", repeating: false, wireKind: .number, representation: .primitive, typeCode: "integer", shape: nil),
+            .init(name: "valueMarkdown", repeating: false, wireKind: .string, representation: .primitive, typeCode: "markdown", shape: nil),
+            .init(name: "valuePositiveInt", repeating: false, wireKind: .number, representation: .primitive, typeCode: "positiveInt", shape: nil),
+            .init(name: "valueString", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+            .init(name: "valueUnsignedInt", repeating: false, wireKind: .number, representation: .primitive, typeCode: "unsignedInt", shape: nil),
+            .init(name: "valueUri", repeating: false, wireKind: .string, representation: .primitive, typeCode: "uri", shape: nil),
+            .init(name: "valueUrl", repeating: false, wireKind: .string, representation: .primitive, typeCode: "url", shape: nil),
+            .init(name: "valueAnnotation", repeating: false, wireKind: .object, representation: .object, typeCode: "Annotation", shape: 26),
+            .init(name: "valueAttachment", repeating: false, wireKind: .object, representation: .object, typeCode: "Attachment", shape: 29),
+            .init(name: "valueCodeableConcept", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+            .init(name: "valueCoding", repeating: false, wireKind: .object, representation: .object, typeCode: "Coding", shape: 30),
+            .init(name: "valueContactPoint", repeating: false, wireKind: .object, representation: .object, typeCode: "ContactPoint", shape: 25),
+            .init(name: "valueIdentifier", repeating: false, wireKind: .object, representation: .object, typeCode: "Identifier", shape: 3),
+            .init(name: "valuePeriod", repeating: false, wireKind: .object, representation: .object, typeCode: "Period", shape: 8),
+            .init(name: "valueQuantity", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: 11),
+            .init(name: "valueReference", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+            .init(name: "valueSignature", repeating: false, wireKind: .object, representation: .object, typeCode: "Signature", shape: 19),
+            .init(name: "valueContactDetail", repeating: false, wireKind: .object, representation: .object, typeCode: "ContactDetail", shape: 6),
+            .init(name: "valueRelatedArtifact", repeating: false, wireKind: .object, representation: .object, typeCode: "RelatedArtifact", shape: 9),
+            .init(name: "valueUsageContext", repeating: false, wireKind: .object, representation: .object, typeCode: "UsageContext", shape: 7),
+            .init(name: "valueDosage", repeating: false, wireKind: .object, representation: .object, typeCode: "Dosage", shape: 12),
+            .init(name: "valueMeta", repeating: false, wireKind: .object, representation: .object, typeCode: "Meta", shape: 0),
+        ]),
+        .init(logical: "output", choice: false, knownNames: ["output", "_output"], arms: [
+            .init(name: "output", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 53),
+        ]),
+        .init(logical: "output", choice: false, knownNames: ["output", "_output"], arms: [
+            .init(name: "output", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "created", choice: false, knownNames: ["created", "_created"], arms: [
+            .init(name: "created", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+        ]),
+        .init(logical: "dateWritten", choice: false, knownNames: ["dateWritten", "_dateWritten"], arms: [
+            .init(name: "dateWritten", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+        ]),
+        .init(logical: "prescriber", choice: false, knownNames: ["prescriber", "_prescriber"], arms: [
+            .init(name: "prescriber", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "product", choice: false, knownNames: ["product", "_product"], arms: [
+            .init(name: "product", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "eye", choice: false, knownNames: ["eye", "_eye"], arms: [
+            .init(name: "eye", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "sphere", choice: false, knownNames: ["sphere", "_sphere"], arms: [
+            .init(name: "sphere", repeating: false, wireKind: .number, representation: .primitive, typeCode: "decimal", shape: nil),
+        ]),
+        .init(logical: "cylinder", choice: false, knownNames: ["cylinder", "_cylinder"], arms: [
+            .init(name: "cylinder", repeating: false, wireKind: .number, representation: .primitive, typeCode: "decimal", shape: nil),
+        ]),
+        .init(logical: "axis", choice: false, knownNames: ["axis", "_axis"], arms: [
+            .init(name: "axis", repeating: false, wireKind: .number, representation: .primitive, typeCode: "integer", shape: nil),
+        ]),
+        .init(logical: "prism", choice: false, knownNames: ["prism", "_prism"], arms: [
+            .init(name: "prism", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "add", choice: false, knownNames: ["add", "_add"], arms: [
+            .init(name: "add", repeating: false, wireKind: .number, representation: .primitive, typeCode: "decimal", shape: nil),
+        ]),
+        .init(logical: "power", choice: false, knownNames: ["power", "_power"], arms: [
+            .init(name: "power", repeating: false, wireKind: .number, representation: .primitive, typeCode: "decimal", shape: nil),
+        ]),
+        .init(logical: "backCurve", choice: false, knownNames: ["backCurve", "_backCurve"], arms: [
+            .init(name: "backCurve", repeating: false, wireKind: .number, representation: .primitive, typeCode: "decimal", shape: nil),
+        ]),
+        .init(logical: "diameter", choice: false, knownNames: ["diameter", "_diameter"], arms: [
+            .init(name: "diameter", repeating: false, wireKind: .number, representation: .primitive, typeCode: "decimal", shape: nil),
+        ]),
+        .init(logical: "duration", choice: false, knownNames: ["duration", "_duration"], arms: [
+            .init(name: "duration", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: nil),
+        ]),
+        .init(logical: "color", choice: false, knownNames: ["color", "_color"], arms: [
+            .init(name: "color", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "brand", choice: false, knownNames: ["brand", "_brand"], arms: [
+            .init(name: "brand", repeating: false, wireKind: .string, representation: .primitive, typeCode: "string", shape: nil),
+        ]),
+        .init(logical: "note", choice: false, knownNames: ["note", "_note"], arms: [
+            .init(name: "note", repeating: true, wireKind: .object, representation: .object, typeCode: "Annotation", shape: nil),
+        ]),
+        .init(logical: "lensSpecification", choice: false, knownNames: ["lensSpecification", "_lensSpecification"], arms: [
+            .init(name: "lensSpecification", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 54),
+        ]),
+        .init(logical: "lensSpecification", choice: false, knownNames: ["lensSpecification", "_lensSpecification"], arms: [
+            .init(name: "lensSpecification", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: nil),
+        ]),
+        .init(logical: "product", choice: false, knownNames: ["product", "_product"], arms: [
+            .init(name: "product", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "amount", choice: false, knownNames: ["amount", "_amount"], arms: [
+            .init(name: "amount", repeating: false, wireKind: .number, representation: .primitive, typeCode: "decimal", shape: nil),
+        ]),
+        .init(logical: "base", choice: false, knownNames: ["base", "_base"], arms: [
+            .init(name: "base", repeating: false, wireKind: .string, representation: .primitive, typeCode: "code", shape: nil),
+        ]),
+        .init(logical: "prism", choice: false, knownNames: ["prism", "_prism"], arms: [
+            .init(name: "prism", repeating: true, wireKind: .object, representation: .object, typeCode: "BackboneElement", shape: 55),
+        ]),
+        .init(logical: "duration", choice: false, knownNames: ["duration", "_duration"], arms: [
+            .init(name: "duration", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: 11),
+        ]),
+        .init(logical: "effective", choice: true, knownNames: ["effectiveDateTime", "_effectiveDateTime", "effectivePeriod", "_effectivePeriod", "effectiveTiming", "_effectiveTiming", "effectiveInstant", "_effectiveInstant"], arms: [
+            .init(name: "effectiveDateTime", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+            .init(name: "effectivePeriod", repeating: false, wireKind: .object, representation: .object, typeCode: "Period", shape: 8),
+        ]),
+        .init(logical: "source", choice: false, knownNames: ["source", "_source"], arms: [
+            .init(name: "source", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "value", choice: true, knownNames: ["valueQuantity", "_valueQuantity", "valueCodeableConcept", "_valueCodeableConcept", "valueString", "_valueString", "valueBoolean", "_valueBoolean", "valueInteger", "_valueInteger", "valueRange", "_valueRange", "valueRatio", "_valueRatio", "valueSampledData", "_valueSampledData", "valueTime", "_valueTime", "valueDateTime", "_valueDateTime", "valuePeriod", "_valuePeriod"], arms: [
+            .init(name: "valueQuantity", repeating: false, wireKind: .object, representation: .object, typeCode: "Quantity", shape: 11),
+        ]),
+        .init(logical: "assigner", choice: false, knownNames: ["assigner", "_assigner"], arms: [
+            .init(name: "assigner", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "value", choice: true, knownNames: ["valueQuantity", "_valueQuantity", "valueCodeableConcept", "_valueCodeableConcept", "valueString", "_valueString", "valueBoolean", "_valueBoolean", "valueInteger", "_valueInteger", "valueRange", "_valueRange", "valueRatio", "_valueRatio", "valueSampledData", "_valueSampledData", "valueTime", "_valueTime", "valueDateTime", "_valueDateTime", "valuePeriod", "_valuePeriod"], arms: [
+            .init(name: "valueCodeableConcept", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "value", choice: true, knownNames: ["valueQuantity", "_valueQuantity", "valueCodeableConcept", "_valueCodeableConcept", "valueString", "_valueString", "valueBoolean", "_valueBoolean", "valueInteger", "_valueInteger", "valueRange", "_valueRange", "valueRatio", "_valueRatio", "valueSampledData", "_valueSampledData", "valueTime", "_valueTime", "valueDateTime", "_valueDateTime", "valuePeriod", "_valuePeriod"], arms: [
+            .init(name: "valueDateTime", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+        ]),
+        .init(logical: "category", choice: false, knownNames: ["category", "_category"], arms: [
+            .init(name: "category", repeating: true, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "coding", choice: false, knownNames: ["coding", "_coding"], arms: [
+            .init(name: "coding", repeating: true, wireKind: .object, representation: .object, typeCode: "Coding", shape: 30),
+        ]),
+        .init(logical: "derivedFrom", choice: false, knownNames: ["derivedFrom", "_derivedFrom"], arms: [
+            .init(name: "derivedFrom", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "hasMember", choice: false, knownNames: ["hasMember", "_hasMember"], arms: [
+            .init(name: "hasMember", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "medication", choice: true, knownNames: ["medicationCodeableConcept", "_medicationCodeableConcept", "medicationReference", "_medicationReference"], arms: [
+            .init(name: "medicationReference", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: 5),
+        ]),
+        .init(logical: "effective", choice: true, knownNames: ["effectiveDateTime", "_effectiveDateTime", "effectivePeriod", "_effectivePeriod"], arms: [
+            .init(name: "effectivePeriod", repeating: false, wireKind: .object, representation: .object, typeCode: "Period", shape: 8),
+        ]),
+        .init(logical: "medication", choice: true, knownNames: ["medicationCodeableConcept", "_medicationCodeableConcept", "medicationReference", "_medicationReference"], arms: [
+            .init(name: "medicationCodeableConcept", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: 4),
+        ]),
+        .init(logical: "prescriber", choice: false, knownNames: ["prescriber", "_prescriber"], arms: [
+            .init(name: "prescriber", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "target", choice: false, knownNames: ["target", "_target"], arms: [
+            .init(name: "target", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "focus", choice: false, knownNames: ["focus", "_focus"], arms: [
+            .init(name: "focus", repeating: true, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "definition", choice: true, knownNames: ["definitionCanonical", "_definitionCanonical", "definitionUri", "_definitionUri"], arms: [
+            .init(name: "definitionCanonical", repeating: false, wireKind: .string, representation: .primitive, typeCode: "canonical", shape: nil),
+        ]),
+        .init(logical: "statusReason", choice: false, knownNames: ["statusReason", "_statusReason"], arms: [
+            .init(name: "statusReason", repeating: false, wireKind: .object, representation: .object, typeCode: "CodeableConcept", shape: nil),
+        ]),
+        .init(logical: "for", choice: false, knownNames: ["for", "_for"], arms: [
+            .init(name: "for", repeating: false, wireKind: .object, representation: .object, typeCode: "Reference", shape: nil),
+        ]),
+        .init(logical: "effective", choice: true, knownNames: ["effectiveDateTime", "_effectiveDateTime", "effectivePeriod", "_effectivePeriod", "effectiveTiming", "_effectiveTiming", "effectiveInstant", "_effectiveInstant"], arms: [
+            .init(name: "effectivePeriod", repeating: false, wireKind: .object, representation: .object, typeCode: "Period", shape: nil),
+        ]),
+        .init(logical: "effective", choice: true, knownNames: ["effectiveDateTime", "_effectiveDateTime", "effectivePeriod", "_effectivePeriod", "effectiveTiming", "_effectiveTiming", "effectiveInstant", "_effectiveInstant"], arms: [
+            .init(name: "effectivePeriod", repeating: false, wireKind: .object, representation: .object, typeCode: "Period", shape: 56),
+        ]),
+        .init(logical: "effective", choice: true, knownNames: ["effectiveDateTime", "_effectiveDateTime", "effectivePeriod", "_effectivePeriod", "effectiveTiming", "_effectiveTiming", "effectiveInstant", "_effectiveInstant"], arms: [
+            .init(name: "effectiveDateTime", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+            .init(name: "effectivePeriod", repeating: false, wireKind: .object, representation: .object, typeCode: "Period", shape: nil),
+        ]),
+        .init(logical: "effective", choice: true, knownNames: ["effectiveDateTime", "_effectiveDateTime", "effectivePeriod", "_effectivePeriod", "effectiveTiming", "_effectiveTiming", "effectiveInstant", "_effectiveInstant"], arms: [
+            .init(name: "effectiveDateTime", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+            .init(name: "effectivePeriod", repeating: false, wireKind: .object, representation: .object, typeCode: "Period", shape: 56),
+        ]),
+        .init(logical: "effective", choice: true, knownNames: ["effectiveDateTime", "_effectiveDateTime", "effectivePeriod", "_effectivePeriod", "effectiveTiming", "_effectiveTiming", "effectiveInstant", "_effectiveInstant"], arms: [
+            .init(name: "effectiveDateTime", repeating: false, wireKind: .string, representation: .primitive, typeCode: "dateTime", shape: nil),
+        ]),
+    ]
+
+    static let inheritedInvariantShapes: [InheritedInvariantEvaluator.Shape] = [
+        .init(children: [0, 1, 2, 3, 4, 5, 6, 7], knownNames: ["_extension", "_id", "_lastUpdated", "_profile", "_security", "_source", "_tag", "_versionId", "extension", "id", "lastUpdated", "profile", "security", "source", "tag", "versionId"]),
+        .init(children: [0, 1, 10, 11], knownNames: ["_div", "_extension", "_id", "_status", "div", "extension", "id", "status"]),
+        .init(children: [0, 13, 14, 15], knownNames: ["_extension", "_id", "_url", "_valueAddress", "_valueAge", "_valueAnnotation", "_valueAttachment", "_valueBase64Binary", "_valueBoolean", "_valueCanonical", "_valueCode", "_valueCodeableConcept", "_valueCoding", "_valueContactDetail", "_valueContactPoint", "_valueContributor", "_valueCount", "_valueDataRequirement", "_valueDate", "_valueDateTime", "_valueDecimal", "_valueDistance", "_valueDosage", "_valueDuration", "_valueExpression", "_valueHumanName", "_valueId", "_valueIdentifier", "_valueInstant", "_valueInteger", "_valueMarkdown", "_valueMeta", "_valueMoney", "_valueOid", "_valueParameterDefinition", "_valuePeriod", "_valuePositiveInt", "_valueQuantity", "_valueRange", "_valueRatio", "_valueReference", "_valueRelatedArtifact", "_valueSampledData", "_valueSignature", "_valueString", "_valueTime", "_valueTiming", "_valueTriggerDefinition", "_valueUnsignedInt", "_valueUri", "_valueUrl", "_valueUsageContext", "_valueUuid", "extension", "id", "url", "valueAddress", "valueAge", "valueAnnotation", "valueAttachment", "valueBase64Binary", "valueBoolean", "valueCanonical", "valueCode", "valueCodeableConcept", "valueCoding", "valueContactDetail", "valueContactPoint", "valueContributor", "valueCount", "valueDataRequirement", "valueDate", "valueDateTime", "valueDecimal", "valueDistance", "valueDosage", "valueDuration", "valueExpression", "valueHumanName", "valueId", "valueIdentifier", "valueInstant", "valueInteger", "valueMarkdown", "valueMeta", "valueMoney", "valueOid", "valueParameterDefinition", "valuePeriod", "valuePositiveInt", "valueQuantity", "valueRange", "valueRatio", "valueReference", "valueRelatedArtifact", "valueSampledData", "valueSignature", "valueString", "valueTime", "valueTiming", "valueTriggerDefinition", "valueUnsignedInt", "valueUri", "valueUrl", "valueUsageContext", "valueUuid"]),
+        .init(children: [0, 1, 18, 19, 20, 21, 22, 23], knownNames: ["_assigner", "_extension", "_id", "_period", "_system", "_type", "_use", "_value", "assigner", "extension", "id", "period", "system", "type", "use", "value"]),
+        .init(children: [0, 1, 30, 31], knownNames: ["_coding", "_extension", "_id", "_text", "coding", "extension", "id", "text"]),
+        .init(children: [0, 1, 32, 33, 34, 35], knownNames: ["_display", "_extension", "_id", "_identifier", "_reference", "_type", "display", "extension", "id", "identifier", "reference", "type"]),
+        .init(children: [0, 1, 26, 39], knownNames: ["_extension", "_id", "_name", "_telecom", "extension", "id", "name", "telecom"]),
+        .init(children: [0, 1, 42, 43], knownNames: ["_code", "_extension", "_id", "_valueCodeableConcept", "_valueQuantity", "_valueRange", "_valueReference", "code", "extension", "id", "valueCodeableConcept", "valueQuantity", "valueRange", "valueReference"]),
+        .init(children: [0, 1, 49, 50], knownNames: ["_end", "_extension", "_id", "_start", "end", "extension", "id", "start"]),
+        .init(children: [0, 1, 57, 58, 35, 59, 60, 61, 62], knownNames: ["_citation", "_display", "_document", "_extension", "_id", "_label", "_resource", "_type", "_url", "citation", "display", "document", "extension", "id", "label", "resource", "type", "url"]),
+        .init(children: [0, 13, 73, 57, 74], knownNames: ["_extension", "_id", "_modifierExtension", "_role", "_type", "extension", "id", "modifierExtension", "role", "type"]),
+        .init(children: [0, 1, 79, 80, 81, 20, 82], knownNames: ["_code", "_comparator", "_extension", "_id", "_system", "_unit", "_value", "code", "comparator", "extension", "id", "system", "unit", "value"]),
+        .init(children: [0, 1, 73, 84, 31, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95], knownNames: ["_additionalInstruction", "_asNeededBoolean", "_asNeededCodeableConcept", "_doseAndRate", "_extension", "_id", "_maxDosePerAdministration", "_maxDosePerLifetime", "_maxDosePerPeriod", "_method", "_modifierExtension", "_patientInstruction", "_route", "_sequence", "_site", "_text", "_timing", "additionalInstruction", "asNeededBoolean", "asNeededCodeableConcept", "doseAndRate", "extension", "id", "maxDosePerAdministration", "maxDosePerLifetime", "maxDosePerPeriod", "method", "modifierExtension", "patientInstruction", "route", "sequence", "site", "text", "timing"]),
+        .init(children: [0, 13, 73, 102, 103], knownNames: ["_expression", "_extension", "_id", "_modifierExtension", "_path", "expression", "extension", "id", "modifierExtension", "path"]),
+        .init(children: [0, 13, 73, 109, 17], knownNames: ["_extension", "_id", "_modifierExtension", "_relation", "_url", "extension", "id", "modifierExtension", "relation", "url"]),
+        .init(children: [0, 13, 73, 112, 113, 114, 115, 116, 117], knownNames: ["_extension", "_fullUrl", "_id", "_link", "_modifierExtension", "_request", "_resource", "_response", "_search", "extension", "fullUrl", "id", "link", "modifierExtension", "request", "resource", "response", "search"]),
+        .init(children: [0, 13, 73, 120, 121], knownNames: ["_extension", "_id", "_mode", "_modifierExtension", "_score", "extension", "id", "mode", "modifierExtension", "score"]),
+        .init(children: [0, 13, 73, 123, 17, 124, 125, 126, 127], knownNames: ["_extension", "_id", "_ifMatch", "_ifModifiedSince", "_ifNoneExist", "_ifNoneMatch", "_method", "_modifierExtension", "_url", "extension", "id", "ifMatch", "ifModifiedSince", "ifNoneExist", "ifNoneMatch", "method", "modifierExtension", "url"]),
+        .init(children: [0, 13, 73, 129, 130, 131, 132, 133], knownNames: ["_etag", "_extension", "_id", "_lastModified", "_location", "_modifierExtension", "_outcome", "_status", "etag", "extension", "id", "lastModified", "location", "modifierExtension", "outcome", "status"]),
+        .init(children: [0, 1, 135, 136, 137, 138, 139, 140, 141], knownNames: ["_data", "_extension", "_id", "_onBehalfOf", "_sigFormat", "_targetFormat", "_type", "_when", "_who", "data", "extension", "id", "onBehalfOf", "sigFormat", "targetFormat", "type", "when", "who"]),
+        .init(children: [0, 13, 73, 144, 145, 146, 147, 148, 149], knownNames: ["_carrierAIDC", "_carrierHRF", "_deviceIdentifier", "_entryType", "_extension", "_id", "_issuer", "_jurisdiction", "_modifierExtension", "carrierAIDC", "carrierHRF", "deviceIdentifier", "entryType", "extension", "id", "issuer", "jurisdiction", "modifierExtension"]),
+        .init(children: [0, 13, 73, 26, 57], knownNames: ["_extension", "_id", "_modifierExtension", "_name", "_type", "extension", "id", "modifierExtension", "name", "type"]),
+        .init(children: [0, 13, 73, 164, 25], knownNames: ["_extension", "_id", "_modifierExtension", "_systemType", "_version", "extension", "id", "modifierExtension", "systemType", "version"]),
+        .init(children: [0, 13, 73, 19, 168, 21], knownNames: ["_component", "_extension", "_id", "_modifierExtension", "_type", "_value", "component", "extension", "id", "modifierExtension", "type", "value"]),
+        .init(children: [0, 13, 73, 19, 172, 173], knownNames: ["_extension", "_id", "_modifierExtension", "_type", "_valueCode", "_valueQuantity", "extension", "id", "modifierExtension", "type", "valueCode", "valueQuantity"]),
+        .init(children: [0, 1, 180, 21, 18, 181, 22], knownNames: ["_extension", "_id", "_period", "_rank", "_system", "_use", "_value", "extension", "id", "period", "rank", "system", "use", "value"]),
+        .init(children: [0, 1, 183, 184, 185], knownNames: ["_authorReference", "_authorString", "_extension", "_id", "_text", "_time", "authorReference", "authorString", "extension", "id", "text", "time"]),
+        .init(children: [0, 13, 73, 82, 197], knownNames: ["_code", "_extension", "_id", "_modifierExtension", "_target", "code", "extension", "id", "modifierExtension", "target"]),
+        .init(children: [0, 13, 73, 203, 204], knownNames: ["_attachment", "_extension", "_format", "_id", "_modifierExtension", "attachment", "extension", "format", "id", "modifierExtension"]),
+        .init(children: [0, 1, 207, 9, 141, 60, 208, 209, 27, 210], knownNames: ["_contentType", "_creation", "_data", "_extension", "_hash", "_id", "_language", "_size", "_title", "_url", "contentType", "creation", "data", "extension", "hash", "id", "language", "size", "title", "url"]),
+        .init(children: [0, 1, 20, 25, 82, 35, 212], knownNames: ["_code", "_display", "_extension", "_id", "_system", "_userSelected", "_version", "code", "display", "extension", "id", "system", "userSelected", "version"]),
+        .init(children: [0, 13, 73, 214, 215, 22, 216, 217, 218, 219], knownNames: ["_encounter", "_event", "_extension", "_facilityType", "_id", "_modifierExtension", "_period", "_practiceSetting", "_related", "_sourcePatientInfo", "encounter", "event", "extension", "facilityType", "id", "modifierExtension", "period", "practiceSetting", "related", "sourcePatientInfo"]),
+        .init(children: [0, 13, 73, 236, 237], knownNames: ["_actor", "_extension", "_function", "_id", "_modifierExtension", "actor", "extension", "function", "id", "modifierExtension"]),
+        .init(children: [0, 13, 73, 31, 89, 90, 91, 246, 247], knownNames: ["_dose", "_extension", "_id", "_method", "_modifierExtension", "_rateQuantity", "_rateRatio", "_route", "_site", "_text", "dose", "extension", "id", "method", "modifierExtension", "rateQuantity", "rateRatio", "route", "site", "text"]),
+        .init(children: [0, 13, 73, 271, 272, 19, 273, 274, 31], knownNames: ["_age", "_appliesTo", "_extension", "_high", "_id", "_low", "_modifierExtension", "_text", "_type", "age", "appliesTo", "extension", "high", "id", "low", "modifierExtension", "text", "type"]),
+        .init(children: [0, 13, 73, 281, 282, 283, 284, 285], knownNames: ["_code", "_dataAbsentReason", "_extension", "_id", "_interpretation", "_modifierExtension", "_referenceRange", "_valueBoolean", "_valueCodeableConcept", "_valueDateTime", "_valueInteger", "_valuePeriod", "_valueQuantity", "_valueRange", "_valueRatio", "_valueSampledData", "_valueString", "_valueTime", "code", "dataAbsentReason", "extension", "id", "interpretation", "modifierExtension", "referenceRange", "valueBoolean", "valueCodeableConcept", "valueDateTime", "valueInteger", "valuePeriod", "valueQuantity", "valueRange", "valueRatio", "valueSampledData", "valueString", "valueTime"]),
+        .init(children: [0, 13, 73, 288, 289, 290, 291, 292, 293, 294], knownNames: ["_addresses", "_category", "_description", "_documentation", "_extension", "_id", "_modifierExtension", "_priority", "_start", "_target", "addresses", "category", "description", "documentation", "extension", "id", "modifierExtension", "priority", "start", "target"]),
+        .init(children: [0, 13, 73, 302, 303, 304], knownNames: ["_detailCodeableConcept", "_detailQuantity", "_detailRange", "_due", "_extension", "_id", "_measure", "_modifierExtension", "detailCodeableConcept", "detailQuantity", "detailRange", "due", "extension", "id", "measure", "modifierExtension"]),
+        .init(children: [0, 13, 73, 308, 27, 201, 309, 69, 310, 311, 293, 312, 313, 314, 315, 316, 317, 318, 319, 76, 19, 320, 321, 322, 323, 324, 325, 101, 105, 326], knownNames: ["_action", "_cardinalityBehavior", "_code", "_condition", "_definitionCanonical", "_definitionUri", "_description", "_documentation", "_dynamicValue", "_extension", "_goalId", "_groupingBehavior", "_id", "_input", "_modifierExtension", "_output", "_participant", "_precheckBehavior", "_prefix", "_priority", "_reason", "_relatedAction", "_requiredBehavior", "_selectionBehavior", "_subjectCodeableConcept", "_subjectReference", "_textEquivalent", "_timingAge", "_timingDateTime", "_timingDuration", "_timingPeriod", "_timingRange", "_timingTiming", "_title", "_transform", "_trigger", "_type", "action", "cardinalityBehavior", "code", "condition", "definitionCanonical", "definitionUri", "description", "documentation", "dynamicValue", "extension", "goalId", "groupingBehavior", "id", "input", "modifierExtension", "output", "participant", "precheckBehavior", "prefix", "priority", "reason", "relatedAction", "requiredBehavior", "selectionBehavior", "subjectCodeableConcept", "subjectReference", "textEquivalent", "timingAge", "timingDateTime", "timingDuration", "timingPeriod", "timingRange", "timingTiming", "title", "transform", "trigger", "type"]),
+        .init(children: [0, 13, 73, 65, 103], knownNames: ["_expression", "_extension", "_id", "_kind", "_modifierExtension", "expression", "extension", "id", "kind", "modifierExtension"]),
+        .init(children: [0, 13, 73, 332, 333, 334], knownNames: ["_actionId", "_extension", "_id", "_modifierExtension", "_offsetDuration", "_offsetRange", "_relationship", "actionId", "extension", "id", "modifierExtension", "offsetDuration", "offsetRange", "relationship"]),
+        .init(children: [0, 13, 73, 19, 342, 137, 138], knownNames: ["_extension", "_id", "_modifierExtension", "_onBehalfOf", "_role", "_type", "_who", "extension", "id", "modifierExtension", "onBehalfOf", "role", "type", "who"]),
+        .init(children: [0, 13, 73, 348, 349, 350], knownNames: ["_agent", "_extension", "_id", "_modifierExtension", "_role", "_what", "agent", "extension", "id", "modifierExtension", "role", "what"]),
+        .init(children: [0, 13, 73, 358, 359, 360, 308, 31, 57, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370], knownNames: ["_answerOption", "_answerValueSet", "_code", "_definition", "_enableBehavior", "_enableWhen", "_extension", "_id", "_initial", "_item", "_linkId", "_maxLength", "_modifierExtension", "_prefix", "_readOnly", "_repeats", "_required", "_text", "_type", "answerOption", "answerValueSet", "code", "definition", "enableBehavior", "enableWhen", "extension", "id", "initial", "item", "linkId", "maxLength", "modifierExtension", "prefix", "readOnly", "repeats", "required", "text", "type"]),
+        .init(children: [0, 13, 73, 373, 374, 375], knownNames: ["_answerBoolean", "_answerCoding", "_answerDate", "_answerDateTime", "_answerDecimal", "_answerInteger", "_answerQuantity", "_answerReference", "_answerString", "_answerTime", "_extension", "_id", "_modifierExtension", "_operator", "_question", "answerBoolean", "answerCoding", "answerDate", "answerDateTime", "answerDecimal", "answerInteger", "answerQuantity", "answerReference", "answerString", "answerTime", "extension", "id", "modifierExtension", "operator", "question"]),
+        .init(children: [0, 13, 73, 378, 379], knownNames: ["_extension", "_id", "_initialSelected", "_modifierExtension", "_valueCoding", "_valueDate", "_valueInteger", "_valueReference", "_valueString", "_valueTime", "extension", "id", "initialSelected", "modifierExtension", "valueCoding", "valueDate", "valueInteger", "valueReference", "valueString", "valueTime"]),
+        .init(children: [0, 13, 73, 382], knownNames: ["_extension", "_id", "_modifierExtension", "_valueAttachment", "_valueBoolean", "_valueCoding", "_valueDate", "_valueDateTime", "_valueDecimal", "_valueInteger", "_valueQuantity", "_valueReference", "_valueString", "_valueTime", "_valueUri", "extension", "id", "modifierExtension", "valueAttachment", "valueBoolean", "valueCoding", "valueDate", "valueDateTime", "valueDecimal", "valueInteger", "valueQuantity", "valueReference", "valueString", "valueTime", "valueUri"]),
+        .init(children: [0, 13, 73, 358, 359, 31, 389, 370], knownNames: ["_answer", "_definition", "_extension", "_id", "_item", "_linkId", "_modifierExtension", "_text", "answer", "definition", "extension", "id", "item", "linkId", "modifierExtension", "text"]),
+        .init(children: [0, 13, 73, 382, 370], knownNames: ["_extension", "_id", "_item", "_modifierExtension", "_valueAttachment", "_valueBoolean", "_valueCoding", "_valueDate", "_valueDateTime", "_valueDecimal", "_valueInteger", "_valueQuantity", "_valueReference", "_valueString", "_valueTime", "_valueUri", "extension", "id", "item", "modifierExtension", "valueAttachment", "valueBoolean", "valueCoding", "valueDate", "valueDateTime", "valueDecimal", "valueInteger", "valueQuantity", "valueReference", "valueString", "valueTime", "valueUri"]),
+        .init(children: [0, 13, 73, 396, 397, 398, 399, 91, 400, 401], knownNames: ["_bodySite", "_collectedDateTime", "_collectedPeriod", "_collector", "_duration", "_extension", "_fastingStatusCodeableConcept", "_fastingStatusDuration", "_id", "_method", "_modifierExtension", "_quantity", "bodySite", "collectedDateTime", "collectedPeriod", "collector", "duration", "extension", "fastingStatusCodeableConcept", "fastingStatusDuration", "id", "method", "modifierExtension", "quantity"]),
+        .init(children: [0, 13, 73, 201, 407, 408, 409], knownNames: ["_additive", "_description", "_extension", "_id", "_modifierExtension", "_procedure", "_timeDateTime", "_timePeriod", "additive", "description", "extension", "id", "modifierExtension", "procedure", "timeDateTime", "timePeriod"]),
+        .init(children: [0, 13, 73, 415, 201, 19, 416, 417, 418], knownNames: ["_additiveCodeableConcept", "_additiveReference", "_capacity", "_description", "_extension", "_id", "_identifier", "_modifierExtension", "_specimenQuantity", "_type", "additiveCodeableConcept", "additiveReference", "capacity", "description", "extension", "id", "identifier", "modifierExtension", "specimenQuantity", "type"]),
+        .init(children: [0, 13, 73, 441, 22, 442], knownNames: ["_extension", "_id", "_modifierExtension", "_period", "_recipient", "_repetitions", "extension", "id", "modifierExtension", "period", "recipient", "repetitions"]),
+        .init(children: [0, 13, 73, 19, 15], knownNames: ["_extension", "_id", "_modifierExtension", "_type", "_valueAddress", "_valueAge", "_valueAnnotation", "_valueAttachment", "_valueBase64Binary", "_valueBoolean", "_valueCanonical", "_valueCode", "_valueCodeableConcept", "_valueCoding", "_valueContactDetail", "_valueContactPoint", "_valueContributor", "_valueCount", "_valueDataRequirement", "_valueDate", "_valueDateTime", "_valueDecimal", "_valueDistance", "_valueDosage", "_valueDuration", "_valueExpression", "_valueHumanName", "_valueId", "_valueIdentifier", "_valueInstant", "_valueInteger", "_valueMarkdown", "_valueMeta", "_valueMoney", "_valueOid", "_valueParameterDefinition", "_valuePeriod", "_valuePositiveInt", "_valueQuantity", "_valueRange", "_valueRatio", "_valueReference", "_valueRelatedArtifact", "_valueSampledData", "_valueSignature", "_valueString", "_valueTime", "_valueTiming", "_valueTriggerDefinition", "_valueUnsignedInt", "_valueUri", "_valueUrl", "_valueUsageContext", "_valueUuid", "extension", "id", "modifierExtension", "type", "valueAddress", "valueAge", "valueAnnotation", "valueAttachment", "valueBase64Binary", "valueBoolean", "valueCanonical", "valueCode", "valueCodeableConcept", "valueCoding", "valueContactDetail", "valueContactPoint", "valueContributor", "valueCount", "valueDataRequirement", "valueDate", "valueDateTime", "valueDecimal", "valueDistance", "valueDosage", "valueDuration", "valueExpression", "valueHumanName", "valueId", "valueIdentifier", "valueInstant", "valueInteger", "valueMarkdown", "valueMeta", "valueMoney", "valueOid", "valueParameterDefinition", "valuePeriod", "valuePositiveInt", "valueQuantity", "valueRange", "valueRatio", "valueReference", "valueRelatedArtifact", "valueSampledData", "valueSignature", "valueString", "valueTime", "valueTiming", "valueTriggerDefinition", "valueUnsignedInt", "valueUri", "valueUrl", "valueUsageContext", "valueUuid"]),
+        .init(children: [0, 13, 73, 454, 455, 456, 457, 458, 459, 460, 461, 462, 463, 464, 465, 466, 467], knownNames: ["_add", "_axis", "_backCurve", "_brand", "_color", "_cylinder", "_diameter", "_duration", "_extension", "_eye", "_id", "_modifierExtension", "_note", "_power", "_prism", "_product", "_sphere", "add", "axis", "backCurve", "brand", "color", "cylinder", "diameter", "duration", "extension", "eye", "id", "modifierExtension", "note", "power", "prism", "product", "sphere"]),
+        .init(children: [0, 13, 73, 471, 472], knownNames: ["_amount", "_base", "_extension", "_id", "_modifierExtension", "amount", "base", "extension", "id", "modifierExtension"]),
+        .init(children: [0, 13, 49, 50], knownNames: ["_end", "_extension", "_id", "_start", "end", "extension", "id", "start"]),
+    ]
+
+    static let inheritedInvariantFields: [InheritedInvariantEvaluator.Field] = [
+        .init(parents: [], target: 8, checks: [
+            .init(id: 24190, canonicalRule: "{\"element\":\"ActivityDefinition.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.meta\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 9, checks: [
+            .init(id: 24202, canonicalRule: "{\"element\":\"ActivityDefinition.language\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.language\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 12, checks: [
+            .init(id: 24207, canonicalRule: "{\"element\":\"ActivityDefinition.text\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.text\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 16, checks: [
+            .init(id: 24216, canonicalRule: "{\"element\":\"ActivityDefinition.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 24217, canonicalRule: "{\"element\":\"ActivityDefinition.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 17, checks: [
+            .init(id: 24229, canonicalRule: "{\"element\":\"ActivityDefinition.url\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.url\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 24, checks: [
+            .init(id: 24235, canonicalRule: "{\"element\":\"ActivityDefinition.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.identifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 25, checks: [
+            .init(id: 24240, canonicalRule: "{\"element\":\"ActivityDefinition.version\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.version\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 26, checks: [
+            .init(id: 24247, canonicalRule: "{\"element\":\"ActivityDefinition.name\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.name\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 27, checks: [
+            .init(id: 24252, canonicalRule: "{\"element\":\"ActivityDefinition.title\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.title\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 28, checks: [
+            .init(id: 24257, canonicalRule: "{\"element\":\"ActivityDefinition.subtitle\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.subtitle\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 10, checks: [
+            .init(id: 24263, canonicalRule: "{\"element\":\"ActivityDefinition.status\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.status\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 29, checks: [
+            .init(id: 24270, canonicalRule: "{\"element\":\"ActivityDefinition.experimental\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.experimental\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 36, checks: [
+            .init(id: 24276, canonicalRule: "{\"element\":\"ActivityDefinition.subject[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.subject[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 37, checks: [
+            .init(id: 24282, canonicalRule: "{\"element\":\"ActivityDefinition.date\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.date\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 38, checks: [
+            .init(id: 24287, canonicalRule: "{\"element\":\"ActivityDefinition.publisher\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.publisher\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 40, checks: [
+            .init(id: 24292, canonicalRule: "{\"element\":\"ActivityDefinition.contact\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.contact\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 41, checks: [
+            .init(id: 24297, canonicalRule: "{\"element\":\"ActivityDefinition.description\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.description\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 44, checks: [
+            .init(id: 24302, canonicalRule: "{\"element\":\"ActivityDefinition.useContext\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.useContext\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 45, checks: [
+            .init(id: 24308, canonicalRule: "{\"element\":\"ActivityDefinition.jurisdiction\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.jurisdiction\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 46, checks: [
+            .init(id: 24313, canonicalRule: "{\"element\":\"ActivityDefinition.purpose\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.purpose\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 47, checks: [
+            .init(id: 24318, canonicalRule: "{\"element\":\"ActivityDefinition.usage\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.usage\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 48, checks: [
+            .init(id: 24323, canonicalRule: "{\"element\":\"ActivityDefinition.copyright\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.copyright\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 51, checks: [
+            .init(id: 24338, canonicalRule: "{\"element\":\"ActivityDefinition.effectivePeriod\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.effectivePeriod\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 52, checks: [
+            .init(id: 24344, canonicalRule: "{\"element\":\"ActivityDefinition.topic\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.topic\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 53, checks: [
+            .init(id: 24349, canonicalRule: "{\"element\":\"ActivityDefinition.author\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.author\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 54, checks: [
+            .init(id: 24354, canonicalRule: "{\"element\":\"ActivityDefinition.editor\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.editor\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 55, checks: [
+            .init(id: 24359, canonicalRule: "{\"element\":\"ActivityDefinition.reviewer\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.reviewer\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 56, checks: [
+            .init(id: 24364, canonicalRule: "{\"element\":\"ActivityDefinition.endorser\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.endorser\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 63, checks: [
+            .init(id: 24369, canonicalRule: "{\"element\":\"ActivityDefinition.relatedArtifact\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.relatedArtifact\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 64, checks: [
+            .init(id: 24374, canonicalRule: "{\"element\":\"ActivityDefinition.library\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.library\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 65, checks: [
+            .init(id: 24380, canonicalRule: "{\"element\":\"ActivityDefinition.kind\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.kind\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 66, checks: [
+            .init(id: 24387, canonicalRule: "{\"element\":\"ActivityDefinition.profile\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.profile\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 67, checks: [
+            .init(id: 24393, canonicalRule: "{\"element\":\"ActivityDefinition.code\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.code\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 68, checks: [
+            .init(id: 24399, canonicalRule: "{\"element\":\"ActivityDefinition.intent\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.intent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 69, checks: [
+            .init(id: 24407, canonicalRule: "{\"element\":\"ActivityDefinition.priority\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.priority\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 70, checks: [
+            .init(id: 24412, canonicalRule: "{\"element\":\"ActivityDefinition.doNotPerform\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.doNotPerform\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 71, checks: [
+            .init(id: 24418, canonicalRule: "{\"element\":\"ActivityDefinition.timing[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.timing[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 72, checks: [
+            .init(id: 24423, canonicalRule: "{\"element\":\"ActivityDefinition.location\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.location\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 75, checks: [
+            .init(id: 24428, canonicalRule: "{\"element\":\"ActivityDefinition.participant\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.participant\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [76], target: 16, checks: [
+            .init(id: 24437, canonicalRule: "{\"element\":\"ActivityDefinition.participant.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.participant.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 24438, canonicalRule: "{\"element\":\"ActivityDefinition.participant.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.participant.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [76], target: 57, checks: [
+            .init(id: 24451, canonicalRule: "{\"element\":\"ActivityDefinition.participant.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.participant.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [76], target: 77, checks: [
+            .init(id: 24457, canonicalRule: "{\"element\":\"ActivityDefinition.participant.role\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.participant.role\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 78, checks: [
+            .init(id: 24463, canonicalRule: "{\"element\":\"ActivityDefinition.product[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.product[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 83, checks: [
+            .init(id: 24468, canonicalRule: "{\"element\":\"ActivityDefinition.quantity\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.quantity\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 96, checks: [
+            .init(id: 24474, canonicalRule: "{\"element\":\"ActivityDefinition.dosage\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.dosage\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 97, checks: [
+            .init(id: 24480, canonicalRule: "{\"element\":\"ActivityDefinition.bodySite\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.bodySite\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 98, checks: [
+            .init(id: 24485, canonicalRule: "{\"element\":\"ActivityDefinition.specimenRequirement\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.specimenRequirement\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 99, checks: [
+            .init(id: 24490, canonicalRule: "{\"element\":\"ActivityDefinition.observationRequirement\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.observationRequirement\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 100, checks: [
+            .init(id: 24495, canonicalRule: "{\"element\":\"ActivityDefinition.observationResultRequirement\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.observationResultRequirement\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 101, checks: [
+            .init(id: 24500, canonicalRule: "{\"element\":\"ActivityDefinition.transform\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.transform\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 104, checks: [
+            .init(id: 24505, canonicalRule: "{\"element\":\"ActivityDefinition.dynamicValue\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.dynamicValue\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [105], target: 16, checks: [
+            .init(id: 24514, canonicalRule: "{\"element\":\"ActivityDefinition.dynamicValue.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.dynamicValue.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 24515, canonicalRule: "{\"element\":\"ActivityDefinition.dynamicValue.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.dynamicValue.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [105], target: 102, checks: [
+            .init(id: 24527, canonicalRule: "{\"element\":\"ActivityDefinition.dynamicValue.path\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"ActivityDefinition.dynamicValue.path\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 8, checks: [
+            .init(id: 16717, canonicalRule: "{\"element\":\"Bundle.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.meta\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 9, checks: [
+            .init(id: 16729, canonicalRule: "{\"element\":\"Bundle.language\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.language\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 106, checks: [
+            .init(id: 16734, canonicalRule: "{\"element\":\"Bundle.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.identifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 57, checks: [
+            .init(id: 16784, canonicalRule: "{\"element\":\"Bundle.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 107, checks: [
+            .init(id: 16790, canonicalRule: "{\"element\":\"Bundle.timestamp\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.timestamp\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 108, checks: [
+            .init(id: 16797, canonicalRule: "{\"element\":\"Bundle.total\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.total\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 110, checks: [
+            .init(id: 16802, canonicalRule: "{\"element\":\"Bundle.link\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.link\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [111], target: 16, checks: [
+            .init(id: 16811, canonicalRule: "{\"element\":\"Bundle.link.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.link.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 16812, canonicalRule: "{\"element\":\"Bundle.link.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.link.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [111], target: 109, checks: [
+            .init(id: 16824, canonicalRule: "{\"element\":\"Bundle.link.relation\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.link.relation\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [111], target: 17, checks: [
+            .init(id: 16829, canonicalRule: "{\"element\":\"Bundle.link.url\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.link.url\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 118, checks: [
+            .init(id: 16836, canonicalRule: "{\"element\":\"Bundle.entry\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [119], target: 16, checks: [
+            .init(id: 16847, canonicalRule: "{\"element\":\"Bundle.entry.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 16848, canonicalRule: "{\"element\":\"Bundle.entry.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [119], target: 113, checks: [
+            .init(id: 16874, canonicalRule: "{\"element\":\"Bundle.entry.fullUrl\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.fullUrl\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [119], target: 122, checks: [
+            .init(id: 16886, canonicalRule: "{\"element\":\"Bundle.entry.search\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.search\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [119, 115], target: 16, checks: [
+            .init(id: 16895, canonicalRule: "{\"element\":\"Bundle.entry.search.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.search.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 16896, canonicalRule: "{\"element\":\"Bundle.entry.search.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.search.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [119, 115], target: 120, checks: [
+            .init(id: 16909, canonicalRule: "{\"element\":\"Bundle.entry.search.mode\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.search.mode\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [119, 115], target: 121, checks: [
+            .init(id: 16914, canonicalRule: "{\"element\":\"Bundle.entry.search.score\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.search.score\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [119], target: 128, checks: [
+            .init(id: 16920, canonicalRule: "{\"element\":\"Bundle.entry.request\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.request\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [119, 116], target: 16, checks: [
+            .init(id: 16929, canonicalRule: "{\"element\":\"Bundle.entry.request.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.request.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 16930, canonicalRule: "{\"element\":\"Bundle.entry.request.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.request.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [119, 116], target: 123, checks: [
+            .init(id: 16943, canonicalRule: "{\"element\":\"Bundle.entry.request.method\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.request.method\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [119, 116], target: 17, checks: [
+            .init(id: 16948, canonicalRule: "{\"element\":\"Bundle.entry.request.url\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.request.url\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [119, 116], target: 124, checks: [
+            .init(id: 16953, canonicalRule: "{\"element\":\"Bundle.entry.request.ifNoneMatch\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.request.ifNoneMatch\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [119, 116], target: 125, checks: [
+            .init(id: 16958, canonicalRule: "{\"element\":\"Bundle.entry.request.ifModifiedSince\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.request.ifModifiedSince\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [119, 116], target: 126, checks: [
+            .init(id: 16963, canonicalRule: "{\"element\":\"Bundle.entry.request.ifMatch\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.request.ifMatch\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [119, 116], target: 127, checks: [
+            .init(id: 16968, canonicalRule: "{\"element\":\"Bundle.entry.request.ifNoneExist\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.request.ifNoneExist\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [119], target: 134, checks: [
+            .init(id: 16974, canonicalRule: "{\"element\":\"Bundle.entry.response\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.response\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [119, 117], target: 16, checks: [
+            .init(id: 16983, canonicalRule: "{\"element\":\"Bundle.entry.response.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.response.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 16984, canonicalRule: "{\"element\":\"Bundle.entry.response.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.response.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [119, 117], target: 129, checks: [
+            .init(id: 16996, canonicalRule: "{\"element\":\"Bundle.entry.response.status\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.response.status\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [119, 117], target: 130, checks: [
+            .init(id: 17001, canonicalRule: "{\"element\":\"Bundle.entry.response.location\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.response.location\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [119, 117], target: 131, checks: [
+            .init(id: 17006, canonicalRule: "{\"element\":\"Bundle.entry.response.etag\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.response.etag\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [119, 117], target: 132, checks: [
+            .init(id: 17011, canonicalRule: "{\"element\":\"Bundle.entry.response.lastModified\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.response.lastModified\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 142, checks: [
+            .init(id: 17020, canonicalRule: "{\"element\":\"Bundle.signature\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.signature\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 8, checks: [
+            .init(id: 2774, canonicalRule: "{\"element\":\"Device.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.meta\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 9, checks: [
+            .init(id: 2786, canonicalRule: "{\"element\":\"Device.language\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.language\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 12, checks: [
+            .init(id: 2791, canonicalRule: "{\"element\":\"Device.text\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.text\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 16, checks: [
+            .init(id: 2800, canonicalRule: "{\"element\":\"Device.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 2801, canonicalRule: "{\"element\":\"Device.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 24, checks: [
+            .init(id: 2813, canonicalRule: "{\"element\":\"Device.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.identifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 143, checks: [
+            .init(id: 2926, canonicalRule: "{\"element\":\"Device.definition\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.definition\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 150, checks: [
+            .init(id: 2931, canonicalRule: "{\"element\":\"Device.udiCarrier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.udiCarrier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [151], target: 16, checks: [
+            .init(id: 2940, canonicalRule: "{\"element\":\"Device.udiCarrier.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.udiCarrier.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 2941, canonicalRule: "{\"element\":\"Device.udiCarrier.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.udiCarrier.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [151], target: 144, checks: [
+            .init(id: 2953, canonicalRule: "{\"element\":\"Device.udiCarrier.deviceIdentifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.udiCarrier.deviceIdentifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [151], target: 145, checks: [
+            .init(id: 2958, canonicalRule: "{\"element\":\"Device.udiCarrier.issuer\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.udiCarrier.issuer\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [151], target: 146, checks: [
+            .init(id: 2963, canonicalRule: "{\"element\":\"Device.udiCarrier.jurisdiction\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.udiCarrier.jurisdiction\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [151], target: 148, checks: [
+            .init(id: 2973, canonicalRule: "{\"element\":\"Device.udiCarrier.carrierHRF\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.udiCarrier.carrierHRF\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [151], target: 149, checks: [
+            .init(id: 2979, canonicalRule: "{\"element\":\"Device.udiCarrier.entryType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.udiCarrier.entryType\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 10, checks: [
+            .init(id: 2985, canonicalRule: "{\"element\":\"Device.status\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.status\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 152, checks: [
+            .init(id: 2992, canonicalRule: "{\"element\":\"Device.statusReason\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.statusReason\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 153, checks: [
+            .init(id: 2997, canonicalRule: "{\"element\":\"Device.distinctIdentifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.distinctIdentifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 154, checks: [
+            .init(id: 3002, canonicalRule: "{\"element\":\"Device.manufacturer\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.manufacturer\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 155, checks: [
+            .init(id: 3007, canonicalRule: "{\"element\":\"Device.manufactureDate\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.manufactureDate\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 156, checks: [
+            .init(id: 3012, canonicalRule: "{\"element\":\"Device.expirationDate\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.expirationDate\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 157, checks: [
+            .init(id: 3017, canonicalRule: "{\"element\":\"Device.lotNumber\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.lotNumber\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 158, checks: [
+            .init(id: 3022, canonicalRule: "{\"element\":\"Device.serialNumber\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.serialNumber\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 159, checks: [
+            .init(id: 3027, canonicalRule: "{\"element\":\"Device.deviceName\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.deviceName\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [160], target: 16, checks: [
+            .init(id: 3038, canonicalRule: "{\"element\":\"Device.deviceName.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.deviceName.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 3039, canonicalRule: "{\"element\":\"Device.deviceName.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.deviceName.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [160], target: 26, checks: [
+            .init(id: 3051, canonicalRule: "{\"element\":\"Device.deviceName.name\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.deviceName.name\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [160], target: 57, checks: [
+            .init(id: 3057, canonicalRule: "{\"element\":\"Device.deviceName.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.deviceName.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 161, checks: [
+            .init(id: 3098, canonicalRule: "{\"element\":\"Device.modelNumber\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.modelNumber\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 162, checks: [
+            .init(id: 3103, canonicalRule: "{\"element\":\"Device.partNumber\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.partNumber\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 163, checks: [
+            .init(id: 3109, canonicalRule: "{\"element\":\"Device.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 165, checks: [
+            .init(id: 3114, canonicalRule: "{\"element\":\"Device.specialization\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.specialization\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [166], target: 16, checks: [
+            .init(id: 3123, canonicalRule: "{\"element\":\"Device.specialization.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.specialization.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 3124, canonicalRule: "{\"element\":\"Device.specialization.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.specialization.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [166], target: 167, checks: [
+            .init(id: 3136, canonicalRule: "{\"element\":\"Device.specialization.systemType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.specialization.systemType\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [166], target: 25, checks: [
+            .init(id: 3141, canonicalRule: "{\"element\":\"Device.specialization.version\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.specialization.version\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 169, checks: [
+            .init(id: 3146, canonicalRule: "{\"element\":\"Device.version\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.version\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [170], target: 16, checks: [
+            .init(id: 3156, canonicalRule: "{\"element\":\"Device.version.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.version.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 3157, canonicalRule: "{\"element\":\"Device.version.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.version.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [170], target: 163, checks: [
+            .init(id: 3169, canonicalRule: "{\"element\":\"Device.version.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.version.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [170], target: 171, checks: [
+            .init(id: 3174, canonicalRule: "{\"element\":\"Device.version.component\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.version.component\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [170], target: 21, checks: [
+            .init(id: 3179, canonicalRule: "{\"element\":\"Device.version.value\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.version.value\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 174, checks: [
+            .init(id: 3266, canonicalRule: "{\"element\":\"Device.property\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.property\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [175], target: 16, checks: [
+            .init(id: 3275, canonicalRule: "{\"element\":\"Device.property.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.property.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 3276, canonicalRule: "{\"element\":\"Device.property.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.property.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [175], target: 163, checks: [
+            .init(id: 3288, canonicalRule: "{\"element\":\"Device.property.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.property.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [175], target: 176, checks: [
+            .init(id: 3293, canonicalRule: "{\"element\":\"Device.property.valueQuantity\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.property.valueQuantity\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [175], target: 177, checks: [
+            .init(id: 3298, canonicalRule: "{\"element\":\"Device.property.valueCode\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.property.valueCode\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 178, checks: [
+            .init(id: 3303, canonicalRule: "{\"element\":\"Device.patient\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.patient\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 179, checks: [
+            .init(id: 3308, canonicalRule: "{\"element\":\"Device.owner\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.owner\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 182, checks: [
+            .init(id: 3313, canonicalRule: "{\"element\":\"Device.contact\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.contact\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 72, checks: [
+            .init(id: 3318, canonicalRule: "{\"element\":\"Device.location\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.location\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 17, checks: [
+            .init(id: 3323, canonicalRule: "{\"element\":\"Device.url\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.url\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 186, checks: [
+            .init(id: 3328, canonicalRule: "{\"element\":\"Device.note\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.note\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 187, checks: [
+            .init(id: 3333, canonicalRule: "{\"element\":\"Device.safety\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.safety\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 188, checks: [
+            .init(id: 3338, canonicalRule: "{\"element\":\"Device.parent\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.parent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 8, checks: [
+            .init(id: 12, canonicalRule: "{\"element\":\"DocumentReference.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.meta\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 9, checks: [
+            .init(id: 24, canonicalRule: "{\"element\":\"DocumentReference.language\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.language\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 12, checks: [
+            .init(id: 29, canonicalRule: "{\"element\":\"DocumentReference.text\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.text\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 16, checks: [
+            .init(id: 38, canonicalRule: "{\"element\":\"DocumentReference.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 39, canonicalRule: "{\"element\":\"DocumentReference.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 189, checks: [
+            .init(id: 51, canonicalRule: "{\"element\":\"DocumentReference.masterIdentifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.masterIdentifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 24, checks: [
+            .init(id: 56, canonicalRule: "{\"element\":\"DocumentReference.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.identifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 10, checks: [
+            .init(id: 226, canonicalRule: "{\"element\":\"DocumentReference.status\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.status\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 190, checks: [
+            .init(id: 234, canonicalRule: "{\"element\":\"DocumentReference.docStatus\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.docStatus\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 163, checks: [
+            .init(id: 240, canonicalRule: "{\"element\":\"DocumentReference.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 191, checks: [
+            .init(id: 247, canonicalRule: "{\"element\":\"DocumentReference.category\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.category\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 192, checks: [
+            .init(id: 252, canonicalRule: "{\"element\":\"DocumentReference.subject\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.subject\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 193, checks: [
+            .init(id: 258, canonicalRule: "{\"element\":\"DocumentReference.date\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.date\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 194, checks: [
+            .init(id: 264, canonicalRule: "{\"element\":\"DocumentReference.author\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.author\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 195, checks: [
+            .init(id: 269, canonicalRule: "{\"element\":\"DocumentReference.authenticator\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.authenticator\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 196, checks: [
+            .init(id: 274, canonicalRule: "{\"element\":\"DocumentReference.custodian\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.custodian\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 198, checks: [
+            .init(id: 279, canonicalRule: "{\"element\":\"DocumentReference.relatesTo\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.relatesTo\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [199], target: 16, checks: [
+            .init(id: 289, canonicalRule: "{\"element\":\"DocumentReference.relatesTo.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.relatesTo.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 290, canonicalRule: "{\"element\":\"DocumentReference.relatesTo.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.relatesTo.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [199], target: 82, checks: [
+            .init(id: 303, canonicalRule: "{\"element\":\"DocumentReference.relatesTo.code\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.relatesTo.code\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [199], target: 200, checks: [
+            .init(id: 309, canonicalRule: "{\"element\":\"DocumentReference.relatesTo.target\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.relatesTo.target\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 201, checks: [
+            .init(id: 349, canonicalRule: "{\"element\":\"DocumentReference.description\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.description\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 202, checks: [
+            .init(id: 355, canonicalRule: "{\"element\":\"DocumentReference.securityLabel\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.securityLabel\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 205, checks: [
+            .init(id: 360, canonicalRule: "{\"element\":\"DocumentReference.content\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.content\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [206], target: 16, checks: [
+            .init(id: 370, canonicalRule: "{\"element\":\"DocumentReference.content.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.content.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 371, canonicalRule: "{\"element\":\"DocumentReference.content.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.content.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [206], target: 211, checks: [
+            .init(id: 383, canonicalRule: "{\"element\":\"DocumentReference.content.attachment\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.content.attachment\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [206], target: 213, checks: [
+            .init(id: 449, canonicalRule: "{\"element\":\"DocumentReference.content.format\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.content.format\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 220, checks: [
+            .init(id: 493, canonicalRule: "{\"element\":\"DocumentReference.context\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.context\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [221], target: 16, checks: [
+            .init(id: 502, canonicalRule: "{\"element\":\"DocumentReference.context.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.context.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 503, canonicalRule: "{\"element\":\"DocumentReference.context.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.context.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [221], target: 222, checks: [
+            .init(id: 515, canonicalRule: "{\"element\":\"DocumentReference.context.encounter\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.context.encounter\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [221], target: 223, checks: [
+            .init(id: 521, canonicalRule: "{\"element\":\"DocumentReference.context.event\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.context.event\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [221], target: 224, checks: [
+            .init(id: 526, canonicalRule: "{\"element\":\"DocumentReference.context.period\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.context.period\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [221], target: 225, checks: [
+            .init(id: 532, canonicalRule: "{\"element\":\"DocumentReference.context.facilityType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.context.facilityType\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [221], target: 226, checks: [
+            .init(id: 538, canonicalRule: "{\"element\":\"DocumentReference.context.practiceSetting\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.context.practiceSetting\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [221], target: 227, checks: [
+            .init(id: 543, canonicalRule: "{\"element\":\"DocumentReference.context.sourcePatientInfo\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.context.sourcePatientInfo\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [221], target: 228, checks: [
+            .init(id: 548, canonicalRule: "{\"element\":\"DocumentReference.context.related\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.context.related\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 8, checks: [
+            .init(id: 13825, canonicalRule: "{\"element\":\"MedicationAdministration.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.meta\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 9, checks: [
+            .init(id: 13837, canonicalRule: "{\"element\":\"MedicationAdministration.language\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.language\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 12, checks: [
+            .init(id: 13842, canonicalRule: "{\"element\":\"MedicationAdministration.text\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.text\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 16, checks: [
+            .init(id: 13851, canonicalRule: "{\"element\":\"MedicationAdministration.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 13852, canonicalRule: "{\"element\":\"MedicationAdministration.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 24, checks: [
+            .init(id: 13897, canonicalRule: "{\"element\":\"MedicationAdministration.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.identifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 229, checks: [
+            .init(id: 14066, canonicalRule: "{\"element\":\"MedicationAdministration.instantiates\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.instantiates\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 230, checks: [
+            .init(id: 14071, canonicalRule: "{\"element\":\"MedicationAdministration.partOf\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.partOf\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 10, checks: [
+            .init(id: 14077, canonicalRule: "{\"element\":\"MedicationAdministration.status\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.status\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 152, checks: [
+            .init(id: 14085, canonicalRule: "{\"element\":\"MedicationAdministration.statusReason\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.statusReason\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 231, checks: [
+            .init(id: 14091, canonicalRule: "{\"element\":\"MedicationAdministration.category\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.category\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 232, checks: [
+            .init(id: 14096, canonicalRule: "{\"element\":\"MedicationAdministration.medication[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.medication[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 192, checks: [
+            .init(id: 14186, canonicalRule: "{\"element\":\"MedicationAdministration.subject\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.subject\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 233, checks: [
+            .init(id: 14192, canonicalRule: "{\"element\":\"MedicationAdministration.context\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.context\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 234, checks: [
+            .init(id: 14197, canonicalRule: "{\"element\":\"MedicationAdministration.supportingInformation\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.supportingInformation\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 235, checks: [
+            .init(id: 14202, canonicalRule: "{\"element\":\"MedicationAdministration.effective[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.effective[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 238, checks: [
+            .init(id: 14234, canonicalRule: "{\"element\":\"MedicationAdministration.performer\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.performer\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [239], target: 16, checks: [
+            .init(id: 14243, canonicalRule: "{\"element\":\"MedicationAdministration.performer.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.performer.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 14244, canonicalRule: "{\"element\":\"MedicationAdministration.performer.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.performer.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [239], target: 240, checks: [
+            .init(id: 14257, canonicalRule: "{\"element\":\"MedicationAdministration.performer.function\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.performer.function\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [239], target: 241, checks: [
+            .init(id: 14262, canonicalRule: "{\"element\":\"MedicationAdministration.performer.actor\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.performer.actor\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 242, checks: [
+            .init(id: 14268, canonicalRule: "{\"element\":\"MedicationAdministration.reasonCode\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.reasonCode\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 243, checks: [
+            .init(id: 14273, canonicalRule: "{\"element\":\"MedicationAdministration.reasonReference\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.reasonReference\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 244, checks: [
+            .init(id: 14278, canonicalRule: "{\"element\":\"MedicationAdministration.request\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.request\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 245, checks: [
+            .init(id: 14283, canonicalRule: "{\"element\":\"MedicationAdministration.device\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.device\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 186, checks: [
+            .init(id: 14288, canonicalRule: "{\"element\":\"MedicationAdministration.note\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.note\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 248, checks: [
+            .init(id: 14293, canonicalRule: "{\"element\":\"MedicationAdministration.dosage\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.dosage\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [249], target: 16, checks: [
+            .init(id: 14304, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.dosage.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 14305, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.dosage.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [249], target: 31, checks: [
+            .init(id: 14317, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.text\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.dosage.text\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [249], target: 250, checks: [
+            .init(id: 14323, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.site\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.dosage.site\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [249], target: 251, checks: [
+            .init(id: 14329, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.route\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.dosage.route\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [249], target: 252, checks: [
+            .init(id: 14335, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.method\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.dosage.method\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [249], target: 253, checks: [
+            .init(id: 14340, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.dose\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.dosage.dose\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [249], target: 254, checks: [
+            .init(id: 14392, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.rate[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.dosage.rate[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 255, checks: [
+            .init(id: 14397, canonicalRule: "{\"element\":\"MedicationAdministration.eventHistory\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.eventHistory\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 8, checks: [
+            .init(id: 15114, canonicalRule: "{\"element\":\"MedicationStatement.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.meta\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 9, checks: [
+            .init(id: 15126, canonicalRule: "{\"element\":\"MedicationStatement.language\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.language\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 12, checks: [
+            .init(id: 15131, canonicalRule: "{\"element\":\"MedicationStatement.text\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.text\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 16, checks: [
+            .init(id: 15140, canonicalRule: "{\"element\":\"MedicationStatement.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 15141, canonicalRule: "{\"element\":\"MedicationStatement.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 24, checks: [
+            .init(id: 15194, canonicalRule: "{\"element\":\"MedicationStatement.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.identifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 256, checks: [
+            .init(id: 15417, canonicalRule: "{\"element\":\"MedicationStatement.basedOn\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.basedOn\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 230, checks: [
+            .init(id: 15422, canonicalRule: "{\"element\":\"MedicationStatement.partOf\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.partOf\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 10, checks: [
+            .init(id: 15428, canonicalRule: "{\"element\":\"MedicationStatement.status\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.status\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 152, checks: [
+            .init(id: 15436, canonicalRule: "{\"element\":\"MedicationStatement.statusReason\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.statusReason\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 231, checks: [
+            .init(id: 15442, canonicalRule: "{\"element\":\"MedicationStatement.category\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.category\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 232, checks: [
+            .init(id: 15448, canonicalRule: "{\"element\":\"MedicationStatement.medication[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.medication[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 192, checks: [
+            .init(id: 15478, canonicalRule: "{\"element\":\"MedicationStatement.subject\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.subject\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 233, checks: [
+            .init(id: 15484, canonicalRule: "{\"element\":\"MedicationStatement.context\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.context\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 235, checks: [
+            .init(id: 15489, canonicalRule: "{\"element\":\"MedicationStatement.effective[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.effective[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 257, checks: [
+            .init(id: 15494, canonicalRule: "{\"element\":\"MedicationStatement.dateAsserted\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.dateAsserted\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 258, checks: [
+            .init(id: 15499, canonicalRule: "{\"element\":\"MedicationStatement.informationSource\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.informationSource\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 259, checks: [
+            .init(id: 15504, canonicalRule: "{\"element\":\"MedicationStatement.derivedFrom\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.derivedFrom\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 242, checks: [
+            .init(id: 15510, canonicalRule: "{\"element\":\"MedicationStatement.reasonCode\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.reasonCode\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 243, checks: [
+            .init(id: 15515, canonicalRule: "{\"element\":\"MedicationStatement.reasonReference\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.reasonReference\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 186, checks: [
+            .init(id: 15520, canonicalRule: "{\"element\":\"MedicationStatement.note\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.note\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 96, checks: [
+            .init(id: 15525, canonicalRule: "{\"element\":\"MedicationStatement.dosage\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.dosage\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 8, checks: [
+            .init(id: 643, canonicalRule: "{\"element\":\"Observation.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.meta\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 9, checks: [
+            .init(id: 655, canonicalRule: "{\"element\":\"Observation.language\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.language\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 12, checks: [
+            .init(id: 660, canonicalRule: "{\"element\":\"Observation.text\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.text\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 16, checks: [
+            .init(id: 669, canonicalRule: "{\"element\":\"Observation.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 670, canonicalRule: "{\"element\":\"Observation.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 24, checks: [
+            .init(id: 736, canonicalRule: "{\"element\":\"Observation.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.identifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 256, checks: [
+            .init(id: 948, canonicalRule: "{\"element\":\"Observation.basedOn\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.basedOn\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 230, checks: [
+            .init(id: 953, canonicalRule: "{\"element\":\"Observation.partOf\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.partOf\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 10, checks: [
+            .init(id: 959, canonicalRule: "{\"element\":\"Observation.status\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.status\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 191, checks: [
+            .init(id: 968, canonicalRule: "{\"element\":\"Observation.category\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.category\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 67, checks: [
+            .init(id: 975, canonicalRule: "{\"element\":\"Observation.code\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.code\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 192, checks: [
+            .init(id: 982, canonicalRule: "{\"element\":\"Observation.subject\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.subject\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 260, checks: [
+            .init(id: 988, canonicalRule: "{\"element\":\"Observation.focus\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.focus\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 261, checks: [
+            .init(id: 993, canonicalRule: "{\"element\":\"Observation.encounter\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.encounter\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 262, checks: [
+            .init(id: 998, canonicalRule: "{\"element\":\"Observation.effective[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 263, checks: [
+            .init(id: 1112, canonicalRule: "{\"element\":\"Observation.issued\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.issued\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 264, checks: [
+            .init(id: 1118, canonicalRule: "{\"element\":\"Observation.performer\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.performer\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 265, checks: [
+            .init(id: 1124, canonicalRule: "{\"element\":\"Observation.value[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.value[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 266, checks: [
+            .init(id: 1178, canonicalRule: "{\"element\":\"Observation.dataAbsentReason\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.dataAbsentReason\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 267, checks: [
+            .init(id: 1185, canonicalRule: "{\"element\":\"Observation.interpretation\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.interpretation\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 186, checks: [
+            .init(id: 1190, canonicalRule: "{\"element\":\"Observation.note\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.note\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 268, checks: [
+            .init(id: 1196, canonicalRule: "{\"element\":\"Observation.bodySite\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.bodySite\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 252, checks: [
+            .init(id: 1203, canonicalRule: "{\"element\":\"Observation.method\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.method\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 269, checks: [
+            .init(id: 1210, canonicalRule: "{\"element\":\"Observation.specimen\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.specimen\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 270, checks: [
+            .init(id: 1215, canonicalRule: "{\"element\":\"Observation.device\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.device\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 275, checks: [
+            .init(id: 1221, canonicalRule: "{\"element\":\"Observation.referenceRange\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.referenceRange\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [276], target: 16, checks: [
+            .init(id: 1231, canonicalRule: "{\"element\":\"Observation.referenceRange.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.referenceRange.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1232, canonicalRule: "{\"element\":\"Observation.referenceRange.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.referenceRange.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [276], target: 277, checks: [
+            .init(id: 1245, canonicalRule: "{\"element\":\"Observation.referenceRange.low\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.referenceRange.low\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [276], target: 278, checks: [
+            .init(id: 1252, canonicalRule: "{\"element\":\"Observation.referenceRange.high\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.referenceRange.high\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [276], target: 163, checks: [
+            .init(id: 1259, canonicalRule: "{\"element\":\"Observation.referenceRange.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.referenceRange.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [276], target: 279, checks: [
+            .init(id: 1265, canonicalRule: "{\"element\":\"Observation.referenceRange.appliesTo\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.referenceRange.appliesTo\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [276], target: 31, checks: [
+            .init(id: 1275, canonicalRule: "{\"element\":\"Observation.referenceRange.text\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.referenceRange.text\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 280, checks: [
+            .init(id: 1280, canonicalRule: "{\"element\":\"Observation.hasMember\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.hasMember\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 259, checks: [
+            .init(id: 1286, canonicalRule: "{\"element\":\"Observation.derivedFrom\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.derivedFrom\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 286, checks: [
+            .init(id: 1292, canonicalRule: "{\"element\":\"Observation.component\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.component\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [287], target: 16, checks: [
+            .init(id: 1302, canonicalRule: "{\"element\":\"Observation.component.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.component.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1303, canonicalRule: "{\"element\":\"Observation.component.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.component.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [287], target: 67, checks: [
+            .init(id: 1316, canonicalRule: "{\"element\":\"Observation.component.code\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.component.code\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [287], target: 265, checks: [
+            .init(id: 1321, canonicalRule: "{\"element\":\"Observation.component.value[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.component.value[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [287], target: 266, checks: [
+            .init(id: 1328, canonicalRule: "{\"element\":\"Observation.component.dataAbsentReason\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.component.dataAbsentReason\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [287], target: 267, checks: [
+            .init(id: 1334, canonicalRule: "{\"element\":\"Observation.component.interpretation\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.component.interpretation\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 8, checks: [
+            .init(id: 24551, canonicalRule: "{\"element\":\"PlanDefinition.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.meta\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 9, checks: [
+            .init(id: 24563, canonicalRule: "{\"element\":\"PlanDefinition.language\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.language\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 12, checks: [
+            .init(id: 24568, canonicalRule: "{\"element\":\"PlanDefinition.text\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.text\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 16, checks: [
+            .init(id: 24577, canonicalRule: "{\"element\":\"PlanDefinition.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 24578, canonicalRule: "{\"element\":\"PlanDefinition.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 17, checks: [
+            .init(id: 24590, canonicalRule: "{\"element\":\"PlanDefinition.url\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.url\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 24, checks: [
+            .init(id: 24596, canonicalRule: "{\"element\":\"PlanDefinition.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.identifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 25, checks: [
+            .init(id: 24601, canonicalRule: "{\"element\":\"PlanDefinition.version\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.version\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 26, checks: [
+            .init(id: 24608, canonicalRule: "{\"element\":\"PlanDefinition.name\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.name\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 27, checks: [
+            .init(id: 24613, canonicalRule: "{\"element\":\"PlanDefinition.title\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.title\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 28, checks: [
+            .init(id: 24618, canonicalRule: "{\"element\":\"PlanDefinition.subtitle\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.subtitle\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 163, checks: [
+            .init(id: 24624, canonicalRule: "{\"element\":\"PlanDefinition.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 10, checks: [
+            .init(id: 24630, canonicalRule: "{\"element\":\"PlanDefinition.status\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.status\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 29, checks: [
+            .init(id: 24637, canonicalRule: "{\"element\":\"PlanDefinition.experimental\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.experimental\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 36, checks: [
+            .init(id: 24643, canonicalRule: "{\"element\":\"PlanDefinition.subject[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.subject[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 37, checks: [
+            .init(id: 24649, canonicalRule: "{\"element\":\"PlanDefinition.date\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.date\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 38, checks: [
+            .init(id: 24654, canonicalRule: "{\"element\":\"PlanDefinition.publisher\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.publisher\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 40, checks: [
+            .init(id: 24659, canonicalRule: "{\"element\":\"PlanDefinition.contact\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.contact\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 41, checks: [
+            .init(id: 24664, canonicalRule: "{\"element\":\"PlanDefinition.description\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.description\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 44, checks: [
+            .init(id: 24669, canonicalRule: "{\"element\":\"PlanDefinition.useContext\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.useContext\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 45, checks: [
+            .init(id: 24675, canonicalRule: "{\"element\":\"PlanDefinition.jurisdiction\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.jurisdiction\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 46, checks: [
+            .init(id: 24680, canonicalRule: "{\"element\":\"PlanDefinition.purpose\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.purpose\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 47, checks: [
+            .init(id: 24685, canonicalRule: "{\"element\":\"PlanDefinition.usage\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.usage\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 48, checks: [
+            .init(id: 24690, canonicalRule: "{\"element\":\"PlanDefinition.copyright\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.copyright\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 51, checks: [
+            .init(id: 24705, canonicalRule: "{\"element\":\"PlanDefinition.effectivePeriod\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.effectivePeriod\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 52, checks: [
+            .init(id: 24711, canonicalRule: "{\"element\":\"PlanDefinition.topic\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.topic\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 53, checks: [
+            .init(id: 24716, canonicalRule: "{\"element\":\"PlanDefinition.author\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.author\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 54, checks: [
+            .init(id: 24721, canonicalRule: "{\"element\":\"PlanDefinition.editor\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.editor\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 55, checks: [
+            .init(id: 24726, canonicalRule: "{\"element\":\"PlanDefinition.reviewer\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.reviewer\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 56, checks: [
+            .init(id: 24731, canonicalRule: "{\"element\":\"PlanDefinition.endorser\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.endorser\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 63, checks: [
+            .init(id: 24736, canonicalRule: "{\"element\":\"PlanDefinition.relatedArtifact\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.relatedArtifact\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 64, checks: [
+            .init(id: 24741, canonicalRule: "{\"element\":\"PlanDefinition.library\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.library\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 295, checks: [
+            .init(id: 24746, canonicalRule: "{\"element\":\"PlanDefinition.goal\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.goal\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [296], target: 16, checks: [
+            .init(id: 24755, canonicalRule: "{\"element\":\"PlanDefinition.goal.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.goal.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 24756, canonicalRule: "{\"element\":\"PlanDefinition.goal.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.goal.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [296], target: 231, checks: [
+            .init(id: 24769, canonicalRule: "{\"element\":\"PlanDefinition.goal.category\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.goal.category\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [296], target: 297, checks: [
+            .init(id: 24775, canonicalRule: "{\"element\":\"PlanDefinition.goal.description\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.goal.description\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [296], target: 298, checks: [
+            .init(id: 24781, canonicalRule: "{\"element\":\"PlanDefinition.goal.priority\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.goal.priority\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [296], target: 299, checks: [
+            .init(id: 24787, canonicalRule: "{\"element\":\"PlanDefinition.goal.start\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.goal.start\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [296], target: 300, checks: [
+            .init(id: 24793, canonicalRule: "{\"element\":\"PlanDefinition.goal.addresses\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.goal.addresses\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [296], target: 301, checks: [
+            .init(id: 24798, canonicalRule: "{\"element\":\"PlanDefinition.goal.documentation\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.goal.documentation\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [296], target: 305, checks: [
+            .init(id: 24803, canonicalRule: "{\"element\":\"PlanDefinition.goal.target\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.goal.target\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [296, 294], target: 16, checks: [
+            .init(id: 24812, canonicalRule: "{\"element\":\"PlanDefinition.goal.target.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.goal.target.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 24813, canonicalRule: "{\"element\":\"PlanDefinition.goal.target.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.goal.target.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [296, 294], target: 306, checks: [
+            .init(id: 24826, canonicalRule: "{\"element\":\"PlanDefinition.goal.target.measure\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.goal.target.measure\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [296, 294], target: 307, checks: [
+            .init(id: 24831, canonicalRule: "{\"element\":\"PlanDefinition.goal.target.detail[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.goal.target.detail[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 327, checks: [
+            .init(id: 24841, canonicalRule: "{\"element\":\"PlanDefinition.action\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328], target: 16, checks: [
+            .init(id: 24851, canonicalRule: "{\"element\":\"PlanDefinition.action.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 24852, canonicalRule: "{\"element\":\"PlanDefinition.action.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [328], target: 308, checks: [
+            .init(id: 24864, canonicalRule: "{\"element\":\"PlanDefinition.action.prefix\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.prefix\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328], target: 27, checks: [
+            .init(id: 24869, canonicalRule: "{\"element\":\"PlanDefinition.action.title\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.title\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328], target: 201, checks: [
+            .init(id: 24875, canonicalRule: "{\"element\":\"PlanDefinition.action.description\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.description\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328], target: 309, checks: [
+            .init(id: 24880, canonicalRule: "{\"element\":\"PlanDefinition.action.textEquivalent\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.textEquivalent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328], target: 69, checks: [
+            .init(id: 24886, canonicalRule: "{\"element\":\"PlanDefinition.action.priority\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.priority\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328], target: 329, checks: [
+            .init(id: 24891, canonicalRule: "{\"element\":\"PlanDefinition.action.code\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.code\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328], target: 330, checks: [
+            .init(id: 24896, canonicalRule: "{\"element\":\"PlanDefinition.action.reason\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.reason\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328], target: 301, checks: [
+            .init(id: 24901, canonicalRule: "{\"element\":\"PlanDefinition.action.documentation\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.documentation\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328], target: 312, checks: [
+            .init(id: 24906, canonicalRule: "{\"element\":\"PlanDefinition.action.goalId\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.goalId\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328], target: 36, checks: [
+            .init(id: 24912, canonicalRule: "{\"element\":\"PlanDefinition.action.subject[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.subject[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328], target: 331, checks: [
+            .init(id: 24923, canonicalRule: "{\"element\":\"PlanDefinition.action.condition\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.condition\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328, 315], target: 16, checks: [
+            .init(id: 24932, canonicalRule: "{\"element\":\"PlanDefinition.action.condition.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.condition.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 24933, canonicalRule: "{\"element\":\"PlanDefinition.action.condition.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.condition.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [328, 315], target: 65, checks: [
+            .init(id: 24946, canonicalRule: "{\"element\":\"PlanDefinition.action.condition.kind\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.condition.kind\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328], target: 335, checks: [
+            .init(id: 24966, canonicalRule: "{\"element\":\"PlanDefinition.action.relatedAction\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.relatedAction\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328, 318], target: 16, checks: [
+            .init(id: 24975, canonicalRule: "{\"element\":\"PlanDefinition.action.relatedAction.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.relatedAction.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 24976, canonicalRule: "{\"element\":\"PlanDefinition.action.relatedAction.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.relatedAction.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [328, 318], target: 332, checks: [
+            .init(id: 24988, canonicalRule: "{\"element\":\"PlanDefinition.action.relatedAction.actionId\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.relatedAction.actionId\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328, 318], target: 333, checks: [
+            .init(id: 24994, canonicalRule: "{\"element\":\"PlanDefinition.action.relatedAction.relationship\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.relatedAction.relationship\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328], target: 336, checks: [
+            .init(id: 25004, canonicalRule: "{\"element\":\"PlanDefinition.action.timing[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.timing[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328], target: 75, checks: [
+            .init(id: 25009, canonicalRule: "{\"element\":\"PlanDefinition.action.participant\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.participant\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328, 76], target: 16, checks: [
+            .init(id: 25018, canonicalRule: "{\"element\":\"PlanDefinition.action.participant.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.participant.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 25019, canonicalRule: "{\"element\":\"PlanDefinition.action.participant.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.participant.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [328, 76], target: 57, checks: [
+            .init(id: 25032, canonicalRule: "{\"element\":\"PlanDefinition.action.participant.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.participant.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328, 76], target: 77, checks: [
+            .init(id: 25038, canonicalRule: "{\"element\":\"PlanDefinition.action.participant.role\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.participant.role\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328], target: 163, checks: [
+            .init(id: 25044, canonicalRule: "{\"element\":\"PlanDefinition.action.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328], target: 320, checks: [
+            .init(id: 25050, canonicalRule: "{\"element\":\"PlanDefinition.action.groupingBehavior\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.groupingBehavior\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328], target: 321, checks: [
+            .init(id: 25056, canonicalRule: "{\"element\":\"PlanDefinition.action.selectionBehavior\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.selectionBehavior\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328], target: 322, checks: [
+            .init(id: 25062, canonicalRule: "{\"element\":\"PlanDefinition.action.requiredBehavior\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.requiredBehavior\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328], target: 323, checks: [
+            .init(id: 25068, canonicalRule: "{\"element\":\"PlanDefinition.action.precheckBehavior\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.precheckBehavior\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328], target: 324, checks: [
+            .init(id: 25074, canonicalRule: "{\"element\":\"PlanDefinition.action.cardinalityBehavior\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.cardinalityBehavior\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328], target: 325, checks: [
+            .init(id: 25079, canonicalRule: "{\"element\":\"PlanDefinition.action.definition[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.definition[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328], target: 101, checks: [
+            .init(id: 25085, canonicalRule: "{\"element\":\"PlanDefinition.action.transform\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.transform\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328], target: 104, checks: [
+            .init(id: 25090, canonicalRule: "{\"element\":\"PlanDefinition.action.dynamicValue\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.dynamicValue\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328, 105], target: 16, checks: [
+            .init(id: 25099, canonicalRule: "{\"element\":\"PlanDefinition.action.dynamicValue.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.dynamicValue.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 25100, canonicalRule: "{\"element\":\"PlanDefinition.action.dynamicValue.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.dynamicValue.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [328, 105], target: 102, checks: [
+            .init(id: 25112, canonicalRule: "{\"element\":\"PlanDefinition.action.dynamicValue.path\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.dynamicValue.path\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 8, checks: [
+            .init(id: 1487, canonicalRule: "{\"element\":\"Provenance.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.meta\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 9, checks: [
+            .init(id: 1499, canonicalRule: "{\"element\":\"Provenance.language\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.language\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 12, checks: [
+            .init(id: 1504, canonicalRule: "{\"element\":\"Provenance.text\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.text\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 16, checks: [
+            .init(id: 1513, canonicalRule: "{\"element\":\"Provenance.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1514, canonicalRule: "{\"element\":\"Provenance.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 337, checks: [
+            .init(id: 1535, canonicalRule: "{\"element\":\"Provenance.target\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.target\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 338, checks: [
+            .init(id: 1541, canonicalRule: "{\"element\":\"Provenance.occurred[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.occurred[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 339, checks: [
+            .init(id: 1547, canonicalRule: "{\"element\":\"Provenance.recorded\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.recorded\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 340, checks: [
+            .init(id: 1553, canonicalRule: "{\"element\":\"Provenance.policy\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.policy\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 72, checks: [
+            .init(id: 1558, canonicalRule: "{\"element\":\"Provenance.location\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.location\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 330, checks: [
+            .init(id: 1564, canonicalRule: "{\"element\":\"Provenance.reason\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.reason\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 341, checks: [
+            .init(id: 1570, canonicalRule: "{\"element\":\"Provenance.activity\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.activity\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 343, checks: [
+            .init(id: 1577, canonicalRule: "{\"element\":\"Provenance.agent\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [344], target: 16, checks: [
+            .init(id: 1588, canonicalRule: "{\"element\":\"Provenance.agent.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1589, canonicalRule: "{\"element\":\"Provenance.agent.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [344], target: 163, checks: [
+            .init(id: 1602, canonicalRule: "{\"element\":\"Provenance.agent.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [344], target: 345, checks: [
+            .init(id: 1608, canonicalRule: "{\"element\":\"Provenance.agent.role\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.role\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [344], target: 346, checks: [
+            .init(id: 1613, canonicalRule: "{\"element\":\"Provenance.agent.who\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.who\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [344], target: 347, checks: [
+            .init(id: 1618, canonicalRule: "{\"element\":\"Provenance.agent.onBehalfOf\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.agent.onBehalfOf\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 351, checks: [
+            .init(id: 1671, canonicalRule: "{\"element\":\"Provenance.entity\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.entity\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [352], target: 16, checks: [
+            .init(id: 1681, canonicalRule: "{\"element\":\"Provenance.entity.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.entity.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1682, canonicalRule: "{\"element\":\"Provenance.entity.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.entity.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [352], target: 348, checks: [
+            .init(id: 1695, canonicalRule: "{\"element\":\"Provenance.entity.role\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.entity.role\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [352], target: 353, checks: [
+            .init(id: 1702, canonicalRule: "{\"element\":\"Provenance.entity.what\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.entity.what\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 354, checks: [
+            .init(id: 1925, canonicalRule: "{\"element\":\"Provenance.signature\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.signature\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 8, checks: [
+            .init(id: 19236, canonicalRule: "{\"element\":\"Questionnaire.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.meta\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 9, checks: [
+            .init(id: 19248, canonicalRule: "{\"element\":\"Questionnaire.language\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.language\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 12, checks: [
+            .init(id: 19254, canonicalRule: "{\"element\":\"Questionnaire.text\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.text\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 16, checks: [
+            .init(id: 19263, canonicalRule: "{\"element\":\"Questionnaire.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19264, canonicalRule: "{\"element\":\"Questionnaire.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 17, checks: [
+            .init(id: 19459, canonicalRule: "{\"element\":\"Questionnaire.url\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.url\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 24, checks: [
+            .init(id: 19466, canonicalRule: "{\"element\":\"Questionnaire.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.identifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 25, checks: [
+            .init(id: 19471, canonicalRule: "{\"element\":\"Questionnaire.version\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.version\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 26, checks: [
+            .init(id: 19478, canonicalRule: "{\"element\":\"Questionnaire.name\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.name\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 27, checks: [
+            .init(id: 19483, canonicalRule: "{\"element\":\"Questionnaire.title\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.title\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 355, checks: [
+            .init(id: 19489, canonicalRule: "{\"element\":\"Questionnaire.derivedFrom\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.derivedFrom\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 10, checks: [
+            .init(id: 19495, canonicalRule: "{\"element\":\"Questionnaire.status\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.status\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 29, checks: [
+            .init(id: 19502, canonicalRule: "{\"element\":\"Questionnaire.experimental\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.experimental\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 356, checks: [
+            .init(id: 19508, canonicalRule: "{\"element\":\"Questionnaire.subjectType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.subjectType\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 37, checks: [
+            .init(id: 19537, canonicalRule: "{\"element\":\"Questionnaire.date\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.date\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 38, checks: [
+            .init(id: 19542, canonicalRule: "{\"element\":\"Questionnaire.publisher\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.publisher\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 40, checks: [
+            .init(id: 19547, canonicalRule: "{\"element\":\"Questionnaire.contact\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.contact\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 41, checks: [
+            .init(id: 19552, canonicalRule: "{\"element\":\"Questionnaire.description\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.description\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 44, checks: [
+            .init(id: 19557, canonicalRule: "{\"element\":\"Questionnaire.useContext\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.useContext\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 45, checks: [
+            .init(id: 19563, canonicalRule: "{\"element\":\"Questionnaire.jurisdiction\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.jurisdiction\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 46, checks: [
+            .init(id: 19568, canonicalRule: "{\"element\":\"Questionnaire.purpose\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.purpose\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 48, checks: [
+            .init(id: 19573, canonicalRule: "{\"element\":\"Questionnaire.copyright\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.copyright\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 51, checks: [
+            .init(id: 19588, canonicalRule: "{\"element\":\"Questionnaire.effectivePeriod\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.effectivePeriod\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 357, checks: [
+            .init(id: 19594, canonicalRule: "{\"element\":\"Questionnaire.code\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.code\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 371, checks: [
+            .init(id: 19600, canonicalRule: "{\"element\":\"Questionnaire.item\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372], target: 16, checks: [
+            .init(id: 19626, canonicalRule: "{\"element\":\"Questionnaire.item.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19627, canonicalRule: "{\"element\":\"Questionnaire.item.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 358, checks: [
+            .init(id: 19894, canonicalRule: "{\"element\":\"Questionnaire.item.linkId\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.linkId\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372], target: 359, checks: [
+            .init(id: 19901, canonicalRule: "{\"element\":\"Questionnaire.item.definition\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.definition\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372], target: 357, checks: [
+            .init(id: 19909, canonicalRule: "{\"element\":\"Questionnaire.item.code\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.code\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372], target: 308, checks: [
+            .init(id: 19915, canonicalRule: "{\"element\":\"Questionnaire.item.prefix\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.prefix\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372], target: 31, checks: [
+            .init(id: 19921, canonicalRule: "{\"element\":\"Questionnaire.item.text\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.text\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372], target: 57, checks: [
+            .init(id: 19928, canonicalRule: "{\"element\":\"Questionnaire.item.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372], target: 376, checks: [
+            .init(id: 19934, canonicalRule: "{\"element\":\"Questionnaire.item.enableWhen\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.enableWhen\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372, 361], target: 16, checks: [
+            .init(id: 19946, canonicalRule: "{\"element\":\"Questionnaire.item.enableWhen.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.enableWhen.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19947, canonicalRule: "{\"element\":\"Questionnaire.item.enableWhen.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.enableWhen.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372, 361], target: 373, checks: [
+            .init(id: 19959, canonicalRule: "{\"element\":\"Questionnaire.item.enableWhen.question\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.enableWhen.question\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372, 361], target: 374, checks: [
+            .init(id: 19965, canonicalRule: "{\"element\":\"Questionnaire.item.enableWhen.operator\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.enableWhen.operator\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372, 361], target: 377, checks: [
+            .init(id: 19972, canonicalRule: "{\"element\":\"Questionnaire.item.enableWhen.answer[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.enableWhen.answer[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372], target: 362, checks: [
+            .init(id: 19979, canonicalRule: "{\"element\":\"Questionnaire.item.enableBehavior\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.enableBehavior\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372], target: 363, checks: [
+            .init(id: 19986, canonicalRule: "{\"element\":\"Questionnaire.item.required\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.required\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372], target: 364, checks: [
+            .init(id: 19994, canonicalRule: "{\"element\":\"Questionnaire.item.repeats\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.repeats\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372], target: 365, checks: [
+            .init(id: 20002, canonicalRule: "{\"element\":\"Questionnaire.item.readOnly\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.readOnly\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372], target: 366, checks: [
+            .init(id: 20009, canonicalRule: "{\"element\":\"Questionnaire.item.maxLength\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.maxLength\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372], target: 367, checks: [
+            .init(id: 20016, canonicalRule: "{\"element\":\"Questionnaire.item.answerValueSet\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.answerValueSet\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372], target: 380, checks: [
+            .init(id: 20023, canonicalRule: "{\"element\":\"Questionnaire.item.answerOption\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.answerOption\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372, 368], target: 16, checks: [
+            .init(id: 20033, canonicalRule: "{\"element\":\"Questionnaire.item.answerOption.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.answerOption.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 20034, canonicalRule: "{\"element\":\"Questionnaire.item.answerOption.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.answerOption.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372, 368], target: 381, checks: [
+            .init(id: 20064, canonicalRule: "{\"element\":\"Questionnaire.item.answerOption.value[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.answerOption.value[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372, 368], target: 379, checks: [
+            .init(id: 20160, canonicalRule: "{\"element\":\"Questionnaire.item.answerOption.initialSelected\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.answerOption.initialSelected\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372], target: 383, checks: [
+            .init(id: 20167, canonicalRule: "{\"element\":\"Questionnaire.item.initial\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.initial\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372, 369], target: 16, checks: [
+            .init(id: 20177, canonicalRule: "{\"element\":\"Questionnaire.item.initial.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.initial.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 20178, canonicalRule: "{\"element\":\"Questionnaire.item.initial.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.initial.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372, 369], target: 384, checks: [
+            .init(id: 20191, canonicalRule: "{\"element\":\"Questionnaire.item.initial.value[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.initial.value[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 8, checks: [
+            .init(id: 20222, canonicalRule: "{\"element\":\"QuestionnaireResponse.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.meta\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 9, checks: [
+            .init(id: 20234, canonicalRule: "{\"element\":\"QuestionnaireResponse.language\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.language\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 12, checks: [
+            .init(id: 20240, canonicalRule: "{\"element\":\"QuestionnaireResponse.text\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.text\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 16, checks: [
+            .init(id: 20249, canonicalRule: "{\"element\":\"QuestionnaireResponse.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 20250, canonicalRule: "{\"element\":\"QuestionnaireResponse.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 106, checks: [
+            .init(id: 20427, canonicalRule: "{\"element\":\"QuestionnaireResponse.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.identifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 256, checks: [
+            .init(id: 20479, canonicalRule: "{\"element\":\"QuestionnaireResponse.basedOn\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.basedOn\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 230, checks: [
+            .init(id: 20484, canonicalRule: "{\"element\":\"QuestionnaireResponse.partOf\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.partOf\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 385, checks: [
+            .init(id: 20489, canonicalRule: "{\"element\":\"QuestionnaireResponse.questionnaire\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.questionnaire\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 10, checks: [
+            .init(id: 20519, canonicalRule: "{\"element\":\"QuestionnaireResponse.status\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.status\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 192, checks: [
+            .init(id: 20526, canonicalRule: "{\"element\":\"QuestionnaireResponse.subject\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.subject\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 261, checks: [
+            .init(id: 20532, canonicalRule: "{\"element\":\"QuestionnaireResponse.encounter\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.encounter\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 386, checks: [
+            .init(id: 20537, canonicalRule: "{\"element\":\"QuestionnaireResponse.authored\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.authored\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 387, checks: [
+            .init(id: 20543, canonicalRule: "{\"element\":\"QuestionnaireResponse.author\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.author\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 388, checks: [
+            .init(id: 20549, canonicalRule: "{\"element\":\"QuestionnaireResponse.source\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.source\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 390, checks: [
+            .init(id: 20616, canonicalRule: "{\"element\":\"QuestionnaireResponse.item\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.item\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372], target: 16, checks: [
+            .init(id: 20628, canonicalRule: "{\"element\":\"QuestionnaireResponse.item.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 20629, canonicalRule: "{\"element\":\"QuestionnaireResponse.item.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 358, checks: [
+            .init(id: 20656, canonicalRule: "{\"element\":\"QuestionnaireResponse.item.linkId\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.item.linkId\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372], target: 359, checks: [
+            .init(id: 20662, canonicalRule: "{\"element\":\"QuestionnaireResponse.item.definition\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.item.definition\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372], target: 31, checks: [
+            .init(id: 20667, canonicalRule: "{\"element\":\"QuestionnaireResponse.item.text\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.item.text\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372], target: 391, checks: [
+            .init(id: 20673, canonicalRule: "{\"element\":\"QuestionnaireResponse.item.answer\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.item.answer\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [372, 389], target: 16, checks: [
+            .init(id: 20683, canonicalRule: "{\"element\":\"QuestionnaireResponse.item.answer.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.item.answer.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 20684, canonicalRule: "{\"element\":\"QuestionnaireResponse.item.answer.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.item.answer.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372, 389], target: 384, checks: [
+            .init(id: 20712, canonicalRule: "{\"element\":\"QuestionnaireResponse.item.answer.value[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.item.answer.value[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 8, checks: [
+            .init(id: 2054, canonicalRule: "{\"element\":\"Specimen.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.meta\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 9, checks: [
+            .init(id: 2066, canonicalRule: "{\"element\":\"Specimen.language\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.language\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 12, checks: [
+            .init(id: 2071, canonicalRule: "{\"element\":\"Specimen.text\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.text\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 16, checks: [
+            .init(id: 2080, canonicalRule: "{\"element\":\"Specimen.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 2081, canonicalRule: "{\"element\":\"Specimen.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 24, checks: [
+            .init(id: 2093, canonicalRule: "{\"element\":\"Specimen.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.identifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 392, checks: [
+            .init(id: 2208, canonicalRule: "{\"element\":\"Specimen.accessionIdentifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.accessionIdentifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 10, checks: [
+            .init(id: 2214, canonicalRule: "{\"element\":\"Specimen.status\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.status\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 163, checks: [
+            .init(id: 2222, canonicalRule: "{\"element\":\"Specimen.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 192, checks: [
+            .init(id: 2228, canonicalRule: "{\"element\":\"Specimen.subject\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.subject\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 393, checks: [
+            .init(id: 2234, canonicalRule: "{\"element\":\"Specimen.receivedTime\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.receivedTime\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 394, checks: [
+            .init(id: 2239, canonicalRule: "{\"element\":\"Specimen.parent\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.parent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 395, checks: [
+            .init(id: 2244, canonicalRule: "{\"element\":\"Specimen.request\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.request\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 402, checks: [
+            .init(id: 2249, canonicalRule: "{\"element\":\"Specimen.collection\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.collection\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [403], target: 16, checks: [
+            .init(id: 2258, canonicalRule: "{\"element\":\"Specimen.collection.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.collection.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 2259, canonicalRule: "{\"element\":\"Specimen.collection.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.collection.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [403], target: 404, checks: [
+            .init(id: 2271, canonicalRule: "{\"element\":\"Specimen.collection.collector\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.collection.collector\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [403], target: 405, checks: [
+            .init(id: 2276, canonicalRule: "{\"element\":\"Specimen.collection.collected[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.collection.collected[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [403], target: 83, checks: [
+            .init(id: 2286, canonicalRule: "{\"element\":\"Specimen.collection.quantity\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.collection.quantity\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [403], target: 252, checks: [
+            .init(id: 2293, canonicalRule: "{\"element\":\"Specimen.collection.method\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.collection.method\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [403], target: 268, checks: [
+            .init(id: 2299, canonicalRule: "{\"element\":\"Specimen.collection.bodySite\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.collection.bodySite\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [403], target: 406, checks: [
+            .init(id: 2305, canonicalRule: "{\"element\":\"Specimen.collection.fastingStatus[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.collection.fastingStatus[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 410, checks: [
+            .init(id: 2310, canonicalRule: "{\"element\":\"Specimen.processing\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.processing\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [411], target: 16, checks: [
+            .init(id: 2319, canonicalRule: "{\"element\":\"Specimen.processing.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.processing.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 2320, canonicalRule: "{\"element\":\"Specimen.processing.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.processing.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [411], target: 201, checks: [
+            .init(id: 2332, canonicalRule: "{\"element\":\"Specimen.processing.description\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.processing.description\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [411], target: 412, checks: [
+            .init(id: 2338, canonicalRule: "{\"element\":\"Specimen.processing.procedure\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.processing.procedure\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [411], target: 413, checks: [
+            .init(id: 2343, canonicalRule: "{\"element\":\"Specimen.processing.additive\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.processing.additive\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [411], target: 414, checks: [
+            .init(id: 2348, canonicalRule: "{\"element\":\"Specimen.processing.time[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.processing.time[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 419, checks: [
+            .init(id: 2353, canonicalRule: "{\"element\":\"Specimen.container\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.container\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [420], target: 16, checks: [
+            .init(id: 2362, canonicalRule: "{\"element\":\"Specimen.container.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.container.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 2363, canonicalRule: "{\"element\":\"Specimen.container.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.container.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [420], target: 24, checks: [
+            .init(id: 2375, canonicalRule: "{\"element\":\"Specimen.container.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.container.identifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [420], target: 201, checks: [
+            .init(id: 2380, canonicalRule: "{\"element\":\"Specimen.container.description\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.container.description\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [420], target: 163, checks: [
+            .init(id: 2386, canonicalRule: "{\"element\":\"Specimen.container.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.container.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [420], target: 421, checks: [
+            .init(id: 2391, canonicalRule: "{\"element\":\"Specimen.container.capacity\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.container.capacity\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [420], target: 422, checks: [
+            .init(id: 2397, canonicalRule: "{\"element\":\"Specimen.container.specimenQuantity\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.container.specimenQuantity\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [420], target: 423, checks: [
+            .init(id: 2404, canonicalRule: "{\"element\":\"Specimen.container.additive[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.container.additive[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 424, checks: [
+            .init(id: 2410, canonicalRule: "{\"element\":\"Specimen.condition\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.condition\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 186, checks: [
+            .init(id: 2415, canonicalRule: "{\"element\":\"Specimen.note\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Specimen.note\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 8, checks: [
+            .init(id: 25206, canonicalRule: "{\"element\":\"Task.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.meta\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 9, checks: [
+            .init(id: 25218, canonicalRule: "{\"element\":\"Task.language\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.language\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 12, checks: [
+            .init(id: 25223, canonicalRule: "{\"element\":\"Task.text\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.text\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 16, checks: [
+            .init(id: 25232, canonicalRule: "{\"element\":\"Task.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 25233, canonicalRule: "{\"element\":\"Task.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 24, checks: [
+            .init(id: 25245, canonicalRule: "{\"element\":\"Task.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.identifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 425, checks: [
+            .init(id: 25297, canonicalRule: "{\"element\":\"Task.instantiatesCanonical\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.instantiatesCanonical\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 426, checks: [
+            .init(id: 25303, canonicalRule: "{\"element\":\"Task.instantiatesUri\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.instantiatesUri\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 256, checks: [
+            .init(id: 25308, canonicalRule: "{\"element\":\"Task.basedOn\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.basedOn\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 427, checks: [
+            .init(id: 25313, canonicalRule: "{\"element\":\"Task.groupIdentifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.groupIdentifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 230, checks: [
+            .init(id: 25318, canonicalRule: "{\"element\":\"Task.partOf\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.partOf\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 10, checks: [
+            .init(id: 25324, canonicalRule: "{\"element\":\"Task.status\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.status\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 428, checks: [
+            .init(id: 25332, canonicalRule: "{\"element\":\"Task.statusReason\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.statusReason\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 429, checks: [
+            .init(id: 25362, canonicalRule: "{\"element\":\"Task.businessStatus\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.businessStatus\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 68, checks: [
+            .init(id: 25368, canonicalRule: "{\"element\":\"Task.intent\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.intent\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 69, checks: [
+            .init(id: 25376, canonicalRule: "{\"element\":\"Task.priority\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.priority\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 67, checks: [
+            .init(id: 25383, canonicalRule: "{\"element\":\"Task.code\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.code\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 201, checks: [
+            .init(id: 25390, canonicalRule: "{\"element\":\"Task.description\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.description\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 430, checks: [
+            .init(id: 25395, canonicalRule: "{\"element\":\"Task.focus\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.focus\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 431, checks: [
+            .init(id: 25400, canonicalRule: "{\"element\":\"Task.for\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.for\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 261, checks: [
+            .init(id: 25487, canonicalRule: "{\"element\":\"Task.encounter\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.encounter\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 432, checks: [
+            .init(id: 25492, canonicalRule: "{\"element\":\"Task.executionPeriod\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.executionPeriod\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 433, checks: [
+            .init(id: 25499, canonicalRule: "{\"element\":\"Task.authoredOn\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.authoredOn\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 434, checks: [
+            .init(id: 25506, canonicalRule: "{\"element\":\"Task.lastModified\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.lastModified\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 435, checks: [
+            .init(id: 25512, canonicalRule: "{\"element\":\"Task.requester\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.requester\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 436, checks: [
+            .init(id: 25518, canonicalRule: "{\"element\":\"Task.performerType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.performerType\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 179, checks: [
+            .init(id: 25523, canonicalRule: "{\"element\":\"Task.owner\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.owner\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 72, checks: [
+            .init(id: 25528, canonicalRule: "{\"element\":\"Task.location\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.location\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 437, checks: [
+            .init(id: 25534, canonicalRule: "{\"element\":\"Task.reasonCode\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.reasonCode\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 438, checks: [
+            .init(id: 25539, canonicalRule: "{\"element\":\"Task.reasonReference\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.reasonReference\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 439, checks: [
+            .init(id: 25544, canonicalRule: "{\"element\":\"Task.insurance\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.insurance\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 186, checks: [
+            .init(id: 25549, canonicalRule: "{\"element\":\"Task.note\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.note\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 440, checks: [
+            .init(id: 25554, canonicalRule: "{\"element\":\"Task.relevantHistory\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.relevantHistory\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 443, checks: [
+            .init(id: 25559, canonicalRule: "{\"element\":\"Task.restriction\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.restriction\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [444], target: 16, checks: [
+            .init(id: 25568, canonicalRule: "{\"element\":\"Task.restriction.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.restriction.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 25569, canonicalRule: "{\"element\":\"Task.restriction.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.restriction.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [444], target: 441, checks: [
+            .init(id: 25581, canonicalRule: "{\"element\":\"Task.restriction.repetitions\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.restriction.repetitions\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [444], target: 224, checks: [
+            .init(id: 25586, canonicalRule: "{\"element\":\"Task.restriction.period\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.restriction.period\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [444], target: 445, checks: [
+            .init(id: 25591, canonicalRule: "{\"element\":\"Task.restriction.recipient\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.restriction.recipient\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 446, checks: [
+            .init(id: 25596, canonicalRule: "{\"element\":\"Task.input\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.input\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [447], target: 16, checks: [
+            .init(id: 25607, canonicalRule: "{\"element\":\"Task.input.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.input.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 25608, canonicalRule: "{\"element\":\"Task.input.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.input.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [447], target: 163, checks: [
+            .init(id: 25621, canonicalRule: "{\"element\":\"Task.input.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.input.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [447], target: 448, checks: [
+            .init(id: 25626, canonicalRule: "{\"element\":\"Task.input.value[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.input.value[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 449, checks: [
+            .init(id: 25852, canonicalRule: "{\"element\":\"Task.output\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.output\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [450], target: 16, checks: [
+            .init(id: 29744, canonicalRule: "{\"element\":\"Task.output.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.output.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 29745, canonicalRule: "{\"element\":\"Task.output.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.output.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [450], target: 163, checks: [
+            .init(id: 29758, canonicalRule: "{\"element\":\"Task.output.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.output.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [450], target: 448, checks: [
+            .init(id: 29763, canonicalRule: "{\"element\":\"Task.output.value[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.output.value[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 8, checks: [
+            .init(id: 15546, canonicalRule: "{\"element\":\"VisionPrescription.meta\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.meta\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 9, checks: [
+            .init(id: 15558, canonicalRule: "{\"element\":\"VisionPrescription.language\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.language\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 12, checks: [
+            .init(id: 15563, canonicalRule: "{\"element\":\"VisionPrescription.text\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.text\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 16, checks: [
+            .init(id: 15572, canonicalRule: "{\"element\":\"VisionPrescription.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 15573, canonicalRule: "{\"element\":\"VisionPrescription.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 24, checks: [
+            .init(id: 15610, canonicalRule: "{\"element\":\"VisionPrescription.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.identifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 10, checks: [
+            .init(id: 15780, canonicalRule: "{\"element\":\"VisionPrescription.status\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.status\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 451, checks: [
+            .init(id: 15787, canonicalRule: "{\"element\":\"VisionPrescription.created\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.created\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 178, checks: [
+            .init(id: 15793, canonicalRule: "{\"element\":\"VisionPrescription.patient\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.patient\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 261, checks: [
+            .init(id: 15799, canonicalRule: "{\"element\":\"VisionPrescription.encounter\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.encounter\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 452, checks: [
+            .init(id: 15804, canonicalRule: "{\"element\":\"VisionPrescription.dateWritten\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.dateWritten\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 453, checks: [
+            .init(id: 15810, canonicalRule: "{\"element\":\"VisionPrescription.prescriber\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.prescriber\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 468, checks: [
+            .init(id: 15879, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [469], target: 16, checks: [
+            .init(id: 15889, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 15890, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [469], target: 470, checks: [
+            .init(id: 15928, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.product\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.product\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [469], target: 455, checks: [
+            .init(id: 15935, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.eye\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.eye\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [469], target: 456, checks: [
+            .init(id: 15941, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.sphere\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.sphere\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [469], target: 457, checks: [
+            .init(id: 15947, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.cylinder\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.cylinder\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [469], target: 458, checks: [
+            .init(id: 15952, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.axis\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.axis\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [469], target: 473, checks: [
+            .init(id: 15957, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.prism\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.prism\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [469, 459], target: 16, checks: [
+            .init(id: 15967, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.prism.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.prism.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 15968, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.prism.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.prism.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [469, 459], target: 471, checks: [
+            .init(id: 15980, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.prism.amount\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.prism.amount\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [469, 459], target: 472, checks: [
+            .init(id: 15986, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.prism.base\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.prism.base\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [469], target: 460, checks: [
+            .init(id: 15991, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.add\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.add\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [469], target: 461, checks: [
+            .init(id: 15996, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.power\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.power\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [469], target: 462, checks: [
+            .init(id: 16001, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.backCurve\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.backCurve\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [469], target: 463, checks: [
+            .init(id: 16006, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.diameter\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.diameter\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [469], target: 474, checks: [
+            .init(id: 16011, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.duration\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.duration\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [469], target: 465, checks: [
+            .init(id: 16017, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.color\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.color\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [469], target: 466, checks: [
+            .init(id: 16022, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.brand\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.brand\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [469], target: 186, checks: [
+            .init(id: 16027, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.note\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.note\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [281], target: 31, checks: [
+            .init(id: 13183, canonicalRule: "{\"element\":\"Observation.code.text\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.code.text\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 475, checks: [
+            .init(id: 998, canonicalRule: "{\"element\":\"Observation.effective[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [356], target: 16, checks: [
+            .init(id: 19519, canonicalRule: "{\"element\":\"Questionnaire.subjectType.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.subjectType.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19520, canonicalRule: "{\"element\":\"Questionnaire.subjectType.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.subjectType.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [385], target: 16, checks: [
+            .init(id: 20499, canonicalRule: "{\"element\":\"QuestionnaireResponse.questionnaire.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.questionnaire.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 20500, canonicalRule: "{\"element\":\"QuestionnaireResponse.questionnaire.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.questionnaire.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [476], target: 32, checks: [
+            .init(id: 20594, canonicalRule: "{\"element\":\"QuestionnaireResponse.source.reference\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.source.reference\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [476], target: 33, checks: [
+            .init(id: 20600, canonicalRule: "{\"element\":\"QuestionnaireResponse.source.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.source.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [476], target: 106, checks: [
+            .init(id: 20605, canonicalRule: "{\"element\":\"QuestionnaireResponse.source.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.source.identifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [476], target: 35, checks: [
+            .init(id: 20610, canonicalRule: "{\"element\":\"QuestionnaireResponse.source.display\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.source.display\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [199, 197], target: 32, checks: [
+            .init(id: 326, canonicalRule: "{\"element\":\"DocumentReference.relatesTo.target.reference\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.relatesTo.target.reference\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [199, 197], target: 33, checks: [
+            .init(id: 333, canonicalRule: "{\"element\":\"DocumentReference.relatesTo.target.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.relatesTo.target.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [199, 197], target: 35, checks: [
+            .init(id: 343, canonicalRule: "{\"element\":\"DocumentReference.relatesTo.target.display\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.relatesTo.target.display\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [206, 203], target: 207, checks: [
+            .init(id: 401, canonicalRule: "{\"element\":\"DocumentReference.content.attachment.contentType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.content.attachment.contentType\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [206, 203], target: 9, checks: [
+            .init(id: 408, canonicalRule: "{\"element\":\"DocumentReference.content.attachment.language\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.content.attachment.language\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [206, 203], target: 60, checks: [
+            .init(id: 418, canonicalRule: "{\"element\":\"DocumentReference.content.attachment.url\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.content.attachment.url\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [206, 203], target: 208, checks: [
+            .init(id: 423, canonicalRule: "{\"element\":\"DocumentReference.content.attachment.size\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.content.attachment.size\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [206, 203], target: 27, checks: [
+            .init(id: 435, canonicalRule: "{\"element\":\"DocumentReference.content.attachment.title\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.content.attachment.title\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [206, 203], target: 210, checks: [
+            .init(id: 442, canonicalRule: "{\"element\":\"DocumentReference.content.attachment.creation\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.content.attachment.creation\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [206, 204], target: 20, checks: [
+            .init(id: 467, canonicalRule: "{\"element\":\"DocumentReference.content.format.system\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.content.format.system\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [206, 204], target: 82, checks: [
+            .init(id: 477, canonicalRule: "{\"element\":\"DocumentReference.content.format.code\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.content.format.code\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [206, 204], target: 35, checks: [
+            .init(id: 482, canonicalRule: "{\"element\":\"DocumentReference.content.format.display\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.content.format.display\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [206, 204], target: 212, checks: [
+            .init(id: 488, canonicalRule: "{\"element\":\"DocumentReference.content.format.userSelected\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.content.format.userSelected\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 477, checks: [
+            .init(id: 1124, canonicalRule: "{\"element\":\"Observation.value[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.value[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [467], target: 185, checks: [
+            .init(id: 1462, canonicalRule: "{\"element\":\"Observation.note.text\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.note.text\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [352, 349], target: 33, checks: [
+            .init(id: 1726, canonicalRule: "{\"element\":\"Provenance.entity.what.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.entity.what.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [352, 349], target: 106, checks: [
+            .init(id: 1731, canonicalRule: "{\"element\":\"Provenance.entity.what.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.entity.what.identifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [352, 349, 34], target: 18, checks: [
+            .init(id: 1749, canonicalRule: "{\"element\":\"Provenance.entity.what.identifier.use\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.entity.what.identifier.use\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [352, 349, 34], target: 163, checks: [
+            .init(id: 1756, canonicalRule: "{\"element\":\"Provenance.entity.what.identifier.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.entity.what.identifier.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [352, 349, 34], target: 20, checks: [
+            .init(id: 1763, canonicalRule: "{\"element\":\"Provenance.entity.what.identifier.system\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.entity.what.identifier.system\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [352, 349, 34], target: 21, checks: [
+            .init(id: 1769, canonicalRule: "{\"element\":\"Provenance.entity.what.identifier.value\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.entity.what.identifier.value\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [352, 349, 34], target: 224, checks: [
+            .init(id: 1777, canonicalRule: "{\"element\":\"Provenance.entity.what.identifier.period\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.entity.what.identifier.period\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [352, 349, 34], target: 478, checks: [
+            .init(id: 1782, canonicalRule: "{\"element\":\"Provenance.entity.what.identifier.assigner\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.entity.what.identifier.assigner\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [352, 349], target: 35, checks: [
+            .init(id: 1787, canonicalRule: "{\"element\":\"Provenance.entity.what.display\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.entity.what.display\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 479, checks: [
+            .init(id: 1124, canonicalRule: "{\"element\":\"Observation.value[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.value[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 480, checks: [
+            .init(id: 1124, canonicalRule: "{\"element\":\"Observation.value[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.value[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [481], target: 482, checks: [
+            .init(id: 13072, canonicalRule: "{\"element\":\"Observation.category.coding\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.category.coding\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [481, 30], target: 20, checks: [
+            .init(id: 13089, canonicalRule: "{\"element\":\"Observation.category.coding.system\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.category.coding.system\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [481, 30], target: 25, checks: [
+            .init(id: 13096, canonicalRule: "{\"element\":\"Observation.category.coding.version\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.category.coding.version\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [481, 30], target: 82, checks: [
+            .init(id: 13101, canonicalRule: "{\"element\":\"Observation.category.coding.code\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.category.coding.code\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [481, 30], target: 35, checks: [
+            .init(id: 13108, canonicalRule: "{\"element\":\"Observation.category.coding.display\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.category.coding.display\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [481, 30], target: 212, checks: [
+            .init(id: 13114, canonicalRule: "{\"element\":\"Observation.category.coding.userSelected\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.category.coding.userSelected\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [481], target: 31, checks: [
+            .init(id: 13119, canonicalRule: "{\"element\":\"Observation.category.text\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.category.text\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [281], target: 482, checks: [
+            .init(id: 13136, canonicalRule: "{\"element\":\"Observation.code.coding\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.code.coding\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [281, 30], target: 20, checks: [
+            .init(id: 13153, canonicalRule: "{\"element\":\"Observation.code.coding.system\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.code.coding.system\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [281, 30], target: 25, checks: [
+            .init(id: 13160, canonicalRule: "{\"element\":\"Observation.code.coding.version\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.code.coding.version\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [281, 30], target: 82, checks: [
+            .init(id: 13165, canonicalRule: "{\"element\":\"Observation.code.coding.code\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.code.coding.code\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [281, 30], target: 35, checks: [
+            .init(id: 13172, canonicalRule: "{\"element\":\"Observation.code.coding.display\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.code.coding.display\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [281, 30], target: 212, checks: [
+            .init(id: 13178, canonicalRule: "{\"element\":\"Observation.code.coding.userSelected\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.code.coding.userSelected\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [483], target: 32, checks: [
+            .init(id: 13206, canonicalRule: "{\"element\":\"Observation.derivedFrom.reference\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.derivedFrom.reference\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [483], target: 33, checks: [
+            .init(id: 13213, canonicalRule: "{\"element\":\"Observation.derivedFrom.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.derivedFrom.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [483], target: 35, checks: [
+            .init(id: 13223, canonicalRule: "{\"element\":\"Observation.derivedFrom.display\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.derivedFrom.display\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [284], target: 482, checks: [
+            .init(id: 13261, canonicalRule: "{\"element\":\"Observation.interpretation.coding\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.interpretation.coding\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [284, 30], target: 20, checks: [
+            .init(id: 13278, canonicalRule: "{\"element\":\"Observation.interpretation.coding.system\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.interpretation.coding.system\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [284, 30], target: 25, checks: [
+            .init(id: 13284, canonicalRule: "{\"element\":\"Observation.interpretation.coding.version\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.interpretation.coding.version\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [284, 30], target: 82, checks: [
+            .init(id: 13289, canonicalRule: "{\"element\":\"Observation.interpretation.coding.code\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.interpretation.coding.code\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [284, 30], target: 35, checks: [
+            .init(id: 13294, canonicalRule: "{\"element\":\"Observation.interpretation.coding.display\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.interpretation.coding.display\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [284, 30], target: 212, checks: [
+            .init(id: 13300, canonicalRule: "{\"element\":\"Observation.interpretation.coding.userSelected\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.interpretation.coding.userSelected\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [284], target: 31, checks: [
+            .init(id: 13305, canonicalRule: "{\"element\":\"Observation.interpretation.text\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.interpretation.text\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [91], target: 482, checks: [
+            .init(id: 13323, canonicalRule: "{\"element\":\"Observation.method.coding\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.method.coding\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [91, 30], target: 20, checks: [
+            .init(id: 13340, canonicalRule: "{\"element\":\"Observation.method.coding.system\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.method.coding.system\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [91, 30], target: 25, checks: [
+            .init(id: 13346, canonicalRule: "{\"element\":\"Observation.method.coding.version\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.method.coding.version\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [91, 30], target: 82, checks: [
+            .init(id: 13351, canonicalRule: "{\"element\":\"Observation.method.coding.code\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.method.coding.code\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [91, 30], target: 35, checks: [
+            .init(id: 13356, canonicalRule: "{\"element\":\"Observation.method.coding.display\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.method.coding.display\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [91, 30], target: 212, checks: [
+            .init(id: 13362, canonicalRule: "{\"element\":\"Observation.method.coding.userSelected\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.method.coding.userSelected\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [91], target: 31, checks: [
+            .init(id: 13367, canonicalRule: "{\"element\":\"Observation.method.text\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.method.text\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [484], target: 33, checks: [
+            .init(id: 13422, canonicalRule: "{\"element\":\"Observation.hasMember.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.hasMember.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [484], target: 106, checks: [
+            .init(id: 13429, canonicalRule: "{\"element\":\"Observation.hasMember.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.hasMember.identifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [484, 34], target: 18, checks: [
+            .init(id: 13447, canonicalRule: "{\"element\":\"Observation.hasMember.identifier.use\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.hasMember.identifier.use\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [484, 34], target: 163, checks: [
+            .init(id: 13454, canonicalRule: "{\"element\":\"Observation.hasMember.identifier.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.hasMember.identifier.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [484, 34], target: 20, checks: [
+            .init(id: 13461, canonicalRule: "{\"element\":\"Observation.hasMember.identifier.system\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.hasMember.identifier.system\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [484, 34], target: 21, checks: [
+            .init(id: 13467, canonicalRule: "{\"element\":\"Observation.hasMember.identifier.value\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.hasMember.identifier.value\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [484, 34], target: 224, checks: [
+            .init(id: 13474, canonicalRule: "{\"element\":\"Observation.hasMember.identifier.period\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.hasMember.identifier.period\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [484, 34], target: 478, checks: [
+            .init(id: 13479, canonicalRule: "{\"element\":\"Observation.hasMember.identifier.assigner\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.hasMember.identifier.assigner\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [484], target: 35, checks: [
+            .init(id: 13484, canonicalRule: "{\"element\":\"Observation.hasMember.display\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.hasMember.display\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 485, checks: [
+            .init(id: 14096, canonicalRule: "{\"element\":\"MedicationAdministration.medication[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.medication[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 486, checks: [
+            .init(id: 14202, canonicalRule: "{\"element\":\"MedicationAdministration.effective[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.effective[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [249, 246], target: 79, checks: [
+            .init(id: 14358, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.dose.value\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.dosage.dose.value\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [249, 246], target: 81, checks: [
+            .init(id: 14372, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.dose.unit\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.dosage.dose.unit\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [249, 246], target: 20, checks: [
+            .init(id: 14379, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.dose.system\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.dosage.dose.system\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [249, 246], target: 82, checks: [
+            .init(id: 14386, canonicalRule: "{\"element\":\"MedicationAdministration.dosage.dose.code\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.dosage.dose.code\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 487, checks: [
+            .init(id: 15448, canonicalRule: "{\"element\":\"MedicationStatement.medication[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.medication[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [488], target: 33, checks: [
+            .init(id: 15863, canonicalRule: "{\"element\":\"VisionPrescription.prescriber.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.prescriber.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [34], target: 18, checks: [
+            .init(id: 16751, canonicalRule: "{\"element\":\"Bundle.identifier.use\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.identifier.use\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [34], target: 20, checks: [
+            .init(id: 16763, canonicalRule: "{\"element\":\"Bundle.identifier.system\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.identifier.system\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [34], target: 21, checks: [
+            .init(id: 16768, canonicalRule: "{\"element\":\"Bundle.identifier.value\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.identifier.value\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [34], target: 224, checks: [
+            .init(id: 16773, canonicalRule: "{\"element\":\"Bundle.identifier.period\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.identifier.period\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [34], target: 478, checks: [
+            .init(id: 16778, canonicalRule: "{\"element\":\"Bundle.identifier.assigner\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.identifier.assigner\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [489], target: 33, checks: [
+            .init(id: 17164, canonicalRule: "{\"element\":\"Provenance.target.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.target.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [489], target: 106, checks: [
+            .init(id: 17170, canonicalRule: "{\"element\":\"Provenance.target.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.target.identifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [489, 34], target: 18, checks: [
+            .init(id: 17188, canonicalRule: "{\"element\":\"Provenance.target.identifier.use\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.target.identifier.use\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [489, 34], target: 163, checks: [
+            .init(id: 17195, canonicalRule: "{\"element\":\"Provenance.target.identifier.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.target.identifier.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [489, 34], target: 20, checks: [
+            .init(id: 17201, canonicalRule: "{\"element\":\"Provenance.target.identifier.system\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.target.identifier.system\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [489, 34], target: 21, checks: [
+            .init(id: 17207, canonicalRule: "{\"element\":\"Provenance.target.identifier.value\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.target.identifier.value\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [489, 34], target: 224, checks: [
+            .init(id: 17214, canonicalRule: "{\"element\":\"Provenance.target.identifier.period\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.target.identifier.period\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [489, 34], target: 478, checks: [
+            .init(id: 17219, canonicalRule: "{\"element\":\"Provenance.target.identifier.assigner\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.target.identifier.assigner\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [489], target: 35, checks: [
+            .init(id: 17224, canonicalRule: "{\"element\":\"Provenance.target.display\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.target.display\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [34], target: 18, checks: [
+            .init(id: 20445, canonicalRule: "{\"element\":\"QuestionnaireResponse.identifier.use\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.identifier.use\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [34], target: 163, checks: [
+            .init(id: 20452, canonicalRule: "{\"element\":\"QuestionnaireResponse.identifier.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.identifier.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [34], target: 20, checks: [
+            .init(id: 20457, canonicalRule: "{\"element\":\"QuestionnaireResponse.identifier.system\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.identifier.system\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [34], target: 21, checks: [
+            .init(id: 20463, canonicalRule: "{\"element\":\"QuestionnaireResponse.identifier.value\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.identifier.value\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [34], target: 224, checks: [
+            .init(id: 20469, canonicalRule: "{\"element\":\"QuestionnaireResponse.identifier.period\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.identifier.period\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [34], target: 478, checks: [
+            .init(id: 20474, canonicalRule: "{\"element\":\"QuestionnaireResponse.identifier.assigner\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.identifier.assigner\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [287, 281], target: 482, checks: [
+            .init(id: 21146, canonicalRule: "{\"element\":\"Observation.component.code.coding\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.component.code.coding\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [287, 281, 30], target: 20, checks: [
+            .init(id: 21163, canonicalRule: "{\"element\":\"Observation.component.code.coding.system\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.component.code.coding.system\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [287, 281, 30], target: 25, checks: [
+            .init(id: 21169, canonicalRule: "{\"element\":\"Observation.component.code.coding.version\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.component.code.coding.version\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [287, 281, 30], target: 82, checks: [
+            .init(id: 21174, canonicalRule: "{\"element\":\"Observation.component.code.coding.code\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.component.code.coding.code\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [287, 281, 30], target: 35, checks: [
+            .init(id: 21180, canonicalRule: "{\"element\":\"Observation.component.code.coding.display\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.component.code.coding.display\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [287, 281, 30], target: 212, checks: [
+            .init(id: 21186, canonicalRule: "{\"element\":\"Observation.component.code.coding.userSelected\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.component.code.coding.userSelected\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [287, 281], target: 31, checks: [
+            .init(id: 21191, canonicalRule: "{\"element\":\"Observation.component.code.text\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.component.code.text\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [490], target: 33, checks: [
+            .init(id: 23837, canonicalRule: "{\"element\":\"Observation.focus.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.focus.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [490], target: 106, checks: [
+            .init(id: 23844, canonicalRule: "{\"element\":\"Observation.focus.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.focus.identifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [490, 34], target: 18, checks: [
+            .init(id: 23862, canonicalRule: "{\"element\":\"Observation.focus.identifier.use\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.focus.identifier.use\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [490, 34], target: 163, checks: [
+            .init(id: 23869, canonicalRule: "{\"element\":\"Observation.focus.identifier.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.focus.identifier.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [490, 34], target: 20, checks: [
+            .init(id: 23874, canonicalRule: "{\"element\":\"Observation.focus.identifier.system\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.focus.identifier.system\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [490, 34], target: 21, checks: [
+            .init(id: 23880, canonicalRule: "{\"element\":\"Observation.focus.identifier.value\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.focus.identifier.value\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [490, 34], target: 224, checks: [
+            .init(id: 23886, canonicalRule: "{\"element\":\"Observation.focus.identifier.period\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.focus.identifier.period\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [490, 34], target: 478, checks: [
+            .init(id: 23891, canonicalRule: "{\"element\":\"Observation.focus.identifier.assigner\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.focus.identifier.assigner\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [490], target: 35, checks: [
+            .init(id: 23896, canonicalRule: "{\"element\":\"Observation.focus.display\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.focus.display\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [328], target: 491, checks: [
+            .init(id: 25079, canonicalRule: "{\"element\":\"PlanDefinition.action.definition[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"PlanDefinition.action.definition[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [415], target: 18, checks: [
+            .init(id: 25263, canonicalRule: "{\"element\":\"Task.identifier.use\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.identifier.use\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [415], target: 163, checks: [
+            .init(id: 25270, canonicalRule: "{\"element\":\"Task.identifier.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.identifier.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [415], target: 20, checks: [
+            .init(id: 25275, canonicalRule: "{\"element\":\"Task.identifier.system\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.identifier.system\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [415], target: 21, checks: [
+            .init(id: 25281, canonicalRule: "{\"element\":\"Task.identifier.value\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.identifier.value\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [415], target: 224, checks: [
+            .init(id: 25287, canonicalRule: "{\"element\":\"Task.identifier.period\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.identifier.period\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [415], target: 478, checks: [
+            .init(id: 25292, canonicalRule: "{\"element\":\"Task.identifier.assigner\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.identifier.assigner\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [492], target: 482, checks: [
+            .init(id: 25349, canonicalRule: "{\"element\":\"Task.statusReason.coding\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.statusReason.coding\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [492], target: 31, checks: [
+            .init(id: 25355, canonicalRule: "{\"element\":\"Task.statusReason.text\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.statusReason.text\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [493], target: 32, checks: [
+            .init(id: 25418, canonicalRule: "{\"element\":\"Task.for.reference\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.for.reference\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [493], target: 33, checks: [
+            .init(id: 25424, canonicalRule: "{\"element\":\"Task.for.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.for.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [493], target: 106, checks: [
+            .init(id: 25429, canonicalRule: "{\"element\":\"Task.for.identifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.for.identifier\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [493, 34], target: 18, checks: [
+            .init(id: 25447, canonicalRule: "{\"element\":\"Task.for.identifier.use\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.for.identifier.use\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [493, 34], target: 163, checks: [
+            .init(id: 25454, canonicalRule: "{\"element\":\"Task.for.identifier.type\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.for.identifier.type\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [493, 34], target: 20, checks: [
+            .init(id: 25459, canonicalRule: "{\"element\":\"Task.for.identifier.system\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.for.identifier.system\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [493, 34], target: 21, checks: [
+            .init(id: 25465, canonicalRule: "{\"element\":\"Task.for.identifier.value\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.for.identifier.value\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [493, 34], target: 224, checks: [
+            .init(id: 25471, canonicalRule: "{\"element\":\"Task.for.identifier.period\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.for.identifier.period\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [493, 34], target: 478, checks: [
+            .init(id: 25476, canonicalRule: "{\"element\":\"Task.for.identifier.assigner\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.for.identifier.assigner\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [493], target: 35, checks: [
+            .init(id: 25481, canonicalRule: "{\"element\":\"Task.for.display\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Task.for.display\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/preferredTerminologyServer", checks: [
+            .init(id: 19271, canonicalRule: "{\"element\":\"Questionnaire.extension:terminologyServer\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19272, canonicalRule: "{\"element\":\"Questionnaire.extension:terminologyServer\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/artifact-versionAlgorithm", checks: [
+            .init(id: 19278, canonicalRule: "{\"element\":\"Questionnaire.extension:versionAlgorithm\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19279, canonicalRule: "{\"element\":\"Questionnaire.extension:versionAlgorithm\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/artifact-copyrightLabel", checks: [
+            .init(id: 19353, canonicalRule: "{\"element\":\"Questionnaire.extension:copyrightLabel\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19354, canonicalRule: "{\"element\":\"Questionnaire.extension:copyrightLabel\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/designNote", checks: [
+            .init(id: 19359, canonicalRule: "{\"element\":\"Questionnaire.extension:designNote\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19360, canonicalRule: "{\"element\":\"Questionnaire.extension:designNote\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-performerType", checks: [
+            .init(id: 19365, canonicalRule: "{\"element\":\"Questionnaire.extension:performerType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19366, canonicalRule: "{\"element\":\"Questionnaire.extension:performerType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-assemble-expectation", checks: [
+            .init(id: 19372, canonicalRule: "{\"element\":\"Questionnaire.extension:assemble-expectation\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19373, canonicalRule: "{\"element\":\"Questionnaire.extension:assemble-expectation\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [356], target: 16, sliceURL: "http://hl7.org/fhir/5.0/StructureDefinition/extension-Questionnaire.subjectType", checks: [
+            .init(id: 19527, canonicalRule: "{\"element\":\"Questionnaire.subjectType.extension:subjectType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.subjectType.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element|4.0.1\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19528, canonicalRule: "{\"element\":\"Questionnaire.subjectType.extension:subjectType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.subjectType.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension|4.0.1\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/questionnaire-hidden", checks: [
+            .init(id: 19634, canonicalRule: "{\"element\":\"Questionnaire.item.extension:hidden\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19635, canonicalRule: "{\"element\":\"Questionnaire.item.extension:hidden\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/preferredTerminologyServer", checks: [
+            .init(id: 19642, canonicalRule: "{\"element\":\"Questionnaire.item.extension:terminologyServer\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19643, canonicalRule: "{\"element\":\"Questionnaire.item.extension:terminologyServer\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/5.0/StructureDefinition/extension-Questionnaire.item.disabledDisplay", checks: [
+            .init(id: 19649, canonicalRule: "{\"element\":\"Questionnaire.item.extension:disabledDisplay\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element|4.0.1\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19650, canonicalRule: "{\"element\":\"Questionnaire.item.extension:disabledDisplay\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension|4.0.1\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/5.0/StructureDefinition/extension-Questionnaire.item.answerConstraint", checks: [
+            .init(id: 19656, canonicalRule: "{\"element\":\"Questionnaire.item.extension:answerConstraint\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element|4.0.1\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19657, canonicalRule: "{\"element\":\"Questionnaire.item.extension:answerConstraint\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension|4.0.1\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/designNote", checks: [
+            .init(id: 19662, canonicalRule: "{\"element\":\"Questionnaire.item.extension:designNote\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19663, canonicalRule: "{\"element\":\"Questionnaire.item.extension:designNote\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-optionalDisplay", checks: [
+            .init(id: 19668, canonicalRule: "{\"element\":\"Questionnaire.item.extension:itemOptionalDisplay\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19669, canonicalRule: "{\"element\":\"Questionnaire.item.extension:itemOptionalDisplay\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/workflow-adheresTo", checks: [
+            .init(id: 20257, canonicalRule: "{\"element\":\"QuestionnaireResponse.extension:adheresTo\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 20258, canonicalRule: "{\"element\":\"QuestionnaireResponse.extension:adheresTo\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/workflow-triggeredBy", checks: [
+            .init(id: 20285, canonicalRule: "{\"element\":\"QuestionnaireResponse.extension:triggeredBy\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 20286, canonicalRule: "{\"element\":\"QuestionnaireResponse.extension:triggeredBy\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/questionnaireresponse-signature", checks: [
+            .init(id: 20313, canonicalRule: "{\"element\":\"QuestionnaireResponse.extension:signature\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 20314, canonicalRule: "{\"element\":\"QuestionnaireResponse.extension:signature\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/questionnaireresponse-completionMode", checks: [
+            .init(id: 20320, canonicalRule: "{\"element\":\"QuestionnaireResponse.extension:completionMode\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 20321, canonicalRule: "{\"element\":\"QuestionnaireResponse.extension:completionMode\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [385], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/display", checks: [
+            .init(id: 20507, canonicalRule: "{\"element\":\"QuestionnaireResponse.questionnaire.extension:questionnaireDisplay\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.questionnaire.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 20508, canonicalRule: "{\"element\":\"QuestionnaireResponse.questionnaire.extension:questionnaireDisplay\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.questionnaire.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-itemMedia", checks: [
+            .init(id: 20636, canonicalRule: "{\"element\":\"QuestionnaireResponse.item.extension:itemMedia\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 20637, canonicalRule: "{\"element\":\"QuestionnaireResponse.item.extension:itemMedia\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/questionnaireresponse-signature", checks: [
+            .init(id: 20643, canonicalRule: "{\"element\":\"QuestionnaireResponse.item.extension:ItemSignature\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 20644, canonicalRule: "{\"element\":\"QuestionnaireResponse.item.extension:ItemSignature\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372, 389], target: 16, sliceURL: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-itemAnswerMedia", checks: [
+            .init(id: 20691, canonicalRule: "{\"element\":\"QuestionnaireResponse.item.answer.extension:itemAnswerMedia\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.item.answer.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 20692, canonicalRule: "{\"element\":\"QuestionnaireResponse.item.answer.extension:itemAnswerMedia\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.item.answer.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372, 389], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/itemWeight", checks: [
+            .init(id: 20698, canonicalRule: "{\"element\":\"QuestionnaireResponse.item.answer.extension:itemWeight\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.item.answer.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 20699, canonicalRule: "{\"element\":\"QuestionnaireResponse.item.answer.extension:itemWeight\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.item.answer.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-writer-record-version", checks: [
+            .init(id: 677, canonicalRule: "{\"element\":\"Observation.extension:writerRecordVersion\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 678, canonicalRule: "{\"element\":\"Observation.extension:writerRecordVersion\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-recording-method", checks: [
+            .init(id: 685, canonicalRule: "{\"element\":\"Observation.extension:recordingMethod\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 686, canonicalRule: "{\"element\":\"Observation.extension:recordingMethod\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/observation-gatewayDevice", checks: [
+            .init(id: 693, canonicalRule: "{\"element\":\"Observation.extension:gatewayDevice\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 694, canonicalRule: "{\"element\":\"Observation.extension:gatewayDevice\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/workflow-researchStudy", checks: [
+            .init(id: 722, canonicalRule: "{\"element\":\"Observation.extension:researchStudy\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 723, canonicalRule: "{\"element\":\"Observation.extension:researchStudy\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/providers/StructureDefinition/provider", checks: [
+            .init(id: 1345, canonicalRule: "{\"element\":\"Observation.extension:provider\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1346, canonicalRule: "{\"element\":\"Observation.extension:provider\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/providers/StructureDefinition/provider-source-type", checks: [
+            .init(id: 1375, canonicalRule: "{\"element\":\"Observation.extension:providerSourceType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1376, canonicalRule: "{\"element\":\"Observation.extension:providerSourceType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-record-type", checks: [
+            .init(id: 1406, canonicalRule: "{\"element\":\"Observation.extension:healthConnectRecordType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1407, canonicalRule: "{\"element\":\"Observation.extension:healthConnectRecordType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/observation-bodyPosition", checks: [
+            .init(id: 1413, canonicalRule: "{\"element\":\"Observation.extension:bodyPosition\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1414, canonicalRule: "{\"element\":\"Observation.extension:bodyPosition\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-glucose-meal-context", checks: [
+            .init(id: 1420, canonicalRule: "{\"element\":\"Observation.extension:glucoseMealContext\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1421, canonicalRule: "{\"element\":\"Observation.extension:glucoseMealContext\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-session-title", checks: [
+            .init(id: 1427, canonicalRule: "{\"element\":\"Observation.extension:sessionTitle\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1428, canonicalRule: "{\"element\":\"Observation.extension:sessionTitle\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-record-version", checks: [
+            .init(id: 1521, canonicalRule: "{\"element\":\"Provenance.extension:recordVersion\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1522, canonicalRule: "{\"element\":\"Provenance.extension:recordVersion\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/core/StructureDefinition/metadata", checks: [
+            .init(id: 2630, canonicalRule: "{\"element\":\"Observation.extension:sourceMetadata\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 2631, canonicalRule: "{\"element\":\"Observation.extension:sourceMetadata\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type", checks: [
+            .init(id: 2637, canonicalRule: "{\"element\":\"Observation.extension:healthKitSourceType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 2638, canonicalRule: "{\"element\":\"Observation.extension:healthKitSourceType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/core/StructureDefinition/metadata", checks: [
+            .init(id: 12917, canonicalRule: "{\"element\":\"DocumentReference.extension:sourceMetadata\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 12918, canonicalRule: "{\"element\":\"DocumentReference.extension:sourceMetadata\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-writer-record-version", checks: [
+            .init(id: 12925, canonicalRule: "{\"element\":\"DocumentReference.extension:writerRecordVersion\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 12926, canonicalRule: "{\"element\":\"DocumentReference.extension:writerRecordVersion\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type", checks: [
+            .init(id: 12933, canonicalRule: "{\"element\":\"DocumentReference.extension:healthKitSourceType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 12934, canonicalRule: "{\"element\":\"DocumentReference.extension:healthKitSourceType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [352], target: 16, sliceURL: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-revision", checks: [
+            .init(id: 13012, canonicalRule: "{\"element\":\"Provenance.entity.extension:sourceRevision\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.entity.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 13013, canonicalRule: "{\"element\":\"Provenance.entity.extension:sourceRevision\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.entity.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [352], target: 16, sliceURL: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-document-time", checks: [
+            .init(id: 13020, canonicalRule: "{\"element\":\"Provenance.entity.extension:sourceDocumentTime\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.entity.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 13021, canonicalRule: "{\"element\":\"Provenance.entity.extension:sourceDocumentTime\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Provenance.entity.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-ecg-symptoms-status", checks: [
+            .init(id: 13231, canonicalRule: "{\"element\":\"Observation.extension:healthKitECGSymptomsStatus\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 13232, canonicalRule: "{\"element\":\"Observation.extension:healthKitECGSymptomsStatus\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-ecg-source-period", checks: [
+            .init(id: 13238, canonicalRule: "{\"element\":\"Observation.extension:healthKitECGSourcePeriod\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 13239, canonicalRule: "{\"element\":\"Observation.extension:healthKitECGSourcePeriod\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/core/StructureDefinition/metadata", checks: [
+            .init(id: 13859, canonicalRule: "{\"element\":\"MedicationAdministration.extension:sourceMetadata\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 13860, canonicalRule: "{\"element\":\"MedicationAdministration.extension:sourceMetadata\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type", checks: [
+            .init(id: 13867, canonicalRule: "{\"element\":\"MedicationAdministration.extension:healthKitSourceType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 13868, canonicalRule: "{\"element\":\"MedicationAdministration.extension:healthKitSourceType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-medication-dose-log-status", checks: [
+            .init(id: 13875, canonicalRule: "{\"element\":\"MedicationAdministration.extension:logStatus\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 13876, canonicalRule: "{\"element\":\"MedicationAdministration.extension:logStatus\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-medication-dose-schedule", checks: [
+            .init(id: 13883, canonicalRule: "{\"element\":\"MedicationAdministration.extension:schedule\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 13884, canonicalRule: "{\"element\":\"MedicationAdministration.extension:schedule\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationAdministration.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/core/StructureDefinition/metadata", checks: [
+            .init(id: 15148, canonicalRule: "{\"element\":\"MedicationStatement.extension:sourceMetadata\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 15149, canonicalRule: "{\"element\":\"MedicationStatement.extension:sourceMetadata\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type", checks: [
+            .init(id: 15156, canonicalRule: "{\"element\":\"MedicationStatement.extension:healthKitSourceType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 15157, canonicalRule: "{\"element\":\"MedicationStatement.extension:healthKitSourceType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-medication-nickname", checks: [
+            .init(id: 15164, canonicalRule: "{\"element\":\"MedicationStatement.extension:nickname\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 15165, canonicalRule: "{\"element\":\"MedicationStatement.extension:nickname\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-medication-has-schedule", checks: [
+            .init(id: 15172, canonicalRule: "{\"element\":\"MedicationStatement.extension:hasSchedule\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 15173, canonicalRule: "{\"element\":\"MedicationStatement.extension:hasSchedule\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-medication-general-form", checks: [
+            .init(id: 15180, canonicalRule: "{\"element\":\"MedicationStatement.extension:generalForm\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 15181, canonicalRule: "{\"element\":\"MedicationStatement.extension:generalForm\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"MedicationStatement.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/core/StructureDefinition/metadata", checks: [
+            .init(id: 15580, canonicalRule: "{\"element\":\"VisionPrescription.extension:sourceMetadata\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 15581, canonicalRule: "{\"element\":\"VisionPrescription.extension:sourceMetadata\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type", checks: [
+            .init(id: 15588, canonicalRule: "{\"element\":\"VisionPrescription.extension:healthKitSourceType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 15589, canonicalRule: "{\"element\":\"VisionPrescription.extension:healthKitSourceType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-vision-prescription-expiration", checks: [
+            .init(id: 15596, canonicalRule: "{\"element\":\"VisionPrescription.extension:expiration\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 15597, canonicalRule: "{\"element\":\"VisionPrescription.extension:expiration\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [469], target: 16, sliceURL: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-lens-vertex-distance", checks: [
+            .init(id: 15897, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.extension:vertexDistance\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 15898, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.extension:vertexDistance\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [469], target: 16, sliceURL: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-lens-far-pupillary-distance", checks: [
+            .init(id: 15905, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.extension:farPupillaryDistance\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 15906, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.extension:farPupillaryDistance\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [469], target: 16, sliceURL: "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-lens-near-pupillary-distance", checks: [
+            .init(id: 15913, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.extension:nearPupillaryDistance\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 15914, canonicalRule: "{\"element\":\"VisionPrescription.lensSpecification.extension:nearPupillaryDistance\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"VisionPrescription.lensSpecification.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [119], target: 16, sliceURL: "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-exchange-entry-key", checks: [
+            .init(id: 16855, canonicalRule: "{\"element\":\"Bundle.entry.extension:entryKey\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 16856, canonicalRule: "{\"element\":\"Bundle.entry.extension:entryKey\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Bundle.entry.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [151], target: 16, sliceURL: "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-udi-production-identifier", checks: [
+            .init(id: 19024, canonicalRule: "{\"element\":\"Device.udiCarrier.extension:productionIdentifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.udiCarrier.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19025, canonicalRule: "{\"element\":\"Device.udiCarrier.extension:productionIdentifier\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Device.udiCarrier.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/providers/StructureDefinition/provider", checks: [
+            .init(id: 19185, canonicalRule: "{\"element\":\"DocumentReference.extension:provider\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19186, canonicalRule: "{\"element\":\"DocumentReference.extension:provider\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/providers/StructureDefinition/provider-source-type", checks: [
+            .init(id: 19193, canonicalRule: "{\"element\":\"DocumentReference.extension:providerSourceType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19194, canonicalRule: "{\"element\":\"DocumentReference.extension:providerSourceType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/variable", checks: [
+            .init(id: 19379, canonicalRule: "{\"element\":\"Questionnaire.extension:variable\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19380, canonicalRule: "{\"element\":\"Questionnaire.extension:variable\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/targetConstraint", checks: [
+            .init(id: 19445, canonicalRule: "{\"element\":\"Questionnaire.extension:targetConstraint\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19446, canonicalRule: "{\"element\":\"Questionnaire.extension:targetConstraint\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/variable", checks: [
+            .init(id: 19674, canonicalRule: "{\"element\":\"Questionnaire.item.extension:variable\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19675, canonicalRule: "{\"element\":\"Questionnaire.item.extension:variable\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-enableWhenExpression", checks: [
+            .init(id: 19740, canonicalRule: "{\"element\":\"Questionnaire.item.extension:enableWhenExpression\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19741, canonicalRule: "{\"element\":\"Questionnaire.item.extension:enableWhenExpression\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-initialExpression", checks: [
+            .init(id: 19747, canonicalRule: "{\"element\":\"Questionnaire.item.extension:initialExpression\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19748, canonicalRule: "{\"element\":\"Questionnaire.item.extension:initialExpression\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-calculatedExpression", checks: [
+            .init(id: 19754, canonicalRule: "{\"element\":\"Questionnaire.item.extension:calculatedExpression\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19755, canonicalRule: "{\"element\":\"Questionnaire.item.extension:calculatedExpression\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/targetConstraint", checks: [
+            .init(id: 19761, canonicalRule: "{\"element\":\"Questionnaire.item.extension:targetConstraint\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19762, canonicalRule: "{\"element\":\"Questionnaire.item.extension:targetConstraint\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/minLength", checks: [
+            .init(id: 19768, canonicalRule: "{\"element\":\"Questionnaire.item.extension:minLength\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19769, canonicalRule: "{\"element\":\"Questionnaire.item.extension:minLength\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/minValue", checks: [
+            .init(id: 19775, canonicalRule: "{\"element\":\"Questionnaire.item.extension:minValue\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19776, canonicalRule: "{\"element\":\"Questionnaire.item.extension:minValue\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/maxValue", checks: [
+            .init(id: 19782, canonicalRule: "{\"element\":\"Questionnaire.item.extension:maxValue\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19783, canonicalRule: "{\"element\":\"Questionnaire.item.extension:maxValue\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-minQuantity", checks: [
+            .init(id: 19789, canonicalRule: "{\"element\":\"Questionnaire.item.extension:minQuantity\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19790, canonicalRule: "{\"element\":\"Questionnaire.item.extension:minQuantity\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-maxQuantity", checks: [
+            .init(id: 19796, canonicalRule: "{\"element\":\"Questionnaire.item.extension:maxQuantity\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19797, canonicalRule: "{\"element\":\"Questionnaire.item.extension:maxQuantity\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/maxDecimalPlaces", checks: [
+            .init(id: 19803, canonicalRule: "{\"element\":\"Questionnaire.item.extension:maxDecimalPlaces\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19804, canonicalRule: "{\"element\":\"Questionnaire.item.extension:maxDecimalPlaces\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/questionnaire-unit", checks: [
+            .init(id: 19810, canonicalRule: "{\"element\":\"Questionnaire.item.extension:unit\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19811, canonicalRule: "{\"element\":\"Questionnaire.item.extension:unit\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-observationExtract", checks: [
+            .init(id: 19817, canonicalRule: "{\"element\":\"Questionnaire.item.extension:observationExtract\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19818, canonicalRule: "{\"element\":\"Questionnaire.item.extension:observationExtract\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-observation-extract-category", checks: [
+            .init(id: 19824, canonicalRule: "{\"element\":\"Questionnaire.item.extension:observationExtractCategory\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19825, canonicalRule: "{\"element\":\"Questionnaire.item.extension:observationExtractCategory\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-definitionExtract", checks: [
+            .init(id: 19831, canonicalRule: "{\"element\":\"Questionnaire.item.extension:definitionExtract\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19832, canonicalRule: "{\"element\":\"Questionnaire.item.extension:definitionExtract\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-definitionExtractValue", checks: [
+            .init(id: 19838, canonicalRule: "{\"element\":\"Questionnaire.item.extension:definitionExtractValue\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19839, canonicalRule: "{\"element\":\"Questionnaire.item.extension:definitionExtractValue\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/questionnaire-unitOption", checks: [
+            .init(id: 19845, canonicalRule: "{\"element\":\"Questionnaire.item.extension:unitOption\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19846, canonicalRule: "{\"element\":\"Questionnaire.item.extension:unitOption\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/questionnaire-unitValueSet", checks: [
+            .init(id: 19852, canonicalRule: "{\"element\":\"Questionnaire.item.extension:unitValueSet\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19853, canonicalRule: "{\"element\":\"Questionnaire.item.extension:unitValueSet\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/questionnaire-minOccurs", checks: [
+            .init(id: 19859, canonicalRule: "{\"element\":\"Questionnaire.item.extension:minOccurs\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19860, canonicalRule: "{\"element\":\"Questionnaire.item.extension:minOccurs\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/questionnaire-maxOccurs", checks: [
+            .init(id: 19866, canonicalRule: "{\"element\":\"Questionnaire.item.extension:maxOccurs\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19867, canonicalRule: "{\"element\":\"Questionnaire.item.extension:maxOccurs\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/mimeType", checks: [
+            .init(id: 19873, canonicalRule: "{\"element\":\"Questionnaire.item.extension:mimeType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19874, canonicalRule: "{\"element\":\"Questionnaire.item.extension:mimeType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/maxSize", checks: [
+            .init(id: 19880, canonicalRule: "{\"element\":\"Questionnaire.item.extension:maxSize\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 19881, canonicalRule: "{\"element\":\"Questionnaire.item.extension:maxSize\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372, 368], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/questionnaire-optionExclusive", checks: [
+            .init(id: 20041, canonicalRule: "{\"element\":\"Questionnaire.item.answerOption.extension:optionExclusive\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.answerOption.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 20042, canonicalRule: "{\"element\":\"Questionnaire.item.answerOption.extension:optionExclusive\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.answerOption.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [372, 368], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/itemWeight", checks: [
+            .init(id: 20049, canonicalRule: "{\"element\":\"Questionnaire.item.answerOption.extension:itemWeight\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.answerOption.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 20050, canonicalRule: "{\"element\":\"Questionnaire.item.answerOption.extension:itemWeight\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Questionnaire.item.answerOption.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire-writer-context", checks: [
+            .init(id: 20413, canonicalRule: "{\"element\":\"QuestionnaireResponse.extension:writerContext\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 20414, canonicalRule: "{\"element\":\"QuestionnaireResponse.extension:writerContext\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"QuestionnaireResponse.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-source-type", checks: [
+            .init(id: 21395, canonicalRule: "{\"element\":\"Observation.extension:sensorKitSourceType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 21396, canonicalRule: "{\"element\":\"Observation.extension:sensorKitSourceType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-source-type", checks: [
+            .init(id: 23800, canonicalRule: "{\"element\":\"DocumentReference.extension:sensorKitSourceType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 23801, canonicalRule: "{\"element\":\"DocumentReference.extension:sensorKitSourceType\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"DocumentReference.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 16, sliceURL: "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-wrist-temperature-algorithm-version", checks: [
+            .init(id: 24167, canonicalRule: "{\"element\":\"Observation.extension:algorithmVersion\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 24168, canonicalRule: "{\"element\":\"Observation.extension:algorithmVersion\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 495, checks: [
+            .init(id: 998, canonicalRule: "{\"element\":\"Observation.effective[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 495, choiceType: "Period", checks: [
+            .init(id: 1005, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [494], target: 16, choiceType: "Period", checks: [
+            .init(id: 1015, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1016, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [494], target: 49, choiceType: "Period", checks: [
+            .init(id: 1023, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod.start\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].start\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [494, 49], target: 16, choiceType: "Period", checks: [
+            .init(id: 1033, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod.start.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].start.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1034, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod.start.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].start.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [494, 49], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/timezone", choiceType: "Period", checks: [
+            .init(id: 1041, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod.start.extension:startTimezone\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].start.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1042, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod.start.extension:startTimezone\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].start.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [494], target: 50, choiceType: "Period", checks: [
+            .init(id: 1053, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod.end\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].end\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [494, 50], target: 16, choiceType: "Period", checks: [
+            .init(id: 1064, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod.end.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].end.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1065, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod.end.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].end.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [494, 50], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/timezone", choiceType: "Period", checks: [
+            .init(id: 1072, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod.end.extension:endTimezone\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].end.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1073, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod.end.extension:endTimezone\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].end.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 497, checks: [
+            .init(id: 998, canonicalRule: "{\"element\":\"Observation.effective[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 497, choiceType: "dateTime", checks: [
+            .init(id: 1083, canonicalRule: "{\"element\":\"Observation.effective[x]:effectiveDateTime\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [496], target: 16, choiceType: "dateTime", checks: [
+            .init(id: 1093, canonicalRule: "{\"element\":\"Observation.effective[x]:effectiveDateTime.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1094, canonicalRule: "{\"element\":\"Observation.effective[x]:effectiveDateTime.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [496], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/timezone", choiceType: "dateTime", checks: [
+            .init(id: 1101, canonicalRule: "{\"element\":\"Observation.effective[x]:effectiveDateTime.extension:timezone\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1102, canonicalRule: "{\"element\":\"Observation.effective[x]:effectiveDateTime.extension:timezone\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 497, choiceType: "Period", checks: [
+            .init(id: 1005, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [496], target: 16, choiceType: "Period", checks: [
+            .init(id: 1015, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1016, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), \\\"value\\\")])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [496], target: 49, choiceType: "Period", checks: [
+            .init(id: 1023, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod.start\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].start\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [496, 49], target: 16, choiceType: "Period", checks: [
+            .init(id: 1033, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod.start.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].start.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1034, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod.start.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].start.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [496, 49], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/timezone", choiceType: "Period", checks: [
+            .init(id: 1041, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod.start.extension:startTimezone\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].start.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1042, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod.start.extension:startTimezone\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].start.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [496], target: 50, choiceType: "Period", checks: [
+            .init(id: 1053, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod.end\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].end\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [496, 50], target: 16, choiceType: "Period", checks: [
+            .init(id: 1064, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod.end.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].end.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1065, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod.end.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].end.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [496, 50], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/timezone", choiceType: "Period", checks: [
+            .init(id: 1072, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod.end.extension:endTimezone\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].end.extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1073, canonicalRule: "{\"element\":\"Observation.effective[x]:effectivePeriod.end.extension:endTimezone\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].end.extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [], target: 498, checks: [
+            .init(id: 998, canonicalRule: "{\"element\":\"Observation.effective[x]\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [], target: 498, choiceType: "dateTime", checks: [
+            .init(id: 1083, canonicalRule: "{\"element\":\"Observation.effective[x]:effectiveDateTime\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x]\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+        ]),
+        .init(parents: [498], target: 16, choiceType: "dateTime", checks: [
+            .init(id: 1093, canonicalRule: "{\"element\":\"Observation.effective[x]:effectiveDateTime.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1094, canonicalRule: "{\"element\":\"Observation.effective[x]:effectiveDateTime.extension\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+        .init(parents: [498], target: 16, sliceURL: "http://hl7.org/fhir/StructureDefinition/timezone", choiceType: "dateTime", checks: [
+            .init(id: 1101, canonicalRule: "{\"element\":\"Observation.effective[x]:effectiveDateTime.extension:timezone\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].extension\",\"value\":{\"expression\":\"hasValue() or (children().count() > id.count())\",\"human\":\"All FHIR elements must have a @value or children\",\"key\":\"ele-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Element\",\"xpath\":\"@value|f:*|h:div\"}}", predicate: .element),
+            .init(id: 1102, canonicalRule: "{\"element\":\"Observation.effective[x]:effectiveDateTime.extension:timezone\",\"executionStatus\":\"unresolved\",\"kind\":\"constraint\",\"path\":\"Observation.effective[x].extension\",\"value\":{\"expression\":\"extension.exists() != value.exists()\",\"human\":\"Must have either extensions or value[x], not both\",\"key\":\"ext-1\",\"severity\":\"error\",\"source\":\"http://hl7.org/fhir/StructureDefinition/Extension\",\"xpath\":\"exists(f:extension)!=exists(f:*[starts-with(local-name(.), 'value')])\"}}", predicate: .extensionXOR),
+        ]),
+    ]
+
+    static let inheritedInvariantProfiles: [[String]: InheritedInvariantEvaluator.Profile] = [
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/ActivityDefinition", "4.0.1"]: .init(fields: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52], unmappedRuleCount: 262),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Bundle", "4.0.1"]: .init(fields: [53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84], unmappedRuleCount: 199),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Device", "4.0.1"]: .init(fields: [85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134], unmappedRuleCount: 257),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/DocumentReference", "4.0.1"]: .init(fields: [135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168], unmappedRuleCount: 185),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/MedicationAdministration", "4.0.1"]: .init(fields: [169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201], unmappedRuleCount: 178),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/MedicationStatement", "4.0.1"]: .init(fields: [202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222], unmappedRuleCount: 113),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Observation", "4.0.1"]: .init(fields: [223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261], unmappedRuleCount: 222),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/PlanDefinition", "4.0.1"]: .init(fields: [262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339], unmappedRuleCount: 444),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Provenance", "4.0.1"]: .init(fields: [340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 361], unmappedRuleCount: 135),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Questionnaire", "4.0.1"]: .init(fields: [362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398, 399, 400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410], unmappedRuleCount: 291),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/QuestionnaireResponse", "4.0.1"]: .init(fields: [411, 412, 413, 414, 415, 416, 417, 418, 419, 420, 421, 422, 423, 424, 425, 426, 427, 428, 429, 430, 431, 432], unmappedRuleCount: 140),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Specimen", "4.0.1"]: .init(fields: [433, 434, 435, 436, 437, 438, 439, 440, 441, 442, 443, 444, 445, 446, 447, 448, 449, 450, 451, 452, 453, 454, 455, 456, 457, 458, 459, 460, 461, 462, 463, 464, 465, 466, 467, 468], unmappedRuleCount: 204),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/Task", "4.0.1"]: .init(fields: [469, 470, 471, 472, 473, 474, 475, 476, 477, 478, 479, 480, 481, 482, 483, 484, 485, 486, 487, 488, 489, 490, 491, 492, 493, 494, 495, 496, 497, 498, 499, 500, 501, 502, 503, 504, 505, 506, 507, 508, 509, 510, 511, 512, 513], unmappedRuleCount: 227),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/VisionPrescription", "4.0.1"]: .init(fields: [514, 515, 516, 517, 518, 519, 520, 521, 522, 523, 524, 525, 526, 527, 528, 529, 530, 531, 532, 533, 534, 535, 536, 537, 538, 539, 540, 541, 542, 543], unmappedRuleCount: 147),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/bodyheight", "4.0.1"]: .init(fields: [223, 224, 225, 226, 227, 228, 229, 230, 232, 544, 233, 234, 235, 545, 237, 238, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261], unmappedRuleCount: 429),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/bodytemp", "4.0.1"]: .init(fields: [223, 224, 225, 226, 227, 228, 229, 230, 232, 544, 233, 234, 235, 545, 237, 238, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261], unmappedRuleCount: 429),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/bodyweight", "4.0.1"]: .init(fields: [223, 224, 225, 226, 227, 228, 229, 230, 232, 544, 233, 234, 235, 545, 237, 238, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261], unmappedRuleCount: 429),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/bp", "4.0.1"]: .init(fields: [223, 224, 225, 226, 227, 228, 229, 230, 232, 544, 233, 234, 235, 545, 237, 238, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255], unmappedRuleCount: 738),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/heartrate", "4.0.1"]: .init(fields: [223, 224, 225, 226, 227, 228, 229, 230, 232, 544, 233, 234, 235, 545, 237, 238, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261], unmappedRuleCount: 429),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/oxygensat", "4.0.1"]: .init(fields: [223, 224, 225, 226, 227, 228, 229, 230, 232, 544, 233, 234, 235, 545, 237, 238, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261], unmappedRuleCount: 429),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/resprate", "4.0.1"]: .init(fields: [223, 224, 225, 226, 227, 228, 229, 230, 232, 544, 233, 234, 235, 545, 237, 238, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261], unmappedRuleCount: 429),
+        ["hl7.fhir.r4.core#4.0.1", "http://hl7.org/fhir/StructureDefinition/vitalsigns", "4.0.1"]: .init(fields: [223, 224, 225, 226, 227, 228, 229, 230, 232, 233, 234, 235, 545, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261], unmappedRuleCount: 309),
+        ["hl7.fhir.uv.sdc#4.0.0", "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire", "4.0.0"]: .init(fields: [362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 546, 375, 376, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398, 399, 400, 401, 402, 403, 404, 405, 407, 408, 409, 410, 680, 681, 682, 683, 684, 685, 686, 687, 688, 689, 690, 691, 692], unmappedRuleCount: 413),
+        ["hl7.fhir.uv.sdc#4.0.0", "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaireresponse", "4.0.0"]: .init(fields: [411, 412, 413, 414, 415, 416, 417, 418, 547, 419, 420, 421, 422, 423, 424, 548, 549, 550, 551, 425, 426, 427, 428, 429, 430, 431, 432, 693, 694, 695, 696, 697, 698, 699, 700, 701], unmappedRuleCount: 309),
+        ["org.grovealliance.fhir.clinical-records#0.10.0", "https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-attachment", "0.10.0"]: .init(fields: [135, 136, 137, 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 552, 553, 554, 154, 155, 156, 157, 158, 555, 556, 557, 558, 559, 560, 159, 561, 562, 563, 564, 160, 161, 162, 163, 164, 165, 166, 167, 168], unmappedRuleCount: 442),
+        ["org.grovealliance.fhir.clinical-records#0.10.0", "https://grovealliance.org/fhir/clinical-records/StructureDefinition/grove-clinical-record-document", "0.10.0"]: .init(fields: [135, 136, 137, 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 555, 556, 557, 558, 559, 560, 159, 561, 562, 563, 564, 160, 161, 162, 163, 164, 165, 166, 167, 168], unmappedRuleCount: 470),
+        ["org.grovealliance.fhir.google-health#0.10.0", "https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-daily-resting-heart-rate", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.google-health#0.10.0", "https://grovealliance.org/fhir/google-health/StructureDefinition/google-health-observation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 706, 707, 780, 781, 782, 783, 784, 785, 786, 787, 788, 789, 790, 791], unmappedRuleCount: 617),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-basal-metabolic-rate", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 566, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 708, 709, 710, 711, 792, 793, 794, 795], unmappedRuleCount: 700),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-capillary-blood-glucose", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 566, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 708, 709, 710, 711, 792, 793, 794, 795], unmappedRuleCount: 700),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance", "0.10.0"]: .init(fields: [340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 357, 358, 359, 360, 567, 568, 569, 570, 571, 572, 573, 574, 575, 361, 712], unmappedRuleCount: 395),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-energy-from-fat", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 566, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 708, 709, 710, 711, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 692),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-fat-trans", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 566, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 708, 709, 710, 711, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 692),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-fat-unsaturated", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 566, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 708, 709, 710, 711, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 692),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-dietary-folic-acid", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 566, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 708, 709, 710, 711, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 692),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-elevation-gained", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 566, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 708, 709, 710, 711, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 692),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-interstitial-glucose", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 566, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 708, 709, 710, 711, 792, 793, 794, 795], unmappedRuleCount: 700),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-menstruation-period", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 576, 240, 241, 242, 566, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 708, 709, 710, 711, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 647),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-observation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 239, 240, 241, 242, 566, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 708, 709, 710, 711, 780, 781, 782, 783, 784, 785, 786, 787, 788, 789, 790, 791], unmappedRuleCount: 640),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-serum-plasma-glucose", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 566, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 708, 709, 710, 711, 792, 793, 794, 795], unmappedRuleCount: 700),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-specimen", "0.10.0"]: .init(fields: [433, 434, 435, 436, 438, 439, 440, 441, 442, 443, 444, 445, 446, 447, 448, 449, 450, 451, 452, 453, 454, 455, 456, 457, 458, 459, 460, 461, 462, 463, 464, 465, 466, 467, 468], unmappedRuleCount: 314),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-step-cadence", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 566, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 708, 709, 710, 711, 792, 793, 794, 795], unmappedRuleCount: 700),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-total-energy", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 566, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 708, 709, 710, 711, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 692),
+        ["org.grovealliance.fhir.health-connect#0.10.0", "https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-whole-blood-glucose", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 566, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 708, 709, 710, 711, 792, 793, 794, 795], unmappedRuleCount: 700),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-exercise-time", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 724),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-move-time", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 724),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-stand-hour", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-apple-stand-time", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 724),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-application-device", "0.10.0"]: .init(fields: [85, 86, 87, 88, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 110, 111, 112, 113, 114, 115, 116, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134], unmappedRuleCount: 506),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-atrial-fibrillation-burden", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 727),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-panel", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 780, 781, 782, 783, 784, 785, 786, 787, 788, 789, 790, 791], unmappedRuleCount: 9924),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-biological-sex", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 687),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bladder-incontinence", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 687),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bleeding-after-menopause", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 687),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bleeding-after-pregnancy", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 687),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-bleeding-during-pregnancy", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 687),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-blood-alcohol-content", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 735),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-blood-type", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 687),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-cda-document", "0.10.0"]: .init(fields: [135, 136, 137, 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 555, 556, 557, 558, 559, 560, 159, 561, 562, 563, 564, 160, 161, 162, 163, 164, 165, 166, 167, 168, 715, 716, 717], unmappedRuleCount: 547),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-clinical-record-attachment", "0.10.0"]: .init(fields: [135, 136, 137, 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 552, 553, 554, 154, 155, 156, 157, 158, 555, 556, 557, 558, 559, 560, 159, 561, 562, 563, 564, 160, 161, 162, 163, 164, 165, 166, 167, 168, 715, 717], unmappedRuleCount: 458),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-clinical-record-document", "0.10.0"]: .init(fields: [135, 136, 137, 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 555, 556, 557, 558, 559, 560, 159, 561, 562, 563, 564, 160, 161, 162, 163, 164, 165, 166, 167, 168, 715, 716, 717], unmappedRuleCount: 548),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-contraceptive-use", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-conversion-provenance", "0.10.0"]: .init(fields: [340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 357, 358, 359, 360, 567, 568, 569, 570, 571, 572, 573, 574, 575, 361, 712, 718, 719], unmappedRuleCount: 282),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-cycling-functional-threshold-power", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 732),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-date-of-birth", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 577, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 686),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-ecg-average-heart-rate-observation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 578, 579, 580, 581, 582, 583, 584, 232, 585, 586, 587, 588, 589, 590, 544, 233, 234, 235, 238, 565, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 591, 592, 593, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 860),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-ecg-observation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 241, 594, 595, 596, 597, 598, 599, 600, 242, 243, 244, 601, 602, 603, 604, 605, 606, 607, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 608, 609, 610, 611, 612, 613, 614, 615, 616, 255, 702, 703, 704, 705, 713, 714, 720, 721, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 948),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-environmental-audio-exposure", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 724),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-environmental-audio-exposure-notification", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-environmental-sound-reduction", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 724),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-fitzpatrick-skin-type", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 687),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-food-correlation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 678),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-forced-expiratory-volume-1", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 732),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-forced-vital-capacity", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 732),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-gad7-assessment", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 732),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-handwashing-session", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 724),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-headphone-audio-exposure", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 724),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-headphone-audio-exposure-notification", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-heart-rate-recovery-one-minute", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 732),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-high-heart-rate-notification", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 776),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-hypertension-notification", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-infrequent-menstrual-cycles", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-inhaler-usage", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 726),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-insulin-delivery", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 779),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-irregular-heart-rhythm-notification", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-irregular-menstrual-cycles", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-lactation-status", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-low-cardio-fitness-notification", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 776),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-low-heart-rate-notification", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 776),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-medication-dose-event", "0.10.0"]: .init(fields: [169, 170, 171, 172, 174, 175, 176, 177, 178, 617, 180, 181, 182, 618, 188, 189, 191, 192, 193, 194, 199, 619, 620, 621, 622, 201, 722, 723, 724, 725], unmappedRuleCount: 525),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-menopausal-state", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 687),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-number-of-alcoholic-beverages", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 726),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-number-of-times-fallen", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 726),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-observation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 780, 781, 782, 783, 784, 785, 786, 787, 788, 789, 790, 791], unmappedRuleCount: 672),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-peak-expiratory-flow-rate", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 732),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-peripheral-perfusion-index", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 735),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-persistent-intermenstrual-bleeding", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-phq9-assessment", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 732),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-physical-effort", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 724),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-pregnancy-status", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-pregnancy-test-result", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 687),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-progesterone-test-result", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 687),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-prolonged-menstrual-periods", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-recording-document", "0.10.0"]: .init(fields: [135, 136, 137, 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 555, 556, 557, 558, 559, 560, 159, 561, 562, 563, 564, 160, 161, 162, 163, 164, 165, 166, 167, 168, 715, 716, 717], unmappedRuleCount: 545),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-running-ground-contact-time", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 732),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-running-stride-length", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 732),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-running-vertical-oscillation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 732),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-six-minute-walk-test-distance", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 724),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-sleep-apnea-notification", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-sleeping-breathing-disturbances", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 724),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-stair-ascent-speed", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 732),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-stair-descent-speed", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 732),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-state-of-mind", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 947),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-swimming-stroke-count", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 726),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-abdominal-cramps", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-acne", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-appetite-changes", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-bloating", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-breast-pain", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-chest-tightness-or-pain", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-chills", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-constipation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-coughing", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-diarrhea", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-dizziness", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-dry-skin", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-fainting", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-fatigue", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-fever", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-generalized-body-ache", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-hair-loss", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-headache", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-heartburn", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-hot-flashes", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-loss-of-smell", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-loss-of-taste", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-lower-back-pain", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-memory-lapse", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-mood-changes", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-nausea", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-night-sweats", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-pelvic-pain", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-rapid-pounding-or-fluttering-heartbeat", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-runny-nose", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-shortness-of-breath", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-sinus-congestion", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-skipped-heartbeat", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-sleep-changes", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-sore-throat", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-vomiting", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-symptom-wheezing", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 679),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-time-in-daylight", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 724),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-toothbrushing-session", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 724),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-underwater-depth", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 732),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-user-annotated-medication", "0.10.0"]: .init(fields: [202, 203, 204, 205, 207, 208, 209, 210, 211, 623, 213, 214, 215, 216, 217, 218, 219, 220, 221, 726, 727, 728, 729, 730], unmappedRuleCount: 386),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-uv-exposure", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 724),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-vaginal-dryness", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 687),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-vision-prescription", "0.10.0"]: .init(fields: [514, 515, 516, 517, 519, 520, 521, 522, 523, 524, 624, 525, 526, 527, 528, 529, 530, 531, 532, 533, 534, 535, 536, 538, 539, 542, 731, 732, 733, 734, 735, 736], unmappedRuleCount: 412),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-waist-circumference", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 732),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-asymmetry", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 735),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-double-support", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 735),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-heart-rate-average", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 724),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-speed", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 732),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-steadiness", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 727),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-steadiness-notification", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 734),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-walking-step-length", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 732),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-water-temperature", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 732),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-wheelchair-use", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 792, 793, 794, 795], unmappedRuleCount: 687),
+        ["org.grovealliance.fhir.healthkit#0.10.0", "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-workout-effort-score", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 713, 714, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 724),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-application-device", "0.10.0"]: .init(fields: [85, 86, 87, 88, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 110, 111, 112, 113, 114, 115, 116, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134], unmappedRuleCount: 499),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device", "0.10.0"]: .init(fields: [85, 86, 87, 88, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134], unmappedRuleCount: 495),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-active-energy", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-basal-body-temperature", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 643),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-basal-energy", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-glucose-unspecified-specimen", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 644),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 806),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-fat-percentage", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 646),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-height", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 645),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-temperature", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 645),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-water-mass", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 643),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-body-weight", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 645),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-bone-mass", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 643),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-cervical-mucus-quality", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 665),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance", "0.10.0"]: .init(fields: [340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 357, 358, 359, 360, 567, 568, 569, 570, 571, 572, 573, 574, 575, 361, 712], unmappedRuleCount: 267),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-cycling-cadence", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 643),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-deep-sleep-duration", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-biotin", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-caffeine", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-calcium", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-carbohydrates", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-chloride", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-cholesterol", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-chromium", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-copper", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-energy", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-monounsaturated", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-polyunsaturated", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-saturated", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fat-total", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-fiber", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-folate", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-iodine", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-iron", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-magnesium", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-manganese", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-molybdenum", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-niacin", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-pantothenic-acid", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-phosphorus", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-potassium", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-protein", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-riboflavin", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-selenium", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-sodium", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-sugar", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-thiamin", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-a", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-b12", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-b6", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-c", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-d", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-e", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-vitamin-k", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-dietary-zinc", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-distance", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-electrodermal-activity", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 643),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-exchange-bundle", "0.10.0"]: .init(fields: [53, 54, 55, 625, 626, 627, 628, 629, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 84, 737], unmappedRuleCount: 286),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-flights-climbed", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 637),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-fluid-intake", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 780, 781, 782, 783, 784, 785, 786, 787, 788, 789, 790, 791], unmappedRuleCount: 632),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate-variability-rmssd", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 780, 781, 782, 783, 784, 785, 786, 787, 788, 789, 790, 791], unmappedRuleCount: 630),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate-variability-sdnn", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 643),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-intermenstrual-bleeding", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 598),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-lean-body-mass", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 643),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-light-sleep-duration", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-menstruation-flow", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 665),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-mindfulness-session", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-ovulation-test-result", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 598),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-oxygen-saturation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 648),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-oxygen-saturation-daily-average", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 638),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-power", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 643),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-rem-sleep-duration", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-respiratory-rate", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 645),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-respiratory-rate-average", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 634),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-resting-heart-rate", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 544, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 672),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-retraction-bundle", "0.10.0"]: .init(fields: [53, 54, 55, 625, 626, 627, 628, 629, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 84, 737], unmappedRuleCount: 276),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-retraction-provenance", "0.10.0"]: .init(fields: [340, 341, 342, 343, 344, 630, 631, 632, 633, 634, 635, 636, 637, 638, 345, 346, 347, 348, 349, 350, 357, 358, 359, 360, 567, 568, 569, 570, 571, 572, 573, 574, 575, 361], unmappedRuleCount: 335),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sexual-activity", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 598),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-skin-temperature", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 643),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-awake-duration", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-duration", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-heart-rate", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 634),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-sleep-stage", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 590),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-speed", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 643),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-step-count", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 640),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-vo2-max", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 643),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-wheelchair-push-count", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 638),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-workout", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 1766),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-workout-segment", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 1087),
+        ["org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-recording-device", "0.10.0"]: .init(fields: [85, 86, 87, 88, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 738], unmappedRuleCount: 726),
+        ["org.grovealliance.fhir.oura#0.10.0", "https://grovealliance.org/fhir/oura/StructureDefinition/oura-cardiovascular-age", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.oura#0.10.0", "https://grovealliance.org/fhir/oura/StructureDefinition/oura-observation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 706, 707, 780, 781, 782, 783, 784, 785, 786, 787, 788, 789, 790, 791], unmappedRuleCount: 617),
+        ["org.grovealliance.fhir.oura#0.10.0", "https://grovealliance.org/fhir/oura/StructureDefinition/oura-readiness-score", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 635),
+        ["org.grovealliance.fhir.providers#0.10.0", "https://grovealliance.org/fhir/providers/StructureDefinition/providers-conversion-provenance", "0.10.0"]: .init(fields: [340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 357, 358, 359, 360, 567, 568, 569, 570, 571, 572, 573, 574, 575, 361, 712], unmappedRuleCount: 267),
+        ["org.grovealliance.fhir.providers#0.10.0", "https://grovealliance.org/fhir/providers/StructureDefinition/providers-recording-document", "0.10.0"]: .init(fields: [135, 136, 137, 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 555, 556, 557, 558, 559, 560, 159, 561, 562, 563, 564, 160, 161, 162, 163, 164, 165, 166, 167, 168, 739, 740], unmappedRuleCount: 482),
+        ["org.grovealliance.fhir.questionnaire#0.10.0", "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire", "0.10.0"]: .init(fields: [362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 546, 375, 376, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398, 399, 400, 401, 402, 403, 404, 405, 407, 408, 409, 410, 680, 681, 682, 683, 684, 685, 741, 742, 686, 687, 688, 689, 690, 691, 692, 743, 744, 745, 746, 747, 748, 749, 750, 751, 752, 753, 754, 755, 756, 757, 758, 759, 760, 761, 762, 763, 764, 765, 766], unmappedRuleCount: 822),
+        ["org.grovealliance.fhir.questionnaire#0.10.0", "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire-response", "0.10.0"]: .init(fields: [411, 412, 413, 414, 415, 639, 640, 641, 642, 643, 644, 416, 417, 418, 547, 419, 420, 421, 422, 423, 424, 548, 549, 550, 551, 425, 426, 427, 428, 429, 430, 431, 693, 694, 695, 696, 767, 697, 698, 699, 700, 701], unmappedRuleCount: 564),
+        ["org.grovealliance.fhir.sensor#0.10.0", "https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-conversion-provenance", "0.10.0"]: .init(fields: [340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 357, 358, 359, 360, 567, 568, 569, 570, 571, 572, 573, 574, 575, 361, 712], unmappedRuleCount: 267),
+        ["org.grovealliance.fhir.sensor#0.10.0", "https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-ecg-observation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 645, 646, 647, 648, 649, 650, 651, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 740),
+        ["org.grovealliance.fhir.sensor#0.10.0", "https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-recording-document", "0.10.0"]: .init(fields: [135, 136, 137, 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 555, 556, 557, 558, 559, 560, 159, 561, 562, 563, 564, 160, 161, 162, 163, 164, 165, 166, 167, 168], unmappedRuleCount: 469),
+        ["org.grovealliance.fhir.sensor#0.10.0", "https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-sampled-data-observation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 690),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-accelerometer-observation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 768, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 827),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-conversion-provenance", "0.10.0"]: .init(fields: [340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 357, 358, 359, 360, 567, 568, 569, 570, 571, 572, 573, 574, 575, 361, 712], unmappedRuleCount: 403),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-device-usage-observation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 768, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 871),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-ecg-observation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 241, 242, 243, 244, 601, 602, 603, 604, 605, 606, 607, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 651, 261, 702, 703, 704, 705, 768, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 776),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-keyboard-metrics-observation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 768, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 1550),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-messages-usage-observation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 768, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 925),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-observation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 768, 780, 781, 782, 783, 784, 785, 786, 787, 788, 789, 790, 791], unmappedRuleCount: 589),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-on-wrist-observation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 576, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 768, 780, 781, 782, 783, 784, 785, 786, 787, 788, 789, 790, 791], unmappedRuleCount: 738),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-phone-usage-observation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 768, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 969),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-ppg-observation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 768, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 924),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-recording-document", "0.10.0"]: .init(fields: [135, 136, 137, 138, 139, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 555, 556, 557, 558, 559, 560, 159, 561, 562, 563, 564, 160, 161, 162, 163, 164, 165, 166, 167, 168, 769], unmappedRuleCount: 476),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-sleep-session-observation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 565, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 768, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 665),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-visit-observation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 652, 653, 654, 655, 656, 657, 658, 659, 660, 235, 238, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 768, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 953),
+        ["org.grovealliance.fhir.sensorkit#0.10.0", "https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-wrist-temperature-observation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 702, 703, 704, 705, 768, 770, 771, 772, 773, 774, 775, 776, 777, 778, 779], unmappedRuleCount: 735),
+        ["org.grovealliance.fhir.study#0.10.0", "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-component", "0.10.0"]: .init(fields: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52], unmappedRuleCount: 261),
+        ["org.grovealliance.fhir.study#0.10.0", "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-protocol", "0.10.0"]: .init(fields: [262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 661, 336, 337, 338, 339], unmappedRuleCount: 444),
+        ["org.grovealliance.fhir.study#0.10.0", "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-questionnaire-component", "0.10.0"]: .init(fields: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52], unmappedRuleCount: 319),
+        ["org.grovealliance.fhir.study#0.10.0", "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-questionnaire-task", "0.10.0"]: .init(fields: [469, 470, 471, 472, 473, 662, 663, 664, 665, 666, 667, 474, 475, 476, 477, 478, 479, 480, 668, 669, 481, 482, 483, 484, 485, 486, 487, 670, 671, 672, 673, 674, 675, 676, 677, 678, 679, 488, 489, 490, 491, 492, 493, 494, 495, 496, 497, 498, 499, 500, 501, 502, 503, 504, 505], unmappedRuleCount: 619),
+        ["org.grovealliance.fhir.study#0.10.0", "https://grovealliance.org/fhir/study/StructureDefinition/grove-study-task", "0.10.0"]: .init(fields: [469, 470, 471, 472, 473, 662, 663, 664, 665, 666, 667, 474, 475, 476, 477, 478, 479, 480, 668, 669, 481, 482, 483, 484, 485, 486, 487, 670, 671, 672, 673, 674, 675, 676, 677, 678, 679, 488, 489, 490, 491, 492, 493, 494, 495, 496, 497, 498, 499, 500, 501, 502, 503, 504, 505], unmappedRuleCount: 511),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-atrial-fibrillation-notification-ecg", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 598),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-atrial-fibrillation-notification-ppg", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 576, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 598),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-body-fat-mass", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 643),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-corrected-qt-interval", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 643),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-extracellular-water-mass", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 643),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-intracellular-water-mass", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 643),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-muscle-mass", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 643),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-nerve-health-score", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 643),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-observation", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 706, 707, 780, 781, 782, 783, 784, 785, 786, 787, 788, 789, 790, 791], unmappedRuleCount: 617),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-pr-interval", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 643),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-pulse-wave-velocity", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 643),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-qrs-duration", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 643),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-qt-interval", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 643),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-vascular-age", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 643),
+        ["org.grovealliance.fhir.withings#0.10.0", "https://grovealliance.org/fhir/withings/StructureDefinition/withings-visceral-fat-index", "0.10.0"]: .init(fields: [223, 224, 225, 226, 228, 229, 230, 231, 232, 233, 234, 235, 237, 238, 565, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 702, 703, 704, 705, 792, 793, 794, 795], unmappedRuleCount: 643),
     ]
 }

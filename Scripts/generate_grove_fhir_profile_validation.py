@@ -809,7 +809,7 @@ def heart_rate_facts(index, roots, files):
     }
 
 
-def swift(facts, coverage_sha256, structural_coverage, inventory_rules, nested_coverage):
+def swift(facts, coverage_sha256, structural_coverage, inventory_rules, nested_coverage, inherited_coverage):
     def quote(value):
         return json.dumps(value, ensure_ascii=False)
     def array(values):
@@ -914,6 +914,8 @@ def swift(facts, coverage_sha256, structural_coverage, inventory_rules, nested_c
     lines.append("    )")
     lines.extend(structural_swift(structural_coverage, inventory_rules, quote, array))
     lines.extend(structural_swift(nested_coverage, inventory_rules, quote, array, nested=True))
+    from generate_grove_fhir_inherited_invariants import inherited_swift
+    lines.extend(inherited_swift(inherited_coverage, inventory_rules, quote, array))
     lines.extend(["}", ""])
     return "\n".join(lines)
 
@@ -939,5 +941,8 @@ def generate(evidence, assets):
     nested_coverage = nested_structural_rule_coverage(index, coverage, structural_coverage)
     coverage["structuralRuleCoverage"] = structural_coverage
     coverage["nestedStructuralRuleCoverage"] = nested_coverage
+    from generate_grove_fhir_inherited_invariants import generated_inherited_invariants
+    inherited_coverage = generated_inherited_invariants(index, coverage, structural_coverage, nested_coverage)
+    coverage["inheritedInvariantCoverage"] = inherited_coverage
     coverage_json = canonical_json(coverage) + "\n"
-    return swift(facts, digest(coverage_json.encode()), structural_coverage, coverage["rules"], nested_coverage), coverage_json
+    return swift(facts, digest(coverage_json.encode()), structural_coverage, coverage["rules"], nested_coverage, inherited_coverage), coverage_json
