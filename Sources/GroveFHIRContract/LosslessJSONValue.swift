@@ -60,7 +60,10 @@ package indirect enum LosslessJSONValue: Equatable, Sendable {
         case nonASCIIMemberName = "non-ascii-member-name"
         case unpairedSurrogate = "unpaired-surrogate"
     }
+}
 
+
+extension LosslessJSONValue {
     private struct Parser {
         private static let simpleEscapes: [UInt8: Unicode.Scalar] = [
             UInt8(ascii: "\""): "\"", UInt8(ascii: "\\"): "\\", UInt8(ascii: "/"): "/", UInt8(ascii: "b"): "\u{08}",
@@ -214,6 +217,31 @@ package indirect enum LosslessJSONValue: Equatable, Sendable {
         }
 
         private mutating func string() throws(ParseError) -> String {
+            guard #available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *) else {
+                return try escapedString()
+            }
+            let start = index + 1
+            var end = start
+            while end < bytes.count {
+                switch bytes[end] {
+                case UInt8(ascii: "\""):
+                    guard let decoded = String(validating: bytes[start..<end], as: UTF8.self) else {
+                        throw .invalidUTF8
+                    }
+                    index = end + 1
+                    return decoded
+                case UInt8(ascii: "\\"):
+                    return try escapedString()
+                case 0x00...0x1F:
+                    throw .invalidJSON
+                default:
+                    end += 1
+                }
+            }
+            throw .invalidJSON
+        }
+
+        private mutating func escapedString() throws(ParseError) -> String {
             index += 1
             var scalars = String.UnicodeScalarView()
             var utf8Run: [UInt8] = []

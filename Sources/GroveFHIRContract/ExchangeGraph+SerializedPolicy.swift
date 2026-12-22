@@ -20,8 +20,8 @@ extension ExchangeGraph {
             .union(ExchangeContract.activeSupportingResourceTypes)
             .union([ExchangeContract.activeLifecycleResourceType])
         let entries = root["entry"] as? [[String: Any]] ?? []
-        for entry in entries {
-            try validateSerializedEntry(entry, kind: kind, activeTypes: activeTypes)
+        for (index, entry) in entries.enumerated() {
+            try validateSerializedEntry(entry, at: index, kind: kind, activeTypes: activeTypes)
         }
         // Checked before decoding: a re-typed output need not decode as its claimed resource.
         if kind == .active, !entries.isEmpty, !entries.contains(where: { entry in
@@ -49,6 +49,7 @@ extension ExchangeGraph {
 
     private static func validateSerializedEntry(
         _ entry: [String: Any],
+        at index: Int,
         kind: Kind,
         activeTypes: Set<String>
     ) throws(ExchangeGraphError) {
@@ -62,8 +63,10 @@ extension ExchangeGraph {
         case .retraction:
             try validateSerializedRetractionResource(resource, resourceType: resourceType)
         }
-        guard resource["contained"] == nil,
-              !containsContainedReference(resource) else {
+        if resource["contained"] != nil {
+            throw diagnostic(.mobileExchangeContainedResourceProhibited, location: "Bundle.entry[\(index)].resource.contained")
+        }
+        guard !containsContainedReference(resource) else {
             throw .ruleViolation(.mobileExchangeContainedResourceProhibited)
         }
     }

@@ -649,7 +649,8 @@ struct ExchangeGraphCorpusTests {
             ModelsR4.Bundle.self,
             from: JSONSerialization.data(withJSONObject: duplicate)
         )
-        #expect(throws: ExchangeGraphError.ruleViolation(.mobileExchangeContainedResourceProhibited)) {
+        let diagnostic = ExchangeGraphRule.mobileExchangeContainedResourceProhibited.diagnostic(at: "Bundle.entry[2].resource.contained")
+        #expect(throws: ExchangeGraphError.contractViolation(diagnostic)) {
             try validate(duplicateBundle, kind: .active)
         }
     }

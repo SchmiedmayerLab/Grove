@@ -59,6 +59,16 @@ struct CanonicalJSONTests {
         #expect(try Self.canonical(#"["\uD83D\uDE00","\uFEFF"]"#) == "[\"\u{1F600}\",\"\u{FEFF}\"]")
     }
 
+    @Test("Unescaped UTF-8 preserves a leading scalar and rejects malformed bytes")
+    func unescapedUTF8Values() throws {
+        let text = "[\"\u{FEFF}é😀\"]"
+        #expect(try Data(Self.canonical(text).utf8) == Data(text.utf8))
+        let malformed = Data([0x22, 0xC0, 0xAF, 0x22])
+        #expect(throws: LosslessJSONValue.ParseError.invalidUTF8) {
+            try LosslessJSONValue(parsing: malformed)
+        }
+    }
+
     @Test("A number is its lexeme, verbatim")
     func numberLexemes() throws {
         let lexemes = "[72.0,72,-0,0.10,1E-7,1e2,1E+2,123456789012345678901234567890]"

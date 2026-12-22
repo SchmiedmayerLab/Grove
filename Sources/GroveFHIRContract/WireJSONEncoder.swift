@@ -21,6 +21,28 @@ import Foundation
 enum WireJSONEncoder {
     fileprivate struct Unsupported: Error {}
 
+    /// Tracks encoding choices whose Foundation behavior the lossless shortcut does not assume.
+    fileprivate final class LosslessChecks {
+        var supported = true
+    }
+
+    /// The structural view and either direct tokens or bytes for the retention check.
+    struct RetentionEncoding {
+        let json: Data?
+        let tree: Any?
+        let kept: LosslessJSONValue?
+    }
+
+    /// The lossless tokens of an audited Foundation-compatible model, without writing wire bytes.
+    /// A caller must use Foundation's encoding and parsing when this returns nil.
+    static func losslessTree<T: Encodable>(_ value: T) -> LosslessJSONValue? {
+        let checks = LosslessChecks()
+        guard let node = try? encodingNode(value, checks: checks) else {
+            return nil
+        }
+        return directLosslessValue(of: node, checks: checks)
+    }
+
     /// The wire bytes of `value`, or `nil` when they need `JSONEncoder`.
     static func encode<T: Encodable>(_ value: T) throws -> Data? {
         try encodeKeepingTree(value)?.json
@@ -29,15 +51,44 @@ enum WireJSONEncoder {
     /// The wire bytes of `value` and the JSON they state as native containers (`[String: Any]`, `[Any]`, `String`,
     /// `NSNumber`, `NSNull`), the shapes `JSONSerialization` parses them to; `nil` when the bytes need `JSONEncoder`.
     static func encodeKeepingTree<T: Encodable>(_ value: T) throws -> (json: Data, tree: Any)? {
-        let node: Node
+        guard let node = try encodingNode(value) else {
+            return nil
+        }
+        return (wireBytes(of: node), node.nativeValue)
+    }
+
+    /// The structural and retained model content of a received graph. For an audited direct tree,
+    /// no wire bytes are needed. Otherwise keep the existing wire encoding for retention parsing.
+    static func encodeForRetention<T: Encodable>(_ value: T) throws -> RetentionEncoding? {
+        let checks = LosslessChecks()
+        guard let node = try encodingNode(value, checks: checks) else {
+            return nil
+        }
+        if let kept = directLosslessValue(of: node, checks: checks) {
+            return RetentionEncoding(json: nil, tree: node.nativeValue, kept: kept)
+        }
+        return RetentionEncoding(json: wireBytes(of: node), tree: node.nativeValue, kept: nil)
+    }
+
+    private static func encodingNode<T: Encodable>(_ value: T, checks: LosslessChecks? = nil) throws -> Node? {
         do {
-            node = try Node.encoding(value, parent: nil, key: nil)
+            return try Node.encoding(value, parent: nil, key: nil, checks: checks)
         } catch is Unsupported {
             return nil
         }
+    }
+
+    private static func directLosslessValue(of node: Node, checks: LosslessChecks) -> LosslessJSONValue? {
+        guard checks.supported else {
+            return nil
+        }
+        return try? node.losslessValue()
+    }
+
+    private static func wireBytes(of node: Node) -> Data {
         var writer = Writer()
         writer.write(node)
-        return (Data(writer.bytes), node.nativeValue)
+        return Data(writer.bytes)
     }
 }
 
@@ -87,7 +138,9 @@ extension WireJSONEncoder {
         }
 
         /// The node `value` encodes to, with the special cases `JSONEncoder` applies before calling `encode(to:)`.
-        static func encoding<T: Encodable>(_ value: T, parent: Encoder?, key: (any CodingKey)?) throws -> Node {
+        static func encoding<T: Encodable>(
+            _ value: T, parent: Encoder?, key: (any CodingKey)?, checks: LosslessChecks? = nil
+        ) throws -> Node {
             if T.self == String.self {
                 // swiftlint:disable:next force_cast
                 return .string(value as! String)
@@ -111,9 +164,10 @@ extension WireJSONEncoder {
             if T.self == Date.self || T.self == Double.self || T.self == Float.self {
                 throw Unsupported()
             }
-            let encoder = Encoder(parent: parent, key: key)
+            let encoder = Encoder(parent: parent, key: key, checks: checks)
             try value.encode(to: encoder)
             guard let node = encoder.node else {
+                encoder.checks?.supported = false
                 // A nested value that encodes nothing is an empty object, as `JSONEncoder` writes it; at the top level,
                 // `JSONEncoder` throws.
                 guard parent != nil else {
@@ -122,6 +176,31 @@ extension WireJSONEncoder {
                 return .object(ObjectBox())
             }
             return node
+        }
+
+        /// Convert the original number lexemes and Unicode scalars. Ambiguous member names defer to Foundation.
+        func losslessValue() throws -> LosslessJSONValue {
+            switch self {
+            case .object(let box):
+                var object = [String: LosslessJSONValue](minimumCapacity: box.members.count)
+                for (key, value) in box.members {
+                    guard key.utf8.allSatisfy({ $0 < 0x80 }), object[key] == nil else {
+                        throw Unsupported()
+                    }
+                    object[key] = try value.losslessValue()
+                }
+                return .object(object)
+            case .array(let box):
+                return .array(try box.elements.map { try $0.losslessValue() })
+            case .string(let value):
+                return .string(value)
+            case .number(let lexeme):
+                return .number(lexeme)
+            case .bool(let value):
+                return .boolean(value)
+            case .null:
+                return .null
+            }
         }
     }
 }
@@ -133,9 +212,17 @@ extension WireJSONEncoder {
     fileprivate final class Encoder: Swift.Encoder {
         let parent: Encoder?
         let key: (any CodingKey)?
-        var node: Node?
+        let checks: LosslessChecks?
+        var node: Node? {
+            didSet {
+                if let checks, oldValue != nil {
+                    checks.supported = false
+                }
+            }
+        }
 
         var codingPath: [any CodingKey] {
+            checks?.supported = false
             var path: [any CodingKey] = []
             var current: Encoder? = self
             while let encoder = current {
@@ -147,11 +234,15 @@ extension WireJSONEncoder {
             return path.reversed()
         }
 
-        var userInfo: [CodingUserInfoKey: Any] { [:] }
+        var userInfo: [CodingUserInfoKey: Any] {
+            checks?.supported = false
+            return [:]
+        }
 
-        init(parent: Encoder?, key: (any CodingKey)?) {
+        init(parent: Encoder?, key: (any CodingKey)?, checks: LosslessChecks? = nil) {
             self.parent = parent
             self.key = key
+            self.checks = checks ?? parent?.checks
         }
 
         func container<Key: CodingKey>(keyedBy type: Key.Type) -> KeyedEncodingContainer<Key> {
@@ -293,6 +384,7 @@ extension WireJSONEncoder {
             keyedBy keyType: NestedKey.Type,
             forKey key: Key
         ) -> KeyedEncodingContainer<NestedKey> {
+            encoder.checks?.supported = false
             let nested = Encoder(parent: encoder, key: key)
             let nestedBox = nested.objectBox()
             set(.object(nestedBox), for: key)
@@ -300,6 +392,7 @@ extension WireJSONEncoder {
         }
 
         mutating func nestedUnkeyedContainer(forKey key: Key) -> any UnkeyedEncodingContainer {
+            encoder.checks?.supported = false
             let nested = Encoder(parent: encoder, key: key)
             let nestedBox = nested.arrayBox()
             set(.array(nestedBox), for: key)
@@ -315,6 +408,7 @@ extension WireJSONEncoder {
         }
 
         private func superEncoder(forKey key: any CodingKey) -> any Swift.Encoder {
+            encoder.checks?.supported = false
             let nested = Encoder(parent: encoder, key: key)
             box.members.append((key.stringValue, .object(nested.objectBox())))
             return nested
@@ -393,6 +487,7 @@ extension WireJSONEncoder {
         }
 
         mutating func nestedContainer<NestedKey: CodingKey>(keyedBy keyType: NestedKey.Type) -> KeyedEncodingContainer<NestedKey> {
+            encoder.checks?.supported = false
             let nested = Encoder(parent: encoder, key: IndexKey(intValue: box.elements.count))
             let nestedBox = nested.objectBox()
             box.elements.append(.object(nestedBox))
@@ -400,6 +495,7 @@ extension WireJSONEncoder {
         }
 
         mutating func nestedUnkeyedContainer() -> any UnkeyedEncodingContainer {
+            encoder.checks?.supported = false
             let nested = Encoder(parent: encoder, key: IndexKey(intValue: box.elements.count))
             let nestedBox = nested.arrayBox()
             box.elements.append(.array(nestedBox))
@@ -407,6 +503,7 @@ extension WireJSONEncoder {
         }
 
         mutating func superEncoder() -> any Swift.Encoder {
+            encoder.checks?.supported = false
             let nested = Encoder(parent: encoder, key: IndexKey(intValue: box.elements.count))
             box.elements.append(.object(nested.objectBox()))
             return nested
@@ -479,7 +576,7 @@ extension WireJSONEncoder {
         }
 
         mutating func encode<T: Encodable>(_ value: T) throws {
-            encoder.node = try Node.encoding(value, parent: encoder.parent, key: encoder.key)
+            encoder.node = try Node.encoding(value, parent: encoder.parent, key: encoder.key, checks: encoder.checks)
         }
     }
 }

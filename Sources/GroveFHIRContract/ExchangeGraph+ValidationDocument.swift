@@ -53,6 +53,11 @@ extension ExchangeGraph {
             self.init(bundle: bundle, bundleJSON: .success(tree))
         }
 
+        /// Reads only the standalone resources visited before a modeled containment failure.
+        convenience init(standaloneResourcesOf bundle: ModelsR4.Bundle) {
+            self.init(bundle: bundle, bundleJSON: .success([String: Any]()))
+        }
+
         private init(bundle: ModelsR4.Bundle, bundleJSON: Result<Any, any Error>) {
             let rawEntries = ((try? bundleJSON.get()) as? [String: Any])?["entry"] as? [Any]
             self.bundleJSON = bundleJSON
