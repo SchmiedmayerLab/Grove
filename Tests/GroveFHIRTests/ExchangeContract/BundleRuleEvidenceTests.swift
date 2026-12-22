@@ -163,8 +163,10 @@ struct BundleRuleEvidenceTests {
             "org.grovealliance.fhir.mobile#0.10.0", "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-exchange-bundle", "0.10.0"
         ])
         let headerRules = [16783, 16786, 16787, 16788, 16789, 16790, 16792, 16793, 16795, 16839]
-        let entryRules = [16836, 16842, 16850, 16851, 16852, 16853, 16855, 16856, 16858, 16859,
-                          16872, 16873, 16874, 16876, 16877, 16879, 16881, 16882, 16884]
+        let entryRules = [
+            16836, 16842, 16850, 16851, 16852, 16853, 16855, 16856, 16858, 16859,
+            16872, 16873, 16874, 16876, 16877, 16879, 16881, 16882, 16884
+        ]
         let absentLinks = [16869, 16870]
         let expectedRules = Array(16686...16709) + [16834, 16835] + headerRules + entryRules + absentLinks
         #expect(evidence.bundle.findings.map(\.rule.id) == expectedRules.sorted())
@@ -198,15 +200,41 @@ struct BundleRuleEvidenceTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["GROVE_ACTIVE_BUNDLE_PROOF_DIR"] != nil))
     func exactTenEntryCollectionPreservesGeneratedOccurrencesAndVerdicts() throws {
         let directory = try #require(ProcessInfo.processInfo.environment["GROVE_ACTIVE_BUNDLE_PROOF_DIR"])
-        let corpus: [(filename: String, digest: String, total: Bool?, outcome: ProfileValidationResult.Outcome)] = [
-            ("healthkit-retained.json", "f394fba24dcb14c40112ccbeeb049bc83d9f667a5e076ad7395e155ccb15b854", false, .indeterminate),
-            ("healthkit-collection-total.json", "874485fe7bf52147354d20678fdabbc417fae90f7121c5999fa9ddeeb7d8bb9c", true, .invalid),
-            ("healthkit-wrong-unit.json", "23201b7c0fcae63e54384906ff8b756b4ae9ead136e62e0a70ffafc3d03925a4", nil, .invalid)
+        struct Fixture {
+            enum Collection {
+                case checked(hasTotal: Bool)
+                case rejectedBeforeGraph
+            }
+
+            let filename: String
+            let digest: String
+            let collection: Collection
+            let outcome: ProfileValidationResult.Outcome
+        }
+        let corpus = [
+            Fixture(
+                filename: "healthkit-retained.json",
+                digest: "f394fba24dcb14c40112ccbeeb049bc83d9f667a5e076ad7395e155ccb15b854",
+                collection: .checked(hasTotal: false),
+                outcome: .indeterminate
+            ),
+            Fixture(
+                filename: "healthkit-collection-total.json",
+                digest: "874485fe7bf52147354d20678fdabbc417fae90f7121c5999fa9ddeeb7d8bb9c",
+                collection: .checked(hasTotal: true),
+                outcome: .invalid
+            ),
+            Fixture(
+                filename: "healthkit-wrong-unit.json",
+                digest: "23201b7c0fcae63e54384906ff8b756b4ae9ead136e62e0a70ffafc3d03925a4",
+                collection: .rejectedBeforeGraph,
+                outcome: .invalid
+            )
         ]
         for fixture in corpus {
             let bytes = try Data(contentsOf: URL(fileURLWithPath: directory).appendingPathComponent(fixture.filename))
             try #require(SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined() == fixture.digest)
-            guard let collectionHasTotal = fixture.total else {
+            guard case .checked(let collectionHasTotal) = fixture.collection else {
                 // Fixed-unit refusals occur before a checked graph can supply evidence.
                 let result = WearableProfileValidator.validate(graphJSON: bytes, kind: .active)
                 #expect(result.outcome == fixture.outcome)
@@ -366,8 +394,11 @@ struct BundleRuleEvidenceTests {
         let uri = "urn:uuid:5df74279-47e1-5538-810e-cf33469c5a4d"
         let entry = LosslessJSONValue.object(["fullUrl": .string(uri)])
         let metadata = LosslessJSONValue.object(["fullUrl": .string(uri), "_fullUrl": .object(["id": .string("meta")])])
-        let finding = BundleRuleEvidence.Finding(rule: .init(id: check.ruleID, fingerprint: "fixture"),
-                                                 status: .verified, entryIndices: [0])
+        let finding = BundleRuleEvidence.Finding(
+            rule: .init(id: check.ruleID, fingerprint: "fixture"),
+            status: .verified,
+            entryIndices: [0]
+        )
         #expect(check.established(in: ["entry": .array([entry])], findings: [finding], checkedEntryURLs: [uri]))
         #expect(!check.established(in: ["entry": .array([entry])], findings: [finding], checkedEntryURLs: [uri.uppercased()]))
         #expect(!check.established(in: ["entry": .array([entry, metadata])], findings: [finding], checkedEntryURLs: [uri, uri]))

@@ -74,7 +74,11 @@ extension ScalarObservationProfileValidation {
         }
     }
 
-    private mutating func validateComponents(_ observation: Observation, root: [String: LosslessJSONValue], adapter: ScalarObservationProfile.Adapter) {
+    private mutating func validateComponents(
+        _ observation: Observation,
+        root: [String: LosslessJSONValue],
+        adapter: ScalarObservationProfile.Adapter
+    ) {
         let components = observation.component ?? []
         let writtenComponents = root["component"]?.array ?? []
         var motionCount = 0

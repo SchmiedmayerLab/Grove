@@ -116,17 +116,38 @@ struct WearableProfileValidatorTests {
             let alternateSystem = ["system": "https://example.org/fhir/CodeSystem/category", "code": "vital-signs"]
             var root = try #require(JSONSerialization.jsonObject(with: Data(original.utf8)) as? [String: Any])
 
-            let cases: [(categories: [[String: Any]], code: String, location: String)] = [
-                ([["coding": [vital]], ["coding": [other]]], "profile.heart-rate-category-pattern", "Observation.category[1]"),
-                ([["coding": [vital, other]]], "profile.vital-sign-category-fixed-coding", "Observation.category[0].coding[1].code"),
-                ([["coding": [vital]], ["coding": [other, unspecified]]], "profile.heart-rate-category-pattern", "Observation.category[1]"),
-                ([["coding": [vital, alternateSystem]]], "profile.vital-sign-category-fixed-coding", "Observation.category[0].coding[1].system")
+            struct CategoryCase {
+                let categories: [[String: Any]]
+                let code: String
+                let location: String
+            }
+            let cases = [
+                CategoryCase(
+                    categories: [["coding": [vital]], ["coding": [other]]],
+                    code: "profile.heart-rate-category-pattern",
+                    location: "Observation.category[1]"
+                ),
+                CategoryCase(
+                    categories: [["coding": [vital, other]]],
+                    code: "profile.vital-sign-category-fixed-coding",
+                    location: "Observation.category[0].coding[1].code"
+                ),
+                CategoryCase(
+                    categories: [["coding": [vital]], ["coding": [other, unspecified]]],
+                    code: "profile.heart-rate-category-pattern",
+                    location: "Observation.category[1]"
+                ),
+                CategoryCase(
+                    categories: [["coding": [vital, alternateSystem]]],
+                    code: "profile.vital-sign-category-fixed-coding",
+                    location: "Observation.category[0].coding[1].system"
+                )
             ]
-            for (categories, code, location) in cases {
-                root["category"] = categories
+            for fixture in cases {
+                root["category"] = fixture.categories
                 let result = WearableProfileValidator.validate(observationJSON: try JSONSerialization.data(withJSONObject: root))
                 #expect(result.outcome == .invalid)
-                #expect(result.diagnostics.contains { $0.code == code && $0.location == location })
+                #expect(result.diagnostics.contains { $0.code == fixture.code && $0.location == fixture.location })
             }
 
             root["implicitRules"] = "https://example.org/fhir/implicit"

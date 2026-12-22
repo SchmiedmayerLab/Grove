@@ -148,7 +148,8 @@ struct ScalarObservationProfileValidation {
         for index in classifications.indices where classifications[index] == .nonmember {
             let field = codings[index].object?["system"]?.hasExactString(category.system) == true ? "code" : "system"
             errors.append(WearableProfileValidator.diagnostic(
-                "profile.vital-sign-category-fixed-coding", "\(location).coding[\(index)].\(field)",
+                "profile.vital-sign-category-fixed-coding",
+                "\(location).coding[\(index)].\(field)",
                 "Every coding in the R4 vital-signs category slice must use its fixed system and code"
             ))
         }
@@ -181,7 +182,10 @@ struct ScalarObservationProfileValidation {
             pending("profile.additional-terminology", "Observation." + key)
         }
     }
+}
 
+
+extension ScalarObservationProfileValidation {
     private mutating func validateIdentifiers(_ observation: Observation, adapter: ScalarObservationProfile.Adapter) {
         var tokens: Set<[String]> = []
         var roles: [String: Int] = [:]

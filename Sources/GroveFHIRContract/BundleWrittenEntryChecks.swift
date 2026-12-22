@@ -10,13 +10,13 @@ import Foundation
 
 /// Written occurrence checks needed in addition to the typed graph checks.
 enum BundleWrittenEntryChecks {
-    private static let entryKeyURL = Canonicals.entryKey.value?.url.absoluteString ?? ""
-    private static let entryKeyProfile = ["org.grovealliance.fhir.mobile#0.10.0", entryKeyURL, "0.10.0"]
-
     struct IdentifierPair: Hashable {
         let system: Data
         let value: Data
     }
+
+    private static let entryKeyURL = Canonicals.entryKey.value?.url.absoluteString ?? ""
+    private static let entryKeyProfile = ["org.grovealliance.fhir.mobile#0.10.0", entryKeyURL, "0.10.0"]
 
     static func claims(in resource: [String: LosslessJSONValue]) -> [String] {
         guard let meta = resource["meta"]?.object,
@@ -120,18 +120,23 @@ enum BundleWrittenEntryChecks {
             }
             let nested = members["extension"]?.array?.isEmpty == false
             let invalidPrimitive = switch identifier["value"] {
-            case nil, .null?, .string?: false
+            case nil, .null, .string: false
             default: true
             }
             guard nested || invalidPrimitive, StructuralRuleEvaluator.modifierContextIsKnown(item) else { continue }
             let location = "Bundle.entry[\(index)].extension[\(offset)]"
             if invalidPrimitive {
-                return .init(code: "profile.generated-structural", reason: "FHIR Identifier.value must be a string",
-                             location: location + ".valueIdentifier.value")
+                return .init(
+                    code: "profile.generated-structural",
+                    reason: "FHIR Identifier.value must be a string",
+                    location: location + ".valueIdentifier.value"
+                )
             }
             if let evidence = StructuralRuleEvaluator.evaluateExtension(item, profileIdentity: entryKeyProfile),
                let rule = GeneratedProfileValidation.inheritedExtensionRootProfiles[entryKeyProfile]?.checks.first(where: {
-                   if case .extensionXOR = $0.predicate { return true }
+                   if case .extensionXOR = $0.predicate {
+                       return true
+                   }
                    return false
                }),
                evidence.invariantFindings.contains(where: { $0.rule.id == rule.id && !$0.passed }) {
@@ -139,5 +144,90 @@ enum BundleWrittenEntryChecks {
             }
         }
         return nil
+    }
+}
+
+
+extension BundleRuleEvidence {
+    struct ReferenceAbsenceGroup: Sendable {
+        enum Scope: Sendable {
+            case root
+            case identifier
+            case entry
+        }
+
+        let scope: Scope
+        let member: String
+        let references: [ReferenceObligation.Reference]
+
+        func isAbsent(in root: [String: LosslessJSONValue]) -> Bool {
+            func missing(_ member: String, in object: [String: LosslessJSONValue]) -> Bool {
+                object[member] == nil && object["_" + member] == nil
+            }
+
+            switch scope {
+            case .root:
+                return missing(member, in: root)
+            case .identifier:
+                if missing("identifier", in: root) {
+                    return true
+                }
+                guard root["_identifier"] == nil, let identifier = root["identifier"]?.object else {
+                    return false
+                }
+                return missing(member, in: identifier)
+            case .entry:
+                guard root["_entry"] == nil, let entries = root["entry"]?.array, !entries.isEmpty else {
+                    return false
+                }
+                return entries.allSatisfy { entry in
+                    guard let object = entry.object else {
+                        return false
+                    }
+                    return missing(member, in: object)
+                }
+            }
+        }
+    }
+
+    struct PrimitiveReferenceCheck: Sendable {
+        enum Scope: Sendable {
+            case root
+            case entryFullURL
+        }
+
+        let scope: Scope
+        let member: String
+        let ruleID: Int
+        let reference: ReferenceObligation.Reference
+
+        func established(
+            in root: [String: LosslessJSONValue],
+            findings: [Finding],
+            checkedEntryURLs: [String?] = []
+        ) -> Bool {
+            guard findings.contains(where: { $0.rule.id == ruleID && $0.status == .verified }) else {
+                return false
+            }
+            // Extensions on the primitive create separate datatype obligations.
+            switch scope {
+            case .root:
+                return root["_" + member] == nil && root[member]?.string != nil
+            case .entryFullURL:
+                guard root["_entry"] == nil, let written = root["entry"]?.array, !written.isEmpty,
+                      written.count == checkedEntryURLs.count else {
+                    return false
+                }
+                // Graph validation established the decoded deterministic UUID URNs.
+                // Require byte equality to establish the same claim for the original string.
+                return zip(written, checkedEntryURLs).allSatisfy { entry, expected in
+                    guard let object = entry.object, object["_" + member] == nil,
+                          let raw = object[member]?.string, let expected else {
+                        return false
+                    }
+                    return raw.utf8.elementsEqual(expected.utf8)
+                }
+            }
+        }
     }
 }

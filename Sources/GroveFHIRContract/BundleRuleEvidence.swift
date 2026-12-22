@@ -41,8 +41,11 @@ package struct BundleRuleEvidence: Equatable, Sendable {
         package var complete: Bool { false }
 
         init(
-            identity: [String], effectiveRuleCount: Int, effectiveReferenceCount: Int,
-            findings: [Finding], inapplicableReferences: [ReferenceObligation.Reference] = [],
+            identity: [String],
+            effectiveRuleCount: Int,
+            effectiveReferenceCount: Int,
+            findings: [Finding],
+            inapplicableReferences: [ReferenceObligation.Reference] = [],
             verifiedReferences: [ReferenceObligation.Reference] = []
         ) {
             self.identity = identity
@@ -85,72 +88,6 @@ package struct BundleRuleEvidence: Equatable, Sendable {
         package let references: [Reference]
         /// The scoped target proof does not establish the full target profile closure.
         package var complete: Bool { false }
-    }
-
-    struct ReferenceAbsenceGroup: Sendable {
-        enum Scope: Sendable {
-            case root
-            case identifier
-            case entry
-        }
-
-        let scope: Scope
-        let member: String
-        let references: [ReferenceObligation.Reference]
-
-        func isAbsent(in root: [String: LosslessJSONValue]) -> Bool {
-            func missing(_ member: String, in object: [String: LosslessJSONValue]) -> Bool {
-                object[member] == nil && object["_" + member] == nil
-            }
-
-            switch scope {
-            case .root:
-                return missing(member, in: root)
-            case .identifier:
-                if missing("identifier", in: root) { return true }
-                guard root["_identifier"] == nil, let identifier = root["identifier"]?.object else { return false }
-                return missing(member, in: identifier)
-            case .entry:
-                guard root["_entry"] == nil, let entries = root["entry"]?.array, !entries.isEmpty else { return false }
-                return entries.allSatisfy { entry in
-                    guard let object = entry.object else { return false }
-                    return missing(member, in: object)
-                }
-            }
-        }
-    }
-
-    struct PrimitiveReferenceCheck: Sendable {
-        enum Scope: Sendable {
-            case root
-            case entryFullURL
-        }
-
-        let scope: Scope
-        let member: String
-        let ruleID: Int
-        let reference: ReferenceObligation.Reference
-
-        func established(
-            in root: [String: LosslessJSONValue], findings: [Finding], checkedEntryURLs: [String?]? = nil
-        ) -> Bool {
-            guard findings.contains(where: { $0.rule.id == ruleID && $0.status == .verified }) else { return false }
-            // Extensions on the primitive create separate datatype obligations.
-            switch scope {
-            case .root:
-                return root["_" + member] == nil && root[member]?.string != nil
-            case .entryFullURL:
-                guard root["_entry"] == nil, let written = root["entry"]?.array, !written.isEmpty,
-                      let checked = checkedEntryURLs, written.count == checked.count else { return false }
-                // Graph validation established the decoded deterministic UUID URNs.
-                // Require byte equality to establish the same claim for the original string.
-                return zip(written, checked).allSatisfy { entry, expected in
-                    guard let object = entry.object, object["_" + member] == nil,
-                          let raw = object[member]?.string, let expected else { return false }
-                    return raw.utf8.elementsEqual(expected.utf8)
-                }
-            }
-        }
     }
 
     package struct EntryKeyStructure: Equatable, Sendable {
@@ -203,6 +140,11 @@ extension BundleRuleEvidence {
         private var exactClaimMode: Set<Int> = []
         private var provenances: [ProvenanceEvidence] = []
         private var uninspected: [Int] = []
+
+        private var hasExactActiveEnvelope: Bool {
+            graph.kind == .active && profile.identity == GeneratedProfileValidation.exchangeEnvelopeIdentity
+                && inventorySHA256 == GeneratedProfileValidation.exchangeEnvelopeCoverageSHA256
+        }
 
         init?(graph: ExchangeGraph, root: [String: LosslessJSONValue], retraction: RetractionProfileInspection.Checked? = nil) {
             guard root["resourceType"]?.string == "Bundle", root["type"]?.string == "collection",
@@ -289,6 +231,10 @@ extension BundleRuleEvidence {
                     repeatedIdentity.insert(index)
                 }
             }
+            inspectProfileClaims(in: resource, type: type, index: index)
+        }
+
+        private mutating func inspectProfileClaims(in resource: [String: LosslessJSONValue], type: String, index: Int) {
             let claims = BundleWrittenEntryChecks.claims(in: resource)
             if !claims.isEmpty {
                 concreteClaims.insert(index)
@@ -302,7 +248,6 @@ extension BundleRuleEvidence {
                 }
             }
         }
-
         func finish() -> BundleRuleEvidence {
             let findings = bundleFindings()
             let written = LosslessJSONValue.object(root)
@@ -328,7 +273,9 @@ extension BundleRuleEvidence {
 
         private func bundleStructure(_ written: LosslessJSONValue, findings: [Finding]) -> StructuralProfileEvidence? {
             guard hasExactActiveEnvelope,
-                  let structure = StructuralRuleEvaluator.evaluate(written, profileIdentity: profile.identity) else { return nil }
+                  let structure = StructuralRuleEvaluator.evaluate(written, profileIdentity: profile.identity) else {
+                return nil
+            }
             let id = Self.entryElementRule
             // The generic reader cannot inspect the abstract Resource child. Reuse
             // the checked graph's proof of a concrete non-ID child for every entry.
@@ -345,7 +292,9 @@ extension BundleRuleEvidence {
                     .first(where: { $0.id == id && $0.predicate == .element }),
                   let canonicalProfile = GeneratedProfileValidation.structuralProfiles[profile.identity]?.canonicalIdentity,
                   ProfileRuleIdentity.bound(id: id, canonicalRule: rule.canonicalRule, canonicalProfile: canonicalProfile) == finding.rule,
-                  StructuralRuleEvaluator.modifierContextIsKnown(written) else { return structure }
+                  StructuralRuleEvaluator.modifierContextIsKnown(written) else {
+                return structure
+            }
             let entryFindings = finding.entryIndices.map {
                 InheritedInvariantFinding(rule: finding.rule, occurrenceIndices: [$0], passed: true)
             }
@@ -364,248 +313,159 @@ extension BundleRuleEvidence {
             )
         }
 
-        private var hasExactActiveEnvelope: Bool {
-            graph.kind == .active && profile.identity == GeneratedProfileValidation.exchangeEnvelopeIdentity
-                && inventorySHA256 == GeneratedProfileValidation.exchangeEnvelopeCoverageSHA256
-        }
-
         private func verifiedReferences(_ findings: [Finding]) -> [ReferenceObligation.Reference] {
-            guard hasExactActiveEnvelope else { return [] }
-            let checkedEntryURLs = graph.bundle.entry?.map { $0.fullUrl?.value?.url.absoluteString }
+            guard hasExactActiveEnvelope else {
+                return []
+            }
+            let checkedEntryURLs = (graph.bundle.entry ?? []).map { $0.fullUrl?.value?.url.absoluteString }
             return GeneratedProfileValidation.exchangePrimitiveReferences
                 .filter { $0.established(in: root, findings: findings, checkedEntryURLs: checkedEntryURLs) }.map(\.reference)
         }
 
         private func inapplicableReferences() -> [ReferenceObligation.Reference] {
-            guard hasExactActiveEnvelope else { return [] }
+            guard hasExactActiveEnvelope else {
+                return []
+            }
             return GeneratedProfileValidation.exchangeReferenceAbsenceGroups
                 .filter { $0.isAbsent(in: root) }.flatMap(\.references).sorted { $0.id < $1.id }
-        }
-
-        private func bundleFindings() -> [Finding] {
-            if let retraction {
-                return retractionFindings(retraction)
-            }
-            let provenance = indices(["Provenance"])
-            let output = indices([
-                "Observation", "DocumentReference", "Specimen", "VisionPrescription", "MedicationAdministration", "MedicationStatement"
-            ])
-            let adapterOutput = indices(["Specimen", "VisionPrescription", "MedicationAdministration", "MedicationStatement"])
-            // Each mapped graph rule below follows from the validated collection, entry identity,
-            // resource policy, record partition or direct-profile-claim checks.
-            var findings: [Finding] = []
-            func add(_ id: Int, _ status: Finding.Status, _ indices: [Int] = []) {
-                if let finding = Self.finding(profile, id, status, indices) {
-                    findings.append(finding)
-                }
-            }
-            func entries(_ id: Int, _ indices: [Int], verified: Bool = true) {
-                add(id, indices.isEmpty ? .notApplicable : verified ? .verified : .unresolved, indices)
-            }
-            func scoped(_ id: Int, _ indices: [Int], proved: Set<Int>) {
-                entries(id, indices, verified: indices.allSatisfy(proved.contains))
-            }
-            if WearableProfileValidator.collectionTotalDiagnostic(root) != nil {
-                add(16686, .failed)
-            } else {
-                add(16686, root["total"] == nil && root["_total"] == nil ? .verified : .unresolved)
-            }
-            for id in 16687...16690 { entries(id, allIndices) }
-            for id in 16691...16694 { add(id, .notApplicable) }
-            entries(16695, allIndices)
-            entries(16696, allIndices, verified: entryKeys.count == allIndices.count && Set(entryKeys.values).count == allIndices.count)
-            entries(16697, provenance)
-            entries(16698, provenance)
-            entries(16699, output)
-            scoped(16700, provenance, proved: repeatedIdentity)
-            scoped(16701, indices(["QuestionnaireResponse"]), proved: repeatedIdentity)
-            entries(16702, allIndices)
-            entries(16703, allIndices)
-            scoped(16704, output, proved: concreteClaims)
-            scoped(16705, indices(["DocumentReference"]), proved: exactClaimMode)
-            scoped(16706, indices(["Device"]), proved: exactClaimMode)
-            scoped(16707, indices(["QuestionnaireResponse"]), proved: exactClaimMode)
-            scoped(16708, provenance, proved: exactClaimMode)
-            scoped(16709, adapterOutput, proved: exactClaimMode)
-            // The checked header and written collection token establish these type and cardinality rules.
-            for id in [16783, 16786, 16787, 16788, 16789] {
-                add(id, .verified)
-            }
-            let timestamp = root["timestamp"]?.string
-            add(16790, timestamp == nil ? .unresolved : .verified)
-            add(16792, .verified)
-            add(16793, .verified)
-            if case .exact = WrittenFHIRInstant.parse(timestamp) {
-                add(16795, .verified)
-            } else {
-                add(16795, .unresolved)
-            }
-            entries(16834, allIndices)
-            entries(16835, allIndices)
-            // Checked entries are nonempty backbone elements, each with a resource and deterministic fullUrl.
-            entries(Self.entryElementRule, allIndices)
-            add(16839, .verified)
-            for id in [16842, 16876, 16877, 16879, 16881, 16882, 16884] {
-                entries(id, allIndices)
-            }
-            if profile.identity == GeneratedProfileValidation.exchangeEnvelopeIdentity,
-               inventorySHA256 == GeneratedProfileValidation.exchangeEnvelopeCoverageSHA256 {
-                let exactKeyInEveryEntry = entryKeys.count == allIndices.count
-                let noLinks = entriesWithoutLinks.count == allIndices.count
-                for (id, status) in [
-                    (16850, .verified), (16851, exactKeyInEveryEntry ? .verified : .unresolved),
-                    (16852, exactKeyInEveryEntry ? .verified : .unresolved),
-                    (16853, entryHasOnlyKeyExtension.count == allIndices.count ? .verified : .unresolved),
-                    (16855, exactKeyInEveryEntry ? .verified : .unresolved),
-                    (16856, exactKeyInEveryEntry ? .verified : .unresolved),
-                    (16858, exactKeyInEveryEntry ? .verified : .unresolved),
-                    (16859, exactKeyInEveryEntry ? .verified : .unresolved),
-                    (16869, noLinks ? .notApplicable : .unresolved),
-                    (16870, noLinks ? .notApplicable : .unresolved),
-                    (16872, noLinks ? .verified : .unresolved),
-                    (16873, noLinks ? .verified : .unresolved),
-                    (16874, .verified)
-                ] as [(Int, Finding.Status)] {
-                    if let fingerprint = GeneratedProfileValidation.exchangeEnvelopeFingerprints[id] {
-                        findings.append(.init(rule: .init(id: id, fingerprint: fingerprint), status: status, entryIndices: allIndices))
-                    }
-                }
-                findings.sort { $0.rule.id < $1.rule.id }
-            }
-            return findings
-        }
-
-        private func retractionFindings(_ checked: RetractionProfileInspection.Checked) -> [Finding] {
-            // The exact original graph has already passed literal/typed entry identity,
-            // lifecycle, contained-resource and direct resource-claim validation.
-            var verified = [
-                ("grove-exchange-full-url-1", allIndices),
-                ("grove-retraction-bundle-provenance-1", allIndices),
-                ("grove-exchange-contained-resource-1", allIndices)
-            ]
-            if entryKeys.count == allIndices.count, Set(entryKeys.values).count == allIndices.count {
-                verified.append(("grove-exchange-entry-identity-1", allIndices))
-            }
-            if allIndices.allSatisfy(exactClaimMode.contains) {
-                verified.append(("grove-retraction-direct-profile-1", allIndices))
-            }
-            return checked.evidence(verified: verified, entryIndices: [])?.findings ?? []
-        }
-
-        private func indices(_ types: [String]) -> [Int] {
-            types.flatMap { indicesByType[$0] ?? [] }.sorted()
         }
     }
 }
 
+
 extension BundleRuleEvidence.Recorder {
-    private static func retractionProvenance(
-        index: Int,
-        root: [String: LosslessJSONValue],
-        checked: RetractionProfileInspection.Checked?,
-        outcome: ProfileValidationResult.Outcome
-    ) -> BundleRuleEvidence.ProvenanceEvidence {
-        // These exact rules were checked by validateRetraction and validateProvenanceKey.
-        // The logical targets never constitute verified live reference targets.
-        var verified = [
-            ("grove-retraction-lifecycle-coding-1", [index]),
-            ("grove-lifecycle-source-entity-1", [index]),
-            ("grove-retraction-no-record-version-1", [index])
-        ]
-        let exactTargetExtensions = hasExactRetractionTargetExtensions(root)
-        if exactTargetExtensions {
-            verified.append(("grove-retraction-target-1", [index]))
-        }
-        // The graph already validates the source-record role, count and absent type.
-        // Attribute its literal equality only when the original target and identity pairs agree.
-        if exactTargetExtensions, let target = root["target"]?.array?.first?.object,
-           let roleURL = Canonicals.retractionTargetRole.value?.url.absoluteString,
-           target["extension"]?.array?.contains(where: { item in
-               item.object?["url"]?.string?.utf8.elementsEqual(roleURL.utf8) == true
-                   && item.object?["valueCode"]?.string?.utf8.elementsEqual("source-record".utf8) == true
-           }) == true,
-           let targetID = target["identifier"]?.object,
-           let sourceID = root["entity"]?.array?.first?.object?["what"]?.object?["identifier"]?.object,
-           ["system", "value"].allSatisfy({ field in
-               guard let target = targetID[field]?.string, let source = sourceID[field]?.string else {
-                   return false
-               }
-               return target.utf8.elementsEqual(source.utf8)
-           }) {
-            verified.append(("grove-retraction-source-record-target-1", [index]))
-        }
-        return .init(
-            entryIndex: index,
-            profile: checked?.evidence(verified: verified, entryIndices: [index]),
-            scopedValidation: outcome,
-            supportsTargetInspection: false,
-            targets: [],
-            referenceObligations: checked?.catalog?.referenceObligations ?? []
-        )
-    }
+    private typealias Finding = BundleRuleEvidence.Finding
 
-    private static func hasExactRetractionTargetExtensions(_ root: [String: LosslessJSONValue]) -> Bool {
-        guard let targets = root["target"]?.array, !targets.isEmpty,
-              let roleURL = Canonicals.retractionTargetRole.value?.url.absoluteString,
-              let nativeURL = Canonicals.retractionTargetNativeIdentifier.value?.url.absoluteString else {
-            return false
-        }
-        return targets.allSatisfy { target in
-            guard let extensions = target.object?["extension"]?.array else {
-                return false
-            }
-            let urls = extensions.compactMap { $0.object?["url"]?.string }
-            return urls.count == extensions.count
-                && urls.filter { $0.utf8.elementsEqual(roleURL.utf8) }.count == 1
-                && urls.filter { $0.utf8.elementsEqual(nativeURL.utf8) }.count <= 1
-        }
-    }
-
-    private static func provenance(
-        index: Int, root: [String: LosslessJSONValue], result: ProfileValidationResult, targets: [BundleRuleEvidence.Target]
-    ) -> BundleRuleEvidence.ProvenanceEvidence {
-        let canonical = singleClaim(root)
-        let selected = canonical.flatMap(BundleRuleAttributionCatalog.profile(canonical:))
-        // The exact transform, source entity and opaque value are checked by ExchangeGraph.
-        // The written role also has to be the known required R4 code. This is membership only.
-        let role = root["entity"]?.array?.first?.object?["role"]?.string
-        let canAttribute = root["implicitRules"] == nil && root["_implicitRules"] == nil && root["modifierExtension"] == nil
-        let profile = selected.map { selected in
-            BundleRuleEvidence.Profile(
-                identity: selected.identity,
-                effectiveRuleCount: selected.effectiveRuleCount,
-                effectiveReferenceCount: selected.effectiveReferenceCount,
-                findings: [1478, 1479, 1694, 1770].compactMap { id in
-                    let roleMember = role == "source" && GeneratedProvenanceValidation.entityRoleCodes.contains("source")
-                    let verified = canAttribute && (id != 1694 || roleMember)
-                    return finding(selected, id, verified ? .verified : .unresolved, [index])
-                }
-            )
-        }
-        return BundleRuleEvidence.ProvenanceEvidence(
-            entryIndex: index,
-            profile: profile,
-            scopedValidation: result.outcome,
-            supportsTargetInspection: canonical.map { GeneratedProvenanceValidation.observationTargets.keys.contains($0) } == true,
-            targets: targets,
-            referenceObligations: selected?.referenceObligations ?? []
-        )
-    }
-
-    private static func singleClaim(_ root: [String: LosslessJSONValue]) -> String? {
-        let claims = BundleWrittenEntryChecks.claims(in: root)
-        guard claims.count == 1 else {
-            return nil
-        }
-        return claims[0]
-    }
-
-    private static func finding(
+    static func finding(
         _ profile: BundleRuleAttributionCatalog.Profile, _ id: Int, _ status: BundleRuleEvidence.Finding.Status, _ indices: [Int]
     ) -> BundleRuleEvidence.Finding? {
         guard let fingerprint = profile.fingerprints[id] else {
             return nil
         }
         return BundleRuleEvidence.Finding(rule: ProfileRuleIdentity(id: id, fingerprint: fingerprint), status: status, entryIndices: indices)
+    }
+
+    private func bundleFindings() -> [Finding] {
+        if let retraction {
+            return retractionFindings(retraction)
+        }
+        let provenance = indices(["Provenance"])
+        let output = indices([
+            "Observation", "DocumentReference", "Specimen", "VisionPrescription", "MedicationAdministration", "MedicationStatement"
+        ])
+        let adapterOutput = indices(["Specimen", "VisionPrescription", "MedicationAdministration", "MedicationStatement"])
+        // Each mapped graph rule below follows from the validated collection, entry identity,
+        // resource policy, record partition or direct-profile-claim checks.
+        var findings: [Finding] = []
+        func add(_ id: Int, _ status: Finding.Status, _ indices: [Int] = []) {
+            if let finding = Self.finding(profile, id, status, indices) {
+                findings.append(finding)
+            }
+        }
+        func entries(_ id: Int, _ indices: [Int], verified: Bool = true) {
+            add(id, indices.isEmpty ? .notApplicable : verified ? .verified : .unresolved, indices)
+        }
+        func scoped(_ id: Int, _ indices: [Int], proved: Set<Int>) {
+            entries(id, indices, verified: indices.allSatisfy(proved.contains))
+        }
+        if WearableProfileValidator.collectionTotalDiagnostic(root) != nil {
+            add(16686, .failed)
+        } else {
+            add(16686, root["total"] == nil && root["_total"] == nil ? .verified : .unresolved)
+        }
+        for id in 16687...16690 { entries(id, allIndices) }
+        for id in 16691...16694 { add(id, .notApplicable) }
+        entries(16695, allIndices)
+        entries(16696, allIndices, verified: entryKeys.count == allIndices.count && Set(entryKeys.values).count == allIndices.count)
+        entries(16697, provenance)
+        entries(16698, provenance)
+        entries(16699, output)
+        scoped(16700, provenance, proved: repeatedIdentity)
+        scoped(16701, indices(["QuestionnaireResponse"]), proved: repeatedIdentity)
+        entries(16702, allIndices)
+        entries(16703, allIndices)
+        scoped(16704, output, proved: concreteClaims)
+        scoped(16705, indices(["DocumentReference"]), proved: exactClaimMode)
+        scoped(16706, indices(["Device"]), proved: exactClaimMode)
+        scoped(16707, indices(["QuestionnaireResponse"]), proved: exactClaimMode)
+        scoped(16708, provenance, proved: exactClaimMode)
+        scoped(16709, adapterOutput, proved: exactClaimMode)
+        recordBundleStructure(add: { add($0, $1) }, entries: { entries($0, allIndices) })
+        if profile.identity == GeneratedProfileValidation.exchangeEnvelopeIdentity,
+           inventorySHA256 == GeneratedProfileValidation.exchangeEnvelopeCoverageSHA256 {
+            findings += exactEnvelopeFindings()
+            findings.sort { $0.rule.id < $1.rule.id }
+        }
+        return findings
+    }
+
+    private func recordBundleStructure(add: (Int, Finding.Status) -> Void, entries: (Int) -> Void) {
+        // The checked header and written collection token establish these type and cardinality rules.
+        for id in [16783, 16786, 16787, 16788, 16789] {
+            add(id, .verified)
+        }
+        let timestamp = root["timestamp"]?.string
+        add(16790, timestamp == nil ? .unresolved : .verified)
+        add(16792, .verified)
+        add(16793, .verified)
+        if case .exact = WrittenFHIRInstant.parse(timestamp) {
+            add(16795, .verified)
+        } else {
+            add(16795, .unresolved)
+        }
+        entries(16834)
+        entries(16835)
+        // Checked entries are nonempty backbone elements, each with a resource and deterministic fullUrl.
+        entries(Self.entryElementRule)
+        add(16839, .verified)
+        for id in [16842, 16876, 16877, 16879, 16881, 16882, 16884] {
+            entries(id)
+        }
+    }
+
+    private func exactEnvelopeFindings() -> [Finding] {
+        let exactKeyInEveryEntry = entryKeys.count == allIndices.count
+        let noLinks = entriesWithoutLinks.count == allIndices.count
+        let statuses: [(Int, Finding.Status)] = [
+            (16850, .verified), (16851, exactKeyInEveryEntry ? .verified : .unresolved),
+            (16852, exactKeyInEveryEntry ? .verified : .unresolved),
+            (16853, entryHasOnlyKeyExtension.count == allIndices.count ? .verified : .unresolved),
+            (16855, exactKeyInEveryEntry ? .verified : .unresolved),
+            (16856, exactKeyInEveryEntry ? .verified : .unresolved),
+            (16858, exactKeyInEveryEntry ? .verified : .unresolved),
+            (16859, exactKeyInEveryEntry ? .verified : .unresolved),
+            (16869, noLinks ? .notApplicable : .unresolved),
+            (16870, noLinks ? .notApplicable : .unresolved),
+            (16872, noLinks ? .verified : .unresolved),
+            (16873, noLinks ? .verified : .unresolved),
+            (16874, .verified)
+        ]
+        return statuses.compactMap { id, status in
+            guard let fingerprint = GeneratedProfileValidation.exchangeEnvelopeFingerprints[id] else {
+                return nil
+            }
+            return Finding(rule: .init(id: id, fingerprint: fingerprint), status: status, entryIndices: allIndices)
+        }
+    }
+
+    private func retractionFindings(_ checked: RetractionProfileInspection.Checked) -> [Finding] {
+        // The exact original graph has already passed literal/typed entry identity,
+        // lifecycle, contained-resource and direct resource-claim validation.
+        var verified = [
+            ("grove-exchange-full-url-1", allIndices),
+            ("grove-retraction-bundle-provenance-1", allIndices),
+            ("grove-exchange-contained-resource-1", allIndices)
+        ]
+        if entryKeys.count == allIndices.count, Set(entryKeys.values).count == allIndices.count {
+            verified.append(("grove-exchange-entry-identity-1", allIndices))
+        }
+        if allIndices.allSatisfy(exactClaimMode.contains) {
+            verified.append(("grove-retraction-direct-profile-1", allIndices))
+        }
+        return checked.evidence(verified: verified, entryIndices: [])?.findings ?? []
+    }
+
+    private func indices(_ types: [String]) -> [Int] {
+        types.flatMap { indicesByType[$0] ?? [] }.sorted()
     }
 }

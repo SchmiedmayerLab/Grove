@@ -235,6 +235,14 @@ public struct ExchangeGraph: Sendable {
         #endif
     }
 
+    /// Returns the one entry with this fullUrl, if present.
+    public func entry(fullURL: FHIRPrimitive<FHIRURI>) -> BundleEntry? {
+        bundle.entry?.first { $0.fullUrl == fullURL }
+    }
+}
+
+
+extension ExchangeGraph {
     private static func validate(
         kind: Kind,
         bundle: ModelsR4.Bundle,
@@ -311,11 +319,6 @@ public struct ExchangeGraph: Sendable {
         case .retraction:
             try Self.validateRetraction(entries: entries, document: document)
         }
-    }
-
-    /// Returns the one entry with this fullUrl, if present.
-    public func entry(fullURL: FHIRPrimitive<FHIRURI>) -> BundleEntry? {
-        bundle.entry?.first { $0.fullUrl == fullURL }
     }
 }
 
