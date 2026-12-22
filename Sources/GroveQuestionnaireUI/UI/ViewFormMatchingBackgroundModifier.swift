@@ -83,6 +83,19 @@ extension View {
         #endif
     }
 
+    /// ``questionnaireActions(_:)`` for a page of fields, where the keyboard comes up over the actions.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    func questionnaireActionsUnderKeyboard(@ViewBuilder _ actions: () -> some View) -> some View {
+        #if os(iOS)
+        let inset = QuestionnaireColumn.horizontalInset
+        return floatingActionsUnderKeyboard(horizontalInset: inset) {
+            actions().questionnairePageWidth(horizontalInset: inset)
+        }
+        #else
+        floatingActionsUnderKeyboard(actions)
+        #endif
+    }
+
     /// Sets the view's background to a color that matches the system's background color used for `Form`s with a `grouped` style.
     func makeBackgroundMatchFormBackground() -> some View {
         #if canImport(UIKit)
