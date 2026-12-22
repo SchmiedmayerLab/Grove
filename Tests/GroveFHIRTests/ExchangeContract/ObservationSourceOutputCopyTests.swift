@@ -249,7 +249,7 @@ extension ObservationSourceOutputCopyTests {
 
     @Test
     func cancelledCompositionDiscardsInspectedObservation() async throws {
-        try await Task {
+        try await _Concurrency.Task {
             let graph = try ExchangeGraph(validating: ExchangeRecordFixtures.record().json, kind: .active)
             let entries = try #require(graph.bundle.entry)
             let root = try #require(LosslessJSONValue(parsing: graph.json).object)
