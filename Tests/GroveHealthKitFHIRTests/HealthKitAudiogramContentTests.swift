@@ -128,22 +128,20 @@ struct HealthKitAudiogramContentTests {
         #expect(members["ear"]?["valueCode"] as? String == "right")
     }
 
-    @Test("A frequency within a millihertz of a catalog frequency is that catalog component, as the panel invariant compares them")
-    func catalogFrequencyByMillihertz() throws {
-        guard #available(iOS 18.1, macOS 15.1, watchOS 11.1, visionOS 2.1, *) else {
-            return
+    @Test("Distinct sub-millihertz frequencies retain their values and only the exact catalog frequency is coded")
+    func exactCatalogFrequency() throws {
+        let content = try HealthKitAudiogramContent(HealthKitMeasurementCatalog.audiogramPanel)
+        let reading = HealthKitAudiogramContent.Reading(ear: .left, sensitivity: 25)
+        let points = try [250.000_4, 250, 250.000_1].map {
+            HealthKitAudiogramContent.Point(frequency: try GroveFHIRDecimal($0), readings: [reading])
         }
-        let components = try Self.components([Self.point(hertz: 250.000_4, [Test()])])
-        try #require(components.count == 1)
-        #expect((components[0]["code"] as? [String: Any])?["coding"] != nil)
-        #expect((try Self.details(components[0])["frequency"]?["valueQuantity"] as? [String: Any])?["value"] as? Int == 250)
-        #expect(HealthKitAudiogramContent.millihertz(try GroveFHIRDecimal(250.000_4).decimal) == 250_000)
-        // In binary64, 128.003 * 1000 is 128002.99999999999; the decimal the record states is 128.003.
-        #expect(HealthKitAudiogramContent.millihertz(try GroveFHIRDecimal(128.003).decimal) == 128_003)
-        #expect(HealthKitAudiogramContent.millihertz(try GroveFHIRDecimal(0.000_9).decimal) == 0)
-        #expect(HealthKitAudiogramContent.millihertz(0) == nil)
-        #expect(HealthKitAudiogramContent.millihertz(-1) == nil)
-        #expect(HealthKitAudiogramContent.millihertz(try GroveFHIRDecimal(1e17).decimal) == nil)
+        let data = try JSONEncoder().encode(content.components(points))
+        let components = try #require(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+        #expect(components.count == 3)
+        let codes = components.map { ($0["code"] as? [String: Any])?["coding"] != nil }
+        #expect(codes == [true, false, false])
+        let frequencies = try components.map { try Self.details($0)["frequency"]?["valueQuantity"] as? [String: Any] }
+        #expect(frequencies.compactMap { $0?["value"] as? Double } == [250, 250.000_1, 250.000_4])
     }
 
     @Test("Each ear keeps its own masking state, and components follow frequency, then ear")
@@ -176,8 +174,8 @@ struct HealthKitAudiogramContentTests {
         equalBounds.lowerBound = 80
         equalBounds.upperBound = 80
         let cases: [[HealthKitAudiogramContent.Point]] = [
-            [try point(250, [left]), try point(250.000_5, [left])],
-            [try point(128.003, [left]), try point(128.003_000_1, [left])],
+            [try point(250, [left]), try point(250, [left])],
+            [try point(128.003, [left]), try point(128.003, [left])],
             [try point(250, [left, left])],
             [try point(250, [])],
             [try point(0, [left])],
@@ -191,7 +189,7 @@ struct HealthKitAudiogramContentTests {
         }
         var bounded = left
         bounded.lowerBound = -10
-        #expect(try content.components([try point(128.002, [left]), try point(128.003, [bounded])]).count == 2)
+        #expect(try content.components([try point(128.003, [left]), try point(128.003_000_1, [bounded])]).count == 2)
     }
 
     @Test("An audiogram exports its whole test interval as a period, a point test as an instant, and a stable record")

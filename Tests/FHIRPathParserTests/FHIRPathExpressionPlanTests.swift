@@ -63,6 +63,73 @@ struct FHIRPathExpressionPlanTests {
     }
 
     @Test
+    func releasedAudiogramPanelExpression() throws {
+        // The released healthkit-audiogram-panel-1 snapshot expression, preserving exact bytes.
+        let expression = """
+        component.where(code.coding.where((system = 'http://loinc.org' and code in ('91375-6' | '91374-9' | '89024-4' | \
+        '89025-1' | '91379-8' | '91378-0' | '89016-0' | '89017-8' | '91373-1' | '91372-3' | '89018-6' | '89019-4' | \
+        '89020-2' | '89021-0' | '89022-8' | '89023-6' | '91377-2' | '91376-4' | '89026-9' | '89027-7' | '89028-5' | \
+        '89029-3'))).empty()).all(value.ofType(Quantity).where(system = 'http://unitsofmeasure.org' and code = 'dB' and \
+        value.exists()).exists()) and component.where(code.coding.where((system = 'http://loinc.org' and code in \
+        ('91375-6' | '91374-9' | '89024-4' | '89025-1' | '91379-8' | '91378-0' | '89016-0' | '89017-8' | '91373-1' | \
+        '91372-3' | '89018-6' | '89019-4' | '89020-2' | '89021-0' | '89022-8' | '89023-6' | '91377-2' | '91376-4' | \
+        '89026-9' | '89027-7' | '89028-5' | '89029-3'))).empty() and extension.where(url = \
+        'https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-sensitivity-test').extension.where(url \
+        = 'ear').value.first() = 'left').where(extension.where(url = \
+        'https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-sensitivity-test').extension.where(url \
+        = 'frequency').value.first().value in (250 | 500 | 750 | 1000 | 1500 | 2000 | 3000 | 4000 | 5000 | 6000 | \
+        8000)).empty() and component.where(extension.where(url = \
+        'https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-sensitivity-test').extension.where(url \
+        = 'ear').value.first() = 'left').select(extension.where(url = \
+        'https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-sensitivity-test').extension.where(url \
+        = 'frequency').value.first().value).isDistinct() and component.where(code.coding.where((system = \
+        'http://loinc.org' and code in ('91375-6' | '91374-9' | '89024-4' | '89025-1' | '91379-8' | '91378-0' | \
+        '89016-0' | '89017-8' | '91373-1' | '91372-3' | '89018-6' | '89019-4' | '89020-2' | '89021-0' | '89022-8' | \
+        '89023-6' | '91377-2' | '91376-4' | '89026-9' | '89027-7' | '89028-5' | '89029-3'))).empty() and \
+        extension.where(url = \
+        'https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-sensitivity-test').extension.where(url \
+        = 'ear').value.first() = 'right').where(extension.where(url = \
+        'https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-sensitivity-test').extension.where(url \
+        = 'frequency').value.first().value in (250 | 500 | 750 | 1000 | 1500 | 2000 | 3000 | 4000 | 5000 | 6000 | \
+        8000)).empty() and component.where(extension.where(url = \
+        'https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-sensitivity-test').extension.where(url \
+        = 'ear').value.first() = 'right').select(extension.where(url = \
+        'https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-sensitivity-test').extension.where(url \
+        = 'frequency').value.first().value).isDistinct()
+        """
+        #expect(Self.digest(Data(expression.utf8)) == "2d845d50e58798cfe4486a7f1e0f59afd7346f9f55dcb42844781c94171867cf")
+        let decibels = #","valueQuantity":{"value":25,"system":"http://unitsofmeasure.org","code":"dB"}"#
+        let otherUnit = #","valueQuantity":{"value":25,"system":"http://unitsofmeasure.org","code":"Hz"}"#
+        let text = #","valueString":"not a quantity""#
+
+        func component(_ frequency: String, ear: String = "left", value: String? = nil) -> String {
+            """
+            {"code":{"text":"custom"},"extension":[{"url":"https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-audiogram-sensitivity-test",
+            "extension":[{"url":"frequency","valueQuantity":{"value":\(frequency)}},{"url":"ear","valueCode":"\(ear)"}]}]\(value ?? decibels)}
+            """
+        }
+        let plan = try Self.roundTrip(expression)
+        func evaluate(_ components: [String], expected: Bool) throws {
+            let json = """
+            {"resourceType":"Observation","component":[\(components.joined(separator: ","))]}
+            """
+            let context = try FHIRPathEvaluationContext(focus: [Self.object(json)], clock: Self.clock)
+            #expect(try plan.evaluate(context: context) == [.boolean(expected)])
+            #expect(try FHIRPathExpression.evaluate(expression: expression, context: context) == [.boolean(expected)])
+        }
+        try evaluate([component("250.0001"), component("250.0004")], expected: true)
+        try evaluate([component("128.003"), component("128.0030001")], expected: true)
+        try evaluate([component("250.0")], expected: false)
+        try evaluate([component("128.003"), component("128.003000")], expected: false)
+        try evaluate([component("125"), component("125.0")], expected: false)
+        try evaluate([component("125"), component("125.0", ear: "right")], expected: true)
+        try evaluate([component("125", value: otherUnit)], expected: false)
+        try evaluate([component("125", value: text)], expected: false)
+        try evaluate([component("125", value: #","valueBoolean":true"#)], expected: false)
+        try evaluate([component("125", value: "")], expected: false)
+    }
+
+    @Test
     func portableRepeatProjection() throws {
         let questionnaire = try Self.object(#"{"resourceType":"Questionnaire","item":[{"type":"group","item":[{"type":"string"}]}]}"#)
         let context = FHIRPathEvaluationContext(focus: [questionnaire], clock: Self.clock)
