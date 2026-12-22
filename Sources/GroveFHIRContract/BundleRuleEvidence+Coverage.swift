@@ -28,6 +28,7 @@ extension BundleRuleEvidence {
         let inventorySHA256: String
         let ruleIDs: [Int]
         let referenceIDs: [Int]
+        let nonModifierRuleIDs: [Int]
     }
 
     private struct ReferenceCoverage {
@@ -119,7 +120,8 @@ extension BundleRuleEvidence {
                 identity: GeneratedProfileValidation.exchangeEnvelopeIdentity,
                 inventorySHA256: GeneratedProfileValidation.exchangeEnvelopeCoverageSHA256,
                 ruleIDs: GeneratedProfileValidation.exchangeEnvelopeRuleIDs,
-                referenceIDs: GeneratedProfileValidation.exchangeEnvelopeReferenceIDs
+                referenceIDs: GeneratedProfileValidation.exchangeEnvelopeReferenceIDs,
+                nonModifierRuleIDs: GeneratedProfileValidation.exchangeEnvelopeNonModifierRuleIDs
             )
         )
     }
@@ -141,6 +143,7 @@ extension BundleRuleEvidence {
               }),
               application.effectiveCount == selected.effectiveRuleCount,
               let referenceIDs = GeneratedProfileValidation.activeConversionReferenceIDs[selected.identity],
+              let nonModifierRuleIDs = GeneratedProfileValidation.activeConversionNonModifierRuleIDs[selected.identity],
               let absenceGroups = GeneratedProfileValidation.activeConversionReferenceAbsenceGroups[selected.identity],
               let timeReferences = GeneratedProfileValidation.activeConversionTimeReferences[selected.identity],
               let roleReferences = GeneratedProfileValidation.activeConversionRoleReferences[selected.identity],
@@ -173,7 +176,8 @@ extension BundleRuleEvidence {
                 identity: application.identity,
                 inventorySHA256: digest,
                 ruleIDs: ruleIDs,
-                referenceIDs: referenceIDs
+                referenceIDs: referenceIDs,
+                nonModifierRuleIDs: nonModifierRuleIDs
             )
         )
     }
@@ -210,9 +214,8 @@ extension BundleRuleEvidence {
 
         // These declarations describe how to interpret the snapshot fields. An
         // explicit false is metadata, and cannot override a runtime disposition.
-        var declaredAnnotations = disposition.annotations
+        var declaredAnnotations = disposition.annotations + scope.nonModifierRuleIDs
         if identity == GeneratedProfileValidation.exchangeEnvelopeIdentity {
-            declaredAnnotations += GeneratedProfileValidation.exchangeEnvelopeNonModifierRuleIDs
             // This condition can refer to either occurrence of the same inherited invariant.
             // Keep both checks mandatory. The annotation adds no instance verdict.
             if GeneratedProfileValidation.exchangeEnvelopeEntryKeyConditionCandidates.allSatisfy({ id in

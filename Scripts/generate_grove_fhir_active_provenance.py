@@ -90,6 +90,17 @@ def reference_initializer(identity, number, ref):
     return f'.init(id: {number}, canonical: {canonical}, fingerprint: {digest}, resolution: "resolved")'
 
 
+def non_modifier_rows(coverage, identities):
+    snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
+    lines = ["    static let activeConversionNonModifierRuleIDs: [[String]: [Int]] = ["]
+    for identity in identities:
+        rules = snapshots[tuple(identity)]["snapshotRules"]
+        ids = [number for number in sorted(rules) if coverage["rules"][number]["kind"] == "isModifier"
+               and coverage["rules"][number]["value"] is False]
+        lines.append(f"        {canonical_json(identity)}: {canonical_json(ids)},")
+    return lines + ["    ]"]
+
+
 def core_reference(coverage, snapshot, path, relation, canonical, kind):
     (number, reference), = [(number, coverage["references"][number]) for number in snapshot["references"]
                             if coverage["references"][number]["element"] == path
@@ -291,6 +302,7 @@ def active_provenance_swift(coverage, catalog, opaque, presence, coverage_sha):
         lines.append(f'        {canonical_json(mode["identity"])}: .init(rule: {mode["targetRule"]}, profiles: [{policies}]),')
     identities = [mode["identity"] for mode in modes]
     return "\n".join(lines + ["    ]", *reference_roster_rows(coverage, identities),
+                              *non_modifier_rows(coverage, identities),
                               *reference_absence_rows(coverage, identities),
                               *populated_bound_rows(coverage, identities),
                               *time_reference_rows(coverage, identities),

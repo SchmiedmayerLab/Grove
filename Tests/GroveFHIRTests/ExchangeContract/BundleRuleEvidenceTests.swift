@@ -1163,6 +1163,16 @@ extension BundleRuleEvidenceTests {
         let duplicate = BundleRuleEvidence.Finding(
             rule: .init(id: 1478, fingerprint: "inconsistent"), status: .verified, entryIndices: [conversion.entryIndex]
         )
+        let annotationID = 1480
+        try #require(coverage.annotationRuleIDs.contains(annotationID))
+        let pending = RequiredBindingProfileEvidence(
+            identity: bindings.identity,
+            inventorySHA256: bindings.inventorySHA256,
+            findings: bindings.findings,
+            unresolvedRuleIDs: bindings.unresolvedRuleIDs + [annotationID],
+            notApplicableRuleIDs: bindings.notApplicableRuleIDs,
+            choiceApplicability: bindings.choiceApplicability
+        )
         let conflicting = BundleRuleEvidence.Profile(
             identity: profile.identity,
             effectiveRuleCount: profile.effectiveRuleCount,
@@ -1170,10 +1180,12 @@ extension BundleRuleEvidenceTests {
             findings: profile.findings + [duplicate]
         )
         let reconciled = try #require(BundleRuleEvidence.reconcileActiveProvenance(
-            profile: conflicting, structure: structure, bindings: bindings
+            profile: conflicting, structure: structure, bindings: pending
         ))
         #expect(!reconciled.executedRuleIDs.contains(1478))
         #expect(reconciled.unresolvedRuleIDs.contains(1478))
+        #expect(!reconciled.annotationRuleIDs.contains(annotationID))
+        #expect(reconciled.unresolvedRuleIDs.contains(annotationID))
     }
 
     @Test
@@ -1306,6 +1318,10 @@ extension BundleRuleEvidenceTests {
         let directory = try #require(ProcessInfo.processInfo.environment["GROVE_EXACT_WEARABLE_CORPUS"])
         let cases = [("healthkit-retained.json", 46), ("withings-serving-heart-rate.json", 36), ("withings-serving-blood-pressure.json", 36)]
         let entityReferenceIDs: Set = [431, 432, 437, 438, 440, 441, 442, 443, 447, 448, 451, 452]
+        let snapshotAnnotations: Set = [
+            1480, 1488, 1515, 1523, 1536, 1542, 1548, 1571, 1578, 1603, 1614,
+            1624, 1648, 1661, 1672, 1696, 1703, 1732, 1757, 1764, 1772, 1794
+        ]
         let previousReferenceIDs: Set = [
             361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 382, 383, 384, 385, 386, 387,
             388, 389, 390, 391, 392, 397, 456, 457, 458, 459, 460, 462, 465, 467, 469, 473
@@ -1322,6 +1338,9 @@ extension BundleRuleEvidenceTests {
             #expect(Set(profile.inapplicableReferences.map(\.id)) == expectedInapplicable, "\(filename)")
             #expect(profile.verifiedReferences.map(\.id) == [433, 434, 464, 468], "\(filename)")
             #expect(coverage.unresolvedReferenceIDs.count == unresolvedCount, "\(filename)")
+            #expect(snapshotAnnotations.isSubset(of: coverage.annotationRuleIDs), "\(filename)")
+            #expect(snapshotAnnotations.isDisjoint(with: coverage.executedRuleIDs), "\(filename)")
+            #expect(coverage.unresolvedRuleIDs.contains(1750), "\(filename)")
             let targets = Set(conversion.referenceObligations.flatMap { $0.references.map(\.id) })
             #expect(!targets.isEmpty && targets.isSubset(of: coverage.unresolvedReferenceIDs))
             #expect(inspected.result == WearableProfileValidator.validate(graph: graph))
