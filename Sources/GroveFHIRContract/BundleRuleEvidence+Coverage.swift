@@ -129,7 +129,8 @@ extension BundleRuleEvidence {
     static func reconcileActiveProvenance(
         profile: Profile,
         structure: StructuralProfileEvidence,
-        bindings: RequiredBindingProfileEvidence
+        bindings: RequiredBindingProfileEvidence,
+        source: ConversionProvenanceValidation.LogicalSource.Proof?
     ) -> ProfileCoverage? {
         let digest = GeneratedProfileValidation.activeConversionCoverage
         guard profile.identity.count == 3,
@@ -146,7 +147,7 @@ extension BundleRuleEvidence {
               let nonModifierRuleIDs = GeneratedProfileValidation.activeConversionNonModifierRuleIDs[selected.identity],
               let absenceGroups = GeneratedProfileValidation.activeConversionReferenceAbsenceGroups[selected.identity],
               let timeReferences = GeneratedProfileValidation.activeConversionTimeReferences[selected.identity],
-              hasEligibleConversionReferences(profile, structure: structure, bindings: bindings, time: timeReferences) else {
+              hasEligibleConversionReferences(profile, structure: structure, bindings: bindings, time: timeReferences, source: source) else {
             return nil
         }
         let absenceRoster = absenceGroups.flatMap(\.references) + [timeReferences.occurredPeriod]
@@ -180,11 +181,23 @@ extension BundleRuleEvidence {
     }
 
     private static func hasEligibleConversionReferences(
-        _ profile: Profile, structure: StructuralProfileEvidence, bindings: RequiredBindingProfileEvidence, time: ConversionTimeReferences
+        _ profile: Profile,
+        structure: StructuralProfileEvidence,
+        bindings: RequiredBindingProfileEvidence,
+        time: ConversionTimeReferences,
+        source: ConversionProvenanceValidation.LogicalSource.Proof?
     ) -> Bool {
         let identity = profile.identity
         guard let role = GeneratedProfileValidation.activeConversionRoleReferences[identity],
-              let agent = GeneratedProfileValidation.activeConversionAgentShapes[identity] else {
+              let agent = GeneratedProfileValidation.activeConversionAgentShapes[identity],
+              let sourcePlan = GeneratedProfileValidation.activeConversionLogicalSources[identity] else {
+            return false
+        }
+        let sourceRuleIDs = source == nil ? sourcePlan.ruleIDs : sourcePlan.linkedRuleIDs
+        guard !profile.findings.contains(where: { sourceRuleIDs.contains($0.rule.id) }),
+              !bindings.findings.contains(where: { sourceRuleIDs.contains($0.ruleID) }),
+              sourceRuleIDs.isDisjoint(with: bindings.unresolvedRuleIDs),
+              sourceRuleIDs.isDisjoint(with: bindings.notApplicableRuleIDs) else {
             return false
         }
         let datatypeReferences = agent.verifiedReferences(in: structure, identity: identity)
@@ -195,10 +208,19 @@ extension BundleRuleEvidence {
                 return false
             }
         }
+        if let source {
+            guard source.matches(structure), source.references == sourcePlan.references else {
+                return false
+            }
+        } else if structure.findings.contains(where: { sourceRuleIDs.contains($0.rule.id) })
+                    || structure.invariantFindings.contains(where: { sourceRuleIDs.contains($0.rule.id) }) {
+            return false
+        }
         return time.containsOnlyEligibleReferences(
             profile,
             verifiedAdditional: role.verified(by: bindings, identity: identity) + datatypeReferences,
-            requiresAdditional: !datatypeReferences.isEmpty
+            requiresAdditional: !datatypeReferences.isEmpty,
+            requiredReferences: source?.references ?? []
         )
     }
 

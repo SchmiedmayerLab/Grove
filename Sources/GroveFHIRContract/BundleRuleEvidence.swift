@@ -12,6 +12,7 @@ import CryptoKit
 import Crypto
 #endif
 package import Foundation
+import ModelsR4
 
 /// Scoped evidence for an already checked Bundle and its original received bytes.
 package struct BundleRuleEvidence: Equatable, Sendable {
@@ -163,7 +164,8 @@ extension BundleRuleEvidence {
                         context: (.object(entry), root["_entry"] == nil && !StructuralRuleEvaluator.hasUnprovedModifierContext(root)),
                         root: resource,
                         result: result,
-                        targets: targets
+                        targets: targets,
+                        typed: graph.bundle.entry?[index].resource?.get() as? ModelsR4.Provenance
                     ))
                 }
             }

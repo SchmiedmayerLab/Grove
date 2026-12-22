@@ -404,6 +404,62 @@ def agent_shape_rows(coverage, applications):
     return lines + ["    ]"]
 
 
+def logical_source_rows(coverage, applications):
+    """Bind the supported literal Reference and Identifier proof to its snapshot."""
+    snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
+    core = "http://hl7.org/fhir/StructureDefinition/"
+    what = "Provenance.entity.what"
+    identifier = what + ".identifier"
+    role = {"coding": [{"system": "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role",
+                        "code": "source-record"}]}
+    kinds = [
+        (1736, identifier, "type", [{"code": "Identifier"}], [0, 0]),
+        (1761, identifier + ".type", "patternCodeableConcept", role, [0, 0, 0]),
+        (1762, identifier + ".type", "type", [{"code": "CodeableConcept"}], [0, 0, 0]),
+        (1768, identifier + ".system", "type", [{"code": "uri"}], [0, 0, 0]),
+    ]
+    prerequisites = [
+        ("Provenance.entity", 1673, 1674, []),
+        (what, 1704, 1705, [0]),
+        (identifier, 1733, 1734, [0, 0]),
+        (identifier + ".type", 1758, 1759, [0, 0, 0]),
+        (identifier + ".system", 1765, 1766, [0, 0, 0]),
+        (identifier + ".value", 1773, 1774, [0, 0, 0]),
+    ]
+    bounds = [(1722, what + ".reference", "max", "0", [0, 0], 0)]
+    for path, maximum, minimum, parents in prerequisites:
+        bounds += [(maximum, path, "max", "1", parents, 1), (minimum, path, "min", 1, parents, 1)]
+    edges = [(435, what, "Reference"), (439, identifier, "Identifier"), (444, identifier + ".system", "uri"),
+             (446, identifier + ".type", "CodeableConcept"), (449, identifier + ".value", "string")]
+    lines = ["    static let activeConversionLogicalSources: [[String]: ConversionProvenanceValidation.LogicalSource] = ["]
+    for identity, _, owners, *_ in applications:
+        snapshot = snapshots[tuple(identity)]
+
+        def finding(number, path, kind, value, parents, count, owner_ids):
+            item = coverage["rules"][number]
+            require(number in snapshot["snapshotRules"] and number in owner_ids
+                    and item == {"element": path, "path": path, "kind": kind, "value": value, "executionStatus": "unresolved"},
+                    f"unexpected logical source rule: {number}")
+            rule = f'.init(id: {number}, fingerprint: "{fingerprint(identity, "rule", item)}")'
+            return (f".init(rule: {rule}, passed: true, occurrenceCount: {count}, "
+                    f"parentIndices: {parents}, failedOccurrenceIndices: []),")
+
+        refs = []
+        for expected, path, datatype in edges:
+            number, ref = core_reference(coverage, snapshot, path, "datatype", core + datatype, "StructureDefinition")
+            require(number == expected and ref["executionStatus"] == "unresolved", "unexpected logical source reference")
+            refs.append(reference_initializer(identity, number, ref) + ",")
+        lines.append(f"        {canonical_json(identity)}: .init(")
+        lines.append("            prerequisites: [")
+        lines.extend("                " + finding(*row, owners["structural"] | owners["nested"]) for row in bounds)
+        lines.append("            ], findings: [")
+        lines.extend("                " + finding(*row, 1, owners["unresolved"]) for row in kinds)
+        lines.append("            ], references: [")
+        lines.extend("                " + ref for ref in refs)
+        lines.extend(["            ]", "        ),"])
+    return lines + ["    ]"]
+
+
 def active_provenance_swift(coverage, catalog, opaque, presence, coverage_sha):
     require(coverage["guideRevision"] == REVISION and coverage["nativeAdmissionQualified"] is False
             and digest((canonical_json(coverage)+"\n").encode()) == coverage_sha, "active Provenance coverage pin")
@@ -426,5 +482,6 @@ def active_provenance_swift(coverage, catalog, opaque, presence, coverage_sha):
                               *reference_absence_rows(coverage, identities),
                               *populated_bound_rows(coverage, identities),
                               *agent_shape_rows(coverage, apps),
+                              *logical_source_rows(coverage, apps),
                               *time_reference_rows(coverage, identities),
                               *entity_role_reference_rows(coverage, identities), "}", ""])

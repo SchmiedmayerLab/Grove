@@ -12,6 +12,7 @@ import CryptoKit
 import Crypto
 #endif
 import Foundation
+import ModelsR4
 import Testing
 
 @testable import GroveFHIRContract
@@ -106,6 +107,16 @@ struct ProvenancePopulatedBoundsTests {
         #expect(verifiedReferences.filter { agentReferences.contains($0.id) }.map(\.id) == agentReferences.sorted())
         #expect(Set([372, 375, 376, 377, 378, 379, 380, 393, 396]).isSubset(of: coverage.unresolvedReferenceIDs))
         #expect(Set([1617, 1665]).isSubset(of: coverage.unresolvedRuleIDs))
+        let source = try #require(GeneratedProfileValidation.activeConversionLogicalSources[structure.identity])
+        #expect(source.ruleIDs == [1736, 1761, 1762, 1768])
+        #expect(source.references.map(\.id) == [435, 439, 444, 446, 449])
+        #expect(verifiedReferences.filter { source.references.map(\.id).contains($0.id) } == source.references)
+        #expect(structure.findings.filter { source.ruleIDs.contains($0.rule.id) } == source.findings)
+        #expect(source.prerequisites.allSatisfy(structure.findings.contains))
+        #expect(source.ruleIDs.isSubset(of: coverage.verifiedRuleIDs))
+        #expect(coverage.unresolvedReferenceIDs.count == (fixture.entryIndex == 9 ? 35 : 25))
+        #expect(Set([436, 445]).isSubset(of: coverage.unresolvedReferenceIDs))
+        #expect(coverage.unresolvedRuleIDs.contains(1707))
         #expect(inspection.result == WearableProfileValidator.validate(graph: graph))
         #expect(inspection.result.outcome == .indeterminate && !evidence.complete)
     }
@@ -314,6 +325,194 @@ struct ProvenancePopulatedBoundsTests {
             let shape = try agentShape(in: altered)
             #expect(Self.shapeRules.isDisjoint(with: shape.findings.map(\.rule.id) + shape.invariantFindings.map(\.rule.id)))
         }
+    }
+
+    @Test
+    func logicalSourceRequiresTheOriginalClosedOccurrence() throws {
+        let root = try logicalSourceRoot()
+        let typed = try JSONDecoder().decode(Provenance.self, from: LosslessJSONValue.object(root).canonicalBytes())
+        let base = try baseStructure(root)
+        let proof = try #require(ConversionProvenanceValidation.LogicalSource.prove(root, typed: typed, structure: base))
+        #expect(proof.matches(proof.adding(to: base)))
+
+        let entity = try #require(root["entity"]?.array?.first?.object)
+        let what = try #require(entity["what"]?.object)
+        let identifier = try #require(what["identifier"]?.object)
+        let shadow: LosslessJSONValue = .object(["id": .string("shadow")])
+        let wrongCoding: LosslessJSONValue = .object([
+            "code": .string("record-version"),
+            "system": .string(GeneratedProvenanceValidation.sourceRecord.system)
+        ])
+        let badIdentifiers: [[String: LosslessJSONValue]] = [
+            ["system": .string("https://bad host/foo")],
+            ["system": .string("https://example.org/other")],
+            ["value": .string("v0:key:0:" + String(repeating: "a", count: 43))],
+            ["value": .string("v0:key:1:b" + String(repeating: "a", count: 42))],
+            ["_value": shadow],
+            ["type": .object(["coding": .array([.object(["code": .string("source-record")])])])],
+            ["type": .object(["coding": .array([wrongCoding])])]
+        ]
+        let malformed = badIdentifiers.map { changes in
+            ["what": LosslessJSONValue.object(["identifier": .object(identifier.merging(changes) { _, new in new })])]
+        }
+        let entityChanges: [[String: LosslessJSONValue]] = malformed + [
+            ["role": .string("revision")],
+            ["_role": shadow],
+            ["_what": shadow],
+            ["unknown": shadow],
+            ["modifierExtension": .array([shadow])],
+            ["what": .object(what.merging(["reference": .string("Observation/example")]) { _, new in new })],
+            ["what": .object(what.merging(["_reference": shadow]) { _, new in new })],
+            ["what": .object(what.merging(["_identifier": shadow]) { _, new in new })]
+        ]
+        for changes in entityChanges {
+            var altered = root
+            altered["entity"] = .array([.object(entity.merging(changes) { _, new in new })])
+            #expect(ConversionProvenanceValidation.LogicalSource.prove(altered, typed: typed, structure: base) == nil)
+        }
+
+        var changedRole = root
+        changedRole["entity"] = .array([.object(entity.merging(["role": .string("revision")]) { _, new in new })])
+        let otherTyped = try JSONDecoder().decode(Provenance.self, from: LosslessJSONValue.object(changedRole).canonicalBytes())
+        #expect(ConversionProvenanceValidation.LogicalSource.prove(root, typed: otherTyped, structure: base) == nil)
+
+        var dislocated = root
+        dislocated["entity"] = .array([.object(["role": .string("revision")]), .object(entity)])
+        #expect(ConversionProvenanceValidation.LogicalSource.prove(dislocated, typed: typed, structure: base) == nil)
+        for member in ["_entity", "implicitRules", "modifierExtension", "unknown"] {
+            var altered = root
+            altered[member] = shadow
+            #expect(ConversionProvenanceValidation.LogicalSource.prove(altered, typed: typed, structure: base) == nil)
+        }
+
+        let author = GeneratedProvenanceValidation.author
+        let sourceAgent: [String: LosslessJSONValue] = [
+            "type": .object(["coding": .array([.object(["system": .string(author.system), "code": .string(author.code)])])]),
+            "who": .object(["reference": .string("Device/example")])
+        ]
+        func rootWithAgents(_ agents: [LosslessJSONValue]) -> [String: LosslessJSONValue] {
+            var updated = root
+            var sourced = entity
+            sourced["agent"] = .array(agents)
+            updated["entity"] = .array([.object(sourced)])
+            return updated
+        }
+        let withAuthor = rootWithAgents([.object(sourceAgent)])
+        let typedAuthor = try JSONDecoder().decode(Provenance.self, from: LosslessJSONValue.object(withAuthor).canonicalBytes())
+        #expect(ConversionProvenanceValidation.LogicalSource.prove(withAuthor, typed: typedAuthor, structure: base) != nil)
+        #expect(ConversionProvenanceValidation.LogicalSource.prove(withAuthor, typed: typed, structure: base) == nil)
+        #expect(ConversionProvenanceValidation.LogicalSource.prove(root, typed: typedAuthor, structure: base) == nil)
+
+        let alternatives: [[LosslessJSONValue]] = [
+            [.object(sourceAgent), .object(sourceAgent)],
+            [.object(sourceAgent.merging(["type": .object(["coding": .array([wrongCoding])])]) { _, new in new })],
+            [.object(sourceAgent.merging(["_who": shadow]) { _, new in new })],
+            [.object(sourceAgent.merging(["who": .object(["reference": .string("Device/other")])]) { _, new in new })]
+        ]
+        for agents in alternatives {
+            #expect(ConversionProvenanceValidation.LogicalSource.prove(
+                rootWithAgents(agents), typed: typedAuthor, structure: base
+            ) == nil)
+        }
+    }
+
+    @Test
+    func logicalSourceReconciliationRequiresTheExactLinkedRoster() throws {
+        let root = try logicalSourceRoot()
+        let typed = try JSONDecoder().decode(Provenance.self, from: LosslessJSONValue.object(root).canonicalBytes())
+        let base = try baseStructure(root)
+        let plan = try #require(GeneratedProfileValidation.activeConversionLogicalSources[base.identity])
+        let foreign = try #require(GeneratedProfileValidation.activeConversionLogicalSources.first { $0.key != base.identity }?.value)
+        let proof = try #require(ConversionProvenanceValidation.LogicalSource.prove(root, typed: typed, structure: base))
+        let cohort = proof.adding(to: base)
+        for row in [try #require(plan.prerequisites.first), try #require(plan.findings.first)] {
+            let missing = cohort.findings.filter { $0.rule.id != row.rule.id }
+            #expect(!proof.matches(replacingFindings(in: cohort, structure: missing, invariants: cohort.invariantFindings)))
+            let foreignRow = try #require((foreign.prerequisites + foreign.findings).first { $0.rule.id == row.rule.id })
+            let spliced = missing + [foreignRow]
+            #expect(!proof.matches(replacingFindings(in: cohort, structure: spliced, invariants: cohort.invariantFindings)))
+            let forged = StructuralProfileEvidence.Finding(
+                rule: row.rule,
+                passed: true,
+                occurrenceCount: row.occurrenceCount,
+                parentIndices: row.parentIndices + [1],
+                failedOccurrenceIndices: []
+            )
+            #expect(!proof.matches(replacingFindings(in: cohort, structure: missing + [forged], invariants: cohort.invariantFindings)))
+        }
+
+        let inspected = BundleRuleEvidence.Recorder.provenance(
+            index: 0,
+            context: (.object(["resource": .object(root)]), true),
+            root: root,
+            result: .init(errors: [], unresolved: []),
+            targets: [],
+            typed: typed
+        )
+        let profile = try #require(inspected.profile)
+        let structure = try #require(inspected.structure)
+        let bindings = try #require(inspected.requiredBindings)
+        #expect(inspected.activeCoverage != nil)
+        let entryWithUnknownContent: LosslessJSONValue = .object(["resource": .object(root), "unknown": .boolean(true)])
+        let unknown = BundleRuleEvidence.Recorder.provenance(
+            index: 0,
+            context: (entryWithUnknownContent, true),
+            root: root,
+            result: .init(errors: [], unresolved: []),
+            targets: [],
+            typed: typed
+        )
+        #expect(plan.ruleIDs.isDisjoint(with: unknown.structure?.findings.map(\.rule.id) ?? []))
+        #expect(unknown.profile?.verifiedReferences.allSatisfy { !plan.references.contains($0) } == true)
+        #expect(BundleRuleEvidence.reconcileActiveProvenance(profile: profile, structure: structure, bindings: bindings, source: nil) == nil)
+        let conflictingPrerequisite = try #require(plan.prerequisites.first).rule.id
+        let conflictingBindings = RequiredBindingProfileEvidence(
+            identity: bindings.identity,
+            inventorySHA256: bindings.inventorySHA256,
+            findings: bindings.findings,
+            unresolvedRuleIDs: bindings.unresolvedRuleIDs + [conflictingPrerequisite],
+            notApplicableRuleIDs: bindings.notApplicableRuleIDs,
+            choiceApplicability: bindings.choiceApplicability
+        )
+        #expect(BundleRuleEvidence.reconcileActiveProvenance(
+            profile: profile, structure: structure, bindings: conflictingBindings, source: proof
+        ) == nil)
+        let previous = profile.verifiedReferences.filter { reference in
+            !plan.references.contains(reference)
+        }
+        let roster = Array(plan.references.dropLast())
+        let foreignEdge = try #require(foreign.references.last)
+        for references in [previous + roster, previous + roster + [foreignEdge], previous + roster + [roster[0]]] {
+            let altered = BundleRuleEvidence.Profile(
+                identity: profile.identity,
+                effectiveRuleCount: profile.effectiveRuleCount,
+                effectiveReferenceCount: profile.effectiveReferenceCount,
+                findings: profile.findings,
+                inapplicableReferences: profile.inapplicableReferences,
+                verifiedReferences: references
+            )
+            #expect(BundleRuleEvidence.reconcileActiveProvenance(
+                profile: altered, structure: structure, bindings: bindings, source: proof
+            ) == nil)
+        }
+    }
+
+    private func logicalSourceRoot() throws -> [String: LosslessJSONValue] {
+        var root = try #require(LosslessJSONValue(parsing: Self.original).object)
+        root["target"] = .array([.object(["reference": .string("Observation/example")])])
+        root["recorded"] = .string("2026-08-17T23:30:00Z")
+        let coding: LosslessJSONValue = .object([
+            "code": .string("source-record"),
+            "system": .string(GeneratedProvenanceValidation.sourceRecord.system)
+        ])
+        let identifier: LosslessJSONValue = .object([
+            "system": .string("https://example.org/source-record"),
+            "value": .string("v0:key:1:" + String(repeating: "a", count: 43)),
+            "type": .object(["coding": .array([coding])])
+        ])
+        let entity: LosslessJSONValue = .object(["role": .string("source"), "what": .object(["identifier": identifier])])
+        root["entity"] = .array([entity])
+        return root
     }
 
     private func agentShape(in root: [String: LosslessJSONValue]) throws -> StructuralProfileEvidence {

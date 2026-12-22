@@ -24121,6 +24121,176 @@ extension GeneratedProfileValidation {
             ),
         ),
     ]
+    static let activeConversionLogicalSources: [[String]: ConversionProvenanceValidation.LogicalSource] = [
+        ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance","0.10.0"]: .init(
+            prerequisites: [
+                .init(rule: .init(id: 1722, fingerprint: "117846e2f9b2c5b94212d88947fa154dac13dfe00d0670888f14a79e7d34bf4f"), passed: true, occurrenceCount: 0, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1673, fingerprint: "a2ad64d0dd2b0280930c8af6eaf7bd652412e2d6402c23c6dc1b1191b68888e1"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1674, fingerprint: "716082c08fe76f41252b91e25270bc0a1cc9a8c5a6ec68c744db91bdf1d7be47"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1704, fingerprint: "1bb0581e92115c5bc25509daf7015f952dfa89351346564d9046539730a7e754"), passed: true, occurrenceCount: 1, parentIndices: [0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1705, fingerprint: "f5e0518d8c6bd9ebce812d94da629befb2aa1f42b11781fc1c68c26758d35461"), passed: true, occurrenceCount: 1, parentIndices: [0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1733, fingerprint: "cd73c43bf7dfc51ed983d43fe760b02b604a924290e91ef6f7256b03889f7866"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1734, fingerprint: "c4b86b92c8e484c46e99743f7d7cd4d563aeeacfd19e9d2363cbace72b9c4f23"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1758, fingerprint: "1c1fb42ef7744a084aabca607cea0017de0e9542773eb11544c98e13f0ee5a75"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1759, fingerprint: "69d56ef30ffac42180d94c1127726508d1862623b5a12adcf74a1723c3ae304f"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1765, fingerprint: "737306e77776ea6bb5ddd05f622b7432f313f7b17ceebaec7d3e4383cfc37ae7"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1766, fingerprint: "fd20b5db158069909acd80c36460174166432dcd7ef00260d4b5ec48f3af69f0"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1773, fingerprint: "551b382b1fe4e0cc24d45d13eb1ac1ab6dfc8c450c1a594044ef961f273a6481"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1774, fingerprint: "6837f94f70b8b6c2edd61b4e09e75ed44e69853791871d75ea10fd355f428d16"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+            ], findings: [
+                .init(rule: .init(id: 1736, fingerprint: "cb3835725d7e91d87f0b45e07dbc738b38c80981f5792f3a7b846af52a94171a"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1761, fingerprint: "95e252641dacb88822011014196e2fe31e8a2bfe3ae9ff5c8f94cb816926806a"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1762, fingerprint: "204e0002657e92247bb03f19e0c62bba7afd6b137135ec7b3eb1c4b7b547e231"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1768, fingerprint: "70acb1199418916e51e89baa52f1eebd42c4da497d4c2312ddee8da5cc7fe6cb"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+            ], references: [
+                .init(id: 435, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "9be1c4296e46aaa73c55425c4c51d17e1f264903ffa5a3c8f4b1a9b68e29ca71", resolution: "resolved"),
+                .init(id: 439, canonical: "http://hl7.org/fhir/StructureDefinition/Identifier", fingerprint: "990ebc996a406232e30cf96b243cea9e365f775eedcedbb93cbfb6d72fe80024", resolution: "resolved"),
+                .init(id: 444, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "879fb6da392e0b8cdfd4734a358cf9a189c63667bb8658e0e7e38ac601438d02", resolution: "resolved"),
+                .init(id: 446, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "c9b10bb533d20e370517a52ec8c6092875804bfe7c2647eb32418b39454fb692", resolution: "resolved"),
+                .init(id: 449, canonical: "http://hl7.org/fhir/StructureDefinition/string", fingerprint: "9fe8d88f7cbfcf3a2ed045081745658def239a38896cf1c6d68171c36823cdd8", resolution: "resolved"),
+            ]
+        ),
+        ["org.grovealliance.fhir.healthkit#0.10.0","https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-conversion-provenance","0.10.0"]: .init(
+            prerequisites: [
+                .init(rule: .init(id: 1722, fingerprint: "b37390b7c63bd99414fcf47ec0b1d2718b3c4a3a24b22f4091871083ec6f584d"), passed: true, occurrenceCount: 0, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1673, fingerprint: "f6957c8dec6fe18724be91948f16df6aa1439c9708ef5dd1a22d1fd210679b6a"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1674, fingerprint: "cd0378d1deefb9cdf844cf96becf83b700b11154c44a27e0f6ffb56e81468dcf"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1704, fingerprint: "50c82cbf7703fc979868b9c7922ef1b3233f8467d84f3d1a11fbafb3ef440408"), passed: true, occurrenceCount: 1, parentIndices: [0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1705, fingerprint: "743cf7d6b53723bc6d7a5581ca340686c06077a31dec9a510413d6f63357b23b"), passed: true, occurrenceCount: 1, parentIndices: [0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1733, fingerprint: "138f9764efea31fda0a347b5bbe1db616e2a39664e974b2bbe63de06d7d00bc5"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1734, fingerprint: "6487d06a2d864ad8f944f10772e6e5438bfbda9bcee38b16be72853c2b160354"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1758, fingerprint: "cb0276438d28ea5ad98d9c12ae78abcd18fb6cbebc721405f3c1994779be59f7"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1759, fingerprint: "9a4355c8f006a61f61899e44eedfe56b275dd5b187ebd7d8e779eda8b4357fef"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1765, fingerprint: "c05cbd59f21b64094282813b88ea5812e685708e36f2e1373d8a2aa68636f5d0"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1766, fingerprint: "7b1e359ff9437f4acd4c00cdf41e4cdbcce63e0d3e74c43555d7883b012f0fc1"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1773, fingerprint: "53254cc2ea0f14cb08b57cef0d01e338fc699d9fad7b4a99d9017a581610fa1e"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1774, fingerprint: "18e6eb21615363db2f2bf2a54e63f10fea67d29a08c5f19ef430389ba850d17c"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+            ], findings: [
+                .init(rule: .init(id: 1736, fingerprint: "7a0052d5f965b19e81b89ec8cb30b803d9c49dfd6a873afdb15b7e1fc1714050"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1761, fingerprint: "6320533fc4c7436193610cc7ef3ea5cc752ecefab2e9c11c26c6ce25dff0a391"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1762, fingerprint: "38d18c88a98fd0ffc5978c182cedf015acf453073cbbd4c45b18fe37d25b2e11"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1768, fingerprint: "cc6222cce368786af2955652adc0919f98140dab885a72df39554af022f8e009"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+            ], references: [
+                .init(id: 435, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "9eb1027c674b581652f9f56a0f980bd0b78fb6d753b565bde1e23f2e154b9b13", resolution: "resolved"),
+                .init(id: 439, canonical: "http://hl7.org/fhir/StructureDefinition/Identifier", fingerprint: "0617c43bf93e8f9b832b862f4795e740f79d581d5ad5fe4f544ea3f7428291bc", resolution: "resolved"),
+                .init(id: 444, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "725203e3e4e41b951abefb2b93c5f69c6ccd92fe759e407c1c54abbbed6cfd4a", resolution: "resolved"),
+                .init(id: 446, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "931f895ef7ddb5c17eb49432278406ed7ad607fb61bfe0f6119c21003ac7de7b", resolution: "resolved"),
+                .init(id: 449, canonical: "http://hl7.org/fhir/StructureDefinition/string", fingerprint: "816fb749c9a9a68989480355de57c6c30d2a580ab263fe27ca1aa83821c685d2", resolution: "resolved"),
+            ]
+        ),
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance","0.10.0"]: .init(
+            prerequisites: [
+                .init(rule: .init(id: 1722, fingerprint: "5ae13d31851da0b165696758fe31ddf891bc8462c5da996f758f425d8b5a6cc1"), passed: true, occurrenceCount: 0, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1673, fingerprint: "a3e7a5d7fd966758299400c35eb0eca01dbdc4d343993785c366423bd5d03726"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1674, fingerprint: "5eb442c75356bd565a1f78f36b49ad74f6f56a090736c488edfa68aeabfdc47e"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1704, fingerprint: "e90e5e8572cbd304b362bfff5b0c2e2512eb40e02030b18e3c80a15b655092b1"), passed: true, occurrenceCount: 1, parentIndices: [0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1705, fingerprint: "2d13bfa5636a38d1c4be87156bdc9022a515789fc00f60802a02fd4cd8b988e6"), passed: true, occurrenceCount: 1, parentIndices: [0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1733, fingerprint: "9680de5b59a33d7e9b90da68a11957e3bce04f9b40d28964406c3db4b68a7f39"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1734, fingerprint: "03607b4ad90b1819d9e29a80c4efc4b22be3bda9f143ba2134c21683e76dd56d"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1758, fingerprint: "52f12494a31fd21d13d31095dc97d3fd452234d7e42dd1c419b9d6ebb327442e"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1759, fingerprint: "3ed33af1db6c189689def4a5db13a4c1e2d92fe2093f6fadfdce0d0e3319b937"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1765, fingerprint: "f2e335c0d70f9ae24d1aa32cd13199a774cc3b8e6468a63e2704114c7dbb40ca"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1766, fingerprint: "cdfdb1fff49cca5989aee5983ffa2acbd919750ee15f80de81c72311bb54c106"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1773, fingerprint: "fc15c5409e10bd6251175566e1d57b653595cd54a1f063fa9a27928e304f426b"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1774, fingerprint: "5685e214fefd0ad7a1b3b228ca8ccc97e2c1ee92291589a568061d7ea07c8db3"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+            ], findings: [
+                .init(rule: .init(id: 1736, fingerprint: "f1c4fb749ce91852eb956979023802dd8d15d6c13d0c56571fbbc59c477313f3"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1761, fingerprint: "f7d48d028761079a51c4d6b79ac32fb2a1c5881bf0ef32876fc7f844397e9548"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1762, fingerprint: "df76db6be2c2636d7d4da4d43716e4ab5bed84da5fc555ee957857a402902249"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1768, fingerprint: "9d6136d24111ab7ccc5059e17b5ccd0d0aab360d50fa2c55b4472b3b89cf6f0b"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+            ], references: [
+                .init(id: 435, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "0bb8931ebf0b57800306bb549e9c5544289ffe9e03568f15e77686686b33342f", resolution: "resolved"),
+                .init(id: 439, canonical: "http://hl7.org/fhir/StructureDefinition/Identifier", fingerprint: "c61916388936afecc5371a43e68a14c28001e75fe86b9d78086c3a7c263e5257", resolution: "resolved"),
+                .init(id: 444, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "6c6cff8ed824e2860f35ed8f5a812513792f7fdf3e6e442f516331ff206ae71b", resolution: "resolved"),
+                .init(id: 446, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "a97c7a616e3a21563c56ff11019867eb71e9921f1c3dabcfa5fe51a1c1668e8c", resolution: "resolved"),
+                .init(id: 449, canonical: "http://hl7.org/fhir/StructureDefinition/string", fingerprint: "d8b27a81362ee861ac25b694821d89cf1f92158504027a623a8b1665a703581d", resolution: "resolved"),
+            ]
+        ),
+        ["org.grovealliance.fhir.providers#0.10.0","https://grovealliance.org/fhir/providers/StructureDefinition/providers-conversion-provenance","0.10.0"]: .init(
+            prerequisites: [
+                .init(rule: .init(id: 1722, fingerprint: "92425525c92d62bacd7c0e4d26b9e120180f1bd736c8bea8dc1c1fadc74883f5"), passed: true, occurrenceCount: 0, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1673, fingerprint: "185396c6e84a641710d4897395ab3f1819fa23b62abb69abb3369ebfe6233798"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1674, fingerprint: "8493642c21a5ae8e21dae9b346996ba52071f473fc3269237330b562bf8177c2"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1704, fingerprint: "f69d0213b8abde88335e82565d10481df2c17bd6a643a48b466b69a2939bde1c"), passed: true, occurrenceCount: 1, parentIndices: [0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1705, fingerprint: "8eb391202afdb3ef95c3d9c5dadb41b9b672c0016241c90afd5df32afb58c79d"), passed: true, occurrenceCount: 1, parentIndices: [0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1733, fingerprint: "426c8489f32439584714641bccecaf87a3d31202a7b6015011065bb49834c749"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1734, fingerprint: "97c8bfe653e6350b25d14d31ab42bd5b374eba4db4beb423d59c9f5f475c859b"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1758, fingerprint: "617b08f1af94352b60f967edfcedebd4cde99729290a5c1660d41488968e0ede"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1759, fingerprint: "f1563ecca39d7c49cc6f74839bc9aedf49408e089acf49c3900e3156d9c99afb"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1765, fingerprint: "34294fe6319cee378bf55364b5f091c677ac034b9e2a55032d2fd1f40921e932"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1766, fingerprint: "daa94317da5e0568be4450b19785dba39e8a7f51bfcac43a036bbebdaf294a2c"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1773, fingerprint: "7730c89ad6571e1df2f164148e369a77c8fb98e206f8bde849efc27d975e9f4c"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1774, fingerprint: "4b0e2275747df53f7000665ab4037b7e8cdd0cfd29018f30e37cedd8d88dbadb"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+            ], findings: [
+                .init(rule: .init(id: 1736, fingerprint: "1d7fba2bf375b733db9398cd64241796bf49d0236264f464d0d1b8fa0e836eb7"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1761, fingerprint: "74529175300b4367be668a28db2797034cf14f583d306cf6707d202e6d0723ad"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1762, fingerprint: "c57af47a33700f5350c938dafdaad0737299d5d6d78440089e16b13f876d55f1"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1768, fingerprint: "d0b087984592e54ee2503daddafe859e78b3eb6518ddab61d2b04d3f85ea666c"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+            ], references: [
+                .init(id: 435, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "62f858a1021178b574f42c5889ee904b18a3e93b395266806cf964c264a448a7", resolution: "resolved"),
+                .init(id: 439, canonical: "http://hl7.org/fhir/StructureDefinition/Identifier", fingerprint: "8042109746694f6f5eafdbbfd0c2c1138ec396b47cb63a4a95267ac0b7fd7bcb", resolution: "resolved"),
+                .init(id: 444, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "7fb733656eab382b1d1d3a572c30bbe428df6bb36d77288a4013133fd94722c4", resolution: "resolved"),
+                .init(id: 446, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "7930883eee8081d3d16049e9a80c1b98108e6910987d53c0cfd76f3ad5cbce4d", resolution: "resolved"),
+                .init(id: 449, canonical: "http://hl7.org/fhir/StructureDefinition/string", fingerprint: "12b691ad673baee9f2e46703f055d5364307a0c88ccc754f1a00073e9815d2c6", resolution: "resolved"),
+            ]
+        ),
+        ["org.grovealliance.fhir.sensor#0.10.0","https://grovealliance.org/fhir/sensor/StructureDefinition/grove-sensor-conversion-provenance","0.10.0"]: .init(
+            prerequisites: [
+                .init(rule: .init(id: 1722, fingerprint: "2af6883e41f9fd9327e61e31b4c711648b9c9ded39512149c800c0ebbfc6b820"), passed: true, occurrenceCount: 0, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1673, fingerprint: "adb7cfa19d2d138e4ac2d67046f0d8572185cb65a5a00dc7fa084405a7d4c305"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1674, fingerprint: "5aa70a82ae077ee4fbedd9bfc1aa61a15da03b3a245defa932fa728eed351bef"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1704, fingerprint: "b777e019b12ba28724700b60e3de49125fd140fe695c5a7d32cf036a5206d236"), passed: true, occurrenceCount: 1, parentIndices: [0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1705, fingerprint: "66a1e57bea6dd1440f6dc8b739f7547696d34688c95e897301fd3ec5253e7552"), passed: true, occurrenceCount: 1, parentIndices: [0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1733, fingerprint: "91d23d1d0e62b933a29a2dd6aeff3e6fb768d43da2bd620d7f3eed3e5cb3b4cf"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1734, fingerprint: "38a62126f26fa91b2d704cddf0807fbced6f791bffa78ac60f51e4f8cece2ecf"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1758, fingerprint: "3436faf29aed06fea50acbe24fd9d41bef89b419e3effb0d7fc41f55ec6ecd11"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1759, fingerprint: "5ba31a7a529ea1b2797cc3f9d47a843a36dd5600670404db26b25b8dab4fbc45"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1765, fingerprint: "9c4a47cb80af291ddc39a31300ef4c6f583c338a1bdf32126a6f506f8ac607e5"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1766, fingerprint: "e1bd045fd10f51c5cf28500ff902b5c25ea47ec72fce141cfde0972e834e77be"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1773, fingerprint: "19a42b97fee59a2b16044835fb164f913739924bb419c9a18227f584d114ef73"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1774, fingerprint: "3f50e331665eab579b52483ea8678ee9d6f5d949a5aab8416d36ce250633c7d3"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+            ], findings: [
+                .init(rule: .init(id: 1736, fingerprint: "f5c70515ab682c71a042607cbab21c9618f30b84ab99eb2a3f4bf9145327f844"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1761, fingerprint: "87edb7172a1139628d32df2a9cc355e0e6535582c098c33435f78dbba4519bda"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1762, fingerprint: "28eb3c6ce18a5d2bce35bae8c4f0cf20c6e5519ec7bd1a76f57a0700490235ad"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1768, fingerprint: "3473c15edf2a44cf85dc170fe27d4b3c8309898f6108c8523309919c42c2b4b2"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+            ], references: [
+                .init(id: 435, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "e633fff955a33173eea150e2b16ed181b03c18c87745c2674e5d22ad6fd50f94", resolution: "resolved"),
+                .init(id: 439, canonical: "http://hl7.org/fhir/StructureDefinition/Identifier", fingerprint: "d69afd60e164444425f652f79a6d525ec104c147668abaa7f2cb4efa0fb1b660", resolution: "resolved"),
+                .init(id: 444, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "55577c6aecd6bd95803fe26c911f4ecc9716e5ece41dff902f6e5c99e470d212", resolution: "resolved"),
+                .init(id: 446, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "ce08b352f4a87378c23b6fc9402ef86ff2dcc227557fc174c2fa7fa85146a1ed", resolution: "resolved"),
+                .init(id: 449, canonical: "http://hl7.org/fhir/StructureDefinition/string", fingerprint: "5b023682a8ce83346e645505278f3f0f6dc6ce228d98308fd4632298e9dff838", resolution: "resolved"),
+            ]
+        ),
+        ["org.grovealliance.fhir.sensorkit#0.10.0","https://grovealliance.org/fhir/sensorkit/StructureDefinition/sensorkit-conversion-provenance","0.10.0"]: .init(
+            prerequisites: [
+                .init(rule: .init(id: 1722, fingerprint: "55f4d9e7ca4610c5e408eac65e3a743914b3cc2796616eaab7dfcbf38de9ff61"), passed: true, occurrenceCount: 0, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1673, fingerprint: "a8592732a65b3354c00929eb5e7943a84332512060aa703bc86cc6d7aaad5370"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1674, fingerprint: "8443a4ed94eb7fd7c9a2165c5c26a7aea79f4e13b3c721515bc3b088d351b8bf"), passed: true, occurrenceCount: 1, parentIndices: [], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1704, fingerprint: "d7379dddf8c1ddc391bfc9010247b87d5c526a336e2f83158d686811132e5b04"), passed: true, occurrenceCount: 1, parentIndices: [0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1705, fingerprint: "e3c968674ebc3aa41a9c5d07620d241a76249681c68cb6db2cf8fe5fb25a7886"), passed: true, occurrenceCount: 1, parentIndices: [0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1733, fingerprint: "a1cbfadefd0cdf5d7edec4890dc2f42b327f70704ff5595d64796d5bed339061"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1734, fingerprint: "9c7b1ff4e7951a8b054d67d1fe3d5708c496080142867a7c8269e8802ac65d94"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1758, fingerprint: "7a9cf063dbd92f085b9bc8b428d359e2a4d525c607a804212c3eb8a983a93e37"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1759, fingerprint: "dd4dccba50682b61b525904c2e38033cad3a60ad31cb806ceeff141b92da86d9"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1765, fingerprint: "b48a9cfb3daadfa0139f6f78a25ed5099d3e3923eda55b9fe33b8a41455a4058"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1766, fingerprint: "970b2cb42aa71a9c1e449b6fea71baa3bd18d053249586bd3917d1a4f7287c21"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1773, fingerprint: "73af598d92851e6313253fb641627a2d9b08022135839766b86e3ac7f29f7c9e"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1774, fingerprint: "a01d94e817fe4f7290584d7cede070eaefcdb5baea2e1e750cfd508a757d3401"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+            ], findings: [
+                .init(rule: .init(id: 1736, fingerprint: "9ae58cbbcf4c26bfa218651dd3d72e341437b93bb391bbe2434a33de39ecb509"), passed: true, occurrenceCount: 1, parentIndices: [0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1761, fingerprint: "49fcc046735198cd5b8014a1440730ad517c8e32076f133bb160aff2c342f60d"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1762, fingerprint: "2314fb048fc2d46162d32fa28c6166963ffad8d39c405378b18bb7e5b6749e95"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+                .init(rule: .init(id: 1768, fingerprint: "d859d97aba5275efeb4fdb237b536e1d1d2dd0e453b59428d43c6d297b13903d"), passed: true, occurrenceCount: 1, parentIndices: [0, 0, 0], failedOccurrenceIndices: []),
+            ], references: [
+                .init(id: 435, canonical: "http://hl7.org/fhir/StructureDefinition/Reference", fingerprint: "f756b0f2a4179a6ca19f78ddaab2d06de6399a847390437707b9c76f245cbd6f", resolution: "resolved"),
+                .init(id: 439, canonical: "http://hl7.org/fhir/StructureDefinition/Identifier", fingerprint: "e0d184c1fe3de8730bbe0408a78c6be3dacb7a2431801c73d9961b5c9aa5db1d", resolution: "resolved"),
+                .init(id: 444, canonical: "http://hl7.org/fhir/StructureDefinition/uri", fingerprint: "1658781481f20bb8cbf4672e6048c0f1352c2023dcef7b889940c4b950380334", resolution: "resolved"),
+                .init(id: 446, canonical: "http://hl7.org/fhir/StructureDefinition/CodeableConcept", fingerprint: "7740d7b5e1aad6106d7ef44941be4e15444328a512bba05d5d676bd3c21d29cd", resolution: "resolved"),
+                .init(id: 449, canonical: "http://hl7.org/fhir/StructureDefinition/string", fingerprint: "2a8d449ea3b7a38d6d2df8ac690f9df0f036820e2e861bf2a9e95249dc98c825", resolution: "resolved"),
+            ]
+        ),
+    ]
     static let activeConversionTimeReferences: [[String]: BundleRuleEvidence.ConversionTimeReferences] = [
         ["org.grovealliance.fhir.health-connect#0.10.0","https://grovealliance.org/fhir/health-connect/StructureDefinition/health-connect-conversion-provenance","0.10.0"]: .init(
             recorded: .init(id: 468, canonical: "http://hl7.org/fhir/StructureDefinition/instant", fingerprint: "fe48fda9bfa342ad5ad900d6266c8acb661ab9d6438d058e1b970724ed0949ec", resolution: "resolved"),

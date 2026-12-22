@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import ModelsR4
 
 
 extension BundleRuleEvidence {
@@ -31,11 +32,17 @@ extension BundleRuleEvidence {
         }
 
         func containsOnlyEligibleReferences(
-            _ profile: Profile, verifiedAdditional: [ReferenceObligation.Reference] = [], requiresAdditional: Bool = false
+            _ profile: Profile,
+            verifiedAdditional: [ReferenceObligation.Reference] = [],
+            requiresAdditional: Bool = false,
+            requiredReferences: [ReferenceObligation.Reference] = []
         ) -> Bool {
             let verified = profile.verifiedReferences
             let dateTime = verified.contains(occurredDateTime)
-            let remaining = verified.filter { $0 != recorded && $0 != occurredDateTime }
+            guard requiredReferences.allSatisfy(verified.contains) else {
+                return false
+            }
+            let remaining = verified.filter { $0 != recorded && $0 != occurredDateTime && !requiredReferences.contains($0) }
             let complete = remaining.count == verifiedAdditional.count && remaining.allSatisfy(verifiedAdditional.contains)
             return (complete || (!requiresAdditional && remaining.isEmpty))
                 && dateTime == profile.inapplicableReferences.contains(occurredPeriod)
@@ -173,44 +180,35 @@ extension BundleRuleEvidence.Recorder {
         context: (entry: LosslessJSONValue, hasKnownEnvelope: Bool),
         root: [String: LosslessJSONValue],
         result: ProfileValidationResult,
-        targets: [BundleRuleEvidence.Target]
+        targets: [BundleRuleEvidence.Target],
+        typed: Provenance? = nil
     ) -> BundleRuleEvidence.ProvenanceEvidence {
         let canonical = singleClaim(root)
         let selected = canonical.flatMap(BundleRuleAttributionCatalog.profile(canonical:))
         // The exact transform, source entity and opaque value are checked by ExchangeGraph.
         // The written role also has to be the known required R4 code. This is membership only.
-        let role = root["entity"]?.array?.first?.object?["role"]?.string
-        let canAttribute = root["implicitRules"] == nil && root["_implicitRules"] == nil && root["modifierExtension"] == nil
         let hasKnownEntry = root["_resourceType"] == nil && root["_meta"] == nil
             && StructuralRuleEvaluator.modifierContextIsKnown(context.entry)
         let exactContext = hasKnownEntry && hasPinnedConversionContext(context, root: root)
-        let structure = selected.flatMap { conversionStructure(root, identity: $0.identity, exactContext: exactContext) }
+        let baseStructure = selected.flatMap { conversionStructure(root, identity: $0.identity, exactContext: exactContext) }
+        let logicalSource = exactContext ? logicalSourceProof(root, entry: context.entry, typed: typed, structure: baseStructure) : nil
+        let structure = baseStructure.map { logicalSource?.adding(to: $0) ?? $0 }
         let requiredBindings = selected.flatMap { RequiredBindingEvaluator.evaluate(.object(root), profileIdentity: $0.identity) }
         let profile = selected.map { selected in
             let references = exactContext
-                ? provenanceReferences(root, identity: selected.identity, bindings: requiredBindings, structure: structure)
+                ? provenanceReferences(
+                    root,
+                    identity: selected.identity,
+                    bindings: requiredBindings,
+                    structure: structure,
+                    sourceReferences: logicalSource?.references ?? []
+                )
                 : (verified: [], inapplicable: [])
-            var findings = [1478, 1479, 1694, 1770].compactMap { id in
-                let roleMember = role == "source" && GeneratedProvenanceValidation.entityRoleCodes.contains("source")
-                let verified = canAttribute && (id != 1694 || roleMember)
-                return finding(selected, id, verified ? .verified : .unresolved, [index])
-            }
-            if let structure {
-                for occurrence in ConversionProvenanceValidation.rolePatternOccurrences(in: root, structure: structure) {
-                    guard let fingerprint = selected.fingerprints[occurrence.ruleID] else { continue }
-                    findings.append(.init(
-                        rule: .init(id: occurrence.ruleID, fingerprint: fingerprint),
-                        status: .verified,
-                        entryIndices: [index],
-                        resourceLocation: occurrence.location
-                    ))
-                }
-            }
             return BundleRuleEvidence.Profile(
                 identity: selected.identity,
                 effectiveRuleCount: selected.effectiveRuleCount,
                 effectiveReferenceCount: selected.effectiveReferenceCount,
-                findings: findings.sorted { $0.rule.id < $1.rule.id },
+                findings: conversionFindings(root, selected: selected, structure: structure, index: index),
                 inapplicableReferences: references.inapplicable,
                 verifiedReferences: references.verified
             )
@@ -224,15 +222,58 @@ extension BundleRuleEvidence.Recorder {
             supportsTargetInspection: canonical.map { GeneratedProvenanceValidation.observationTargets.keys.contains($0) } == true,
             targets: targets,
             referenceObligations: selected?.referenceObligations ?? [],
-            activeCoverage: hasKnownEntry ? Self.reconcile(profile: profile, structure: structure, bindings: requiredBindings) : nil
+            activeCoverage: hasKnownEntry
+                ? Self.reconcile(profile: profile, structure: structure, bindings: requiredBindings, source: logicalSource)
+                : nil
         )
+    }
+
+    private static func conversionFindings(
+        _ root: [String: LosslessJSONValue],
+        selected: BundleRuleAttributionCatalog.Profile,
+        structure: StructuralProfileEvidence?,
+        index: Int
+    ) -> [BundleRuleEvidence.Finding] {
+        let role = root["entity"]?.array?.first?.object?["role"]?.string
+        let canAttribute = root["implicitRules"] == nil && root["_implicitRules"] == nil && root["modifierExtension"] == nil
+        var findings = [1478, 1479, 1694, 1770].compactMap { id in
+            let roleMember = role == "source" && GeneratedProvenanceValidation.entityRoleCodes.contains("source")
+            let verified = canAttribute && (id != 1694 || roleMember)
+            return finding(selected, id, verified ? .verified : .unresolved, [index])
+        }
+        if let structure {
+            for occurrence in ConversionProvenanceValidation.rolePatternOccurrences(in: root, structure: structure) {
+                guard let fingerprint = selected.fingerprints[occurrence.ruleID] else { continue }
+                findings.append(.init(
+                    rule: .init(id: occurrence.ruleID, fingerprint: fingerprint),
+                    status: .verified,
+                    entryIndices: [index],
+                    resourceLocation: occurrence.location
+                ))
+            }
+        }
+        return findings.sorted { $0.rule.id < $1.rule.id }
+    }
+
+    private static func logicalSourceProof(
+        _ root: [String: LosslessJSONValue],
+        entry: LosslessJSONValue,
+        typed: Provenance?,
+        structure: StructuralProfileEvidence?
+    ) -> ConversionProvenanceValidation.LogicalSource.Proof? {
+        guard let typed, let structure, let entry = entry.object,
+              entry.keys.allSatisfy({ $0 == "resource" || $0 == "fullUrl" || $0 == "extension" }) else {
+            return nil
+        }
+        return ConversionProvenanceValidation.LogicalSource.prove(root, typed: typed, structure: structure)
     }
 
     private static func provenanceReferences(
         _ root: [String: LosslessJSONValue],
         identity: [String],
         bindings: RequiredBindingProfileEvidence?,
-        structure: StructuralProfileEvidence?
+        structure: StructuralProfileEvidence?,
+        sourceReferences: [BundleRuleEvidence.ReferenceObligation.Reference]
     ) -> (verified: [BundleRuleEvidence.ReferenceObligation.Reference], inapplicable: [BundleRuleEvidence.ReferenceObligation.Reference]) {
         let absence = GeneratedProfileValidation.activeConversionReferenceAbsenceGroups[identity] ?? []
         let time = GeneratedProfileValidation.activeConversionTimeReferences[identity]?.classify(root)
@@ -241,7 +282,7 @@ extension BundleRuleEvidence.Recorder {
             GeneratedProfileValidation.activeConversionAgentShapes[identity]?.verifiedReferences(in: $0, identity: identity)
         } ?? []
         let inapplicable = absence.filter { $0.isAbsent(in: root) }.flatMap(\.references) + (time?.inapplicable ?? [])
-        return (((time?.verified ?? []) + role + agent).sorted { $0.id < $1.id }, inapplicable.sorted { $0.id < $1.id })
+        return (((time?.verified ?? []) + role + agent + sourceReferences).sorted { $0.id < $1.id }, inapplicable.sorted { $0.id < $1.id })
     }
 
     private static func hasPinnedConversionContext(
@@ -263,12 +304,13 @@ extension BundleRuleEvidence.Recorder {
     private static func reconcile(
         profile: BundleRuleEvidence.Profile?,
         structure: StructuralProfileEvidence?,
-        bindings: RequiredBindingProfileEvidence?
+        bindings: RequiredBindingProfileEvidence?,
+        source: ConversionProvenanceValidation.LogicalSource.Proof?
     ) -> BundleRuleEvidence.ProfileCoverage? {
         guard let profile, let structure, let bindings else {
             return nil
         }
-        return BundleRuleEvidence.reconcileActiveProvenance(profile: profile, structure: structure, bindings: bindings)
+        return BundleRuleEvidence.reconcileActiveProvenance(profile: profile, structure: structure, bindings: bindings, source: source)
     }
 
     static func singleClaim(_ root: [String: LosslessJSONValue]) -> String? {
