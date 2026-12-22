@@ -13,10 +13,9 @@ import SensorKit
 /// Holds only immutable public ECG facts between the native callbacks of one fetch.
 ///
 /// A session is delivered once its begin, active and end states have arrived. A session that has them all but can't be
-/// assembled (inconsistent facts, invalid timing, no voltage samples), a fragment of a session that already finished
-/// and is not forgotten, and a fragment of a session that is not pending and whose begin state isn't in the
-/// same callback, is skipped and counted instead of failing the fetch. That last fragment can't become a session,
-/// since every session needs its begin state.
+/// assembled (invalid timing, no voltage samples), a fragment of a session that already finished and is not forgotten, and
+/// a fragment of a session that is not pending and whose begin state isn't in the same callback, is skipped and counted
+/// instead of failing the fetch. That last fragment can't become a session, since every session needs its begin state.
 ///
 /// The sessions of one device are expected not to overlap in time, so an unfinished session ends when a callback
 /// carries data of another session and none of its own: ``finishPending(supersededBy:)`` then assembles it as a
@@ -108,8 +107,7 @@ struct SensorKitECGAssembly {
             guard let entry = pending[identifier], entry.hasEveryState else {
                 continue
             }
-            if let merged = try? Self.merged(entry.groups, identifier: identifier),
-               let sessions = try? SensorKitECGSession.process(merged) {
+            if let sessions = try? SensorKitECGSession.process(entry.groups) {
                 output.sessions += sessions
             } else {
                 skipped.insert(identifier)
@@ -139,10 +137,9 @@ struct SensorKitECGAssembly {
                 continue
             }
             finished.insert(identifier)
-            if let merged = try? Self.merged(entry.groups, identifier: identifier),
-               let session = SensorKitECGSession.processLeniently(merged).first {
-                output.sessions.append(session)
-            } else {
+            let sessions = SensorKitECGSession.processLeniently(entry.groups)
+            output.sessions += sessions
+            if sessions.isEmpty {
                 output.skippedSessionCount += 1
                 entryCount -= entry.entryCount
             }
@@ -179,19 +176,5 @@ extension SensorKitECGAssembly {
     /// a group without readings.
     fileprivate static func entryCount(of group: SensorKitECGSession.InputGroup) -> Int {
         max(1, group.readings.reduce(0) { $0 + max(1, $1.samples.count) })
-    }
-
-    fileprivate static func merged(
-        _ groups: [SensorKitECGSession.InputGroup],
-        identifier: String
-    ) throws -> [SensorKitECGSession.InputGroup] {
-        try Dictionary(grouping: groups, by: \.state).map { state, parts in
-            guard let first = parts.first, parts.allSatisfy({ $0.guidance == first.guidance }) else {
-                throw SensorKitECGSession.ProcessingError.inconsistentSession
-            }
-            return SensorKitECGSession.InputGroup(
-                identifier: identifier, state: state, guidance: first.guidance, readings: parts.flatMap(\.readings)
-            )
-        }
     }
 }

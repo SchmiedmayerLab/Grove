@@ -724,12 +724,11 @@ extension SampleCountFetcherPropertyTests {
                     continue
                 }
                 known.insert(identifier)
-                let merged = try? modelMerged(session.groups)
-                let count = complete ? merged.flatMap { try? SensorKitECGSession.process($0).count }
-                    : merged.flatMap { SensorKitECGSession.processLeniently($0).isEmpty ? nil : 1 }
-                if let count {
-                    deliveredCount += count
-                } else {
+                let sessions = complete
+                    ? (try? SensorKitECGSession.process(session.groups)) ?? []
+                    : SensorKitECGSession.processLeniently(session.groups)
+                deliveredCount += sessions.count
+                if sessions.isEmpty {
                     entries -= session.entries
                 }
             }
@@ -798,23 +797,6 @@ extension SampleCountFetcherPropertyTests {
         return (nil, false)
     }
 
-    /// The groups of one session merged into one group per state, or an error when the parts of a state disagree.
-    @available(iOS 18, *)
-    fileprivate static func modelMerged(_ groups: [SensorKitECGSession.InputGroup]) throws -> [SensorKitECGSession.InputGroup] {
-        var result: [SensorKitECGSession.InputGroup] = []
-        for state in [SRElectrocardiogramSession.State.begin, .active, .end] {
-            let parts = groups.filter { $0.state == state }
-            guard let first = parts.first else {
-                continue
-            }
-            guard parts.allSatisfy({ $0.guidance == first.guidance }) else {
-                throw SensorKitECGSession.ProcessingError.inconsistentSession
-            }
-            result.append(.init(identifier: first.identifier, state: state, guidance: first.guidance, readings: parts.flatMap(\.readings)))
-        }
-        return result
-    }
-
     /// The sessions one fetch over `results` delivers under the documented session rules, without retained results or
     /// limits: a session starts at a result with its begin state, and ends with all its states, or when a result carries
     /// data of another session and none of its own. A later fragment of an ended session, and a fragment of a session
@@ -839,7 +821,7 @@ extension SampleCountFetcherPropertyTests {
         func end(_ identifiers: some Sequence<String>, complete: Bool) {
             var sessions: [SensorKitECGSession] = []
             for identifier in identifiers {
-                if let groups = pending.removeValue(forKey: identifier)?.groups, let groups = try? modelMerged(groups) {
+                if let groups = pending.removeValue(forKey: identifier)?.groups {
                     sessions += complete ? ((try? SensorKitECGSession.process(groups)) ?? []) : SensorKitECGSession.processLeniently(groups)
                 }
                 finished.insert(identifier)
