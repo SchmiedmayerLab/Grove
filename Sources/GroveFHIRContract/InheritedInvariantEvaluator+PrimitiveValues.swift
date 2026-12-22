@@ -63,9 +63,9 @@ extension InheritedInvariantEvaluator.Arm {
             }
         case "code":
             return value.utf8.allSatisfy { (33...126).contains($0) }
-        case "uri" where member.name == "type" && value.utf8.allSatisfy((0..<128).contains) && ResourceType(rawValue: value) != nil:
+        case "uri" where member.name == "type" && ResourceType(rawValue: value) != nil:
             // Reference.type writes a known R4 resource name as a relative URI.
-            return true
+            return value.utf8.allSatisfy { $0 < 0x80 }
         case "uri" where value.hasPrefix("urn:uuid:"):
             return value.utf8.count == 45 && UUID(uuidString: String(value.dropFirst("urn:uuid:".count))) != nil
         case "uri", "url", "canonical":
