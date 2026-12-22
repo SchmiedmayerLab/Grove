@@ -143,10 +143,16 @@ struct InheritedInvariantEvaluatorTests {
         let findings = result.invariantFindings.filter { $0.rule.id == id }
         #expect(findings.map(\.occurrenceIndices) == [[0], [1], [2], [3], [4]])
         #expect(findings.map(\.passed) == [true, true, false, false, true])
+        let timestamp = try evaluate(
+            #"{"resourceType":"Observation","extension":[{"url":"https://example.org/a","valueDateTime":"2026-12-21T03:00:00Z"}]}"#,
+            profile: heartRate
+        )
+        #expect(timestamp.invariantFindings.first { $0.rule.id == id }?.passed == true)
         for invalid in [
             #"{"resourceType":"Observation","extension":[{"url":"https://example.org/a","valueCode":"yes"},{"url":"https://example.org/b","valueCode":"x","valueString":"y"}]}"#,
             #"{"resourceType":"Observation","extension":[{"url":"https://example.org/a","valueCode":"yes","_valueCode":[{"id":"malformed"}]}]}"#,
             #"{"resourceType":"Observation","extension":[{"url":"https://example.org/a","valueUnknown":"x"}]}"#,
+            #"{"resourceType":"Observation","extension":[{"url":"https://example.org/a","valueDateTime":"2026-02-30T03:00:00Z"}]}"#,
             #"{"resourceType":"Observation","extension":[{"url":"https://example.org/a","extension":[null]}]}"#
         ] {
             let deferred = try evaluate(invalid, profile: heartRate)
