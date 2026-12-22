@@ -191,7 +191,7 @@ extension ExchangeGraphAssembler {
         device.status = FHIRPrimitive(.active)
         device.deviceName = [DeviceDeviceName(name: name.asFHIRStringPrimitive(), type: FHIRPrimitive(.userFriendlyName))]
         var versions = [DeviceVersion(
-            type: CodeableConcept(coding: [Coding(code: "531975", display: "MDC_ID_PROD_SPEC_SW", system: Canonicals.mdc)]),
+            type: CodeableConcept(coding: [mdcVersionCoding(profile: profile, slice: "applicationVersion")]),
             value: version.asFHIRStringPrimitive()
         )]
         if let build {
@@ -252,18 +252,14 @@ extension ExchangeGraphAssembler {
 
     private static func recordingVersions(of device: RecordingDevice) -> [DeviceVersion] {
         var versions: [DeviceVersion] = []
-        for (value, code, display) in [
-            (device.hardwareVersion, "531974", "MDC_ID_PROD_SPEC_HW"),
-            (device.firmwareVersion, "531976", "MDC_ID_PROD_SPEC_FW"),
-            (device.softwareVersion, "531975", "MDC_ID_PROD_SPEC_SW")
+        for (value, slice) in [
+            (device.hardwareVersion, "hardwareVersion"),
+            (device.firmwareVersion, "firmwareVersion"),
+            (device.softwareVersion, "softwareVersion")
         ] {
             if let value = value?.nonBlank {
                 versions.append(DeviceVersion(
-                    type: CodeableConcept(coding: [Coding(
-                        code: code.asFHIRStringPrimitive(),
-                        display: display.asFHIRStringPrimitive(),
-                        system: Canonicals.mdc
-                    )]),
+                    type: CodeableConcept(coding: [mdcVersionCoding(profile: Profile.groveRecordingDevice, slice: slice)]),
                     value: value.asFHIRStringPrimitive()
                 ))
             }
@@ -303,6 +299,23 @@ extension ExchangeGraphAssembler {
     /// `elements`, or `nil` for an element FHIR forbids stating empty.
     private static func nonEmpty<Element>(_ elements: [Element]) -> [Element]? { // swiftlint:disable:this discouraged_optional_collection
         elements.isEmpty ? nil : elements
+    }
+
+    /// Select a Device version type from the same generated profile and terminology evidence used for validation.
+    private static func mdcVersionCoding(profile: FHIRPrimitive<Canonical>, slice name: String) -> Coding {
+        guard let canonical = profile.value?.url.absoluteString,
+              let slice = GeneratedProfileValidation.devices[canonical]?.slices["version"]?.first(where: { $0.name == name }),
+              slice.system == Canonicals.mdc.value?.url.absoluteString,
+              let display = slice.preferredDisplay,
+              let edition = slice.preferredVersion else {
+            preconditionFailure("Missing generated MDC Device version type")
+        }
+        return Coding(
+            code: slice.code.asFHIRStringPrimitive(),
+            display: display.asFHIRStringPrimitive(),
+            system: Canonicals.mdc,
+            version: edition.asFHIRStringPrimitive()
+        )
     }
 
     private static func groveVersion(_ code: String, _ display: String, _ value: String) -> DeviceVersion {
