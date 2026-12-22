@@ -146,8 +146,10 @@ extension StructuralRuleEvaluator {
         ) {
             if !node.passed.isEmpty {
                 recordBounds(
-                    node.passed, counts: parents.map { .init(parent: $0, count: 0) },
-                    canonicalProfile: canonicalProfile, accounted: &accounted
+                    node.passed,
+                    counts: parents.map { .init(parent: $0, count: 0) },
+                    canonicalProfile: canonicalProfile,
+                    accounted: &accounted
                 )
             }
             for id in node.absent where accounted.insert(id).inserted {
@@ -166,8 +168,11 @@ extension StructuralRuleEvaluator {
                 let identity = ProfileRuleIdentity.bound(id: id, canonicalRule: rule, canonicalProfile: canonicalProfile)
                 for count in counts {
                     findings.append(.init(
-                        rule: identity, passed: true, occurrenceCount: count.count,
-                        parentIndices: count.parent, failedOccurrenceIndices: []
+                        rule: identity,
+                        passed: true,
+                        occurrenceCount: count.count,
+                        parentIndices: count.parent,
+                        failedOccurrenceIndices: []
                     ))
                 }
                 mappedCount += 1
