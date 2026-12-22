@@ -46,6 +46,16 @@ extension BundleRuleEvidence {
         package var executedRuleIDs: [Int] { (verifiedRuleIDs + failedRuleIDs).sorted() }
     }
 
+    struct ActiveConversionProofs {
+        let source: ConversionProvenanceValidation.OccurrencePlan.Proof?
+        let version: ConversionProvenanceValidation.OccurrencePlan.Proof?
+        let activity: ConversionProvenanceValidation.OccurrencePlan.Proof?
+
+        var references: [ReferenceObligation.Reference] {
+            (source?.references ?? []) + (version?.references ?? []) + (activity?.references ?? [])
+        }
+    }
+
     private struct CoverageScope {
         let identity: [String]
         let inventorySHA256: String
@@ -154,8 +164,10 @@ extension BundleRuleEvidence {
         structure: StructuralProfileEvidence,
         bindings: RequiredBindingProfileEvidence,
         source: ConversionProvenanceValidation.LogicalSource.Proof?,
-        recordVersion: ConversionProvenanceValidation.OccurrencePlan.Proof? = nil
+        recordVersion: ConversionProvenanceValidation.OccurrencePlan.Proof? = nil,
+        activity: ConversionProvenanceValidation.OccurrencePlan.Proof? = nil
     ) -> ProfileCoverage? {
+        let proofs = ActiveConversionProofs(source: source, version: recordVersion, activity: activity)
         let digest = GeneratedProfileValidation.activeConversionCoverage
         guard profile.identity.count == 3,
               BundleRuleAttributionCatalog.inventorySHA256 == digest,
@@ -171,9 +183,7 @@ extension BundleRuleEvidence {
               let nonModifierRuleIDs = GeneratedProfileValidation.activeConversionNonModifierRuleIDs[selected.identity],
               let absenceGroups = GeneratedProfileValidation.activeConversionReferenceAbsenceGroups[selected.identity],
               let timeReferences = GeneratedProfileValidation.activeConversionTimeReferences[selected.identity],
-              hasEligibleConversionReferences(
-                  profile, structure: structure, bindings: bindings, time: timeReferences, proofs: (source, recordVersion)
-              ) else {
+              hasEligibleConversionReferences(profile, structure: structure, bindings: bindings, time: timeReferences, proofs: proofs) else {
             return nil
         }
         let absenceRoster = absenceGroups.flatMap(\.references) + [timeReferences.occurredPeriod]
@@ -211,7 +221,7 @@ extension BundleRuleEvidence {
         structure: StructuralProfileEvidence,
         bindings: RequiredBindingProfileEvidence,
         time: ConversionTimeReferences,
-        proofs: (source: ConversionProvenanceValidation.OccurrencePlan.Proof?, version: ConversionProvenanceValidation.OccurrencePlan.Proof?)
+        proofs: ActiveConversionProofs
     ) -> Bool {
         let identity = profile.identity
         guard let role = GeneratedProfileValidation.activeConversionRoleReferences[identity],
@@ -220,6 +230,13 @@ extension BundleRuleEvidence {
               let versionPlan = GeneratedProfileValidation.activeConversionRecordVersions[identity],
               sourcePlan.accepts(proofs.source, profile: profile, structure: structure, bindings: bindings),
               versionPlan.accepts(proofs.version, profile: profile, structure: structure, bindings: bindings) else {
+            return false
+        }
+        if let activity = GeneratedProfileValidation.activeConversionActivities[identity] {
+            guard activity.accepts(proofs.activity, profile: profile, structure: structure, bindings: bindings) else {
+                return false
+            }
+        } else if proofs.activity != nil {
             return false
         }
         let datatypeReferences = agent.verifiedReferences(in: structure, identity: identity)
@@ -234,7 +251,7 @@ extension BundleRuleEvidence {
             profile,
             verifiedAdditional: role.verified(by: bindings, identity: identity) + datatypeReferences,
             requiresAdditional: !datatypeReferences.isEmpty,
-            requiredReferences: (proofs.source?.references ?? []) + (proofs.version?.references ?? [])
+            requiredReferences: proofs.references
         )
     }
 

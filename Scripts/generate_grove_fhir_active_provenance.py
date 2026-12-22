@@ -3,7 +3,9 @@
 # SPDX-License-Identifier: MIT
 
 """Six effective conversion snapshots. Snapshot target alternatives and catalog direct claims are distinct."""
-from generate_grove_fhir_profile_validation import RESOURCE_COPY_REVISION, REVISION, canonical_json, digest, required_imposed_profiles
+from generate_grove_fhir_profile_validation import (
+    RESOURCE_COPY_COVERAGE_SHA256, RESOURCE_COPY_REVISION, REVISION, canonical_json, digest, required_imposed_profiles,
+)
 from generate_grove_fhir_heart_rate_admission import application_rows, profile_applications
 from generate_grove_fhir_retraction_admission import fingerprint
 from generate_grove_fhir_provenance_validation import ENTITY_ROLES, RECORD_VERSION
@@ -617,6 +619,44 @@ def record_version_rows(coverage, applications, protocol):
     return lines + ["    ]"]
 
 
+def activity_rows(coverage, applications, coverage_sha):
+    declaration = "    static let activeConversionActivities: [[String]: ConversionProvenanceValidation.OccurrencePlan] = "
+    if coverage_sha != RESOURCE_COPY_COVERAGE_SHA256:
+        return [declaration + "[:]"]
+    root = "https://grovealliance.org/fhir/"
+    owners = {
+        ("org.grovealliance.fhir." + name + "#0.10.0", root + name + "/StructureDefinition/" + name + "-conversion-provenance", "0.10.0")
+        for name in ("healthkit", "providers")
+    }
+    snapshots = {tuple(snapshot["identity"]): snapshot for snapshot in coverage["snapshots"]}
+    path = "Provenance.activity"
+    pattern = {"coding": [{"system": "http://terminology.hl7.org/CodeSystem/iso-21089-lifecycle", "code": "transform"}]}
+    lines = [declaration + "["]
+    selected = set()
+    for identity, _, rule_owners, *_ in applications:
+        owner = tuple(identity)
+        if owner not in owners:
+            continue
+        snapshot = snapshots[owner]
+        number, ref = core_reference(coverage, snapshot, path, "datatype",
+                                     "http://hl7.org/fhir/StructureDefinition/CodeableConcept", "StructureDefinition")
+        require(number == 359 and ref["executionStatus"] == "unresolved"
+                and ref["availableCandidates"] == ref["candidates"]
+                and 1569 in rule_owners["unresolved"] and 358 in snapshot["references"],
+                f"unexpected Provenance activity obligations: {identity}")
+        lines.extend([f"        {canonical_json(identity)}: .init(",
+                      "            prerequisites: [], invariantPrerequisites: [], findings: ["])
+        for rule_id, kind, value in ((1575, "patternCodeableConcept", pattern), (1576, "type", [{"code": "CodeableConcept"}])):
+            lines.append("                " + occurrence_finding(
+                coverage, snapshot, identity, rule_id, path, kind, value, [], 1, rule_owners["unresolved"]
+            ))
+        lines.extend(["            ], references: [", "                " + reference_initializer(identity, number, ref),
+                      "            ]", "        ),"])
+        selected.add(owner)
+    require(selected == owners, "unexpected Provenance activity owners")
+    return lines + ["    ]"]
+
+
 def active_provenance_swift(coverage, catalog, opaque, presence, coverage_sha, protocol):
     require(coverage["guideRevision"] == REVISION and coverage["nativeAdmissionQualified"] is False
             and digest((canonical_json(coverage)+"\n").encode()) == coverage_sha, "active Provenance coverage pin")
@@ -641,5 +681,6 @@ def active_provenance_swift(coverage, catalog, opaque, presence, coverage_sha, p
                               *agent_shape_rows(coverage, apps),
                               *logical_source_rows(coverage, apps),
                               *record_version_rows(coverage, apps, protocol),
+                              *activity_rows(coverage, apps, coverage_sha),
                               *time_reference_rows(coverage, identities),
                               *entity_role_reference_rows(coverage, identities), "}", ""])

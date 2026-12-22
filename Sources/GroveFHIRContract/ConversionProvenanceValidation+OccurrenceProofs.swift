@@ -233,3 +233,32 @@ extension ConversionProvenanceValidation {
         }
     }
 }
+
+
+extension ConversionProvenanceValidation {
+    /// Proof of the original activity concept and datatype in a checked active conversion entry.
+    static func activityProof(
+        in root: [String: LosslessJSONValue], typed: Provenance, structure: StructuralProfileEvidence
+    ) -> OccurrencePlan.Proof? {
+        let expected = GeneratedProvenanceValidation.activity
+        guard structure.identity.count == 3,
+              let plan = GeneratedProfileValidation.activeConversionActivities[structure.identity],
+              BundleWrittenEntryChecks.hasProfileOnlyMeta(in: root, canonical: structure.identity[1]),
+              typed.meta?.profile?.count == 1,
+              typed.meta?.profile?.first?.value?.url.absoluteString.utf8.elementsEqual(structure.identity[1].utf8) == true,
+              root["_activity"] == nil,
+              let written = root["activity"]?.object, written.count == 1,
+              let codings = written["coding"]?.array, codings.count == 1,
+              let coding = codings.first?.object, coding.count == 3,
+              coding["system"]?.hasExactString(expected.system) == true,
+              coding["code"]?.hasExactString(expected.code) == true,
+              coding["display"]?.hasExactString(expected.display) == true,
+              let typedCodings = typed.activity?.coding, typedCodings.count == 1,
+              typedCodings.first?.display?.value?.string.utf8.elementsEqual(expected.display.utf8) == true,
+              (try? ExchangeGraph.lifecycleKind(of: typed)) == .active,
+              !_Concurrency.Task<Never, Never>.isCancelled else {
+            return nil
+        }
+        return plan.prove(in: structure)
+    }
+}

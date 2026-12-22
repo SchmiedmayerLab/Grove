@@ -1134,10 +1134,7 @@ struct BundleRuleEvidenceTests {
 extension BundleRuleEvidenceTests {
     private func originalOccurrenceProofs(
         _ graph: ExchangeGraph, conversion: BundleRuleEvidence.ProvenanceEvidence, identity: [String]
-    ) throws -> (
-        source: ConversionProvenanceValidation.LogicalSource.Proof?,
-        version: ConversionProvenanceValidation.OccurrencePlan.Proof?
-    ) {
+    ) throws -> BundleRuleEvidence.ActiveConversionProofs {
         let index = conversion.entryIndex
         let entries = try #require(LosslessJSONValue(parsing: graph.json).object?["entry"]?.array)
         let typedEntries = try #require(graph.bundle.entry)
@@ -1151,7 +1148,8 @@ extension BundleRuleEvidenceTests {
         let source = try #require(ConversionProvenanceValidation.LogicalSource.prove(root, typed: typed, structure: populated))
         let entry = try #require(entries[index].object)
         let version = ConversionProvenanceValidation.RecordVersionExtension.prove(in: entry, structure: populated)
-        return (source, version)
+        let activity = ConversionProvenanceValidation.activityProof(in: root, typed: typed, structure: populated)
+        return .init(source: source, version: version, activity: activity)
     }
 
     @Test
@@ -1205,7 +1203,7 @@ extension BundleRuleEvidenceTests {
         )
         let proofs = try originalOccurrenceProofs(graph, conversion: conversion, identity: profile.identity)
         let reconciled = try #require(BundleRuleEvidence.reconcileActiveProvenance(
-            profile: conflicting, structure: structure, bindings: pending, source: proofs.source, recordVersion: proofs.version
+            profile: conflicting, structure: structure, bindings: pending, source: proofs.source, recordVersion: proofs.version, activity: proofs.activity
         ))
         #expect(!reconciled.executedRuleIDs.contains(1478))
         #expect(reconciled.unresolvedRuleIDs.contains(1478))
@@ -1245,7 +1243,7 @@ extension BundleRuleEvidenceTests {
         )
         let proofs = try originalOccurrenceProofs(graph, conversion: conversion, identity: profile.identity)
         let reconciled = try #require(BundleRuleEvidence.reconcileActiveProvenance(
-            profile: altered, structure: structure, bindings: bindings, source: proofs.source, recordVersion: proofs.version
+            profile: altered, structure: structure, bindings: bindings, source: proofs.source, recordVersion: proofs.version, activity: proofs.activity
         ))
         #expect(!reconciled.executedRuleIDs.contains(original.rule.id))
         #expect(reconciled.unresolvedRuleIDs.contains(original.rule.id))
@@ -1289,7 +1287,7 @@ extension BundleRuleEvidenceTests {
             verifiedReferences: profile.verifiedReferences
         )
         let proofs = try originalOccurrenceProofs(graph, conversion: conversion, identity: profile.identity)
-        #expect(BundleRuleEvidence.reconcileActiveProvenance(profile: altered, structure: structure, bindings: bindings, source: proofs.source, recordVersion: proofs.version) == nil)
+        #expect(BundleRuleEvidence.reconcileActiveProvenance(profile: altered, structure: structure, bindings: bindings, source: proofs.source, recordVersion: proofs.version, activity: proofs.activity) == nil)
     }
 
     @Test
@@ -1317,7 +1315,7 @@ extension BundleRuleEvidenceTests {
             verifiedReferences: profile.verifiedReferences
         )
         let proofs = try originalOccurrenceProofs(graph, conversion: conversion, identity: profile.identity)
-        #expect(BundleRuleEvidence.reconcileActiveProvenance(profile: altered, structure: structure, bindings: bindings, source: proofs.source, recordVersion: proofs.version) == nil)
+        #expect(BundleRuleEvidence.reconcileActiveProvenance(profile: altered, structure: structure, bindings: bindings, source: proofs.source, recordVersion: proofs.version, activity: proofs.activity) == nil)
     }
 
     @Test
@@ -1340,7 +1338,7 @@ extension BundleRuleEvidenceTests {
             choiceApplicability: bindings.choiceApplicability
         )
         let proofs = try originalOccurrenceProofs(graph, conversion: conversion, identity: profile.identity)
-        #expect(BundleRuleEvidence.reconcileActiveProvenance(profile: profile, structure: structure, bindings: wrongScope, source: proofs.source, recordVersion: proofs.version) == nil)
+        #expect(BundleRuleEvidence.reconcileActiveProvenance(profile: profile, structure: structure, bindings: wrongScope, source: proofs.source, recordVersion: proofs.version, activity: proofs.activity) == nil)
     }
 }
 
@@ -1349,7 +1347,7 @@ extension BundleRuleEvidenceTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["GROVE_EXACT_WEARABLE_CORPUS"] != nil))
     func exactProducerProvenanceReferenceAbsencePreservesFallback() throws {
         let directory = try #require(ProcessInfo.processInfo.environment["GROVE_EXACT_WEARABLE_CORPUS"])
-        let cases = [("healthkit-retained.json", 33), ("withings-serving-heart-rate.json", 23), ("withings-serving-blood-pressure.json", 23)]
+        let cases = [("healthkit-retained.json", 32), ("withings-serving-heart-rate.json", 22), ("withings-serving-blood-pressure.json", 22)]
         let entityReferenceIDs: Set = [431, 432, 437, 438, 440, 441, 442, 443, 447, 448, 451, 452]
         let snapshotAnnotations: Set = [
             1480, 1488, 1515, 1523, 1536, 1542, 1548, 1571, 1578, 1603, 1614,
@@ -1369,7 +1367,7 @@ extension BundleRuleEvidenceTests {
             let expectedInapplicable = previousReferenceIDs.union(entityReferenceIDs).union([463])
             #expect(profile.inapplicableReferences.count == expectedInapplicable.count, "\(filename)")
             #expect(Set(profile.inapplicableReferences.map(\.id)) == expectedInapplicable, "\(filename)")
-            #expect(profile.verifiedReferences.map(\.id) == [360, 373, 374, 381, 394, 395, 433, 434, 435, 439, 444, 446, 449, 453, 454, 464, 468], "\(filename)")
+            #expect(profile.verifiedReferences.map(\.id) == [359, 360, 373, 374, 381, 394, 395, 433, 434, 435, 439, 444, 446, 449, 453, 454, 464, 468], "\(filename)")
             #expect(coverage.unresolvedReferenceIDs.count == unresolvedCount, "\(filename)")
             #expect(snapshotAnnotations.isSubset(of: coverage.annotationRuleIDs), "\(filename)")
             #expect(snapshotAnnotations.isDisjoint(with: coverage.executedRuleIDs), "\(filename)")

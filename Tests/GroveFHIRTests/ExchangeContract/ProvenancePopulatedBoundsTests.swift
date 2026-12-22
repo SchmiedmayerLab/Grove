@@ -27,6 +27,7 @@ struct ProvenancePopulatedBoundsTests {
 
     private static let rules: Set<Int> = [1516, 1517, 1524, 1525, 1543, 1544, 1615, 1616, 1649, 1650, 1662, 1663]
     private static let shapeRules: Set<Int> = [1577, 1582, 1583, 1602, 1606, 1613, 1623, 1628, 1647, 1653, 1660]
+    private static let activityRules: Set<Int> = [1575, 1576]
     private static let whoRules: Set<Int> = [1615, 1616, 1662, 1663]
     private static let assemblerRules: Set<Int> = [1649, 1650, 1662, 1663]
     private static let corpus = ProcessInfo.processInfo.environment["GROVE_PROVENANCE_POPULATED_BOUNDS_DIR"]
@@ -124,7 +125,13 @@ struct ProvenancePopulatedBoundsTests {
         #expect(version.findings.allSatisfy { $0.selectedOccurrenceIndices == [0] })
         #expect(verifiedReferences.filter { [453, 454].contains($0.id) } == version.references)
         #expect(coverage.unresolvedRuleIDs.contains(1527) && coverage.unresolvedReferenceIDs.contains(455))
-        #expect(coverage.unresolvedReferenceIDs.count == (fixture.entryIndex == 9 ? 33 : 23))
+        let activity = try #require(GeneratedProfileValidation.activeConversionActivities[structure.identity])
+        #expect(activity.ruleIDs == Self.activityRules)
+        #expect(structure.findings.filter { Self.activityRules.contains($0.rule.id) } == activity.findings)
+        #expect(Self.activityRules.isSubset(of: coverage.verifiedRuleIDs))
+        #expect(verifiedReferences.filter { $0.id == 359 } == activity.references)
+        #expect(coverage.unresolvedRuleIDs.contains(1569) && coverage.unresolvedReferenceIDs.contains(358))
+        #expect(coverage.unresolvedReferenceIDs.count == (fixture.entryIndex == 9 ? 32 : 22))
         #expect(Set([436, 445]).isSubset(of: coverage.unresolvedReferenceIDs))
         #expect(coverage.unresolvedRuleIDs.contains(1707))
         #expect(inspection.result == WearableProfileValidator.validate(graph: graph))
@@ -334,6 +341,50 @@ struct ProvenancePopulatedBoundsTests {
             altered["agent"] = written
             let shape = try agentShape(in: altered)
             #expect(Self.shapeRules.isDisjoint(with: shape.findings.map(\.rule.id) + shape.invariantFindings.map(\.rule.id)))
+        }
+    }
+
+    @Test
+    func activityRequiresTheExactWrittenCodingAndCheckedLifecycle() throws {
+        var root = try logicalSourceRoot()
+        let activity = GeneratedProvenanceValidation.activity
+        let coding: [String: LosslessJSONValue] = [
+            "system": .string(activity.system), "code": .string(activity.code), "display": .string(activity.display)
+        ]
+        root["activity"] = .object(["coding": .array([.object(coding)])])
+        let typed = try JSONDecoder().decode(Provenance.self, from: LosslessJSONValue.object(root).canonicalBytes())
+        let base = try baseStructure(root)
+        let proof = try #require(ConversionProvenanceValidation.activityProof(in: root, typed: typed, structure: base))
+        #expect(proof.matches(proof.adding(to: base)))
+        #expect(proof.references.map(\.id) == [359])
+
+        let wrong = coding.merging(["code": .string("create")]) { _, new in new }
+        let shadow: LosslessJSONValue = .object(["id": .string("shadow")])
+        let decorated = coding.merging(["_code": shadow]) { _, new in new }
+        let missingDisplay = coding.filter { $0.key != "display" }
+        for codings in [[coding, wrong], [wrong], [decorated], [missingDisplay]] {
+            let altered = root.merging(["activity": .object(["coding": .array(codings.map(LosslessJSONValue.object))])]) { _, new in new }
+            #expect(ConversionProvenanceValidation.activityProof(in: altered, typed: typed, structure: base) == nil)
+        }
+        let shadowed = root.merging(["_activity": shadow]) { _, new in new }
+        #expect(ConversionProvenanceValidation.activityProof(in: shadowed, typed: typed, structure: base) == nil)
+
+        let changed = root.merging(["activity": .object(["coding": .array([.object(wrong)])])]) { _, new in new }
+        let otherTyped = try JSONDecoder().decode(Provenance.self, from: LosslessJSONValue.object(changed).canonicalBytes())
+        #expect(ConversionProvenanceValidation.activityProof(in: root, typed: otherTyped, structure: base) == nil)
+
+        for claim in [
+            base.identity[1] + "|0.10.0",
+            "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-conversion-provenance"
+        ] {
+            let altered = root.merging(["meta": .object(["profile": .array([.string(claim)])])]) { _, new in new }
+            let other = try JSONDecoder().decode(Provenance.self, from: LosslessJSONValue.object(altered).canonicalBytes())
+            #expect(ConversionProvenanceValidation.activityProof(in: altered, typed: typed, structure: base) == nil)
+            #expect(ConversionProvenanceValidation.activityProof(in: root, typed: other, structure: base) == nil)
+            if !claim.contains("|") {
+                let foreign = try baseStructure(altered)
+                #expect(ConversionProvenanceValidation.activityProof(in: altered, typed: other, structure: foreign) == nil)
+            }
         }
     }
 
