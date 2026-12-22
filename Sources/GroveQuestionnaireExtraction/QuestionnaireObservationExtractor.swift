@@ -304,6 +304,8 @@ struct QuestionnaireObservationExtractor {
     /// The panel's components, or nil when none of them is answered.
     private func componentValue(of marked: MarkedItem) throws -> ExtractedValue? {
         let contract = marked.contract
+        // Each answer of a question is a context of its own, so components beneath several of them are not one panel.
+        _ = try Self.singleAnswer(of: marked.answers.map { [$0] } ?? [], linkID: marked.linkID)
         var components: [ExtractedValue.Component] = []
         var unanswered: Set<CodingContract> = []
         for child in marked.item.item ?? [] {

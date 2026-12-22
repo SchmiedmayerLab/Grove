@@ -191,6 +191,23 @@ struct PreviewExportAgreementTests {
         try await expectRefusal(.multipleAnswers(linkID: "systolic"))
     }
 
+    @Test("Components beneath separate answers refuse instead of forming one panel")
+    mutating func componentsOfSeparateAnswersRefuse() async throws {
+        var panel = try definition("blood-pressure")
+        panel.type = FHIRPrimitive(.choice)
+        panel.repeats = FHIRPrimitive(FHIRBool(true))
+        questionnaire.item = [panel]
+        let components = try #require(try answered("blood-pressure").item)
+        var item = QuestionnaireResponseItem(linkId: "blood-pressure")
+        item.answer = zip(["morning", "evening"], components).map { time, component in
+            var answer = QuestionnaireResponseItemAnswer(value: .coding(Coding(code: time.asFHIRStringPrimitive())))
+            answer.item = [component]
+            return answer
+        }
+        response.item = [item]
+        try await expectRefusal(.multipleAnswers(linkID: "blood-pressure"))
+    }
+
     @Test("A quantity without a number refuses", arguments: ["body-weight", "systolic"])
     mutating func unitOnlyQuantityRefuses(linkID: String) async throws {
         if linkID == "body-weight" {
