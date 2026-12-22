@@ -362,6 +362,27 @@ class ProfileGenerationTests(unittest.TestCase):
                     self.assertEqual(rule["value"]["severity"], "error")
                     self.assertEqual(check["predicate"], predicate)
                     self.assertIn(rule["value"]["source"], {generator.FHIR + source, generator.FHIR + source + "|4.0.1"})
+            fixed_codes = profile.get("componentFixedCodes", [])
+            if identity[1].endswith("/grove-mobile-blood-pressure"):
+                self.assertEqual([check["ruleID"] for check in fixed_codes], [16452, 16549])
+            else:
+                self.assertEqual(fixed_codes, [])
+            for check in fixed_codes:
+                identifier = check["ruleID"]
+                self.assertNotIn(identifier, mapped)
+                mapped.add(identifier)
+                self.assertIn(check["fieldIndex"], profile["fieldIndexes"])
+                field = fields[check["fieldIndex"]]
+                occurrence = field["componentOccurrence"]
+                self.assertEqual([members[i]["logical"] for i in field["parents"]], ["component", "value"])
+                self.assertEqual([arm["typeCode"] for arm in members[field["parents"][-1]]["arms"]], ["Quantity"])
+                self.assertEqual([arm["typeCode"] for arm in members[field["target"]]["arms"]], ["code"])
+                rule = report["rules"][identifier]
+                self.assertEqual(rule["element"], occurrence["element"] + ".value[x].code")
+                self.assertEqual(rule["path"], "Observation.component.value[x].code")
+                self.assertEqual(rule["kind"], "fixedCode")
+                self.assertEqual(rule["value"], check["value"])
+                self.assertEqual(rule["value"], "mm[Hg]")
             residual = set(profile["unmappedRuleIDs"])
             self.assertEqual(mapped | residual, set(prior[identity]["unmappedRuleIDs"]))
             self.assertFalse(mapped & residual)
@@ -369,6 +390,7 @@ class ProfileGenerationTests(unittest.TestCase):
                 self.assertEqual(profile[key], prior[identity][key])
             self.assertFalse(profile["complete"])
 
+        self.assertEqual(inherited["componentFixedCodeApplications"], 2)
         self.assertEqual(applications, {key: inherited[key] for key in applications})
         self.assertTrue(all(applications.values()))
         self.assertTrue(all(count >= 0 for count in inherited["excludedRuleCounts"].values()))
