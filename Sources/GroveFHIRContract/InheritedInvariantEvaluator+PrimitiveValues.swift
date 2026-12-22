@@ -75,8 +75,10 @@ extension InheritedInvariantEvaluator.Arm {
         case "string", "markdown":
             return value.unicodeScalars.allSatisfy {
                 let code = $0.value
-                return code == 9 || code == 10 || code == 13 || code == 32
-                    || (code > 32 && !(0x7F...0x9F).contains(code) && !$0.properties.isWhitespace && code != 0xFFFE && code != 0xFFFF)
+                if code < 0x7F {
+                    return code >= 32 || code == 9 || code == 10 || code == 13
+                }
+                return code > 0x9F && !$0.properties.isWhitespace && code != 0xFFFE && code != 0xFFFF
             }
         default:
             return false

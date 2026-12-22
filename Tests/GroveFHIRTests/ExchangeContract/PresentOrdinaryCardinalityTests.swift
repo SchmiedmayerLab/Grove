@@ -56,7 +56,7 @@ struct PresentOrdinaryCardinalityTests {
         #expect(selected.filter { $0.rule.id != 646 }.map(\.occurrenceCount) == [2, 2])
         #expect(present.findings.contains { !$0.passed })
         #expect(!present.complete)
-        #expect(!GeneratedProfileValidation.nativeAdmissionQualified)
+        #expect(!WearableProfileValidator.admissionQualified)
     }
 
     @Test(arguments: [

@@ -52,7 +52,7 @@ struct GuardedModifierAbsenceTests {
         #expect(Set([16722, 16723, 16727, 16862, 16863, 16864, 16868]).isSubset(of: evidence.notApplicableRuleIDs))
         #expect(evidence.notApplicableRuleIDs.count == Set(evidence.notApplicableRuleIDs).count)
         #expect(!evidence.complete)
-        #expect(!GeneratedProfileValidation.nativeAdmissionQualified)
+        #expect(!WearableProfileValidator.admissionQualified)
     }
 
     @Test

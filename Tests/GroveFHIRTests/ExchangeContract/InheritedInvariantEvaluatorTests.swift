@@ -22,7 +22,7 @@ struct InheritedInvariantEvaluatorTests {
         "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire",
         "0.10.0"
     ]
-    let heartRate = [
+    private let heartRate = [
         "org.grovealliance.fhir.mobile#0.10.0",
         "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate",
         "0.10.0"

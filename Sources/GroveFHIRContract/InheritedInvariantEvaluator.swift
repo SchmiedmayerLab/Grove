@@ -107,11 +107,7 @@ enum InheritedInvariantEvaluator {
             _ members: [String: LosslessJSONValue], remaining: inout Int, allowEmptyObject: Bool = false
         ) -> ReadResult {
             if ordinary {
-                let arm = arms[0]
-                guard members[arm.member.name] != nil || members[arm.member.metadataName] != nil else {
-                    return .known([])
-                }
-                return arm.read(members, remaining: &remaining, allowEmptyObject: allowEmptyObject)
+                return arms[0].read(members, remaining: &remaining, allowEmptyObject: allowEmptyObject)
             }
             if choice {
                 guard members.count <= 512 else {
@@ -338,6 +334,9 @@ extension InheritedInvariantEvaluator.Arm {
     ) -> InheritedInvariantEvaluator.ReadResult {
         let raw = members[member.name]
         let metadata = members[member.metadataName]
+        if raw == nil && metadata == nil {
+            return .known([])
+        }
         if member.repeating {
             guard case .known(let values) = arraySide(raw), case .known(let annotations) = arraySide(metadata),
                   values.isEmpty || annotations.isEmpty || values.count == annotations.count else {
@@ -359,9 +358,6 @@ extension InheritedInvariantEvaluator.Arm {
             }
             return .known(result)
         }
-        if raw == nil && metadata == nil {
-            return .known([])
-        }
         guard raw != .null, metadata != .null, remaining > 0 else {
             return .unresolved
         }
@@ -380,7 +376,7 @@ extension InheritedInvariantEvaluator.Arm {
         }
         var children: [String: LosslessJSONValue] = [:]
         if let annotation {
-            guard let object = annotation.object, !object.isEmpty, Set(object.keys).isSubset(of: ["id", "extension"]),
+            guard let object = annotation.object, !object.isEmpty, object.keys.allSatisfy({ $0 == "id" || $0 == "extension" }),
                   object["id"].map({ $0.string?.isEmpty == false }) ?? true else {
                 return nil
             }

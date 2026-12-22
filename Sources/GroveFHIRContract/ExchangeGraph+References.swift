@@ -80,17 +80,16 @@ extension ExchangeGraph {
         $0.resourceType == ResourceType.observation.rawValue && $0.path == "hasMember"
     }
 
-    @discardableResult
     static func validateGovernedReferenceTargets(
         entries: [BundleEntry],
-        document: ValidationDocument
-    ) throws(ExchangeGraphError) -> ReferenceResolutionContext {
-        let context = ReferenceResolutionContext(entries: entries)
+        document: ValidationDocument,
+        context: ReferenceResolutionContext? = nil
+    ) throws(ExchangeGraphError) {
+        let context = context ?? ReferenceResolutionContext(entries: entries)
         for (index, entry) in entries.enumerated() {
             try validateGovernedReferences(in: entry.resource, context: context)
             try validateGovernedExtensions(in: entry.resource, entryIndex: index, document: document, context: context)
         }
-        return context
     }
 
     private static func validateGovernedReferences(

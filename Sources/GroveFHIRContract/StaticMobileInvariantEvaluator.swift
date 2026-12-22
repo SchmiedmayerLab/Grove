@@ -19,6 +19,18 @@ enum StaticMobileInvariantEvaluator {
     )
 
     private static let allRuleIDs = GeneratedStaticMobileObservationInvariants.rules.map(\.id)
+    private static let sharedRuleIDs = GeneratedStaticMobileObservationInvariants.rules.filter { $0.field != "component" }.map(\.id)
+
+    static func ruleIDs(for profile: [String]) -> [Int] {
+        if profile.elementsEqual(GeneratedStaticMobileObservationInvariants.profile, by: { $0.utf8.elementsEqual($1.utf8) }) {
+            return allRuleIDs
+        }
+        guard profile.allSatisfy({ $0.utf8.allSatisfy { $0 < 128 } }),
+              GeneratedProfileValidation.sharedStaticMobileObservationProfiles.contains(profile) else {
+            return []
+        }
+        return sharedRuleIDs
+    }
 
     static func evaluate(
         _ root: [String: LosslessJSONValue], profileIdentity: [String], remaining: inout Int
@@ -38,6 +50,16 @@ enum StaticMobileInvariantEvaluator {
             evidence.findings.append(.init(rule: identity, occurrenceIndices: [], passed: outcome == .passed))
         }
         return evidence
+    }
+
+    static func collectFailures(
+        _ root: [String: LosslessJSONValue], ruleIDs: [Int], remaining: inout Int, into failures: inout [AdmissionFailure]
+    ) {
+        visit(root, ruleIDs: ruleIDs, remaining: &remaining) { rule, outcome in
+            if outcome == .failed {
+                failures.append(.init(ruleID: rule.id, location: "Observation." + rule.field, kind: .staticInvariant))
+            }
+        }
     }
 
     private static func visit(

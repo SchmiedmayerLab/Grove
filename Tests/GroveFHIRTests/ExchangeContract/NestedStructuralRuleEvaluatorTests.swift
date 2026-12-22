@@ -117,13 +117,13 @@ struct NestedStructuralRuleEvaluatorTests {
         #expect(executed.count + unresolved.count + absent.count + evidence.unmappedRuleCount == evidence.effectiveRuleCount)
         #expect(evidence.unresolvedReferenceCount > 0)
         #expect(!evidence.complete)
-        #expect(!GeneratedProfileValidation.nativeAdmissionQualified)
+        #expect(!WearableProfileValidator.admissionQualified)
     }
 
     @Test
     func imposedProfilePrerequisiteIsExplicit() throws {
         let heartRate = ["org.grovealliance.fhir.mobile#0.10.0", GeneratedProfileValidation.heartRate.mobileProfile, "0.10.0"]
-        let evidence = try evaluate(#"{"resourceType":"Observation","status":"final"}"#, profile: heartRate)
+        let evidence = try evaluate(WearableProfileValidatorTests.mobile, profile: heartRate)
         #expect(evidence.requiredImposedProfiles.map { $0[1] } == GeneratedProfileValidation.heartRate.imposedProfiles)
         #expect(evidence.unresolvedProfileReferenceIDs.isEmpty)
         #expect(!evidence.complete)

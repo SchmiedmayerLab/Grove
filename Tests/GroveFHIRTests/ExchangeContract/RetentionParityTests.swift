@@ -59,6 +59,7 @@ struct RetentionParityTests {
         let legacy = try foundation(observation)
         // == distinguishes number lexemes and every Unicode scalar.
         #expect(direct == legacy)
+        #expect(try LosslessJSONValue(retainedEncoding: observation) == legacy)
         #expect(written.isKept(as: direct) == written.isKept(as: legacy))
     }
 
@@ -99,6 +100,37 @@ struct RetentionParityTests {
     }
 
     @Test
+    func scalarModelsAndPrimitiveAnnotationsMatchFoundation() throws {
+        let mobile = WearableProfileValidatorTests.mobile
+        let status = mobile.replacingOccurrences(
+            of: #""status": "final","#,
+            with: #""status": "final", "_status": {"id":"annotation"},"#
+        )
+        let annotated = status.replacingOccurrences(
+            of: #""value": 72,"#,
+            with: #""value": 72.000, "_value": {"id":"annotated-decimal"},"#
+        )
+        let unretained = mobile.replacingOccurrences(of: #""value": 72,"#, with: #""value": 72, "unmodeled":true,"#)
+        let unretainedResult = WearableProfileValidator.validate(observationJSON: Data(unretained.utf8))
+        #expect(unretainedResult.outcome == .indeterminate)
+        #expect(unretainedResult.diagnostics.contains { $0.code == "profile.model-content" })
+
+        var texts = [
+            mobile, WearableProfileValidatorTests.healthKit, WearableProfileValidatorTests.withings,
+            annotated, unretained, mobile.replacingOccurrences(of: "participant-001", with: "e\u{0301}")
+        ]
+        for sample in ScalarObservationProfileValidationTests.Sample.all {
+            for adapter in ScalarObservationProfileValidationTests.Adapter.allCases {
+                texts.append(sample.observation(adapter: adapter))
+            }
+        }
+        for text in texts {
+            let bytes = Data(text.utf8)
+            try checkDirect(JSONDecoder().decode(Observation.self, from: bytes), written: LosslessJSONValue(parsing: bytes))
+        }
+    }
+
+    @Test
     func receivedAndAssembledGraphModelsMatchFoundation() throws {
         let record = try ExchangeRecordFixtures.record()
         let graph = try ExchangeGraph(validating: record.json, kind: .active)
@@ -114,16 +146,20 @@ struct RetentionParityTests {
                 }
             }
         }
+        #expect(WearableProfileValidator.validate(graph: graph) == WearableProfileValidator.validate(graphJSON: record.json, kind: .active))
     }
 
     @Test
     func receivedBundleKeepsOriginalBytesAndProducerEncoding() throws {
         let record = try ExchangeRecordFixtures.record()
         let original = Data([0x20]) + record.json + Data([0x0a])
-        let graph = try ExchangeGraph.withCheckedReceivedGraph(validating: original, kind: .active) { checked, written, _ in
-            #expect(written.canonicalBytes() == record.json)
-            return checked
+        var inspected = false
+        let graph = try ExchangeGraph(validating: original, kind: .active) { checked, evaluate in
+            inspected = true
+            #expect(checked.json == original)
+            #expect(evaluate() == WearableProfileValidator.validate(graph: checked))
         }
+        #expect(inspected)
         #expect(graph.json == original)
         let received = try #require(try WireJSONEncoder.encodeForRetention(graph.bundle))
         let producer = try #require(try WireJSONEncoder.encodeKeepingTree(graph.bundle))
