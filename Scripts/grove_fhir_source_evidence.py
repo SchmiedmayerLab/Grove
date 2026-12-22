@@ -15,6 +15,7 @@ import json
 from pathlib import Path, PurePosixPath
 import re
 import tarfile
+import tempfile
 
 ASSET_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]*")
 DIGEST = re.compile(r"[a-f0-9]{64}")
@@ -258,8 +259,27 @@ def wheel_name(source: SourceEvidence) -> str:
     return name
 
 
-def verified_timezone_wheel(source: SourceEvidence, wheel: Path) -> bytes:
-    if wheel.name != wheel_name(source):
-        raise ValueError("expected the exact public timezone wheel filename")
-    catalog = json.loads(source.machine["catalog/timezone-catalog.json"])
-    return checked_file(wheel, catalog["source"]["wheelSHA256"])
+def timezone_swift(source: SourceEvidence, archives: dict[str, Path], wheel: Path) -> str:
+    # The separately reviewed native timezone generator owns catalog/wheel pins and deterministic rendering.
+    import generate_grove_timezone_rules as timezone_rules
+
+    raw = source.machine["catalog/timezone-catalog.json"]
+    catalog = json.loads(raw)
+    if wheel.is_symlink() or not wheel.is_file() or wheel.name != wheel_name(source):
+        raise ValueError("expected the exact public timezone wheel")
+    checked_file(wheel, catalog["source"]["wheelSHA256"])
+    extension = catalog["extension"]
+    archive_path = archives[extension["package"]]
+    archive_bytes = checked_file(archive_path, extension["packageSHA256"])
+    with tarfile.open(fileobj=io.BytesIO(archive_bytes), mode="r:gz") as archive:
+        member = archive.getmember("package/StructureDefinition-timezone.json")
+        if not member.isfile():
+            raise ValueError("unexpected timezone extension resource")
+        definition = json.loads(checked(archive.extractfile(member).read(), extension["resourceSHA256"], member.name))
+    if (definition["url"], definition["version"]) != (extension["url"], extension["version"]):
+        raise ValueError("timezone extension identity disagreement")
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "timezone-catalog.json"
+        path.write_bytes(raw)
+        zones, links, _ = timezone_rules.load(path, wheel)
+        return timezone_rules.render(zones, links)

@@ -24,6 +24,10 @@ cd "$(dirname "$0")/.."
 
 COMPONENT="${1:-${GROVE_FHIR_COMPONENT:-healthkit}}"
 if [ "$COMPONENT" = "profile-candidate" ]; then
+    if [ -n "${GROVE_PROFILE_GUIDE_EVIDENCE:-}" ]; then
+        echo "error: profile-candidate requires exactly one evidence input, GROVE_PROFILE_SOURCE_EVIDENCE" >&2
+        exit 1
+    fi
     : "${GROVE_PROFILE_SOURCE_EVIDENCE:?profile-candidate requires the exact offline guide source archive}"
     : "${GROVE_PROFILE_VALIDATOR_ASSETS:?profile-candidate requires the matching offline package archives, cache and timezone wheel}"
     exec python3 Scripts/generate-grove-fhir-swift-contract.py \

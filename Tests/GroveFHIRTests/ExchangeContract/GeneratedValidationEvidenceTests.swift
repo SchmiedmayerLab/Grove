@@ -28,11 +28,8 @@ struct GeneratedValidationEvidenceTests {
     }
 
     @Test
-    func emptyOccurrenceRosterMatchesPinnedProjection() {
-        #expect(
-            GeneratedProfileValidation.emptyOccurrenceRosterSHA256
-                == "615440aa0c741fdac768c1fc9e1b637b58f2cffa2469aa597b963aa80d928d10"
-        )
+    func sourcePrecisionMatchesProviderCatalog() {
+        #expect(ProviderContract.sourcePrecisionAdapters == ["google-health-api", "oura", "withings"])
     }
 
     @Test
@@ -61,7 +58,7 @@ struct GeneratedValidationEvidenceTests {
         for (identity, nested) in nestedProfiles {
             let inherited = try #require(inheritedProfiles[identity])
             let ruleIDs = Set(inherited.fields.flatMap { GeneratedProfileValidation.inheritedInvariantFields[$0].checks.map(\.id) })
-                .union((GeneratedProfileValidation.componentFixedCodes[identity] ?? []).map(\.rule.id))
+            #expect(nested.effectiveRuleCount == inherited.effectiveRuleCount, "\(identity)")
             #expect(nested.unmappedRuleCount == inherited.unmappedRuleCount + ruleIDs.count, "\(identity)")
         }
     }

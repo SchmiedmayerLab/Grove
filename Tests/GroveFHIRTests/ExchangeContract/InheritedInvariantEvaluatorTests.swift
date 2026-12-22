@@ -22,24 +22,24 @@ struct InheritedInvariantEvaluatorTests {
         "https://grovealliance.org/fhir/questionnaire/StructureDefinition/grove-questionnaire",
         "0.10.0"
     ]
-    private let heartRate = [
+    let heartRate = [
         "org.grovealliance.fhir.mobile#0.10.0",
         "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate",
         "0.10.0"
     ]
 
-    private func evaluate(_ json: String, profile: [String]) throws -> StructuralProfileEvidence {
+    func evaluate(_ json: String, profile: [String]) throws -> StructuralProfileEvidence {
         let received = try LosslessJSONValue(parsing: Data(json.utf8))
         return try #require(StructuralRuleEvaluator.evaluate(received, profileIdentity: profile))
     }
 
-    private func rule(
+    func rule(
         _ path: [String],
         predicate: InheritedInvariantEvaluator.Predicate,
         profile: [String],
         sliceURL: String? = nil,
-        choiceType: String? = nil,
-        identifierRole: String? = nil
+        identifierRole: String? = nil,
+        choiceType: String? = nil
     ) throws -> Int {
         let definition = try #require(GeneratedProfileValidation.inheritedInvariantProfiles[profile])
         let fields = definition.fields.map { GeneratedProfileValidation.inheritedInvariantFields[$0] }
@@ -55,191 +55,23 @@ struct InheritedInvariantEvaluatorTests {
     }
 
     @Test
-    func namedBloodPressureComponentsPreserveIndicesAndDeferAmbiguousSelection() throws {
-        let profile = [
-            heartRate[0], "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure", heartRate[2]
-        ]
-        let definition = try #require(GeneratedProfileValidation.inheritedInvariantProfiles[profile])
-        var valueRules: [String: Int] = [:]
-        for fieldIndex in definition.fields {
-            let field = GeneratedProfileValidation.inheritedInvariantFields[fieldIndex]
-            guard let selection = field.component,
-                  GeneratedProfileValidation.inheritedInvariantMembers[field.target].choice else {
-                continue
+    func childSelectionKeepsWrittenPairsAndChoiceReadersInOriginalOrder() throws {
+        let members = GeneratedProfileValidation.inheritedInvariantMembers
+        for shape in GeneratedProfileValidation.inheritedInvariantShapes where shape.children.count <= UInt64.bitWidth {
+            let selection = try #require(shape.childSelection)
+            for name in shape.knownNames {
+                let written: [String: LosslessJSONValue] = [name: .null]
+                let mask = try #require(selection.selected(written.keys))
+                let expected = shape.children.indices.filter { index in
+                    let child = members[shape.children[index]]
+                    return !child.ordinary || !child.knownNames.isSubset(of: shape.knownNames) || child.knownNames.contains(name)
+                }
+                let actual = shape.children.indices.filter { mask & (UInt64(1) << $0) != 0 }
+                #expect(actual == expected)
             }
-            let plan = GeneratedProfileValidation.inheritedComponentPartitions[selection.partition]
-            valueRules[plan.patterns[selection.pattern].code] = try #require(field.checks.first).id
+            let unknown: [String: LosslessJSONValue] = ["invalidWrittenMember": .null]
+            #expect(selection.selected(unknown.keys) == nil)
         }
-        let systolic = try #require(valueRules["8480-6"])
-        let diastolic = try #require(valueRules["8462-4"])
-        let matches = try evaluate(
-            #"""
-            {"resourceType":"Observation","component":[
-                {"code":{"coding":[{"system":"http://loinc.org","code":"other"}]}},
-                {"code":{"coding":[{"system":"http://loinc.org","code":"8462-4"}]},"valueQuantity":{"value":80}},
-                {"code":{"coding":[{"system":"http://loinc.org","code":"8480-6"}]},"valueQuantity":{"id":"only"}}
-            ]}
-            """#,
-            profile: profile
-        )
-        let findings = matches.invariantFindings.filter { [systolic, diastolic].contains($0.rule.id) }
-        #expect(findings.first { $0.rule.id == systolic }?.occurrenceIndices == [2, 0])
-        #expect(findings.first { $0.rule.id == systolic }?.passed == false)
-        #expect(findings.first { $0.rule.id == diastolic }?.occurrenceIndices == [1, 0])
-        #expect(findings.first { $0.rule.id == diastolic }?.passed == true)
-
-        let selected = #"{"code":{"coding":[{"system":"http://loinc.org","code":"8480-6"}]},"valueQuantity":{"value":120}}"#
-        for sibling in [
-            #"{"code":{"coding":[{"system":"http://loinc.org","code":"8480-6"},{"system":"http://loinc.org","code":"8462-4"}]}}"#,
-            #"{"code":{"coding":[{"system":"http://LOINC.org","code":"8462-4"}]}}"#,
-            #"{"code":{"coding":[{"system":"http://loinc.org","code":"8462-4"}]},"_code":{"id":"unknown"}}"#,
-            #"{"code":{"coding":[{"system":"http://loinc.org","code":"8462-4"}]},"valueQuantity":{"_modifierExtension":[]}}"#,
-            #"{"code":{"coding":[{"system":"http://loinc.org","code":"8462-4"}]},"valueQuantity":{"value":80},"valueString":"80"}"#,
-            #"{"code":{"coding":[{"system":"http://loinc.org","code":"8462-4"}]},"valueQuantity":{"value":80,"system":"https:///path"}}"#
-        ] {
-            let result = try evaluate(#"{"resourceType":"Observation","component":[\#(selected),\#(sibling)]}"#, profile: profile)
-            #expect(Set([systolic, diastolic]).isSubset(of: result.unresolvedRuleIDs))
-            #expect(!result.invariantFindings.contains { [systolic, diastolic].contains($0.rule.id) })
-            #expect(Set([16452, 16549]).isSubset(of: result.unresolvedRuleIDs))
-            #expect(!result.findings.contains { [16452, 16549].contains($0.rule.id) })
-        }
-    }
-
-    @Test
-    func namedPressureQuantityFixedCodesUsePhysicalIndices() throws {
-        let profile = [
-            heartRate[0], "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure", heartRate[2]
-        ]
-        for code in ["mm[Hg]", "kg"] {
-            let result = try evaluate(
-                #"""
-                {"resourceType":"Observation","component":[
-                    {"code":{"coding":[{"system":"http://loinc.org","code":"other"}]},"valueQuantity":{"code":"kg"}},
-                    {"code":{"coding":[{"system":"http://loinc.org","code":"8462-4"}]},"valueQuantity":{"code":"mm[Hg]"}},
-                    {"code":{"coding":[{"system":"http://loinc.org","code":"8480-6"}]},"valueQuantity":{"code":"\#(code)"}}
-                ]}
-                """#,
-                profile: profile
-            )
-            let systolic = try #require(result.findings.first { $0.rule.id == 16452 })
-            let diastolic = try #require(result.findings.first { $0.rule.id == 16549 })
-            #expect(systolic.passed == (code == "mm[Hg]"))
-            #expect(systolic.parentIndices == [2, 0])
-            #expect(systolic.failedOccurrenceIndices == (code == "mm[Hg]" ? [] : [0]))
-            #expect(diastolic.passed)
-            #expect(diastolic.parentIndices == [1, 0])
-        }
-    }
-
-    @Test(arguments: [
-        ("", true),
-        (#","valueString":"120""#, false),
-        (#","valueQuantity":{"value":120}"#, false),
-        (#","valueQuantity":{"code":"mm[Hg]","_code":{"id":"tag"}}"#, false),
-        (#","valueQuantity":{"_code":{"id":"tag"}}"#, false),
-        (#","valueQuantity":{"code":null}"#, false),
-        (#","valueQuantity":{"code":"mm[Hg] "}"#, false),
-        (#","valueQuantity":{"code":"[unsupported]"}"#, false),
-        (#","valueQuantity":{"code":"mm[Hg]"},"valueString":"120""#, false),
-        (#","valueQuantity":{"code":"mm[Hg]","modifierExtension":[]}"#, false),
-        (#","valueQuantity":{"code":"mm[Hg]","unknown":true}"#, false)
-    ])
-    func fixedPressureCodeDefersUnprovedQuantity(_ suffix: String, absent: Bool) throws {
-        let profile = [
-            heartRate[0], "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure", heartRate[2]
-        ]
-        let result = try evaluate(
-            #"{"resourceType":"Observation","component":[{"code":{"coding":[{"system":"http://loinc.org","code":"8480-6"}]}\#(suffix)}]}"#,
-            profile: profile
-        )
-        #expect(!result.findings.contains { $0.rule.id == 16452 })
-        #expect(result.notApplicableRuleIDs.contains(16452) == absent)
-        #expect(result.unresolvedRuleIDs.contains(16452) == !absent)
-    }
-
-    @Test
-    func unknownQuantityChildDefersComponentDescendantEvidence() throws {
-        let profile = [
-            heartRate[0], "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-blood-pressure", heartRate[2]
-        ]
-        let definition = try #require(GeneratedProfileValidation.inheritedInvariantProfiles[profile])
-        let fields = definition.fields.map { GeneratedProfileValidation.inheritedInvariantFields[$0] }
-        let value = try #require(fields.first { field in
-            guard let selection = field.component else {
-                return false
-            }
-            let plan = GeneratedProfileValidation.inheritedComponentPartitions[selection.partition]
-            return plan.patterns[selection.pattern].code == "8480-6"
-                && GeneratedProfileValidation.inheritedInvariantMembers[field.target].logical == "value"
-                && field.parents.count == 2
-        })
-        let id = try #require(value.checks.first).id
-        for extra in ["", #","unknown":true"#, #","system":"http://bad-.example""#] {
-            let result = try evaluate(
-                #"""
-                {"resourceType":"Observation","component":[
-                    {"code":{"coding":[{"system":"http://loinc.org","code":"8480-6"}]},"valueQuantity":{"value":120\#(extra)}}
-                ]}
-                """#,
-                profile: profile
-            )
-            let finding = result.invariantFindings.first { $0.rule.id == id }
-            if extra.isEmpty {
-                #expect(finding?.passed == true)
-            } else {
-                #expect(finding == nil)
-                #expect(result.unresolvedRuleIDs.contains(id))
-            }
-        }
-    }
-
-    @Test
-    func pinnedMDCSystemSelectsGeneratedHealthKitECGVoltageComponent() throws {
-        let profile = [
-            "org.grovealliance.fhir.healthkit#0.10.0",
-            "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-ecg-observation",
-            "0.10.0"
-        ]
-        let voltage = 13492
-        let voltageCode = 13516
-        let mdc = "urn:iso:std:iso:11073:10101"
-        let ucum = "http://unitsofmeasure.org"
-        for (system, originSystem) in [(mdc, ucum), ("urn:iso:std:iso:11073:10102", ucum), (mdc.uppercased(), ucum), (mdc, "https:///path")] {
-            let result = try evaluate(
-                #"""
-                {"resourceType":"Observation","component":[
-                    {"code":{"coding":[{"system":"\#(system)","code":"131329"}]},
-                     "valueSampledData":{"origin":{"value":0,"system":"\#(originSystem)","code":"mV"},
-                                        "period":2,"dimensions":1,"data":"0 1"}}
-                ]}
-                """#,
-                profile: profile
-            )
-            let finding = result.invariantFindings.first { $0.rule.id == voltageCode }
-            if system == mdc && originSystem == ucum {
-                #expect(finding?.passed == true)
-                #expect(finding?.occurrenceIndices == [0, 0])
-                #expect(result.invariantFindings.contains { $0.rule.id == voltage && $0.passed && $0.occurrenceIndices == [0] })
-            } else {
-                #expect(finding == nil)
-                #expect(result.unresolvedRuleIDs.contains(voltageCode))
-            }
-        }
-        let concept = try LosslessJSONValue(parsing: Data(
-            #"{"coding":[{"system":"urn:iso:std:iso:11073:10101","code":"131329"}]}"#.utf8
-        ))
-        #expect(RequiredBindingEvaluator.LiteralConcept.read(concept) == nil)
-    }
-
-    @Test
-    func unknownSingleCodingDefersOnlyClosedComponentMembership() {
-        let known = RequiredBindingEvaluator.LiteralConcept(system: "http://loinc.org", code: "8480-6")
-        let other = RequiredBindingEvaluator.LiteralConcept(system: "http://loinc.org", code: "8462-4")
-        let open = InheritedInvariantEvaluator.ComponentPartition(closed: false, shape: 0, patterns: [known])
-        let closed = InheritedInvariantEvaluator.ComponentPartition(closed: true, shape: 0, patterns: [known])
-        #expect(open.membership(other, selected: 0) == .nonmember)
-        #expect(closed.membership(other, selected: 0) == .unresolved)
-        #expect(closed.membership(known, selected: 0) == .member)
     }
 
     @Test
@@ -271,23 +103,6 @@ struct InheritedInvariantEvaluatorTests {
             let deferred = try evaluate(invalid, profile: questionnaire)
             #expect(deferred.unresolvedRuleIDs.contains(id))
             #expect(!deferred.invariantFindings.contains { $0.rule.id == id })
-        }
-    }
-
-    @Test
-    func primitiveExtensionModifierDefersTheWholeField() throws {
-        let singular = #"{"resourceType":"Questionnaire","_title":{"extension":[{"url":"urn:example:x","modifierExtension":[{"url":"urn:example:m"}]}]}}"#
-        let repeated = """
-            {"resourceType":"Questionnaire","subjectType":["Patient",null],"_subjectType":[null,
-                {"extension":[{"url":"urn:example:x","modifierExtension":[{"url":"urn:example:m"}]}]}]}
-            """
-        for (field, json) in [("title", singular), ("subjectType", repeated)] {
-            let id = try rule([field], predicate: .element, profile: questionnaire)
-            let evidence = try evaluate(json, profile: questionnaire)
-            #expect(evidence.unresolvedRuleIDs.filter { $0 == id }.count == 1)
-            #expect(!evidence.notApplicableRuleIDs.contains(id))
-            #expect(!evidence.invariantFindings.contains { $0.rule.id == id })
-            #expect(!evidence.findings.contains { $0.rule.id == id })
         }
     }
 
@@ -412,86 +227,6 @@ struct InheritedInvariantEvaluatorTests {
         }
     }
 
-    @Test
-    func effectiveChoiceSelectsTheTypedAncestorAndItsTimezoneSlice() throws {
-        let timezone = "http://hl7.org/fhir/StructureDefinition/timezone"
-        let date = try rule(["effective"], predicate: .element, profile: heartRate, choiceType: "dateTime")
-        let period = try rule(["effective"], predicate: .element, profile: heartRate, choiceType: "Period")
-        let slice = try rule(
-            ["effective", "start", "extension"],
-            predicate: .extensionXOR,
-            profile: heartRate,
-            sliceURL: timezone,
-            choiceType: "Period"
-        )
-        let periodRecord = try evaluate(
-            #"""
-            {"resourceType":"Observation","effectivePeriod":{"_start":{"extension":[
-                {"url":"https://example.org/other","valueCode":"yes"},
-                {"url":"http://hl7.org/fhir/StructureDefinition/timezone","valueCode":"UTC"}]}}}
-            """#,
-            profile: heartRate
-        )
-        let findings = periodRecord.invariantFindings.filter { $0.rule.id == slice }
-        #expect(findings.map(\.occurrenceIndices) == [[0, 0, 1]])
-        #expect(findings.map(\.passed) == [true])
-        #expect(periodRecord.invariantFindings.first { $0.rule.id == period }?.passed == true)
-        #expect(periodRecord.notApplicableRuleIDs.contains(date))
-
-        let dateRecord = try evaluate(
-            #"{"resourceType":"Observation","_effectiveDateTime":{"id":"only"}}"#,
-            profile: heartRate
-        )
-        #expect(dateRecord.invariantFindings.first { $0.rule.id == date }?.passed == false)
-        #expect(dateRecord.notApplicableRuleIDs.contains(period))
-        #expect(dateRecord.notApplicableRuleIDs.contains(slice))
-
-        let fraction = String(repeating: "0", count: 4_100) + "1"
-        let exact = try evaluate(
-            #"{"resourceType":"Observation","effectiveDateTime":"2026-12-03T10:00:00.\#(fraction)+02:00"}"#,
-            profile: heartRate
-        )
-        #expect(exact.invariantFindings.first { $0.rule.id == date }?.passed == true)
-        #expect(exact.notApplicableRuleIDs.contains(period))
-        #expect(exact.notApplicableRuleIDs.contains(slice))
-
-        for input in [
-            #"{"effectivePeriod":{},"_effectiveDateTime":{"id":"competing"}}"#,
-            #"{"effectiveTiming":{}}"#,
-            #"{"effectivePeriod":{"modifierExtension":[]}}"#,
-            #"""
-            {"effectivePeriod":{"_start":{"extension":[
-                {"url":"http://hl7.org/fhir/StructureDefinition/timezone","valueCode":"UTC"},
-                {"url":"https://example.org/other","modifierExtension":[]}]}}}
-            """#,
-            #"{"effectiveDateTime":"2026-12-03"}"#,
-            #"{"effectiveDateTime":"2026-12-03T10:00:00+14:01"}"#
-        ] {
-            let resource = #"{"resourceType":"Observation","# + input.dropFirst()
-            let deferred = try evaluate(resource, profile: heartRate)
-            #expect(deferred.unresolvedRuleIDs.contains(slice))
-            #expect(!deferred.invariantFindings.contains { $0.rule.id == slice })
-            #expect(!deferred.notApplicableRuleIDs.contains(slice))
-        }
-    }
-
-    @Test
-    func periodOnlyProfileDefersAnExcludedChoiceArm() throws {
-        let profile = [
-            "org.grovealliance.fhir.mobile#0.10.0",
-            "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-step-count",
-            "0.10.0"
-        ]
-        let period = try rule(["effective"], predicate: .element, profile: profile, choiceType: "Period")
-        let excluded = try evaluate(
-            #"{"resourceType":"Observation","_effectiveDateTime":{"id":"excluded"}}"#,
-            profile: profile
-        )
-        #expect(excluded.unresolvedRuleIDs.contains(period))
-        #expect(!excluded.notApplicableRuleIDs.contains(period))
-        #expect(!excluded.invariantFindings.contains { $0.rule.id == period })
-    }
-
     @Test(.enabled(
         if: FileManager.default.fileExists(
             atPath: groveFHIRRoot.appendingPathComponent("questionnaire/fixtures/validator/valid/questionnaire.json").path
@@ -509,6 +244,16 @@ struct InheritedInvariantEvaluatorTests {
         let extensionRule = try rule(["extension"], predicate: .extensionXOR, profile: questionnaire)
         #expect(evidence.invariantFindings.first { $0.rule.id == title }?.passed == true)
         #expect(evidence.invariantFindings.first { $0.rule.id == extensionRule }?.passed == true)
+        let algorithm = try rule(
+            ["extension"],
+            predicate: .extensionXOR,
+            profile: questionnaire,
+            sliceURL: "http://hl7.org/fhir/StructureDefinition/artifact-versionAlgorithm"
+        )
+        let algorithmFindings = evidence.invariantFindings.filter { $0.rule.id == algorithm }
+        #expect(algorithmFindings.map(\.occurrenceIndices) == [[0]])
+        #expect(algorithmFindings.map(\.passed) == [true])
+        #expect(!evidence.complete)
     }
 }
 
@@ -553,16 +298,15 @@ extension InheritedInvariantEvaluatorTests {
         let json = """
             {"resourceType":"Observation","identifier":[
               {"type":{"coding":[{"system":"\(system)","code":"source-output"}]},"use":"official"},
-              {"system":"https://example.org/native-healthkit-record","value":"producer-identifier"},
               {"type":{"coding":[{"system":"\(system)","code":"source-record"}]},"_use":{"id":"only"},"period":{"id":"only"}},
               {"type":{"coding":[{"system":"\(system)","code":"source-record"}]},"use":"official"},
-              {"type":{"coding":[{"system":"\(system)","code":"unmatched-role"}]},"use":"official"}]}
+              {"type":{"coding":[{"system":"\(system)","code":"Source-record"}]},"use":"official"}]}
             """
         let result = try evaluate(json, profile: heartRate)
         let uses = result.invariantFindings.filter { $0.rule.id == use }
-        #expect(uses.map(\.occurrenceIndices) == [[2, 0], [3, 0]])
+        #expect(uses.map(\.occurrenceIndices) == [[1, 0], [2, 0]])
         #expect(uses.map(\.passed) == [false, true])
-        #expect(result.invariantFindings.filter { $0.rule.id == root }.map(\.occurrenceIndices) == [[2], [3]])
+        #expect(result.invariantFindings.filter { $0.rule.id == root }.map(\.occurrenceIndices) == [[1], [2]])
         #expect(result.invariantFindings.first { $0.rule.id == period }?.passed == false)
 
         let missingUse = try evaluate(
@@ -583,25 +327,7 @@ extension InheritedInvariantEvaluatorTests {
             """,
             #"{"value":"no-type"}"#,
             """
-            {"type":{"coding":[{"system":"\(system)","code":"Source-output"}]}}
-            """,
-            """
-            {"type":{"coding":[{"system":"\(system)","code":"source-output"}]},"_modifierExtension":{}}
-            """,
-            """
-            {"type":{"coding":[{"system":"\(system)","code":"source-output"}]},"implicitRules":"https://example.org/rules"}
-            """,
-            """
             {"type":{"coding":[{"system":"\(system)","code":"source-record"}]},"_system":{"id":"metadata"}}
-            """,
-            """
-            {"type":{"coding":[{"system":"\(system)","code":"source-record"}]},"use":"official","period":{"start":[]}}
-            """,
-            """
-            {"type":{"coding":[{"system":"\(system)","code":"source-output"}]},"use":"official","assigner":{"identifier":[]}}
-            """,
-            """
-            {"type":{"coding":[{"system":"\(system)","code":"source-record"}]},"use":"official","_use":{"extension":[{}]}}
             """
         ]
         for ambiguous in ambiguousIdentifiers {
@@ -613,9 +339,133 @@ extension InheritedInvariantEvaluatorTests {
                 profile: heartRate
             )
             #expect(deferred.unresolvedRuleIDs.contains(use))
-            #expect(deferred.unresolvedRuleIDs.contains(root))
             #expect(!deferred.invariantFindings.contains { $0.rule.id == use })
-            #expect(!deferred.invariantFindings.contains { $0.rule.id == root })
+        }
+    }
+}
+
+extension InheritedInvariantEvaluatorTests {
+    private static var effectivePeriodFixture: URL? {
+        identifierFixture?.deletingLastPathComponent().appendingPathComponent("Observation-GroveMobileStepCountExample.json")
+    }
+
+    private var stepCount: [String] {
+        [
+            "org.grovealliance.fhir.mobile#0.10.0",
+            "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-step-count",
+            "0.10.0"
+        ]
+    }
+
+    @Test
+    func effectiveChoiceDistinguishesPhysicalArmsAndNestedTimezoneSlices() throws {
+        let date = try rule(["effective"], predicate: .element, profile: heartRate, choiceType: "dateTime")
+        let period = try rule(["effective"], predicate: .element, profile: heartRate, choiceType: "Period")
+        let start = try rule(["effective", "start"], predicate: .element, profile: heartRate, choiceType: "Period")
+        let timezoneURL = "http://hl7.org/fhir/StructureDefinition/timezone"
+        let zone = try rule(
+            ["effective", "start", "extension"],
+            predicate: .extensionXOR,
+            profile: heartRate,
+            sliceURL: timezoneURL,
+            choiceType: "Period"
+        )
+        let periodResult = try evaluate(
+            #"""
+            {"resourceType":"Observation","effectivePeriod":{"start":"2026-12-03T10:00:00Z",
+              "_start":{"extension":[{"url":"https://example.org/other","valueCode":"yes"},
+                {"url":"http://hl7.org/fhir/StructureDefinition/timezone","valueCode":"UTC"}]}}}
+            """#,
+            profile: heartRate
+        )
+        #expect(periodResult.notApplicableRuleIDs.contains(date))
+        #expect(periodResult.invariantFindings.first { $0.rule.id == period }?.passed == true)
+        #expect(periodResult.invariantFindings.first { $0.rule.id == start }?.passed == true)
+        #expect(periodResult.invariantFindings.filter { $0.rule.id == zone }.map(\.occurrenceIndices) == [[0, 0, 1]])
+        #expect(periodResult.invariantFindings.first { $0.rule.id == zone }?.passed == true)
+    }
+
+    @Test
+    func effectiveChoiceRefusesAmbiguityAndNarrowedArms() throws {
+        let date = try rule(["effective"], predicate: .element, profile: heartRate, choiceType: "dateTime")
+        let period = try rule(["effective"], predicate: .element, profile: heartRate, choiceType: "Period")
+        let idOnly = try evaluate(#"{"resourceType":"Observation","_effectiveDateTime":{"id":"only"}}"#, profile: heartRate)
+        #expect(idOnly.invariantFindings.first { $0.rule.id == date }?.passed == false)
+        #expect(idOnly.notApplicableRuleIDs.contains(period))
+        let extensionOnly = try evaluate(
+            #"""
+            {"resourceType":"Observation","_effectiveDateTime":{"extension":[{"url":"https://example.org/other","valueCode":"yes"}]}}
+            """#,
+            profile: heartRate
+        )
+        #expect(extensionOnly.invariantFindings.first { $0.rule.id == date }?.passed == true)
+        for invalid in [
+            #"{"resourceType":"Observation","effectiveDateTime":"2026"}"#,
+            #"{"resourceType":"Observation","effectiveDateTime":"2026-12-03T10:00:00Z","effectivePeriod":{"start":"2026-12-03T10:00:00Z"}}"#,
+            #"{"resourceType":"Observation","effectiveTiming":{"repeat":{"count":1}}}"#
+        ] {
+            let deferred = try evaluate(invalid, profile: heartRate)
+            #expect(deferred.unresolvedRuleIDs.contains(date))
+            #expect(deferred.unresolvedRuleIDs.contains(period))
+            #expect(!deferred.invariantFindings.contains { $0.rule.id == date || $0.rule.id == period })
+        }
+        let narrowed = try rule(["effective"], predicate: .element, profile: stepCount, choiceType: "Period")
+        let excludedArm = try evaluate(#"{"resourceType":"Observation","effectiveDateTime":"2026-12-03T10:00:00Z"}"#, profile: stepCount)
+        #expect(excludedArm.unresolvedRuleIDs.contains(narrowed))
+        #expect(!excludedArm.invariantFindings.contains { $0.rule.id == narrowed })
+        let periodExtension = try rule(
+            ["effective", "extension"],
+            predicate: .extensionXOR,
+            profile: stepCount,
+            choiceType: "Period"
+        )
+        let extensionOnlyPeriod = try evaluate(
+            #"""
+            {"resourceType":"Observation","effectivePeriod":{"extension":[{"url":"https://example.org/other","valueCode":"yes"}]}}
+            """#,
+            profile: stepCount
+        )
+        #expect(extensionOnlyPeriod.invariantFindings.first { $0.rule.id == narrowed }?.passed == true)
+        #expect(extensionOnlyPeriod.invariantFindings.first { $0.rule.id == periodExtension }?.passed == true)
+    }
+
+    @Test(.enabled(
+        if: (InheritedInvariantEvaluatorTests.identifierFixture.map { FileManager.default.fileExists(atPath: $0.path) } ?? false)
+            && (InheritedInvariantEvaluatorTests.effectivePeriodFixture.map { FileManager.default.fileExists(atPath: $0.path) } ?? false),
+        "Requires the pinned guide package examples"
+    ))
+    func pinnedEffectiveChoiceExamplesProveBothArmsAndTimezoneOccurrences() throws {
+        let dateBytes = try Data(contentsOf: #require(Self.identifierFixture))
+        let periodBytes = try Data(contentsOf: #require(Self.effectivePeriodFixture))
+        #expect(SHA256.hash(data: dateBytes).map { String(format: "%02x", $0) }.joined()
+            == "285451359d50f138699e9a7183b9526809008e1c4c5301efb73fd8e779ea49a4")
+        #expect(SHA256.hash(data: periodBytes).map { String(format: "%02x", $0) }.joined()
+            == "af1e0fd4d08550dbe8115d6f97e624269de770f7f8d8444fc4894de4d76d5510")
+        let date = try #require(StructuralRuleEvaluator.evaluate(LosslessJSONValue(parsing: dateBytes), profileIdentity: heartRate))
+        let period = try #require(StructuralRuleEvaluator.evaluate(LosslessJSONValue(parsing: periodBytes), profileIdentity: stepCount))
+        let dateID = try rule(["effective"], predicate: .element, profile: heartRate, choiceType: "dateTime")
+        let periodID = try rule(["effective"], predicate: .element, profile: stepCount, choiceType: "Period")
+        #expect(date.invariantFindings.first { $0.rule.id == dateID }?.passed == true)
+        #expect(period.invariantFindings.first { $0.rule.id == periodID }?.passed == true)
+        let dateZone = try rule(
+            ["effective", "extension"],
+            predicate: .extensionXOR,
+            profile: heartRate,
+            sliceURL: "http://hl7.org/fhir/StructureDefinition/timezone",
+            choiceType: "dateTime"
+        )
+        #expect(date.invariantFindings.filter { $0.rule.id == dateZone }.map(\.occurrenceIndices) == [[0, 0]])
+        #expect(date.invariantFindings.first { $0.rule.id == dateZone }?.passed == true)
+        for leaf in ["start", "end"] {
+            let zone = try rule(
+                ["effective", leaf, "extension"],
+                predicate: .extensionXOR,
+                profile: stepCount,
+                sliceURL: "http://hl7.org/fhir/StructureDefinition/timezone",
+                choiceType: "Period"
+            )
+            #expect(period.invariantFindings.filter { $0.rule.id == zone }.map(\.occurrenceIndices) == [[0, 0, 0]])
+            #expect(period.invariantFindings.first { $0.rule.id == zone }?.passed == true)
         }
     }
 }

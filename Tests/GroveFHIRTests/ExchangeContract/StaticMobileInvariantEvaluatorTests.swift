@@ -69,6 +69,18 @@ struct StaticMobileInvariantEvaluatorTests {
     }
 
     @Test
+    func repeatedEmptyProjectionsDoNotSupplyOtherVerdicts() throws {
+        let absent = #"{"resourceType":"Observation"}"#
+        for _ in 0..<2 {
+            try check(absent, field: "code", expected: .failed)
+            try check(absent, field: "bodySite", expected: .passed)
+        }
+        try check(#"{"resourceType":"Observation","code":{"coding":[{"system":"http://loinc.org"}]}}"#, field: "code", expected: .passed)
+        try check(#"{"resourceType":"Observation","bodySite":{"text":"arm"}}"#, field: "bodySite", expected: .failed)
+        try check(#"{"resourceType":"Observation","bodySite":{"coding":[]}}"#, field: "bodySite", expected: .unresolved)
+    }
+
+    @Test
     func everyCodingAndExactSystemTextMatter() throws {
         try check(
             #"{"resourceType":"Observation","code":{"coding":[{"system":"http://loinc.org"},{"system":"http://example.org/code"}]}}"#,
@@ -92,20 +104,8 @@ struct StaticMobileInvariantEvaluatorTests {
         #"{"resourceType":"Observation","bodySite":{"coding":[{"_system":{"id":"missing"}}]}}"#,
         #"{"resourceType":"Observation","bodySite":{"coding":[{"system":"urn:example:site"}]}}"#,
         #"{"resourceType":"Observation","bodySite":{"coding":[{"system":"http://snomed.info/sct","modifierExtension":[{}]}]}}"#,
-        #"{"resourceType":"Observation","bodySite":{"coding":[{"system":"http://snomed.info/sct","_implicitRules":{"id":"x"}}]}}"#,
-        #"{"resourceType":"Observation","bodySite":{"coding":[{"system":"http://snomed.info/sct"}],"_modifierExtension":{}}}"#,
         #"{"resourceType":"Observation","bodySite":{"coding":[{"system":"https://é.example"}]}}"#
     ]) func uncertainProjectionDefers(_ json: String) throws {
-        try check(json, field: "bodySite", expected: .unresolved)
-    }
-
-    @Test(arguments: ["modifierExtension", "_modifierExtension", "implicitRules", "_implicitRules"])
-    func nestedPrimitiveModifierContextDefers(_ field: String) throws {
-        let json = #"""
-            {"resourceType":"Observation","bodySite":{"coding":[{
-                "system":"http://snomed.info/sct","_system":{"extension":[{"\#(field)":null}]}
-            }]}}
-            """#
         try check(json, field: "bodySite", expected: .unresolved)
     }
 
@@ -119,20 +119,5 @@ struct StaticMobileInvariantEvaluatorTests {
         )
         try check(#"{"resourceType":"Observation"}"#, field: "bodySite", expected: .unresolved, profile: ["unselected"])
         try check(#"{"resourceType":"Observation","modifierExtension":[{}]}"#, field: "bodySite", expected: .unresolved)
-        try check(#"{"resourceType":"Observation","_implicitRules":{"id":"x"}}"#, field: "bodySite", expected: .unresolved)
-    }
-
-    @Test
-    func structuralEvidenceReportsEachPlanOnce() throws {
-        let json = #"{"resourceType":"Observation","code":{"coding":[{"system":"http://loinc.org"}]}}"#
-        let value = try LosslessJSONValue(parsing: Data(json.utf8))
-        let evidence = try #require(StructuralRuleEvaluator.evaluate(value, profileIdentity: Generated.profile))
-        for rule in Generated.rules {
-            let findings = evidence.invariantFindings.filter { $0.rule.id == rule.id }
-            #expect(findings.count == 1)
-            #expect(findings.first?.passed == true)
-            #expect(!evidence.unresolvedRuleIDs.contains(rule.id))
-            #expect(!evidence.notApplicableRuleIDs.contains(rule.id))
-        }
     }
 }

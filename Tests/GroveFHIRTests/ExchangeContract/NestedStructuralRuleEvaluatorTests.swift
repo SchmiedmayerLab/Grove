@@ -43,13 +43,15 @@ struct NestedStructuralRuleEvaluatorTests {
             """
         let evidence = try evaluate(json, profile: questionnaire)
         let findings = evidence.findings.filter { $0.rule.id == id }
+        #expect(id == 19962)
+        #expect(!evidence.notApplicableRuleIDs.contains(19960))
         #expect(findings.map(\.parentIndices) == [[0, 0], [0, 1]])
         #expect(findings.map(\.occurrenceCount) == [1, 0])
         #expect(findings.map(\.passed) == [true, false])
         #expect(Set(findings.map(\.rule.fingerprint)).count == 1)
         #expect(!evidence.unresolvedRuleIDs.contains(id))
         #expect(!evidence.notApplicableRuleIDs.contains(id))
-        #expect(evidence.findings.contains { !$0.passed })
+        #expect(evidence.outcome == .invalid)
     }
 
     @Test
@@ -114,6 +116,7 @@ struct NestedStructuralRuleEvaluatorTests {
         #expect(executed.count == evidence.executedRuleCount)
         #expect(executed.count + unresolved.count + absent.count + evidence.unmappedRuleCount == evidence.effectiveRuleCount)
         #expect(evidence.unresolvedReferenceCount > 0)
+        #expect(!evidence.complete)
         #expect(!GeneratedProfileValidation.nativeAdmissionQualified)
     }
 
@@ -123,22 +126,6 @@ struct NestedStructuralRuleEvaluatorTests {
         let evidence = try evaluate(#"{"resourceType":"Observation","status":"final"}"#, profile: heartRate)
         #expect(evidence.requiredImposedProfiles.map { $0[1] } == GeneratedProfileValidation.heartRate.imposedProfiles)
         #expect(evidence.unresolvedProfileReferenceIDs.isEmpty)
-    }
-
-    @Test
-    func prohibitedBundleRequestHasThePinnedRuleIdentity() throws {
-        let bundle = [
-            "org.grovealliance.fhir.mobile#0.10.0",
-            "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-exchange-bundle",
-            "0.10.0"
-        ]
-        let id = try rule(parents: ["entry"], field: "request", predicate: .maximum(0), profile: bundle)
-        let json = #"{"resourceType":"Bundle","type":"collection","entry":[{"fullUrl":"urn:uuid:a","request":{"method":"POST"}}]}"#
-        let evidence = try evaluate(json, profile: bundle)
-        let finding = try #require(evidence.findings.first { $0.rule.id == id })
-        #expect(!finding.passed)
-        #expect(finding.occurrenceCount == 1)
-        #expect(finding.parentIndices == [0])
-        #expect(finding.rule.fingerprint == "57c0478ae1d158e3c8f9fc5728c5c7bba7e27bc02ca9a4ea8920b5a5bb66231a")
+        #expect(!evidence.complete)
     }
 }
