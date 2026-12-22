@@ -70,8 +70,8 @@ extension ProviderNativeRecording.Interval {
         switch self {
         case .dates(let interval):
             try Period(
-                end: FHIRPrimitive(ExchangeInstant.fhirDateTime(interval.end, offsetIn: timeZone)),
-                start: FHIRPrimitive(ExchangeInstant.fhirDateTime(interval.start, offsetIn: timeZone))
+                end: FHIRPrimitive(ProviderTimestamp.dateTime(interval.end, offsetIn: timeZone)),
+                start: FHIRPrimitive(ProviderTimestamp.dateTime(interval.start, offsetIn: timeZone))
             )
         case .timestamps(let interval):
             try Period(

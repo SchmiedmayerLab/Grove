@@ -25,7 +25,7 @@ enum ProviderObservation {
         ///     `timezone` extension of each endpoint. A fixed offset has no such name.
         func value(timeZone: TimeZone, statesZoneName: Bool) throws -> Observation.EffectiveX {
             func dateTime(_ date: Date) throws -> FHIRPrimitive<DateTime> {
-                let value = try ExchangeInstant.fhirDateTime(date, offsetIn: timeZone)
+                let value = try ProviderTimestamp.dateTime(date, offsetIn: timeZone)
                 let identifier = timeZone.identifier
                 guard statesZoneName, identifier != "GMT", TimeZone.knownTimeZoneIdentifiers.contains(identifier) else {
                     return FHIRPrimitive(value)
