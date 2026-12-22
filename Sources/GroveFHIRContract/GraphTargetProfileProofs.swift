@@ -12,6 +12,11 @@ import ModelsR4
 /// result before the normal entry iteration reaches its target. Results are evaluated once,
 /// including their target obligations, and emitted in original entry order by the caller.
 final class GraphTargetProfileProofs {
+    private struct RecordedGraph {
+        let json: Data
+        let header: [String: LosslessJSONValue]
+    }
+
     private let clinical: ClinicalInspection?
     private let questionnaire: Bool
     private let studyContext: Bool
@@ -25,10 +30,10 @@ final class GraphTargetProfileProofs {
     private let requiredCodeSets: [String: Set<Data>]
     private let references: ExchangeGraph.ReferenceResolutionContext
     private var results: [Int: ProfileValidationResult] = [:]
+    private var heartRates: [Int: HeartRateRuleEvidence] = [:]
     private var deviceEvidence: [Int: DeviceProfileValidation.Evidence] = [:]
     private var evaluating: Set<Int> = []
-    private let recordingTargets: Bool
-    private let recordedGraphJSON: Data?
+    private let recordedGraph: RecordedGraph?
     private(set) var provenanceTargets: [Int: [BundleRuleEvidence.Target]] = [:]
 
     init(
@@ -53,18 +58,19 @@ final class GraphTargetProfileProofs {
         let entries = graph.bundle.entry ?? []
         self.entries = entries
         self.requiredCodeSets = requiredCodeSets
-        // This comparison is needed only for the opt-in evidence report.
-        let originalEntries = recordingTargets ? (try? LosslessJSONValue(parsing: graph.json))?.object?["entry"] : nil
-        let recordsOriginal = originalEntries.map {
-            $0.canonicalBytes() == LosslessJSONValue.array(rawEntries).canonicalBytes()
-        } == true
-        self.references = recordsOriginal ? .init(entries: entries) : references
-        self.recordingTargets = recordsOriginal
-        self.recordedGraphJSON = recordsOriginal ? graph.json : nil
+        // Keep only the original header after binding the shared entries by exact JSON token equality.
+        if recordingTargets, var header = (try? LosslessJSONValue(parsing: graph.json))?.object,
+           header.removeValue(forKey: "entry")?.array == rawEntries {
+            self.references = .init(entries: entries)
+            self.recordedGraph = .init(json: graph.json, header: header)
+        } else {
+            self.references = references
+            self.recordedGraph = nil
+        }
     }
 
     func recordsTargets(for graph: ExchangeGraph) -> Bool {
-        kind == graph.kind && recordedGraphJSON == graph.json
+        kind == graph.kind && recordedGraph?.json == graph.json
     }
 
     /// A declared claim selects the scoped checks; only a completed target check supplies evidence.
@@ -144,12 +150,15 @@ final class GraphTargetProfileProofs {
         let result: ProfileValidationResult
         switch entries[index].resource {
         case .observation(let observation):
+            let capture = capturesHeartRate(written, at: index)
             result = WearableProfileValidator.validate(
                 observation,
                 written: written,
                 requiredCodeSets: requiredCodeSets,
                 references: references,
-                targetProofs: self
+                targetProofs: self,
+                evidenceBytes: capture ? written.canonicalBytes() : nil,
+                recordHeartRateEvidence: capture ? { self.heartRates[index] = $0 } : nil
             )
         case .device:
             result = inspectDevice(written, at: index)
@@ -186,7 +195,7 @@ final class GraphTargetProfileProofs {
     }
 
     private func targetRecorder(at index: Int) -> ((BundleRuleEvidence.Target) -> Void)? {
-        guard recordingTargets else {
+        guard recordedGraph != nil else {
             return nil
         }
         return { target in
@@ -433,5 +442,49 @@ extension GraphTargetProfileProofs {
                 return nil
             }
         }
+    }
+}
+
+extension GraphTargetProfileProofs {
+    struct ObservationSource {
+        let result: ProfileValidationResult
+        let heartRate: HeartRateRuleEvidence?
+        let copies: [BundleRuleEvidence.Profile]
+    }
+
+    private func capturesHeartRate(_ written: LosslessJSONValue, at index: Int) -> Bool {
+        guard recordedGraph != nil, kind == .active, let root = written.object,
+              let (profile, _) = ScalarObservationProfile.claim(in: root), profile.isHeartRate else {
+            return false
+        }
+        return StructuralRuleEvaluator.modifierContextIsKnown(rawEntries[index])
+    }
+
+    /// The parent context and every sibling belong to the same original Bundle.
+    func matchesObservationRoot(_ root: [String: LosslessJSONValue]) -> Bool {
+        guard kind == .active, let recordedGraph, root.count == recordedGraph.header.count + 1 else {
+            return false
+        }
+        return recordedGraph.header.allSatisfy { root[$0.key] == $0.value } && root["entry"]?.array == rawEntries
+    }
+
+    /// Read only results produced by the same graph traversal, including targets inspected out of order.
+    func observationSource(at index: Int) -> ObservationSource? {
+        guard recordedGraph != nil, kind == .active, let result = results[index],
+              let root = originalResource(at: index)?.object, case .observation(let observation)? = entries[index].resource,
+              let members = rawEntries[index].object, StructuralRuleEvaluator.modifierContextIsKnown(rawEntries[index]),
+              root["_resourceType"] == nil, root["_meta"] == nil, root["meta"]?.object?.count == 1,
+              let profiles = root["meta"]?.object?["profile"]?.array,
+              let typed = observation.meta?.profile, profiles.count == typed.count,
+              zip(profiles, typed).allSatisfy({ written, claim in
+                  guard let literal = claim.value, literal.version == nil else {
+                      return false
+                  }
+                  return written.hasExactString(literal.url.absoluteString)
+              }) else {
+            return nil
+        }
+        let copies = BundleWrittenEntryChecks.sourceOutputCopy(in: members, typed: observation, at: index)
+        return .init(result: result, heartRate: heartRates[index], copies: copies)
     }
 }

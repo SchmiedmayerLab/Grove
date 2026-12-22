@@ -302,6 +302,15 @@ struct HeartRateAdmissionTests {
         #expect(attributed.result == result)
         let evidence = try #require(attributed.evidence)
         #expect(evidence.provenances.flatMap(\.targets).contains { $0.status == .invalid })
+        let observation = try #require(evidence.observations.first)
+        #expect(observation.scopedValidation.outcome == .invalid)
+        let failures = observation.applications.flatMap { $0.coverage.failedRuleIDs }
+        #expect(!failures.isEmpty)
+        for application in observation.applications {
+            let failed = application.structure.invariantFindings.filter { !$0.passed }.map(\.rule.id)
+            #expect(Set(failed).isSubset(of: application.coverage.failedRuleIDs))
+            #expect(Set(failed).isDisjoint(with: application.coverage.verifiedRuleIDs))
+        }
         #expect(!evidence.complete)
         _ = try ExchangeGraph(validating: bytes, kind: .active) { graph, evaluate in
             #expect(graph.json == bytes)

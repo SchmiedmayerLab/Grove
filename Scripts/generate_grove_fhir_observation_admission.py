@@ -9,7 +9,8 @@ import json
 
 from generate_grove_fhir_heart_rate_admission import FAMILIES, application_rows, profile_applications
 from generate_grove_fhir_profile_validation import (
-    GROVE, HEALTHKIT, MOBILE, RESOURCE_COPY_REVISION, REVISION, WITHINGS, canonical_json, digest, required_imposed_profiles,
+    FHIR, GROVE, HEALTHKIT, MOBILE, RESOURCE_COPY_COVERAGE_SHA256, RESOURCE_COPY_REVISION, REVISION, WITHINGS,
+    canonical_json, digest, required_imposed_profiles,
 )
 from generate_grove_fhir_active_provenance import core_reference, reference_initializer, require
 from generate_grove_fhir_retraction_admission import fingerprint
@@ -150,6 +151,25 @@ def source_output_copy_rows(coverage, protocol):
     return lines + ["    ]"]
 
 
+def wearable_observation_rows(coverage, coverage_sha256):
+    """Retain exact reference rosters and explicit non-modifier declarations for the selected scalar snapshots."""
+    declaration = "    static let wearableObservationScopes: [[String]: (references: [Int], nonModifiers: [Int])]"
+    if coverage_sha256 != RESOURCE_COPY_COVERAGE_SHA256:
+        return [declaration + " = [:]"]
+    lines = [declaration + " = ["]
+    for canonical in (MOBILE, GROVE + "mobile/StructureDefinition/grove-mobile-blood-pressure", HEALTHKIT, WITHINGS,
+                      FHIR + "heartrate", FHIR + "bp", FHIR + "vitalsigns"):
+        owner, = [row for row in coverage["snapshots"] if row["identity"][1] == canonical]
+        require(owner["type"] == "Observation" and owner["snapshotPresent"], "unavailable wearable Observation")
+        metadata = [i for i in owner["snapshotRules"] if coverage["rules"][i]["kind"] == "isModifier"
+                    and coverage["rules"][i]["value"] is False]
+        lines.extend([f'        {canonical_json(owner["identity"])}: (',
+                      f'            references: {canonical_json(sorted(owner["references"]))},',
+                      f'            nonModifiers: {canonical_json(sorted(metadata))}',
+                      "        ),"])
+    return lines + ["    ]"]
+
+
 def observation_swift(coverage, coverage_sha256, opaque_projection, presence_projection, protocol):
     if (coverage["guideRevision"] != REVISION or coverage["nativeAdmissionQualified"] is not False
             or digest((canonical_json(coverage) + "\n").encode()) != coverage_sha256):
@@ -164,7 +184,8 @@ def observation_swift(coverage, coverage_sha256, opaque_projection, presence_pro
                      f"inherited: {json.dumps(row['inherited'])}),")
     lines += ["    ]", "    static let observationAdmissionApplications: [ProfileAdmissionEvaluator.Application] = ["]
     lines += application_rows(applications)
-    return "\n".join(lines + ["    ]", *source_output_copy_rows(coverage, protocol), "}", ""])
+    lines += ["    ]", *wearable_observation_rows(coverage, coverage_sha256)]
+    return "\n".join(lines + [*source_output_copy_rows(coverage, protocol), "}", ""])
 
 
 def partition_evidence(coverage, rows, applications):

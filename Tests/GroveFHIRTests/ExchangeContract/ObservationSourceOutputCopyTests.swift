@@ -131,3 +131,137 @@ struct ObservationSourceOutputCopyTests {
         return bytes
     }
 }
+
+
+extension ObservationSourceOutputCopyTests {
+    @Test(.enabled(if: ObservationSourceOutputCopyTests.corpus != nil))
+    func originalBundlesComposeObservationOccurrencesWithoutClosingTargets() throws {
+        for fixture in Self.fixtures {
+            let bytes = try input(fixture)
+            let graph = try ExchangeGraph(validating: bytes, kind: .active)
+            let inspection = WearableProfileValidator.validateWithBundleRuleEvidence(graph: graph)
+            let evidence = try #require(inspection.evidence)
+            #expect(inspection.result == WearableProfileValidator.validate(graph: graph))
+            #expect(inspection.result.outcome == .indeterminate && !evidence.complete)
+            try #require(evidence.observations.count == 1)
+            let report = try #require(evidence.observations.first)
+            let panel = fixture.owners[0] == "grove-mobile-blood-pressure"
+            let expected = [fixture.owners[0], panel ? "bp" : "heartrate", "vitalsigns", fixture.owners[1]]
+            let owners = report.applications.map { String($0.structure.identity[1].split(separator: "/").last ?? "") }
+            try #require(owners == expected)
+            #expect(report.entryIndex == 0 && report.scopedValidation.outcome == .valid)
+            #expect((report.heartRate == nil) == panel)
+            let written = try #require(LosslessJSONValue(parsing: bytes).object?["entry"]?.array?.first?.object?["resource"])
+            try checkObservationApplications(report, original: written, copies: evidence.observationSourceOutputCopies)
+            let mobile = report.applications[0]
+            #expect(mobile.coverage.verifiedRuleIDs.contains(958))
+            #expect(!mobile.coverage.notApplicableRuleIDs.contains(998))
+            #expect(mobile.coverage.unresolvedReferenceIDs.contains(318))
+            if panel {
+                #expect(!mobile.coverage.notApplicableRuleIDs.contains(1292))
+                #expect(mobile.coverage.unresolvedReferenceIDs.contains(151))
+                #expect(written.object?["component"]?.array?.count == 2)
+            } else {
+                #expect(mobile.coverage.verifiedRuleIDs.contains(772))
+                let typed = try #require(report.heartRate)
+                #expect(typed.observationSHA256 == Data(SHA256.hash(data: written.canonicalBytes())))
+                #expect(typed.profiles.first?.findings[.statusBinding]?.passed == true)
+            }
+            let provenance = try #require(evidence.provenances.first?.activeCoverage)
+            let target = fixture.owners[1] == "healthkit-observation" ? 3430 : 4618
+            #expect(provenance.unresolvedReferenceIDs.contains(target))
+        }
+        #expect(!WearableProfileValidator.admissionQualified)
+    }
+
+    private func checkObservationApplications(
+        _ report: BundleRuleEvidence.ObservationEvidence, original: LosslessJSONValue, copies: [BundleRuleEvidence.Profile]
+    ) throws {
+        var conditional = 0
+        for application in report.applications {
+            let (structure, coverage) = (application.structure, application.coverage)
+            let identity = structure.identity
+            #expect(structure == StructuralRuleEvaluator.evaluate(original, profileIdentity: identity))
+            #expect(application.requiredBindings == RequiredBindingEvaluator.evaluate(original, profileIdentity: identity))
+            let categories = [
+                coverage.verifiedRuleIDs, coverage.failedRuleIDs, coverage.notApplicableRuleIDs,
+                coverage.unresolvedRuleIDs, coverage.annotationRuleIDs, coverage.actorPolicyRuleIDs
+            ]
+            let ids = categories.flatMap { $0 }
+            #expect(ids.count == structure.effectiveRuleCount && Set(ids).count == ids.count)
+            #expect(coverage.failedRuleIDs.isEmpty && !coverage.unresolvedRuleIDs.isEmpty)
+            let copy = copies.first { $0.identity == identity }
+            let references = try #require(GeneratedProfileValidation.wearableObservationScopes[identity]?.references)
+            let verified = Set(copy?.verifiedReferences.map(\.id) ?? [])
+            #expect(coverage.unresolvedReferenceIDs == references.filter { !verified.contains($0) })
+            let occurrences = try conditionalOccurrenceEvidenceIDs(structure, excluding: [])
+            let accounted = Set(coverage.verifiedRuleIDs + coverage.notApplicableRuleIDs)
+            conditional += occurrences.intersection(accounted).count
+        }
+        #expect(conditional > 100)
+    }
+
+    @Test
+    func observationEvidenceRejectsSplicedAndUninspectedEntries() throws {
+        let graph = try ExchangeGraph(validating: ExchangeRecordFixtures.record().json, kind: .active)
+        let entries = try #require(graph.bundle.entry)
+        let root = try #require(LosslessJSONValue(parsing: graph.json).object)
+        let raw = try #require(root["entry"]?.array)
+        let index = try #require(raw.firstIndex { $0.object?["resource"]?.object?["resourceType"]?.string == "Observation" })
+        let proofs = GraphTargetProfileProofs(
+            graph: graph, rawEntries: raw, requiredCodeSets: [:], references: .init(entries: entries), recordingTargets: true
+        )
+        #expect(BundleRuleEvidence.observations(in: root, indices: [index], proofs: proofs).isEmpty)
+        let result = try #require(proofs.result(at: index))
+        let original = try #require(BundleRuleEvidence.observations(in: root, indices: [index], proofs: proofs).first)
+        #expect(original.scopedValidation == result)
+        #expect(original.applications.count == 3)
+        var header = root
+        header["type"] = .string("transaction")
+        #expect(BundleRuleEvidence.observations(in: header, indices: [index], proofs: proofs).isEmpty)
+        header = root
+        header["language"] = .string("fr")
+        #expect(BundleRuleEvidence.observations(in: header, indices: [index], proofs: proofs).isEmpty)
+        header = root
+        header["modifierExtension"] = .array([.object(["url": .string("https://example.org/modifier")])])
+        #expect(BundleRuleEvidence.observations(in: header, indices: [index], proofs: proofs).isEmpty)
+        let sibling = try #require(raw.indices.first { $0 != index })
+        var differentTarget = raw
+        differentTarget[sibling] = .null
+        var other = root
+        other["entry"] = .array(differentTarget)
+        #expect(BundleRuleEvidence.observations(in: other, indices: [index], proofs: proofs).isEmpty)
+        var entry = try #require(raw[index].object)
+        var resource = try #require(entry["resource"]?.object)
+        resource["status"] = .string("entered-in-error")
+        entry["resource"] = .object(resource)
+        var altered = raw
+        altered[index] = .object(entry)
+        var foreign = root
+        foreign["entry"] = .array(altered)
+        #expect(BundleRuleEvidence.observations(in: foreign, indices: [index], proofs: proofs).isEmpty)
+        let spliced = GraphTargetProfileProofs(
+            graph: graph, rawEntries: altered, requiredCodeSets: [:], references: .init(entries: entries), recordingTargets: true
+        )
+        _ = spliced.result(at: index)
+        #expect(BundleRuleEvidence.observations(in: foreign, indices: [index], proofs: spliced).isEmpty)
+    }
+
+    @Test
+    func cancelledCompositionDiscardsInspectedObservation() async throws {
+        try await Task {
+            let graph = try ExchangeGraph(validating: ExchangeRecordFixtures.record().json, kind: .active)
+            let entries = try #require(graph.bundle.entry)
+            let root = try #require(LosslessJSONValue(parsing: graph.json).object)
+            let raw = try #require(root["entry"]?.array)
+            let index = try #require(raw.firstIndex { $0.object?["resource"]?.object?["resourceType"]?.string == "Observation" })
+            let proofs = GraphTargetProfileProofs(
+                graph: graph, rawEntries: raw, requiredCodeSets: [:], references: .init(entries: entries), recordingTargets: true
+            )
+            _ = try #require(proofs.result(at: index))
+            try #require(BundleRuleEvidence.observations(in: root, indices: [index], proofs: proofs).count == 1)
+            withUnsafeCurrentTask { $0?.cancel() }
+            #expect(BundleRuleEvidence.observations(in: root, indices: [index], proofs: proofs).isEmpty)
+        }.value
+    }
+}

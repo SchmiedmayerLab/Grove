@@ -338,3 +338,107 @@ extension BundleRuleEvidence {
         return outcomes.count == 1 ? outcomes.first ?? .unresolved : .unresolved
     }
 }
+
+
+extension BundleRuleEvidence {
+    package struct ObservationEvidence: Equatable, Sendable {
+        package struct Application: Equatable, Sendable {
+            package let structure: StructuralProfileEvidence
+            package let requiredBindings: RequiredBindingProfileEvidence
+            package let coverage: ProfileCoverage
+        }
+
+        package let entryIndex: Int
+        package let scopedValidation: ProfileValidationResult
+        /// The digest covers the canonical original Observation, including primitive companions.
+        package let heartRate: HeartRateRuleEvidence?
+        package let applications: [Application]
+    }
+
+    static func observations(
+        in root: [String: LosslessJSONValue], indices: [Int], proofs: GraphTargetProfileProofs?
+    ) -> [ObservationEvidence] {
+        guard !indices.isEmpty, !Task.isCancelled, let proofs, root["_entry"] == nil, root["_resourceType"] == nil,
+              BundleWrittenEntryChecks.hasProfileOnlyMeta(in: root, canonical: GeneratedProfileValidation.exchangeEnvelopeIdentity[1]),
+              proofs.matchesObservationRoot(root), let entries = root["entry"]?.array else {
+            return []
+        }
+        let composed: [ObservationEvidence] = indices.compactMap { index in
+            guard !Task.isCancelled, entries.indices.contains(index),
+                  let source = proofs.observationSource(at: index),
+                  let written = entries[index].object?["resource"], let resource = written.object,
+                  let (profile, _) = ScalarObservationProfile.claim(in: resource),
+                  profile.isHeartRate || profile.facts.mobileProfile == GeneratedProfileValidation.bloodPressure.mobileProfile,
+                  profile.isHeartRate == (source.heartRate != nil),
+                  let structure = StructuralRuleEvaluator.scalarEvidence(written, original: written.canonicalBytes()) else {
+                return nil
+            }
+            if let typed = source.heartRate {
+                guard typed.observationSHA256 == structure.observationSHA256,
+                      typed.inventorySHA256 == GeneratedProfileValidation.coverageSHA256,
+                      typed.profiles.map(\.identity) == structure.profiles.map(\.identity) else {
+                    return nil
+                }
+            }
+            var applications: [ObservationEvidence.Application] = []
+            for snapshot in structure.profiles {
+                let typed = source.heartRate?.profiles.first { $0.identity == snapshot.identity }
+                let copy = source.copies.first { $0.identity == snapshot.identity }
+                guard let application = observationApplication(
+                    written, index: index, structure: snapshot, typed: typed, copy: copy
+                ) else {
+                    return nil
+                }
+                applications.append(application)
+            }
+            return .init(entryIndex: index, scopedValidation: source.result, heartRate: source.heartRate, applications: applications)
+        }
+        return Task.isCancelled ? [] : composed
+    }
+
+    private static func observationApplication(
+        _ written: LosslessJSONValue,
+        index: Int,
+        structure: StructuralProfileEvidence,
+        typed: HeartRateRuleEvidence.Profile?,
+        copy: Profile?
+    ) -> ObservationEvidence.Application? {
+        let identity = structure.identity
+        // The inherited vital-signs roster is shared. BP never receives heart-rate predicate outcomes.
+        let shared = GeneratedProfileValidation.bloodPressure.inheritedProfiles.contains(identity[1])
+        let applications = typed != nil || shared
+            ? GeneratedProfileValidation.heartRateAdmissionApplications : GeneratedProfileValidation.observationAdmissionApplications
+        guard !Task.isCancelled,
+              GeneratedProfileValidation.heartRateAdmissionCoverageSHA256 == GeneratedProfileValidation.coverageSHA256,
+              let application = applications.first(where: { $0.identity == identity }),
+              let roster = GeneratedProfileValidation.wearableObservationScopes[identity],
+              structure.unresolvedReferenceCount == roster.references.count,
+              let bindings = RequiredBindingEvaluator.evaluate(written, profileIdentity: identity) else {
+            return nil
+        }
+        var findings = copy?.findings ?? []
+        if let typed {
+            for finding in typed.findings.values {
+                findings.append(.init(rule: finding.rule, status: finding.passed ? .verified : .failed, entryIndices: [index]))
+            }
+        }
+        let profile = Profile(
+            identity: identity,
+            effectiveRuleCount: application.effectiveCount,
+            effectiveReferenceCount: roster.references.count,
+            findings: findings,
+            verifiedReferences: copy?.verifiedReferences ?? []
+        )
+        let scope = CoverageScope(
+            identity: identity,
+            inventorySHA256: GeneratedProfileValidation.observationAdmissionCoverageSHA256,
+            ruleIDs: application.effectiveRuleIDs.sorted(),
+            referenceIDs: roster.references,
+            nonModifierRuleIDs: roster.nonModifiers
+        )
+        guard let coverage = reconcile(profile: profile, structure: structure, bindings: bindings, scope: scope) else {
+            return nil
+        }
+        return .init(structure: structure, requiredBindings: bindings, coverage: coverage)
+    }
+}

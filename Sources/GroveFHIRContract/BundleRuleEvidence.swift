@@ -55,6 +55,7 @@ package struct BundleRuleEvidence: Equatable, Sendable {
     package let deviceStatuses: [Profile]
     package let deviceIdentifierCopies: [Profile]
     package let provenances: [ProvenanceEvidence]
+    package let observations: [ObservationEvidence]
     package let observationSourceOutputCopies: [Profile]
     package let uninspectedEntryIndices: [Int]
     package var complete: Bool { false }
@@ -235,6 +236,9 @@ extension BundleRuleEvidence {
                     indices: indicesByType["Device", default: []]
                 ),
                 provenances: provenances,
+                observations: hasExactActiveEnvelope ? BundleRuleEvidence.observations(
+                    in: root, indices: indicesByType["Observation", default: []], proofs: targetProofs
+                ) : [],
                 observationSourceOutputCopies: BundleWrittenEntryChecks.sourceOutputCopies(
                     in: root,
                     graph: graph,
