@@ -161,14 +161,15 @@ def device_literal_evidence_swift(roster, report, projection, coverage_sha):
         lines.append('        ],')
     return '\n'.join(lines+['    ]','}',''])
 
-def host_device_identifier_copy_swift(coverage, protocol):
-    """Project the unsliced and snapshot-slice bindings for the exact host Device claim."""
+
+def device_identifier_copy_swift(coverage, protocol):
+    """Project only the Identifier.type bindings owned by each exact Device claim."""
     prefix = ["", "extension GeneratedProfileValidation {"]
-    declaration = "    static let hostDeviceIdentifierCopy: BundleWrittenEntryChecks.HostDeviceIdentifierCopyPlan?"
+    declaration = "    static let deviceIdentifierCopies: [String: BundleWrittenEntryChecks.DeviceIdentifierCopyPlan]"
     policy = protocol.get("entryIdentity", {}).get("identifierTypeBinding", {})
     if "resourceCopies" not in policy:
-        require(coverage["guideRevision"] != RESOURCE_COPY_REVISION, "missing host Device copy policy")
-        return "\n".join(prefix + [declaration + " = nil", "}", ""])
+        require(coverage["guideRevision"] != RESOURCE_COPY_REVISION, "missing Device copy policy")
+        return "\n".join(prefix + [declaration + " = [:]", "}", ""])
 
     copies = policy["resourceCopies"]
     system = "https://grovealliance.org/fhir/mobile/CodeSystem/grove-identifier-role"
@@ -179,47 +180,70 @@ def host_device_identifier_copy_swift(coverage, protocol):
             and policy["r4Element"] == "Extension.value[x].type" and policy["strength"] == "extensible"
             and policy["valueSet"] == value_set and policy["codingSystem"] == protocol["codeSystems"]["identifierRole"] == system
             and policy["corePackageSHA256"] == coverage["packages"][CORE]["sha256"]
-            and policy["noApplicableMember"]["device-snapshot"].strip(), "unexpected host Device copy policy")
-
-    identity = ["org.grovealliance.fhir.mobile#0.10.0",
-                "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device", "0.10.0"]
-    host, = [snapshot for snapshot in coverage["snapshots"] if snapshot["identity"] == identity]
-    require(identity in coverage["guideProfiles"] and host["type"] == "Device" and host["snapshotPresent"],
-            "unexpected host Device snapshot")
-
-    def rule(element, path, kind):
-        number, = [i for i in host["snapshotRules"] if coverage["rules"][i]["element"] == element
-                   and coverage["rules"][i]["kind"] == kind]
-        row = coverage["rules"][number]
-        require(row["path"] == path and row["executionStatus"] == "unresolved" and element not in host["prohibitedElements"],
-                f"unexpected host Device rule: {element}")
-        return number, row
+            and policy["noApplicableMember"]["device-snapshot"].strip(), "unexpected Device copy policy")
 
     path = "Device.identifier"
-    _, slicing = rule(path, path, "slicing")
-    _, pattern = rule(path + ":snapshot.type", path + ".type", "patternCodeableConcept")
-    require(slicing["value"] == {"discriminator": [{"path": "type", "type": "pattern"}], "rules": "open"}
-            and pattern["value"] == {"coding": [{"system": system, "code": "device-snapshot"}]},
-            "unexpected host Device snapshot discriminator")
-    rules, references = [], []
-    for element in (path + ".type", path + ":snapshot.type"):
-        number, binding = rule(element, path + ".type", "binding")
-        ref_id, ref = core_reference(coverage, host, element, "binding", value_set, "ValueSet")
-        require(binding["value"]["strength"] == "extensible" and binding["value"]["valueSet"] == value_set
-                and ref["executionStatus"] == "unresolved" and ref["availableCandidates"] == ref["candidates"],
-                f"unexpected host Device binding: {element}")
-        rules.append(f'.init(id: {number}, fingerprint: "{fingerprint(identity, "rule", binding)}")')
-        references.append(reference_initializer(identity, ref_id, ref))
-    return "\n".join(prefix + [
-        declaration + " = .init(",
-        f"        identity: {canonical_json(identity)},",
-        f'        effectiveRuleCount: {len(host["snapshotRules"])}, effectiveReferenceCount: {len(host["references"])},',
-        "        rules: [",
-        *("            " + row + "," for row in rules),
-        "        ], references: [",
-        *("            " + row + "," for row in references),
-        "        ]",
-        "    )",
-        "}",
-        "",
-    ])
+    sibling_patterns = {
+        "appleBundleId": ("https://grovealliance.org/fhir/healthkit/CodeSystem/healthkit-identifier-type", "apple-bundle-id"),
+        "physicalUnit": (system, "recording-device"),
+        "localIdentifier": ("https://grovealliance.org/fhir/mobile/CodeSystem/grove-device-identifier-type", "device-local-identifier"),
+    }
+    owners = (
+        ("healthkit", "healthkit-application-device", "applicationSnapshot", False, ("appleBundleId",)),
+        ("mobile", "grove-application-device", "applicationSnapshot", True, ()),
+        ("mobile", "grove-host-device", "snapshot", True, ()),
+        ("mobile", "grove-recording-device", "snapshot", True, ("physicalUnit", "localIdentifier")),
+    )
+    lines = prefix + [declaration + " = ["]
+    for package, profile, slice_name, include_unsliced, siblings in owners:
+        canonical = f"https://grovealliance.org/fhir/{package}/StructureDefinition/{profile}"
+        identity = [f"org.grovealliance.fhir.{package}#0.10.0", canonical, "0.10.0"]
+        snapshot, = [row for row in coverage["snapshots"] if row["identity"] == identity]
+        require(identity in coverage["guideProfiles"] and snapshot["type"] == "Device" and snapshot["snapshotPresent"],
+                f"unexpected Device snapshot: {identity}")
+
+        def rule(element, expected_path, kind):
+            number, = [i for i in snapshot["snapshotRules"] if coverage["rules"][i]["element"] == element
+                       and coverage["rules"][i]["kind"] == kind]
+            row = coverage["rules"][number]
+            require(row["path"] == expected_path and row["executionStatus"] == "unresolved"
+                    and element not in snapshot["prohibitedElements"], f"unexpected Device rule: {identity} {element}")
+            return number, row
+
+        _, slicing = rule(path, path, "slicing")
+        require(slicing["value"] == {"discriminator": [{"path": "type", "type": "pattern"}], "rules": "open"},
+                f"unexpected Device Identifier slicing: {identity}")
+        slice_types = {path + ":" + name + ".type" for name in (slice_name, *siblings)}
+        actual_slice_types = {coverage["rules"][i]["element"] for i in snapshot["snapshotRules"]
+                              if coverage["rules"][i]["element"].startswith(path + ":")
+                              and coverage["rules"][i]["path"] == path + ".type"}
+        require(actual_slice_types == slice_types, f"unexpected Device Identifier slices: {identity}")
+        for name in (slice_name, *siblings):
+            _, pattern = rule(path + ":" + name + ".type", path + ".type", "patternCodeableConcept")
+            coding_system, code = (system, "device-snapshot") if name == slice_name else sibling_patterns[name]
+            require(pattern["value"] == {"coding": [{"system": coding_system, "code": code}]},
+                    f"unexpected Device Identifier discriminator: {identity} {name}")
+
+        selected = path + ":" + slice_name + ".type"
+        elements = (path + ".type", selected) if include_unsliced else (selected,)
+        rules, references = [], []
+        for element in elements:
+            number, binding = rule(element, path + ".type", "binding")
+            ref_id, ref = core_reference(coverage, snapshot, element, "binding", value_set, "ValueSet")
+            require(binding["value"]["strength"] == "extensible" and binding["value"]["valueSet"] == value_set
+                    and ref["executionStatus"] == "unresolved" and ref["availableCandidates"] == ref["candidates"],
+                    f"unexpected Device Identifier binding: {identity} {element}")
+            rules.append(f'.init(id: {number}, fingerprint: "{fingerprint(identity, "rule", binding)}")')
+            references.append(reference_initializer(identity, ref_id, ref))
+        lines.extend([
+            f"        {canonical_json(canonical)}: .init(",
+            f"            identity: {canonical_json(identity)},",
+            f'            effectiveRuleCount: {len(snapshot["snapshotRules"])}, effectiveReferenceCount: {len(snapshot["references"])},',
+            "            rules: [",
+            *("                " + row + "," for row in rules),
+            "            ], references: [",
+            *("                " + row + "," for row in references),
+            "            ]",
+            "        ),",
+        ])
+    return "\n".join(lines + ["    ]", "}", ""])
