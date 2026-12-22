@@ -141,6 +141,59 @@ struct EmptyOccurrenceWitnessTests {
     }
 
     @Test
+    func failedBoundDoesNotPublishPartialCounts() throws {
+        let member = try #require(GeneratedProfileValidation.emptyOccurrenceMembers.firstIndex { $0.logical == "udiCarrier" })
+        let finite = GeneratedProfileValidation.Cardinality(minimum: 1, maximum: 1)
+        let step = StructuralRuleEvaluator.EmptyStep(
+            member: member, aggregate: finite, selected: finite, partition: nil, slice: nil, backingValue: false
+        )
+        let carrier = LosslessJSONValue.object(["deviceIdentifier": .string("one")])
+        for carriers in [[carrier], [carrier, carrier]] {
+            var walker = StructuralRuleEvaluator.EmptyWalker(root: ["udiCarrier": .array(carriers)])
+            walker.remaining = 20
+            var counts: [Int] = []
+            let result = walker.resolve(step, parent: 0, onPresent: { _, count in counts.append(count) })
+            if carriers.count == 1, case .present = result {
+                #expect(counts == [1])
+            } else if carriers.count == 2, case .unresolved = result {
+                #expect(counts.isEmpty)
+            } else {
+                Issue.record("Unexpected bounded collection state")
+            }
+        }
+    }
+
+    @Test
+    func priorOutcomesRetainPrecedenceOverPopulatedEvidence() throws {
+        let identity = [
+            "org.grovealliance.fhir.mobile#0.10.0",
+            "https://grovealliance.org/fhir/mobile/StructureDefinition/grove-host-device", "0.10.0"
+        ]
+        let profile = try #require(GeneratedProfileValidation.structuralProfiles[identity])
+        let encoded = try #require(GeneratedProfileValidation.emptyOccurrenceProfiles[identity])
+        let present = try #require(GeneratedProfileValidation.presentNodeCardinalityProfiles[identity])
+        let written = try LosslessJSONValue(parsing: Data(
+            #"{"udiCarrier":[{"deviceIdentifier":"one"}]}"#.utf8
+        ))
+        let root = try #require(written.object)
+        var accounted: Set<Int> = [2933]
+        let evidence = StructuralRuleEvaluator.emptyOccurrenceEvidence(
+            root: root,
+            encoded: encoded,
+            canonicalProfile: profile.canonicalIdentity,
+            knownModifierContext: true,
+            accounted: &accounted,
+            presentPlan: present
+        )
+        #expect(!evidence.findings.contains { $0.rule.id == 2933 })
+        #expect(accounted.contains(2933))
+        #expect(accounted.contains(2934))
+        #expect(evidence.findings.filter { $0.rule.id == 2934 }.map(\.occurrenceCount) == [1])
+        #expect(evidence.notApplicable.contains(2939))
+        #expect(Set(evidence.findings.map(\.rule.id)).union(evidence.notApplicable).count == evidence.mappedCount)
+    }
+
+    @Test
     func literalSlicePartitionAndUnknownModifier() throws {
         let selector = StructuralRuleEvaluator.EmptySelector.extensionURL("https://example.test/known")
         let occurrence = InheritedInvariantEvaluator.Occurrence(
