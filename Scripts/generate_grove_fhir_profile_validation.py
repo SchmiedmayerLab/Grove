@@ -1758,7 +1758,9 @@ def generate_from_index(index, archives, roots, closure, assets, catalog_files, 
     from generate_grove_fhir_identifier_root_bounds import identifier_root_bounds, identifier_root_bounds_swift
     root_bounds = identifier_root_bounds(index, coverage)
     identifier_bounds = identifier_root_bounds_swift(root_bounds, coverage["rules"], digest(coverage_json.encode()))
-    from generate_grove_fhir_identifier_value_types import identifier_value_types, identifier_value_types_swift
+    from generate_grove_fhir_identifier_value_types import (
+        identifier_value_types, identifier_value_types_swift, observation_identifier_system_types,
+    )
     identifier_types = identifier_value_types_swift(
         identifier_value_types(index, coverage), coverage["rules"], digest(coverage_json.encode())
     )
@@ -1771,7 +1773,8 @@ def generate_from_index(index, archives, roots, closure, assets, catalog_files, 
     device_literals = device_literal_evidence_swift(
         device_literal_evidence(index, coverage, empty_projection), coverage, empty_projection, digest(coverage_json.encode())
     )
-    return generated + binding_swift(required_bindings, coverage["rules"]) + admission + absence + present + empty + identifier_bounds + identifier_types + present_nodes + device_literals, coverage_json
+    system_types = observation_identifier_system_types(index, coverage, facts, digest(coverage_json.encode()))
+    return generated + binding_swift(required_bindings, coverage["rules"]) + admission + absence + present + empty + identifier_bounds + identifier_types + present_nodes + device_literals + system_types, coverage_json
 
 
 def verify_public_source(evidence, assets):

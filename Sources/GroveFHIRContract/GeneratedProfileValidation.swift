@@ -32011,3 +32011,11 @@ extension GeneratedProfileValidation {
         ],
     ]
 }
+
+extension GeneratedProfileValidation {
+    static let observationIdentifierSystemCoverageSHA256 = "72dcba40198e965b7bbce70e085462e9499da0a0a0e6ae062eaebe825afa3ea0"
+    static let observationIdentifierSystemTypes: [[String]: InheritedInvariantEvaluator.IdentifierSystemType] = [
+        ["org.grovealliance.fhir.mobile#0.10.0","https://grovealliance.org/fhir/mobile/StructureDefinition/grove-mobile-heart-rate","0.10.0"]: .init(field: 1891, rule: .init(id: 772, fingerprint: "0265106e0aaffc8166b6f643dc04c6b8475139466f9c8d43a38242712e31b160")),
+        ["org.grovealliance.fhir.withings#0.10.0","https://grovealliance.org/fhir/withings/StructureDefinition/withings-observation","0.10.0"]: .init(field: 1891, rule: .init(id: 772, fingerprint: "8c98b4128aa1eaf05a3b95e5be1c34d50afc1eb62b4420b28334b318407bece4")),
+    ]
+}

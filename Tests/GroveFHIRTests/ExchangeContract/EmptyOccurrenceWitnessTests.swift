@@ -195,6 +195,7 @@ struct EmptyOccurrenceWitnessTests {
 
 
 /// Accounting tests subtract observed conditional evidence rule IDs, counting root bounds even when they fail.
+/// The generated Identifier.system rule also counts when deferred.
 /// Earlier accounting stages and duplicate routes are excluded.
 func conditionalOccurrenceEvidenceIDs(_ evidence: StructuralProfileEvidence, excluding prior: Set<Int>) throws -> Set<Int> {
     let encoded = try #require(GeneratedProfileValidation.emptyOccurrenceProfiles[evidence.identity])
@@ -213,5 +214,12 @@ func conditionalOccurrenceEvidenceIDs(_ evidence: StructuralProfileEvidence, exc
     let deviceInvariants = evidence.invariantFindings.filter(\.passed).map(\.rule.id)
     let deviceTypes = evidence.findings.filter(\.passed).map(\.rule.id)
     let observedDevice = Set(deviceTypes + deviceInvariants).intersection(deviceIDs)
-    return eligible.intersection(observed).union(observedRootBounds).union(observedDevice).subtracting(prior)
+    let observedSystem: [Int]
+    if let rule = GeneratedProfileValidation.observationIdentifierSystemTypes[evidence.identity]?.rule.id,
+       observed.contains(rule) || evidence.unresolvedRuleIDs.contains(rule) {
+        observedSystem = [rule]
+    } else {
+        observedSystem = []
+    }
+    return eligible.intersection(observed).union(observedRootBounds).union(observedDevice).union(observedSystem).subtracting(prior)
 }
