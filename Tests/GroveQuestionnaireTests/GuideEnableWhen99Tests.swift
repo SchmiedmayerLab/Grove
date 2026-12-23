@@ -67,6 +67,10 @@ struct GuideEnableWhen99Tests {
         guard let expected = PairCondition(key: threshold.key, value: threshold.value) else {
             return nil
         }
+        // The rules leave a condition quantity with a comparator, or with a unit code but no system, without an outcome.
+        if case .quantity(let quantity) = expected, quantity.hasComparator || quantity.isPartlyCoded {
+            return nil
+        }
         let values = try operands.answers.compactMap { answer in
             let value = try #require(answer.first)
             return PairCondition(key: value.key, value: value.value)

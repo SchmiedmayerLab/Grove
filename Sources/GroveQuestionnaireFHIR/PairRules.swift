@@ -118,7 +118,7 @@ enum PairRules {
     }
 
     static func object(parsing data: Data) throws -> FHIRJSONObject {
-        guard case let .object(members) = try LosslessJSONValue(parsing: data) else {
+        guard case let .object(members) = try LosslessJSONValue(parsing: data, maximumDepth: QuestionnaireEnablement.maximumNesting) else {
             throw ContractError.invalidQuestionnaireCanonical("non-object FHIR JSON")
         }
         return members.mapValues(foundationValue)

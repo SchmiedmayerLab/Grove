@@ -232,8 +232,11 @@ enum PairCondition {
             return [system, code, other.system, other.code].allSatisfy { $0 == nil } && FHIRComparison.isSameText(unit, other.unit)
         }
 
-        /// Whether value and unit are equal. The guide leaves the comparator of an answer out of every comparison.
-        func equals(_ other: Self) -> Bool {
+        /// Whether value and unit are equal; `nil` when either has a comparator, which makes its value a bound.
+        func equals(_ other: Self) -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+            guard !hasComparator, !other.hasComparator else {
+                return nil
+            }
             guard let value, let otherValue = other.value else {
                 return false
             }
@@ -243,7 +246,8 @@ enum PairCondition {
         /// The order of the quantity relative to a threshold. Only quantities in the same coded unit have one: a
         /// text does not identify a unit, and units are not converted.
         func order(comparedTo threshold: Self) -> Ordering {
-            guard isCoded, hasSameUnit(as: threshold), let value, let thresholdValue = threshold.value else {
+            guard !hasComparator, !threshold.hasComparator, isCoded, hasSameUnit(as: threshold), let value,
+                  let thresholdValue = threshold.value else {
                 return .unknown
             }
             return .ordered(PairCondition.order(value, thresholdValue))

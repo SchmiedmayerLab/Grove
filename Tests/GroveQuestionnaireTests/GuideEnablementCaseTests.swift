@@ -12,6 +12,7 @@ import Testing
 
 
 /// The guide's enablement cases, which state the items a set of answers enables where a response cannot show it.
+@Suite(.timeLimit(.minutes(1)))
 struct GuideEnablementCaseTests {
     private typealias JSONObject = [String: Any]
 

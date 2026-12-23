@@ -17,6 +17,7 @@ import Testing
 ///
 /// `GuideEnableWhen99.json` holds the `enableWhenComparisonCases` of `questionnaire/fixtures/pairs/cases.json` at the
 /// pinned grove-fhir revision. Each case becomes a source question that the case's answers pre-fill and a gated item.
+@Suite(.timeLimit(.minutes(1)))
 struct GuideFormComparisonTests {
     private typealias JSONObject = [String: Any]
 

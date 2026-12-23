@@ -99,7 +99,7 @@ let hidden = evaluation.occurrences.filter { $0.reason == .conditionsNotMet }.ma
 It reads the JSON of the Questionnaire and of the answers, so a draft that is not valid FHIR yet can be analyzed too.
 Every condition that cannot be evaluated states its problems, `cycles` lists the items that depend on themselves, and `answerProblems` lists the parts of the answers that do not count.
 The rules are those of ``PairValidator``.
-A condition quantity with a comparator states a bound and has no outcome; the comparator of an answer is left out of the comparison.
+A quantity with a comparator states a bound, so a condition or an answer with one has no outcome.
 Expressions are not evaluated; an item with an `enableWhenExpression` has an unknown enablement.
 
 ### Boundaries

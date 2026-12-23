@@ -2234,7 +2234,7 @@
           "code": "kg"
         }
       },
-      "expected": true
+      "expected": null
     },
     {
       "id": "quantity-equality-uses-uncoded-display-unit",
@@ -2324,7 +2324,7 @@
           "code": "kg"
         }
       },
-      "expected": true
+      "expected": null
     },
     {
       "id": "quantity-comparator-does-not-change-ordering",
@@ -2344,7 +2344,7 @@
           "code": "kg"
         }
       },
-      "expected": true
+      "expected": null
     },
     {
       "id": "quantity-label-compares-exact-text",

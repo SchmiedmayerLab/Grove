@@ -61,17 +61,6 @@ struct PairEnableWhenRules {
             repeats && (type == "group" || !["display", ""].contains(type))
         }
 
-        /// Whether the item is a display with the item control `help` of the FHIR item control code system. `help-button`
-        /// is no code of that system.
-        var isHelp: Bool {
-            guard type == "display" else {
-                return false
-            }
-            let control = PairRules.firstExtensionValue(definition, url: PairRules.URL.itemControl)?.value as? FHIRJSONObject
-            let coding = (control?["coding"] as? [FHIRJSONObject])?.first
-            return coding?["system"] as? String == PairRules.URL.itemControlSystem && coding?["code"] as? String == "help"
-        }
-
         var hasExpression: Bool {
             !PairRules.extensions(definition, url: PairRules.URL.enableWhenExpression).isEmpty
         }
@@ -331,7 +320,13 @@ extension PairEnableWhenRules {
 
     /// The enclosing items, nearest first.
     private func ancestors(of index: Int) -> [Int] {
-        Array(sequence(first: items[index].parent) { $0.flatMap { items[$0].parent } }.compactMap(\.self))
+        var ancestors: [Int] = []
+        var parent = items[index].parent
+        while let current = parent {
+            ancestors.append(current)
+            parent = items[current].parent
+        }
+        return ancestors
     }
 
     /// Warns about each `answerOption` coding without a system, which matches only conditions without one.

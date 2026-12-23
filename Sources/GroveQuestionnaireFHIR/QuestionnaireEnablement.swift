@@ -93,7 +93,8 @@ public struct QuestionnaireEnablement: Sendable {
             /// The condition does not state exactly one readable answer.
             case answerUnreadable
             /// The answer lacks what it is compared by: the code of a coding, the value of a quantity or the system of
-            /// its unit code. Or it is a quantity with a comparator, which states a bound the guide does not compare.
+            /// its unit code. Or it is a quantity with a comparator, which states a bound. An answer with a comparator
+            /// compares with no condition either.
             case answerIncomplete
             /// The answer has a type the question's answers do not have.
             case answerTypeMismatch
@@ -194,7 +195,7 @@ public struct QuestionnaireEnablement: Sendable {
             case conditionsNotMet
             /// An enclosing item is disabled.
             case ancestorDisabled
-            /// The enclosing question has no answer to nest the item beneath. Help text of the question is shown without one.
+            /// The enclosing question has no answer to nest the item beneath. A display beneath the question is shown without one.
             case parentUnanswered
             /// The item's own conditions hold or it has none, but whether an enclosing item is enabled is unknown.
             case ancestorUnknown

@@ -1,5 +1,5 @@
 {
-  "revision": "4a1d1adfb3284806f4e5e19c255cbbbec23a16e3",
+  "revision": "331a1df2fb3ad8cebfbff6a761eff47103a5a016",
   "enablementCases": [
     {
       "id": "help-is-shown-before-its-question-is-answered",
@@ -253,7 +253,7 @@
       }
     },
     {
-      "id": "display-without-help-control-waits-for-an-answer",
+      "id": "display-without-an-item-control-is-shown-before-an-answer",
       "items": [
         {
           "linkId": "smoke",
@@ -276,7 +276,7 @@
       "responseItems": [],
       "enabled": {
         "smoke": true,
-        "smoke-help": false,
+        "smoke-help": true,
         "smoke-amount": false
       }
     },
@@ -344,7 +344,7 @@
       }
     },
     {
-      "id": "display-with-another-item-control-waits-for-an-answer",
+      "id": "display-with-another-item-control-is-shown-before-an-answer",
       "items": [
         {
           "linkId": "smoke",
@@ -380,12 +380,12 @@
       "responseItems": [],
       "enabled": {
         "smoke": true,
-        "smoke-help": false,
+        "smoke-help": true,
         "smoke-amount": false
       }
     },
     {
-      "id": "help-code-from-another-system-waits-for-an-answer",
+      "id": "help-code-from-another-system-is-shown-before-an-answer",
       "items": [
         {
           "linkId": "smoke",
@@ -421,7 +421,7 @@
       "responseItems": [],
       "enabled": {
         "smoke": true,
-        "smoke-help": false,
+        "smoke-help": true,
         "smoke-amount": false
       }
     },

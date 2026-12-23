@@ -16,7 +16,8 @@ import Testing
 // swiftlint:disable multiline_literal_brackets type_contents_order
 
 
-@Suite
+// Every test reads ancestors and placements; the limit turns an endless walk into a failure.
+@Suite(.timeLimit(.minutes(1)))
 struct QuestionnaireEnablementTests {
     private typealias JSONObject = [String: Any]
     private typealias Reason = QuestionnaireEnablement.Occurrence.Reason
@@ -137,7 +138,7 @@ struct QuestionnaireEnablementTests {
         #expect(occurrences[1...4].map(\.answerIndex) == [0, 0, nil, 0])
     }
 
-    /// Help text is shown with its question, also before an answer, while its own conditions hold.
+    /// A display beneath a question is shown with it, also before an answer, while its own conditions hold.
     @Test(arguments: [nil, true, false])
     func helpTextFollowsItsQuestionAndItsConditions(answer: Bool?) throws { // swiftlint:disable:this discouraged_optional_boolean
         let items = [
@@ -152,12 +153,12 @@ struct QuestionnaireEnablementTests {
         ]
         let answers = answer.map { [Self.answered("parent", ["valueBoolean": $0])] } ?? []
         let isEnabled = try Self.occurrences(items, answers: answers).map(\.isEnabled)
-        // `help-button` is no code of the item control system, so it waits for an answer as other displays do.
-        #expect(isEnabled == [true, true, answer != nil, answer == false, answer != true, answer != nil, answer != nil, answer != nil])
+        // A group beneath the question waits for an answer, and so does everything inside it.
+        #expect(isEnabled == [true, true, true, answer == false, answer != true, true, answer != nil, answer != nil])
     }
 
-    /// The form shows help with a condition of its own while the condition holds, also before an answer, and other help
-    /// as the footer.
+    /// The form shows a display beneath a question while its own conditions hold, also before an answer, and help without
+    /// a condition as the footer.
     @Test
     func theFormHidesHelpWhoseConditionFails() throws {
         let resource: JSONObject = [
@@ -165,7 +166,8 @@ struct QuestionnaireEnablementTests {
             "item": [Self.item("parent", "boolean", item: [
                 Self.help("help"),
                 Self.help("conditional", when: Self.condition("parent", "=", "answerBoolean", false)),
-                Self.help("unless-yes", when: Self.condition("parent", "!=", "answerBoolean", true))
+                Self.help("unless-yes", when: Self.condition("parent", "!=", "answerBoolean", true)),
+                Self.item("note", "display")
             ])]
         ]
         let questionnaire = try GroveQuestionnaire.Questionnaire(
@@ -173,13 +175,13 @@ struct QuestionnaireEnablementTests {
             clock: questionnaireResponseTestClock
         )
         let tasks = questionnaire.sections.flatMap(\.tasks)
-        #expect(tasks.map(\.id) == ["parent", "conditional", "unless-yes"])
+        #expect(tasks.map(\.id) == ["parent", "conditional", "unless-yes", "note"])
         #expect(tasks.first?.footer.base == "help")
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
-        #expect(tasks.dropFirst().map { responses.shouldEnable(task: $0) } == [false, true])
+        #expect(tasks.dropFirst().map { responses.shouldEnable(task: $0) } == [false, true, true])
         for answer in [true, false] {
             responses.responses["parent"] = .init(value: .bool(answer))
-            #expect(tasks.dropFirst().map { responses.shouldEnable(task: $0) } == [!answer, !answer])
+            #expect(tasks.dropFirst().map { responses.shouldEnable(task: $0) } == [!answer, !answer, true])
         }
     }
 
@@ -231,9 +233,10 @@ struct QuestionnaireEnablementTests {
         .init("quantity", quantity("2", unit: "kg"), "=", quantity("2", unit: "kg"), true),
         .init("quantity", quantity("2", unit: "kg"), ">", quantity("1", unit: "kg"), nil),
         .init("quantity", quantity("2"), ">", quantity("1"), nil),
-        // The guide leaves the comparator of an answer out of the comparison.
-        .init("quantity", quantity("5", code: "mg", comparator: "<"), "=", quantity("5", code: "mg"), true),
-        .init("quantity", quantity("5", code: "mg", comparator: "<"), ">=", quantity("5", code: "mg"), true)
+        // A quantity with a comparator is a bound: a value below 5 can be anything below 5.
+        .init("quantity", quantity("5", code: "mg", comparator: "<"), "=", quantity("5", code: "mg"), nil),
+        .init("quantity", quantity("5", code: "mg", comparator: "<"), ">=", quantity("5", code: "mg"), nil),
+        .init("quantity", quantity("5", code: "mg", comparator: "<"), "!=", quantity("5", code: "mg"), nil)
     ]
 
     @Test(arguments: comparisons)

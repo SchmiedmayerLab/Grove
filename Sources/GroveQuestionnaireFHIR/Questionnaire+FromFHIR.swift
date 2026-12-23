@@ -616,8 +616,8 @@ extension ModelsR4.QuestionnaireItem {
 
     /// FHIR: items nested beneath a question are only in scope once the parent question is
     /// answered; a generated QuestionnaireResponse nests their answers beneath the parent's answer.
-    /// The tasks of the items beneath a question, which are shown once the question has an answer. Help with a condition
-    /// of its own is shown with the question while the condition holds, also before an answer.
+    /// The tasks of the items beneath a question, which are shown once the question has an answer. A display is shown with
+    /// the question while its own conditions hold, also before an answer.
     private func nestedTasks(
         of items: [ModelsR4.QuestionnaireItem],
         under task: GroveQuestionnaire.Questionnaire.Task,
@@ -636,9 +636,9 @@ extension ModelsR4.QuestionnaireItem {
             )
         }
         let followUp = itemContext(requiringAnswer: true)
-        let help = itemContext(requiringAnswer: false)
+        let display = itemContext(requiringAnswer: false)
         return try items.flatMap2 { item throws(ConversionError) in
-            try item.toTasks(using: item.isHelp() ? help : followUp)
+            try item.toTasks(using: item.type.value == .display ? display : followUp)
         }
     }
 

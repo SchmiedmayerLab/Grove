@@ -18,7 +18,8 @@ import Foundation
 ///
 /// An item beneath a question is enabled only while the question has an answer, since a response nests it beneath one;
 /// any answer counts, also one without a value. This decides before the item's own conditions or a dependency cycle.
-/// The exception is the question's help text, which is shown with the question while its own conditions hold.
+/// The exception is a display beneath the question, such as its help text, which is shown with the question while its
+/// own conditions hold.
 @available(iOS 18, macOS 15, watchOS 11, *)
 struct PairOccurrences {
     /// A response item and its path.
@@ -197,7 +198,7 @@ struct PairOccurrences {
             return .ancestorDisabled
         }
         let question = rules.items[occurrences[parent].item]
-        if question.type != "group", !occurrences[parent].isAnswered, !rules.items[occurrence.item].isHelp {
+        if question.type != "group", !occurrences[parent].isAnswered, rules.items[occurrence.item].type != "display" {
             return .parentUnanswered
         }
         return enclosing == nil && own.isEnabled == true ? .ancestorUnknown : own
