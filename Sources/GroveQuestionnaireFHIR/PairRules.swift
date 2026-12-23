@@ -44,6 +44,7 @@ enum PairRules {
         static let maxOccurs = "http://hl7.org/fhir/StructureDefinition/questionnaire-maxOccurs"
         static let mimeType = "http://hl7.org/fhir/StructureDefinition/mimeType"
         static let maxSize = "http://hl7.org/fhir/StructureDefinition/maxSize"
+        static let itemControl = "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl"
         static let optionExclusive =
             "http://hl7.org/fhir/StructureDefinition/questionnaire-optionExclusive"
     }
@@ -112,7 +113,10 @@ enum PairRules {
     }
 
     static func object(_ resource: some Encodable) throws -> FHIRJSONObject {
-        let data = try JSONEncoder().encode(resource)
+        try object(parsing: JSONEncoder().encode(resource))
+    }
+
+    static func object(parsing data: Data) throws -> FHIRJSONObject {
         guard case let .object(members) = try LosslessJSONValue(parsing: data) else {
             throw ContractError.invalidQuestionnaireCanonical("non-object FHIR JSON")
         }
@@ -216,7 +220,7 @@ enum PairRules {
         var context = PairContext(
             allDefinitionIDs: allDefinitionIDs,
             allAnswers: questionnaireAnswerValues(response),
-            occurrences: PairOccurrences(definitions: definitions, response: response) { definition, path in
+            occurrences: PairOccurrences(rules: PairEnableWhenRules(definitions: definitions), response: response) { definition, path in
                 // An item enabled by an expression is a known source only when the expression evaluates.
                 guard let expressionEvaluator,
                       let linkID = definition["linkId"] as? String,

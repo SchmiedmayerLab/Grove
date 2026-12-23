@@ -85,6 +85,21 @@ It also requires both languages, rejects item text other than the questionnaire'
 Supply every ValueSet an answer or unit constraint references; unresolved terminology fails closed, and the validator never performs a network lookup.
 Completed and amended responses that depend on an unevaluated error-severity `targetConstraint` or `enableWhenExpression` are rejected; warning-severity constraints surface in ``ResourcePair/warnings`` instead.
 
+### Explain Enablement
+
+``QuestionnaireEnablement`` says which items a set of answers enables, and why, without a complete response.
+A questionnaire editor uses it to try answers on a draft:
+
+```swift
+let enablement = try QuestionnaireEnablement(questionnaire: data)
+let occurrences = try enablement.occurrences(answeredBy: response.item ?? [])
+let hidden = occurrences.filter { $0.reason == .conditionsNotMet }.map { enablement.items[$0.item].path }
+```
+
+It reads the Questionnaire's JSON, so a draft that is not valid FHIR yet can be analyzed too: every condition that cannot be evaluated states its problems, and `cycles` lists the items that depend on themselves.
+The rules are those of ``PairValidator``, except that a quantity with a `comparator` states a bound, so a condition on one has no known outcome.
+Expressions are not evaluated; an item with an `enableWhenExpression` has an unknown enablement.
+
 ### Boundaries
 
 Questionnaire answers remain QuestionnaireResponse answers: this package does not infer Observations from answers, which requires a separately governed extraction definition.
@@ -102,6 +117,7 @@ A kind with encoding support states the FHIR item type its questions are written
 - ``ResourceBuilder``
 - ``ResourcePair``
 - ``PairValidator``
+- ``QuestionnaireEnablement``
 - ``GroveQuestionnaire/Questionnaire/withExpressionEngine(clock:launchContext:)``
 
 ### Custom Question Kinds

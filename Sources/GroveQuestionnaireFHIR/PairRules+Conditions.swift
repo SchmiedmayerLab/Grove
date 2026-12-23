@@ -212,6 +212,7 @@ enum PairCondition {
         let system: String?
         let code: String?
         let unit: String?
+        let hasComparator: Bool
 
         private var isCoded: Bool {
             system?.isEmpty == false && code?.isEmpty == false
@@ -254,7 +255,7 @@ enum PairCondition {
             }
             self = .boolean(value)
         case "Decimal", "Integer":
-            guard let value = PairRules.decimal(value) else {
+            guard type == "Decimal" || PairRules.integer(value) != nil, let value = PairRules.decimal(value) else {
                 return nil
             }
             self = .number(value)
@@ -264,8 +265,8 @@ enum PairCondition {
             }
             self = type == "Uri" ? .uri(value) : .string(value)
         case "Date", "DateTime", "Time":
-            guard let text = value as? String,
-                  let temporal = type == "Time" ? PairTemporal.time(text) : PairTemporal.dateTime(text) else {
+            let read = type == "Time" ? PairTemporal.time : type == "Date" ? PairTemporal.date : PairTemporal.dateTime
+            guard let temporal = (value as? String).flatMap(read) else {
                 return nil
             }
             self = .temporal(temporal, type: type == "Time" ? .time : type == "Date" ? .date : .dateTime)
@@ -282,7 +283,8 @@ enum PairCondition {
                 value: PairRules.decimal(quantity["value"]),
                 system: quantity["system"] as? String,
                 code: quantity["code"] as? String,
-                unit: quantity["unit"] as? String
+                unit: quantity["unit"] as? String,
+                hasComparator: quantity["comparator"] != nil
             ))
         case "Reference":
             self = .reference((value as? FHIRJSONObject)?["reference"] as? String)

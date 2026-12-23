@@ -207,22 +207,13 @@ extension GroveQuestionnaire.Questionnaire {
         } catch {
             throw .other("The enableWhen conditions cannot be read: \(error)")
         }
-        let rules = PairEnableWhenRules(definitions: definitions)
-        var warnings: [String] = []
-        var pending = definitions
-        while !pending.isEmpty {
-            let item = pending.removeFirst()
-            let conditions = item["enableWhen"] as? [FHIRJSONObject] ?? []
-            for (condition, rule) in zip(conditions, rules.rules(of: item) ?? []) where rule == nil {
-                let question = condition["question"] as? String ?? "?"
-                warnings.append(
-                    "The enableWhen condition on item '\(item["linkId"] as? String ?? "?")' has no outcome for any answer "
-                        + "to question '\(question)', so it never applies."
-                )
+        return PairEnableWhenRules(definitions: definitions).items.filter(\.hasValidConditions).flatMap { item in
+            let elements = item.definition["enableWhen"] as? [FHIRJSONObject] ?? []
+            return zip(elements, item.conditions).filter { $1.rule == nil }.map { element, _ in
+                "The enableWhen condition on item '\(item.linkID ?? "?")' has no outcome for any answer "
+                    + "to question '\(element["question"] as? String ?? "?")', so it never applies."
             }
-            pending = (item["item"] as? [FHIRJSONObject] ?? []) + pending
         }
-        return warnings
     }
 
     /// A coding without a system matches only an answer coding without a system, so every enableWhen
@@ -539,7 +530,7 @@ extension ModelsR4.QuestionnaireItem {
         }
         // Nested display items with the `help` itemControl are guidance for THIS
         // question, not standalone items; surface them as the task's footer.
-        let helpItems = nestedItems.filter { $0.type.value == .display && ($0.itemControl == "help" || $0.itemControl == "help-button") }
+        let helpItems = nestedItems.filter { $0.isUnconditionalHelp() }
         if !helpItems.isEmpty {
             let helpTexts = helpItems.compactMap { GroveQuestionnaire.Questionnaire.LocalizedText($0.text) }
             let footers = task.footer.base.isEmpty ? helpTexts : helpTexts + [task.footer]
@@ -547,6 +538,13 @@ extension ModelsR4.QuestionnaireItem {
         }
         let questionItems = nestedItems.filter { item in !helpItems.contains { $0.linkId == item.linkId } }
         return try [task] + nestedTasks(of: questionItems, under: task, using: context)
+    }
+
+    /// Whether the item is help for its question without a condition of its own. A footer is always shown with its question,
+    /// so help with a condition stays an item, which the condition can hide.
+    private func isUnconditionalHelp() -> Bool {
+        type.value == .display && ["help", "help-button"].contains(itemControl) && enableWhen?.isEmpty != false
+            && extensions(for: FHIRPrimitive(FHIRURI(stringLiteral: SDCExpressionURLs.enableWhen))).isEmpty
     }
 
     /// The item's own `enableWhen`/`enableWhenExpression`, combined with the condition of its parent.
