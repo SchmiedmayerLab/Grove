@@ -7,6 +7,7 @@
 //
 
 import Foundation
+@testable import GroveQuestionnaire
 @testable import GroveQuestionnaireFHIR
 import ModelsR4
 import Testing
@@ -213,6 +214,51 @@ struct GuideEnableWhen99Tests {
         // Without a comparator, 70 kg satisfies the minimum of 1 kg.
         let isBounded = answerComparator != nil || boundComparator != nil
         #expect(issues.map(\.code).contains(.answerQuantityBound) == isBounded, "\(issues)")
+    }
+
+    /// A dateTime answer without a time compares with a bound by the day both state, in the form and the pair rules alike.
+    @Test(arguments: [("2026-09-01", true), ("2026-08-31", false)])
+    func dateTimeAnswerWithoutATimeMeetsABoundOnItsDay(answer: String, isValid: Bool) throws {
+        let pairs = try #require(try Self.fixture()["pairs"] as? [JSONObject])
+        let pair = try #require(pairs.first)
+        var questionnaire = try #require(pair["questionnaire"] as? JSONObject)
+        var response = try #require(pair["response"] as? JSONObject)
+        let minimum: JSONObject = ["url": "http://hl7.org/fhir/StructureDefinition/minValue", "valueDateTime": "2026-09-01T00:00:00+01:00"]
+        questionnaire["item"] = [["linkId": "visit", "text": "Visit", "type": "dateTime", "extension": [minimum]]]
+        response["item"] = [["linkId": "visit", "answer": [["valueDateTime": answer]]]]
+        let issues = try Self.validationIssues(questionnaire: questionnaire, response: response)
+        #expect(issues.map(\.code).contains(.answerValueBound) == !isValid, "\(issues)")
+
+        let prefilled: JSONObject = [
+            "linkId": "visit", "text": "Visit", "type": "dateTime", "extension": [minimum], "initial": [["valueDateTime": answer]]
+        ]
+        questionnaire["item"] = [prefilled]
+        questionnaire["status"] = "active"
+        let decoded = try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: JSONSerialization.data(withJSONObject: questionnaire))
+        let form = try GroveQuestionnaire.Questionnaire(decoded, clock: questionnaireResponseTestClock)
+        let task = try #require(form.sections.flatMap(\.tasks).first)
+        #expect(QuestionnaireResponses(questionnaire: form).validateResponse(for: task).isOk == isValid)
+    }
+
+    /// A quantity bound with a comparator states no value an answer could meet, so the import refuses it.
+    @Test(arguments: ["sdc-questionnaire-minQuantity", "sdc-questionnaire-maxQuantity"])
+    func quantityBoundWithAComparatorIsRefused(bound: String) throws {
+        let pairs = try #require(try Self.fixture()["pairs"] as? [JSONObject])
+        let pair = try #require(pairs.first)
+        var questionnaire = try #require(pair["questionnaire"] as? JSONObject)
+        let quantity: JSONObject = ["value": 1, "comparator": ">=", "system": "http://unitsofmeasure.org", "code": "kg"]
+        let limit: JSONObject = ["url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/\(bound)", "valueQuantity": quantity]
+        questionnaire["item"] = [["linkId": "weight", "text": "Weight", "type": "quantity", "extension": [limit]]]
+        questionnaire["status"] = "active"
+        let decoded = try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: JSONSerialization.data(withJSONObject: questionnaire))
+        #expect {
+            try GroveQuestionnaire.Questionnaire(decoded, clock: questionnaireResponseTestClock)
+        } throws: { error in
+            guard case .quantityBoundWithComparator(taskLinkId: "weight")? = error as? GroveQuestionnaire.Questionnaire.ConversionError else {
+                return false
+            }
+            return true
+        }
     }
 
     @Test(arguments: ["decimal", "quantity"])

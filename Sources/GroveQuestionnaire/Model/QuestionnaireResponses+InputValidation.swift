@@ -99,6 +99,23 @@ extension QuestionnaireResponses {
     ///
     /// The components are anchored to the fixed reference date, not today: `date(bySettingHour:)`
     /// on a daylight-saving transition day can shift or skip the requested wall time.
+    /// The order of two dates or dates and times by the components they state, as the guide compares them.
+    ///
+    /// Two values with a time of day compare as instants. Otherwise they compare as far as both state year, month and
+    /// day, so a day without a time equals any time on that day, and values that agree that far at different precision,
+    /// such as 2026-08 and 2026-08-15, have no order.
+    private static func order(_ left: DateComponents, _ right: DateComponents, in calendar: Calendar) -> ComparisonResult? {
+        if left.hour != nil, right.hour != nil, let leftDate = calendar.date(from: left), let rightDate = calendar.date(from: right) {
+            return leftDate < rightDate ? .orderedAscending : leftDate > rightDate ? .orderedDescending : .orderedSame
+        }
+        let leftDay = [left.year, left.month, left.day].prefix { $0 != nil }.compactMap(\.self)
+        let rightDay = [right.year, right.month, right.day].prefix { $0 != nil }.compactMap(\.self)
+        for (lhs, rhs) in zip(leftDay, rightDay) where lhs != rhs {
+            return lhs < rhs ? .orderedAscending : .orderedDescending
+        }
+        return leftDay.count == rightDay.count && !leftDay.isEmpty ? .orderedSame : nil
+    }
+
     private static func formattedTime(hour: Int, minute: Int, second: Int) -> String? {
         Calendar.current
             .date(bySettingHour: hour, minute: minute, second: second, of: Date(timeIntervalSinceReferenceDate: 0))?
@@ -222,15 +239,14 @@ extension QuestionnaireResponses {
                 }
                 return .ok
             case .dateOnly, .dateAndTime:
-                guard let responseDate = cal.date(from: response) else {
-                    // very likely unreachable
-                    return .invalid(message: "Invalid Input", bundle: .module)
+                // A bound holds only when the answer provably lies within it, as in the pair rules.
+                if let minValue = config.minValue, Self.order(minValue, response, in: cal).map({ $0 == .orderedDescending }) ?? true {
+                    let shown = cal.date(from: minValue).map { $0.formatted(.dateTime) } ?? minValue.description
+                    return .invalid(message: "Must be after \(shown)", bundle: .module)
                 }
-                if let minDate = config.minValue.flatMap({ cal.date(from: $0) }), responseDate < minDate {
-                    return .invalid(message: "Must be after \(minDate.formatted(.dateTime))", bundle: .module)
-                }
-                if let maxDate = config.maxValue.flatMap({ cal.date(from: $0) }), responseDate > maxDate {
-                    return .invalid(message: "Must be before \(maxDate.formatted(.dateTime))", bundle: .module)
+                if let maxValue = config.maxValue, Self.order(response, maxValue, in: cal).map({ $0 == .orderedDescending }) ?? true {
+                    let shown = cal.date(from: maxValue).map { $0.formatted(.dateTime) } ?? maxValue.description
+                    return .invalid(message: "Must be before \(shown)", bundle: .module)
                 }
                 return .ok
             }

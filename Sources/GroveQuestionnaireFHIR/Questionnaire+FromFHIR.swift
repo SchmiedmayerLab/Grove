@@ -57,6 +57,8 @@ extension GroveQuestionnaire.Questionnaire {
         case emptyQuestionnaire
         /// The input FHIR questionnaire contained a nonstandard question kind for which there was no matching `QuestionKindDefinition`.
         case unhandledNonstandardQuestionKind(taskLinkId: String)
+        /// A `minQuantity` or `maxQuantity` of the item has a `comparator`, so it states a bound no answer can satisfy.
+        case quantityBoundWithComparator(taskLinkId: String)
         /// Some unspecified problem was encountered.
         case other(String)
         
@@ -69,6 +71,8 @@ extension GroveQuestionnaire.Questionnaire {
                 Unable to parse questionnaire item for task '\(taskLinkId)'.
                 No matching task definition.
                 """
+            case .quantityBoundWithComparator(let taskLinkId):
+                "A quantity bound of item '\(taskLinkId)' has a comparator, which no answer can satisfy."
             case .other(let message):
                 message
             }
@@ -728,6 +732,12 @@ extension ModelsR4.QuestionnaireItem {
             // A quantity item with one unitOption is a fixed-unit question. Preserve
             // that coding in the model so its response can emit a coded Quantity.
             let fixedQuantityUnit = itemType == .quantity && unitOptions.count == 1 ? unitOptions.first : nil
+            for url in [PairRules.URL.minQuantity, PairRules.URL.maxQuantity] {
+                if case .quantity(let bound) = extensions(for: FHIRPrimitive(FHIRURI(stringLiteral: url))).first?.value,
+                   bound.comparator != nil {
+                    throw .quantityBoundWithComparator(taskLinkId: linkId.value?.string ?? "")
+                }
+            }
             let minimumValue: NSNumber?
             let maximumValue: NSNumber?
             do {

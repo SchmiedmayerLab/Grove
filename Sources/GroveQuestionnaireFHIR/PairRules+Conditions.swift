@@ -65,8 +65,9 @@ struct PairTemporal: Equatable {
         guard let leftValue = dateTime(left), let rightValue = dateTime(right) else {
             return nil
         }
+        // Without a time on either side, the values compare by the date components they state, as the guide decides.
         guard leftValue.seconds != nil, rightValue.seconds != nil else {
-            return left.compare(right, options: .literal)
+            return leftValue.compare(to: rightValue)
         }
         return leftValue.compareAsBound(to: rightValue)
     }
