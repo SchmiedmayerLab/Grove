@@ -65,7 +65,7 @@ extension Specification {
     /// The specification requires some properties that it never defines, or that were deprecated and removed.
     mutating func removeUndefinedRequiredProperties() {
         root.transformMappings { schema in
-            guard let properties = schema["properties"]?.mapping else {
+            guard schema["required"]?.sequence != nil, let properties = schema["properties"]?.mapping else {
                 return
             }
             let names = Set(properties.keys.compactMap { $0.scalar?.string })

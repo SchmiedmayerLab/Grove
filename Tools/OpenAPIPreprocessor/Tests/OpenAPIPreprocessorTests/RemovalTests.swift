@@ -27,7 +27,7 @@ struct RemovalTests {
                   type: object
                   properties:
                     old: { type: string, deprecated: true }
-                    new: { enum: [no, null, a] }
+                    new: { enum: [no, null, 0, false, "", a] }
                     any: {}
               securitySchemes:
                 Key: { deprecated: true }
@@ -107,6 +107,8 @@ struct RemovalTests {
               - { properties: { id: { type: string } }, required: [status] }
               - { properties: { id: { type: string } }, required: [] }
               - { required: [id] }
+              - { properties: { id: { type: string } }, required: true }
+              - { properties: { properties: { type: object }, required: { type: array } } }
             """,
             becomes: """
             allOf:
@@ -115,6 +117,8 @@ struct RemovalTests {
               - { properties: { id: { type: string } } }
               - { properties: { id: { type: string } } }
               - { required: [id] }
+              - { properties: { id: { type: string } }, required: true }
+              - { properties: { properties: { type: object }, required: { type: array } } }
             """
         ) { $0.removeUndefinedRequiredProperties() }
     }
