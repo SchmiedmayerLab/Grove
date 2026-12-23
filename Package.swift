@@ -1167,11 +1167,7 @@ var targets: [Target] = [
             .target(name: "GroveViews", condition: applePlatformsOnly),
             .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime")
         ],
-        exclude: targetExcludes("GeneratedOpenAIClient", additional: [
-            "package.json",
-            "preprocess-openapi-spec.js",
-            "package-lock.json"
-        ]),
+        exclude: targetExcludes("GeneratedOpenAIClient"),
         resources: [
             .process("Resources")
         ],
