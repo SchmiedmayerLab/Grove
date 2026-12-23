@@ -180,8 +180,9 @@ enum ConditionAnswer {
                 return answer.count == value.count ? .orderedSame : nil
             }
             return answer.prefix(common).lexicographicallyPrecedes(value.prefix(common)) ? .orderedAscending : .orderedDescending
-        case .dateAndTime where value.hour == nil:
-            // A condition without a time compares with the answer's date, so any time on that day equals it.
+        case .dateAndTime where value.hour == nil || answer.hour == nil:
+            // A value without a time compares with the date the other states, as far as both state it, so any time on
+            // that day equals it. A partial date such as 2026-12 is no instant, and neither is a day without a time.
             return compare(answer, value, valueFraction: valueFraction, style: .dateOnly)
         case .dateAndTime:
             // A component without a time zone is in the current one, as the exported answer is; a condition

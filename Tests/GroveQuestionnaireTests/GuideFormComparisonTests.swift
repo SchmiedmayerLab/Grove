@@ -21,6 +21,13 @@ import Testing
 struct GuideFormComparisonTests {
     private typealias JSONObject = [String: Any]
 
+    struct PartialAnswer: Sendable {
+        let answer: String
+        let operation: String
+        let condition: String
+        let expected: Bool? // swiftlint:disable:this discouraged_optional_boolean
+    }
+
     /// The cases whose answers the form cannot hold, so that it decides them differently from the guide.
     ///
     /// The test requires that they disagree: a case that comes to agree has to leave the list.
@@ -172,6 +179,20 @@ struct GuideFormComparisonTests {
         let responses = try Self.form(
             condition: ["answerDateTime": "2016-12-31T23:59:60Z"], operation: operation, answers: [["valueDateTime": answer]]
         )
+        #expect(try Self.outcome(in: responses) == expected)
+    }
+
+    /// A dateTime answer without a time compares by the components it states, as the pair rules do, not as the first
+    /// instant of its period in the device's zone.
+    @Test(arguments: [
+        PartialAnswer(answer: "2026-12", operation: "<", condition: "2026-12-03T09:00:00Z", expected: nil),
+        PartialAnswer(answer: "2026-11", operation: "<", condition: "2026-12-01T00:30:00+01:00", expected: true),
+        PartialAnswer(answer: "2026-12", operation: "=", condition: "2026-12-01T00:30:00+01:00", expected: nil),
+        PartialAnswer(answer: "2026-09-01", operation: ">", condition: "2026-09-01T23:30:00-08:00", expected: false)
+    ])
+    func partialDateTimeAnswerComparesByItsComponents(testCase: PartialAnswer) throws {
+        let (answer, operation, condition, expected) = (testCase.answer, testCase.operation, testCase.condition, testCase.expected)
+        let responses = try Self.form(condition: ["answerDateTime": condition], operation: operation, answers: [["valueDateTime": answer]])
         #expect(try Self.outcome(in: responses) == expected)
     }
 

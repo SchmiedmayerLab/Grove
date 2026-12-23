@@ -144,6 +144,19 @@ struct FHIRDateExportTests {
         #expect(try Self.task("measured-in", in: imported).initialValue == Self.task("measured-in", in: source).initialValue)
     }
 
+    /// A day without a time is no instant: it is written as stated, without a midnight or the device's offset.
+    @Test
+    func aDayDateTimeExportsWithoutATime() throws {
+        let source = try Self.questionnaire {
+            Section("s1") {
+                DateQuestion.dateTime("measured-on", "Measured on").initialValue(DateComponents(year: 2026, month: 9, day: 1))
+            }
+        }
+        let (json, imported) = try Self.roundTrip(source, in: Self.tokyo)
+        #expect(Self.initial("measured-on", in: json) == ["valueDateTime": "2026-09-01"])
+        #expect(try Self.task("measured-on", in: imported).initialValue == Self.task("measured-on", in: source).initialValue)
+    }
+
     @Test
     func boundsExportTypedLikeTheirAnswers() throws {
         let opening = Style.dateAndTime.answer(for: Self.morning, in: Self.tokyo)

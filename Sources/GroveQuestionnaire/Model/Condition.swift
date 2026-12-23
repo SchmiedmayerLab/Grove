@@ -147,10 +147,11 @@ extension Questionnaire {
             /// The digits after the second's decimal point as written; empty for a whole second.
             public let secondFraction: String
 
-            /// A value of `type`; `nil` when `secondFraction` is not ASCII digits, when a leap second has a fraction or a
-            /// nanosecond, or
-            /// when the components do not fit the type: a date without a year or with a time of day, a time with a date
-            /// or without an hour, or a date and time with a time of day but without a day.
+            /// A value of `type`, or `nil` when it cannot be one:
+            /// - `secondFraction` is not ASCII digits;
+            /// - a leap second has a fraction or a nanosecond;
+            /// - the components do not fit the type: a date without a year or with a time of day, a time with a date or
+            ///   without an hour, or a date and time with a time of day but without a day.
             public init?(type: TemporalType?, components: DateComponents, secondFraction: String = "") {
                 guard components.second != 60 || (components.nanosecond ?? 0) == 0 else {
                     return nil
