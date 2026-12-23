@@ -59,13 +59,13 @@ struct PairTemporal: Equatable {
         )
     }
 
-    /// The order of two dateTimes for an inclusive bound: complete ones by the instant they name, and partial ones, which
-    /// name no instant, as they are written, so `2026-12` lies within a minimum of `2026`.
+    /// The order of two dateTimes for an inclusive bound: two with a time by the instant they name, and others by the date
+    /// components both state, so `2026-12-03` meets a minimum of `2026-12-03T09:00:00Z`, and `2026-12` against `2026`
+    /// has no order.
     static func compareDateTimeBounds(_ left: String, _ right: String) -> ComparisonResult? {
         guard let leftValue = dateTime(left), let rightValue = dateTime(right) else {
             return nil
         }
-        // Without a time on either side, the values compare by the date components they state, as the guide decides.
         guard leftValue.seconds != nil, rightValue.seconds != nil else {
             return leftValue.compare(to: rightValue)
         }

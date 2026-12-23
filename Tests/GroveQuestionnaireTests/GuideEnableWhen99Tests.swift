@@ -22,6 +22,16 @@ struct GuideEnableWhen99Tests {
         let answers: [JSONObject]
     }
 
+    struct DateBoundCase: Sendable, CustomTestStringConvertible {
+        let type: String
+        let bound: String
+        let value: String
+        let answer: String
+        let isValid: Bool
+
+        var testDescription: String { "\(answer) against \(bound) \(value)" }
+    }
+
     /// The cases the guide decides differently from Grove's rules, which the form and the export share.
     ///
     /// Following the guide for these on one side only would make a completed response fail its export, so both sides
@@ -31,6 +41,24 @@ struct GuideEnableWhen99Tests {
         "date-time-fraction-rounds-at-guide-decimal-precision",
         "time-rounding-keeps-an-exact-halfway-tie-even",
         "time-rounding-retains-digits-after-a-halfway-tie"
+    ]
+
+    static let dateBoundCases: [DateBoundCase] = [
+        // A day without a time meets a bound with a time on that day.
+        .init(type: "dateTime", bound: "minValue", value: "2026-09-01T00:00:00+01:00", answer: "2026-09-01", isValid: true),
+        .init(type: "dateTime", bound: "minValue", value: "2026-09-01T00:00:00+01:00", answer: "2026-08-31", isValid: false),
+        .init(type: "dateTime", bound: "maxValue", value: "2026-09-01T00:00:00+01:00", answer: "2026-09-01", isValid: true),
+        // A partial bound keeps its precision: a day within it is neither before nor after it.
+        .init(type: "date", bound: "minValue", value: "2026-08", answer: "2026-08-15", isValid: false),
+        .init(type: "date", bound: "minValue", value: "2026-07", answer: "2026-08-15", isValid: true),
+        .init(type: "date", bound: "maxValue", value: "2026", answer: "2026-05-01", isValid: false),
+        .init(type: "dateTime", bound: "minValue", value: "2026-08", answer: "2026-08", isValid: true),
+        .init(type: "date", bound: "maxValue", value: "2026-08-31", answer: "2026-08-31", isValid: true),
+        .init(type: "date", bound: "maxValue", value: "2026-08-31", answer: "2026-09-01", isValid: false),
+        // Two values with a time compare as instants, whatever their offsets.
+        .init(type: "dateTime", bound: "minValue", value: "2026-12-03T09:00:00+09:00", answer: "2026-12-03T01:00:00+01:00", isValid: true),
+        .init(type: "dateTime", bound: "minValue", value: "2026-12-03T09:00:00+09:00", answer: "2026-12-03T00:59:59+01:00", isValid: false),
+        .init(type: "dateTime", bound: "maxValue", value: "2026-12-03T09:00:00+09:00", answer: "2026-12-03T00:59:59+01:00", isValid: true)
     ]
 
     private static func fixture() throws -> JSONObject {
@@ -216,28 +244,29 @@ struct GuideEnableWhen99Tests {
         #expect(issues.map(\.code).contains(.answerQuantityBound) == isBounded, "\(issues)")
     }
 
-    /// A dateTime answer without a time compares with a bound by the day both state, in the form and the pair rules alike.
-    @Test(arguments: [("2026-09-01", true), ("2026-08-31", false)])
-    func dateTimeAnswerWithoutATimeMeetsABoundOnItsDay(answer: String, isValid: Bool) throws {
+    /// A date bound holds only when the answer provably lies within it, in the form and in the pair rules alike.
+    @Test(arguments: dateBoundCases)
+    func dateBoundsCompareByStatedComponents(testCase: DateBoundCase) throws {
         let pairs = try #require(try Self.fixture()["pairs"] as? [JSONObject])
         let pair = try #require(pairs.first)
         var questionnaire = try #require(pair["questionnaire"] as? JSONObject)
         var response = try #require(pair["response"] as? JSONObject)
-        let minimum: JSONObject = ["url": "http://hl7.org/fhir/StructureDefinition/minValue", "valueDateTime": "2026-09-01T00:00:00+01:00"]
-        questionnaire["item"] = [["linkId": "visit", "text": "Visit", "type": "dateTime", "extension": [minimum]]]
-        response["item"] = [["linkId": "visit", "answer": [["valueDateTime": answer]]]]
+        let key = testCase.type == "date" ? "valueDate" : "valueDateTime"
+        let bound: JSONObject = ["url": "http://hl7.org/fhir/StructureDefinition/\(testCase.bound)", key: testCase.value]
+        questionnaire["item"] = [["linkId": "visit", "text": "Visit", "type": testCase.type, "extension": [bound]]]
+        response["item"] = [["linkId": "visit", "answer": [[key: testCase.answer]]]]
         let issues = try Self.validationIssues(questionnaire: questionnaire, response: response)
-        #expect(issues.map(\.code).contains(.answerValueBound) == !isValid, "\(issues)")
+        #expect(issues.map(\.code).contains(.answerValueBound) == !testCase.isValid, "\(issues)")
 
         let prefilled: JSONObject = [
-            "linkId": "visit", "text": "Visit", "type": "dateTime", "extension": [minimum], "initial": [["valueDateTime": answer]]
+            "linkId": "visit", "text": "Visit", "type": testCase.type, "extension": [bound], "initial": [[key: testCase.answer]]
         ]
         questionnaire["item"] = [prefilled]
         questionnaire["status"] = "active"
         let decoded = try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: JSONSerialization.data(withJSONObject: questionnaire))
         let form = try GroveQuestionnaire.Questionnaire(decoded, clock: questionnaireResponseTestClock)
         let task = try #require(form.sections.flatMap(\.tasks).first)
-        #expect(QuestionnaireResponses(questionnaire: form).validateResponse(for: task).isOk == isValid)
+        #expect(QuestionnaireResponses(questionnaire: form).validateResponse(for: task).isOk == testCase.isValid)
     }
 
     /// A quantity bound with a comparator states no value an answer could meet, so the import refuses it.

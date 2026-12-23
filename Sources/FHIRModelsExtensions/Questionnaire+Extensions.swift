@@ -340,7 +340,8 @@ extension QuestionnaireItem {
             guard let value = value.value else {
                 throw QuestionnaireItemBoundError.missingValue(url: url)
             }
-            return value.dateComponents()
+            // A bound keeps the precision it states: 2026-08 is a month, not its first day.
+            return value.dateComponents(missingComponentFallback: nil)
         case .time(let value):
             guard let value = value.value else {
                 throw QuestionnaireItemBoundError.missingValue(url: url)
@@ -350,7 +351,7 @@ extension QuestionnaireItem {
             guard let value = value.value else {
                 throw QuestionnaireItemBoundError.missingValue(url: url)
             }
-            return value.dateComponents()
+            return value.dateComponents(missingDateComponentFallback: nil)
         case .string(let value):
             guard let expression = value.value?.string else {
                 throw QuestionnaireItemBoundError.missingValue(url: url)

@@ -95,10 +95,6 @@ extension QuestionnaireResponses {
     }
     
     
-    /// Renders an hour/minute/second bound like "9:30 AM" for a validation message.
-    ///
-    /// The components are anchored to the fixed reference date, not today: `date(bySettingHour:)`
-    /// on a daylight-saving transition day can shift or skip the requested wall time.
     /// The order of two dates or dates and times by the components they state, as the guide compares them.
     ///
     /// Two values with a time of day compare as instants. Otherwise they compare as far as both state year, month and
@@ -116,6 +112,10 @@ extension QuestionnaireResponses {
         return leftDay.count == rightDay.count && !leftDay.isEmpty ? .orderedSame : nil
     }
 
+    /// Renders an hour/minute/second bound like "9:30 AM" for a validation message.
+    ///
+    /// The components are anchored to the fixed reference date, not today: `date(bySettingHour:)`
+    /// on a daylight-saving transition day can shift or skip the requested wall time.
     private static func formattedTime(hour: Int, minute: Int, second: Int) -> String? {
         Calendar.current
             .date(bySettingHour: hour, minute: minute, second: second, of: Date(timeIntervalSinceReferenceDate: 0))?

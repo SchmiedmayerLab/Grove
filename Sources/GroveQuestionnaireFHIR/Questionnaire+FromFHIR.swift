@@ -733,8 +733,8 @@ extension ModelsR4.QuestionnaireItem {
             // that coding in the model so its response can emit a coded Quantity.
             let fixedQuantityUnit = itemType == .quantity && unitOptions.count == 1 ? unitOptions.first : nil
             for url in [PairRules.URL.minQuantity, PairRules.URL.maxQuantity] {
-                if case .quantity(let bound) = extensions(for: FHIRPrimitive(FHIRURI(stringLiteral: url))).first?.value,
-                   bound.comparator != nil {
+                let bounds = extensions(for: FHIRPrimitive(FHIRURI(stringLiteral: url)))
+                if bounds.contains(where: { if case .quantity(let bound) = $0.value { bound.comparator != nil } else { false } }) {
                     throw .quantityBoundWithComparator(taskLinkId: linkId.value?.string ?? "")
                 }
             }
