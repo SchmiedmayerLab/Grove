@@ -135,7 +135,13 @@ extension Questionnaire {
             /// `.decimal(36.52)`, so that a comparison never depends on binary floating-point rounding.
             case decimal(Decimal)
             case string(String)
-            case date(DateComponents)
+            /// A date, a time, or a date and time.
+            ///
+            /// `secondFraction` holds the digits after the second's decimal point as written, trailing zeros included,
+            /// since they state the precision: `12:00:00.0` covers a tenth of a second, `12:00:00` the whole second. Without
+            /// it, the digits are those of `nanosecond` without trailing zeros. A second of 60 is a leap second, which
+            /// precedes the next minute.
+            case date(DateComponents, secondFraction: String? = nil)
             /// A quantity, compared against quantity responses in the same unit, as a FHIR `answerQuantity`.
             ///
             /// Units are not converted. A `code` without a `system` takes the system the question gives it, and

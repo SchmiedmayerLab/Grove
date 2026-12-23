@@ -1428,6 +1428,23 @@ extension ModelsR4.QuestionnaireItemEnableWhen.AnswerX {
         }
     }
 
+    private static func conditionValue(
+        of quantity: ModelsR4.Quantity
+    ) throws(ConversionError) -> GroveQuestionnaire.Questionnaire.Condition.Value {
+        // qty-3: a unit code needs its system. A Grove condition gives such a code the question's system, where
+        // the guide equals a partly coded Quantity with no answer, so the two would decide differently.
+        guard quantity.code == nil || quantity.system != nil else {
+            throw .other("The quantity of an enableWhen condition has a unit code without a system")
+        }
+        // The unit identity as written; units are not converted.
+        return .quantity(
+            value: try Self.unwrap(quantity.value?.value?.decimal),
+            system: quantity.system?.value?.url,
+            code: quantity.code?.value?.string,
+            unit: quantity.unit?.value?.string
+        )
+    }
+
     fileprivate func toConditionValue() throws(ConversionError) -> GroveQuestionnaire.Questionnaire.Condition.Value {
         switch self {
         case .boolean(let value):
@@ -1438,20 +1455,18 @@ extension ModelsR4.QuestionnaireItemEnableWhen.AnswerX {
             // system, bare code otherwise (which then matches only an option without a system).
             let token = (value.system?.value?.url).map { "\($0.absoluteString)|\(code)" } ?? code
             return .SCMCOption(id: token)
-        case .date, .time, .dateTime:
+        case .date:
             return .date(try Self.unwrap(dateComponents()))
+        case .time(let value):
+            return .date(try Self.unwrap(dateComponents()), secondFraction: value.value?.secondFraction)
+        case .dateTime(let value):
+            return .date(try Self.unwrap(dateComponents()), secondFraction: value.value?.time?.secondFraction)
         case .decimal(let value):
             return .decimal(try Self.unwrap(value.value?.decimal))
         case .integer(let value):
             return .integer(Int(try Self.unwrap(value.value?.integer)))
         case .quantity(let quantity):
-            // The unit identity as written; units are not converted.
-            return .quantity(
-                value: try Self.unwrap(quantity.value?.value?.decimal),
-                system: quantity.system?.value?.url,
-                code: quantity.code?.value?.string,
-                unit: quantity.unit?.value?.string
-            )
+            return try Self.conditionValue(of: quantity)
         case .reference(let value):
             throw .other("Unsupported comparison value '\(value)'")
         case .string(let value):

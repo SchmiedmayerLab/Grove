@@ -81,7 +81,7 @@ enum ConditionAnswer {
             case .quantity: return config.valueKind == .quantity
             default: return false
             }
-        case let (.dateTime(config), .date(components)):
+        case let (.dateTime(config), .date(components, _)):
             switch config.style {
             case .dateOnly: return isDate(components)
             case .timeOnly: return isTime(components)
@@ -89,7 +89,7 @@ enum ConditionAnswer {
             }
         case (.choice, .SCMCOption), (.choice, .string), (.choice, .integer):
             return true
-        case let (.choice, .date(components)):
+        case let (.choice, .date(components, _)):
             return isDate(components) || isTime(components)
         default:
             return false
@@ -148,9 +148,11 @@ enum ConditionAnswer {
         lhs < rhs ? .orderedAscending : lhs > rhs ? .orderedDescending : .orderedSame
     }
 
+    /// - parameter valueFraction: The digits after the second's decimal point of `value`, as written.
     private static func compare(
         _ answer: DateComponents,
         _ value: DateComponents,
+        valueFraction: String,
         style: Questionnaire.Task.Kind.DateTimeConfig.Style
     ) -> ComparisonResult? {
         switch style {
@@ -160,7 +162,7 @@ enum ConditionAnswer {
             guard answerTime == valueTime else {
                 return answerTime.lexicographicallyPrecedes(valueTime) ? .orderedAscending : .orderedDescending
             }
-            return FHIRComparison.order(ofFraction: answer.fractionDigits, value.fractionDigits)
+            return FHIRComparison.order(ofFraction: answer.fractionDigits, valueFraction)
         case .dateOnly:
             // Dates compare as far as both state them; when they agree that far and one is more precise,
             // the order is unknown, as in FHIR (`2024-03-05` neither equals nor follows `2024`).
@@ -176,18 +178,37 @@ enum ConditionAnswer {
             return answer.prefix(common).lexicographicallyPrecedes(value.prefix(common)) ? .orderedAscending : .orderedDescending
         case .dateAndTime where value.hour == nil:
             // A condition without a time compares with the answer's date, so any time on that day equals it.
-            return compare(answer, value, style: .dateOnly)
+            return compare(answer, value, valueFraction: valueFraction, style: .dateOnly)
         case .dateAndTime:
             // A component without a time zone is in the current one, as the exported answer is; a condition
             // imported from FHIR keeps the offset it was given in.
+            // A leap second follows second 59 of its minute and precedes the next minute, which a calendar would roll over to.
             let calendar = Calendar.dateAnswers(in: .current)
-            guard let answerSecond = calendar.date(from: answer.wholeSecond), let valueSecond = calendar.date(from: value.wholeSecond) else {
+            guard let answerSecond = calendar.date(from: answer.wholeSecond.withoutLeapSecond),
+                  let valueSecond = calendar.date(from: value.wholeSecond.withoutLeapSecond) else {
                 return nil
             }
-            return answerSecond == valueSecond
-                ? FHIRComparison.order(ofFraction: answer.fractionDigits, value.fractionDigits)
-                : compare(answerSecond, valueSecond)
+            guard answerSecond == valueSecond else {
+                return compare(answerSecond, valueSecond)
+            }
+            guard answer.isLeapSecond == value.isLeapSecond else {
+                return answer.isLeapSecond ? .orderedDescending : .orderedAscending
+            }
+            return FHIRComparison.order(ofFraction: answer.fractionDigits, valueFraction)
         }
+    }
+
+    /// A day the calendar does not have, such as 2026-02-29, has no order, as in the pair rules.
+    private static func comparison(
+        of answer: DateComponents,
+        with value: DateComponents,
+        valueFraction: String,
+        style: Questionnaire.Task.Kind.DateTimeConfig.Style
+    ) -> Comparison {
+        guard answer.isCalendarDay, value.isCalendarDay else {
+            return .unknown
+        }
+        return compare(answer, value, valueFraction: valueFraction, style: style).map { .ordered($0) } ?? .unknown
     }
 
     /// How the answer compares with `expected`, by the rules of the pair validation.
@@ -217,8 +238,8 @@ enum ConditionAnswer {
             return unit.orders(with: threshold)
                 ? .ordered(order)
                 : .unordered(isEqual: order == .orderedSame && unit.isSame(as: threshold))
-        case let (.date(answer, style), .date(value)):
-            return Self.compare(answer, value, style: style).map { .ordered($0) } ?? .unknown
+        case let (.date(answer, style), .date(value, fraction)):
+            return Self.comparison(of: answer, with: value, valueFraction: fraction ?? value.fractionDigits, style: style)
         default:
             return .incomparable
         }
@@ -276,6 +297,28 @@ extension DateComponents {
         let digits = String(nanosecond)
         let padded = String(repeating: "0", count: max(0, 9 - digits.count)) + digits
         return String(padded.reversed().drop { $0 == "0" }.reversed())
+    }
+
+    /// Whether a full date is a day of the Gregorian calendar; a partial date or a time always is.
+    fileprivate var isCalendarDay: Bool {
+        guard let year, let month, let day else {
+            return true
+        }
+        return DateComponents(calendar: Calendar(identifier: .gregorian), year: year, month: month, day: day).isValidDate
+    }
+
+    /// Whether the components name second 60 of a minute.
+    fileprivate var isLeapSecond: Bool {
+        second == 60
+    }
+
+    /// The components with a leap second read as second 59 of its minute, which it follows.
+    fileprivate var withoutLeapSecond: Self {
+        var components = self
+        if isLeapSecond {
+            components.second = 59
+        }
+        return components
     }
 
     /// The components without the fraction of their second.

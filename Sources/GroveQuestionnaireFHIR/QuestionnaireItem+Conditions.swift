@@ -70,8 +70,8 @@ extension ModelsR4.QuestionnaireItem {
             return .string(string.asFHIRStringPrimitive())
         case let .quantity(quantity, system, code, text):
             return .quantity(context.conditionQuantity(quantity, system: system, code: code, unit: text, forTaskWithId: taskId))
-        case .date(let components):
-            return try enableWhenAnswer(forDate: components, isDateTime: context.recordsDateTime(inTaskWithId: taskId))
+        case let .date(components, fraction):
+            return try enableWhenAnswer(forDate: components, secondFraction: fraction, isDateTime: context.recordsDateTime(inTaskWithId: taskId))
         case .SCMCOption(let optionId):
             return enableWhenAnswer(forOption: optionId)
         }
@@ -81,9 +81,10 @@ extension ModelsR4.QuestionnaireItem {
     /// when it names only a date.
     private static func enableWhenAnswer(
         forDate components: DateComponents,
+        secondFraction: String?,
         isDateTime: Bool
     ) throws -> QuestionnaireItemEnableWhen.AnswerX {
-        let time = FHIRTime(timeOf: components)
+        let time = try FHIRTime(timeOf: components, secondFraction: secondFraction)
         guard let year = components.year else {
             return .time(FHIRPrimitive(time))
         }
