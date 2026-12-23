@@ -221,7 +221,9 @@ extension PairContext {
             let valid = bound.minimum
                 ? PairRules.lessThanOrEqual(value.value, answer.value, valueKey: answer.key)
                 : PairRules.lessThanOrEqual(answer.value, value.value, valueKey: answer.key)
-            if value.key != answer.key || valid != true {
+            // A quantity with a comparator states a bound, whose value is unknown, so it satisfies no bound.
+            let isBounded = [answer.value, value.value].contains { ($0 as? FHIRJSONObject)?["comparator"] != nil }
+            if value.key != answer.key || valid != true || isBounded {
                 issues.append(.init(
                     code: bound.code,
                     path: path,

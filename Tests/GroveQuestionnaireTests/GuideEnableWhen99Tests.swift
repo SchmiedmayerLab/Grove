@@ -194,6 +194,27 @@ struct GuideEnableWhen99Tests {
         }
     }
 
+    /// The guide's invalid pair case `pair-answer-quantity-with-comparator-against-a-bound` (grove-fhir ea2152d): an answer
+    /// with a comparator states a bound, so it satisfies no `minQuantity`, and neither does a bound with a comparator.
+    @Test(arguments: [("<", nil), (nil, ">="), (nil, nil)] as [(String?, String?)])
+    func quantityWithAComparatorSatisfiesNoBound(answerComparator: String?, boundComparator: String?) throws {
+        let pairs = try #require(try Self.fixture()["pairs"] as? [JSONObject])
+        let pair = try #require(pairs.first)
+        var questionnaire = try #require(pair["questionnaire"] as? JSONObject)
+        var response = try #require(pair["response"] as? JSONObject)
+        var bound: JSONObject = ["value": 1, "system": "http://unitsofmeasure.org", "code": "kg"]
+        bound["comparator"] = boundComparator
+        var answer: JSONObject = ["value": 70, "system": "http://unitsofmeasure.org", "code": "kg"]
+        answer["comparator"] = answerComparator
+        let minimum: JSONObject = ["url": "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-minQuantity", "valueQuantity": bound]
+        questionnaire["item"] = [["linkId": "weight", "text": "Weight", "type": "quantity", "extension": [minimum]]]
+        response["item"] = [["linkId": "weight", "answer": [["valueQuantity": answer]]]]
+        let issues = try Self.validationIssues(questionnaire: questionnaire, response: response)
+        // Without a comparator, 70 kg satisfies the minimum of 1 kg.
+        let isBounded = answerComparator != nil || boundComparator != nil
+        #expect(issues.map(\.code).contains(.answerQuantityBound) == isBounded, "\(issues)")
+    }
+
     @Test(arguments: ["decimal", "quantity"])
     func preservesPreciseNumbersThroughPairValidation(type: String) throws {
         let pairs = try #require(try Self.fixture()["pairs"] as? [JSONObject])
