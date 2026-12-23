@@ -13,9 +13,8 @@ private import Foundation
 /// exported response.
 ///
 /// A condition reads the occurrence FHIR R4 names for `enableWhen.question`: the nearest one on the ancestor axis,
-/// then on the preceding axis, then on the following axis. The answers of an occurrence that is not enabled count as
-/// absent, since the exported response omits it. Where its enablement is unknown, a condition has an outcome only if
-/// it is the same with and without the answers, as in the pair rules. A task or group whose
+/// then on the preceding axis, then on the following axis. The answers of an occurrence that is not enabled, also
+/// where its enablement is unknown, count as absent, since the exported response omits it. A task or group whose
 /// enablement depends on itself cannot be evaluated (see ``ConditionDependencies``), and a follow-up task is enabled
 /// only while its choice task is.
 ///
@@ -29,8 +28,6 @@ private struct EnablementGraph {
         case occurrence(Questionnaire.Task, QuestionnaireResponses)
         /// The occurrence is not enabled or has no answers.
         case absent(Questionnaire.Task)
-        /// Whether the occurrence is enabled is unknown; the container holds its response, if it has one.
-        case undecided(Questionnaire.Task, QuestionnaireResponses?)
         /// The condition cannot be evaluated: it reads its own task, a task the questionnaire does not have,
         /// or a task only the evaluated task encloses.
         case unknown
@@ -73,30 +70,6 @@ extension EnablementGraph {
         lhs == true || rhs == true ? true : lhs == nil || rhs == nil ? nil : false
     }
 
-    /// The outcome `read` gives an occurrence whose enablement is unknown: known only if the answers do not change it.
-    private static func decide(
-        _ task: Questionnaire.Task,
-        _ container: QuestionnaireResponses?,
-        _ read: (Source) -> Bool? // swiftlint:disable:this discouraged_optional_boolean
-    ) -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
-        let absent = read(.absent(task))
-        let present = container.map { read(.occurrence(task, $0)) } ?? absent
-        return present == absent ? absent : nil
-    }
-
-    /// What `present` says of an enabled occurrence; an absent one has no response.
-    private static func response(
-        _ source: Source,
-        _ present: (Questionnaire.Task, QuestionnaireResponses) -> Bool
-    ) -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
-        switch source {
-        case let .occurrence(task, container): present(task, container)
-        case .absent: false
-        case let .undecided(task, container): decide(task, container) { response($0, present) }
-        case .unknown: nil
-        }
-    }
-
     /// The outcome of a ``Questionnaire/Condition/responseValueComparison(taskId:operator:value:)`` on `source`.
     private static func compare(
         _ source: Source,
@@ -122,8 +95,6 @@ extension EnablementGraph {
             }
             // An absent or disabled question has no answers.
             return `operator` == .notEqual
-        case let .undecided(task, container):
-            return decide(task, container) { compare($0, `operator`, value) }
         case .unknown:
             return nil
         }
@@ -225,12 +196,7 @@ extension EnablementGraph {
             return .unknown
         }
         let occurrence = placement.occurrences[source]
-        // An occurrence on a cycle of dependencies is not evaluated before it is read, and is unknown too.
-        let state = states[source].flatMap(\.self)
-        guard state != nil else {
-            return .undecided(occurrence.task, occurrence.container.map(view))
-        }
-        guard state == true, let container = occurrence.container else {
+        guard states[source] == true, let container = occurrence.container else {
             return .absent(occurrence.task)
         }
         return .occurrence(occurrence.task, view(container))
@@ -240,7 +206,7 @@ extension EnablementGraph {
     ///
     /// `not`, `all` and `any` follow three-valued logic, so a condition that cannot be evaluated decides only
     /// where the known conditions do not.
-    private func outcome(
+    private func outcome( // swiftlint:disable:this cyclomatic_complexity
         of condition: Questionnaire.Condition,
         at index: Int
     ) -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
@@ -262,10 +228,16 @@ extension EnablementGraph {
         case .expression(let expression):
             return expressionOutcome(expression, at: index)
         case .hasResponse(let taskId):
-            return Self.response(read(taskId, from: index)) { task, container in container.hasResponse(for: task) }
+            switch read(taskId, from: index) {
+            case let .occurrence(task, container): return container.hasResponse(for: task)
+            case .absent: return false
+            case .unknown: return nil
+            }
         case .isMissingResponse(let taskId):
-            return Self.response(read(taskId, from: index)) { task, container in
-                !task.isOptional && !task.isHidden && !container.hasResponse(for: task)
+            switch read(taskId, from: index) {
+            case let .occurrence(task, container): return !task.isOptional && !task.isHidden && !container.hasResponse(for: task)
+            case .absent: return false
+            case .unknown: return nil
             }
         case let .responseValueComparison(taskId, `operator`, value):
             return Self.compare(read(taskId, from: index), `operator`, value)

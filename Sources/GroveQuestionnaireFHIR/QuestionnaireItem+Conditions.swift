@@ -70,24 +70,25 @@ extension ModelsR4.QuestionnaireItem {
             return .string(string.asFHIRStringPrimitive())
         case let .quantity(quantity, system, code, text):
             return .quantity(context.conditionQuantity(quantity, system: system, code: code, unit: text, forTaskWithId: taskId))
-        case let .date(components, fraction):
-            return try enableWhenAnswer(forDate: components, secondFraction: fraction, isDateTime: context.recordsDateTime(inTaskWithId: taskId))
+        case .temporal(let value):
+            return try enableWhenAnswer(for: value, isDateTime: context.recordsDateTime(inTaskWithId: taskId))
         case .SCMCOption(let optionId):
             return enableWhenAnswer(forOption: optionId)
         }
     }
 
-    /// `isDateTime` states whether the question's answers are FHIR `dateTime`s: a condition on them is one too, also
-    /// when it names only a date.
+    /// A value without a type takes that of the question's answers. `isDateTime` states whether those are FHIR
+    /// `dateTime`s: a condition on them is one too, also when it names only a date.
     private static func enableWhenAnswer(
-        forDate components: DateComponents,
-        secondFraction: String?,
+        for value: GroveQuestionnaire.Questionnaire.Condition.Temporal,
         isDateTime: Bool
     ) throws -> QuestionnaireItemEnableWhen.AnswerX {
-        let time = try FHIRTime(timeOf: components, secondFraction: secondFraction)
-        guard let year = components.year else {
+        let components = value.components
+        let time = try FHIRTime(timeOf: components, secondFraction: value.secondFraction)
+        guard let year = components.year, value.type != .time else {
             return .time(FHIRPrimitive(time))
         }
+        let isDateTime = value.type.map { $0 == .dateTime } ?? isDateTime
         let date = FHIRDate(
             year: year,
             month: components.month.map { UInt8(clamping: $0) },

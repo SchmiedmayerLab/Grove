@@ -13,28 +13,42 @@ import Foundation
 ///
 /// The response holds an instance of each Questionnaire item wherever the item can appear, also where the
 /// response omits it: once in every instance of an enclosing group, and once beneath every answer of an
-/// enclosing question, or once if that question has no answer. A condition thereby reads the instance
+/// enclosing question that counts, or once if that question has no answer. A condition thereby reads the instance
 /// a participant sees.
 ///
-/// An item beneath a question is enabled only while the question has an answer, since a response nests it beneath one.
-/// The exception is the question's help text, which is shown with the question.
+/// An item beneath a question is enabled only while the question has an answer, since a response nests it beneath one;
+/// any answer counts, also one without a value. This decides before the item's own conditions or a dependency cycle.
+/// The exception is the question's help text, which is shown with the question while its own conditions hold.
 @available(iOS 18, macOS 15, watchOS 11, *)
 struct PairOccurrences {
+    /// A response item and its path.
+    private typealias Entry = (response: FHIRJSONObject, path: String)
+
     struct Occurrence {
         /// The index of the item in ``PairEnableWhenRules/items``.
         let item: Int
         let parent: Int?
-        /// The answer of the enclosing question that holds the occurrence.
+        /// The position, among the answers of the enclosing question that count, of the one that holds the occurrence.
         let answerIndex: Int?
         /// The position among the instances of the item in one container.
         let repetition: Int
+        /// The values of the answers that count.
         let answers: [PairCondition]
-        /// Whether the response states an answer, also one of a type the item's answers do not have.
+        /// The paths of the answers that count.
+        let answerPaths: [String]
+        /// Whether the response item has an answer, also one that does not count.
         let isAnswered: Bool
         /// `<container path>.<linkId>`, the path an item's expressions are evaluated at.
         let expressionPath: String
         /// The path of the response item; `nil` where the response omits it.
         let responsePath: String?
+    }
+
+    /// An answer that counts.
+    private struct CountedAnswer {
+        let value: PairCondition
+        let path: String
+        let answer: FHIRJSONObject
     }
 
     /// Where a level of items is placed.
@@ -65,24 +79,36 @@ struct PairOccurrences {
     private(set) var conditionResults: [[QuestionnaireEnablement.Occurrence.ConditionResult]] = []
     /// What decides whether each occurrence is enabled, by its enclosing items and its own enablement.
     private(set) var reasons: [QuestionnaireEnablement.Occurrence.Reason] = []
+    /// Why parts of the response do not count.
+    private(set) var answerProblems: [QuestionnaireEnablement.AnswerProblem] = []
+    /// Whether placing stopped at `maximumOccurrences`.
+    private(set) var isTruncated = false
     private var evaluated: [Bool] = []
     let rules: PairEnableWhenRules
+    private let maximumOccurrences: Int
     private let expressionEnablement: (FHIRJSONObject, String) -> Bool? // swiftlint:disable:this discouraged_optional_boolean
 
-    /// - parameter expressionEnablement: The outcome of an item definition's `enableWhenExpression` at a path,
+    /// - parameters:
+    ///   - maximumOccurrences: The most occurrences placed; beyond it, nothing is evaluated and `isTruncated` is set.
+    ///   - expressionEnablement: The outcome of an item definition's `enableWhenExpression` at a path,
     ///     `nil` when it cannot be evaluated.
     init(
         rules: PairEnableWhenRules,
         response: FHIRJSONObject,
+        maximumOccurrences: Int = .max,
         expressionEnablement: @escaping (FHIRJSONObject, String) -> Bool? // swiftlint:disable:this discouraged_optional_boolean
     ) {
         self.expressionEnablement = expressionEnablement
         self.rules = rules
+        self.maximumOccurrences = maximumOccurrences
         place(
             rules.roots,
-            responses: response["item"] as? [FHIRJSONObject] ?? [],
+            responses: response["item"] as? [Any] ?? [],
             in: Container(parent: nil, answerIndex: nil, path: "QuestionnaireResponse.item")
         )
+        guard !isTruncated else {
+            return
+        }
         conditionStates = Array(repeating: nil, count: occurrences.count)
         conditionResults = Array(repeating: [], count: occurrences.count)
         reasons = Array(repeating: .dependencyCycle, count: occurrences.count)
@@ -90,29 +116,6 @@ struct PairOccurrences {
         for index in occurrences.indices {
             evaluate(index)
         }
-    }
-
-    /// The answer values that count: those of a type the item's answers have, and only the first unless the item repeats.
-    private static func values(
-        of answers: [FHIRJSONObject],
-        for item: PairEnableWhenRules.Item,
-        readsComparators: Bool
-    ) -> [PairCondition] {
-        let keys = (PairRules.answerTypes[item.type] ?? []).union(conditionAnswerTypes[item.type] ?? [])
-        let values = answers.compactMap { answer -> PairCondition? in
-            guard let value = PairRules.answerValue(answer), keys.contains(value.key) else {
-                return nil
-            }
-            // An uncomparable answer is still present. Dropping it would make `!=` behave like an unanswered item.
-            guard let condition = PairCondition(key: value.key, value: value.value) else {
-                return .other
-            }
-            if readsComparators, case .quantity(let quantity) = condition, quantity.hasComparator {
-                return .other
-            }
-            return condition
-        }
-        return item.repeats ? values : Array(values.prefix(1))
     }
 
     /// The instance of the item `question` that a condition of the occurrence reads.
@@ -185,7 +188,6 @@ struct PairOccurrences {
     /// What decides whether the occurrence is enabled, once its dependencies are evaluated.
     private mutating func reason(for index: Int) -> QuestionnaireEnablement.Occurrence.Reason {
         let occurrence = occurrences[index]
-        let item = rules.items[occurrence.item]
         let own = ownReason(for: index)
         guard let parent = occurrence.parent else {
             return own
@@ -194,7 +196,8 @@ struct PairOccurrences {
         if enclosing == false {
             return .ancestorDisabled
         }
-        if rules.items[occurrences[parent].item].type != "group", !occurrences[parent].isAnswered, !isHelpText(item) {
+        let question = rules.items[occurrences[parent].item]
+        if question.type != "group", !occurrences[parent].isAnswered, !rules.items[occurrence.item].isHelp {
             return .parentUnanswered
         }
         return enclosing == nil && own.isEnabled == true ? .ancestorUnknown : own
@@ -224,16 +227,6 @@ struct PairOccurrences {
         }
     }
 
-    /// Whether the item is the help text of its enclosing question. Help text with a condition is an item of its own.
-    private func isHelpText(_ item: PairEnableWhenRules.Item) -> Bool {
-        guard item.type == "display", item.conditions.isEmpty, !item.hasExpression else {
-            return false
-        }
-        let control = PairRules.firstExtensionValue(item.definition, url: PairRules.URL.itemControl)?.value as? FHIRJSONObject
-        let coding = (control?["coding"] as? [FHIRJSONObject])?.first
-        return ["help", "help-button"].contains(coding?["code"] as? String)
-    }
-
     /// The outcome of the occurrence's core `enableWhen`. The answers of a disabled question count as absent.
     private func conditionState(of index: Int) -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
         let item = rules.items[occurrences[index].item]
@@ -253,89 +246,179 @@ struct PairOccurrences {
     ) -> QuestionnaireEnablement.Occurrence.ConditionResult {
         guard !rules.items[occurrences[index].item].isCyclic, let rule = condition.rule,
               let source = source(of: rule.question, from: index) else {
-            return .init(outcome: nil, source: nil)
+            return .init(outcome: nil, source: nil, answers: [])
         }
         let withoutAnswers = PairCondition.test(rule.operation, expected: rule.expected, answers: [])
         guard reasons[source].isEnabled != false else {
-            return .init(outcome: withoutAnswers, source: source)
+            return .init(outcome: withoutAnswers, source: source, answers: [])
         }
         let withAnswers = PairCondition.test(rule.operation, expected: rule.expected, answers: occurrences[source].answers)
         // While the question's own state is unknown, the outcome is known when it does not depend on that state.
         let isKnown = reasons[source].isEnabled == true || withAnswers == withoutAnswers
-        return .init(outcome: isKnown ? withAnswers : nil, source: source)
+        return .init(outcome: isKnown ? withAnswers : nil, source: source, answers: occurrences[source].answerPaths)
     }
 }
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension PairOccurrences {
-    private mutating func place(_ items: [Int], responses: [FHIRJSONObject], in container: Container) {
-        var found: [String: [(response: FHIRJSONObject, path: String)]] = [:]
-        for (index, response) in responses.enumerated() {
-            if let linkID = response["linkId"] as? String {
-                found[linkID, default: []].append((response, "\(container.path)[\(index)]"))
-            }
+    /// Whether `value` is a valid FHIR value of the type `key` names, as far as enableWhen reads it.
+    private static func isValid(_ value: Any, key: String) -> Bool {
+        switch key {
+        case "valueAttachment":
+            return value is FHIRJSONObject
+        case "valueInteger":
+            return PairRules.integer(value).map { Int32(exactly: $0) != nil } ?? false
+        default:
+            return PairCondition(key: key, value: value) != nil
         }
-        for itemIndex in items {
-            let item = rules.items[itemIndex]
-            guard let linkID = item.linkID else {
+    }
+
+    private mutating func report(_ kind: QuestionnaireEnablement.AnswerProblem.Kind, at path: String) {
+        answerProblems.append(.init(path: path, kind: kind))
+    }
+
+    /// Reports the items beneath an answer that does not count, which are not evaluated.
+    private mutating func reportItems(beneath answer: FHIRJSONObject, at path: String) {
+        if (answer["item"] as? [Any])?.isEmpty == false {
+            report(.itemsNotEvaluated, at: "\(path).item[0]")
+        }
+    }
+
+    private mutating func place(_ items: [Int], responses: [Any], in container: Container) {
+        var found: [String: [Entry]] = [:]
+        for (index, element) in responses.enumerated() {
+            let path = "\(container.path)[\(index)]"
+            let response = element as? FHIRJSONObject ?? [:]
+            guard let linkID = response["linkId"] as? String, items.contains(where: { rules.items[$0].linkID == linkID }) else {
+                report(.itemUnknown, at: path)
                 continue
             }
-            let entries = found[linkID] ?? []
-            // Only a repeating group has several instances in one container; of a duplicated item, the first counts.
-            let counted = item.type == "group" && item.repeats ? entries : Array(entries.prefix(1))
-            let omittedPath = "\(container.path).\(linkID)"
-            let instances: [(response: FHIRJSONObject?, path: String)] = counted.isEmpty
-                ? [(nil, omittedPath)]
-                : counted.map { ($0.response, $0.path) }
-            for (repetition, instance) in instances.enumerated() {
-                let answers = instance.response?["answer"] as? [FHIRJSONObject] ?? []
-                let index = occurrences.count
-                occurrences.append(Occurrence(
-                    item: itemIndex,
-                    parent: container.parent,
-                    answerIndex: container.answerIndex,
-                    repetition: repetition,
-                    answers: Self.values(of: answers, for: item, readsComparators: rules.readsComparators),
-                    isAnswered: !answers.isEmpty,
-                    expressionPath: omittedPath,
-                    responsePath: instance.response == nil ? nil : instance.path
-                ))
-                byItem[itemIndex, default: []].append(index)
-                byPath[instance.path] = index
-                placeChildren(of: item, instance: instance, answers: answers, parent: index)
-            }
-            for duplicate in entries.dropFirst(counted.count) {
-                byPath[duplicate.path] = byPath[counted[0].path]
-            }
+            found[linkID, default: []].append((response, path))
         }
+        for itemIndex in items where !isTruncated {
+            guard let linkID = rules.items[itemIndex].linkID else {
+                continue
+            }
+            place(itemIndex, linkID: linkID, entries: found[linkID] ?? [], in: container)
+        }
+    }
+
+    private mutating func place(_ itemIndex: Int, linkID: String, entries: [Entry], in container: Container) {
+        let item = rules.items[itemIndex]
+        // Only a repeating group has several instances in one container; of a duplicated item, the first counts.
+        let counted = item.type == "group" && item.repeats ? entries : Array(entries.prefix(1))
+        let omittedPath = "\(container.path).\(linkID)"
+        let instances: [Entry?] = counted.isEmpty ? [nil] : counted
+        for (repetition, instance) in instances.enumerated() {
+            guard occurrences.count < maximumOccurrences else {
+                isTruncated = true
+                return
+            }
+            let answers = instance.map { countedAnswers(of: $0, for: item) } ?? []
+            let index = occurrences.count
+            occurrences.append(Occurrence(
+                item: itemIndex,
+                parent: container.parent,
+                answerIndex: container.answerIndex,
+                repetition: repetition,
+                answers: answers.map(\.value),
+                answerPaths: answers.map(\.path),
+                isAnswered: (instance?.response["answer"] as? [Any])?.isEmpty == false,
+                expressionPath: omittedPath,
+                responsePath: instance?.path
+            ))
+            byItem[itemIndex, default: []].append(index)
+            byPath[instance?.path ?? omittedPath] = index
+            placeChildren(of: item, instance: instance, path: instance?.path ?? omittedPath, answers: answers, parent: index)
+        }
+        for duplicate in entries.dropFirst(counted.count) {
+            report(item.type == "group" ? .instanceRepeated : .itemDuplicate, at: duplicate.path)
+            for (position, answer) in (duplicate.response["answer"] as? [Any] ?? []).enumerated() {
+                reportItems(beneath: answer as? FHIRJSONObject ?? [:], at: "\(duplicate.path).answer[\(position)]")
+            }
+            byPath[duplicate.path] = byPath[counted[0].path]
+        }
+    }
+
+    /// The answers of the response item that count, reporting each that does not.
+    ///
+    /// An answer counts when it states one value of a type the item's answers have; of a question that does not
+    /// repeat, only the first does. A value that is not valid FHIR still counts, as one no condition can compare.
+    private mutating func countedAnswers(
+        of instance: Entry,
+        for item: PairEnableWhenRules.Item
+    ) -> [CountedAnswer] {
+        let answers = instance.response["answer"] as? [Any] ?? []
+        if item.type == "group" {
+            if !answers.isEmpty {
+                report(.answerOnGroup, at: "\(instance.path).answer[0]")
+            }
+            return []
+        }
+        if (instance.response["item"] as? [Any])?.isEmpty == false {
+            report(.itemsOutsideAnswer, at: "\(instance.path).item[0]")
+        }
+        let keys = (PairRules.answerTypes[item.type] ?? []).union(Self.conditionAnswerTypes[item.type] ?? [])
+        var counted: [CountedAnswer] = []
+        for (position, element) in answers.enumerated() {
+            let path = "\(instance.path).answer[\(position)]"
+            let answer = element as? FHIRJSONObject ?? [:]
+            let values = answer.filter { $0.key.hasPrefix("value") }
+            guard !keys.isEmpty else {
+                report(.notAnswerable, at: path)
+                reportItems(beneath: answer, at: path)
+                continue
+            }
+            guard values.count == 1, let value = values.first else {
+                report(.valueCount, at: path)
+                reportItems(beneath: answer, at: path)
+                continue
+            }
+            guard keys.contains(value.key) else {
+                report(.answerType, at: "\(path).\(value.key)")
+                reportItems(beneath: answer, at: path)
+                continue
+            }
+            guard item.repeats || counted.isEmpty else {
+                report(.answerRepeated, at: path)
+                reportItems(beneath: answer, at: path)
+                continue
+            }
+            if !Self.isValid(value.value, key: value.key) {
+                report(.valueInvalid, at: "\(path).\(value.key)")
+            }
+            // An uncomparable answer is still present. Dropping it would make `!=` behave like an unanswered item.
+            counted.append(CountedAnswer(value: PairCondition(key: value.key, value: value.value) ?? .other, path: path, answer: answer))
+        }
+        return counted
     }
 
     private mutating func placeChildren(
         of item: PairEnableWhenRules.Item,
-        instance: (response: FHIRJSONObject?, path: String),
-        answers: [FHIRJSONObject],
+        instance: Entry?,
+        path: String,
+        answers: [CountedAnswer],
         parent: Int
     ) {
-        guard !item.children.isEmpty else {
-            return
-        }
         if item.type == "group" {
             place(
                 item.children,
-                responses: instance.response?["item"] as? [FHIRJSONObject] ?? [],
-                in: Container(parent: parent, answerIndex: nil, path: "\(instance.path).item")
+                responses: instance?.response["item"] as? [Any] ?? [],
+                in: Container(parent: parent, answerIndex: nil, path: "\(path).item")
             )
-        } else if answers.isEmpty {
-            place(item.children, responses: [], in: Container(parent: parent, answerIndex: 0, path: "\(instance.path).answer.item"))
-        } else {
-            for (answerIndex, answer) in answers.enumerated() {
-                place(
-                    item.children,
-                    responses: answer["item"] as? [FHIRJSONObject] ?? [],
-                    in: Container(parent: parent, answerIndex: answerIndex, path: "\(instance.path).answer[\(answerIndex)].item")
-                )
-            }
+            return
+        }
+        guard !answers.isEmpty else {
+            place(item.children, responses: [], in: Container(parent: parent, answerIndex: 0, path: "\(path).answer.item"))
+            return
+        }
+        for (answerIndex, answer) in answers.enumerated() {
+            place(
+                item.children,
+                responses: answer.answer["item"] as? [Any] ?? [],
+                in: Container(parent: parent, answerIndex: answerIndex, path: "\(answer.path).item")
+            )
         }
     }
 }

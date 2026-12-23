@@ -22,12 +22,19 @@ struct PairEnableWhenRules {
     }
 
     struct Condition {
+        /// The `question` as written.
+        let linkID: String?
+        /// The `operator` as written.
+        let operation: String?
+        /// The `answer[x]` member, if the condition states exactly one.
+        let answerKey: String?
         /// The index of the item the condition names, also when the condition cannot be evaluated; `nil` when no item,
         /// or more than one, has the linkId.
         let question: Int?
         /// `nil` when the condition cannot be evaluated.
         let rule: Rule?
         let problems: [QuestionnaireEnablement.Condition.Problem]
+        var warnings: [QuestionnaireEnablement.Condition.Warning] = []
     }
 
     struct Item {
@@ -40,11 +47,29 @@ struct PairEnableWhenRules {
         var children: [Int] = []
         var conditions: [Condition] = []
         var problems: [QuestionnaireEnablement.Item.Problem] = []
+        var warnings: [QuestionnaireEnablement.Item.Warning] = []
         /// Whether the item's enablement depends on itself, through conditions or enclosing items.
         var isCyclic = false
 
         var repeats: Bool {
             definition["repeats"] as? Bool == true
+        }
+
+        /// Whether the instances of the item are contexts of their own for the items beneath: those of a group, and
+        /// the answers of a question.
+        var formsRepeatContext: Bool {
+            repeats && (type == "group" || !["display", ""].contains(type))
+        }
+
+        /// Whether the item is a display with the item control `help` of the FHIR item control code system. `help-button`
+        /// is no code of that system.
+        var isHelp: Bool {
+            guard type == "display" else {
+                return false
+            }
+            let control = PairRules.firstExtensionValue(definition, url: PairRules.URL.itemControl)?.value as? FHIRJSONObject
+            let coding = (control?["coding"] as? [FHIRJSONObject])?.first
+            return coding?["system"] as? String == PairRules.URL.itemControlSystem && coding?["code"] as? String == "help"
         }
 
         var hasExpression: Bool {
@@ -75,21 +100,29 @@ struct PairEnableWhenRules {
     private(set) var roots: [Int] = []
     /// The items of each dependency cycle, in document order.
     private(set) var cycles: [[Int]] = []
-    /// Whether a quantity with a comparator is a bound without a known value, as R4 defines, instead of the exact value
-    /// the guide's pair rules read.
-    let readsComparators: Bool
+    /// The `item` members that are no list, and the elements of one that are no object.
+    private(set) var structureProblems: [QuestionnaireEnablement.StructureProblem] = []
     /// The item with each linkId that only one item uses.
     private var questions: [String: Int] = [:]
     private var sharedLinkIDs: Set<String> = []
 
     /// - parameter definitions: The Questionnaire's `item` elements. An element that is not a JSON object is left out.
-    init(definitions: [Any], readsComparators: Bool = false) {
-        self.readsComparators = readsComparators
+    init(definitions: [Any]) {
         add(definitions, path: "Questionnaire", parent: nil)
         for index in items.indices {
             readConditions(of: index)
+            readOptions(of: index)
         }
         findCycles()
+    }
+
+    /// Reads the items of `questionnaire`, recording an `item` member that is no list.
+    init(questionnaire: FHIRJSONObject) {
+        let definitions = questionnaire["item"] as? [Any]
+        self.init(definitions: definitions ?? [])
+        if questionnaire["item"] != nil, definitions == nil {
+            structureProblems.insert(.init(path: "Questionnaire.item", kind: .itemsNotList), at: 0)
+        }
     }
 
     /// Whether each item can be reached from `start` in one or more steps.
@@ -109,6 +142,7 @@ struct PairEnableWhenRules {
     private mutating func add(_ definitions: [Any], path: String, parent: Int?) {
         for (position, element) in definitions.enumerated() {
             guard let definition = element as? FHIRJSONObject else {
+                structureProblems.append(.init(path: "\(path).item[\(position)]", kind: .itemNotObject))
                 continue
             }
             let index = items.count
@@ -129,7 +163,11 @@ struct PairEnableWhenRules {
                 questions.removeValue(forKey: linkID)
                 sharedLinkIDs.insert(linkID)
             }
-            add(definition["item"] as? [Any] ?? [], path: item.path, parent: index)
+            let children = definition["item"] as? [Any]
+            if definition["item"] != nil, children == nil {
+                structureProblems.append(.init(path: "\(item.path).item", kind: .itemsNotList))
+            }
+            add(children ?? [], path: item.path, parent: index)
         }
     }
 
@@ -142,7 +180,11 @@ struct PairEnableWhenRules {
         if definition["enableWhen"] != nil, conditions == nil {
             items[index].problems.append(.conditionsUnreadable)
         }
-        items[index].conditions = (conditions ?? []).map { condition($0 as? FHIRJSONObject ?? [:]) }
+        items[index].conditions = (conditions ?? []).map { element in
+            var condition = condition(element as? FHIRJSONObject ?? [:])
+            condition.warnings = warnings(of: condition, element: element as? FHIRJSONObject ?? [:], at: index)
+            return condition
+        }
         if let behavior = definition["enableBehavior"] {
             if !["all", "any"].contains(behavior as? String) {
                 items[index].problems.append(.behaviorUnknown)
@@ -185,7 +227,14 @@ struct PairEnableWhenRules {
         if problems.isEmpty, let question, let operation, let expected {
             rule = Rule(question: question, operation: operation, expected: expected)
         }
-        return Condition(question: question, rule: rule, problems: problems)
+        return Condition(
+            linkID: linkID,
+            operation: element["operator"] as? String,
+            answerKey: answer?.key,
+            question: question,
+            rule: rule,
+            problems: problems
+        )
     }
 
     private func problems(
@@ -207,7 +256,8 @@ struct PairEnableWhenRules {
         switch expected {
         case .coding(_, nil), .reference(nil):
             problems.append(.answerIncomplete)
-        case .quantity(let quantity) where quantity.value == nil || (readsComparators && quantity.hasComparator):
+        case .quantity(let quantity) where quantity.value == nil || quantity.hasComparator || quantity.isPartlyCoded:
+            // A comparator makes the value a bound, which the guide does not compare, and a unit code needs its system.
             problems.append(.answerIncomplete)
         default:
             break
@@ -237,6 +287,59 @@ struct PairEnableWhenRules {
                 items[member].isCyclic = true
             }
             cycles.append(members)
+        }
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension PairEnableWhenRules {
+    /// Warns about a coding without a system, and about a question the condition can read in another repeat context.
+    func warnings(
+        of condition: Condition,
+        element: FHIRJSONObject,
+        at index: Int
+    ) -> [QuestionnaireEnablement.Condition.Warning] {
+        var warnings: [QuestionnaireEnablement.Condition.Warning] = []
+        if let coding = element["answerCoding"] as? FHIRJSONObject, coding["system"] == nil {
+            warnings.append(.codingWithoutSystem)
+        }
+        if let question = condition.question, let context = repeatContext(of: index, question: question) {
+            warnings.append(context)
+        }
+        return warnings
+    }
+
+    /// Whether the condition can read another instance of its question: one in a repeat context outside the gated
+    /// item's, or one that follows the gated item inside a shared repeat context.
+    private func repeatContext(of index: Int, question: Int) -> QuestionnaireEnablement.Condition.Warning? {
+        let gatedAncestors = ancestors(of: index)
+        let questionAncestors = ancestors(of: question)
+        guard question != index, !gatedAncestors.contains(question), !questionAncestors.contains(index) else {
+            return nil
+        }
+        let shared = Set(gatedAncestors + [index])
+        if questionAncestors.prefix(while: { !shared.contains($0) }).contains(where: { items[$0].formsRepeatContext }) {
+            return .questionRepeatsOutsideContext
+        }
+        // Items are stored in document order, so a larger index follows the gated item.
+        if question > index, questionAncestors.contains(where: { shared.contains($0) && items[$0].formsRepeatContext }) {
+            return .questionFollowsInRepeatContext
+        }
+        return nil
+    }
+
+    /// The enclosing items, nearest first.
+    private func ancestors(of index: Int) -> [Int] {
+        Array(sequence(first: items[index].parent) { $0.flatMap { items[$0].parent } }.compactMap(\.self))
+    }
+
+    /// Warns about each `answerOption` coding without a system, which matches only conditions without one.
+    mutating func readOptions(of index: Int) {
+        for (position, option) in (items[index].definition["answerOption"] as? [Any] ?? []).enumerated() {
+            if let coding = (option as? FHIRJSONObject)?["valueCoding"] as? FHIRJSONObject, coding["system"] == nil {
+                items[index].warnings.append(.optionCodingWithoutSystem(option: position))
+            }
         }
     }
 }

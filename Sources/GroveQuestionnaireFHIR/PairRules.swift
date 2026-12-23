@@ -45,6 +45,7 @@ enum PairRules {
         static let mimeType = "http://hl7.org/fhir/StructureDefinition/mimeType"
         static let maxSize = "http://hl7.org/fhir/StructureDefinition/maxSize"
         static let itemControl = "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl"
+        static let itemControlSystem = "http://hl7.org/fhir/questionnaire-item-control"
         static let optionExclusive =
             "http://hl7.org/fhir/StructureDefinition/questionnaire-optionExclusive"
     }
@@ -123,7 +124,7 @@ enum PairRules {
         return members.mapValues(foundationValue)
     }
 
-    private static func foundationValue(_ value: LosslessJSONValue) -> Any {
+    static func foundationValue(_ value: LosslessJSONValue) -> Any {
         switch value {
         case let .object(members):
             members.mapValues(foundationValue)

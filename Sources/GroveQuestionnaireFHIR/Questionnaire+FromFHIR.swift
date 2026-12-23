@@ -528,8 +528,8 @@ extension ModelsR4.QuestionnaireItem {
         guard itemType != .display, let nestedItems = item, !nestedItems.isEmpty else {
             return [task]
         }
-        // Nested display items with the `help` itemControl are guidance for THIS
-        // question, not standalone items; surface them as the task's footer.
+        // Nested help without a condition of its own is guidance for THIS question, not a standalone item;
+        // surface it as the task's footer.
         let helpItems = nestedItems.filter { $0.isUnconditionalHelp() }
         if !helpItems.isEmpty {
             let helpTexts = helpItems.compactMap { GroveQuestionnaire.Questionnaire.LocalizedText($0.text) }
@@ -540,10 +540,22 @@ extension ModelsR4.QuestionnaireItem {
         return try [task] + nestedTasks(of: questionItems, under: task, using: context)
     }
 
+    /// Whether the item is a display with the item control `help` of the FHIR item control code system, which the guide
+    /// defines as help text. `help-button` is no code of that system.
+    private func isHelp() -> Bool {
+        guard type.value == .display,
+              let control = extensions(for: FHIRPrimitive(FHIRURI(stringLiteral: PairRules.URL.itemControl))).first,
+              case let .codeableConcept(concept) = control.value,
+              let coding = concept.coding?.first else {
+            return false
+        }
+        return coding.system?.value?.url.absoluteString == PairRules.URL.itemControlSystem && coding.code?.value?.string == "help"
+    }
+
     /// Whether the item is help for its question without a condition of its own. A footer is always shown with its question,
     /// so help with a condition stays an item, which the condition can hide.
     private func isUnconditionalHelp() -> Bool {
-        type.value == .display && ["help", "help-button"].contains(itemControl) && enableWhen?.isEmpty != false
+        isHelp() && enableWhen?.isEmpty != false
             && extensions(for: FHIRPrimitive(FHIRURI(stringLiteral: SDCExpressionURLs.enableWhen))).isEmpty
     }
 
@@ -604,23 +616,29 @@ extension ModelsR4.QuestionnaireItem {
 
     /// FHIR: items nested beneath a question are only in scope once the parent question is
     /// answered; a generated QuestionnaireResponse nests their answers beneath the parent's answer.
+    /// The tasks of the items beneath a question, which are shown once the question has an answer. Help with a condition
+    /// of its own is shown with the question while the condition holds, also before an answer.
     private func nestedTasks(
         of items: [ModelsR4.QuestionnaireItem],
         under task: GroveQuestionnaire.Questionnaire.Task,
         using context: ConversionContext
     ) throws(ConversionError) -> [GroveQuestionnaire.Questionnaire.Task] {
-        let itemContext = ConversionContext(
-            options: context.options,
-            clock: context.clock,
-            questionnaire: context.questionnaire,
-            parentItemCondition: context.parentItemCondition && task.enabledCondition
-                && .hasResponse(taskId: task.id),
-            engine: context.engine,
-            groupPath: context.groupPath,
-            parentTaskId: task.id
-        )
+        func itemContext(requiringAnswer: Bool) -> ConversionContext {
+            ConversionContext(
+                options: context.options,
+                clock: context.clock,
+                questionnaire: context.questionnaire,
+                parentItemCondition: context.parentItemCondition && task.enabledCondition
+                    && (requiringAnswer ? .hasResponse(taskId: task.id) : .all([])),
+                engine: context.engine,
+                groupPath: context.groupPath,
+                parentTaskId: task.id
+            )
+        }
+        let followUp = itemContext(requiringAnswer: true)
+        let help = itemContext(requiringAnswer: false)
         return try items.flatMap2 { item throws(ConversionError) in
-            try item.toTasks(using: itemContext)
+            try item.toTasks(using: item.isHelp() ? help : followUp)
         }
     }
 
@@ -1431,10 +1449,14 @@ extension ModelsR4.QuestionnaireItemEnableWhen.AnswerX {
     private static func conditionValue(
         of quantity: ModelsR4.Quantity
     ) throws(ConversionError) -> GroveQuestionnaire.Questionnaire.Condition.Value {
-        // qty-3: a unit code needs its system. A Grove condition gives such a code the question's system, where
-        // the guide equals a partly coded Quantity with no answer, so the two would decide differently.
+        // qty-3: a unit code needs its system, which a Grove condition would take from the question. A comparator makes
+        // the value a bound, which the guide does not compare. Either leaves the condition without an outcome in the
+        // pair rules, which a Grove condition cannot state.
         guard quantity.code == nil || quantity.system != nil else {
             throw .other("The quantity of an enableWhen condition has a unit code without a system")
+        }
+        guard quantity.comparator == nil else {
+            throw .other("The quantity of an enableWhen condition has a comparator")
         }
         // The unit identity as written; units are not converted.
         return .quantity(
@@ -1455,12 +1477,8 @@ extension ModelsR4.QuestionnaireItemEnableWhen.AnswerX {
             // system, bare code otherwise (which then matches only an option without a system).
             let token = (value.system?.value?.url).map { "\($0.absoluteString)|\(code)" } ?? code
             return .SCMCOption(id: token)
-        case .date:
-            return .date(try Self.unwrap(dateComponents()))
-        case .time(let value):
-            return .date(try Self.unwrap(dateComponents()), secondFraction: value.value?.secondFraction)
-        case .dateTime(let value):
-            return .date(try Self.unwrap(dateComponents()), secondFraction: value.value?.time?.secondFraction)
+        case .date, .time, .dateTime:
+            return .temporal(try temporalValue())
         case .decimal(let value):
             return .decimal(try Self.unwrap(value.value?.decimal))
         case .integer(let value):
@@ -1472,6 +1490,21 @@ extension ModelsR4.QuestionnaireItemEnableWhen.AnswerX {
         case .string(let value):
             return .string(try Self.unwrap(value.value?.string))
         }
+    }
+
+    /// The value of a `date`, `time` or `dateTime` answer, with the digits of its fraction as written.
+    private func temporalValue() throws(ConversionError) -> GroveQuestionnaire.Questionnaire.Condition.Temporal {
+        typealias Temporal = GroveQuestionnaire.Questionnaire.Condition.Temporal
+        let (type, fraction): (GroveQuestionnaire.Questionnaire.Condition.TemporalType, String?) = switch self {
+        case .time(let value): (.time, value.value?.secondFraction)
+        case .dateTime(let value): (.dateTime, value.value?.time?.secondFraction)
+        default: (.date, nil)
+        }
+        let components = try Self.unwrap(dateComponents())
+        guard let value = Temporal(type: type, components: components, secondFraction: fraction ?? "") else {
+            throw .other("The \(type) of an enableWhen condition has no supported reading")
+        }
+        return value
     }
 
     /// The components of a `date`, `time` or `dateTime` answer; `nil` for the other kinds.

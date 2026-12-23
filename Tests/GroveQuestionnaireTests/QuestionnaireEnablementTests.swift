@@ -33,12 +33,12 @@ struct QuestionnaireEnablementTests {
         try QuestionnaireEnablement(questionnaire: JSONSerialization.data(withJSONObject: ["resourceType": "Questionnaire", "item": items]))
     }
 
-    private static func responseItems(_ items: [JSONObject]) throws -> [QuestionnaireResponseItem] {
-        try JSONDecoder().decode([QuestionnaireResponseItem].self, from: JSONSerialization.data(withJSONObject: items))
+    private static func evaluate(_ enablement: QuestionnaireEnablement, _ answers: [Any] = []) throws -> QuestionnaireEnablement.Evaluation {
+        try enablement.evaluate(answers: JSONSerialization.data(withJSONObject: answers))
     }
 
-    private static func occurrences(_ items: [Any], answers: [JSONObject] = []) throws -> [QuestionnaireEnablement.Occurrence] {
-        try enablement(items).occurrences(answeredBy: responseItems(answers))
+    private static func occurrences(_ items: [Any], answers: [Any] = []) throws -> [QuestionnaireEnablement.Occurrence] {
+        try evaluate(enablement(items), answers).occurrences
     }
 
     private static func item(_ linkId: String, _ type: String, when conditions: JSONObject..., adding members: JSONObject = [:], item: [JSONObject] = []) -> JSONObject {
@@ -92,10 +92,14 @@ struct QuestionnaireEnablementTests {
         ])
         #expect(enablement.items[2].conditions.map(\.question) == [1])
         #expect(enablement.cycles.isEmpty)
-        let occurrences = try enablement.occurrences(answeredBy: Self.responseItems([
+        #expect(enablement.items.map(\.parent) == [nil, 0, 0, nil])
+        #expect(enablement.items.map(\.linkId) == ["round", "played", "score", "summary"])
+        #expect(enablement.items.map(\.type) == ["group", "boolean", "integer", "display"])
+        #expect(enablement.items.map(\.repeats) == [true, false, false, false])
+        let occurrences = try Self.evaluate(enablement, [
             ["linkId": "round", "item": [Self.answered("played", ["valueBoolean": true]), Self.answered("score", ["valueInteger": 8])]],
             ["linkId": "round", "item": [Self.answered("played", ["valueBoolean": false]), Self.answered("score", ["valueInteger": 9])]]
-        ]))
+        ]).occurrences
         #expect(occurrences.map(\.item) == [0, 1, 2, 0, 1, 2, 3])
         #expect(occurrences.map(\.parent) == [nil, 0, 0, nil, 3, 3, nil])
         #expect(occurrences.map(\.repetition) == [0, 0, 0, 1, 0, 0, 0])
@@ -106,8 +110,10 @@ struct QuestionnaireEnablementTests {
         #expect(occurrences.map(\.reason) == [
             .unconditional, .unconditional, .conditionsMet, .unconditional, .unconditional, .conditionsNotMet, .conditionsNotMet
         ])
+        #expect(occurrences[2].answers == ["QuestionnaireResponse.item[0].item[1].answer[0]"])
+        #expect(occurrences[2].conditions == [.init(outcome: true, source: 1, answers: ["QuestionnaireResponse.item[0].item[0].answer[0]"])])
         // The last instance of the score is the nearest one, and its answer counts as absent.
-        #expect(occurrences[6].conditions == [.init(outcome: false, source: 5)])
+        #expect(occurrences[6].conditions == [.init(outcome: false, source: 5, answers: [])])
     }
 
     /// An item beneath a question needs the question's answer, whatever its own condition gives.
@@ -125,11 +131,13 @@ struct QuestionnaireEnablementTests {
         #expect(occurrences.map(\.reason) == (isAnswered
             ? [.unconditional, .conditionsNotMet, .unconditional, .unconditional, .expressionUnknown, .conditionsMet]
             : [.unconditional, .parentUnanswered, .parentUnanswered, .ancestorDisabled, .parentUnanswered, .conditionsMet]))
-        #expect(occurrences[1].conditions == [.init(outcome: !isAnswered, source: 0)])
+        #expect(occurrences[1].conditions == [.init(
+            outcome: !isAnswered, source: 0, answers: isAnswered ? ["QuestionnaireResponse.item[0].answer[0]"] : []
+        )])
         #expect(occurrences[1...4].map(\.answerIndex) == [0, 0, nil, 0])
     }
 
-    /// Help text is shown with its question. A condition of its own makes it an item like any other, and can hide it.
+    /// Help text is shown with its question, also before an answer, while its own conditions hold.
     @Test(arguments: [nil, true, false])
     func helpTextFollowsItsQuestionAndItsConditions(answer: Bool?) throws { // swiftlint:disable:this discouraged_optional_boolean
         let items = [
@@ -137,22 +145,27 @@ struct QuestionnaireEnablementTests {
                 Self.help("help"),
                 Self.help("help-button", control: "help-button"),
                 Self.help("conditional", when: Self.condition("parent", "=", "answerBoolean", false)),
+                Self.help("unless-yes", when: Self.condition("parent", "!=", "answerBoolean", true)),
                 Self.help("flyover", control: "flyover"),
                 Self.item("group", "group", item: [Self.help("group-help")])
             ])
         ]
         let answers = answer.map { [Self.answered("parent", ["valueBoolean": $0])] } ?? []
         let isEnabled = try Self.occurrences(items, answers: answers).map(\.isEnabled)
-        #expect(isEnabled == [true, true, true, answer == false, answer != nil, answer != nil, answer != nil])
+        // `help-button` is no code of the item control system, so it waits for an answer as other displays do.
+        #expect(isEnabled == [true, true, answer != nil, answer == false, answer != true, answer != nil, answer != nil, answer != nil])
     }
 
-    /// The form shows help with a condition of its own only while the condition holds, and other help as the footer.
+    /// The form shows help with a condition of its own while the condition holds, also before an answer, and other help
+    /// as the footer.
     @Test
     func theFormHidesHelpWhoseConditionFails() throws {
         let resource: JSONObject = [
             "resourceType": "Questionnaire", "url": "https://example.org/Questionnaire/help", "status": "active",
             "item": [Self.item("parent", "boolean", item: [
-                Self.help("help"), Self.help("conditional", when: Self.condition("parent", "=", "answerBoolean", false))
+                Self.help("help"),
+                Self.help("conditional", when: Self.condition("parent", "=", "answerBoolean", false)),
+                Self.help("unless-yes", when: Self.condition("parent", "!=", "answerBoolean", true))
             ])]
         ]
         let questionnaire = try GroveQuestionnaire.Questionnaire(
@@ -160,12 +173,13 @@ struct QuestionnaireEnablementTests {
             clock: questionnaireResponseTestClock
         )
         let tasks = questionnaire.sections.flatMap(\.tasks)
-        #expect(tasks.map(\.id) == ["parent", "conditional"])
+        #expect(tasks.map(\.id) == ["parent", "conditional", "unless-yes"])
         #expect(tasks.first?.footer.base == "help")
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        #expect(tasks.dropFirst().map { responses.shouldEnable(task: $0) } == [false, true])
         for answer in [true, false] {
             responses.responses["parent"] = .init(value: .bool(answer))
-            #expect(try responses.shouldEnable(task: #require(tasks.last)) == !answer)
+            #expect(tasks.dropFirst().map { responses.shouldEnable(task: $0) } == [!answer, !answer])
         }
     }
 
@@ -217,10 +231,9 @@ struct QuestionnaireEnablementTests {
         .init("quantity", quantity("2", unit: "kg"), "=", quantity("2", unit: "kg"), true),
         .init("quantity", quantity("2", unit: "kg"), ">", quantity("1", unit: "kg"), nil),
         .init("quantity", quantity("2"), ">", quantity("1"), nil),
-        // A quantity with a comparator is a bound: a value below 5 can be anything below 5.
-        .init("quantity", quantity("5", code: "mg", comparator: "<"), "=", quantity("5", code: "mg"), nil),
-        .init("quantity", quantity("5", code: "mg", comparator: "<"), ">=", quantity("5", code: "mg"), nil),
-        .init("quantity", quantity("5", code: "mg", comparator: "<"), "!=", quantity("5", code: "mg"), nil)
+        // The guide leaves the comparator of an answer out of the comparison.
+        .init("quantity", quantity("5", code: "mg", comparator: "<"), "=", quantity("5", code: "mg"), true),
+        .init("quantity", quantity("5", code: "mg", comparator: "<"), ">=", quantity("5", code: "mg"), true)
     ]
 
     @Test(arguments: comparisons)
@@ -236,10 +249,9 @@ struct QuestionnaireEnablementTests {
             """
         let answers = #"[{"linkId": "question", "answer": [{"value\#(suffix)": \#(comparison.answer)}]}]"#
         let enablement = try QuestionnaireEnablement(questionnaire: Data(questionnaire.utf8))
-        let responseItems = try JSONDecoder().decode([QuestionnaireResponseItem].self, from: Data(answers.utf8))
-        let gated = try #require(try enablement.occurrences(answeredBy: responseItems).last)
+        let gated = try #require(try enablement.evaluate(answers: Data(answers.utf8)).occurrences.last)
         #expect(enablement.items[1].conditions.map(\.problems) == [[]])
-        #expect(gated.conditions == [.init(outcome: comparison.outcome, source: 0)])
+        #expect(gated.conditions == [.init(outcome: comparison.outcome, source: 0, answers: ["QuestionnaireResponse.item[0].answer[0]"])])
         #expect(gated.isEnabled == comparison.outcome)
     }
 
@@ -266,6 +278,7 @@ struct QuestionnaireEnablementTests {
             (Self.condition("flag", ">"), [.answerUnordered]),
             (Self.condition("color", "=", "answerCoding", ["system": "https://example.org"]), [.answerIncomplete]),
             (Self.condition("dose", ">", "answerQuantity", ["system": Self.ucum, "code": "mg"]), [.answerIncomplete]),
+            (Self.condition("dose", "=", "answerQuantity", ["value": 5, "code": "mg"]), [.answerIncomplete]),
             (
                 Self.condition("dose", ">", "answerQuantity", ["value": 5, "comparator": "<", "system": Self.ucum, "code": "mg"]),
                 [.answerIncomplete]
@@ -283,7 +296,7 @@ struct QuestionnaireEnablementTests {
         for (condition, testCase) in zip(conditions, cases) {
             #expect(condition.problems == testCase.1, "\(testCase.0)")
         }
-        let reasons = try enablement.occurrences(answeredBy: []).suffix(cases.count).map(\.reason)
+        let reasons = try Self.evaluate(enablement).occurrences.suffix(cases.count).map(\.reason)
         #expect(reasons == [.conditionsNotMet] + Array(repeating: .conditionUnknown, count: cases.count - 1))
     }
 
@@ -304,9 +317,14 @@ struct QuestionnaireEnablementTests {
             [], [.conditionsUnreadable], [], [.behaviorUnknown], [.behaviorMissing], [.conditionsAndExpression], []
         ])
         #expect(enablement.items.last?.path == "Questionnaire.item[7]")
+        #expect(enablement.structureProblems == [.init(path: "Questionnaire.item[6]", kind: .itemNotObject)])
+        #expect(enablement.expressions == [.init(
+            path: "Questionnaire.item[5].extension[0]",
+            url: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-enableWhenExpression"
+        )])
         #expect(enablement.items[2].conditions.map(\.problems) == [[.questionUnknown, .operatorUnknown, .answerUnreadable]])
         // The item without a linkId has no instance.
-        #expect(try enablement.occurrences(answeredBy: []).map(\.reason) == [
+        #expect(try Self.evaluate(enablement).occurrences.map(\.reason) == [
             .unconditional, .conditionUnknown, .conditionUnknown, .conditionUnknown, .conditionUnknown, .expressionUnknown
         ])
     }
@@ -331,16 +349,16 @@ struct QuestionnaireEnablementTests {
             Self.item("same", "group", item: [Self.item("same", "string")])
         ])
         #expect(enablement.cycles == [[0, 1], [2], [3, 4]])
-        let unanswered = try enablement.occurrences(answeredBy: [])
+        let unanswered = try Self.evaluate(enablement).occurrences
         #expect(unanswered.map(\.reason) == [
             .dependencyCycle, .dependencyCycle, .dependencyCycle, .dependencyCycle, .dependencyCycle,
             .conditionsNotMet, .conditionUnknown, .unconditional, .unconditional
         ])
-        #expect(unanswered[0].conditions == [.init(outcome: nil, source: nil)])
+        #expect(unanswered[0].conditions == [.init(outcome: nil, source: nil, answers: [])])
         // With an answer, the outcome depends on whether the item in the cycle is enabled.
-        let answered = try enablement.occurrences(answeredBy: Self.responseItems([Self.answered("a", ["valueBoolean": true])]))
+        let answered = try Self.evaluate(enablement, [Self.answered("a", ["valueBoolean": true])]).occurrences
         #expect(answered[5].reason == .conditionUnknown)
-        #expect(answered[5].conditions == [.init(outcome: nil, source: 0)])
+        #expect(answered[5].conditions == [.init(outcome: nil, source: 0, answers: ["QuestionnaireResponse.item[0].answer[0]"])])
     }
 
     /// An unknown enclosing item leaves an item unknown, unless its own condition already hides it.
@@ -351,5 +369,110 @@ struct QuestionnaireEnablementTests {
         ])
         let occurrences = try Self.occurrences([Self.item("flag", "boolean"), gated], answers: [Self.answered("flag", ["valueBoolean": false])])
         #expect(occurrences.map(\.reason) == [.unconditional, .expressionUnknown, .ancestorUnknown, .conditionsNotMet])
+    }
+
+    // MARK: Answers
+
+    /// Each part of the answers that does not count is reported, and only the answers that count are evaluated.
+    @Test
+    func answersThatDoNotCountAreReported() throws {
+        let enablement = try Self.enablement([
+            Self.item("visit", "group", item: [Self.item("note", "display"), Self.item("count", "integer", item: [Self.item("why", "string")])]),
+            Self.item("flag", "boolean"),
+            Self.item("day", "date")
+        ])
+        let evaluation = try Self.evaluate(enablement, [
+            ["linkId": "visit", "answer": [["valueBoolean": true]], "item": [
+                ["linkId": "note", "answer": [["valueString": "x"]]],
+                [
+                    "linkId": "count",
+                    "answer": [
+                        ["valueInteger": 1, "item": [["linkId": "why", "answer": [["valueString": "first"]]]]],
+                        ["valueInteger": 2, "item": [["linkId": "why"]]]
+                    ],
+                    "item": [["linkId": "why"]]
+                ]
+            ]],
+            ["linkId": "visit"],
+            ["linkId": "flag", "answer": [["valueString": "yes"], ["valueBoolean": true, "valueString": "no"], ["valueBoolean": false]]],
+            ["linkId": "flag"],
+            ["linkId": "day", "answer": [["valueDate": "2026-02-29"]]],
+            ["linkId": "unknown"]
+        ])
+        typealias Problem = QuestionnaireEnablement.AnswerProblem
+        #expect(evaluation.answerProblems == [
+            Problem(path: "QuestionnaireResponse.item[5]", kind: .itemUnknown),
+            Problem(path: "QuestionnaireResponse.item[0].answer[0]", kind: .answerOnGroup),
+            Problem(path: "QuestionnaireResponse.item[0].item[0].answer[0]", kind: .notAnswerable),
+            Problem(path: "QuestionnaireResponse.item[0].item[1].item[0]", kind: .itemsOutsideAnswer),
+            Problem(path: "QuestionnaireResponse.item[0].item[1].answer[1]", kind: .answerRepeated),
+            Problem(path: "QuestionnaireResponse.item[0].item[1].answer[1].item[0]", kind: .itemsNotEvaluated),
+            Problem(path: "QuestionnaireResponse.item[1]", kind: .instanceRepeated),
+            Problem(path: "QuestionnaireResponse.item[2].answer[0].valueString", kind: .answerType),
+            Problem(path: "QuestionnaireResponse.item[2].answer[1]", kind: .valueCount),
+            Problem(path: "QuestionnaireResponse.item[3]", kind: .itemDuplicate),
+            Problem(path: "QuestionnaireResponse.item[4].answer[0].valueDate", kind: .valueInvalid)
+        ])
+        let answers = evaluation.occurrences.map(\.answers)
+        #expect(answers == [
+            [], [], ["QuestionnaireResponse.item[0].item[1].answer[0]"], [], ["QuestionnaireResponse.item[2].answer[2]"],
+            ["QuestionnaireResponse.item[4].answer[0]"]
+        ])
+        // The nested item is placed beneath the first answer only, which is the one that counts.
+        #expect(evaluation.occurrences[3].responsePath == "QuestionnaireResponse.item[0].item[1].answer[0].item[0]")
+    }
+
+    @Test
+    func answersBeyondTheLimitAreRefused() throws {
+        let enablement = try Self.enablement([Self.item("round", "group", adding: ["repeats": true], item: [Self.item("score", "integer")])])
+        let rounds = Array(repeating: ["linkId": "round"], count: 3)
+        #expect(try enablement.evaluate(answers: JSONSerialization.data(withJSONObject: rounds), maximumOccurrences: 6).occurrences.count == 6)
+        #expect(throws: QuestionnaireEnablement.EvaluationError.tooManyOccurrences) {
+            try enablement.evaluate(answers: JSONSerialization.data(withJSONObject: rounds), maximumOccurrences: 5)
+        }
+        #expect(throws: QuestionnaireEnablement.EvaluationError.unreadableAnswers) {
+            try enablement.evaluate(answers: Data(#"{"linkId": "round"}"#.utf8))
+        }
+    }
+
+    @Test
+    func deeplyNestedJSONIsUnreadable() throws {
+        let depth = QuestionnaireEnablement.maximumNesting
+        let deep = String(repeating: "[", count: depth) + String(repeating: "]", count: depth)
+        #expect(throws: QuestionnaireEnablement.UnreadableQuestionnaire.self) {
+            try QuestionnaireEnablement(questionnaire: Data(#"{"resourceType": "Questionnaire", "item": \#(deep)}"#.utf8))
+        }
+        let enablement = try Self.enablement([])
+        #expect(throws: QuestionnaireEnablement.EvaluationError.unreadableAnswers) {
+            try enablement.evaluate(answers: Data(deep.utf8))
+        }
+        let sendable: any Sendable = enablement
+        #expect(sendable is QuestionnaireEnablement)
+    }
+
+    // MARK: Warnings
+
+    /// A condition states its parts as written, and warns where it may not decide as its author intends.
+    @Test
+    func conditionsStateTheirPartsAndWarnings() throws {
+        let enablement = try Self.enablement([
+            Self.item("color", "choice", adding: ["answerOption": [["valueCoding": ["code": "red"]], ["valueCoding": ["system": "s", "code": "b"]]]]),
+            Self.item("red", "display", when: Self.condition("color", "=", "answerCoding", ["code": "red"])),
+            Self.item("visit", "group", adding: ["repeats": true], item: [
+                Self.item("early", "display", when: Self.condition("late")),
+                Self.item("late", "boolean")
+            ]),
+            Self.item("summary", "display", when: Self.condition("late"))
+        ])
+        #expect(enablement.items[0].warnings == [.optionCodingWithoutSystem(option: 0)])
+        let red = try #require(enablement.items[1].conditions.first)
+        #expect(red.linkId == "color")
+        #expect(red.operator == "=")
+        #expect(red.answer?.name == "answerCoding")
+        #expect(red.answer.map { String(decoding: $0.json, as: UTF8.self) } == #"{"code":"red"}"#)
+        #expect(red.warnings == [.codingWithoutSystem])
+        #expect(enablement.items[3].conditions.map(\.warnings) == [[.questionFollowsInRepeatContext]])
+        #expect(enablement.items[5].conditions.map(\.warnings) == [[.questionRepeatsOutsideContext]])
+        #expect(enablement.items.map(\.text) == ["color", "red", "visit", "early", "late", "summary"])
     }
 }

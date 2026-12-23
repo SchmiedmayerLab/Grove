@@ -218,6 +218,11 @@ enum PairCondition {
             system?.isEmpty == false && code?.isEmpty == false
         }
 
+        /// Whether the quantity has a unit code without the system that defines it, which qty-3 forbids.
+        var isPartlyCoded: Bool {
+            code != nil && system == nil
+        }
+
         /// Whether the units are the same, as the Questionnaire Exchange guide decides: coded units by code and
         /// system, units without either by their text, and never a coded unit and an uncoded one.
         private func hasSameUnit(as other: Self) -> Bool {
@@ -227,7 +232,7 @@ enum PairCondition {
             return [system, code, other.system, other.code].allSatisfy { $0 == nil } && FHIRComparison.isSameText(unit, other.unit)
         }
 
-        /// Whether value and unit are equal. The guide leaves a comparator out of every comparison.
+        /// Whether value and unit are equal. The guide leaves the comparator of an answer out of every comparison.
         func equals(_ other: Self) -> Bool {
             guard let value, let otherValue = other.value else {
                 return false

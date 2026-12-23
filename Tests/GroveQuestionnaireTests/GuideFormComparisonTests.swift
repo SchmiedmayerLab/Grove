@@ -20,17 +20,26 @@ import Testing
 struct GuideFormComparisonTests {
     private typealias JSONObject = [String: Any]
 
-    /// The cases whose answers the form cannot hold, so that they never reach a condition.
+    /// The cases whose answers the form cannot hold, so that it decides them differently from the guide.
+    ///
+    /// The test requires that they disagree: a case that comes to agree has to leave the list.
     private static let unrepresentableAnswers: [String: String] = [
         "date-time-leap-second-offset-equivalence": "A dateTime answer is an instant, which has no leap second.",
         "date-time-leap-second-before-next-minute": "A dateTime answer is an instant, which has no leap second.",
-        "fractional-leap-second-is-not-admitted": "The FHIR model refuses the time.",
-        "date-and-date-time-are-not-interchangeable": "A dateTime question has no date answer."
+        "time-fractional-precision-determinate-order": "A time answer keeps no trailing zero of its fraction.",
+        "date-time-with-time-after-earlier-day": """
+            The form restates an initial dateTime in the device's zone, here UTC, which moves it to the day of the condition.
+            """,
+        "date-time-with-time-before-later-day": """
+            The form restates an initial dateTime in the device's zone, here UTC, which moves it to the day of the condition.
+            """,
+        "not-equal-equal-and-indeterminate-answers-is-false": "A date question holds one answer."
     ]
+    /// The cases whose answers the FHIR model refuses, so that the questionnaire cannot be read.
+    private static let unreadableAnswers: Set<String> = ["fractional-leap-second-is-not-admitted"]
 
     private static let types = [
-        "answerDate": "date", "answerDateTime": "dateTime", "answerTime": "time", "answerString": "string",
-        "answerQuantity": "quantity", "answerCoding": "choice"
+        "Date": "date", "DateTime": "dateTime", "Time": "time", "String": "string", "Quantity": "quantity", "Coding": "choice"
     ]
 
     private static func cases() throws -> [JSONObject] {
@@ -39,8 +48,11 @@ struct GuideFormComparisonTests {
         return try #require(fixture["comparisons"] as? [JSONObject])
     }
 
+    /// The source question, of the type of its answers, or of the condition's answer without one.
     private static func source(condition: JSONObject, answers: [JSONObject]) throws -> JSONObject {
-        let key = try #require(condition.keys.first { $0.hasPrefix("answer") })
+        let conditionKey = try #require(condition.keys.first { $0.hasPrefix("answer") })
+        let key = answers.first?.keys.first { $0.hasPrefix("value") }.map { String($0.dropFirst("value".count)) }
+            ?? String(conditionKey.dropFirst("answer".count))
         var source: JSONObject = ["linkId": "source", "text": "Source", "type": try #require(types[key])]
         if answers.count > 1 {
             source["repeats"] = true
@@ -105,20 +117,25 @@ struct GuideFormComparisonTests {
         #expect(cases.count == 37)
         for entry in cases {
             let id = try #require(entry["id"] as? String)
-            guard Self.unrepresentableAnswers[id] == nil else {
-                continue
-            }
             let answers: [JSONObject] = if let repeated = entry["sourceAnswers"] as? [JSONObject] {
                 repeated
             } else {
                 [try #require(entry["sourceAnswer"] as? JSONObject)]
             }
-            let responses = try Self.form(
-                condition: try #require(entry["conditionAnswer"] as? JSONObject),
-                operation: try #require(entry["operator"] as? String),
-                answers: answers
-            )
+            let condition = try #require(entry["conditionAnswer"] as? JSONObject)
+            let operation = try #require(entry["operator"] as? String)
+            guard !Self.unreadableAnswers.contains(id) else {
+                #expect(throws: (any Error).self, "\(id)") {
+                    try Self.form(condition: condition, operation: operation, answers: answers)
+                }
+                continue
+            }
+            let responses = try Self.form(condition: condition, operation: operation, answers: answers)
             let expected = entry["expected"] as? Bool
+            guard Self.unrepresentableAnswers[id] == nil else {
+                #expect(try Self.outcome(in: responses) != expected, "\(id)")
+                continue
+            }
             #expect(try Self.outcome(in: responses) == expected, "\(id)")
             // An unknown outcome leaves the item disabled.
             let target = try #require(responses.questionnaire.sections.flatMap(\.tasks).first { $0.id == "target" })
@@ -135,7 +152,10 @@ struct GuideFormComparisonTests {
             Issue.record("The gate is no comparison")
             return
         }
-        #expect(value == .date(DateComponents(hour: 12, minute: 0, second: 0), secondFraction: "0"))
+        let time = try #require(GroveQuestionnaire.Questionnaire.Condition.Temporal(
+            type: .time, components: DateComponents(hour: 12, minute: 0, second: 0), secondFraction: "0"
+        ))
+        #expect(value == .temporal(time))
         let exported = try ModelsR4.Questionnaire(responses.questionnaire)
         let gate = exported.item?.last?.enableWhen?.first?.answer
         guard case .time(let time)? = gate else {
@@ -145,17 +165,44 @@ struct GuideFormComparisonTests {
         #expect(time.value?.description == "12:00:00.0")
     }
 
-    /// FHIR requires a system with a unit code, and the guide equals no answer with a Quantity that lacks it.
-    @Test
-    func conditionUnitCodeNeedsItsSystem() throws {
+    /// A leap second in a condition follows second 59 of its minute and precedes the next minute.
+    @Test(arguments: [("2017-01-01T00:00:00Z", ">", true), ("2016-12-31T23:59:59Z", "<", true), ("2017-01-01T00:00:00Z", "=", false)])
+    func conditionLeapSecondPrecedesTheNextMinute(answer: String, operation: String, expected: Bool) throws {
+        let responses = try Self.form(
+            condition: ["answerDateTime": "2016-12-31T23:59:60Z"], operation: operation, answers: [["valueDateTime": answer]]
+        )
+        #expect(try Self.outcome(in: responses) == expected)
+    }
+
+    /// A date and a date and time are different types, which compare with neither order.
+    @Test(arguments: [("valueDate", "answerDateTime"), ("valueDateTime", "answerDate")])
+    func dateAndDateTimeDoNotCompare(answerKey: String, conditionKey: String) throws {
+        let responses = try Self.form(condition: [conditionKey: "2026-08-29"], operation: "=", answers: [[answerKey: "2026-08-29"]])
+        #expect(try Self.outcome(in: responses) == nil)
+    }
+
+    /// A day the calendar does not have gives no outcome, also while the question has no answer.
+    @Test(arguments: ["2026-02-29", "1900-02-29"])
+    func impossibleConditionDateHasNoOutcome(date: String) throws {
+        let responses = try Self.form(condition: ["answerDate": date], operation: "!=", answers: [])
+        #expect(try Self.outcome(in: responses) == nil)
+        let target = try #require(responses.questionnaire.sections.flatMap(\.tasks).first { $0.id == "target" })
+        #expect(!responses.shouldEnable(task: target))
+    }
+
+    /// The pair rules leave a condition quantity without an outcome when its unit code lacks the system, which qty-3
+    /// requires, or when it has a comparator. A Grove condition cannot state that, so the import refuses both.
+    @Test(arguments: [["value": 1, "code": "kg"], ["value": 1, "comparator": "<", "system": "http://unitsofmeasure.org", "code": "kg"]])
+    func conditionQuantityWithoutOutcomeIsRefused(quantity: [String: any Sendable]) throws {
         #expect(throws: (any Error).self) {
-            try Self.form(condition: ["answerQuantity": ["value": 1, "code": "kg"]], operation: "=", answers: [])
+            try Self.form(condition: ["answerQuantity": quantity], operation: "=", answers: [])
         }
     }
 
-    /// A condition reads a question whose own enablement is unknown only when the answers do not change its outcome.
-    @Test(arguments: [("unchanged", true), ("changed", false)])
-    func questionWithUnknownEnablement(answer: String, isEnabled: Bool) throws {
+    /// The form leaves out the answers of a task that is not enabled, also where its enablement is unknown, so a
+    /// condition reads such a question as unanswered, as the pair rules read the exported response.
+    @Test(arguments: ["unchanged", "changed"])
+    func questionWithUnknownEnablementCountsAsUnanswered(answer: String) throws {
         let resource: JSONObject = [
             "resourceType": "Questionnaire", "url": "https://example.org/Questionnaire/unknown-source", "status": "active",
             "language": "en-US",
@@ -167,7 +214,7 @@ struct GuideFormComparisonTests {
                     "enableWhen": [["question": "flag", "operator": "=", "answerString": "yes"]]
                 ],
                 [
-                    "linkId": "target", "text": "Target", "type": "string",
+                    "linkId": "target", "text": "Target", "type": "string", "required": true,
                     "enableWhen": [["question": "source", "operator": "!=", "answerString": "changed"]]
                 ]
             ]
@@ -177,6 +224,6 @@ struct GuideFormComparisonTests {
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         let tasks = questionnaire.sections.flatMap(\.tasks)
         #expect(try !responses.shouldEnable(task: #require(tasks.first { $0.id == "source" })))
-        #expect(try responses.shouldEnable(task: #require(tasks.first { $0.id == "target" })) == isEnabled)
+        #expect(try responses.shouldEnable(task: #require(tasks.first { $0.id == "target" })))
     }
 }

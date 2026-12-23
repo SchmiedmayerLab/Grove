@@ -52,7 +52,7 @@ enum ConditionAnswer {
     /// Whether `operator` can compare with `value`: the ordered operators need a value with an order.
     static func compares(_ operator: Questionnaire.Condition.ComparisonOperator, with value: Questionnaire.Condition.Value) -> Bool {
         switch (`operator`, value) {
-        case (.equal, _), (.notEqual, _), (_, .integer), (_, .decimal), (_, .date), (_, .quantity):
+        case (.equal, _), (.notEqual, _), (_, .integer), (_, .decimal), (_, .temporal), (_, .quantity):
             true
         default:
             false
@@ -62,15 +62,16 @@ enum ConditionAnswer {
     /// Whether a condition with `value` can be evaluated on the answers of `task`.
     ///
     /// These are the `answer[x]` types the pair rules compare with each item type; a custom kind compares its own.
+    /// A date the calendar does not have, such as 2026-02-29, compares with no answer.
     static func compares( // swiftlint:disable:this cyclomatic_complexity
         _ value: Questionnaire.Condition.Value,
         withAnswersOf task: Questionnaire.Task
     ) -> Bool {
-        func isDate(_ components: DateComponents) -> Bool {
-            components.year != nil && components.hour == nil
+        func isDate(_ value: Questionnaire.Condition.Temporal) -> Bool {
+            [nil, .date].contains(value.type) && value.components.year != nil && value.components.hour == nil
         }
-        func isTime(_ components: DateComponents) -> Bool {
-            components.year == nil && components.hour != nil
+        func isTime(_ value: Questionnaire.Condition.Temporal) -> Bool {
+            [nil, .time].contains(value.type) && value.components.year == nil && value.components.hour != nil
         }
         switch (task.kind.variant, value) {
         case (.boolean, .bool), (.freeText, .string), (.custom, _):
@@ -81,16 +82,19 @@ enum ConditionAnswer {
             case .quantity: return config.valueKind == .quantity
             default: return false
             }
-        case let (.dateTime(config), .date(components, _)):
+        case let (.dateTime(config), .temporal(value)):
+            guard value.components.isCalendarDay else {
+                return false
+            }
             switch config.style {
-            case .dateOnly: return isDate(components)
-            case .timeOnly: return isTime(components)
-            case .dateAndTime: return components.year != nil
+            case .dateOnly: return isDate(value)
+            case .timeOnly: return isTime(value)
+            case .dateAndTime: return [nil, .dateTime].contains(value.type) && value.components.year != nil
             }
         case (.choice, .SCMCOption), (.choice, .string), (.choice, .integer):
             return true
-        case let (.choice, .date(components, _)):
-            return isDate(components) || isTime(components)
+        case let (.choice, .temporal(value)):
+            return value.components.isCalendarDay && (isDate(value) || isTime(value))
         default:
             return false
         }
@@ -198,14 +202,14 @@ enum ConditionAnswer {
         }
     }
 
-    /// A day the calendar does not have, such as 2026-02-29, has no order, as in the pair rules.
+    /// An answer on a day the calendar does not have, such as 2026-02-29, has no order, as in the pair rules.
     private static func comparison(
         of answer: DateComponents,
         with value: DateComponents,
         valueFraction: String,
         style: Questionnaire.Task.Kind.DateTimeConfig.Style
     ) -> Comparison {
-        guard answer.isCalendarDay, value.isCalendarDay else {
+        guard answer.isCalendarDay else {
             return .unknown
         }
         return compare(answer, value, valueFraction: valueFraction, style: style).map { .ordered($0) } ?? .unknown
@@ -238,8 +242,8 @@ enum ConditionAnswer {
             return unit.orders(with: threshold)
                 ? .ordered(order)
                 : .unordered(isEqual: order == .orderedSame && unit.isSame(as: threshold))
-        case let (.date(answer, style), .date(value, fraction)):
-            return Self.comparison(of: answer, with: value, valueFraction: fraction ?? value.fractionDigits, style: style)
+        case let (.date(answer, style), .temporal(value)):
+            return Self.comparison(of: answer, with: value.components, valueFraction: value.secondFraction, style: style)
         default:
             return .incomparable
         }
@@ -299,12 +303,14 @@ extension DateComponents {
         return String(padded.reversed().drop { $0 == "0" }.reversed())
     }
 
-    /// Whether a full date is a day of the Gregorian calendar; a partial date or a time always is.
+    /// Whether a full date is a day of the proleptic Gregorian calendar; a partial date or a time always is.
     fileprivate var isCalendarDay: Bool {
         guard let year, let month, let day else {
             return true
         }
-        return DateComponents(calendar: Calendar(identifier: .gregorian), year: year, month: month, day: day).isValidDate
+        let isLeapYear = year.isMultiple(of: 4) && (!year.isMultiple(of: 100) || year.isMultiple(of: 400))
+        let lengths = [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+        return (1...12).contains(month) && (1...lengths[month - 1]).contains(day)
     }
 
     /// Whether the components name second 60 of a minute.

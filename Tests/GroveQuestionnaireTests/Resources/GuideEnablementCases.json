@@ -1,0 +1,506 @@
+{
+  "revision": "4a1d1adfb3284806f4e5e19c255cbbbec23a16e3",
+  "enablementCases": [
+    {
+      "id": "help-is-shown-before-its-question-is-answered",
+      "items": [
+        {
+          "linkId": "smoke",
+          "text": "Do you smoke?",
+          "type": "boolean",
+          "item": [
+            {
+              "linkId": "smoke-help",
+              "text": "Count cigarettes and cigars.",
+              "type": "display",
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl",
+                  "valueCodeableConcept": {
+                    "coding": [
+                      {
+                        "system": "http://hl7.org/fhir/questionnaire-item-control",
+                        "code": "help"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "enableWhen": [
+                {
+                  "question": "smoke",
+                  "operator": "!=",
+                  "answerBoolean": true
+                }
+              ]
+            },
+            {
+              "linkId": "smoke-amount",
+              "text": "How much per day?",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "responseItems": [],
+      "enabled": {
+        "smoke": true,
+        "smoke-help": true,
+        "smoke-amount": false
+      }
+    },
+    {
+      "id": "help-is-hidden-by-its-own-condition",
+      "items": [
+        {
+          "linkId": "smoke",
+          "text": "Do you smoke?",
+          "type": "boolean",
+          "item": [
+            {
+              "linkId": "smoke-help",
+              "text": "Count cigarettes and cigars.",
+              "type": "display",
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl",
+                  "valueCodeableConcept": {
+                    "coding": [
+                      {
+                        "system": "http://hl7.org/fhir/questionnaire-item-control",
+                        "code": "help"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "enableWhen": [
+                {
+                  "question": "smoke",
+                  "operator": "!=",
+                  "answerBoolean": true
+                }
+              ]
+            },
+            {
+              "linkId": "smoke-amount",
+              "text": "How much per day?",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "responseItems": [
+        {
+          "linkId": "smoke",
+          "answer": [
+            {
+              "valueBoolean": true
+            }
+          ]
+        }
+      ],
+      "enabled": {
+        "smoke": true,
+        "smoke-help": false,
+        "smoke-amount": true
+      }
+    },
+    {
+      "id": "help-with-an-equal-condition-waits-for-an-answer",
+      "items": [
+        {
+          "linkId": "smoke",
+          "text": "Do you smoke?",
+          "type": "boolean",
+          "item": [
+            {
+              "linkId": "smoke-help",
+              "text": "Count cigarettes and cigars.",
+              "type": "display",
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl",
+                  "valueCodeableConcept": {
+                    "coding": [
+                      {
+                        "system": "http://hl7.org/fhir/questionnaire-item-control",
+                        "code": "help"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "enableWhen": [
+                {
+                  "question": "smoke",
+                  "operator": "=",
+                  "answerBoolean": false
+                }
+              ]
+            },
+            {
+              "linkId": "smoke-amount",
+              "text": "How much per day?",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "responseItems": [],
+      "enabled": {
+        "smoke": true,
+        "smoke-help": false,
+        "smoke-amount": false
+      }
+    },
+    {
+      "id": "help-with-an-equal-condition-follows-the-answer",
+      "items": [
+        {
+          "linkId": "smoke",
+          "text": "Do you smoke?",
+          "type": "boolean",
+          "item": [
+            {
+              "linkId": "smoke-help",
+              "text": "Count cigarettes and cigars.",
+              "type": "display",
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl",
+                  "valueCodeableConcept": {
+                    "coding": [
+                      {
+                        "system": "http://hl7.org/fhir/questionnaire-item-control",
+                        "code": "help"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "enableWhen": [
+                {
+                  "question": "smoke",
+                  "operator": "=",
+                  "answerBoolean": false
+                }
+              ]
+            },
+            {
+              "linkId": "smoke-amount",
+              "text": "How much per day?",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "responseItems": [
+        {
+          "linkId": "smoke",
+          "answer": [
+            {
+              "valueBoolean": false
+            }
+          ]
+        }
+      ],
+      "enabled": {
+        "smoke": true,
+        "smoke-help": true,
+        "smoke-amount": true
+      }
+    },
+    {
+      "id": "help-without-a-condition-is-shown-before-an-answer",
+      "items": [
+        {
+          "linkId": "smoke",
+          "text": "Do you smoke?",
+          "type": "boolean",
+          "item": [
+            {
+              "linkId": "smoke-help",
+              "text": "Count cigarettes and cigars.",
+              "type": "display",
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl",
+                  "valueCodeableConcept": {
+                    "coding": [
+                      {
+                        "system": "http://hl7.org/fhir/questionnaire-item-control",
+                        "code": "help"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "linkId": "smoke-amount",
+              "text": "How much per day?",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "responseItems": [],
+      "enabled": {
+        "smoke": true,
+        "smoke-help": true,
+        "smoke-amount": false
+      }
+    },
+    {
+      "id": "display-without-help-control-waits-for-an-answer",
+      "items": [
+        {
+          "linkId": "smoke",
+          "text": "Do you smoke?",
+          "type": "boolean",
+          "item": [
+            {
+              "linkId": "smoke-help",
+              "text": "Count cigarettes and cigars.",
+              "type": "display"
+            },
+            {
+              "linkId": "smoke-amount",
+              "text": "How much per day?",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "responseItems": [],
+      "enabled": {
+        "smoke": true,
+        "smoke-help": false,
+        "smoke-amount": false
+      }
+    },
+    {
+      "id": "help-beneath-a-disabled-question-is-disabled",
+      "items": [
+        {
+          "linkId": "consent",
+          "text": "May we ask about smoking?",
+          "type": "boolean"
+        },
+        {
+          "linkId": "smoke",
+          "text": "Do you smoke?",
+          "type": "boolean",
+          "enableWhen": [
+            {
+              "question": "consent",
+              "operator": "=",
+              "answerBoolean": true
+            }
+          ],
+          "item": [
+            {
+              "linkId": "smoke-help",
+              "text": "Count cigarettes and cigars.",
+              "type": "display",
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl",
+                  "valueCodeableConcept": {
+                    "coding": [
+                      {
+                        "system": "http://hl7.org/fhir/questionnaire-item-control",
+                        "code": "help"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "linkId": "smoke-amount",
+              "text": "How much per day?",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "responseItems": [
+        {
+          "linkId": "consent",
+          "answer": [
+            {
+              "valueBoolean": false
+            }
+          ]
+        }
+      ],
+      "enabled": {
+        "consent": true,
+        "smoke": false,
+        "smoke-help": false,
+        "smoke-amount": false
+      }
+    },
+    {
+      "id": "display-with-another-item-control-waits-for-an-answer",
+      "items": [
+        {
+          "linkId": "smoke",
+          "text": "Do you smoke?",
+          "type": "boolean",
+          "item": [
+            {
+              "linkId": "smoke-help",
+              "text": "Count cigarettes and cigars.",
+              "type": "display",
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl",
+                  "valueCodeableConcept": {
+                    "coding": [
+                      {
+                        "system": "http://hl7.org/fhir/questionnaire-item-control",
+                        "code": "flyover"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "linkId": "smoke-amount",
+              "text": "How much per day?",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "responseItems": [],
+      "enabled": {
+        "smoke": true,
+        "smoke-help": false,
+        "smoke-amount": false
+      }
+    },
+    {
+      "id": "help-code-from-another-system-waits-for-an-answer",
+      "items": [
+        {
+          "linkId": "smoke",
+          "text": "Do you smoke?",
+          "type": "boolean",
+          "item": [
+            {
+              "linkId": "smoke-help",
+              "text": "Count cigarettes and cigars.",
+              "type": "display",
+              "extension": [
+                {
+                  "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl",
+                  "valueCodeableConcept": {
+                    "coding": [
+                      {
+                        "system": "https://example.org/fhir/CodeSystem/controls",
+                        "code": "help"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "linkId": "smoke-amount",
+              "text": "How much per day?",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "responseItems": [],
+      "enabled": {
+        "smoke": true,
+        "smoke-help": false,
+        "smoke-amount": false
+      }
+    },
+    {
+      "id": "help-in-a-group-beneath-an-unanswered-question-is-disabled",
+      "items": [
+        {
+          "linkId": "smoke",
+          "text": "Do you smoke?",
+          "type": "boolean",
+          "item": [
+            {
+              "linkId": "details",
+              "type": "group",
+              "item": [
+                {
+                  "linkId": "smoke-help",
+                  "text": "Count cigarettes and cigars.",
+                  "type": "display",
+                  "extension": [
+                    {
+                      "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl",
+                      "valueCodeableConcept": {
+                        "coding": [
+                          {
+                            "system": "http://hl7.org/fhir/questionnaire-item-control",
+                            "code": "help"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "linkId": "smoke-amount",
+                  "text": "How much per day?",
+                  "type": "string"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "responseItems": [],
+      "enabled": {
+        "smoke": true,
+        "details": false,
+        "smoke-help": false,
+        "smoke-amount": false
+      }
+    },
+    {
+      "id": "answer-without-a-value-counts-as-an-answer",
+      "items": [
+        {
+          "linkId": "smoke",
+          "text": "Do you smoke?",
+          "type": "boolean",
+          "item": [
+            {
+              "linkId": "smoke-amount",
+              "text": "How much per day?",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "responseItems": [
+        {
+          "linkId": "smoke",
+          "answer": [
+            {}
+          ]
+        }
+      ],
+      "enabled": {
+        "smoke": true,
+        "smoke-amount": true
+      }
+    }
+  ]
+}

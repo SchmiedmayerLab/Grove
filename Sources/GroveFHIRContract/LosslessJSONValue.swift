@@ -59,6 +59,9 @@ package indirect enum LosslessJSONValue: Equatable, Sendable {
         case duplicateMember = "duplicate-member"
         case nonASCIIMemberName = "non-ascii-member-name"
         case unpairedSurrogate = "unpaired-surrogate"
+        /// The text nests arrays and objects deeper than the reader accepts. Grove's own refusal, which bounds the
+        /// stack the recursive reading needs; `grove-canonical-json-v0` defines no limit.
+        case nestingTooDeep = "nesting-too-deep"
     }
 
     private struct Parser {
@@ -68,12 +71,15 @@ package indirect enum LosslessJSONValue: Equatable, Sendable {
         ]
 
         let bytes: [UInt8]
+        let maximumDepth: Int
         var index = 0
+        private var depth = 0
 
         var isAtEnd: Bool { index >= bytes.count }
 
-        init(bytes: [UInt8]) {
+        init(bytes: [UInt8], maximumDepth: Int) {
             self.bytes = bytes
+            self.maximumDepth = maximumDepth
         }
 
         mutating func skipWhitespace() {
@@ -88,10 +94,13 @@ package indirect enum LosslessJSONValue: Equatable, Sendable {
                 throw .invalidJSON
             }
             switch bytes[index] {
-            case UInt8(ascii: "{"):
-                return try object()
-            case UInt8(ascii: "["):
-                return try array()
+            case UInt8(ascii: "{"), UInt8(ascii: "["):
+                guard depth < maximumDepth else {
+                    throw .nestingTooDeep
+                }
+                depth += 1
+                defer { depth -= 1 }
+                return bytes[index] == UInt8(ascii: "{") ? try object() : try array()
             case UInt8(ascii: "\""):
                 return .string(try string())
             case UInt8(ascii: "t"):
@@ -296,12 +305,16 @@ package indirect enum LosslessJSONValue: Equatable, Sendable {
             return unit
         }
     }
+}
 
-    package init(parsing data: Data) throws(ParseError) {
+
+extension LosslessJSONValue {
+    /// - parameter maximumDepth: How many arrays and objects may enclose a value.
+    package init(parsing data: Data, maximumDepth: Int = .max) throws(ParseError) {
         guard !data.starts(with: [0xEF, 0xBB, 0xBF]) else {
             throw .byteOrderMark
         }
-        var parser = Parser(bytes: Array(data))
+        var parser = Parser(bytes: Array(data), maximumDepth: maximumDepth)
         let value = try parser.value()
         parser.skipWhitespace()
         guard parser.isAtEnd else {

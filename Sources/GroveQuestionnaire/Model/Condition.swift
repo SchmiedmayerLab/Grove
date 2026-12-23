@@ -125,6 +125,68 @@ extension Questionnaire {
         }
 
         /// Value used in comparison conditions.
+        /// The FHIR type of a ``Temporal`` value.
+        public enum TemporalType: Hashable, Sendable {
+            case date
+            case dateTime
+            case time
+        }
+
+        /// A FHIR `date`, `dateTime` or `time` a condition compares with, with the precision its text states.
+        ///
+        /// The digits after the second's decimal point count as written, trailing zeros included: `12:00:00.0` covers a
+        /// tenth of a second and `12:00:00` the whole second, so neither equals the other. A second of 60 is a leap
+        /// second, which follows second 59 and precedes the next minute.
+        public struct Temporal: Hashable, Sendable {
+            /// The FHIR type; `nil` takes the type of the question's answers, which is the type an export writes.
+            ///
+            /// A value of another type than the question's answers compares with none of them.
+            public let type: TemporalType?
+            /// The year down to the second as far as the value states them, and the time zone of a date and time with a
+            /// time of day. Never a nanosecond: ``secondFraction`` states the fraction.
+            public let components: DateComponents
+            /// The digits after the second's decimal point as written; empty for a whole second.
+            public let secondFraction: String
+
+            /// A value of `type`; `nil` when `secondFraction` is not ASCII digits, when a leap second has a fraction, or
+            /// when the components do not fit the type: a date without a year or with a time of day, a time with a date
+            /// or without an hour, or a date and time with a time of day but without a day.
+            public init?(type: TemporalType?, components: DateComponents, secondFraction: String = "") {
+                var components = components
+                components.nanosecond = nil
+                let hasDate = components.year != nil
+                let hasTime = components.hour != nil
+                let isValid = switch type {
+                case .date: hasDate && !hasTime
+                case .time: !hasDate && hasTime
+                case .dateTime: hasDate && (!hasTime || components.day != nil)
+                case nil: hasDate || hasTime
+                }
+                guard isValid, secondFraction.allSatisfy({ $0.isASCII && $0.isNumber }),
+                      secondFraction.isEmpty || (components.second != nil && components.second != 60) else {
+                    return nil
+                }
+                self.type = type
+                self.components = components
+                self.secondFraction = secondFraction
+            }
+
+            /// A value of the type the question's answers have, with the fraction `nanosecond` states.
+            public init(_ components: DateComponents) {
+                var fraction = ""
+                if let nanosecond = components.nanosecond, nanosecond > 0 {
+                    let digits = String(nanosecond)
+                    let padded = String(repeating: "0", count: max(0, 9 - digits.count)) + digits
+                    fraction = String(padded.reversed().drop { $0 == "0" }.reversed())
+                }
+                var whole = components
+                whole.nanosecond = nil
+                self.type = nil
+                self.components = whole
+                self.secondFraction = fraction
+            }
+        }
+
         public enum Value: Hashable, Sendable {
             case bool(Bool)
             /// An integer, compared numerically with integer and decimal responses.
@@ -135,13 +197,8 @@ extension Questionnaire {
             /// `.decimal(36.52)`, so that a comparison never depends on binary floating-point rounding.
             case decimal(Decimal)
             case string(String)
-            /// A date, a time, or a date and time.
-            ///
-            /// `secondFraction` holds the digits after the second's decimal point as written, trailing zeros included,
-            /// since they state the precision: `12:00:00.0` covers a tenth of a second, `12:00:00` the whole second. Without
-            /// it, the digits are those of `nanosecond` without trailing zeros. A second of 60 is a leap second, which
-            /// precedes the next minute.
-            case date(DateComponents, secondFraction: String? = nil)
+            /// A date, a time, or a date and time, with the precision its digits state.
+            case temporal(Temporal)
             /// A quantity, compared against quantity responses in the same unit, as a FHIR `answerQuantity`.
             ///
             /// Units are not converted. A `code` without a `system` takes the system the question gives it, and
@@ -158,6 +215,12 @@ extension Questionnaire {
             /// (or the bare code when the coding has no system), so matching honors the
             /// coding's system per FHIR enableWhen semantics.
             case SCMCOption(id: String)
+
+            /// A date, a time, or a date and time of the type the question's answers have; `nanosecond` states the
+            /// fraction of the second.
+            public static func date(_ components: DateComponents) -> Self {
+                .temporal(Temporal(components))
+            }
 
             /// A decimal with the digits `value` is written with: `.decimal(36.52)` equals an answer of 36.52.
             public static func decimal(_ value: some Numeric & LosslessStringConvertible) -> Self {
