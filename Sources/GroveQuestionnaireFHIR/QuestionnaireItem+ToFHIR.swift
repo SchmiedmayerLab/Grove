@@ -73,66 +73,23 @@ extension ModelsR4.QuestionnaireItem {
         self.extension = extensions.isEmpty ? nil : extensions
     }
 
-    /// Builds a section's items, restoring the structure the conversion flattened:
-    /// nested-group wrappers from each task's ``Questionnaire/Task/groupPath``, and
-    /// child questions beneath their parent per ``Questionnaire/Task/parentTaskId``.
-    ///
-    /// The response emitter rebuilds the same shape, so questionnaire and response
-    /// describe one tree.
+    /// Builds a section's items, restoring the structure the conversion flattened (see
+    /// ``Questionnaire/Section/itemTree(makeItem:makeGroup:)``).
     static func items(
         for section: GroveQuestionnaire.Questionnaire.Section,
         using context: FHIRExportContext
     ) throws -> [QuestionnaireItem] {
-        var itemsByTaskId: [String: QuestionnaireItem] = [:]
-        for task in section.tasks {
-            itemsByTaskId[task.id] = try QuestionnaireItem(task, using: context)
+        try section.itemTree { task, nested in
+            var item = try QuestionnaireItem(task, using: context)
+            if !nested.isEmpty {
+                item.item = (item.item ?? []) + nested
+            }
+            return item
+        } makeGroup: { group, items in
+            var wrapper = try QuestionnaireItem(group, using: context)
+            wrapper.item = items
+            return wrapper
         }
-        // Deepest-first, so a grandchild is attached before its parent moves.
-        for task in section.tasks.reversed() {
-            guard let parentId = task.parentTaskId,
-                  let child = itemsByTaskId.removeValue(forKey: task.id),
-                  var parent = itemsByTaskId[parentId] else {
-                continue
-            }
-            parent.item = (parent.item ?? []) + [child]
-            itemsByTaskId[parentId] = parent
-        }
-        var result: [QuestionnaireItem] = []
-        // The group wrappers currently open, outermost first.
-        var openGroups: [(linkId: String, item: QuestionnaireItem)] = []
-        func close(downTo depth: Int) {
-            while openGroups.count > depth {
-                let closed = openGroups.removeLast()
-                if var parent = openGroups.popLast() {
-                    parent.item.item = (parent.item.item ?? []) + [closed.item]
-                    openGroups.append(parent)
-                } else {
-                    result.append(closed.item)
-                }
-            }
-        }
-        for task in section.tasks where task.parentTaskId == nil {
-            guard let item = itemsByTaskId[task.id] else {
-                continue
-            }
-            let path = task.groupPath
-            var shared = 0
-            while shared < Swift.min(openGroups.count, path.count), openGroups[shared].linkId == path[shared].id {
-                shared += 1
-            }
-            close(downTo: shared)
-            for group in path[shared...] {
-                openGroups.append((group.id, try QuestionnaireItem(group, using: context)))
-            }
-            if var last = openGroups.popLast() {
-                last.item.item = (last.item.item ?? []) + [item]
-                openGroups.append(last)
-            } else {
-                result.append(item)
-            }
-        }
-        close(downTo: 0)
-        return result
     }
 
     private static func helpItem(for task: GroveQuestionnaire.Questionnaire.Task) -> QuestionnaireItem {

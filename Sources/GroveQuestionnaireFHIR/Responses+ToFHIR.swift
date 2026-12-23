@@ -263,119 +263,46 @@ extension QuestionnaireResponses.Responses {
         return positioned.sorted { $0.position < $1.position }.map(\.item)
     }
 
-    /// Builds the response items for one section, restoring the questionnaire's structure:
-    /// nested-group wrappers from each task's ``Questionnaire/Task/groupPath``, and
-    /// child-question answers beneath their parent per ``Questionnaire/Task/parentTaskId``.
+    /// Builds the response items for one section, restoring the questionnaire's structure (see
+    /// ``Questionnaire/Section/itemTree(makeItem:makeGroup:)``).
     fileprivate func toFHIR(
         section: GroveQuestionnaire.Questionnaire.Section,
         inBaseLanguage: Bool,
         droppingUnconvertibleAnswers: Bool
     ) throws -> [QuestionnaireResponseItem] {
-        let items = try flatItems(for: section, inBaseLanguage: inBaseLanguage, droppingUnconvertibleAnswers: droppingUnconvertibleAnswers)
-        let nested = attachingChildItems(to: items, in: section)
-        return groupWrappedItems(nested, in: section, inBaseLanguage: inBaseLanguage)
-    }
-
-    /// The flat response item of every responded task in the section, keyed by task id.
-    private func flatItems(
-        for section: GroveQuestionnaire.Questionnaire.Section,
-        inBaseLanguage: Bool,
-        droppingUnconvertibleAnswers: Bool
-    ) throws -> [String: QuestionnaireResponseItem] {
-        var itemsByTaskId: [String: QuestionnaireResponseItem] = [:]
-        for task in section.tasks {
+        try section.itemTree { task, nested in
+            var item: QuestionnaireResponseItem?
             do {
                 // The subscript yields an empty response for unanswered tasks; toFHIR maps those to nil.
-                if let item = try self[task.id].toFHIR(using: .init(task: task, inBaseLanguage: inBaseLanguage)) {
-                    itemsByTaskId[task.id] = item
-                }
+                item = try self[task.id].toFHIR(using: .init(task: task, inBaseLanguage: inBaseLanguage))
             } catch {
                 guard droppingUnconvertibleAnswers else {
                     throw error
                 }
             }
-        }
-        return itemsByTaskId
-    }
-
-    /// Attaches child-question items beneath their parent (FHIR: in context of the answer).
-    ///
-    /// Children are processed deepest-first so grandchildren are attached before their
-    /// parent is itself attached elsewhere.
-    private func attachingChildItems(
-        to items: [String: QuestionnaireResponseItem],
-        in section: GroveQuestionnaire.Questionnaire.Section
-    ) -> [String: QuestionnaireResponseItem] {
-        var itemsByTaskId = items
-        for task in section.tasks.reversed() {
-            guard let parentId = task.parentTaskId, let childItem = itemsByTaskId.removeValue(forKey: task.id) else {
-                continue
+            guard !nested.isEmpty else {
+                return item
             }
             // A parent without an answer of its own (e.g. an optional question that was
             // skipped while an unconditional child was answered) carries the children on an
             // answerless parent item, which FHIR permits.
-            var parent = itemsByTaskId[parentId] ?? QuestionnaireResponseItem(linkId: parentId.asFHIRStringPrimitive())
+            var parent = item ?? QuestionnaireResponseItem(linkId: task.id.asFHIRStringPrimitive())
             if var answers = parent.answer, !answers.isEmpty {
-                answers[0].item = (answers[0].item ?? []) + [childItem]
+                answers[0].item = (answers[0].item ?? []) + nested
                 parent.answer = answers
             } else {
-                parent.item = (parent.item ?? []) + [childItem]
+                parent.item = (parent.item ?? []) + nested
             }
-            itemsByTaskId[parentId] = parent
+            return parent
+        } makeGroup: { group, items in
+            var wrapper = QuestionnaireResponseItem(linkId: group.id.asFHIRStringPrimitive())
+            if inBaseLanguage && !group.title.base.isEmpty {
+                // A QuestionnaireResponse group item carries the group's text, never its enableWhen.
+                wrapper.text = group.title.base.asFHIRStringPrimitive()
+            }
+            wrapper.item = items
+            return wrapper
         }
-        return itemsByTaskId
-    }
-
-    /// Assembles the items in task order, restoring the nested-group wrappers each task's
-    /// ``Questionnaire/Task/groupPath`` names.
-    private func groupWrappedItems(
-        _ itemsByTaskId: [String: QuestionnaireResponseItem],
-        in section: GroveQuestionnaire.Questionnaire.Section,
-        inBaseLanguage: Bool
-    ) -> [QuestionnaireResponseItem] {
-        var result: [QuestionnaireResponseItem] = []
-        // Stack of currently open group wrappers, outermost first.
-        var openGroups: [(linkId: String, item: QuestionnaireResponseItem)] = []
-        func close(downTo depth: Int) {
-            while openGroups.count > depth {
-                let closed = openGroups.removeLast()
-                if openGroups.isEmpty {
-                    result.append(closed.item)
-                } else {
-                    var parent = openGroups.removeLast()
-                    parent.item.item = (parent.item.item ?? []) + [closed.item]
-                    openGroups.append(parent)
-                }
-            }
-        }
-        for task in section.tasks where task.parentTaskId == nil {
-            guard let item = itemsByTaskId[task.id] else {
-                continue
-            }
-            // Find the shared prefix between the open groups and this task's path.
-            let path = task.groupPath
-            var shared = 0
-            while shared < Swift.min(openGroups.count, path.count), openGroups[shared].linkId == path[shared].id {
-                shared += 1
-            }
-            close(downTo: shared)
-            for group in path[shared...] {
-                var wrapper = QuestionnaireResponseItem(linkId: group.id.asFHIRStringPrimitive())
-                if inBaseLanguage && !group.title.base.isEmpty {
-                    // A QuestionnaireResponse group item carries the group's text, never its enableWhen.
-                    wrapper.text = group.title.base.asFHIRStringPrimitive()
-                }
-                openGroups.append((group.id, wrapper))
-            }
-            if var last = openGroups.popLast() {
-                last.item.item = (last.item.item ?? []) + [item]
-                openGroups.append(last)
-            } else {
-                result.append(item)
-            }
-        }
-        close(downTo: 0)
-        return result
     }
 }
 
