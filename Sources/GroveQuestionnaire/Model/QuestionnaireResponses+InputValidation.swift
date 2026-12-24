@@ -113,20 +113,20 @@ extension QuestionnaireResponses {
     }
 
     /// Renders a date bound for a validation message with the components it states, so `2026-08` reads "August 2026".
-    private static func formattedDate(_ bound: DateComponents, in calendar: Calendar) -> String {
+    ///
+    /// A day reads in the calendar of `base`, the participant's. A year or month without a day stays in the Gregorian
+    /// `calendar` of the bound, since another calendar's months cover other days.
+    static func formattedDate(_ bound: DateComponents, in calendar: Calendar, base: Date.FormatStyle = .dateTime) -> String {
         guard let date = calendar.date(from: bound) else {
             return bound.description
         }
-        let style: Date.FormatStyle = if bound.month == nil {
-            .dateTime.year()
-        } else if bound.day == nil {
-            .dateTime.year().month(.wide)
-        } else if bound.hour == nil {
-            .dateTime.year().month().day()
-        } else {
-            .dateTime
+        var style = base
+        style.timeZone = calendar.timeZone
+        guard bound.day == nil else {
+            return date.formatted(bound.hour == nil ? style.year().month().day() : style)
         }
-        return date.formatted(style)
+        style.calendar = calendar
+        return date.formatted(bound.month == nil ? style.year() : style.year().month(.wide))
     }
 
     /// Renders an hour/minute/second bound like "9:30 AM" for a validation message.

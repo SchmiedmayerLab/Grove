@@ -179,8 +179,21 @@ struct FHIRDateExportTests {
             Issue.record("The answer lies within the month of the bound, so it proves no order")
             return
         }
-        let august = try #require(Calendar.dateAnswers(in: .current).date(from: DateComponents(year: 2026, month: 8)))
-        #expect(String(localized: message).hasSuffix(august.formatted(.dateTime.year().month(.wide))))
+        let month = QuestionnaireResponses.formattedDate(DateComponents(year: 2026, month: 8), in: .dateAnswers(in: .current))
+        #expect(String(localized: message).contains(month))
+    }
+
+    /// A Hebrew month covers other days than the Gregorian one a bound states, so only a full day reads in the
+    /// participant's calendar.
+    @Test
+    func aPartialBoundReadsInTheGregorianCalendar() {
+        let hebrew = Date.FormatStyle(locale: Locale(identifier: "en_US"), calendar: Calendar(identifier: .hebrew), timeZone: Self.utc)
+        func text(_ bound: DateComponents) -> String {
+            QuestionnaireResponses.formattedDate(bound, in: .dateAnswers(in: Self.utc), base: hebrew)
+        }
+        #expect(text(DateComponents(year: 2026)) == "2026")
+        #expect(text(DateComponents(year: 2026, month: 8)) == "August 2026")
+        #expect(text(DateComponents(year: 2026, month: 8, day: 1)).contains("5786"))
     }
 
     /// A day without a time is no instant: it is written as stated, without a midnight or the device's offset.
