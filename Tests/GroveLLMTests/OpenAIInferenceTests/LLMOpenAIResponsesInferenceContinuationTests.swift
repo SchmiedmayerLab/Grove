@@ -274,7 +274,7 @@ extension LLMOpenAIResponsesInferenceTests {
         }
 
         var functionCallIds: [String] = []
-        var outputIds: [String] = []
+        var outputIds: [String?] = []
         for item in items {
             if case .Item(.FunctionToolCall(let call)) = item {
                 functionCallIds.append(call.call_id)
