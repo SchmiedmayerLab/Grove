@@ -33,6 +33,21 @@ struct Specification {
     }
 
 
+    private static func header(commit: String) -> String {
+        """
+        #
+        # This source file is part of the Grove open-source project
+        # It is based on the official OpenAI OpenAPI spec with modifications by the Grove project authors: https://github.com/openai/openai-openapi/blob/\(commit)/openapi.yaml
+        #
+        # SPDX-FileCopyrightText: 2024 Stanford University, OpenAI, and the project authors (see CONTRIBUTORS.md)
+        #
+        # SPDX-License-Identifier: MIT
+        #
+
+
+        """
+    }
+
     /// Applies every transformation. The order matters: several clean up what an earlier one leaves behind.
     mutating func preprocess() {
         let removedSchemas = removeDeprecated()
@@ -65,20 +80,5 @@ struct Specification {
             throw SerializationError.changedByFormatting
         }
         return Self.header(commit: commit) + yaml
-    }
-
-    private static func header(commit: String) -> String {
-        """
-        #
-        # This source file is part of the Grove open-source project
-        # It is based on the official OpenAI OpenAPI spec with modifications by the Grove project authors: https://github.com/openai/openai-openapi/blob/\(commit)/openapi.yaml
-        #
-        # SPDX-FileCopyrightText: 2024 Stanford University, OpenAI, and the project authors (see CONTRIBUTORS.md)
-        #
-        # SPDX-License-Identifier: MIT
-        #
-
-
-        """
     }
 }
