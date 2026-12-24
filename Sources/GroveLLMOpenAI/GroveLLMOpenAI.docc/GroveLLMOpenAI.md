@@ -127,8 +127,8 @@ struct LLMOpenAIDemoView: View {
 
 OpenAI serves its models over two APIs, and ``GroveLLMOpenAI`` picks the right one automatically from the selected
 ``OpenAIPlatformDefinition/ModelType``'s ``LLMOpenAILikePlatformModelType/apiMode``: older models such as
-``OpenAIPlatformDefinition/ModelType/gpt4o`` use `/v1/chat/completions`, while everything else — including the GPT-5 and
-GPT-6 models — uses `/v1/responses`.
+``OpenAIPlatformDefinition/ModelType/gpt4o`` use `/v1/chat/completions`, while everything else, including the GPT-5 and
+GPT-6 models, uses `/v1/responses`.
 
 The Responses API additionally keeps the conversation on the server, which ``GroveLLMOpenAI`` continues via
 `previous_response_id`. Only the entities produced on the client — user messages and tool call outputs — are sent on

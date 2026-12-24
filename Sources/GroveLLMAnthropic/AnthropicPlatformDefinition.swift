@@ -106,7 +106,7 @@ public typealias LLMAnthropicSchema = LLMOpenAILikeSchema<AnthropicPlatformDefin
 ///                 let llmSession: LLMAnthropicSession = runner(
 ///                     with: LLMAnthropicSchema(
 ///                         parameters: .init(
-///                             modelType: .opus5_6,
+///                             modelType: .opus5_5,
 ///                             systemPrompt: "You're a helpful assistant that answers questions from users.",
 ///                             overwritingAuthToken: "abc123"
 ///                         )
@@ -161,25 +161,26 @@ extension CredentialsTag {
 // swiftlint:disable identifier_name
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension AnthropicPlatformDefinition.ModelType {
-    /// The default model to be used with Anthropic.
-    public static let `default`: Self = .opus5_6
+    /// The default model to be used with Anthropic: the newest Claude Opus that needs no data retention.
+    public static let `default`: Self = .opus5_5
 
     public static let wellKnownModels: [Self] = [ // swiftlint:disable:this missing_docs
         .fable5_2, .opus5_6, .sonnet5_6, .haiku5_5,
         .fable5_1, .fable5, .opus5_5, .opus5, .sonnet5_5, .sonnet5,
-        .opus4_8, .opus4_7, .opus4_6, .opus4_5, .sonnet4_6, .haiku4_5
+        .opus4_8, .opus4_7, .opus4_6, .sonnet4_6, .haiku4_5
     ]
 
     /// Claude Fable 5.2, the most capable Claude model.
     ///
-    /// Anthropic only serves the Fable models to organizations that allow it to retain data for 30 days.
+    /// Anthropic only serves the Fable models and Claude Opus 5.6 to organizations that allow it to retain data for 30 days,
+    /// or that it exempted from this. It answers the requests of any other organization with a `400`.
     public static let fable5_2 = Self(rawValue: "claude-fable-5-2")
     /// Claude Fable 5.1
     public static let fable5_1 = Self(rawValue: "claude-fable-5-1")
     /// Claude Fable 5
     public static let fable5 = Self(rawValue: "claude-fable-5")
 
-    /// Claude Opus 5.6
+    /// Claude Opus 5.6, which has the same data retention requirement as ``fable5_2``.
     public static let opus5_6 = Self(rawValue: "claude-opus-5-6")
     /// Claude Opus 5.5
     public static let opus5_5 = Self(rawValue: "claude-opus-5-5")
@@ -191,7 +192,7 @@ extension AnthropicPlatformDefinition.ModelType {
     public static let opus4_7 = Self(rawValue: "claude-opus-4-7")
     /// Claude Opus 4.6
     public static let opus4_6 = Self(rawValue: "claude-opus-4-6")
-    /// Claude Opus 4.5
+    /// Claude Opus 4.5, which Anthropic shuts down on January 22, 2027.
     public static let opus4_5 = Self(rawValue: "claude-opus-4-5")
 
     /// Claude Sonnet 5.6

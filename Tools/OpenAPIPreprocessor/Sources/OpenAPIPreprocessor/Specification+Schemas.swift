@@ -42,17 +42,25 @@ extension Specification {
         }
     }
 
-    /// Makes the fields of `Response` optional that the API sends as `null`.
+    /// Makes the fields of `Response` optional that the API sends as `null`, or that other servers do not send.
     ///
     /// The specification marks `error`, `incomplete_details` and `instructions` as required but not as nullable. The generated
     /// properties would not be optional, and every successful response that is not streamed would fail to decode.
-    mutating func makeNullResponseFieldsOptional() {
+    /// `access_programs` and `cache_write_tokens` are specific to OpenAI, and missing in the responses of compatible servers.
+    mutating func makeResponseFieldsOptional() {
+        updateSchema("ResponseUsage") { usage in
+            usage.update("properties") { properties in
+                properties.update("input_tokens_details") { $0.required.removeAll { $0 == "cache_write_tokens" } }
+            }
+        }
         updateSchema("Response") { response in
             guard var members = response["allOf"]?.sequence else {
                 return
             }
             for index in members.indices {
-                members[index].mapping?.required.removeAll { ["error", "incomplete_details", "instructions"].contains($0) }
+                members[index].mapping?.required.removeAll {
+                    ["access_programs", "error", "incomplete_details", "instructions"].contains($0)
+                }
             }
             response["allOf"] = .sequence(members)
         }

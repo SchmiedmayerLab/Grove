@@ -175,11 +175,11 @@ extension GeminiPlatformDefinition.ModelType {
     /// Gemini Helium
     public static let geminiHelium = Self(rawValue: "gemini-helium")
 
-    /// Gemini 4 Carbon
+    /// Gemini Carbon
     public static let gemini4_carbon = Self(rawValue: "gemini-4-carbon")
-    /// Gemini 4 Neon
+    /// Gemini Neon
     public static let gemini4_neon = Self(rawValue: "gemini-4-neon")
-    /// Gemini 4 Hydrogen
+    /// Gemini Hydrogen
     public static let gemini4_hydrogen = Self(rawValue: "gemini-4-hydrogen")
 
     /// Gemini 3.8 Flash

@@ -132,11 +132,11 @@ struct LLMOpenAIResponsesStorageTests {
         }
         session.context.append(userMessage: "Second turn")
         let query = try await session.openAIResponsesQuery()
-        guard case .json(let body) = query.body, case .case2(let input) = body.value3.input else {
+        guard case .json(let body) = query.body, let input = body.value2.input?.value2 else {
             Issue.record("Expected Responses input items")
             return
         }
-        #expect(body.value2.previous_response_id == (storage == .disabled ? nil : "fixture-response"))
+        #expect(body.value1.value2.previous_response_id == (storage == .disabled ? nil : "fixture-response"))
         #expect(input.count == (storage == .disabled ? 2 : 1))
     }
 

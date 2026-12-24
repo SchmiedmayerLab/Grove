@@ -76,7 +76,7 @@ public enum LLMLocalModel: Sendable {
     /// Granite 3.3, 2 Billion Parameters, Instruction-Tuned, 4-bit Version
     case granite3_3_2B_4bit
     /// gpt-oss, 20 Billion Parameters, 4-bit Version
-    case gptOss_20b
+    case gptOss_20b_4bit
     /// Set the Huggingface ID of the model. e.g. "\<USER\>/\<MODEL\>"
     case custom(id: String)
     
@@ -147,7 +147,7 @@ public enum LLMLocalModel: Sendable {
             return "mlx-community/LFM2-1.2B-4bit"
         case .granite3_3_2B_4bit:
             return "mlx-community/granite-3.3-2b-instruct-4bit"
-        case .gptOss_20b:
+        case .gptOss_20b_4bit:
             return "mlx-community/gpt-oss-20b-MXFP4-Q8"
         case .custom(let id):
             return id

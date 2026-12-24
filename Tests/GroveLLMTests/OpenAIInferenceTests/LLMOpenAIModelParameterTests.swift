@@ -15,7 +15,7 @@ import Testing
 
 /// Covers the parameters a caller sets actually reaching the request, on whichever API the model takes.
 ///
-/// Which path a model takes is decided for it — the two Chat Completions model ids go one way and everything else,
+/// Which path a model takes is decided for it: the two Chat Completions model ids go one way and everything else,
 /// including the GPT-5 and GPT-6 lines, goes the other. So a parameter honoured on only one path is a bug the caller
 /// cannot see: switching model changes whether their setting does anything, with nothing in the request, the logs,
 /// or the response to say so. ``aResponseFormatIsSentOnEitherPath`` asserts both paths together for that reason.
@@ -34,8 +34,8 @@ class LLMOpenAIModelParameterTests: LLMOpenAIInferenceTests {
             Issue.record("Expected a JSON body on the Responses path")
             return
         }
-        guard case .ResponseFormatJsonObject = try #require(responsesBody.value2.text?.format) else {
-            Issue.record("The Responses request has to carry the format under `text`, got \(String(describing: responsesBody.value2.text))")
+        guard case .ResponseFormatJsonObject = try #require(responsesBody.value1.value2.text?.format) else {
+            Issue.record("The Responses request has to carry the format under `text`, got \(String(describing: responsesBody.value1.value2.text))")
             return
         }
 
@@ -74,8 +74,8 @@ class LLMOpenAIModelParameterTests: LLMOpenAIInferenceTests {
             Issue.record("Expected a JSON body on the Responses path")
             return
         }
-        #expect(responsesBody.value2.reasoning?.effort == .low)
-        #expect(responsesBody.value2.reasoning?.summary == .auto)
+        #expect(responsesBody.value1.value3.reasoning?.effort == .low)
+        #expect(responsesBody.value1.value3.reasoning?.summary == .auto)
 
         responsesSession.context.append(userMessage: "Hello again!")
         guard case let .json(chatBody) = try await responsesSession.openAIChatQuery().body else {
@@ -102,8 +102,8 @@ class LLMOpenAIModelParameterTests: LLMOpenAIInferenceTests {
             Issue.record("Expected a JSON body")
             return
         }
-        #expect(body.value2.text == nil, "an unset format must not put an empty `text` on the request")
-        #expect(body.value2.reasoning?.effort == nil)
+        #expect(body.value1.value2.text == nil, "an unset format must not put an empty `text` on the request")
+        #expect(body.value1.value3.reasoning?.effort == nil)
     }
 
     @MainActor

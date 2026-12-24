@@ -53,7 +53,7 @@ struct Specification {
         let removedSchemas = removeDeprecated()
         removeVectorStoreRequirementAlternatives()
         removeReferences(to: removedSchemas)
-        makeNullResponseFieldsOptional()
+        makeResponseFieldsOptional()
         convertExclusiveBounds()
         convertNullable()
         simplifyNullableUnions()

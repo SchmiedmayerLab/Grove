@@ -88,7 +88,7 @@ extension LLMOpenAIResponsesInferenceTests {
                 throw LLMOpenAIError.invalidRequest
             }
             let isFirst = previousResponses.withLock { previousResponses in
-                previousResponses.append(body.value2.previous_response_id)
+                previousResponses.append(body.value1.value2.previous_response_id)
                 return previousResponses.count == 1
             }
             var builder = ResponsesStreamBuilder()
@@ -186,7 +186,7 @@ extension LLMOpenAIResponsesInferenceTests {
         session.context.append(imageEntity)
 
         let query = try await session.openAIResponsesQuery()
-        guard case let .json(body) = query.body, case .case2(let items) = body.value3.input else {
+        guard case let .json(body) = query.body, let items = body.value2.input?.value2 else {
             Issue.record("Expected a list of input items")
             return
         }
@@ -240,8 +240,8 @@ extension LLMOpenAIResponsesInferenceTests {
 
         // The failed request never committed its input; the retry starts fresh and carries the user message.
         let body = try #require(secondRequestInput)
-        #expect(body.value2.previous_response_id == nil)
-        guard case .case2(let items) = body.value3.input else {
+        #expect(body.value1.value2.previous_response_id == nil)
+        guard let items = body.value2.input?.value2 else {
             Issue.record("Expected a list of input items")
             return
         }
@@ -268,7 +268,7 @@ extension LLMOpenAIResponsesInferenceTests {
         session.context.append(toolCallResponse: "b ok", for: "check_b", withId: "call_2")
 
         let query = try await session.openAIResponsesQuery()
-        guard case let .json(body) = query.body, case .case2(let items) = body.value3.input else {
+        guard case let .json(body) = query.body, let items = body.value2.input?.value2 else {
             Issue.record("Expected a list of input items")
             return
         }
@@ -314,8 +314,8 @@ extension LLMOpenAIResponsesInferenceTests {
             Issue.record("Expected a JSON body")
             return
         }
-        #expect(body.value2.previous_response_id == nil)
-        guard case .case2(let items) = body.value3.input else {
+        #expect(body.value1.value2.previous_response_id == nil)
+        guard let items = body.value2.input?.value2 else {
             Issue.record("Expected a list of input items")
             return
         }
@@ -335,7 +335,7 @@ extension LLMOpenAIResponsesInferenceTests {
             Issue.record("Expected a JSON body")
             return
         }
-        let tools = try #require(body.value2.tools)
+        let tools = try #require(body.value1.value2.tools)
         #expect(tools.count == 1)
         guard case .function(let tool) = tools[0] else {
             Issue.record("Expected a function tool, got \(tools[0])")

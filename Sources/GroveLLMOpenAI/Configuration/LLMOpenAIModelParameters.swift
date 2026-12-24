@@ -42,10 +42,10 @@ public struct LLMOpenAIModelParameters: Sendable {
 
     /// How much a reasoning model thinks before it answers.
     ///
-    /// Lower efforts answer faster and use fewer tokens. The supported efforts and the default depend on the model; the API
-    /// rejects an effort that the model does not support.
+    /// Lower efforts answer faster and use fewer tokens. The supported efforts and the default depend on the model. The API
+    /// rejects an effort that the model does not support, and any effort for a model that does not reason.
     public enum ReasoningEffort: String, CaseIterable, Sendable {
-        /// The model answers without thinking first.
+        /// The model answers without thinking first. Some models, such as GPT-6.2 Sol, always think and reject this effort.
         case disabled = "none"
         case minimal
         case low

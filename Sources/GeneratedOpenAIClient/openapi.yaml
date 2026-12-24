@@ -375,16 +375,6 @@ components:
       required:
       - type
       - allowed_tools
-    ChatCompletionFunctionCallOption:
-      type: object
-      description: >
-        Specifying a particular function via `{"name": "my_function"}` forces the model to call that function.
-      properties:
-        name:
-          type: string
-          description: The name of the function to call.
-      required:
-      - name
     ChatCompletionMessageCustomToolCall:
       type: object
       title: Custom tool call
@@ -4002,25 +3992,6 @@ components:
             items:
               $ref: "#/components/schemas/ChatCompletionRequestMessageContentPartText"
             minItems: 1
-    Prompt:
-      type: object
-      description: |
-        Reference to a prompt template and its variables.
-
-        This field is deprecated in favor of
-        [prompts in application code](https://developers.openai.com/api/docs/guides/prompting/migrate-from-prompt-object).
-        OpenAI scheduled the shutdown of saved prompts for November 30, 2026.
-      required:
-      - id
-      properties:
-        id:
-          type: string
-          description: The unique identifier of the prompt template to use.
-        version:
-          type: string
-          description: Optional version of the prompt template.
-        variables:
-          $ref: "#/components/schemas/ResponsePromptVariables"
     RealtimeAudioFormats:
       anyOf:
       - type: object
@@ -5998,7 +5969,6 @@ components:
               An upper bound for the number of tokens that can be generated for a response, including visible output tokens and [reasoning tokens](https://developers.openai.com/api/docs/guides/reasoning).
             type: integer
         required:
-        - access_programs
         - id
         - object
         - created_at
@@ -7351,23 +7321,6 @@ components:
       - annotation_index
       - annotation
       - sequence_number
-    ResponsePromptVariables:
-      type: object
-      title: Prompt Variables
-      description: |
-        Optional map of values to substitute in for variables in your
-        prompt. The substitution values can either be strings, or other
-        Response input types like images or files.
-      x-oaiExpandable: true
-      x-oaiTypeLabel: map
-      additionalProperties:
-        x-oaiExpandable: true
-        x-oaiTypeLabel: map
-        oneOf:
-        - type: string
-        - $ref: "#/components/schemas/InputTextContent"
-        - $ref: "#/components/schemas/InputImageContent"
-        - $ref: "#/components/schemas/InputFileContent"
     ResponseProperties:
       type: object
       properties:
@@ -7953,7 +7906,6 @@ components:
               $ref: "#/components/schemas/CacheWriteTokensDetails"
           required:
           - cached_tokens
-          - cache_write_tokens
         output_tokens:
           type: integer
           description: The number of output tokens.
@@ -12129,19 +12081,6 @@ components:
       - status
       title: Apply patch tool call output
       description: The streamed output emitted by an apply patch tool call.
-    ToolOutputWithAudio:
-      properties:
-        output:
-          contains:
-            properties:
-              type:
-                const: input_audio
-            required:
-            - type
-          type: array
-      type: object
-      required:
-      - output
     CompactionTriggerItemParam:
       properties:
         id:
@@ -13521,9 +13460,6 @@ components:
     context:
       $ref: "#/components/schemas/ReasoningContextEffectiveEnum"
       description: The effective reasoning context mode used for the response.
-    generate_summary:
-      $ref: "#/components/schemas/ReasoningSummaryEnum"
-      description: Deprecated. `summary` was used instead.
     CacheWriteTokensDetails:
       properties:
         ttl_30m_tokens:

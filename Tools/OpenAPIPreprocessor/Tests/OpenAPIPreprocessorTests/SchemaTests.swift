@@ -26,22 +26,24 @@ struct SchemaTests {
         ) { $0.removeVectorStoreRequirementAlternatives() }
     }
 
-    @Test("The fields of Response that are sent as null are optional")
-    func makesNullResponseFieldsOptional() throws {
+    @Test("The fields of Response that are sent as null or not by every server are optional")
+    func makesResponseFieldsOptional() throws {
         try expect(
             """
             components:
               schemas:
-                Response: { allOf: [{ $ref: "#/a" }, { required: [id, error, incomplete_details, instructions, output] }] }
+                Response: { allOf: [{ $ref: "#/a" }, { required: [access_programs, id, error, incomplete_details, instructions, output] }] }
                 Other: { allOf: [{ required: [error] }] }
+                ResponseUsage: { properties: { input_tokens_details: { required: [cached_tokens, cache_write_tokens] } } }
             """,
             becomes: """
             components:
               schemas:
                 Response: { allOf: [{ $ref: "#/a" }, { required: [id, output] }] }
                 Other: { allOf: [{ required: [error] }] }
+                ResponseUsage: { properties: { input_tokens_details: { required: [cached_tokens] } } }
             """
-        ) { $0.makeNullResponseFieldsOptional() }
+        ) { $0.makeResponseFieldsOptional() }
     }
 
     @Test("Boolean exclusive bounds become numeric")

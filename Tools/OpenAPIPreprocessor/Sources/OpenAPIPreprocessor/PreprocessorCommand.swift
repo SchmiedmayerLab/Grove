@@ -26,8 +26,9 @@ enum PreprocessorCommand {
             fail("There is no specification at \(source).")
         }
         var specification = try Specification(yaml: String(decoding: data, as: UTF8.self))
-        try specification.select(operations: Specification.usedOperations, schemas: Specification.usedSchemas)
         specification.preprocess()
+        // Selected last, so the schemas that only a removed part referred to are left out as well.
+        try specification.select(operations: Specification.usedOperations, schemas: Specification.usedSchemas)
         try specification.yaml(commit: commit).write(to: URL(filePath: output), atomically: true, encoding: .utf8)
     }
 

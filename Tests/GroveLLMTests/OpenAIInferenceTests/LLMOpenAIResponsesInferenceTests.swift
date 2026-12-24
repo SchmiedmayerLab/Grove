@@ -175,8 +175,8 @@ class LLMOpenAIResponsesInferenceTests: LLMOpenAIInferenceTests {
         // The follow-up request continues the server-side conversation, and carries only the tool output —
         // not the model's own turn, which the server already holds.
         let body = try #require(secondRequestInput)
-        #expect(body.value2.previous_response_id == "resp_0")
-        guard case .case2(let items) = body.value3.input else {
+        #expect(body.value1.value2.previous_response_id == "resp_0")
+        guard let items = body.value2.input?.value2 else {
             Issue.record("Expected a list of input items")
             return
         }
@@ -423,13 +423,13 @@ class LLMOpenAIResponsesInferenceTests: LLMOpenAIInferenceTests {
             return
         }
 
-        #expect(body.value3.instructions == "You are terse.")
-        #expect(body.value3.stream == true)
-        #expect(body.value2.previous_response_id == nil)
-        #expect(body.value2.reasoning?.summary == .auto)
+        #expect(body.value1.value3.instructions == "You are terse.")
+        #expect(body.value1.value3.stream == true)
+        #expect(body.value1.value2.previous_response_id == nil)
+        #expect(body.value1.value3.reasoning?.summary == .auto)
 
         // The system message goes into `instructions`, so only the user message remains as an input item.
-        guard case .case2(let items) = body.value3.input else {
+        guard let items = body.value2.input?.value2 else {
             Issue.record("Expected a list of input items")
             return
         }
@@ -447,7 +447,7 @@ class LLMOpenAIResponsesInferenceTests: LLMOpenAIInferenceTests {
             Issue.record("Expected a JSON body")
             return
         }
-        #expect(body.value2.reasoning == nil)
+        #expect(body.value1.value3.reasoning == nil)
     }
 
 

@@ -20,7 +20,7 @@ package import os
 /// Represents an ``LLMOpenAIRealtimeSchema`` in execution.
 ///
 /// The ``LLMOpenAIRealtimeSession`` is the executable version of the OpenAI Realtime LLM containing context and state as defined by the ``LLMOpenAIRealtimeSchema``.
-/// It provides access to realtime models from OpenAI, such as gpt-realtime  or GPT-4o Realtime.
+/// It provides access to realtime models from OpenAI, such as GPT Realtime 2.1.
 /// Also provides a way to transcribe those conversations using models such as GPT Transcribe or GPT Realtime Whisper.
 ///
 /// A text inference is started by ``LLMOpenAIRealtimeSession/generate()``, returning an `AsyncThrowingStream` and can be cancelled via ``LLMOpenAIRealtimeSession/cancel()``.
@@ -57,7 +57,7 @@ package import os
 ///                 let llmSession: LLMOpenAIRealtimeSession = runner(
 ///                     with: LLMOpenAIRealtimeSchema(
 ///                         parameters: .init(
-///                             modelType: .gpt_realtime,
+///                             modelType: .gptRealtime_2_1,
 ///                             systemPrompt: "You're a helpful assistant that answers questions from users.",
 ///                             turnDetectionSettings: .semantic(),
 ///                             transcriptionSettings: .init(model: .gptTranscribe)

@@ -34,6 +34,13 @@ struct LLMOpenAISamplingControlsTests {
         #expect(!GeminiPlatformDefinition.ModelType.geminiHelium.supportsSamplingControls)
     }
 
+    @Test("Anthropic takes no response format")
+    func responseFormat() {
+        #expect(!AnthropicPlatformDefinition.ModelType.default.supportsResponseFormat)
+        #expect(GeminiPlatformDefinition.ModelType.default.supportsResponseFormat)
+        #expect(OpenAIPlatformDefinition.ModelType.default.supportsResponseFormat)
+    }
+
     @Test("Every default model is offered in the picker, and no model twice")
     func wellKnownModels() {
         func check<Model: LLMOpenAILikePlatformModelType>(_: Model.Type) {

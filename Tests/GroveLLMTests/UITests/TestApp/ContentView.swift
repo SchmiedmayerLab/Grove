@@ -62,7 +62,7 @@ extension ContentView {
             case .llmOpenAIRealtime:
                 LLMOpenAIRealtimeTestView()
             case .llmAnthropic:
-                LLMOpenAILikeChatTestView<AnthropicPlatformDefinition>(model: .opus5_6)
+                LLMOpenAILikeChatTestView<AnthropicPlatformDefinition>(model: .opus5_5)
             case .llmGemini:
                 LLMOpenAILikeChatTestView<GeminiPlatformDefinition>(model: .geminiHelium)
             case .llmFoundationModelsOnDevice:

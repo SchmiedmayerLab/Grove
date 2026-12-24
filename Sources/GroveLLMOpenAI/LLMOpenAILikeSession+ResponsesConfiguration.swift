@@ -176,25 +176,27 @@ extension LLMOpenAILikeSession {
                 Components.Schemas.CreateResponse(
                     value1: .init(
                         value1: .init(
-                            temperature: modelParameters.temperature,
-                            top_p: modelParameters.topP
+                            value1: .init(
+                                temperature: modelParameters.temperature,
+                                top_p: modelParameters.topP
+                            ),
+                            value2: .init()
                         ),
-                        value2: .init()
+                        value2: .init(
+                            previous_response_id: previousResponseId,
+                            model: .init(value1: .init(value1: schema.parameters.modelType.rawValue)),
+                            text: modelParameters.responsesTextFormat.map { .init(format: $0) },
+                            tools: tools.isEmpty ? nil : .init(tools)
+                        ),
+                        value3: .init(
+                            reasoning: reasoning,
+                            store: storage == .providerDefault ? nil : storage == .enabled,
+                            instructions: instructions.isEmpty ? nil : instructions,
+                            stream: stream,
+                            max_output_tokens: modelParameters.maxOutputLength
+                        )
                     ),
-                    value2: .init(
-                        previous_response_id: previousResponseId,
-                        model: .init(value1: .init(value1: schema.parameters.modelType.rawValue)),
-                        reasoning: reasoning,
-                        text: modelParameters.responsesTextFormat.map { .init(format: $0) },
-                        tools: tools.isEmpty ? nil : .init(tools)
-                    ),
-                    value3: .init(
-                        input: .case2(input),
-                        store: storage == .providerDefault ? nil : storage == .enabled,
-                        instructions: instructions.isEmpty ? nil : instructions,
-                        stream: stream,
-                        max_output_tokens: modelParameters.maxOutputLength
-                    )
+                    value2: .init(input: .init(value2: input))
                 )
             )
         )
