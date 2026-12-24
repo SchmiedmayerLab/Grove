@@ -32,17 +32,6 @@ struct GuideEnableWhen99Tests {
         var testDescription: String { "\(answer) against \(bound) \(value)" }
     }
 
-    /// The cases the guide decides differently from Grove's rules, which the form and the export share.
-    ///
-    /// Following the guide for these on one side only would make a completed response fail its export, so both sides
-    /// have to change together. A case that comes to agree has to leave the list, or the test fails.
-    private static let openCases: Set<String> = [
-        // Fractions beyond 28 significant digits, which the guide's validator rounds away and Grove compares in full.
-        "date-time-fraction-rounds-at-guide-decimal-precision",
-        "time-rounding-keeps-an-exact-halfway-tie-even",
-        "time-rounding-retains-digits-after-a-halfway-tie"
-    ]
-
     static let dateBoundCases: [DateBoundCase] = [
         // A day without a time meets a bound with a time on that day.
         .init(type: "dateTime", bound: "minValue", value: "2026-09-01T00:00:00+01:00", answer: "2026-09-01", isValid: true),
@@ -122,8 +111,7 @@ struct GuideEnableWhen99Tests {
         for entry in cases {
             let id = try #require(entry["id"] as? String)
             let expected = entry["expected"] as? Bool
-            let agrees = try Self.compare(entry) == expected
-            #expect(agrees != Self.openCases.contains(id), "\(id)")
+            #expect(try Self.compare(entry) == expected, "\(id)")
         }
     }
 
@@ -180,7 +168,6 @@ struct GuideEnableWhen99Tests {
             }
             let condition = entry["conditionAnswer"] as? JSONObject
             return condition?["answerQuantity"] != nil || condition?["answerCoding"] != nil
-                || (entry["id"] as? String)?.hasPrefix("time-rounding-") == true
         }
         #expect(!comparisons.isEmpty)
         let pairs = try #require(fixture["pairs"] as? [JSONObject])
@@ -190,9 +177,6 @@ struct GuideEnableWhen99Tests {
         let types = ["answerQuantity": "quantity", "answerTime": "time", "answerDateTime": "dateTime"]
         for entry in comparisons {
             let id = try #require(entry["id"] as? String)
-            guard !Self.openCases.contains(id) else {
-                continue
-            }
             let operands = try Self.operands(entry)
             var condition = operands.condition
             condition["question"] = "source"

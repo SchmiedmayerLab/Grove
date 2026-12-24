@@ -2,4 +2,4 @@ SPDX-FileCopyrightText: 2026 Schmiedmayer Lab and the project authors (see grove
 SPDX-License-Identifier: MIT
 
 Source: grove-fhir 331a1df2fb3ad8cebfbff6a761eff47103a5a016
-The enablement cases are copied unchanged from questionnaire/fixtures/pairs/cases.json.
+The enablement and enableWhen comparison cases are copied unchanged from questionnaire/fixtures/pairs/cases.json.
