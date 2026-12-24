@@ -33,8 +33,9 @@ struct SpecificationTests {
         var specification = try Specification(yaml: input)
         specification.preprocess()
 
-        let output = try specification.yaml()
+        let output = try specification.yaml(commit: "0123abc")
         #expect(output.hasPrefix("#\n# This source file is part of the Grove open-source project\n"))
+        #expect(output.contains("https://github.com/openai/openai-openapi/blob/0123abc/openapi.yaml\n"))
         #expect(output.contains("version: 1.10\n"))
         for answer in ["yes", "no", "on", "\"off\"", "\"true\"", "\"1\"", "\"2026-01-31\"", "\"null\""] {
             #expect(output.contains("- \(answer)\n"))
@@ -62,11 +63,11 @@ struct SpecificationTests {
                   required: [name, status]
             """)
         specification.preprocess()
-        let output = try specification.yaml()
+        let output = try specification.yaml(commit: "0123abc")
 
         var processed = try Specification(yaml: output)
         processed.preprocess()
-        #expect(try processed.yaml() == output)
+        #expect(try processed.yaml(commit: "0123abc") == output)
     }
 
     @Test("An empty document is rejected")

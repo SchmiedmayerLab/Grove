@@ -78,8 +78,8 @@ struct SchemaTests {
         ) { $0.convertNullable() }
     }
 
-    @Test("The null alternative is removed from anyOf, and a single remaining schema replaces it")
-    func simplifiesNullableAnyOf() throws {
+    @Test("The null alternative is removed from unions, and a single remaining schema replaces it")
+    func simplifiesNullableUnions() throws {
         try expect(
             """
             - { description: Outer, anyOf: [{ type: string, description: Inner }, { type: "null" }], title: Title }
@@ -87,6 +87,8 @@ struct SchemaTests {
             - { anyOf: [{ anyOf: [{ $ref: "#/a" }, { type: "null" }] }, { type: "null" }] }
             - { anyOf: [{ type: "null" }] }
             - { anyOf: [{ type: string }] }
+            - { oneOf: [{ type: string }, { type: "null" }, { type: integer }] }
+            - { oneOf: [{ $ref: "#/a" }, { type: "null" }] }
             """,
             becomes: """
             - { description: Inner, title: Title, type: string }
@@ -94,8 +96,26 @@ struct SchemaTests {
             - { $ref: "#/a" }
             - { anyOf: [{ type: "null" }] }
             - { anyOf: [{ type: string }] }
+            - { oneOf: [{ type: string }, { type: integer }] }
+            - { $ref: "#/a" }
             """
-        ) { $0.simplifyNullableAnyOf() }
+        ) { $0.simplifyNullableUnions() }
+    }
+
+    @Test("Negations are removed")
+    func removesNegations() throws {
+        try expect(
+            """
+            - { type: string, pattern: "^[a-z]+$", not: { enum: [root] } }
+            - { allOf: [{ $ref: "#/a" }], not: { $ref: "#/b" } }
+            - { enum: [not] }
+            """,
+            becomes: """
+            - { type: string, pattern: "^[a-z]+$" }
+            - { allOf: [{ $ref: "#/a" }] }
+            - { enum: [not] }
+            """
+        ) { $0.removeNegations() }
     }
 
     @Test("Recursive references name the schema that contains them")
@@ -133,16 +153,16 @@ struct SchemaTests {
         ) { $0.moveMinItemsToArray() }
     }
 
-    @Test("An anyOf that only lists required properties is removed with its complement")
+    @Test("An anyOf that only lists required properties is removed")
     func removesRequiredOnlyAnyOf() throws {
         try expect(
             """
-            - { type: object, anyOf: [{ required: [a] }, { required: [b] }], not: { required: [a, b] } }
-            - { anyOf: [{ required: [a] }, { required: [b], type: object }], not: { required: [a, b] } }
+            - { type: object, anyOf: [{ required: [a] }, { required: [b] }] }
+            - { anyOf: [{ required: [a] }, { required: [b], type: object }] }
             """,
             becomes: """
             - { type: object }
-            - { anyOf: [{ required: [a] }, { required: [b], type: object }], not: { required: [a, b] } }
+            - { anyOf: [{ required: [a] }, { required: [b], type: object }] }
             """
         ) { $0.removeRequiredOnlyAnyOf() }
     }

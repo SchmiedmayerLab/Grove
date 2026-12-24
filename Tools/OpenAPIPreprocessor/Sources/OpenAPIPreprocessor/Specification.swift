@@ -20,19 +20,6 @@ struct Specification {
     }
 
 
-    private static let header = """
-        #
-        # This source file is part of the Grove open-source project
-        # It is based on the official OpenAI OpenAPI spec with modifications by the Grove project authors: https://github.com/openai/openai-openapi/blob/master/openapi.yaml
-        #
-        # SPDX-FileCopyrightText: 2024 Stanford University, OpenAI, and the project authors (see CONTRIBUTORS.md)
-        #
-        # SPDX-License-Identifier: MIT
-        #
-
-
-        """
-
     var root: Node
 
 
@@ -54,7 +41,8 @@ struct Specification {
         makeNullResponseFieldsOptional()
         convertExclusiveBounds()
         convertNullable()
-        simplifyNullableAnyOf()
+        simplifyNullableUnions()
+        removeNegations()
         removeDuplicateJSONBodies()
         requireMultipartBodies()
         removeNullOnlyProperties()
@@ -68,13 +56,29 @@ struct Specification {
 
     /// The specification as YAML with the Grove file header.
     ///
+    /// - Parameter commit: The commit of https://github.com/openai/openai-openapi that the specification comes from.
     /// - Throws: ``SerializationError/changedByFormatting`` if the YAML reads back as anything other than ``root``.
-    func yaml() throws -> String {
+    func yaml(commit: String) throws -> String {
         // Lines are not wrapped: LibYAML breaks folded strings with indented lines, such as code examples, when it wraps them.
         let yaml = try serialize(node: root, indent: 2, width: -1, allowUnicode: true)
         guard try Specification(yaml: yaml).root == root else {
             throw SerializationError.changedByFormatting
         }
-        return Self.header + yaml
+        return Self.header(commit: commit) + yaml
+    }
+
+    private static func header(commit: String) -> String {
+        """
+        #
+        # This source file is part of the Grove open-source project
+        # It is based on the official OpenAI OpenAPI spec with modifications by the Grove project authors: https://github.com/openai/openai-openapi/blob/\(commit)/openapi.yaml
+        #
+        # SPDX-FileCopyrightText: 2024 Stanford University, OpenAI, and the project authors (see CONTRIBUTORS.md)
+        #
+        # SPDX-License-Identifier: MIT
+        #
+
+
+        """
     }
 }

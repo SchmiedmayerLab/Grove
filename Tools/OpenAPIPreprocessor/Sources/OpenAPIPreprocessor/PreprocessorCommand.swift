@@ -9,19 +9,30 @@
 import Foundation
 
 
-/// Prepares OpenAI's OpenAPI specification for `swift-openapi-generator`.
+/// Downloads OpenAI's OpenAPI specification and prepares it for `swift-openapi-generator`.
 ///
-/// Usage: `OpenAPIPreprocessor <input> <output>`. Both arguments may name the same file.
+/// Usage: `OpenAPIPreprocessor <commit> <output>`, with the full hash of a commit of https://github.com/openai/openai-openapi.
 @main
 enum PreprocessorCommand {
-    static func main() throws {
-        let arguments = CommandLine.arguments.dropFirst().map { URL(filePath: $0) }
-        guard arguments.count == 2 else {
-            FileHandle.standardError.write(Data("Usage: OpenAPIPreprocessor <input> <output>\n".utf8))
-            exit(EXIT_FAILURE)
+    static func main() async throws {
+        let arguments = CommandLine.arguments.dropFirst()
+        guard arguments.count == 2, let commit = arguments.first, let output = arguments.last,
+              commit.wholeMatch(of: /[0-9a-f]{40}/) != nil,
+              let source = URL(string: "https://raw.githubusercontent.com/openai/openai-openapi/\(commit)/openapi.yaml") else {
+            fail("Usage: OpenAPIPreprocessor <full commit hash> <output>")
         }
-        var specification = try Specification(yaml: String(contentsOf: arguments[0], encoding: .utf8))
+        let (data, response) = try await URLSession.shared.data(from: source)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            fail("There is no specification at \(source).")
+        }
+        var specification = try Specification(yaml: String(decoding: data, as: UTF8.self))
+        try specification.select(operations: Specification.usedOperations, schemas: Specification.usedSchemas)
         specification.preprocess()
-        try specification.yaml().write(to: arguments[1], atomically: true, encoding: .utf8)
+        try specification.yaml(commit: commit).write(to: URL(filePath: output), atomically: true, encoding: .utf8)
+    }
+
+    private static func fail(_ message: String) -> Never {
+        FileHandle.standardError.write(Data("\(message)\n".utf8))
+        exit(EXIT_FAILURE)
     }
 }

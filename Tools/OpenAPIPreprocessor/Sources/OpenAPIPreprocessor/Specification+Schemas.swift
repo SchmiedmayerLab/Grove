@@ -88,26 +88,39 @@ extension Specification {
         }
     }
 
-    /// Removes `{ type: "null" }` from every `anyOf`, and replaces an `anyOf` with a single remaining schema by that schema.
+    /// Removes `{ type: "null" }` from every `anyOf` and `oneOf`, and replaces a union with a single remaining schema by that schema.
     ///
     /// The generator does not always handle these nullable types: it can skip named types such as `Metadata`, and the payload
     /// types of nested ones. Swift expresses nullability through optionals where the type is used.
-    mutating func simplifyNullableAnyOf() {
+    mutating func simplifyNullableUnions() {
         root.transformMappings { schema in
-            guard let alternatives = schema["anyOf"]?.sequence else {
-                return
-            }
-            let nonNull = alternatives.filter { $0.mapping?.count != 1 || $0["type"]?.stringValue != "null" }
-            guard nonNull.count < alternatives.count, let first = nonNull.first else {
-                return
-            }
-            if nonNull.count == 1 {
-                schema["anyOf"] = nil
-                for (key, value) in first.mapping ?? [:] {
-                    schema[key] = value
+            for union in ["anyOf", "oneOf"] {
+                guard let alternatives = schema[union]?.sequence else {
+                    continue
                 }
-            } else {
-                schema["anyOf"] = .sequence(nonNull)
+                let nonNull = alternatives.filter { $0.mapping?.count != 1 || $0["type"]?.stringValue != "null" }
+                guard nonNull.count < alternatives.count, let first = nonNull.first else {
+                    continue
+                }
+                if nonNull.count == 1 {
+                    schema[union] = nil
+                    for (key, value) in first.mapping ?? [:] {
+                        schema[key] = value
+                    }
+                } else {
+                    schema[union] = .sequence(nonNull)
+                }
+            }
+        }
+    }
+
+    /// Removes `not` from every schema.
+    ///
+    /// The generator skips a schema with a `not`, and every schema that refers to it. The API still validates the constraint.
+    mutating func removeNegations() {
+        root.transformMappings { schema in
+            if schema["not"]?.mapping != nil {
+                schema["not"] = nil
             }
         }
     }
@@ -139,7 +152,7 @@ extension Specification {
         }
     }
 
-    /// Removes an `anyOf` whose alternatives only list `required` properties, together with the `not` that complements it.
+    /// Removes an `anyOf` whose alternatives only list `required` properties.
     ///
     /// Such an "exactly one of" constraint has no equivalent in Swift, and the generator reads its alternatives as schemas with
     /// missing properties.
@@ -150,15 +163,12 @@ extension Specification {
                 return
             }
             schema["anyOf"] = nil
-            if schema["not"]?["required"] != nil {
-                schema["not"] = nil
-            }
         }
     }
 
     /// Moves `required` from an array to its `items`.
     ///
-    /// ``simplifyNullableAnyOf()`` can leave the list at the array, as in `CreateMessageRequest.attachments`.
+    /// ``simplifyNullableUnions()`` can leave the list at the array, as in `CreateMessageRequest.attachments`.
     mutating func moveRequiredToArrayItems() {
         root.transformMappings { schema in
             let required = schema.required
