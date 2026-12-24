@@ -35,6 +35,18 @@ extension Specification {
         }
     }
 
+    /// Removes every `discriminator` that has no `mapping`.
+    ///
+    /// The generated code would only accept the schema names as its values, and the API never sends those. Without a
+    /// discriminator, the generated code tries each member of the union, whose `type` only matches its own value.
+    mutating func removeUnmappedDiscriminators() {
+        root.transformMappings { union in
+            if let discriminator = union["discriminator"], discriminator["propertyName"] != nil, discriminator["mapping"] == nil {
+                union["discriminator"] = nil
+            }
+        }
+    }
+
     private func discriminatorMapping(of members: Node.Sequence, property: String) -> Node.Mapping {
         var mapping: Node.Mapping = [:]
         for member in members {

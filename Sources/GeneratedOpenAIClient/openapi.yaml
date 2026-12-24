@@ -104,45 +104,6 @@ paths:
             text/event-stream:
               schema:
                 $ref: "#/components/schemas/CreateChatCompletionStreamResponse"
-        "400":
-          description: Invalid chat completion request or incompatible request parameters.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "401":
-          description: Authentication failed because the API key is missing or revoked, or the client IP is not authorized.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-            text/plain:
-              schema:
-                type: string
-                description: JSON-encoded error text containing an error object and the HTTP status.
-        "403":
-          description: Access to a personal API organization is blocked by the organization policy.
-          content:
-            text/plain:
-              schema:
-                type: string
-                description: JSON-encoded error text containing an error object and the HTTP status.
-        "404":
-          description: The requested model or a referenced resource was not found or is unavailable to this caller.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "429":
-          $ref: "#/components/responses/InferenceRateLimited"
-        "500":
-          description: The chat completion could not be processed due to an internal error.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "503":
-          $ref: "#/components/responses/InferenceServiceUnavailable"
   /models/{model}:
     get:
       operationId: retrieveModel
@@ -165,18 +126,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Model"
-        "403":
-          description: The API credential does not have permission to retrieve models.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PermissionErrorResponse"
-        "404":
-          description: The model was not found or is not accessible.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
   /responses:
     post:
       operationId: createResponse
@@ -216,22 +165,6 @@ paths:
             text/event-stream:
               schema:
                 $ref: "#/components/schemas/ResponseStreamEvent"
-        "400":
-          description: Invalid response request or incompatible request parameters.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "404":
-          description: The requested model or a referenced resource was not found or is unavailable to this caller.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "429":
-          $ref: "#/components/responses/InferenceRateLimited"
-        "503":
-          $ref: "#/components/responses/InferenceServiceUnavailable"
 components:
   schemas:
     AudioTranscription:
@@ -465,8 +398,6 @@ components:
         oneOf:
         - $ref: "#/components/schemas/ChatCompletionMessageToolCall"
         - $ref: "#/components/schemas/ChatCompletionMessageCustomToolCall"
-        discriminator:
-          propertyName: type
     ChatCompletionModeration:
       type: object
       description: Moderation results or errors for the request input and generated output.
@@ -475,15 +406,11 @@ components:
           oneOf:
           - $ref: "#/components/schemas/ChatCompletionModerationResults"
           - $ref: "#/components/schemas/ChatCompletionModerationError"
-          discriminator:
-            propertyName: type
           description: Moderation for the request input.
         output:
           oneOf:
           - $ref: "#/components/schemas/ChatCompletionModerationResults"
           - $ref: "#/components/schemas/ChatCompletionModerationError"
-          discriminator:
-            propertyName: type
           description: Moderation for the generated output.
       required:
       - input
@@ -616,8 +543,6 @@ components:
       oneOf:
       - $ref: "#/components/schemas/ChatCompletionRequestMessageContentPartText"
       - $ref: "#/components/schemas/ChatCompletionRequestMessageContentPartRefusal"
-      discriminator:
-        propertyName: type
     ChatCompletionRequestDeveloperMessage:
       type: object
       title: Developer message
@@ -655,8 +580,6 @@ components:
       - $ref: "#/components/schemas/ChatCompletionRequestUserMessage"
       - $ref: "#/components/schemas/ChatCompletionRequestAssistantMessage"
       - $ref: "#/components/schemas/ChatCompletionRequestToolMessage"
-      discriminator:
-        propertyName: role
     ChatCompletionRequestMessageContentPartAudio:
       type: object
       title: Audio content part
@@ -1230,10 +1153,6 @@ components:
             oneOf:
             - $ref: "#/components/schemas/CodeInterpreterOutputLogs"
             - $ref: "#/components/schemas/CodeInterpreterOutputImage"
-            discriminator:
-              propertyName: type
-          discriminator:
-            propertyName: type
           description: >
             The outputs generated by the code interpreter, such as logs or images.
 
@@ -1395,8 +1314,6 @@ components:
             oneOf:
             - $ref: "#/components/schemas/ComparisonFilter"
             - $ref: "#/components/schemas/CompoundFilter"
-            discriminator:
-              propertyName: type
       required:
       - type
       - filters
@@ -1411,8 +1328,6 @@ components:
       - $ref: "#/components/schemas/ScrollParam"
       - $ref: "#/components/schemas/TypeParam"
       - $ref: "#/components/schemas/WaitParam"
-      discriminator:
-        propertyName: type
     ComputerActionList:
       title: Computer Action List
       type: array
@@ -1687,8 +1602,6 @@ components:
             - $ref: "#/components/schemas/ResponseFormatText"
             - $ref: "#/components/schemas/ResponseFormatJsonSchema"
             - $ref: "#/components/schemas/ResponseFormatJsonObject"
-            discriminator:
-              propertyName: type
           audio:
             type:
             - object
@@ -2415,31 +2328,6 @@ components:
       required:
       - role
       - content
-    Error:
-      type: object
-      properties:
-        code:
-          type: string
-        message:
-          type: string
-        param:
-          type: string
-        type:
-          type: string
-        misalignment:
-          $ref: "#/components/schemas/MisalignmentErrorDetailsResource"
-      required:
-      - type
-      - message
-      - param
-      - code
-    ErrorResponse:
-      type: object
-      properties:
-        error:
-          $ref: "#/components/schemas/Error"
-      required:
-      - error
     FilePath:
       type: object
       title: File path
@@ -2909,8 +2797,6 @@ components:
       - $ref: "#/components/schemas/InputTextContent"
       - $ref: "#/components/schemas/InputImageContent"
       - $ref: "#/components/schemas/InputFileContent"
-      discriminator:
-        propertyName: type
     InputItem:
       oneOf:
       - $ref: "#/components/schemas/EasyInputMessage"
@@ -2925,8 +2811,6 @@ components:
       - $ref: "#/components/schemas/ItemReferenceParam"
       - $ref: "#/components/schemas/ProgramItemParam"
       - $ref: "#/components/schemas/ProgramOutputItemParam"
-      discriminator:
-        propertyName: type
     InputMessage:
       type: object
       title: Input message
@@ -3032,8 +2916,6 @@ components:
       - allOf:
         - $ref: "#/components/schemas/CustomToolCallOutput"
       - $ref: "#/components/schemas/CustomToolCall"
-      discriminator:
-        propertyName: type
     MCPApprovalRequest:
       type: object
       title: MCP approval request
@@ -3344,8 +3226,6 @@ components:
       - $ref: "#/components/schemas/MCPProtocolError"
       - $ref: "#/components/schemas/MCPToolExecutionError"
       - $ref: "#/components/schemas/HTTPError"
-      discriminator:
-        propertyName: type
     MCPToolFilter:
       type: object
       title: MCP tool filter
@@ -3811,8 +3691,6 @@ components:
       - $ref: "#/components/schemas/OutputTextContent"
       - $ref: "#/components/schemas/RefusalContent"
       - $ref: "#/components/schemas/ReasoningTextContent"
-      discriminator:
-        propertyName: type
     OutputItem:
       oneOf:
       - $ref: "#/components/schemas/OutputMessage"
@@ -3945,17 +3823,6 @@ components:
       description: Whether to enable [parallel function calling](https://developers.openai.com/api/docs/guides/function-calling#parallel-function-calling) during tool use.
       type: boolean
       default: true
-    PermissionErrorResponse:
-      type: object
-      properties:
-        error:
-          description: Details about the permission error.
-          anyOf:
-          - $ref: "#/components/schemas/Error"
-          - type: string
-            description: An explanation of the missing API permissions.
-      required:
-      - error
     PredictionContent:
       type: object
       title: Static Content
@@ -4177,8 +4044,6 @@ components:
       - $ref: "#/components/schemas/RealtimeMCPListTools"
       - $ref: "#/components/schemas/RealtimeMCPToolCall"
       - $ref: "#/components/schemas/RealtimeMCPApprovalRequest"
-      discriminator:
-        propertyName: type
     RealtimeConversationItemFunctionCall:
       type: object
       title: Realtime function call item
@@ -5617,8 +5482,6 @@ components:
               Whether or not to automatically interrupt any ongoing response with output to the default
 
               conversation (i.e. `conversation` of `auto`) when a VAD start event occurs.
-      discriminator:
-        propertyName: type
     Reasoning:
       type: object
       description: >
@@ -6280,8 +6143,6 @@ components:
               oneOf:
               - $ref: "#/components/schemas/ResponseFormatText"
               - $ref: "#/components/schemas/TextResponseFormatJsonSchema"
-              discriminator:
-                propertyName: type
           required:
           - format
         tools:
@@ -6329,8 +6190,6 @@ components:
               oneOf:
               - $ref: "#/components/schemas/ResponseFormatText"
               - $ref: "#/components/schemas/TextResponseFormatJsonSchema"
-              discriminator:
-                propertyName: type
           required:
           - format
         tools:
@@ -7762,8 +7621,6 @@ components:
       - $ref: "#/components/schemas/ResponseQueuedEvent"
       - $ref: "#/components/schemas/ResponseCustomToolCallInputDeltaEvent"
       - $ref: "#/components/schemas/ResponseCustomToolCallInputDoneEvent"
-      discriminator:
-        propertyName: type
     ResponseStreamOptions:
       description: >
         Options for streaming responses. Only set this when you set `stream: true`.
@@ -8088,8 +7945,6 @@ components:
       - $ref: "#/components/schemas/ResponseFormatText"
       - $ref: "#/components/schemas/TextResponseFormatJsonSchema"
       - $ref: "#/components/schemas/ResponseFormatJsonObject"
-      discriminator:
-        propertyName: type
     TextResponseFormatJsonSchema:
       x-openai-structured-output: json_schema_default_strict
       type: object
@@ -8352,8 +8207,6 @@ components:
     ToolSearchOutputTool:
       description: |
         A tool definition returned by a tool search output.
-      discriminator:
-        propertyName: type
       oneOf:
       - $ref: "#/components/schemas/FunctionTool"
       - $ref: "#/components/schemas/FileSearchTool"
@@ -9362,8 +9215,6 @@ components:
       - $ref: "#/components/schemas/DirectToolCallCaller"
       - $ref: "#/components/schemas/ProgramToolCallCaller"
       description: The execution context that produced this tool call.
-      discriminator:
-        propertyName: type
     FunctionCallStatus:
       type: string
       enum:
@@ -9401,8 +9252,6 @@ components:
       - $ref: "#/components/schemas/DirectToolCallCallerParam"
       - $ref: "#/components/schemas/ProgramToolCallCallerParam"
       description: The execution context that produced this tool call.
-      discriminator:
-        propertyName: type
     ReturnedInputAudioFormat:
       properties:
         type:
@@ -9513,8 +9362,6 @@ components:
         required:
         - type
       - $ref: "#/components/schemas/WebSearchImageResult"
-      discriminator:
-        propertyName: type
     results:
       items:
         $ref: "#/components/schemas/WebSearchResult"
@@ -10154,8 +10001,6 @@ components:
           - $ref: "#/components/schemas/ContainerNetworkPolicyDisabledParam"
           - $ref: "#/components/schemas/ContainerNetworkPolicyAllowlistParam"
           description: Network access policy for the container.
-          discriminator:
-            propertyName: type
       type: object
       required:
       - type
@@ -10236,15 +10081,11 @@ components:
           - $ref: "#/components/schemas/ContainerNetworkPolicyDisabledParam"
           - $ref: "#/components/schemas/ContainerNetworkPolicyAllowlistParam"
           description: Network access policy for the container.
-          discriminator:
-            propertyName: type
         skills:
           items:
             oneOf:
             - $ref: "#/components/schemas/SkillReferenceParam"
             - $ref: "#/components/schemas/InlineSkillParam"
-            discriminator:
-              propertyName: type
           type: array
           maxItems: 200
           description: An optional list of skills referenced by id or inline data. Across all inline skills in this list, decoded ZIP data must total at most 50 MiB and Base64 text must total at most 70,254,592 characters, including line breaks. Skill references do not count toward these limits.
@@ -10310,8 +10151,6 @@ components:
           - $ref: "#/components/schemas/ContainerAutoParam"
           - $ref: "#/components/schemas/LocalEnvironmentParam"
           - $ref: "#/components/schemas/ContainerReferenceParam"
-          discriminator:
-            propertyName: type
         allowed_callers:
           items:
             $ref: "#/components/schemas/CallableToolAllowedCaller"
@@ -10381,8 +10220,6 @@ components:
           - $ref: "#/components/schemas/CustomTextFormatParam"
           - $ref: "#/components/schemas/CustomGrammarFormatParam"
           description: The input format for the custom tool. Default is unconstrained text.
-          discriminator:
-            propertyName: type
         defer_loading:
           type: boolean
           description: Whether this tool should be deferred and discovered via tool search.
@@ -10460,8 +10297,6 @@ components:
             - $ref: "#/components/schemas/FunctionToolParam"
             - $ref: "#/components/schemas/CustomToolParam"
             description: A function or custom tool that belongs to a namespace.
-            discriminator:
-              propertyName: type
           type: array
           minItems: 1
           description: The function/custom tools available inside this namespace.
@@ -10774,8 +10609,6 @@ components:
       - $ref: "#/components/schemas/NamespaceToolRefParam"
       - $ref: "#/components/schemas/McpToolRefParam"
       - $ref: "#/components/schemas/HostedToolRefParam"
-      discriminator:
-        propertyName: type
     ToolReferenceEntryParam:
       properties:
         reference:
@@ -11009,8 +10842,6 @@ components:
           oneOf:
           - $ref: "#/components/schemas/LocalEnvironmentResource"
           - $ref: "#/components/schemas/ContainerReferenceResource"
-          discriminator:
-            propertyName: type
         created_by:
           type: string
           description: The ID of the entity that created this tool call.
@@ -11072,8 +10903,6 @@ components:
           - $ref: "#/components/schemas/FunctionShellCallOutputExitOutcome"
           title: Shell call outcome
           description: Represents either an exit outcome (with an exit code) or a timeout outcome for a shell call output chunk.
-          discriminator:
-            propertyName: type
         created_by:
           type: string
           description: The identifier of the actor that created the item.
@@ -11211,8 +11040,6 @@ components:
           - $ref: "#/components/schemas/ApplyPatchUpdateFileOperation"
           title: Apply patch operation
           description: One of the create_file, delete_file, or update_file operations applied via apply_patch.
-          discriminator:
-            propertyName: type
         created_by:
           type: string
           description: The ID of the entity that created this tool call.
@@ -11466,8 +11293,6 @@ components:
               - $ref: "#/components/schemas/InputImageContentParamAutoParam"
               - $ref: "#/components/schemas/InputFileContentParam"
               description: A piece of message content, such as text, an image, or a file.
-              discriminator:
-                propertyName: type
             type: array
             description: An array of content outputs (text, image, file) for the function tool call.
           description: Text, image, or file output of the function tool call.
@@ -11583,8 +11408,6 @@ components:
             - $ref: "#/components/schemas/ToolSearchOutputFunctionToolParam"
             - $ref: "#/components/schemas/CustomToolParam"
             description: A function or custom tool loaded into a namespace by tool search.
-            discriminator:
-              propertyName: type
           type: array
           minItems: 1
           description: The function/custom tools loaded inside this namespace.
@@ -11829,8 +11652,6 @@ components:
           - $ref: "#/components/schemas/LocalEnvironmentParam"
           - $ref: "#/components/schemas/ContainerReferenceParam"
           description: The environment to execute the shell commands in.
-          discriminator:
-            propertyName: type
       type: object
       required:
       - call_id
@@ -11872,8 +11693,6 @@ components:
       - $ref: "#/components/schemas/FunctionShellCallOutputExitOutcomeParam"
       title: Shell call outcome
       description: The exit or timeout outcome associated with this shell call.
-      discriminator:
-        propertyName: type
     FunctionShellCallOutputContentParam:
       properties:
         stdout:
@@ -12006,8 +11825,6 @@ components:
       - $ref: "#/components/schemas/ApplyPatchUpdateFileOperationParam"
       title: Apply patch operation
       description: One of the create_file, delete_file, or update_file operations supplied to the apply_patch tool.
-      discriminator:
-        propertyName: type
     ApplyPatchToolCallItemParam:
       properties:
         type:
@@ -12545,8 +12362,6 @@ components:
       - $ref: "#/components/schemas/ClientVideoReferenceParam"
       - $ref: "#/components/schemas/HostedVideoReferenceParam"
       description: A video source. Match its execution to the video_read tool when introducing it.
-      discriminator:
-        propertyName: execution
     ResponsesUserInputContent:
       anyOf:
       - $ref: "#/components/schemas/InputTextContentParam"
@@ -12620,8 +12435,6 @@ components:
               type: object
               required:
               - type
-            discriminator:
-              propertyName: type
           contains:
             properties:
               type:
@@ -12686,8 +12499,6 @@ components:
               type: object
               required:
               - type
-            discriminator:
-              propertyName: type
           contains:
             properties:
               type:
@@ -13107,8 +12918,6 @@ components:
       - $ref: "#/components/schemas/VideoMetadataCallOutputItemParam"
       - $ref: "#/components/schemas/VideoReadCallOutputItemParam"
       description: A client or server video call or result in the input history.
-      discriminator:
-        propertyName: type
     ResolvedImageContextCompressionEnum:
       type: string
       enum:
@@ -13619,8 +13428,6 @@ components:
       - $ref: "#/components/schemas/PromptCacheComparisonResponseNotFoundDiagnosticsBody"
       - $ref: "#/components/schemas/PromptCacheUnavailableDiagnosticsBody"
       description: Prompt cache diagnostics requested for this response.
-      discriminator:
-        propertyName: type
     ModerationErrorBody:
       properties:
         type:
@@ -13648,15 +13455,11 @@ components:
           - $ref: "#/components/schemas/ModerationResultBody"
           - $ref: "#/components/schemas/ModerationErrorBody"
           description: Moderation for the response input.
-          discriminator:
-            propertyName: type
         output:
           oneOf:
           - $ref: "#/components/schemas/ModerationResultBody"
           - $ref: "#/components/schemas/ModerationErrorBody"
           description: Moderation for the response output.
-          discriminator:
-            propertyName: type
       type: object
       required:
       - input
@@ -13864,8 +13667,6 @@ components:
     ReplayTool:
       description: |
         A tool that can be used to generate a response.
-      discriminator:
-        propertyName: type
       oneOf:
       - $ref: "#/components/schemas/FunctionTool"
       - $ref: "#/components/schemas/FileSearchTool"
@@ -13885,8 +13686,6 @@ components:
     ConfigurationToolDefinition:
       description: |
         A tool that can be used to generate a response.
-      discriminator:
-        propertyName: type
       oneOf:
       - $ref: "#/components/schemas/FunctionToolParam"
       - $ref: "#/components/schemas/FileSearchTool"
@@ -13905,49 +13704,6 @@ components:
       - $ref: "#/components/schemas/WebSearchPreviewTool"
       - $ref: "#/components/schemas/ApplyPatchToolParam"
       - $ref: "#/components/schemas/ResponseVideoReadTool"
-  responses:
-    InferenceRateLimited:
-      description: The request was rejected because a rate limit was exceeded. A slow_down error means traffic increased too quickly; reduce your request rate, then increase it gradually.
-      headers:
-        Retry-After:
-          description: The minimum number of seconds to wait before retrying. This header is returned when the server has computed a retry delay and may be omitted.
-          schema:
-            type: integer
-            minimum: 1
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ErrorResponse"
-          examples:
-            slowDown:
-              summary: Traffic increased too quickly
-              value:
-                error:
-                  message: Your request rate increased too quickly. Please reduce the request rate and gradually increase it again.
-                  type: rate_limit_error
-                  param: null
-                  code: slow_down
-    InferenceServiceUnavailable:
-      description: The service is temporarily unavailable. A server_is_overloaded error means the requested model is temporarily overloaded; retry after a brief delay.
-      headers:
-        Retry-After:
-          description: The minimum number of seconds to wait before retrying. This header is returned when the server has computed a retry delay and may be omitted.
-          schema:
-            type: integer
-            minimum: 1
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ErrorResponse"
-          examples:
-            serverOverloaded:
-              summary: The requested model is temporarily overloaded
-              value:
-                error:
-                  message: The model is temporarily overloaded. Please retry your request after a brief delay.
-                  type: service_unavailable_error
-                  param: null
-                  code: server_is_overloaded
   securitySchemes:
     ApiKeyAuth:
       type: http

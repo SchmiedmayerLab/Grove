@@ -41,8 +41,12 @@ struct PreprocessorCommand: AsyncParsableCommand {
     @Argument(help: "The full hash of a commit of https://github.com/openai/openai-openapi.")
     var commit: String
 
-    @Argument(help: "The file to write the specification to.", completion: .file(extensions: ["yaml"]))
-    var output: String
+    @Argument(
+        help: "The file to write the specification to.",
+        completion: .file(extensions: ["yaml"]),
+        transform: { URL(filePath: $0) }
+    )
+    var output: URL
 
 
     private var source: URL {
@@ -66,7 +70,7 @@ struct PreprocessorCommand: AsyncParsableCommand {
         specification.preprocess()
         // Selected last, so the schemas that only a removed part referred to are left out as well.
         try specification.select(operations: Specification.usedOperations, schemas: Specification.usedSchemas)
-        try specification.yaml(commit: commit).write(to: URL(filePath: output), atomically: true, encoding: .utf8)
+        try specification.yaml(commit: commit).write(to: output, atomically: true, encoding: .utf8)
     }
 
     private func download(from url: URL) async throws -> String {

@@ -61,6 +61,7 @@ struct Specification {
         let removedSchemas = removeDeprecated()
         removeVectorStoreRequirementAlternatives()
         removeReferences(to: removedSchemas)
+        removeErrorResponses()
         makeResponseFieldsOptional()
         convertExclusiveBounds()
         convertNullable()
@@ -75,6 +76,7 @@ struct Specification {
         removeRequiredOnlyAnyOf()
         moveRequiredToArrayItems()
         addDiscriminatorMappings(to: Self.mappedUnions)
+        removeUnmappedDiscriminators()
     }
 
     /// The specification as YAML with the Grove file header.

@@ -122,4 +122,24 @@ struct RemovalTests {
             """
         ) { $0.removeUndefinedRequiredProperties() }
     }
+
+    @Test("Only the successful responses of an operation remain")
+    func removesErrorResponses() throws {
+        try expect(
+            """
+            paths:
+              /chat:
+                parameters: [{ name: shared }]
+                post: { responses: { "200": { description: OK }, 201: { description: Created }, "404": { description: Missing }, default: {} } }
+            components: { responses: { "404": { description: Missing } } }
+            """,
+            becomes: """
+            paths:
+              /chat:
+                parameters: [{ name: shared }]
+                post: { responses: { "200": { description: OK }, 201: { description: Created } } }
+            components: { responses: { "404": { description: Missing } } }
+            """
+        ) { $0.removeErrorResponses() }
+    }
 }

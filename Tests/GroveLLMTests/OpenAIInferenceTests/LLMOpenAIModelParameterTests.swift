@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: MIT
 //
 
+import Foundation
 import GeneratedOpenAIClient
 @testable import GroveLLM
 @testable import GroveLLMOpenAI
@@ -24,7 +25,7 @@ class LLMOpenAIModelParameterTests: LLMOpenAIInferenceTests {
     @MainActor
     @Test("A requested response format is sent, whichever API the model takes")
     func aResponseFormatIsSentOnEitherPath() async throws {
-        // gpt-5 goes to the Responses API, gpt-4o to Chat Completions.
+        // GPT-5.4 mini goes to the Responses API, GPT-4o to Chat Completions.
         let responsesSession = try makeParameterSession(modelType: .gpt5_4_mini, responseFormat: .jsonObject)
         responsesSession.context.append(userMessage: "Answer in JSON.")
         let chatSession = try makeParameterSession(modelType: .gpt4o, responseFormat: .jsonObject)
@@ -90,6 +91,25 @@ class LLMOpenAIModelParameterTests: LLMOpenAIInferenceTests {
         for effort in LLMOpenAIModelParameters.ReasoningEffort.allCases {
             #expect(effort.openAiRepresentation.rawValue == effort.rawValue)
         }
+    }
+
+    @MainActor
+    @Test("The Responses request has the JSON structure of the API")
+    func responsesRequestStructure() async throws {
+        let session = try makeParameterSession(modelType: .gpt5_4_mini, responseFormat: .jsonObject, reasoningEffort: .low)
+        session.context.append(userMessage: "Answer in JSON.")
+        guard case let .json(body) = try await session.openAIResponsesQuery().body else {
+            Issue.record("Expected a JSON body")
+            return
+        }
+
+        let json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(body)) as? [String: Any])
+        #expect(json["model"] as? String == "gpt-5.4-mini")
+        #expect(json["stream"] as? Bool == true)
+        #expect((json["reasoning"] as? [String: Any])?["effort"] as? String == "low")
+        #expect(((json["text"] as? [String: Any])?["format"] as? [String: Any])?["type"] as? String == "json_object")
+        let input = try #require(json["input"] as? [[String: Any]])
+        #expect(input.last?["role"] as? String == "user")
     }
 
     @MainActor

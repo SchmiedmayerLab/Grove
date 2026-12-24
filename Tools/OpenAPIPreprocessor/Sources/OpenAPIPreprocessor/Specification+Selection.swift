@@ -34,16 +34,19 @@ extension Specification {
     /// - Throws: ``SelectionError`` if the specification does not define one of the operations or schemas.
     mutating func select(operations: Set<String>, schemas: Set<String>) throws {
         var missingOperations = operations
-        let paths = (root["paths"]?.mapping ?? [:]).compactMap { path, item -> (Node, Node)? in
+        var paths: [(Node, Node)] = []
+        for (path, item) in root["paths"]?.mapping ?? [:] {
             guard let item = item.mapping else {
-                return nil
+                continue
             }
             let entries = item.filter { _, entry in
                 entry["operationId"]?.stringValue.map(operations.contains) ?? true
             }
             let identifiers = entries.compactMap { $0.value["operationId"]?.stringValue }
             missingOperations.subtract(identifiers)
-            return identifiers.isEmpty ? nil : (path, .mapping(Node.Mapping(entries, item.tag, item.style)))
+            if !identifiers.isEmpty {
+                paths.append((path, .mapping(Node.Mapping(entries, item.tag, item.style))))
+            }
         }
         guard missingOperations.isEmpty else {
             throw SelectionError.undefinedOperations(missingOperations.sorted())

@@ -42,6 +42,24 @@ extension Specification {
         } ?? root
     }
 
+    /// Removes the documented responses of every operation other than the successful ones.
+    ///
+    /// The generated code then reports each error as `undocumented` with its status code, which Grove maps to its own errors.
+    /// The specification only documents some of the errors, and a documented one would be a separate case for every status.
+    mutating func removeErrorResponses() {
+        root.mapping?.update("paths") { paths in
+            paths.transformValues { item in
+                item.mapping?.transformValues { operation in
+                    operation.mapping?.update("responses") { responses in
+                        for status in responses.keys where status.scalar?.string.hasPrefix("2") != true {
+                            responses[status] = nil
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// Removes properties that can only be `null`, which is what remains of a nullable property whose type is deprecated.
     mutating func removeNullOnlyProperties() {
         func isNull(_ node: Node) -> Bool {
