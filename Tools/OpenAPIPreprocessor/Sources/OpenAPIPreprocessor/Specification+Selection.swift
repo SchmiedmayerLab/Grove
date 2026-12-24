@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: MIT
 //
 
+import Foundation
 import Yams
 
 
@@ -89,9 +90,19 @@ extension Specification {
 
 
 extension Specification {
-    enum SelectionError: Error, Equatable {
+    enum SelectionError: Error, Equatable, CustomStringConvertible {
         case undefinedOperations([String])
         case undefinedSchemas([String])
+
+
+        var description: String {
+            switch self {
+            case .undefinedOperations(let names):
+                "The specification does not define the operations \(names.formatted())."
+            case .undefinedSchemas(let names):
+                "The specification does not define the schemas \(names.formatted())."
+            }
+        }
     }
 }
 

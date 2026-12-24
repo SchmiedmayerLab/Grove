@@ -14,9 +14,17 @@ import Yams
 /// The node tree keeps the order of the keys and the text and quoting of every scalar, so whatever no transformation touches
 /// is written the way it was read. A dictionary would lose the key order, which determines the order of the generated code.
 struct Specification {
-    enum SerializationError: Error {
+    enum SerializationError: Error, CustomStringConvertible {
         case emptyDocument
         case changedByFormatting
+
+
+        var description: String {
+            switch self {
+            case .emptyDocument: "The specification is empty."
+            case .changedByFormatting: "The formatted specification does not read back as the same document."
+            }
+        }
     }
 
 
