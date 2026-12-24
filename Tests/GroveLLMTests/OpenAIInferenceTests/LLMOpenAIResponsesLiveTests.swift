@@ -45,7 +45,7 @@ private struct ResponsesLiveTestFunction: LLMTool {
 )
 final class LLMOpenAIResponsesLiveTests {
     /// A reasoning model, so reasoning summaries are in play, and a cheap one for the plain paths.
-    static let reasoningModel: OpenAIPlatformDefinition.ModelType = .gpt5_mini
+    static let reasoningModel: OpenAIPlatformDefinition.ModelType = .gpt5_4_mini
     static let plainModel: OpenAIPlatformDefinition.ModelType = .gpt4_1_mini
 
     private var platformTask: Task<Void, Never>?

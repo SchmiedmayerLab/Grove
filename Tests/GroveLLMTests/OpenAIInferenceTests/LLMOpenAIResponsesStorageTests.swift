@@ -75,7 +75,7 @@ struct LLMOpenAIResponsesStorageTests {
             retryPolicy: .never,
             transport: transport
         ))
-        let schema = LLMOpenAISchema(parameters: .init(modelType: .gpt5_mini, modelAccessTest: false))
+        let schema = LLMOpenAISchema(parameters: .init(modelType: .gpt5_4_mini, modelAccessTest: false))
         let session = platform(with: schema)
         session.context.append(userMessage: "Transport fixture")
         let runner = Task { await platform.run() }
@@ -93,7 +93,7 @@ struct LLMOpenAIResponsesStorageTests {
         let platform = LLMOpenAIPlatform(configuration: .init(
             authToken: .constant("fixture"), apiMode: .fixed(.chatCompletions), retryPolicy: .never, middlewares: [transport]
         ))
-        let schema = LLMOpenAISchema(parameters: .init(modelType: .gpt5_mini, modelAccessTest: true))
+        let schema = LLMOpenAISchema(parameters: .init(modelType: .gpt5_4_mini, modelAccessTest: true))
         let session = platform(with: schema)
         session.context.append(userFile: Data([0, 1, 255]), filename: "fixture.pdf", contentType: "application/pdf")
         let runner = Task { await platform.run() }
@@ -110,7 +110,7 @@ struct LLMOpenAIResponsesStorageTests {
         let platform = LLMOpenAIPlatform(configuration: .init(
             authToken: .constant("fixture"), apiMode: .fixed(.responses), responseStorage: storage
         ))
-        let session = platform(with: LLMOpenAISchema(parameters: .init(modelType: .gpt5_mini)))
+        let session = platform(with: LLMOpenAISchema(parameters: .init(modelType: .gpt5_4_mini)))
         session.context.append(userMessage: "First turn")
         let initial = try await session.openAIResponsesQuery(stream: false)
         guard case .json(let initialBody) = initial.body else {
@@ -146,7 +146,7 @@ struct LLMOpenAIResponsesStorageTests {
         let platform = LLMOpenAIPlatform(configuration: .init(
             authToken: .constant("fixture"), apiMode: .fixed(.responses), responseStorage: .disabled
         ))
-        let session = platform(with: LLMOpenAISchema(parameters: .init(modelType: .gpt5_mini)))
+        let session = platform(with: LLMOpenAISchema(parameters: .init(modelType: .gpt5_4_mini)))
         session.context.append(assistantImage: .init(contentType: "image/png", base64Image: "aGVsbG8="))
         session.context.append(userMessage: "Describe that image")
         await #expect(throws: LLMOpenAIError.invalidRequest) {
@@ -160,7 +160,7 @@ struct LLMOpenAIResponsesStorageTests {
         let platform = LLMOpenAIPlatform(configuration: .init(
             authToken: .constant("fixture"), apiMode: .fixed(.responses), responseStorage: .disabled
         ))
-        let schema = LLMOpenAISchema(parameters: .init(modelType: .gpt5_mini)) {
+        let schema = LLMOpenAISchema(parameters: .init(modelType: .gpt5_4_mini)) {
             StatelessTestTool()
         }
         let session = platform(with: schema)
@@ -178,7 +178,7 @@ struct LLMOpenAIResponsesStorageTests {
         let platform = LLMOpenAIPlatform(configuration: .init(
             authToken: .constant("fixture"), apiMode: .fixed(.responses), responseStorage: .disabled, middlewares: [requests]
         ))
-        let schema = LLMOpenAISchema(parameters: .init(modelType: .gpt5_mini, modelAccessTest: true)) {
+        let schema = LLMOpenAISchema(parameters: .init(modelType: .gpt5_4_mini, modelAccessTest: true)) {
             StatelessTestTool { executions.withLock { $0 += 1 } }
         }
         let session = platform(with: schema)
@@ -198,7 +198,7 @@ struct LLMOpenAIResponsesStorageTests {
     func constantPlatformDoesNotLoadKeychainDuringRegistration() {
         let platform = LLMOpenAIPlatform(configuration: .init(authToken: .constant("fixture")))
         let grove = Grove(standard: DefaultStandard(), modules: [platform], storage: GroveStorage())
-        let schema = LLMOpenAISchema(parameters: .init(modelType: .gpt5_mini))
+        let schema = LLMOpenAISchema(parameters: .init(modelType: .gpt5_4_mini))
         #expect(grove.module(KeychainStorage.self) == nil)
         #expect(platform(with: schema).keychainStorage == nil)
         withExtendedLifetime(grove) {}
@@ -213,7 +213,7 @@ struct LLMOpenAIResponsesStorageTests {
         let platform = LLMOpenAIPlatform(configuration: .init(authToken: token))
         let grove = Grove(standard: DefaultStandard(), modules: [platform], storage: GroveStorage())
         let registeredStorage = try #require(grove.module(KeychainStorage.self))
-        let schema = LLMOpenAISchema(parameters: .init(modelType: .gpt5_mini))
+        let schema = LLMOpenAISchema(parameters: .init(modelType: .gpt5_4_mini))
         #expect(platform(with: schema).keychainStorage === registeredStorage)
     }
 
@@ -228,11 +228,11 @@ struct LLMOpenAIResponsesStorageTests {
         let grove = Grove(standard: DefaultStandard(), modules: [constantPlatform, keychain], storage: GroveStorage())
         defer { withExtendedLifetime(grove) {} }
 
-        let keychainSchema = LLMOpenAISchema(parameters: .init(modelType: .gpt5_mini, overwritingAuthToken: token))
+        let keychainSchema = LLMOpenAISchema(parameters: .init(modelType: .gpt5_4_mini, overwritingAuthToken: token))
         #expect(constantPlatform(with: keychainSchema).keychainStorage === keychain)
 
         let keychainPlatform = LLMOpenAIPlatform(configuration: .init(authToken: token))
-        let constantSchema = LLMOpenAISchema(parameters: .init(modelType: .gpt5_mini, overwritingAuthToken: .constant("fixture")))
+        let constantSchema = LLMOpenAISchema(parameters: .init(modelType: .gpt5_4_mini, overwritingAuthToken: .constant("fixture")))
         #expect(keychainPlatform(with: constantSchema).keychainStorage == nil)
     }
     #endif

@@ -40,17 +40,48 @@ public struct LLMOpenAIModelParameters: Sendable {
     }
 
 
+    /// How much a reasoning model thinks before it answers.
+    ///
+    /// Lower efforts answer faster and use fewer tokens. The supported efforts and the default depend on the model; the API
+    /// rejects an effort that the model does not support.
+    public enum ReasoningEffort: String, CaseIterable, Sendable {
+        /// The model answers without thinking first.
+        case disabled = "none"
+        case minimal
+        case low
+        case medium
+        case high
+        case xhigh
+        case max
+
+
+        var openAiRepresentation: Components.Schemas.ReasoningEffort {
+            switch self {
+            case .disabled: .none
+            case .minimal: .minimal
+            case .low: .low
+            case .medium: .medium
+            case .high: .high
+            case .xhigh: .xhigh
+            case .max: .max
+            }
+        }
+    }
+
+
     /// The format for model responses.
-    let responseFormat: Components.Schemas.CreateChatCompletionRequest.Value2Payload.response_formatPayload?
+    var responseFormat: Components.Schemas.CreateChatCompletionRequest.Value2Payload.response_formatPayload?
     /// The same format, as the Responses API takes it.
     ///
     /// The two APIs spell the choice differently, so both are kept: whichever path a model takes, it asks for the
     /// format the caller set rather than quietly answering in prose.
-    let responsesTextFormat: Components.Schemas.TextResponseFormatConfiguration?
+    var responsesTextFormat: Components.Schemas.TextResponseFormatConfiguration?
+    /// How much a reasoning model thinks before it answers.
+    let reasoningEffort: Components.Schemas.ReasoningEffort?
     /// The sampling temperature (0 to 2). Higher values increase randomness, lower values enhance focus.
-    let temperature: Double?
+    var temperature: Double?
     /// Nucleus sampling threshold. Considers tokens with top_p probability mass. Alternative to temperature sampling.
-    let topP: Double?
+    var topP: Double?
     /// The number of generated chat completions per input.
     let completionsPerOutput: Int?
     /// Sequences (up to 4) where generation stops. Output doesn't include these sequences.
@@ -58,45 +89,18 @@ public struct LLMOpenAIModelParameters: Sendable {
     /// Maximum token count for each completion.
     let maxOutputLength: Int?
     /// Adjusts new topic exploration (-2.0 to 2.0). Higher values encourage novelty.
-    let presencePenalty: Double?
+    var presencePenalty: Double?
     /// Controls repetition (-2.0 to 2.0). Higher values reduce the likelihood of repeating content.
-    let frequencyPenalty: Double?
+    var frequencyPenalty: Double?
     /// Alters specific token's likelihood in completion.
-    let logitBias: Components.Schemas.CreateChatCompletionRequest.Value2Payload.logit_biasPayload
+    var logitBias: Components.Schemas.CreateChatCompletionRequest.Value2Payload.logit_biasPayload
     
     
-    /// Creates parameters from the values another instance already holds.
-    ///
-    /// The public initializer takes a ``ResponseFormat``, which the two stored representations of it cannot be
-    /// turned back into, so deriving one set of parameters from another needs them as they are stored.
-    init(
-        responseFormat: Components.Schemas.CreateChatCompletionRequest.Value2Payload.response_formatPayload?,
-        responsesTextFormat: Components.Schemas.TextResponseFormatConfiguration?,
-        temperature: Double?,
-        topP: Double?,
-        completionsPerOutput: Int?,
-        stopSequence: [String],
-        maxOutputLength: Int?,
-        presencePenalty: Double?,
-        frequencyPenalty: Double?,
-        logitBias: Components.Schemas.CreateChatCompletionRequest.Value2Payload.logit_biasPayload
-    ) {
-        self.responseFormat = responseFormat
-        self.responsesTextFormat = responsesTextFormat
-        self.temperature = temperature
-        self.topP = topP
-        self.completionsPerOutput = completionsPerOutput
-        self.stopSequence = stopSequence
-        self.maxOutputLength = maxOutputLength
-        self.presencePenalty = presencePenalty
-        self.frequencyPenalty = frequencyPenalty
-        self.logitBias = logitBias
-    }
-
     /// Initializes ``LLMOpenAIModelParameters`` for OpenAI model configuration.
     ///
     /// - Parameters:
     ///   - responseFormat: Format for model responses.
+    ///   - reasoningEffort: How much a reasoning model thinks before it answers; `nil` uses the default of the model.
     ///   - temperature: Sampling temperature (0 to 2); higher values (e.g., 0.8) increase randomness, lower values (e.g., 0.2) enhance focus. Adjust this or topP, not both.
     ///   - topP: Nucleus sampling threshold; considers tokens with top_p probability mass. Alternative to temperature sampling.
     ///   - completionsPerOutput: Number of generated chat completions (choices) per input, defaults to 1 choice.
@@ -107,6 +111,7 @@ public struct LLMOpenAIModelParameters: Sendable {
     ///   - logitBias: Alters specific token's likelihood in completion.
     public init(
         responseFormat: ResponseFormat? = nil,
+        reasoningEffort: ReasoningEffort? = nil,
         temperature: Double? = nil,
         topP: Double? = nil,
         completionsPerOutput: Int? = nil,
@@ -118,6 +123,7 @@ public struct LLMOpenAIModelParameters: Sendable {
     ) {
         self.responseFormat = responseFormat?.openAiRepresentation
         self.responsesTextFormat = responseFormat?.responsesRepresentation
+        self.reasoningEffort = reasoningEffort?.openAiRepresentation
         self.temperature = temperature
         self.topP = topP
         self.completionsPerOutput = completionsPerOutput

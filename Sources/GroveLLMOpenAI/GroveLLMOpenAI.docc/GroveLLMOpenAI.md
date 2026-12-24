@@ -104,7 +104,7 @@ struct LLMOpenAIDemoView: View {
                 let llmSession: LLMOpenAISession = runner(
                     with: LLMOpenAISchema(
                         parameters: .init(
-                            modelType: .gpt4o,
+                            modelType: .gpt6_2_sol,
                             systemPrompt: "You're a helpful assistant that answers questions from users.",
                             overwritingAuthToken: "abc123"
                         )
@@ -128,7 +128,7 @@ struct LLMOpenAIDemoView: View {
 OpenAI serves its models over two APIs, and ``GroveLLMOpenAI`` picks the right one automatically from the selected
 ``OpenAIPlatformDefinition/ModelType``'s ``LLMOpenAILikePlatformModelType/apiMode``: older models such as
 ``OpenAIPlatformDefinition/ModelType/gpt4o`` use `/v1/chat/completions`, while everything else — including the GPT-5 and
-o-series models — uses `/v1/responses`.
+GPT-6 models — uses `/v1/responses`.
 
 The Responses API additionally keeps the conversation on the server, which ``GroveLLMOpenAI`` continues via
 `previous_response_id`. Only the entities produced on the client — user messages and tool call outputs — are sent on
@@ -139,6 +139,15 @@ Reasoning models also stream a summary of their thinking. For models whose
 `assistantThinking` entities, which `GroveChat` renders as a "Thought for …" disclosure. Every entity produced by one
 turn — reasoning summaries, tool calls, tool outputs, and the final answer — shares an `LLMInteractionId`, so that the
 UI can group them.
+
+The reasoning models reject sampling controls such as the temperature. Set how much they think instead:
+
+```swift
+let schema = LLMOpenAISchema(
+    parameters: .init(modelType: .gpt6_2_sol),
+    modelParameters: .init(reasoningEffort: .low)
+)
+```
 
 A model identifier that ``GroveLLMOpenAI`` doesn't know about defaults to the Responses API:
 

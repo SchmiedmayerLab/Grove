@@ -520,7 +520,7 @@ extension LLMOpenAIStreamingFallbackTests {
         platformTask = Task { await platform.run() }
 
         return platform(
-            with: LLMOpenAISchema(parameters: .init(modelType: .gpt5_mini), injectIntoContext: true, functions)
+            with: LLMOpenAISchema(parameters: .init(modelType: .gpt5_4_mini), injectIntoContext: true, functions)
         )
     }
 }

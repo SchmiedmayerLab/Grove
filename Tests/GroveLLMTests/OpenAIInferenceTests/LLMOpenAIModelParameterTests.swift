@@ -15,8 +15,8 @@ import Testing
 
 /// Covers the parameters a caller sets actually reaching the request, on whichever API the model takes.
 ///
-/// Which path a model takes is decided for it — the four Chat Completions model ids go one way and everything else,
-/// including the whole GPT-5 line, goes the other. So a parameter honoured on only one path is a bug the caller
+/// Which path a model takes is decided for it — the two Chat Completions model ids go one way and everything else,
+/// including the GPT-5 and GPT-6 lines, goes the other. So a parameter honoured on only one path is a bug the caller
 /// cannot see: switching model changes whether their setting does anything, with nothing in the request, the logs,
 /// or the response to say so. ``aResponseFormatIsSentOnEitherPath`` asserts both paths together for that reason.
 @Suite("LLM OpenAI Model Parameters")
@@ -25,7 +25,7 @@ class LLMOpenAIModelParameterTests: LLMOpenAIInferenceTests {
     @Test("A requested response format is sent, whichever API the model takes")
     func aResponseFormatIsSentOnEitherPath() async throws {
         // gpt-5 goes to the Responses API, gpt-4o to Chat Completions.
-        let responsesSession = try makeParameterSession(modelType: .gpt5_mini, responseFormat: .jsonObject)
+        let responsesSession = try makeParameterSession(modelType: .gpt5_4_mini, responseFormat: .jsonObject)
         responsesSession.context.append(userMessage: "Answer in JSON.")
         let chatSession = try makeParameterSession(modelType: .gpt4o, responseFormat: .jsonObject)
         chatSession.context.append(userMessage: "Answer in JSON.")
@@ -66,9 +66,36 @@ class LLMOpenAIModelParameterTests: LLMOpenAIInferenceTests {
     }
 
     @MainActor
+    @Test("A requested reasoning effort is sent, whichever API the model takes")
+    func aReasoningEffortIsSentOnEitherPath() async throws {
+        let responsesSession = try makeParameterSession(modelType: .gpt6_2_sol, reasoningEffort: .low)
+        responsesSession.context.append(userMessage: "Hello!")
+        guard case let .json(responsesBody) = try await responsesSession.openAIResponsesQuery(stream: false).body else {
+            Issue.record("Expected a JSON body on the Responses path")
+            return
+        }
+        #expect(responsesBody.value2.reasoning?.effort == .low)
+        #expect(responsesBody.value2.reasoning?.summary == .auto)
+
+        responsesSession.context.append(userMessage: "Hello again!")
+        guard case let .json(chatBody) = try await responsesSession.openAIChatQuery().body else {
+            Issue.record("Expected a JSON body on the Chat Completions path")
+            return
+        }
+        #expect(chatBody.value2.reasoning_effort == .low)
+    }
+
+    @Test("Every reasoning effort has the value of the API")
+    func reasoningEffortValues() {
+        for effort in LLMOpenAIModelParameters.ReasoningEffort.allCases {
+            #expect(effort.openAiRepresentation.rawValue == effort.rawValue)
+        }
+    }
+
+    @MainActor
     @Test("A caller who asks for nothing sends nothing")
     func noResponseFormatMeansNoField() async throws {
-        let session = try makeParameterSession(modelType: .gpt5_mini, responseFormat: nil)
+        let session = try makeParameterSession(modelType: .gpt5_4_mini, responseFormat: nil)
         session.context.append(userMessage: "Hello!")
 
         guard case let .json(body) = try await session.openAIResponsesQuery(stream: false).body else {
@@ -76,17 +103,19 @@ class LLMOpenAIModelParameterTests: LLMOpenAIInferenceTests {
             return
         }
         #expect(body.value2.text == nil, "an unset format must not put an empty `text` on the request")
+        #expect(body.value2.reasoning?.effort == nil)
     }
 
     @MainActor
     private func makeParameterSession(
         modelType: OpenAIPlatformDefinition.ModelType,
-        responseFormat: LLMOpenAIModelParameters.ResponseFormat?
+        responseFormat: LLMOpenAIModelParameters.ResponseFormat? = nil,
+        reasoningEffort: LLMOpenAIModelParameters.ReasoningEffort? = nil
     ) throws -> LLMOpenAISession {
         try initTestLLMSession(
             LLMOpenAISchema(
                 parameters: .init(modelType: modelType),
-                modelParameters: .init(responseFormat: responseFormat),
+                modelParameters: .init(responseFormat: responseFormat, reasoningEffort: reasoningEffort),
                 injectIntoContext: true
             )
         )

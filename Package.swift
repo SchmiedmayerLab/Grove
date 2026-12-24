@@ -1181,7 +1181,9 @@ var targets: [Target] = [
             .target(name: "GroveTesting"),
             .target(name: "GroveChat"),
             .target(name: "GroveLLM"),
+            .target(name: "GroveLLMAnthropic"),
             .target(name: "GroveLLMFoundationModels"),
+            .target(name: "GroveLLMGemini"),
             .target(name: "GroveLLMOpenAI"),
             .target(name: "GroveLLMOpenAIRealtime")
         ],

@@ -160,9 +160,6 @@ extension LLMOpenAILikeSession {
         let instructions = context.lazy
             .compactMap { $0.role == .system ? $0.content : nil }
             .joined(separator: "\n\n")
-        let reasoning: Components.Schemas.Reasoning? = schema.parameters.modelType.supportsReasoningSummary
-            ? .init(summary: .auto)
-            : nil
         let (input, previousResponseId) = responsesRequestContext(context)
         // The API needs something to answer: either new input, or a server-side conversation to continue. Without
         // both it rejects the request with a message that says nothing about the empty context that caused it.
@@ -170,6 +167,10 @@ extension LLMOpenAILikeSession {
             throw LLMOpenAIError.invalidRequest
         }
         let modelParameters = schema.modelParameters.accepted(by: schema.parameters.modelType)
+        let summarizesReasoning = schema.parameters.modelType.supportsReasoningSummary
+        let reasoning: Components.Schemas.Reasoning? = summarizesReasoning || modelParameters.reasoningEffort != nil
+            ? .init(effort: modelParameters.reasoningEffort, summary: summarizesReasoning ? .auto : nil)
+            : nil
         return Operations.createResponse.Input(
             body: .json(
                 Components.Schemas.CreateResponse(

@@ -17,7 +17,7 @@ extension LLMOpenAIResponsesInferenceTests {
     @MainActor
     @Test("A refusal streams to the user exactly like output text")
     func surfacesRefusals() async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "Do something disallowed")
 
         let client = MockChatClient()
@@ -44,7 +44,7 @@ extension LLMOpenAIResponsesInferenceTests {
     @MainActor
     @Test("An incomplete response still commits the conversation for continuation")
     func handlesIncompleteResponses() async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "Write a novel")
 
         let client = MockChatClient()
@@ -78,7 +78,7 @@ extension LLMOpenAIResponsesInferenceTests {
     @MainActor
     @Test("The turn after an incomplete response with a function call replays the context", arguments: [true, false])
     func incompleteResponseWithFunctionCallIsNotContinued(callFinished: Bool) async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "Look it up")
 
         let previousResponses = Mutex<[String?]>([])
@@ -120,7 +120,7 @@ extension LLMOpenAIResponsesInferenceTests {
     @MainActor
     @Test("An in-stream error event aborts the generation")
     func surfacesStreamErrors() async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "Hello!")
 
         let client = MockChatClient()
@@ -142,7 +142,7 @@ extension LLMOpenAIResponsesInferenceTests {
     @Test("Without context injection, tokens only stream and the context receives no assistant text")
     func streamsWithoutContextInjection() async throws {
         let session = try initTestLLMSession(
-            LLMOpenAISchema(parameters: .init(modelType: .gpt5_mini))  // injectIntoContext defaults to false
+            LLMOpenAISchema(parameters: .init(modelType: .gpt5_4_mini))  // injectIntoContext defaults to false
         )
         session.context.append(userMessage: "Hello!")
 
@@ -176,7 +176,7 @@ extension LLMOpenAIResponsesInferenceTests {
     @MainActor
     @Test("An image entity becomes an input_image item in the request")
     func buildsImageInputItems() async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "What is this?")
         let imageEntity = try #require(LLMContextEntity(
             _role: .user,
@@ -204,7 +204,7 @@ extension LLMOpenAIResponsesInferenceTests {
     @MainActor
     @Test("A failed request does not mark its input as delivered; the retry re-sends it")
     func failedRequestIsRetriedWithFullInput() async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "Hello!")
 
         let client = MockChatClient()
@@ -256,7 +256,7 @@ extension LLMOpenAIResponsesInferenceTests {
     @MainActor
     @Test("Replaying a history with parallel tool calls emits one function_call item per call")
     func multiToolCallReplay() async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "Check two things")
         session.context.append(
             toolCalls: [
@@ -289,7 +289,7 @@ extension LLMOpenAIResponsesInferenceTests {
     @MainActor
     @Test("Clearing the context starts a fresh server-side conversation")
     func clearingTheContextResetsTheConversation() async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "Hello!")
 
         // A full successful round leaves the conversation held server-side.
@@ -325,7 +325,7 @@ extension LLMOpenAIResponsesInferenceTests {
     @MainActor
     @Test("A schema's functions are advertised as tools")
     func advertisesTools() async throws {
-        let session = try makeSession(modelType: .gpt5_mini) {
+        let session = try makeSession(modelType: .gpt5_4_mini) {
             LLMOpenAITestFunction()
         }
         session.context.append(userMessage: "Hello!")

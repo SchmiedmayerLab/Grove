@@ -13,7 +13,7 @@ import SwiftUI
 
 
 struct LLMOpenAIRealtimeTestView: View {
-    static let schema = LLMOpenAIRealtimeSchema(parameters: .init(modelType: .gptRealtime)) {
+    static let schema = LLMOpenAIRealtimeSchema(parameters: .init(modelType: .gptRealtime_2_1)) {
         LLMOpenAIFunctionWeather()
     }
 

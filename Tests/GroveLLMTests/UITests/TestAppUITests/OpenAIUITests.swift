@@ -11,7 +11,7 @@ import XCTestExtensions
 
 
 final class TestAppLLMOpenAIUITests: TestAppTestCase {
-    private static let defaultModel = "gpt-5.6"
+    private static let defaultModel = "gpt-6.2-sol"
 
 
     func testGroveLLMOpenAIOnboarding() throws {    // swiftlint:disable:this function_body_length
@@ -36,20 +36,20 @@ final class TestAppLLMOpenAIUITests: TestAppTestCase {
         let modelPicker = app.popUpButtons["modelPicker"]
         XCTAssert(modelPicker.wait(for: \.isHittable, toEqual: true, timeout: 5))
         modelPicker.tap()
-        let modelMenuItem = app.menuItems["gpt-5-chat-latest"]
+        let modelMenuItem = app.menuItems["gpt-5.4-mini"]
         XCTAssert(modelMenuItem.wait(for: \.isHittable, toEqual: true, timeout: 5))
         modelMenuItem.tap()
-        assertSelectedModel("gpt-5-chat-latest")
+        assertSelectedModel("gpt-5.4-mini")
         #elseif os(visionOS)
         let modelPickerWheel = app.pickers["modelPicker"].pickerWheels.element(boundBy: 0)
         XCTAssert(modelPickerWheel.wait(for: \.isHittable, toEqual: true, timeout: 5))
         modelPickerWheel.swipeUp()
-        assertSelectedModel("gpt-3.5-turbo")     // swipe down to the gpt-3.5-turbo model
+        assertSelectedModel("gpt-5.1")     // swipe down to the last model
         #else
         let modelPickerWheel = app.pickers["modelPicker"].pickerWheels.element(boundBy: 0)
         XCTAssert(modelPickerWheel.wait(for: \.isHittable, toEqual: true, timeout: 5))
-        modelPickerWheel.adjust(toPickerWheelValue: "gpt-5-chat-latest")
-        assertSelectedModel("gpt-5-chat-latest")
+        modelPickerWheel.adjust(toPickerWheelValue: "gpt-5.4-mini")
+        assertSelectedModel("gpt-5.4-mini")
         #endif
 
         XCTAssert(continueButton.wait(for: \.isHittable, toEqual: true, timeout: 5))
@@ -60,9 +60,9 @@ final class TestAppLLMOpenAIUITests: TestAppTestCase {
 
         XCTAssertTrue(alert.waitForExistence(timeout: 5), "The `Model Selected` alert did not appear.")
         #if os(visionOS)
-        XCTAssertTrue(alert.staticTexts["gpt-3.5-turbo"].exists, "The correct model was not registered.")
+        XCTAssertTrue(alert.staticTexts["gpt-5.1"].exists, "The correct model was not registered.")
         #else
-        XCTAssertTrue(alert.staticTexts["gpt-5-chat-latest"].exists, "The correct model was not registered.")
+        XCTAssertTrue(alert.staticTexts["gpt-5.4-mini"].exists, "The correct model was not registered.")
         #endif
 
         let okButton = alert.buttons["OK"]
@@ -70,7 +70,7 @@ final class TestAppLLMOpenAIUITests: TestAppTestCase {
         okButton.tap()
         #else
         XCTAssertTrue(app.staticTexts["Model Selected"].waitForExistence(timeout: 5), "The `Model Selected` alert did not appear.")
-        XCTAssertTrue(app.staticTexts["gpt-5-chat-latest"].exists, "The correct model was not registered.")
+        XCTAssertTrue(app.staticTexts["gpt-5.4-mini"].exists, "The correct model was not registered.")
         let okButton = app.buttons["OK"].firstMatch
         XCTAssert(okButton.wait(for: \.isHittable, toEqual: true, timeout: 5))
         okButton.tap()

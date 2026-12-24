@@ -55,6 +55,28 @@ public enum LLMLocalModel: Sendable {
     case deepseek_r1_distill_qwen_7b_4bit
     /// DeepSeek R1 Distill Llama 8 Billion Parameters, 4-bit Version
     case deepseek_r1_distill_llama_8b_4bit
+    /// Qwen 3, 0.6 Billion Parameters, 4-bit Version
+    case qwen3_0_6B_4bit
+    /// Qwen 3, 1.7 Billion Parameters, 4-bit Version
+    case qwen3_1_7B_4bit
+    /// Qwen 3, 4 Billion Parameters, 4-bit Version
+    case qwen3_4B_4bit
+    /// Qwen 3, 8 Billion Parameters, 4-bit Version
+    case qwen3_8B_4bit
+    /// Gemma 3, 1 Billion Parameters, Instruction-Tuned, Quantization-Aware Trained, 4-bit Version
+    case gemma_3_1b_it_4bit
+    /// Gemma 3n, 2 Billion Effective Parameters, Instruction-Tuned, 4-bit Version
+    case gemma_3n_e2b_it_4bit
+    /// Gemma 3n, 4 Billion Effective Parameters, Instruction-Tuned, 4-bit Version
+    case gemma_3n_e4b_it_4bit
+    /// SmolLM 3, 3 Billion Parameters, 4-bit Version
+    case smolLM3_3B_4bit
+    /// LFM 2, 1.2 Billion Parameters, 4-bit Version
+    case lfm2_1_2B_4bit
+    /// Granite 3.3, 2 Billion Parameters, Instruction-Tuned, 4-bit Version
+    case granite3_3_2B_4bit
+    /// gpt-oss, 20 Billion Parameters, 4-bit Version
+    case gptOss_20b
     /// Set the Huggingface ID of the model. e.g. "\<USER\>/\<MODEL\>"
     case custom(id: String)
     
@@ -105,6 +127,28 @@ public enum LLMLocalModel: Sendable {
             return "mlx-community/DeepSeek-R1-Distill-Qwen-7B-4bit"
         case .deepseek_r1_distill_llama_8b_4bit:
             return "mlx-community/DeepSeek-R1-Distill-Llama-8B-4bit-mlx"
+        case .qwen3_0_6B_4bit:
+            return "mlx-community/Qwen3-0.6B-4bit"
+        case .qwen3_1_7B_4bit:
+            return "mlx-community/Qwen3-1.7B-4bit"
+        case .qwen3_4B_4bit:
+            return "mlx-community/Qwen3-4B-4bit"
+        case .qwen3_8B_4bit:
+            return "mlx-community/Qwen3-8B-4bit"
+        case .gemma_3_1b_it_4bit:
+            return "mlx-community/gemma-3-1b-it-qat-4bit"
+        case .gemma_3n_e2b_it_4bit:
+            return "mlx-community/gemma-3n-E2B-it-lm-4bit"
+        case .gemma_3n_e4b_it_4bit:
+            return "mlx-community/gemma-3n-E4B-it-lm-4bit"
+        case .smolLM3_3B_4bit:
+            return "mlx-community/SmolLM3-3B-4bit"
+        case .lfm2_1_2B_4bit:
+            return "mlx-community/LFM2-1.2B-4bit"
+        case .granite3_3_2B_4bit:
+            return "mlx-community/granite-3.3-2b-instruct-4bit"
+        case .gptOss_20b:
+            return "mlx-community/gpt-oss-20b-MXFP4-Q8"
         case .custom(let id):
             return id
         }
