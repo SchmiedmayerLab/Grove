@@ -214,8 +214,12 @@ struct GuideFormComparisonTests {
 
     /// The pair rules leave a condition quantity without an outcome when its unit code lacks the system, which qty-3
     /// requires, or when it has a comparator. A Grove condition cannot state that, so the import refuses both.
-    @Test(arguments: [["value": 1, "code": "kg"], ["value": 1, "comparator": "<", "system": "http://unitsofmeasure.org", "code": "kg"]])
-    func conditionQuantityWithoutOutcomeIsRefused(quantity: [String: any Sendable]) throws {
+    @Test(arguments: [
+        #"{"value": 1, "code": "kg"}"#,
+        #"{"value": 1, "comparator": "<", "system": "http://unitsofmeasure.org", "code": "kg"}"#
+    ])
+    func conditionQuantityWithoutOutcomeIsRefused(quantity: String) throws {
+        let quantity = try JSONSerialization.jsonObject(with: Data(quantity.utf8))
         #expect(throws: (any Error).self) {
             try Self.form(condition: ["answerQuantity": quantity], operation: "=", answers: [])
         }

@@ -112,6 +112,23 @@ extension QuestionnaireResponses {
         return leftDay.count == rightDay.count && !leftDay.isEmpty ? .orderedSame : nil
     }
 
+    /// Renders a date bound for a validation message with the components it states, so `2026-08` reads "August 2026".
+    private static func formattedDate(_ bound: DateComponents, in calendar: Calendar) -> String {
+        guard let date = calendar.date(from: bound) else {
+            return bound.description
+        }
+        let style: Date.FormatStyle = if bound.month == nil {
+            .dateTime.year()
+        } else if bound.day == nil {
+            .dateTime.year().month(.wide)
+        } else if bound.hour == nil {
+            .dateTime.year().month().day()
+        } else {
+            .dateTime
+        }
+        return date.formatted(style)
+    }
+
     /// Renders an hour/minute/second bound like "9:30 AM" for a validation message.
     ///
     /// The components are anchored to the fixed reference date, not today: `date(bySettingHour:)`
@@ -241,12 +258,10 @@ extension QuestionnaireResponses {
             case .dateOnly, .dateAndTime:
                 // A bound holds only when the answer provably lies within it, as in the pair rules.
                 if let minValue = config.minValue, Self.order(minValue, response, in: cal).map({ $0 == .orderedDescending }) ?? true {
-                    let shown = cal.date(from: minValue).map { $0.formatted(.dateTime) } ?? minValue.description
-                    return .invalid(message: "Must be after \(shown)", bundle: .module)
+                    return .invalid(message: "Must be after \(Self.formattedDate(minValue, in: cal))", bundle: .module)
                 }
                 if let maxValue = config.maxValue, Self.order(response, maxValue, in: cal).map({ $0 == .orderedDescending }) ?? true {
-                    let shown = cal.date(from: maxValue).map { $0.formatted(.dateTime) } ?? maxValue.description
-                    return .invalid(message: "Must be before \(shown)", bundle: .module)
+                    return .invalid(message: "Must be before \(Self.formattedDate(maxValue, in: cal))", bundle: .module)
                 }
                 return .ok
             }

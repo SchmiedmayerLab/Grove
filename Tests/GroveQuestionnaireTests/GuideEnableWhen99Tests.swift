@@ -52,7 +52,12 @@ struct GuideEnableWhen99Tests {
         .init(type: "date", bound: "minValue", value: "2026-08", answer: "2026-08-15", isValid: false),
         .init(type: "date", bound: "minValue", value: "2026-07", answer: "2026-08-15", isValid: true),
         .init(type: "date", bound: "maxValue", value: "2026", answer: "2026-05-01", isValid: false),
+        .init(type: "date", bound: "maxValue", value: "2026-08", answer: "2026-07-31", isValid: true),
+        // So does a partial answer.
         .init(type: "dateTime", bound: "minValue", value: "2026-08", answer: "2026-08", isValid: true),
+        .init(type: "dateTime", bound: "minValue", value: "2026-08-15", answer: "2026-08", isValid: false),
+        .init(type: "date", bound: "maxValue", value: "2026-08", answer: "2026", isValid: false),
+        .init(type: "date", bound: "maxValue", value: "2026-08", answer: "2026-07", isValid: true),
         .init(type: "date", bound: "maxValue", value: "2026-08-31", answer: "2026-08-31", isValid: true),
         .init(type: "date", bound: "maxValue", value: "2026-08-31", answer: "2026-09-01", isValid: false),
         // Two values with a time compare as instants, whatever their offsets.
@@ -266,7 +271,10 @@ struct GuideEnableWhen99Tests {
         let decoded = try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: JSONSerialization.data(withJSONObject: questionnaire))
         let form = try GroveQuestionnaire.Questionnaire(decoded, clock: questionnaireResponseTestClock)
         let task = try #require(form.sections.flatMap(\.tasks).first)
-        #expect(QuestionnaireResponses(questionnaire: form).validateResponse(for: task).isOk == testCase.isValid)
+        let responses = QuestionnaireResponses(questionnaire: form)
+        // Without an answer, every bound would hold.
+        #expect(responses.hasResponse(for: task))
+        #expect(responses.validateResponse(for: task).isOk == testCase.isValid)
     }
 
     /// A quantity bound with a comparator states no value an answer could meet, so the import refuses it.

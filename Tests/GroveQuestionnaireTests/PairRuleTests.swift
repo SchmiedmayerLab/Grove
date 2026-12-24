@@ -259,16 +259,23 @@ struct GroveQuestionnaireFHIRPairRuleTests {
         #expect(issues.first?.path == "Questionnaire.item[0].item[0]._text.extension")
     }
 
-    @Test("Partial dateTime bounds order valid civil values", arguments: [true, false])
+    @Test("Partial dateTime bounds order values that differ in a component both state", arguments: [true, false])
     func validatesPartialDateTimeBounds(minimum: Bool) throws {
         let url = minimum ? minValue : maxValue
-        let (bound, answer) = minimum ? ("2026", "2026-12") : ("2026-12", "2026")
+        let (bound, answer) = minimum ? ("2025", "2026-12") : ("2026-12", "2025")
         let accepted = try dateTimeBoundPair(url: url, bound: bound, answer: answer)
         let validator = PairValidator()
         try validator.validate(questionnaire: accepted.questionnaire, response: accepted.response)
 
         let rejected = try dateTimeBoundPair(url: url, bound: answer, answer: bound)
         #expect(validator.issues(questionnaire: rejected.questionnaire, response: rejected.response).map(\.code) == [.answerValueBound])
+    }
+
+    @Test("A partial dateTime proves no bound within its own period", arguments: [true, false], [("2026", "2026-12"), ("2026-12", "2026")])
+    func rejectsOverlappingPartialDateTimeBounds(minimum: Bool, values: (bound: String, answer: String)) throws {
+        let pair = try dateTimeBoundPair(url: minimum ? minValue : maxValue, bound: values.bound, answer: values.answer)
+        let issues = PairValidator().issues(questionnaire: pair.questionnaire, response: pair.response)
+        #expect(issues.map(\.code) == [.answerValueBound])
     }
 
     @Test("Equivalent offset dateTimes satisfy inclusive bounds at either precision", arguments: [true, false], [true, false])
