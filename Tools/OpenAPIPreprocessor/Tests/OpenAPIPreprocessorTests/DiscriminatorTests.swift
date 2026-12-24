@@ -67,19 +67,21 @@ struct DiscriminatorTests {
         ) { $0.addDiscriminatorMappings(to: Specification.mappedUnions) }
     }
 
-    @Test("A discriminator without a mapping is removed, and a property with that name stays")
-    func removesUnmappedDiscriminators() throws {
+    @Test("A discriminator without a complete mapping is removed, and a property with that name stays")
+    func removesIncompleteDiscriminators() throws {
         try expect(
             """
             Format: { oneOf: [{ $ref: "#/Text" }], discriminator: { propertyName: type } }
+            Output: { oneOf: [{ $ref: "#/Text" }, { $ref: "#/Audio" }], discriminator: { propertyName: type, mapping: { audio: "#/Audio" } } }
             Tool: { oneOf: [{ $ref: "#/Function" }], discriminator: { propertyName: type, mapping: { function: "#/Function" } } }
             Other: { properties: { discriminator: { type: string } } }
             """,
             becomes: """
             Format: { oneOf: [{ $ref: "#/Text" }] }
+            Output: { oneOf: [{ $ref: "#/Text" }, { $ref: "#/Audio" }] }
             Tool: { oneOf: [{ $ref: "#/Function" }], discriminator: { propertyName: type, mapping: { function: "#/Function" } } }
             Other: { properties: { discriminator: { type: string } } }
             """
-        ) { $0.removeUnmappedDiscriminators() }
+        ) { $0.removeIncompleteDiscriminators() }
     }
 }

@@ -2422,10 +2422,6 @@ components:
       - $ref: "#/components/schemas/InputImageContent"
       - $ref: "#/components/schemas/InputFileContent"
       - $ref: "#/components/schemas/ToolAudioContent"
-      discriminator:
-        propertyName: type
-        mapping:
-          input_audio: "#/components/schemas/ToolAudioContent"
     FunctionObject:
       x-openai-structured-output: function
       type: object

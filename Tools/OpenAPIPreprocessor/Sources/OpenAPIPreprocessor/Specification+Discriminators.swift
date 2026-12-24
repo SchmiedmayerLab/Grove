@@ -35,13 +35,19 @@ extension Specification {
         }
     }
 
-    /// Removes every `discriminator` that has no `mapping`.
+    /// Removes every `discriminator` whose `mapping` is missing or does not cover all members of the union.
     ///
-    /// The generated code would only accept the schema names as its values, and the API never sends those. Without a
-    /// discriminator, the generated code tries each member of the union, whose `type` only matches its own value.
-    mutating func removeUnmappedDiscriminators() {
+    /// The generated code would only accept the schema names as the values of the other members, and the API never sends those.
+    /// Without a discriminator, the generated code uses the first member that decodes. In the answers of the API, the `type` of
+    /// a member only matches its own value. The input items of a request are less strict, but Grove only encodes them.
+    mutating func removeIncompleteDiscriminators() {
         root.transformMappings { union in
-            if let discriminator = union["discriminator"], discriminator["propertyName"] != nil, discriminator["mapping"] == nil {
+            guard let discriminator = union["discriminator"], discriminator["propertyName"] != nil else {
+                return
+            }
+            let members = (union["oneOf"] ?? union["anyOf"])?.array().compactMap { $0["$ref"] } ?? []
+            let mapped = discriminator["mapping"]?.mapping.map { Array($0.values) } ?? []
+            if mapped.isEmpty || !Set(members).isSubset(of: mapped) {
                 union["discriminator"] = nil
             }
         }

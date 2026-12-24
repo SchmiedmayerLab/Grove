@@ -76,7 +76,7 @@ struct Specification {
         removeRequiredOnlyAnyOf()
         moveRequiredToArrayItems()
         addDiscriminatorMappings(to: Self.mappedUnions)
-        removeUnmappedDiscriminators()
+        removeIncompleteDiscriminators()
     }
 
     /// The specification as YAML with the Grove file header.
