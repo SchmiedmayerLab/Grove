@@ -8,7 +8,7 @@
 
 import XCTest
 import XCTestExtensions
-import XCTGroveQuestionnaire
+@_spi(TestingSupport) import XCTGroveQuestionnaire
 
 
 /// Getting around the catalog app. Everything inside a questionnaire belongs to ``questionnaire``.
@@ -126,15 +126,13 @@ class TestAppUITests: XCTestCase, @unchecked Sendable {
     /// Opens one of the authoring routes from the front page.
     @MainActor
     func open(_ route: Route) {
-        tap(app.buttons["Route:\(route.rawValue)"])
-        XCTAssert(waitUntil(timeout: 10) { app.navigationBars[route.rawValue].exists })
+        XCTAssert(tap(app.buttons["Route:\(route.rawValue)"]) { app.navigationBars[route.rawValue].exists })
     }
 
     /// Opens one of the renderer's own option pages from the front page.
     @MainActor
     func open(_ option: RendererOption) {
-        tap(app.buttons["Renderer:\(option.rawValue)"])
-        XCTAssert(waitUntil(timeout: 10) { app.navigationBars[option.rawValue].exists })
+        XCTAssert(tap(app.buttons["Renderer:\(option.rawValue)"]) { app.navigationBars[option.rawValue].exists })
     }
 
     /// Opens a catalog row, which presents its questionnaire straight away.
@@ -142,22 +140,21 @@ class TestAppUITests: XCTestCase, @unchecked Sendable {
     /// - parameter pageTitle: The title the first page carries, when it differs from the row's.
     @MainActor
     func startExample(_ title: String, titled pageTitle: String? = nil) {
-        tap(app.buttons["Example:\(title)"])
+        tap(app.buttons["Example:\(title)"]) { questionnaire.isPresented }
         waitForQuestionnaire(titled: pageTitle ?? title)
     }
 
     /// Opens a FHIR row, which leads to the resource before it leads to the renderer.
     @MainActor
     func openFHIRExample(_ title: String) {
-        tap(app.buttons["Example:\(title)"])
-        XCTAssert(waitUntil(timeout: 10) { app.buttons["StartQuestionnaire"].exists })
+        XCTAssert(tap(app.buttons["Example:\(title)"]) { app.buttons["StartQuestionnaire"].exists })
     }
 
     /// Opens a FHIR row and starts the questionnaire from the resource's detail page.
     @MainActor
     func startFHIRExample(_ title: String, titled pageTitle: String? = nil) {
         openFHIRExample(title)
-        tap(app.buttons["StartQuestionnaire"])
+        tap(app.buttons["StartQuestionnaire"]) { questionnaire.isPresented }
         waitForQuestionnaire(titled: pageTitle ?? title)
     }
 
@@ -184,12 +181,13 @@ class TestAppUITests: XCTestCase, @unchecked Sendable {
         waitForQuestionnaire(titled: pageTitle ?? title, timeout: Self.launchTimeout)
     }
 
-    /// Scrolls the enclosing list until the element can be tapped, then taps it.
+    /// Scrolls the enclosing list until the element can be tapped, then taps it until it takes effect.
     ///
     /// The attempt count is generous because an accessibility text size can stretch a page to
     /// several times its usual length, and eight swipes stopped short of the foot of one.
     @MainActor
-    func tap(_ element: XCUIElement, scrollAttempts: Int = 20) {
+    @discardableResult
+    func tap(_ element: XCUIElement, scrollAttempts: Int = 20, until hasTakenEffect: () -> Bool) -> Bool {
         for _ in 0..<scrollAttempts {
             // An answer or a swipe scrolls the page a moment later, and XCTest does not wait for that; asking
             // whether a control is hittable while it is still moving fails the test.
@@ -197,14 +195,23 @@ class TestAppUITests: XCTestCase, @unchecked Sendable {
                 element.waitUntilSettled(timeout: 2)
             }
             guard !element.isHittable else {
-                element.tap()
-                return
+                return questionnaire.tap(element, until: hasTakenEffect)
             }
             app.swipeUp()
         }
         XCTAssert(waitUntil(timeout: 10) { element.isHittable })
         element.waitUntilSettled(timeout: 2)
-        element.tap()
+        return questionnaire.tap(element, until: hasTakenEffect)
+    }
+
+    /// Waits until the page on screen is the only one with a section text, and that text is the expected one.
+    ///
+    /// A page pushed over another leaves both texts in the tree for a moment, and reading the label of an identifier
+    /// two elements share fails the test.
+    @MainActor
+    func waitForSectionIntro(_ isExpected: (String) -> Bool) -> Bool {
+        let intros = app.staticTexts.matching(identifier: "SectionIntro")
+        return waitUntil(timeout: 10) { intros.count == 1 && (try? intros.firstMatch.snapshot()).map { isExpected($0.label) } == true }
     }
 
     /// Walks back up to the front page, where the responses collected so far are listed.
@@ -216,8 +223,11 @@ class TestAppUITests: XCTestCase, @unchecked Sendable {
             guard !rootBar.exists, waitUntil(timeout: 5, { backButton.isHittable }) else {
                 break
             }
-            backButton.tap()
-            waitUntil(timeout: 2) { rootBar.exists }
+            guard let bar = try? app.navigationBars.firstMatch.snapshot().identifier, questionnaire.tap(backButton, until: {
+                (try? app.navigationBars.firstMatch.snapshot()).map { $0.identifier != bar } == true
+            }) else {
+                break
+            }
         }
         XCTAssert(waitUntil(timeout: 10) { rootBar.exists })
     }
@@ -227,12 +237,25 @@ class TestAppUITests: XCTestCase, @unchecked Sendable {
     func assertResponseWasCollected(from title: String, count: Int = 1) {
         returnToRootPage()
         XCTAssert(waitUntil(timeout: 10) { app.staticTexts["Completed, \(count)"].exists })
-        XCTAssert(app.buttons["Response:\(title)"].exists)
+        XCTAssert(waitUntil(timeout: 10) { app.buttons["Response:\(title)"].exists })
     }
 
     @MainActor
     private func waitForQuestionnaire(titled title: String, timeout: TimeInterval = QuestionnaireSheetNavigator.defaultTimeout) {
         XCTAssert(questionnaire.waitUntilPresented(timeout: timeout))
         XCTAssert(questionnaire.waitUntilTitled(title))
+    }
+}
+
+
+extension XCUIElement {
+    /// Whether typing goes into this element; XCTest knows, but offers it only to predicates.
+    var hasKeyboardFocus: Bool {
+        (value(forKey: "hasKeyboardFocus") as? Bool) ?? false
+    }
+
+    /// Whether the element is there and holds `value`; asking a missing element for its value fails the test.
+    func holds(_ value: String) -> Bool {
+        (try? snapshot())?.value as? String == value
     }
 }
