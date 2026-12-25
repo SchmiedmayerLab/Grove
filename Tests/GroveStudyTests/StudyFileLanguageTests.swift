@@ -100,13 +100,14 @@ struct StudyFileLanguageTests {
     
     @Test
     func aFileInTheRequestedOrFallbackLanguageComesFirst() throws {
-        let localizations = ["en-NZ", "de-CA", "en-GB", "es-CA", "en-AU", "en-CA"]
+        let localizations = ["en-NZ", "de-CA", "fr-FR", "en-GB", "es-CA", "fr-BE", "en-AU", "en-CA"]
         let files = try localizations.map { try Self.file(Self.article, $0, Self.articleText(title: $0)) }
         try Self.withBundle(components: [Self.components[0]], files: files) { bundle in
             // Several English files suit each of these locales equally. A file that only shares the region does not come before them.
-            for locale in ["en_US", "fr_FR", "fr_CA"] {
+            for locale in ["en_US", "it_IT", "it_CA"] {
                 #expect(bundle.resolve(Self.article, in: Locale(identifier: locale))?.lastPathComponent == "Welcome+en-AU.md", "\(locale)")
             }
+            #expect(bundle.resolve(Self.article, in: Locale(identifier: "fr_CA"))?.lastPathComponent == "Welcome+fr-BE.md")
             #expect(bundle.resolve(Self.article, in: Locale(identifier: "de_DE"))?.lastPathComponent == "Welcome+de-CA.md")
         }
     }
