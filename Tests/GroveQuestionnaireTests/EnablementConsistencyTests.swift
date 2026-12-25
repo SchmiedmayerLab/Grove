@@ -204,7 +204,7 @@ struct EnablementConsistencyTests {
         let limit = GroveQuestionnaire.Questionnaire.maximumItemNesting
         let nested = (0..<limit).reversed().reduce(JSONObject()) { child, level in
             var item = Self.item("q\(level)", "boolean", adding: child.isEmpty ? [:] : ["item": [child]])
-            item["enableBehavior"] = level.isMultiple(of: 2) ? "any" : "all"
+            item["enableBehavior"] = level.isMultiple(of: 2) ? "all" : "any"
             item["enableWhen"] = [
                 Self.equals("first", "answerBoolean", true),
                 Self.equals(level == 0 ? "second" : "q\(level - 1)", "answerBoolean", true)

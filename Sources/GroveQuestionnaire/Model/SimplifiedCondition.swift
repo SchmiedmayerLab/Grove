@@ -11,7 +11,7 @@ import Foundation
 
 /// A simplified condition, built once from the innermost conditions outwards.
 ///
-/// Its parts are simplified too, so they compare and hash as they are. A `Condition` simplifies itself whenever it is compared
+/// ``init(_:)`` simplifies every part too, so the values it creates compare and hash as they are. A `Condition` simplifies itself whenever it is compared
 /// or hashed, so simplifying one through sets of conditions would repeat the work at every level.
 @available(iOS 18, macOS 15, watchOS 11, *)
 indirect enum SimplifiedCondition: Hashable {

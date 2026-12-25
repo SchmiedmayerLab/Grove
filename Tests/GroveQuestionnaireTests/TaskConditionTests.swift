@@ -49,6 +49,56 @@ struct TaskConditionTests {
         #expect(Set<C>([.any([.all([first, second])]), .all([second, first])]).count == 1)
     }
 
+    /// `==` simplifies both sides, so this looks at the cases themselves.
+    @Test
+    func simplifiedConditionsHaveNoRedundantParts() {
+        func parts(_ condition: C) -> String {
+            switch condition {
+            case .not(let inner): "not(\(parts(inner)))"
+            case .any(let conditions): "any(\(conditions.map(parts).sorted().joined(separator: " ")))"
+            case .all(let conditions): "all(\(conditions.map(parts).sorted().joined(separator: " ")))"
+            case .hasResponse(let taskId): taskId
+            default: "?"
+            }
+        }
+        let first: C = .hasResponse(taskId: "a"), second: C = .hasResponse(taskId: "b"), third: C = .hasResponse(taskId: "c")
+        #expect(parts(C.all([first]).simplified()) == "a")
+        #expect(parts(C.not(.not(first)).simplified()) == "a")
+        #expect(parts(C.not(false).simplified()) == "all()")
+        #expect(parts(C.any([first, true]).simplified()) == "all()")
+        #expect(parts(C.all([first, false]).simplified()) == "any()")
+        #expect(parts(C.any([first, false]).simplified()) == "a")
+        #expect(parts(C.all([first, .all([second, .all([third])])]).simplified()) == "all(a b c)")
+        #expect(parts(C.any([first, .any([second, .all([third])])]).simplified()) == "any(a b c)")
+        #expect(parts(C.all([first, .any([second, third])]).simplified()) == "all(a any(b c))")
+    }
+
+    /// Progress asks whether the enablement of a task can still change. Asking twice per level would not end at this depth.
+    @Test(.timeLimit(.minutes(1)))
+    func alternatingConditionsAreSettledOnce() throws {
+        let done: C = .hasResponse(taskId: "done")
+        let condition = (0..<60).reduce(C.hasResponse(taskId: "pending")) { inner, level in
+            level.isMultiple(of: 2) ? .all([inner, done]) : .any([inner, .not(done)])
+        }
+        let responses = QuestionnaireResponses(questionnaire: Questionnaire(
+            metadata: .init(id: "", url: nil, title: "", explainer: ""),
+            sections: [
+                .init(id: "", tasks: [
+                    .init(id: "done", title: "Done", kind: .boolean),
+                    .init(id: "pending", title: "Pending", kind: .boolean),
+                    .init(id: "gated", title: "Gated", kind: .boolean, enabledCondition: condition)
+                ])
+            ]
+        ))
+        let gated = try #require(responses.questionnaire.sections.first?.tasks.last)
+        responses.responses["done"] = .init(value: .bool(true))
+        #expect(!responses.isEnablementSettled(for: gated))
+        #expect(!responses.shouldEnable(task: gated))
+        responses.responses["pending"] = .init(value: .bool(true))
+        #expect(responses.isEnablementSettled(for: gated))
+        #expect(responses.shouldEnable(task: gated))
+    }
+
     /// Work that multiplied with every level of a condition would not end at this depth.
     @Test(.timeLimit(.minutes(1)))
     func alternatingConditionsAreSimplifiedOnce() {
