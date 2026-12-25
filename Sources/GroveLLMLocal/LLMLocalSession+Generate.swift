@@ -104,17 +104,7 @@ extension LLMLocalSession {
         modelContext: ModelContext,
         continuationObserver: ContinuationObserver<String, any Error>
     ) async throws {
-        let gate = InferenceGate {
-            StreamOrDevice.default.stream.synchronize()
-        }
-        await gate.followAppActivity { [weak self] isPaused in
-            // The gate can outlive the generation, so the outcome of the generation stays unchanged.
-            guard let self, state == (isPaused ? .generating : .paused) else {
-                return
-            }
-            state = isPaused ? .paused : .generating
-        }
-        let (generations, task) = try generateTask(for: modelInput, modelContext: modelContext, gate: gate)
+        let (generations, task) = try generateTask(for: modelInput, modelContext: modelContext, gate: await inferenceGate())
         let interactionId = LLMInteractionId()
         var reasoning = ""
         var answer = ""
@@ -162,6 +152,22 @@ extension LLMLocalSession {
     }
     
     // periphery:ignore - called only from physical-device builds (the scan indexes a simulator destination)
+    /// A gate that pauses the generation and updates the ``state`` while the app is not active.
+    private func inferenceGate() async -> InferenceGate {
+        let gate = InferenceGate {
+            StreamOrDevice.default.stream.synchronize()
+        }
+        await gate.followAppActivity { [weak self] isPaused in
+            // The gate can outlive the generation, so the outcome of the generation stays unchanged.
+            guard let self, state == (isPaused ? .generating : .paused) else {
+                return
+            }
+            state = isPaused ? .paused : .generating
+        }
+        return gate
+    }
+    
+    // periphery:ignore - called only from physical-device builds (the scan indexes a simulator destination)
     /// Starts the generation, which separates the reasoning of the model from its answer.
     private func generateTask(
         for modelInput: LMInput,
@@ -190,13 +196,24 @@ extension LLMLocalSession {
             tokenizer: modelContext.tokenizer
         )
         
-        return MLXLMCommon.generateTask(
-            promptTokenCount: modelInput.text.tokens.size,
-            modelConfiguration: configuration,
-            tokenizer: modelContext.tokenizer,
-            iterator: try PausingTokenIterator(input: modelInput, model: modelContext.model, parameters: generationParameters, gate: gate),
-            reasoningPrimedInside: promptOpensReasoning
-        )
+        do {
+            let (generations, task) = MLXLMCommon.generateTask(
+                promptTokenCount: modelInput.text.tokens.size,
+                modelConfiguration: configuration,
+                tokenizer: modelContext.tokenizer,
+                iterator: try PausingTokenIterator(input: modelInput, model: modelContext.model, parameters: generationParameters, gate: gate),
+                reasoningPrimedInside: promptOpensReasoning
+            )
+            // Independent of the consumer, which needs the main thread. The main thread waits for the gate when the app enters the background.
+            Task {
+                await task.value
+                gate.finish()
+            }
+            return (generations, task)
+        } catch {
+            gate.finish()
+            throw error
+        }
     }
     
     // periphery:ignore - called only from physical-device builds (the scan indexes a simulator destination)

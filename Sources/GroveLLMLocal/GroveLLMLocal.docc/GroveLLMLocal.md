@@ -102,7 +102,7 @@ struct LLMLocalDemoView: View {
 
 iOS does not allow apps to use the GPU in the background. The ``LLMLocalSession`` therefore pauses the generation while the app is not active, for example when the device is locked, and continues it at the same position once the app is active again. The stream of ``LLMLocalSession/generate()`` stays open, so no additional code is needed.
 
-The ``LLMLocalSession/state`` is `paused` in the meantime. If the system ends the app in the background, the paused output is lost.
+The ``LLMLocalSession/state`` is `paused` in the meantime. The model stays in memory during the pause, and ``LLMLocalSession/cancel()`` takes effect once the app is active again. If the system ends the app in the background, the paused output is lost. The mock session of the simulator does not pause.
 
 ### Offloading
 

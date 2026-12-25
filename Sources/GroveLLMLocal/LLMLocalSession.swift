@@ -166,7 +166,9 @@ public final class LLMLocalSession: LLMSession, Sendable {
                 }
 
                 // Execute the output generation of the LLM
-                await self._generate(with: continuationObserver)
+                await withTaskExecutorPreference(InferenceExecutor()) {
+                    await self._generate(with: continuationObserver)
+                }
             }
         }
     }

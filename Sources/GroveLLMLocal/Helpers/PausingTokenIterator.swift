@@ -28,23 +28,16 @@ struct PausingTokenIterator: TokenIteratorProtocol {
         var parameters = parameters
         // MLX processes a long prompt in several parts and calls this closure after each of them.
         parameters.prefill.progress = { _, _ in
-            gate.leave()
-            gate.enter()
+            gate.checkpoint()
         }
-        gate.enter()
-        defer {
-            gate.leave()
-        }
+        gate.checkpoint()
         self.base = try TokenIterator(input: input, model: model, parameters: parameters)
         self.gate = gate
     }
     
     
     mutating func next() -> Int? {
-        gate.enter()
-        defer {
-            gate.leave()
-        }
+        gate.checkpoint()
         return base.next()
     }
 }
