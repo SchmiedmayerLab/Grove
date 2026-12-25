@@ -10,6 +10,7 @@ import Foundation
 #if MLX
 import GroveChat
 import GroveLLM
+import MLX
 import MLXLMCommon
 import os
 
@@ -103,7 +104,17 @@ extension LLMLocalSession {
         modelContext: ModelContext,
         continuationObserver: ContinuationObserver<String, any Error>
     ) async throws {
-        let (generations, task) = try generateTask(for: modelInput, modelContext: modelContext)
+        let gate = InferenceGate {
+            StreamOrDevice.default.stream.synchronize()
+        }
+        await gate.followAppActivity { [weak self] isPaused in
+            // The gate can outlive the generation, so the outcome of the generation stays unchanged.
+            guard let self, state == (isPaused ? .generating : .paused) else {
+                return
+            }
+            state = isPaused ? .paused : .generating
+        }
+        let (generations, task) = try generateTask(for: modelInput, modelContext: modelContext, gate: gate)
         let interactionId = LLMInteractionId()
         var reasoning = ""
         var answer = ""
@@ -152,7 +163,11 @@ extension LLMLocalSession {
     
     // periphery:ignore - called only from physical-device builds (the scan indexes a simulator destination)
     /// Starts the generation, which separates the reasoning of the model from its answer.
-    private func generateTask(for modelInput: LMInput, modelContext: ModelContext) throws -> (AsyncStream<Generation>, Task<Void, Never>) {
+    private func generateTask(
+        for modelInput: LMInput,
+        modelContext: ModelContext,
+        gate: InferenceGate
+    ) throws -> (AsyncStream<Generation>, Task<Void, Never>) {
         var configuration = modelContext.configuration
         // The session offers no tools, but MLX always searches the answer for tool calls and removes them.
         // The default format also matches plain JSON. The marker of the LFM 2 format does not occur in regular answers.
@@ -179,7 +194,7 @@ extension LLMLocalSession {
             promptTokenCount: modelInput.text.tokens.size,
             modelConfiguration: configuration,
             tokenizer: modelContext.tokenizer,
-            iterator: try TokenIterator(input: modelInput, model: modelContext.model, parameters: generationParameters),
+            iterator: try PausingTokenIterator(input: modelInput, model: modelContext.model, parameters: generationParameters, gate: gate),
             reasoningPrimedInside: promptOpensReasoning
         )
     }
