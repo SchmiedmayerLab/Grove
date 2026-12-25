@@ -102,8 +102,8 @@ public struct ProviderNativeRecording: Sendable {
             throw ValidationError.invalidInterval
         }
         do {
-            var scanner = try StrictJSONScanner(file.decodedPayload(maximumByteCount: maximumByteCount))
-            try scanner.validate()
+            let payload = try file.decodedPayload(maximumByteCount: maximumByteCount)
+            try StrictJSONScanner(payload.span).validate()
         } catch {
             try Task.checkCancellation()
             throw ValidationError.invalidJSON
