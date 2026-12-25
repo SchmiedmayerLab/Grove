@@ -189,7 +189,6 @@ var dependencies: [Package.Dependency] = [
 // Linux products, which breaks graph loading outright.
 dependencies += [
     .package(url: "https://github.com/firebase/firebase-ios-sdk.git", from: "13.2.0"),
-    .package(url: "https://github.com/stephencelis/SQLite.swift.git", .upToNextMinor(from: "0.16.0")),
     .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.6.1")
 ]
 #endif
@@ -1522,8 +1521,7 @@ var targets: [Target] = [
                 .target(name: "GroveSchedulerMacros"),
                 .target(name: "GroveViews"),
                 .target(name: "GroveNotifications"),
-                .target(name: "GroveLocalStorage"),
-                .product(name: "SQLite", package: "SQLite.swift")
+                .target(name: "GroveLocalStorage")
             ]
             #endif
             return deps
