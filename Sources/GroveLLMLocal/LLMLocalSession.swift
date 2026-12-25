@@ -8,6 +8,7 @@
 
 #if MLX
 import Foundation
+import GroveFoundation
 public import GroveLLM
 package import Hub
 import MLX
@@ -26,7 +27,7 @@ import os
 /// The ``LLMLocalSession`` exposes its current state via the ``LLMLocalSession/context`` property, containing all the conversational history with the LLM.
 ///
 /// If a model reasons before it answers, the stream contains only the answer. The reasoning is added to the ``LLMLocalSession/context`` with the
-/// `assistantThinking` role.
+/// `assistantThinking` role. ``LLMLocalParameters`` control if the model reasons, and how long its reasoning and answer can be together.
 ///
 /// To offload the model and to free occupied resources by the LLM when not in use, ``LLMLocalSession/offload()`` can be called.
 ///
@@ -79,6 +80,8 @@ public final class LLMLocalSession: LLMSession, Sendable {
 
     /// Holds the currently generating continuations so that we can cancel them if required.
     let continuationHolder = LLMInferenceQueueContinuationHolder()
+    /// Ensures that concurrent calls of ``setup()`` and ``generate()`` load the model only once.
+    let setupSemaphore = AsyncSemaphore(value: 1)
 
     @MainActor public var state: LLMState = .uninitialized
     @MainActor public var context: LLMContext = []
@@ -106,6 +109,7 @@ public final class LLMLocalSession: LLMSession, Sendable {
     /// Initializes the model in advance.
     ///
     /// Calling this method before user interaction prepares the model, which leads to reduced response time for the first prompt.
+    /// The method has no effect if the model is already loaded.
     public func setup() async throws {
         guard await _setup(continuation: nil) else {
             throw LLMLocalError.modelNotReadyYet
@@ -153,14 +157,9 @@ public final class LLMLocalSession: LLMSession, Sendable {
                     return
                 }
 
-                if await self.state == .uninitialized {
-                    guard await self._setup(continuation: continuation) else {
-                        await MainActor.run {
-                            self.state = .error(error: LLMLocalError.modelNotReadyYet)
-                        }
-                        await self.finishGenerationWithError(LLMLocalError.modelNotReadyYet, on: continuation)
-                        return
-                    }
+                guard await self._setup(continuation: continuation) else {
+                    await self.finishGenerationWithError(LLMLocalError.modelNotReadyYet, on: continuation)
+                    return
                 }
 
                 // Execute the output generation of the LLM

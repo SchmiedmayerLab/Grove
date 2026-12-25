@@ -28,6 +28,13 @@ extension LLMLocalSession {
         )
     }
     
+    // periphery:ignore - read only from physical-device builds (the scan indexes a simulator destination)
+    /// The variables that the chat template of the model receives in addition to the messages.
+    private var chatTemplateContext: [String: any Sendable] {
+        // Chat templates that do not support this variable ignore it.
+        schema.parameters.reasoning.map { ["enable_thinking": $0 == .enabled] } ?? [:]
+    }
+    
     // swiftlint:disable:next identifier_name
     func _generate(
         with continuationObserver: ContinuationObserver<String, any Error>
@@ -57,8 +64,11 @@ extension LLMLocalSession {
             await self.context.formattedChat
         }
         
-        guard let modelInput = try? await modelContainer.prepare(input: .init(messages: messages)) else {
-            await handleError("Failed to format chat with given context", error: .illegalContext, continuation: continuationObserver.continuation)
+        let modelInput: LMInput
+        do {
+            modelInput = try await modelContainer.prepare(input: .init(messages: messages, additionalContext: chatTemplateContext))
+        } catch {
+            await handleError("Failed to format chat with given context: \(error)", error: .illegalContext, continuation: continuationObserver.continuation)
             return
         }
 
@@ -97,6 +107,7 @@ extension LLMLocalSession {
         let interactionId = LLMInteractionId()
         var reasoning = ""
         var answer = ""
+        var hasAnswer = false
         var tokenCount = 0
         
         for await generation in generations {
@@ -110,8 +121,9 @@ extension LLMLocalSession {
                 reasoning += text
             case .chunk(let text):
                 answer += text
+                hasAnswer = true
             case .info(let info):
-                log(info)
+                log(info, hasAnswer: hasAnswer)
                 continue
             case .toolCall, .rejectedToolCall, .steering:
                 continue
@@ -144,26 +156,31 @@ extension LLMLocalSession {
         var configuration = modelContext.configuration
         // The session offers no tools, but MLX always searches the answer for tool calls and removes them.
         // The default format also matches plain JSON. The marker of the LFM 2 format does not occur in regular answers.
-        // The GPT-OSS format has to stay, as it also describes how reasoning and answer are separated.
-        if configuration.toolCallFormat != .gptOSS {
+        // Two formats have to stay, as they also describe how reasoning and answer are separated.
+        switch configuration.toolCallFormat {
+        case .gptOSS, .atem:
+            break
+        default:
             configuration.toolCallFormat = .lfm2
         }
         
         // MLX does not know the reasoning format of every model, such as SmolLM3. These models use the common `<think>` tags.
         let reasoning = configuration.reasoningConfig ?? .alwaysOnThinking
         configuration.reasoningConfig = reasoning
+        // The chat templates of some models already open the reasoning in the prompt.
+        // This reads the prompt, which would wait for the GPU once the iterator has started to process it.
+        let promptOpensReasoning = ReasoningEventEmitter.promptEndsInsideReasoning(
+            promptTokens: modelInput.text.tokens.asArray(Int.self),
+            config: reasoning,
+            tokenizer: modelContext.tokenizer
+        )
         
         return MLXLMCommon.generateTask(
             promptTokenCount: modelInput.text.tokens.size,
             modelConfiguration: configuration,
             tokenizer: modelContext.tokenizer,
             iterator: try TokenIterator(input: modelInput, model: modelContext.model, parameters: generationParameters),
-            // The chat templates of some models already open the reasoning in the prompt.
-            reasoningPrimedInside: ReasoningEventEmitter.promptEndsInsideReasoning(
-                promptTokens: modelInput.text.tokens.asArray(Int.self),
-                config: reasoning,
-                tokenizer: modelContext.tokenizer
-            )
+            reasoningPrimedInside: promptOpensReasoning
         )
     }
     
@@ -193,9 +210,18 @@ extension LLMLocalSession {
     }
     
     // periphery:ignore - called only from physical-device builds (the scan indexes a simulator destination)
-    private func log(_ info: GenerateCompletionInfo) {
+    private func log(_ info: GenerateCompletionInfo, hasAnswer: Bool) {
         if info.stopReason == .length {
-            Self.logger.debug("GroveLLMLocal: Max output length exceeded.")
+            if hasAnswer {
+                Self.logger.debug("GroveLLMLocal: Max output length exceeded.")
+            } else {
+                Self.logger.warning(
+                    """
+                    GroveLLMLocal: The model reached the maximum output length while reasoning and gave no answer. \
+                    Increase `LLMLocalParameters.maxOutputLength` or disable the reasoning with `LLMLocalParameters.reasoning`.
+                    """
+                )
+            }
         }
         Self.logger.debug(
             """

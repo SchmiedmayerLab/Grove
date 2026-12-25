@@ -8,6 +8,7 @@
 
 #if MLX
 package import Foundation
+import GroveFoundation
 import Hub
 import MLXLLM
 import MLXLMCommon
@@ -15,6 +16,18 @@ import MLXLMCommon
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension LLMLocalSession {
+    /// Indicates if the session can generate without loading the model first.
+    ///
+    /// The ``state`` does not tell this, as it also describes the outcome of the last generation.
+    @MainActor private var isModelLoaded: Bool {
+#if targetEnvironment(simulator)
+        // The mock session has no model.
+        state != .uninitialized
+#else
+        modelContainer != nil
+#endif
+    }
+    
     /// The directory in which the files of a model are stored.
     ///
     /// - Parameter modelID: The Huggingface ID of the model.
@@ -30,11 +43,38 @@ extension LLMLocalSession {
         return LLMLocalModelFiles.areComplete(files?.map(\.lastPathComponent) ?? [])
     }
     
-    // swiftlint:disable:next identifier_name
-    internal func _setup(continuation: AsyncThrowingStream<String, any Error>.Continuation?) async -> Bool {
+    /// Loads the model, unless it is already loaded.
+    ///
+    /// Concurrent calls wait for each other, so that the model is loaded only once.
+    func _setup(continuation: AsyncThrowingStream<String, any Error>.Continuation?) async -> Bool { // swiftlint:disable:this identifier_name
+        await setupSemaphore.wait()
+        defer {
+            setupSemaphore.signal()
+        }
+        
+        if await isModelLoaded {
+            return true
+        }
 #if targetEnvironment(simulator)
-        return await _mockSetup(continuation: continuation)
+        await mockSetup()
+        return true
 #else
+        return await loadModel(continuation: continuation)
+#endif
+    }
+    
+#if targetEnvironment(simulator)
+    private func mockSetup() async {
+        await MainActor.run {
+            self.state = .loading
+        }
+        try? await Task.sleep(for: .seconds(1))
+        await MainActor.run {
+            self.state = .ready
+        }
+    }
+#else
+    private func loadModel(continuation: AsyncThrowingStream<String, any Error>.Continuation?) async -> Bool {
         await MainActor.run {
             self.state = .loading
         }
@@ -56,7 +96,10 @@ extension LLMLocalSession {
                 using: TransformersTokenizerLoader(chatTemplate: self.schema.parameters.chatTemplate)
             )
             await modelContainer.update { modelContext in
-                modelContext.configuration.extraEOSTokens = self.schema.parameters.extraEOSTokens
+                let extraEOSTokens = self.schema.parameters.extraEOSTokens
+                modelContext.configuration.extraEOSTokens = extraEOSTokens
+                // MLX only compares `extraEOSTokens` with single tokens. The stop strings also match text that spans several tokens.
+                modelContext.configuration.stopStrings = (modelContext.configuration.stopStrings ?? []).union(extraEOSTokens)
             }
             
             let numParams = await modelContainer.perform { modelContext in
@@ -77,18 +120,7 @@ extension LLMLocalSession {
             return false
         }
         return true
+    }
 #endif
-    }
-    
-    private func _mockSetup(continuation _: AsyncThrowingStream<String, any Error>.Continuation?) async -> Bool {
-        await MainActor.run {
-            self.state = .loading
-        }
-        try? await Task.sleep(for: .seconds(1))
-        await MainActor.run {
-            self.state = .ready
-        }
-        return true
-    }
 }
 #endif
