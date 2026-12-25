@@ -47,8 +47,11 @@ struct GuideFormComparisonTests {
             """,
         "not-equal-equal-and-indeterminate-answers-is-false": "A date question holds one answer."
     ]
-    /// The cases whose answers the FHIR model refuses, so that the questionnaire cannot be read.
-    private static let unreadableAnswers: Set<String> = ["fractional-leap-second-is-not-admitted"]
+    /// The cases whose questionnaire is refused: the FHIR model has no such time, or no answer can decide the condition.
+    private static let refusedCases: Set<String> = [
+        "fractional-leap-second-is-not-admitted", "date-and-date-time-are-not-interchangeable", "strings-do-not-use-lexical-order",
+        "invalid-calendar-date-is-indeterminate"
+    ]
 
     private static let types = [
         "Date": "date", "DateTime": "dateTime", "Time": "time", "String": "string", "Quantity": "quantity", "Coding": "choice"
@@ -147,7 +150,7 @@ struct GuideFormComparisonTests {
             }
             let condition = try #require(entry["conditionAnswer"] as? JSONObject)
             let operation = try #require(entry["operator"] as? String)
-            guard !Self.unreadableAnswers.contains(id) else {
+            guard !Self.refusedCases.contains(id) else {
                 #expect(throws: (any Error).self, "\(id)") {
                     try Self.form(condition: condition, operation: operation, answers: answers)
                 }
@@ -208,43 +211,6 @@ struct GuideFormComparisonTests {
         #expect(try Self.outcome(in: responses) == expected)
     }
 
-    /// A date and a date and time are different types, which compare with neither order.
-    @Test(arguments: [("valueDate", "answerDateTime"), ("valueDateTime", "answerDate")])
-    func dateAndDateTimeDoNotCompare(answerKey: String, conditionKey: String) throws {
-        let responses = try Self.form(condition: [conditionKey: "2026-08-29"], operation: "=", answers: [[answerKey: "2026-08-29"]])
-        #expect(try Self.outcome(in: responses) == nil)
-    }
-
-    /// A day the calendar does not have gives no outcome, also while the question has no answer.
-    @Test(arguments: ["2026-02-29", "1900-02-29"])
-    func impossibleConditionDateHasNoOutcome(date: String) throws {
-        let responses = try Self.form(condition: ["answerDate": date], operation: "!=", answers: [])
-        #expect(try Self.outcome(in: responses) == nil)
-        let target = try #require(responses.questionnaire.sections.flatMap(\.tasks).first { $0.id == "target" })
-        #expect(!responses.shouldEnable(task: target))
-    }
-
-    /// The pair rules leave a condition quantity without an outcome when its unit code lacks the system, which qty-3
-    /// requires, or when it has a comparator. A Grove condition cannot state that, so the import refuses both.
-    @Test(arguments: [
-        (#"{"value": 1, "code": "kg"}"#, "The quantity of an enableWhen condition has a unit code without a system"),
-        (
-            #"{"value": 1, "comparator": "<", "system": "http://unitsofmeasure.org", "code": "kg"}"#,
-            "The quantity of an enableWhen condition has a comparator"
-        )
-    ])
-    func conditionQuantityWithoutOutcomeIsRefused(quantity: String, message: String) throws {
-        let quantity = try JSONSerialization.jsonObject(with: Data(quantity.utf8))
-        #expect {
-            try Self.form(condition: ["answerQuantity": quantity], operation: "=", answers: [])
-        } throws: { error in
-            guard case .other(message)? = error as? GroveQuestionnaire.Questionnaire.ConversionError else {
-                return false
-            }
-            return true
-        }
-    }
-
     /// The form leaves out the answers of a task that is not enabled, also where its enablement is unknown, so a
     /// condition reads such a question as unanswered, as the pair rules read the exported response.
     @Test(arguments: ["unchanged", "changed"])
@@ -253,11 +219,11 @@ struct GuideFormComparisonTests {
             "resourceType": "Questionnaire", "url": "https://example.org/Questionnaire/unknown-source", "status": "active",
             "language": "en-US",
             "item": [
-                ["linkId": "flag", "text": "Flag", "type": "boolean"],
+                ["linkId": "day", "text": "Day", "type": "date", "initial": [["valueDate": "2026-09-01"]]],
                 [
                     "linkId": "source", "text": "Source", "type": "string", "initial": [["valueString": answer]],
-                    // A string condition on a boolean question has no outcome, so the source's enablement is unknown.
-                    "enableWhen": [["question": "flag", "operator": "=", "answerString": "yes"]]
+                    // A day has no order relative to its month, so the source's enablement is unknown.
+                    "enableWhen": [["question": "day", "operator": ">", "answerDate": "2026-09"]]
                 ],
                 [
                     "linkId": "target", "text": "Target", "type": "string", "required": true,

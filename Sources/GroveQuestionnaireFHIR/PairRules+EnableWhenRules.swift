@@ -73,15 +73,6 @@ struct PairEnableWhenRules {
 
     private static let operators: Set<String> = ["exists", "=", "!=", ">", "<", ">=", "<="]
     private static let orderedKinds: Set<String> = ["Decimal", "Integer", "Date", "DateTime", "Time", "Quantity"]
-    /// The option kinds a condition on a choice compares. Reference answers are outside the exchange contract,
-    /// so a condition with an `answerReference` cannot be evaluated.
-    private static let optionKinds: Set<String> = ["Coding", "String", "Integer", "Date", "Time"]
-    /// The `answer[x]` types a condition other than `exists` compares with the answers of each answerable item type.
-    private static let conditionKinds: [String: Set<String>] = [
-        "boolean": ["Boolean"], "decimal": ["Decimal", "Integer"], "integer": ["Decimal", "Integer"], "date": ["Date"],
-        "dateTime": ["DateTime"], "time": ["Time"], "string": ["String"], "text": ["String"], "url": [], "choice": optionKinds,
-        "open-choice": optionKinds, "attachment": [], "quantity": ["Quantity"]
-    ]
 
     /// Every item in document order.
     private(set) var items: [Item] = []
@@ -111,6 +102,24 @@ struct PairEnableWhenRules {
         self.init(definitions: definitions ?? [])
         if questionnaire["item"] != nil, definitions == nil {
             structureProblems.insert(.init(path: "Questionnaire.item", kind: .itemsNotList), at: 0)
+        }
+    }
+
+    /// The `answer[x]` types a condition other than `exists` compares with the answers of `item`;
+    /// `nil` for an item without answers.
+    ///
+    /// They are the types of its answers. Decimals and integers compare with each other. A URL and an attachment
+    /// only support `exists`.
+    private static func conditionKinds(of item: Item) -> Set<String>? { // swiftlint:disable:this discouraged_optional_collection
+        switch item.type {
+        case "decimal", "integer":
+            ["Decimal", "Integer"]
+        case "url", "attachment":
+            []
+        default:
+            PairRules.answerTypes[item.type].map { _ in
+                Set(PairRules.answerTypes(of: item.definition).map { String($0.dropFirst("value".count)) })
+            }
         }
     }
 
@@ -193,7 +202,7 @@ struct PairEnableWhenRules {
         var problems: [QuestionnaireEnablement.Condition.Problem] = []
         let linkID = element["question"] as? String
         let question = linkID.flatMap { questions[$0] }
-        let kinds = question.flatMap { Self.conditionKinds[items[$0].type] }
+        let kinds = question.flatMap { Self.conditionKinds(of: items[$0]) }
         if question == nil {
             let isShared = linkID.map { sharedLinkIDs.contains($0) } ?? false
             problems.append(isShared ? .questionAmbiguous : .questionUnknown)
@@ -245,9 +254,16 @@ struct PairEnableWhenRules {
         switch expected {
         case .coding(_, nil), .reference(nil):
             problems.append(.answerIncomplete)
-        case .quantity(let quantity) where quantity.value == nil || quantity.hasComparator || quantity.isPartlyCoded:
-            // A comparator makes the value a bound, which the guide does not compare, and a unit code needs its system.
-            problems.append(.answerIncomplete)
+        case .quantity(let quantity):
+            if quantity.value == nil {
+                problems.append(.answerIncomplete)
+            }
+            if quantity.isPartlyCoded {
+                problems.append(.answerUnitWithoutSystem)
+            }
+            if quantity.hasComparator {
+                problems.append(.answerWithComparator)
+            }
         default:
             break
         }

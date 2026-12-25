@@ -88,6 +88,26 @@ enum PairRules {
         "attachment": ["valueAttachment"],
         "quantity": ["valueQuantity"]
     ]
+    /// The `answerOption.value[x]` types an answer can carry. An answer has no `valueReference` for a choice.
+    private static let optionTypes: Set<String> = ["valueCoding", "valueString", "valueInteger", "valueDate", "valueTime"]
+
+    /// The `value[x]` types an answer of the item can have; empty for an item without answers.
+    ///
+    /// A choice takes the types its `answerOption` list uses, and a Coding when its options come from a ValueSet
+    /// or when it lists none. An open choice also takes a string.
+    static func answerTypes(of definition: FHIRJSONObject) -> Set<String> {
+        let type = definition["type"] as? String ?? ""
+        let types = answerTypes[type] ?? []
+        guard ["choice", "open-choice"].contains(type),
+              let options = definition["answerOption"] as? [FHIRJSONObject], !options.isEmpty else {
+            return types
+        }
+        var listed = Set(options.flatMap(\.keys)).intersection(optionTypes)
+        if definition["answerValueSet"] != nil {
+            listed.insert("valueCoding")
+        }
+        return type == "open-choice" ? listed.union(["valueString"]) : listed
+    }
 
     static func issues(
         questionnaire: ModelsR4.Questionnaire,

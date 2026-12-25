@@ -287,8 +287,7 @@ struct PairEnableWhenTests {
         #expect(disabled(doesNotSmoke) == ["QuestionnaireResponse.item[1]"])
     }
 
-    /// An answer of a choice item with an `answerOption.value[x]` type other than Coding counts for enablement,
-    /// besides being reported as an answer of the wrong type.
+    /// An answer of a choice item with an `answerOption.value[x]` type other than Coding is valid and counts for enablement.
     @Test
     func choiceAnswersOfOptionValueTypesCount() throws {
         let items: [JSONObject] = [
@@ -301,7 +300,7 @@ struct PairEnableWhenTests {
         ]
         let issues = try issues(items: items, response: [answered("level", ["valueInteger": 3]), ["linkId": "three"], ["linkId": "not-three"]])
         #expect(disabled(issues) == ["QuestionnaireResponse.item[2]"])
-        #expect(issues.contains { $0.code == .answerType })
+        #expect(!issues.contains { $0.code == .answerType })
     }
 
     /// A condition on a calculated item reads the answer the response carries.

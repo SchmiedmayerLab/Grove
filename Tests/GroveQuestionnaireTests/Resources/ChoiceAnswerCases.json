@@ -1,0 +1,918 @@
+{
+  "choiceAnswerValueSet": {
+    "resourceType": "ValueSet",
+    "id": "vs",
+    "url": "http://example.org/vs",
+    "version": "1",
+    "name": "Vs",
+    "title": "vs",
+    "status": "active",
+    "compose": {
+      "include": [
+        {
+          "system": "http://example.org/cs",
+          "concept": [
+            {
+              "code": "a"
+            },
+            {
+              "code": "b"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "choiceAnswerCases": [
+    {
+      "id": "coding-choice-date",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "choice",
+        "answerOption": [
+          {
+            "valueDate": "2026-01-02"
+          },
+          {
+            "valueDate": "2026-01-03"
+          }
+        ]
+      },
+      "answer": {
+        "valueCoding": {
+          "system": "http://example.org/cs",
+          "code": "a"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "coding-choice-integer",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "choice",
+        "answerOption": [
+          {
+            "valueInteger": 1
+          },
+          {
+            "valueInteger": 2
+          }
+        ]
+      },
+      "answer": {
+        "valueCoding": {
+          "system": "http://example.org/cs",
+          "code": "a"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "coding-choice-string",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "choice",
+        "answerOption": [
+          {
+            "valueString": "a"
+          },
+          {
+            "valueString": "b"
+          }
+        ]
+      },
+      "answer": {
+        "valueCoding": {
+          "system": "http://example.org/cs",
+          "code": "a"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "coding-choice-time",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "choice",
+        "answerOption": [
+          {
+            "valueTime": "08:00:00"
+          },
+          {
+            "valueTime": "09:00:00"
+          }
+        ]
+      },
+      "answer": {
+        "valueCoding": {
+          "system": "http://example.org/cs",
+          "code": "a"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "coding-choice-valueset",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "choice",
+        "answerValueSet": "http://example.org/vs"
+      },
+      "answer": {
+        "valueCoding": {
+          "system": "http://example.org/cs",
+          "code": "a"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "coding-open-choice-date",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "open-choice",
+        "answerOption": [
+          {
+            "valueDate": "2026-01-02"
+          },
+          {
+            "valueDate": "2026-01-03"
+          }
+        ]
+      },
+      "answer": {
+        "valueCoding": {
+          "system": "http://example.org/cs",
+          "code": "a"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "coding-open-choice-integer",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "open-choice",
+        "answerOption": [
+          {
+            "valueInteger": 1
+          },
+          {
+            "valueInteger": 2
+          }
+        ]
+      },
+      "answer": {
+        "valueCoding": {
+          "system": "http://example.org/cs",
+          "code": "a"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "coding-open-choice-string",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "open-choice",
+        "answerOption": [
+          {
+            "valueString": "a"
+          },
+          {
+            "valueString": "b"
+          }
+        ]
+      },
+      "answer": {
+        "valueCoding": {
+          "system": "http://example.org/cs",
+          "code": "a"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "coding-open-choice-time",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "open-choice",
+        "answerOption": [
+          {
+            "valueTime": "08:00:00"
+          },
+          {
+            "valueTime": "09:00:00"
+          }
+        ]
+      },
+      "answer": {
+        "valueCoding": {
+          "system": "http://example.org/cs",
+          "code": "a"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "coding-open-choice-valueset",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "open-choice",
+        "answerValueSet": "http://example.org/vs"
+      },
+      "answer": {
+        "valueCoding": {
+          "system": "http://example.org/cs",
+          "code": "a"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "listed-choice-coding",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "choice",
+        "answerOption": [
+          {
+            "valueCoding": {
+              "system": "http://example.org/cs",
+              "code": "a"
+            }
+          },
+          {
+            "valueCoding": {
+              "system": "http://example.org/cs",
+              "code": "b"
+            }
+          }
+        ]
+      },
+      "answer": {
+        "valueCoding": {
+          "system": "http://example.org/cs",
+          "code": "b"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "listed-choice-date",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "choice",
+        "answerOption": [
+          {
+            "valueDate": "2026-01-02"
+          },
+          {
+            "valueDate": "2026-01-03"
+          }
+        ]
+      },
+      "answer": {
+        "valueDate": "2026-01-03"
+      },
+      "valid": true
+    },
+    {
+      "id": "listed-choice-integer",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "choice",
+        "answerOption": [
+          {
+            "valueInteger": 1
+          },
+          {
+            "valueInteger": 2
+          }
+        ]
+      },
+      "answer": {
+        "valueInteger": 2
+      },
+      "valid": true
+    },
+    {
+      "id": "listed-choice-string",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "choice",
+        "answerOption": [
+          {
+            "valueString": "a"
+          },
+          {
+            "valueString": "b"
+          }
+        ]
+      },
+      "answer": {
+        "valueString": "b"
+      },
+      "valid": true
+    },
+    {
+      "id": "listed-choice-time",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "choice",
+        "answerOption": [
+          {
+            "valueTime": "08:00:00"
+          },
+          {
+            "valueTime": "09:00:00"
+          }
+        ]
+      },
+      "answer": {
+        "valueTime": "09:00:00"
+      },
+      "valid": true
+    },
+    {
+      "id": "listed-open-choice-coding",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "open-choice",
+        "answerOption": [
+          {
+            "valueCoding": {
+              "system": "http://example.org/cs",
+              "code": "a"
+            }
+          },
+          {
+            "valueCoding": {
+              "system": "http://example.org/cs",
+              "code": "b"
+            }
+          }
+        ]
+      },
+      "answer": {
+        "valueCoding": {
+          "system": "http://example.org/cs",
+          "code": "b"
+        }
+      },
+      "valid": true
+    },
+    {
+      "id": "listed-open-choice-date",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "open-choice",
+        "answerOption": [
+          {
+            "valueDate": "2026-01-02"
+          },
+          {
+            "valueDate": "2026-01-03"
+          }
+        ]
+      },
+      "answer": {
+        "valueDate": "2026-01-03"
+      },
+      "valid": true
+    },
+    {
+      "id": "listed-open-choice-integer",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "open-choice",
+        "answerOption": [
+          {
+            "valueInteger": 1
+          },
+          {
+            "valueInteger": 2
+          }
+        ]
+      },
+      "answer": {
+        "valueInteger": 2
+      },
+      "valid": true
+    },
+    {
+      "id": "listed-open-choice-string",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "open-choice",
+        "answerOption": [
+          {
+            "valueString": "a"
+          },
+          {
+            "valueString": "b"
+          }
+        ]
+      },
+      "answer": {
+        "valueString": "b"
+      },
+      "valid": true
+    },
+    {
+      "id": "listed-open-choice-time",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "open-choice",
+        "answerOption": [
+          {
+            "valueTime": "08:00:00"
+          },
+          {
+            "valueTime": "09:00:00"
+          }
+        ]
+      },
+      "answer": {
+        "valueTime": "09:00:00"
+      },
+      "valid": true
+    },
+    {
+      "id": "othertype-choice-coding",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "choice",
+        "answerOption": [
+          {
+            "valueCoding": {
+              "system": "http://example.org/cs",
+              "code": "a"
+            }
+          },
+          {
+            "valueCoding": {
+              "system": "http://example.org/cs",
+              "code": "b"
+            }
+          }
+        ]
+      },
+      "answer": {
+        "valueString": "a"
+      },
+      "valid": false
+    },
+    {
+      "id": "othertype-choice-date",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "choice",
+        "answerOption": [
+          {
+            "valueDate": "2026-01-02"
+          },
+          {
+            "valueDate": "2026-01-03"
+          }
+        ]
+      },
+      "answer": {
+        "valueDateTime": "2026-01-02T08:00:00Z"
+      },
+      "valid": false
+    },
+    {
+      "id": "othertype-choice-integer",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "choice",
+        "answerOption": [
+          {
+            "valueInteger": 1
+          },
+          {
+            "valueInteger": 2
+          }
+        ]
+      },
+      "answer": {
+        "valueString": "1"
+      },
+      "valid": false
+    },
+    {
+      "id": "othertype-choice-string",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "choice",
+        "answerOption": [
+          {
+            "valueString": "a"
+          },
+          {
+            "valueString": "b"
+          }
+        ]
+      },
+      "answer": {
+        "valueInteger": 1
+      },
+      "valid": false
+    },
+    {
+      "id": "othertype-choice-time",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "choice",
+        "answerOption": [
+          {
+            "valueTime": "08:00:00"
+          },
+          {
+            "valueTime": "09:00:00"
+          }
+        ]
+      },
+      "answer": {
+        "valueString": "08:00:00"
+      },
+      "valid": false
+    },
+    {
+      "id": "othertype-open-choice-coding",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "open-choice",
+        "answerOption": [
+          {
+            "valueCoding": {
+              "system": "http://example.org/cs",
+              "code": "a"
+            }
+          },
+          {
+            "valueCoding": {
+              "system": "http://example.org/cs",
+              "code": "b"
+            }
+          }
+        ]
+      },
+      "answer": {
+        "valueString": "a"
+      },
+      "valid": true
+    },
+    {
+      "id": "othertype-open-choice-date",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "open-choice",
+        "answerOption": [
+          {
+            "valueDate": "2026-01-02"
+          },
+          {
+            "valueDate": "2026-01-03"
+          }
+        ]
+      },
+      "answer": {
+        "valueDateTime": "2026-01-02T08:00:00Z"
+      },
+      "valid": false
+    },
+    {
+      "id": "othertype-open-choice-integer",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "open-choice",
+        "answerOption": [
+          {
+            "valueInteger": 1
+          },
+          {
+            "valueInteger": 2
+          }
+        ]
+      },
+      "answer": {
+        "valueString": "1"
+      },
+      "valid": true
+    },
+    {
+      "id": "othertype-open-choice-string",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "open-choice",
+        "answerOption": [
+          {
+            "valueString": "a"
+          },
+          {
+            "valueString": "b"
+          }
+        ]
+      },
+      "answer": {
+        "valueInteger": 1
+      },
+      "valid": false
+    },
+    {
+      "id": "othertype-open-choice-time",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "open-choice",
+        "answerOption": [
+          {
+            "valueTime": "08:00:00"
+          },
+          {
+            "valueTime": "09:00:00"
+          }
+        ]
+      },
+      "answer": {
+        "valueString": "08:00:00"
+      },
+      "valid": true
+    },
+    {
+      "id": "string-choice-valueset",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "choice",
+        "answerValueSet": "http://example.org/vs"
+      },
+      "answer": {
+        "valueString": "a"
+      },
+      "valid": false
+    },
+    {
+      "id": "string-open-choice-valueset",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "open-choice",
+        "answerValueSet": "http://example.org/vs"
+      },
+      "answer": {
+        "valueString": "a"
+      },
+      "valid": true
+    },
+    {
+      "id": "unlisted-choice-coding",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "choice",
+        "answerOption": [
+          {
+            "valueCoding": {
+              "system": "http://example.org/cs",
+              "code": "a"
+            }
+          },
+          {
+            "valueCoding": {
+              "system": "http://example.org/cs",
+              "code": "b"
+            }
+          }
+        ]
+      },
+      "answer": {
+        "valueCoding": {
+          "system": "http://example.org/cs",
+          "code": "z"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "unlisted-choice-date",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "choice",
+        "answerOption": [
+          {
+            "valueDate": "2026-01-02"
+          },
+          {
+            "valueDate": "2026-01-03"
+          }
+        ]
+      },
+      "answer": {
+        "valueDate": "2027-01-01"
+      },
+      "valid": false
+    },
+    {
+      "id": "unlisted-choice-integer",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "choice",
+        "answerOption": [
+          {
+            "valueInteger": 1
+          },
+          {
+            "valueInteger": 2
+          }
+        ]
+      },
+      "answer": {
+        "valueInteger": 9
+      },
+      "valid": false
+    },
+    {
+      "id": "unlisted-choice-string",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "choice",
+        "answerOption": [
+          {
+            "valueString": "a"
+          },
+          {
+            "valueString": "b"
+          }
+        ]
+      },
+      "answer": {
+        "valueString": "zzz"
+      },
+      "valid": false
+    },
+    {
+      "id": "unlisted-choice-time",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "choice",
+        "answerOption": [
+          {
+            "valueTime": "08:00:00"
+          },
+          {
+            "valueTime": "09:00:00"
+          }
+        ]
+      },
+      "answer": {
+        "valueTime": "10:00:00"
+      },
+      "valid": false
+    },
+    {
+      "id": "unlisted-open-choice-coding",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "open-choice",
+        "answerOption": [
+          {
+            "valueCoding": {
+              "system": "http://example.org/cs",
+              "code": "a"
+            }
+          },
+          {
+            "valueCoding": {
+              "system": "http://example.org/cs",
+              "code": "b"
+            }
+          }
+        ]
+      },
+      "answer": {
+        "valueCoding": {
+          "system": "http://example.org/cs",
+          "code": "z"
+        }
+      },
+      "valid": false
+    },
+    {
+      "id": "unlisted-open-choice-date",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "open-choice",
+        "answerOption": [
+          {
+            "valueDate": "2026-01-02"
+          },
+          {
+            "valueDate": "2026-01-03"
+          }
+        ]
+      },
+      "answer": {
+        "valueDate": "2027-01-01"
+      },
+      "valid": false
+    },
+    {
+      "id": "unlisted-open-choice-integer",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "open-choice",
+        "answerOption": [
+          {
+            "valueInteger": 1
+          },
+          {
+            "valueInteger": 2
+          }
+        ]
+      },
+      "answer": {
+        "valueInteger": 9
+      },
+      "valid": false
+    },
+    {
+      "id": "unlisted-open-choice-string",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "open-choice",
+        "answerOption": [
+          {
+            "valueString": "a"
+          },
+          {
+            "valueString": "b"
+          }
+        ]
+      },
+      "answer": {
+        "valueString": "zzz"
+      },
+      "valid": true
+    },
+    {
+      "id": "unlisted-open-choice-time",
+      "item": {
+        "linkId": "q",
+        "text": "q",
+        "type": "open-choice",
+        "answerOption": [
+          {
+            "valueTime": "08:00:00"
+          },
+          {
+            "valueTime": "09:00:00"
+          }
+        ]
+      },
+      "answer": {
+        "valueTime": "10:00:00"
+      },
+      "valid": false
+    }
+  ]
+}

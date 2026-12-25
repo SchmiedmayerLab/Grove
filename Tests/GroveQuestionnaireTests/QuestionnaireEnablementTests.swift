@@ -279,10 +279,10 @@ struct QuestionnaireEnablementTests {
             (Self.condition("flag", ">"), [.answerUnordered]),
             (Self.condition("color", "=", "answerCoding", ["system": "https://example.org"]), [.answerIncomplete]),
             (Self.condition("dose", ">", "answerQuantity", ["system": Self.ucum, "code": "mg"]), [.answerIncomplete]),
-            (Self.condition("dose", "=", "answerQuantity", ["value": 5, "code": "mg"]), [.answerIncomplete]),
+            (Self.condition("dose", "=", "answerQuantity", ["value": 5, "code": "mg"]), [.answerUnitWithoutSystem]),
             (
                 Self.condition("dose", ">", "answerQuantity", ["value": 5, "comparator": "<", "system": Self.ucum, "code": "mg"]),
-                [.answerIncomplete]
+                [.answerWithComparator]
             )
         ]
         let questions = [

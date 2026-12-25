@@ -221,7 +221,7 @@ enum PairCondition {
 
         /// Whether the quantity has a unit code without the system that defines it, which qty-3 forbids.
         var isPartlyCoded: Bool {
-            code != nil && system == nil
+            code != nil && system?.isEmpty != false
         }
 
         /// Whether the units are the same, as the Questionnaire Exchange guide decides: coded units by code and

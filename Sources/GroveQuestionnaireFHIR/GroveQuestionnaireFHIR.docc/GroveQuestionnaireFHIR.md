@@ -100,6 +100,9 @@ It reads the JSON of the Questionnaire and of the answers, so a draft that is no
 Every condition that cannot be evaluated states its problems, `cycles` lists the items that depend on themselves, and `answerProblems` lists the parts of the answers that do not count.
 The rules are those of ``PairValidator``.
 A quantity with a comparator states a bound, so a condition or an answer with one has no outcome.
+Importing a Questionnaire throws `unevaluableCondition` for a condition that no answer can decide because of its operator or the answer it states, such as a date compared with a code, or a quantity with a comparator or with a unit code and no system.
+A choice question takes the types its `answerOption` list uses, and a Coding when its options come from a ValueSet; an open choice also takes a string.
+Answers and conditions follow the same rule.
 Expressions are not evaluated; an item with an `enableWhenExpression` has an unknown enablement.
 
 ### Boundaries

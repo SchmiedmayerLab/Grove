@@ -59,6 +59,8 @@ extension GroveQuestionnaire.Questionnaire {
         case unhandledNonstandardQuestionKind(taskLinkId: String)
         /// A `minQuantity` or `maxQuantity` of the item has a `comparator`, so it states a bound no answer can satisfy.
         case quantityBoundWithComparator(taskLinkId: String)
+        /// An `enableWhen` condition of the item can never be evaluated, because of its operator or the answer it states.
+        case unevaluableCondition(taskLinkId: String, question: String, problem: QuestionnaireEnablement.Condition.Problem)
         /// Some unspecified problem was encountered.
         case other(String)
         
@@ -73,8 +75,21 @@ extension GroveQuestionnaire.Questionnaire {
                 """
             case .quantityBoundWithComparator(let taskLinkId):
                 "A quantity bound of item '\(taskLinkId)' has a comparator, which no answer can satisfy."
+            case let .unevaluableCondition(taskLinkId, question, problem):
+                "The condition on item '\(taskLinkId)' about question '\(question)' cannot be evaluated: \(Self.reason(for: problem))."
             case .other(let message):
                 message
+            }
+        }
+
+        private static func reason(for problem: QuestionnaireEnablement.Condition.Problem) -> String {
+            switch problem {
+            case .answerUnitWithoutSystem: "its unit has a code but no system"
+            case .answerWithComparator: "its quantity has a comparator"
+            case .answerUnordered: "its operator needs an order that its answer type does not have"
+            case .answerIncomplete: "its answer has no code or value to compare"
+            case .answerUnreadable: "its answer is not a valid value"
+            default: "its answer has a type that does not fit the question"
             }
         }
     }
@@ -92,7 +107,9 @@ extension GroveQuestionnaire.Questionnaire {
         using options: ConversionOptions = .init()
     ) throws(ConversionError) {
         let conversionClock = FHIRPathClock(instant: clock.instant(), timeZone: clock.timeZone)
-        let metadata = try Self.metadata(of: other, at: conversionClock.instant, using: options)
+        let rules = try Self.enableWhenRules(of: other)
+        try Self.refuseUnevaluableConditions(in: rules)
+        let metadata = try Self.metadata(of: other, at: conversionClock.instant, using: options, rules: rules)
         // R4: a resource with unprocessed modifier extensions must not be processed as if
         // their meaning were understood; none are supported, so conversion refuses them.
         if let modifier = other.modifierExtension?.first {
@@ -124,7 +141,8 @@ extension GroveQuestionnaire.Questionnaire {
     private static func metadata(
         of other: ModelsR4.Questionnaire,
         at instant: Date,
-        using options: ConversionOptions
+        using options: ConversionOptions,
+        rules: PairEnableWhenRules
     ) throws(ConversionError) -> Metadata {
         guard let id = other.url?.value?.url.absoluteString ?? other.id?.value?.string else {
             throw .other("Missing both 'url' and 'id' fields. At least one must be present.")
@@ -150,7 +168,7 @@ extension GroveQuestionnaire.Questionnaire {
             lifecycle: lifecycle,
             publisher: other.publisher?.value?.string,
             copyright: other.copyright?.value?.string,
-            administrationWarnings: try administrationWarnings(of: other, lifecycle: lifecycle, at: instant),
+            administrationWarnings: try administrationWarnings(of: other, lifecycle: lifecycle, at: instant, rules: rules),
             entryMode: entryMode(of: other),
             variables: try other.sdcVariables(),
             useContexts: try (other.useContext ?? []).map { context throws(ConversionError) in try .init(context) }
@@ -161,7 +179,8 @@ extension GroveQuestionnaire.Questionnaire {
     private static func administrationWarnings(
         of other: ModelsR4.Questionnaire,
         lifecycle: PublicationLifecycle,
-        at instant: Date
+        at instant: Date,
+        rules: PairEnableWhenRules
     ) throws(ConversionError) -> [String] {
         var warnings: [String] = []
         if lifecycle == .draft {
@@ -198,20 +217,37 @@ extension GroveQuestionnaire.Questionnaire {
             warnings.append("The questionnaire declares itself style-sensitive; this renderer does not apply rendering-style/xhtml.")
         }
         warnings += identityWarnings(in: other.item ?? [])
-        warnings += try conditionWarnings(of: other)
+        warnings += conditionWarnings(in: rules)
         return warnings
     }
 
-    /// Reports every enableWhen condition without an outcome, such as one that compares a date question with a code:
-    /// an item that depends on it alone stays hidden, whatever the participant answers.
-    private static func conditionWarnings(of other: ModelsR4.Questionnaire) throws(ConversionError) -> [String] {
-        let definitions: [FHIRJSONObject]
+    private static func enableWhenRules(of other: ModelsR4.Questionnaire) throws(ConversionError) -> PairEnableWhenRules {
         do {
-            definitions = try (other.item ?? []).map { try PairRules.object($0) }
+            return PairEnableWhenRules(definitions: try (other.item ?? []).map { try PairRules.object($0) })
         } catch {
             throw .other("The enableWhen conditions cannot be read: \(error)")
         }
-        return PairEnableWhenRules(definitions: definitions).items.filter(\.hasValidConditions).flatMap { item in
+    }
+
+    /// Refuses a condition that no answer can decide because of its operator or the answer it states. Its item would stay
+    /// hidden, and the pair rules would reject every completed response.
+    private static func refuseUnevaluableConditions(in rules: PairEnableWhenRules) throws(ConversionError) {
+        let refused: Set<QuestionnaireEnablement.Condition.Problem> = [
+            .answerTypeMismatch, .answerUnordered, .answerIncomplete, .answerUnreadable, .answerUnitWithoutSystem, .answerWithComparator
+        ]
+        for item in rules.items {
+            for condition in item.conditions {
+                if let problem = condition.problems.first(where: refused.contains) {
+                    throw .unevaluableCondition(taskLinkId: item.linkID ?? "?", question: condition.linkID ?? "?", problem: problem)
+                }
+            }
+        }
+    }
+
+    /// Reports every other enableWhen condition without an outcome, such as one about a group: an item that depends on
+    /// it alone stays hidden, whatever the participant answers.
+    private static func conditionWarnings(in rules: PairEnableWhenRules) -> [String] {
+        rules.items.filter(\.hasValidConditions).flatMap { item in
             let elements = item.definition["enableWhen"] as? [FHIRJSONObject] ?? []
             return zip(elements, item.conditions).filter { $1.rule == nil }.map { element, _ in
                 "The enableWhen condition on item '\(item.linkID ?? "?")' has no outcome for any answer "
@@ -1456,27 +1492,6 @@ extension ModelsR4.QuestionnaireItemEnableWhen.AnswerX {
         }
     }
 
-    private static func conditionValue(
-        of quantity: ModelsR4.Quantity
-    ) throws(ConversionError) -> GroveQuestionnaire.Questionnaire.Condition.Value {
-        // qty-3: a unit code needs its system, which a Grove condition would take from the question. A comparator makes
-        // the value a bound, which the guide does not compare. Either leaves the condition without an outcome in the
-        // pair rules, which a Grove condition cannot state.
-        guard quantity.code == nil || quantity.system != nil else {
-            throw .other("The quantity of an enableWhen condition has a unit code without a system")
-        }
-        guard quantity.comparator == nil else {
-            throw .other("The quantity of an enableWhen condition has a comparator")
-        }
-        // The unit identity as written; units are not converted.
-        return .quantity(
-            value: try Self.unwrap(quantity.value?.value?.decimal),
-            system: quantity.system?.value?.url,
-            code: quantity.code?.value?.string,
-            unit: quantity.unit?.value?.string
-        )
-    }
-
     fileprivate func toConditionValue() throws(ConversionError) -> GroveQuestionnaire.Questionnaire.Condition.Value {
         switch self {
         case .boolean(let value):
@@ -1494,7 +1509,13 @@ extension ModelsR4.QuestionnaireItemEnableWhen.AnswerX {
         case .integer(let value):
             return .integer(Int(try Self.unwrap(value.value?.integer)))
         case .quantity(let quantity):
-            return try Self.conditionValue(of: quantity)
+            // The unit identity as written; units are not converted.
+            return .quantity(
+                value: try Self.unwrap(quantity.value?.value?.decimal),
+                system: quantity.system?.value?.url,
+                code: quantity.code?.value?.string,
+                unit: quantity.unit?.value?.string
+            )
         case .reference(let value):
             throw .other("Unsupported comparison value '\(value)'")
         case .string(let value):

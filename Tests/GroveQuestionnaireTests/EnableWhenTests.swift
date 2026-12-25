@@ -188,15 +188,12 @@ struct EnableWhenTests {
             score,
             item("above-four", .display, when: [condition("score", .greaterThan, .integer(4))]),
             item("three", .display, when: [condition("score", .equal, .integer(3))]),
-            // An integer option has integer values; a decimal condition on it is not met, as the pair rules cannot evaluate it.
-            item("three-as-decimal", .display, when: [condition("score", .equal, .decimal(FHIRPrimitive(FHIRDecimal(3))))]),
             item("below-one", .display, when: [condition("score", .lessThan, .integer(1))])
         ])
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         responses.responses["score"] = .init(value: .choice(.init(selectedOptions: ["integer|3", "integer|5"])))
         #expect(try enabled("above-four", in: responses))
         #expect(try enabled("three", in: responses))
-        #expect(try !enabled("three-as-decimal", in: responses))
         #expect(try !enabled("below-one", in: responses))
     }
 
@@ -287,25 +284,25 @@ struct EnableWhenTests {
         #expect(warnings.contains { $0.contains("enableWhen coding 'red' on item 'not-red-without-system'") })
     }
 
-    /// A condition that no answer can decide hides its item for good, so the import reports it.
+    /// A condition that no answer can decide hides its item for good. The import refuses it when its answer is the
+    /// cause, and reports a condition about an item without answers.
     @Test
     func conditionsWithoutAnOutcomeAreReported() throws {
-        let code = QuestionnaireItemEnableWhen.AnswerX.coding(Coding(code: "red", system: FHIRPrimitive(FHIRURI(stringLiteral: Self.colors))))
         var group = item("group", .group)
-        group.item = [item("nested", .display, when: [condition("born", .notEqual, code)])]
+        group.item = [item("nested", .display, when: [condition("note", .equal, .string("M"))])]
         let questionnaire = try questionnaire([
             item("born", .date),
             item("name", .string),
-            item("by-code", .display, when: [condition("born", .equal, code)]),
-            item("after-a-name", .display, when: [condition("name", .greaterThan, .string("M"))]),
+            item("note", .display),
+            item("after-a-note", .display, when: [condition("note", .equal, .string("M"))]),
             item("by-date", .display, when: [condition("born", .greaterThan, .date(FHIRPrimitive(try FHIRDate("2000"))))]),
             item("by-name", .display, when: [condition("name", .equal, .string("M"))]),
             item("answered", .display, when: [condition("born", .exists, .boolean(true))]),
             group
         ])
         let warnings = questionnaire.metadata.administrationWarnings.filter { $0.contains("has no outcome") }
-        #expect(warnings.count == 3)
-        for (linkId, question) in [("by-code", "born"), ("after-a-name", "name"), ("nested", "born")] {
+        #expect(warnings.count == 2)
+        for (linkId, question) in [("after-a-note", "note"), ("nested", "note")] {
             #expect(warnings.contains { $0.contains("on item '\(linkId)'") && $0.contains("question '\(question)'") })
         }
     }
@@ -1158,34 +1155,6 @@ struct EnableWhenTests {
         let uncoded = Set(cases.filter { $0.question == "dose" }.map(\.id) + ["dose"])
         let exported = try responses(to: targets.filter { !uncoded.contains($0.linkId.value?.string ?? "") })
         #expect(try disagreements(answeringEnabled: cases.map(\.id).filter { !uncoded.contains($0) }, in: exported).isEmpty)
-    }
-
-    /// A condition quantity with a unit code and no system is not valid FHIR (`qty-3`), and the guide leaves the condition
-    /// without an outcome, so the import does not complete the unit from the question, whether or not the question's
-    /// unit has a system.
-    @Test(arguments: [
-        ("http://unitsofmeasure.org", 80, "kg", .greaterThanOrEqual), (nil, 5, "mg", .equal)
-    ] as [(String?, Int, String, QuestionnaireItemOperator)])
-    func conditionUnitCodeWithoutASystemIsRefused(
-        questionSystem: String?, value: Int, code: String, operation: QuestionnaireItemOperator
-    ) throws {
-        var source = item("source", .quantity)
-        source.extension = [Extension(
-            url: "http://hl7.org/fhir/StructureDefinition/questionnaire-unit",
-            value: .coding(Coding(
-                code: code.asFHIRStringPrimitive(), system: questionSystem.map { FHIRPrimitive(FHIRURI(stringLiteral: $0)) }
-            ))
-        )]
-        let quantity = Quantity(code: code.asFHIRStringPrimitive(), value: FHIRPrimitive(FHIRDecimal(Decimal(value))))
-        let target = item("target", .boolean, when: [condition("source", operation, .quantity(quantity))])
-        #expect {
-            try questionnaire([source, target])
-        } throws: { error in
-            guard case .other(let message)? = error as? GroveQuestionnaire.Questionnaire.ConversionError else {
-                return false
-            }
-            return message == "The quantity of an enableWhen condition has a unit code without a system"
-        }
     }
 
     /// A date-time condition keeps the offset and the fraction of a second it is written with, on import and on

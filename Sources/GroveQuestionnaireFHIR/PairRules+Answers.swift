@@ -21,9 +21,7 @@ extension PairContext {
         answers: [FHIRJSONObject],
         path: String
     ) {
-        let expectedTypes = PairRules.answerTypes[
-            definition["type"] as? String ?? ""
-        ] ?? []
+        let expectedTypes = PairRules.answerTypes(of: definition)
         var selectedOptions: [FHIRJSONObject] = []
         for (index, answer) in answers.enumerated() {
             let answerPath = "\(path).answer[\(index)]"

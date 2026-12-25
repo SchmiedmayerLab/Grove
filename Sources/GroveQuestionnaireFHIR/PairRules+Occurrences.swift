@@ -59,15 +59,6 @@ struct PairOccurrences {
         let path: String
     }
 
-    /// The answer values a condition compares with an answer of a choice item, beyond `answerTypes`.
-    ///
-    /// They are the `answerOption.value[x]` types. An answer of such a type is reported as an `answerType`
-    /// issue, and still counts for enablement, so that a condition with one of these types can be met.
-    private static let conditionAnswerTypes: [String: Set<String>] = [
-        "choice": ["valueString", "valueInteger", "valueDate", "valueTime"],
-        "open-choice": ["valueInteger", "valueDate", "valueTime"]
-    ]
-
     private(set) var occurrences: [Occurrence] = []
     private var byItem: [Int: [Int]] = [:]
     /// The occurrence at each response item path, and at `<container path>.<linkId>` for an item the response omits.
@@ -360,7 +351,7 @@ extension PairOccurrences {
         if (instance.response["item"] as? [Any])?.isEmpty == false {
             report(.itemsOutsideAnswer, at: "\(instance.path).item[0]")
         }
-        let keys = (PairRules.answerTypes[item.type] ?? []).union(Self.conditionAnswerTypes[item.type] ?? [])
+        let keys = PairRules.answerTypes(of: item.definition)
         var counted: [CountedAnswer] = []
         for (position, element) in answers.enumerated() {
             let path = "\(instance.path).answer[\(position)]"

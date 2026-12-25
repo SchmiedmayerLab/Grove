@@ -92,11 +92,14 @@ public struct QuestionnaireEnablement: Sendable {
             case operatorUnknown
             /// The condition does not state exactly one readable answer.
             case answerUnreadable
-            /// The answer lacks what it is compared by: the code of a coding, the value of a quantity or the system of
-            /// its unit code. Or it is a quantity with a comparator, which states a bound. An answer with a comparator
-            /// compares with no condition either.
+            /// The answer lacks what it is compared by: the code of a coding or the value of a quantity.
             case answerIncomplete
-            /// The answer has a type the question's answers do not have.
+            /// The answer is a quantity with a unit code and no system, so its unit is unknown.
+            case answerUnitWithoutSystem
+            /// The answer is a quantity with a comparator, which states a bound. An answer with a comparator compares
+            /// with no condition either.
+            case answerWithComparator
+            /// The answer has a type the question's answers do not have, or `exists` has an answer other than a boolean.
             case answerTypeMismatch
             /// The operator needs an order the answer's type does not have.
             case answerUnordered
