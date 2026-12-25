@@ -43,17 +43,23 @@ package final class InferenceGate: Sendable {
     ///
     /// - Important: This method blocks the calling thread.
     package func checkpoint() {
-        if condition.withLock({ !isOpen && isWorking }) {
-            waitForScheduledWork()
+        condition.lock()
+        defer {
+            condition.unlock()
         }
-        condition.withLock {
-            while !isOpen {
+        while !isOpen {
+            if isWorking {
+                // Unlocked in the meantime, so that the gate can open and `waitUntilStopped(before:)` can reach its deadline.
+                condition.unlock()
+                waitForScheduledWork()
+                condition.lock()
                 isWorking = false
                 condition.broadcast()
+            } else {
                 condition.wait()
             }
-            isWorking = true
         }
+        isWorking = true
     }
     
     /// Marks the end of the inference, once its scheduled work is finished.
