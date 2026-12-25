@@ -10,6 +10,18 @@ import Foundation
 import GroveQuestionnaire
 
 
+/// A text as a key that equals only the same characters, as FHIR compares strings.
+///
+/// Swift strings are also equal when they are canonically equivalent, such as `é` and `e` with a combining accent.
+struct ExactText: Hashable {
+    private let bytes: [UInt8]
+
+    init(_ text: String) {
+        bytes = Array(text.utf8)
+    }
+}
+
+
 /// The items of a Questionnaire with the `enableWhen` conditions that can be evaluated, and the items that depend on
 /// themselves.
 @available(iOS 18, macOS 15, watchOS 11, *)
@@ -53,7 +65,7 @@ struct PairEnableWhenRules {
         var isCyclic = false
 
         var repeats: Bool {
-            definition["repeats"] as? Bool == true
+            PairRules.boolean(definition["repeats"]) == true
         }
 
         /// Whether the instances of the item are contexts of their own for the items beneath: those of a group, and
@@ -84,8 +96,8 @@ struct PairEnableWhenRules {
     /// The `item` members that are no list, and the elements of one that are no object.
     private(set) var structureProblems: [QuestionnaireEnablement.StructureProblem] = []
     /// The item with each linkId that only one item uses.
-    private var questions: [String: Int] = [:]
-    private var sharedLinkIDs: Set<String> = []
+    private var questions: [ExactText: Int] = [:]
+    private var sharedLinkIDs: Set<ExactText> = []
 
     /// - parameter definitions: The Questionnaire's `item` elements. An element that is not a JSON object is left out.
     init(definitions: [Any]) {
@@ -144,7 +156,7 @@ struct PairEnableWhenRules {
             } else {
                 roots.append(index)
             }
-            if let linkID = item.linkID, !sharedLinkIDs.contains(linkID), questions.updateValue(index, forKey: linkID) != nil {
+            if let linkID = item.linkID.map(ExactText.init), !sharedLinkIDs.contains(linkID), questions.updateValue(index, forKey: linkID) != nil {
                 questions.removeValue(forKey: linkID)
                 sharedLinkIDs.insert(linkID)
             }
@@ -188,10 +200,10 @@ struct PairEnableWhenRules {
     private func condition(_ element: FHIRJSONObject) -> Condition {
         var problems: [QuestionnaireEnablement.Condition.Problem] = []
         let linkID = element["question"] as? String
-        let question = linkID.flatMap { questions[$0] }
+        let question = linkID.flatMap { questions[ExactText($0)] }
         let kinds = question.flatMap { Self.conditionKinds(of: items[$0]) }
         if question == nil {
-            let isShared = linkID.map { sharedLinkIDs.contains($0) } ?? false
+            let isShared = linkID.map { sharedLinkIDs.contains(ExactText($0)) } ?? false
             problems.append(isShared ? .questionAmbiguous : .questionUnknown)
         } else if kinds == nil {
             problems.append(.questionNotAnswerable)

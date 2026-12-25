@@ -236,7 +236,7 @@ enum PairRules {
 
         let definitions = questionnaire["item"] as? [FHIRJSONObject] ?? []
         validateCodingSystems(definitions, path: "Questionnaire.item", issues: &issues)
-        var allDefinitionIDs: Set<String> = []
+        var allDefinitionIDs: Set<ExactText> = []
         collectDefinitionIDs(definitions, into: &allDefinitionIDs)
         var context = PairContext(
             allDefinitionIDs: allDefinitionIDs,
@@ -281,8 +281,8 @@ enum PairRules {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 struct PairContext {
-    let allDefinitionIDs: Set<String>
-    let allAnswers: [String: [Any]]
+    let allDefinitionIDs: Set<ExactText>
+    let allAnswers: [ExactText: [Any]]
     let occurrences: PairOccurrences
     let resolver: ValueSetResolver
     let completed: Bool
@@ -296,20 +296,20 @@ struct PairContext {
         responses: [FHIRJSONObject],
         path: String
     ) {
-        var expected: [String: FHIRJSONObject] = [:]
+        var expected: [ExactText: FHIRJSONObject] = [:]
         for definition in definitions {
-            if let linkID = definition["linkId"] as? String, expected[linkID] == nil {
+            if let linkID = (definition["linkId"] as? String).map(ExactText.init), expected[linkID] == nil {
                 expected[linkID] = definition
             }
         }
-        var actual: [String: [(value: FHIRJSONObject, path: String)]] = [:]
+        var actual: [ExactText: [(value: FHIRJSONObject, path: String)]] = [:]
         for (index, response) in responses.enumerated() {
             let itemPath = "\(path)[\(index)]"
-            guard let linkID = response["linkId"] as? String,
+            guard let linkID = (response["linkId"] as? String).map(ExactText.init),
                   expected[linkID] != nil else {
                 let linkID = response["linkId"] as? String ?? ""
                 issues.append(.init(
-                    code: allDefinitionIDs.contains(linkID) ? .itemMisplaced : .itemUnknown,
+                    code: allDefinitionIDs.contains(ExactText(linkID)) ? .itemMisplaced : .itemUnknown,
                     path: "\(itemPath).linkId",
                     message: "Item '\(linkID)' is not valid in this response context."
                 ))
@@ -324,7 +324,7 @@ struct PairContext {
             issues.append(.init(
                 code: .itemDuplicate,
                 path: path,
-                message: "Item '\(linkID)' appears more than once in one response context."
+                message: "Item '\(occurrences[0].value["linkId"] as? String ?? "")' appears more than once in one response context."
             ))
         }
 
@@ -332,13 +332,13 @@ struct PairContext {
             guard let linkID = definition["linkId"] as? String else {
                 continue
             }
-            let occurrences = actual[linkID] ?? []
+            let occurrences = actual[ExactText(linkID)] ?? []
             // Each instance reads the question instances nearest to it, so enablement is evaluated per instance;
             // an item the response omits is evaluated where it would appear.
             let instancePaths = occurrences.isEmpty ? [PairOccurrences.omittedPath(of: linkID, in: path)] : occurrences.map(\.path)
             // A further instance of a non-repeating item is reported as a duplicate and shares the first instance's state.
             // The items inside a duplicate instance have no occurrence of their own and are not evaluated.
-            let instances = instancePaths.map { self.occurrences.byPath[$0] }
+            let instances = instancePaths.map { self.occurrences.byPath[ExactText($0)] }
             let firstIndex = instances.compactMap(\.self).first
             var states = instances.map { index in
                 (index ?? firstIndex).flatMap { self.occurrences.conditionStates[$0] }

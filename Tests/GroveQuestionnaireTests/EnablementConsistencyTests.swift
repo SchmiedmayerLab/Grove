@@ -109,15 +109,85 @@ struct EnablementConsistencyTests {
     // MARK: Agreement
 
     /// A linkId that reads like a path does not take the place of the item at that path.
-    @Test
-    func omittedItemsWithSimilarPathsStayApart() throws {
+    /// In the second case, every `.` is part of a larger character.
+    @Test(arguments: [("a", "b"), ("a\u{600}", "\u{301}b")])
+    func omittedItemsWithSimilarPathsStayApart(group: String, child: String) throws {
+        let required = "\(group).item.\(child)"
         let items = [
             Self.item("flag", "boolean"),
-            Self.item("a.item.b", "string", adding: ["required": true]),
-            Self.item("a", "group", adding: ["item": [Self.item("b", "string", when: Self.equals("flag", "answerBoolean", true))]])
+            Self.item(required, "string", adding: ["required": true]),
+            Self.item(group, "group", adding: ["item": [Self.item(child, "string", when: Self.equals("flag", "answerBoolean", true))]])
         ]
         let issues = try Self.issues(items, answers: [["linkId": "flag", "answer": [["valueBoolean": false]]]])
-        #expect(issues.filter { $0.code == .requiredItem }.map(\.message) == ["Required enabled item 'a.item.b' is missing."])
+        #expect(issues.filter { $0.code == .requiredItem }.map(\.message) == ["Required enabled item '\(required)' is missing."])
+    }
+
+    /// Link ids are the same only when their characters are: neither item stands in for the other.
+    @Test
+    func canonicallyEquivalentLinkIDsStayApart() throws {
+        let composed = "\u{e9}", decomposed = "e\u{301}"
+        let items = [
+            Self.item("flag", "boolean"),
+            Self.item(composed, "string", adding: ["required": true]),
+            Self.item(decomposed, "string", when: Self.equals("flag", "answerBoolean", true)),
+            Self.item("after", "string", when: Self.equals(composed, "answerBoolean", true, operation: "exists"))
+        ]
+        let flag: JSONObject = ["linkId": "flag", "answer": [["valueBoolean": false]]]
+        let other: JSONObject = ["linkId": decomposed, "answer": [["valueString": "text"]]]
+        for answers in [[flag], [flag, other]] {
+            #expect(try Self.evaluate(items, answers: answers).occurrences.map(\.isEnabled) == [true, true, false, false])
+            let issues = try Self.issues(items, answers: answers)
+            #expect(issues.filter { $0.code == .requiredItem }.count == 1)
+            #expect(issues.filter { $0.code == .itemDisabled }.count == answers.count - 1)
+            #expect(!issues.contains { [.enableWhenEvaluation, .itemDuplicate, .itemUnknown].contains($0.code) })
+        }
+    }
+
+    /// A number is no boolean, as in FHIR's JSON.
+    @Test(arguments: [0, 1])
+    func numbersAreNoBooleans(number: Int) throws {
+        let flag = Self.item("flag", "boolean", adding: ["repeats": number, "required": number])
+        let gated = Self.item("gated", "string", when: Self.equals("flag", "answerBoolean", number, operation: "exists"))
+        let enablement = try QuestionnaireEnablement(questionnaire: Self.resource([flag, gated]))
+        #expect(enablement.items.map(\.repeats) == [false, false])
+        #expect(enablement.items.map(\.required) == [false, false])
+        #expect(enablement.items[1].conditions.map(\.problems) == [[.answerUnreadable]])
+        let evaluation = try Self.evaluate([flag, gated], answers: [["linkId": "flag", "answer": [["valueBoolean": number]]]])
+        #expect(evaluation.occurrences.map(\.isEnabled) == [true, nil])
+        #expect(evaluation.answerProblems.map(\.kind) == [.valueInvalid])
+    }
+
+    /// Beside a condition that cannot be read, another one decides alone when it holds with `any` or fails with `all`.
+    /// Otherwise the enablement is unknown, in the evaluation as in a completed response.
+    @Test(arguments: ["any", "all"], [true, false, nil])
+    func unreadableConditionsLeaveTheItemUnknown(behavior: String, other: Bool?) throws { // swiftlint:disable:this discouraged_optional_boolean
+        let reason = ["url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason", "valueCode": "unknown"]
+        let absent: JSONObject = ["extension": [reason]]
+        let dose: JSONObject = ["value": 5, "system": "http://unitsofmeasure.org", "code": "mg"]
+        let bound = dose.merging(["comparator": "<"]) { $1 }
+        let unreadable: [JSONObject] = [
+            ["question": "flag", "_operator": absent, "answerBoolean": true],
+            ["question": "flag", "operator": "=", "_answerBoolean": absent],
+            Self.equals("flag", "answerString", "yes", operation: "exists"),
+            Self.equals("dose", "answerQuantity", bound)
+        ]
+        let readable = other.map { [Self.equals("flag", "answerBoolean", $0)] } ?? []
+        let expected: Bool? = other == (behavior == "any") ? other : nil // swiftlint:disable:this discouraged_optional_boolean
+        let answers: [JSONObject] = [
+            ["linkId": "flag", "answer": [["valueBoolean": true]]],
+            ["linkId": "dose", "answer": [["valueQuantity": dose]]],
+            ["linkId": "gated", "answer": [["valueString": "text"]]]
+        ]
+        for condition in unreadable {
+            for conditions in [[condition] + readable, readable + [condition]] {
+                let gated = Self.item("gated", "string", adding: ["enableWhen": conditions, "enableBehavior": behavior])
+                let items = [Self.item("flag", "boolean"), Self.item("dose", "quantity"), gated]
+                #expect(try Self.evaluate(items, answers: answers).occurrences.last?.isEnabled == expected, "\(conditions)")
+                let issues = try Self.issues(items, answers: answers)
+                #expect(issues.contains { $0.code == .enableWhenEvaluation } == (expected == nil), "\(conditions)")
+                #expect(issues.contains { $0.code == .itemDisabled } == (expected == false), "\(conditions)")
+            }
+        }
     }
 
     /// Codes compare by their characters as written, in the form as in the pair rules.

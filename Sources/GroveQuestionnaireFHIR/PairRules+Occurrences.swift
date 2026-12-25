@@ -71,7 +71,7 @@ struct PairOccurrences {
     private(set) var occurrences: [Occurrence] = []
     private var byItem: [Int: [Int]] = [:]
     /// The occurrence at each response item path, and at ``omittedPath(of:in:)`` for an item the response omits.
-    private(set) var byPath: [String: Int] = [:]
+    private(set) var byPath: [ExactText: Int] = [:]
     /// The outcome of each occurrence's own core `enableWhen`; `nil` when it cannot be evaluated.
     private(set) var conditionStates: [Bool?] = [] // swiftlint:disable:this discouraged_optional_boolean
     /// The outcome of each of an occurrence's conditions, and the occurrence of the question it reads.
@@ -131,12 +131,19 @@ struct PairOccurrences {
     /// The path of an item the response omits from the items at `container`.
     ///
     /// A linkId with a character that paths use is quoted, so that `a.item.b` differs from `b` within `a`.
+    /// It is read by Unicode scalars, because a `.` can be part of a larger character.
     static func omittedPath(of linkID: String, in container: String) -> String {
-        guard linkID.contains(where: { ".[]\"\\".contains($0) }) else {
+        guard linkID.unicodeScalars.contains(where: { ".[]\"\\".unicodeScalars.contains($0) }) else {
             return "\(container).\(linkID)"
         }
-        let escaped = linkID.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
-        return "\(container).\"\(escaped)\""
+        var escaped = String.UnicodeScalarView()
+        for scalar in linkID.unicodeScalars {
+            if scalar == "\\" || scalar == "\"" {
+                escaped.append("\\")
+            }
+            escaped.append(scalar)
+        }
+        return "\(container).\"\(String(escaped))\""
     }
 
     /// How many of the ascending `indices` are less than `bound`.
@@ -294,7 +301,7 @@ extension PairOccurrences {
         case "valueAttachment":
             return value is FHIRJSONObject
         case "valueInteger":
-            return PairRules.integer(value).map { Int32(exactly: $0) != nil } ?? false
+            return PairCondition(key: key, value: value) != nil && PairRules.integer(value).flatMap { Int32(exactly: $0) } != nil
         default:
             return PairCondition(key: key, value: value) != nil
         }
@@ -315,12 +322,12 @@ extension PairOccurrences {
         guard !isTruncated else {
             return
         }
-        let linkIDs = Set(items.compactMap { rules.items[$0].linkID })
-        var found: [String: [Entry]] = [:]
+        let linkIDs = Set(items.compactMap { rules.items[$0].linkID.map(ExactText.init) })
+        var found: [ExactText: [Entry]] = [:]
         for (index, element) in responses.enumerated() {
             let path = "\(container.path)[\(index)]"
             let response = element as? FHIRJSONObject ?? [:]
-            guard let linkID = response["linkId"] as? String, linkIDs.contains(linkID) else {
+            guard let linkID = (response["linkId"] as? String).map(ExactText.init), linkIDs.contains(linkID) else {
                 report(.itemUnknown, at: path)
                 continue
             }
@@ -333,7 +340,7 @@ extension PairOccurrences {
             guard let linkID = rules.items[itemIndex].linkID else {
                 continue
             }
-            place(itemIndex, linkID: linkID, entries: found[linkID] ?? [], in: container)
+            place(itemIndex, linkID: linkID, entries: found[ExactText(linkID)] ?? [], in: container)
         }
     }
 
@@ -362,7 +369,7 @@ extension PairOccurrences {
                 responsePath: instance?.path
             ))
             byItem[itemIndex, default: []].append(index)
-            byPath[instance?.path ?? omittedPath] = index
+            byPath[ExactText(instance?.path ?? omittedPath)] = index
             placeChildren(of: item, instance: instance, path: instance?.path ?? omittedPath, answers: answers, parent: index)
             guard !isTruncated else {
                 return
@@ -374,7 +381,7 @@ extension PairOccurrences {
             for (position, answer) in (duplicate.response["answer"] as? [Any] ?? []).enumerated() {
                 reportItems(beneath: answer as? FHIRJSONObject ?? [:], at: "\(duplicate.path).answer[\(position)]")
             }
-            byPath[duplicate.path] = byPath[counted[0].path]
+            byPath[ExactText(duplicate.path)] = byPath[ExactText(counted[0].path)]
         }
     }
 

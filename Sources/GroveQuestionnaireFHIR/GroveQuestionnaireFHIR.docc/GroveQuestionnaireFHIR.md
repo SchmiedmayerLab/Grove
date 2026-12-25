@@ -100,6 +100,7 @@ let hidden = evaluation.occurrences.filter { $0.reason == .conditionsNotMet }.ma
 
 It reads the JSON of the Questionnaire and of the answers, so a draft that is not valid FHIR yet can be analyzed too.
 Every condition that cannot be evaluated states its problems, `cycles` lists the items that depend on themselves, and `answerProblems` lists the parts of the answers that do not count.
+Beside a condition that cannot be evaluated, another one still decides when it holds with `any` or does not hold with `all`; otherwise it is unknown whether the conditions together hold.
 The rules are those of ``PairValidator``.
 A quantity with a comparator states a bound, so a condition or an answer with one has no outcome.
 Importing a Questionnaire throws `unevaluableCondition` for a condition that no answer can decide because of its operator or the answer it states, such as a date compared with a code, or a quantity with a comparator or with a unit code and no system.

@@ -81,6 +81,10 @@ public struct QuestionnaireEnablement: Sendable {
     /// An `enableWhen` condition of an item.
     public struct Condition: Sendable {
         /// Why a condition has no outcome, whatever the answers are.
+        ///
+        /// The item's other conditions can still decide: with `any`, one that holds is enough, and with `all`, one that
+        /// does not hold. Otherwise it is unknown whether the conditions together hold. The conditions of an item in
+        /// a dependency cycle have no outcome.
         public enum Problem: Sendable, Hashable {
             /// No item has the linkId the condition names, or it names none.
             case questionUnknown
@@ -270,7 +274,7 @@ public struct QuestionnaireEnablement: Sendable {
     /// Every item, in document order.
     public let items: [Item]
     /// The items of each dependency cycle, as positions in ``items``: they depend on their own enablement, through
-    /// conditions or enclosing items.
+    /// conditions or enclosing items. A condition with a problem is no such dependency.
     public let cycles: [[Int]]
     public let structureProblems: [StructureProblem]
     /// Every expression outside contained resources, in document order.
@@ -295,7 +299,7 @@ public struct QuestionnaireEnablement: Sendable {
                 type: item.definition["type"] as? String,
                 text: item.definition["text"] as? String,
                 repeats: item.repeats,
-                required: item.definition["required"] as? Bool == true,
+                required: PairRules.boolean(item.definition["required"]) == true,
                 enableBehavior: item.definition["enableBehavior"] as? String,
                 conditions: zip(item.conditions, answers).map { condition, answer in
                     Condition(

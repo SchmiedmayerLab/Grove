@@ -61,8 +61,8 @@ extension PairRules {
         }
     }
 
-    static func questionnaireAnswerValues(_ response: FHIRJSONObject) -> [String: [Any]] {
-        var values: [String: [Any]] = [:]
+    static func questionnaireAnswerValues(_ response: FHIRJSONObject) -> [ExactText: [Any]] {
+        var values: [ExactText: [Any]] = [:]
         collectResponseValues(
             response["item"] as? [FHIRJSONObject] ?? [],
             into: &values
@@ -72,10 +72,10 @@ extension PairRules {
 
     static func collectResponseValues(
         _ items: [FHIRJSONObject],
-        into values: inout [String: [Any]]
+        into values: inout [ExactText: [Any]]
     ) {
         for item in items {
-            let linkID = item["linkId"] as? String ?? ""
+            let linkID = ExactText(item["linkId"] as? String ?? "")
             if values[linkID] == nil {
                 values[linkID] = []
             }
@@ -168,6 +168,10 @@ extension PairRules {
     // Tri-state: nil means the JSON value is not a FHIR boolean.
     // swiftlint:disable:next discouraged_optional_boolean
     static func boolean(_ value: Any?) -> Bool? {
+        // The numbers 0 and 1 would convert to a boolean.
+        guard !(value is NSDecimalNumber) else {
+            return nil
+        }
         guard let number = value as? NSNumber,
               CFGetTypeID(number) == CFBooleanGetTypeID() else {
             return value as? Bool
