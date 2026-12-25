@@ -32,7 +32,22 @@ extension XCUIElementQuery {
 }
 
 
+extension XCUIElement {
+    /// What the element holds, or `nil` while it is not there.
+    ///
+    /// Asking a missing element for its `value` fails the test, and a field can be gone for a moment while its page moves.
+    var valueIfPresent: String? {
+        (try? snapshot())?.value as? String
+    }
+}
+
+
 extension XCUIElementSnapshot {
+    /// The identifiers of the questions beneath this element, in order.
+    @MainActor var taskIdentifiersWithin: [String] {
+        (identifier.hasPrefix("Task:") ? [identifier] : []) + children.flatMap(\.taskIdentifiersWithin)
+    }
+
     /// This element if it is a static text, then every static text beneath it, depth first: the
     /// order in which a `staticTexts` query lists them.
     @MainActor var staticTextsWithin: [any XCUIElementSnapshot] {

@@ -8,7 +8,7 @@
 
 import XCTest
 import XCTestExtensions
-import XCTGroveQuestionnaire
+@_spi(TestingSupport) import XCTGroveQuestionnaire
 
 
 /// The one button floating over the foot of a section page: where it sits, what it says, and what
@@ -51,7 +51,7 @@ final class PrimaryActionTests: TestAppUITests, @unchecked Sendable {
 
         let seen = questionnaire.visibleText
         questionnaire.scrollDown()
-        XCTAssertNotEqual(questionnaire.visibleText, seen)
+        XCTAssert(waitUntil(timeout: 10) { questionnaire.visibleText != seen })
         XCTAssertEqual(button.frame, restingFrame)
     }
 
@@ -66,7 +66,7 @@ final class PrimaryActionTests: TestAppUITests, @unchecked Sendable {
         let button = questionnaire.primaryAction
         let restingFrame = button.frame
 
-        field.tap()
+        XCTAssert(questionnaire.tap(field) { field.hasKeyboardFocus })
         let keyboard = app.keyboards.firstMatch
         let screenBottom = app.windows.firstMatch.frame.maxY
         // With a hardware keyboard attached, the software one is parked below the screen.
@@ -75,7 +75,7 @@ final class PrimaryActionTests: TestAppUITests, @unchecked Sendable {
         }
         XCTAssert(waitUntil(timeout: 3) { keyboard.frame.minY < restingFrame.minY }, "the keyboard covers the button")
         XCTAssertEqual(button.frame, restingFrame, "which stays where it was")
-        XCTAssert(questionnaire.question("t1").element.isHittable, "the next question shows above the keyboard")
+        XCTAssert(waitUntil(timeout: 3) { questionnaire.question("t1").element.isHittable }, "the next question shows above the keyboard")
 
         questionnaire.dismissKeyboard()
         XCTAssert(waitUntil(timeout: 3) { button.isHittable })
@@ -93,10 +93,10 @@ final class PrimaryActionTests: TestAppUITests, @unchecked Sendable {
         questionnaire.submit()
 
         XCTAssert(questionnaire.waitUntilAtCompletionPage())
-        XCTAssertEqual(questionnaire.offeredAction, .done)
-        XCTAssertEqual(questionnaire.readiness, .ready)
+        XCTAssert(questionnaire.waitUntilOffering(.done))
+        XCTAssert(questionnaire.waitUntilReadiness(.ready))
         // the completion page is the hand-off, so it offers no way back and no way out
-        XCTAssertFalse(questionnaire.closeButton.isHittable)
+        XCTAssert(waitUntil(timeout: 10) { !questionnaire.closeButton.isHittable })
         questionnaire.finish()
 
         XCTAssert(questionnaire.waitUntilDismissed())

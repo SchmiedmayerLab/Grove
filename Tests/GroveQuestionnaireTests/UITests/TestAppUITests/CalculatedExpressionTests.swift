@@ -29,8 +29,7 @@ final class CalculatedExpressionTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(questionnaire.waitUntilDismissed())
 
         assertResponseWasCollected(from: "Unit Conversion Example")
-        tap(app.buttons["Response:Unit Conversion Example"])
-        XCTAssert(waitUntil(timeout: 10) { app.navigationBars["Questionnaire Response"].exists })
+        XCTAssert(tap(app.buttons["Response:Unit Conversion Example"]) { app.navigationBars["Questionnaire Response"].exists })
         XCTAssert(waitUntil(timeout: 10) { app.descendants(matching: .any).matching(identifier: "ResponseItem:glucose-mg-dl").firstMatch.exists })
         // 5.5 mmol/L × 18.0156 = 99.0858 mg/dL; the prefix leaves room for how the decimal is printed.
         let converted = app.descendants(matching: .any)
@@ -40,6 +39,6 @@ final class CalculatedExpressionTests: TestAppUITests, @unchecked Sendable {
         let entered = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "5.5", "mmol/L"))
             .firstMatch
-        XCTAssert(entered.exists, "the response must keep the participant's mmol/L answer")
+        XCTAssert(waitUntil(timeout: 10) { entered.exists }, "the response must keep the participant's mmol/L answer")
     }
 }
