@@ -87,15 +87,16 @@ extension LLMLocalSession {
     }
     
     // periphery:ignore - called only from physical-device builds (the scan indexes a simulator destination)
-    /// Generates the output for the prepared input and yields it every `displayEveryNTokens` tokens.
+    /// Generates the output for the prepared input and publishes it every `displayEveryNTokens` tokens.
     private func streamOutput(
         for modelInput: LMInput,
         modelContext: ModelContext,
         continuationObserver: ContinuationObserver<String, any Error>
     ) async throws {
-        let (generations, task) = try generateTokensTask(input: modelInput, parameters: generationParameters, context: modelContext)
-        // A character can span several tokens. The detokenizer holds back incomplete characters.
-        var detokenizer = modelContext.tokenizer.makeStreamingDetokenizer()
+        let (generations, task) = try generateTask(for: modelInput, modelContext: modelContext)
+        let interactionId = LLMInteractionId()
+        var reasoning = ""
+        var answer = ""
         var tokenCount = 0
         
         for await generation in generations {
@@ -105,23 +106,22 @@ extension LLMLocalSession {
             }
             
             switch generation {
-            case .token(let token):
-                detokenizer.append(token: token)
-                tokenCount += 1
-                if tokenCount.isMultiple(of: schema.parameters.displayEveryNTokens), let text = detokenizer.next() {
-                    await yield(text, isComplete: false, to: continuationObserver.continuation)
-                }
+            case .reasoning(let text):
+                reasoning += text
+            case .chunk(let text):
+                answer += text
             case .info(let info):
-                if info.stopReason == .length {
-                    Self.logger.debug("GroveLLMLocal: Max output length exceeded.")
-                }
-                Self.logger.debug(
-                    """
-                    GroveLLMLocal:
-                    Prompt Tokens per second: \(info.promptTokensPerSecond, privacy: .public)
-                    Generation tokens per second: \(info.tokensPerSecond, privacy: .public)
-                    """
-                )
+                log(info)
+                continue
+            case .toolCall, .rejectedToolCall, .steering:
+                continue
+            }
+            
+            tokenCount += 1
+            if tokenCount.isMultiple(of: schema.parameters.displayEveryNTokens) {
+                await publish(reasoning: reasoning, answer: answer, interactionId: interactionId, to: continuationObserver.continuation)
+                reasoning = ""
+                answer = ""
             }
         }
         
@@ -129,25 +129,81 @@ extension LLMLocalSession {
         task.cancel()
         await task.value
         
-        await yield(detokenizer.finish() ?? "", isComplete: true, to: continuationObserver.continuation)
+        await publish(reasoning: reasoning, answer: answer, interactionId: interactionId, to: continuationObserver.continuation)
+        await MainActor.run {
+            context.completeAssistantThinkingStreaming(for: interactionId)
+            if schema.injectIntoContext {
+                context.markAssistantOutputCompleted()
+            }
+        }
     }
     
     // periphery:ignore - called only from physical-device builds (the scan indexes a simulator destination)
-    private func yield(
-        _ text: String,
-        isComplete: Bool,
-        to continuation: AsyncThrowingStream<String, any Error>.Continuation
-    ) async {
-        if !text.isEmpty {
-            Self.logger.debug("GroveLLMLocal: Yielded token: \(text, privacy: .public)")
-            continuation.yield(text)
+    /// Starts the generation, which separates the reasoning of the model from its answer.
+    private func generateTask(for modelInput: LMInput, modelContext: ModelContext) throws -> (AsyncStream<Generation>, Task<Void, Never>) {
+        var configuration = modelContext.configuration
+        // The session offers no tools, but MLX always searches the answer for tool calls and removes them.
+        // The default format also matches plain JSON. The marker of the LFM 2 format does not occur in regular answers.
+        // The GPT-OSS format has to stay, as it also describes how reasoning and answer are separated.
+        if configuration.toolCallFormat != .gptOSS {
+            configuration.toolCallFormat = .lfm2
         }
         
-        if schema.injectIntoContext {
-            await MainActor.run {
-                context.append(assistantOutputDelta: text, isComplete: isComplete)
+        // MLX does not know the reasoning format of every model, such as SmolLM3. These models use the common `<think>` tags.
+        let reasoning = configuration.reasoningConfig ?? .alwaysOnThinking
+        configuration.reasoningConfig = reasoning
+        
+        return MLXLMCommon.generateTask(
+            promptTokenCount: modelInput.text.tokens.size,
+            modelConfiguration: configuration,
+            tokenizer: modelContext.tokenizer,
+            iterator: try TokenIterator(input: modelInput, model: modelContext.model, parameters: generationParameters),
+            // The chat templates of some models already open the reasoning in the prompt.
+            reasoningPrimedInside: ReasoningEventEmitter.promptEndsInsideReasoning(
+                promptTokens: modelInput.text.tokens.asArray(Int.self),
+                config: reasoning,
+                tokenizer: modelContext.tokenizer
+            )
+        )
+    }
+    
+    // periphery:ignore - called only from physical-device builds (the scan indexes a simulator destination)
+    /// Adds the reasoning to the context and yields the answer.
+    private func publish(
+        reasoning: String,
+        answer: String,
+        interactionId: LLMInteractionId,
+        to continuation: AsyncThrowingStream<String, any Error>.Continuation
+    ) async {
+        await MainActor.run {
+            if !reasoning.isEmpty {
+                context.append(assistantThinkingDelta: reasoning, interactionId: interactionId)
+            }
+            if !answer.isEmpty {
+                context.completeAssistantThinkingStreaming(for: interactionId)
+                if schema.injectIntoContext {
+                    context.append(assistantOutputDelta: answer, isComplete: false, interactionId: interactionId)
+                }
             }
         }
+        if !answer.isEmpty {
+            Self.logger.debug("GroveLLMLocal: Yielded token: \(answer, privacy: .public)")
+            continuation.yield(answer)
+        }
+    }
+    
+    // periphery:ignore - called only from physical-device builds (the scan indexes a simulator destination)
+    private func log(_ info: GenerateCompletionInfo) {
+        if info.stopReason == .length {
+            Self.logger.debug("GroveLLMLocal: Max output length exceeded.")
+        }
+        Self.logger.debug(
+            """
+            GroveLLMLocal:
+            Prompt Tokens per second: \(info.promptTokensPerSecond, privacy: .public)
+            Generation tokens per second: \(info.tokensPerSecond, privacy: .public)
+            """
+        )
     }
     
     // periphery:ignore - called only from physical-device builds (the scan indexes a simulator destination)

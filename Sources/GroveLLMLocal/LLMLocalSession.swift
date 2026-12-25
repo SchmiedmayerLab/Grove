@@ -25,6 +25,9 @@ import os
 /// The inference is started by ``LLMLocalSession/generate()``, returning an `AsyncThrowingStream` and can be cancelled via ``LLMLocalSession/cancel()``.
 /// The ``LLMLocalSession`` exposes its current state via the ``LLMLocalSession/context`` property, containing all the conversational history with the LLM.
 ///
+/// If a model reasons before it answers, the stream contains only the answer. The reasoning is added to the ``LLMLocalSession/context`` with the
+/// `assistantThinking` role.
+///
 /// To offload the model and to free occupied resources by the LLM when not in use, ``LLMLocalSession/offload()`` can be called.
 ///
 /// - Warning: The ``LLMLocalSession`` shouldn't be created manually but always through the ``LLMLocalPlatform`` via the `LLMRunner`.
