@@ -35,9 +35,13 @@ struct LocalizationKeyTests {
     }
 
     @Test
-    func regionReplacesTheOneOfTheLanguage() {
+    func regionReplacesTheOneOfTheLanguage() throws {
         let key = LocalizationKey(language: .init(identifier: "es-419"), region: .unitedStates)
-        #expect(key == LocalizationKey("es-US"))
+        let parsed = try #require(LocalizationKey("es-US"))
+        #expect(key == parsed)
+        #expect(Set([key, parsed]).count == 1)
+        // A custom matching rule sees the language of a key.
+        #expect(key.language.region == nil)
         #expect(key.description == "es-US")
         #expect(LocalizationKey(language: .init(identifier: "zh-Hant"), region: .hongKong) == LocalizationKey("zh-HK"))
     }
