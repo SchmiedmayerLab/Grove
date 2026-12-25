@@ -99,6 +99,10 @@ public struct LLMLocalDownloadView: View {
             .map(state: downloadManager.state, to: $viewState)
             .viewStateAlert(state: $viewState)
             .navigationBarBackButtonHidden(isDownloading)
+            .onAppear {
+                // Earlier versions did not download all configuration files, such as separate chat templates.
+                downloadManager.addMissingConfiguration()
+            }
     }
     
     /// Presents information about the model download.

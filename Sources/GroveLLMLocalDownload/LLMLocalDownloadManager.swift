@@ -91,9 +91,7 @@ public final class LLMLocalDownloadManager: NSObject, Sendable {
         
         if modelExist {
             state = .downloaded
-            downloadTask = Task {
-                await downloadMissingConfiguration()
-            }
+            addMissingConfiguration()
             return
         }
         
@@ -130,6 +128,19 @@ public final class LLMLocalDownloadManager: NSObject, Sendable {
         state = .idle
     }
 
+    /// Adds configuration files that are missing on the device if the model is already downloaded.
+    ///
+    /// The files are loaded in the background without changing the ``state``.
+    @MainActor
+    func addMissingConfiguration() {
+        guard modelExist, downloadTask == nil else {
+            return
+        }
+        downloadTask = Task {
+            await downloadMissingConfiguration()
+        }
+    }
+
     private func downloadWithHub() async throws {
         let downloadDirectory = LLMLocalSession.modelDirectory(for: model.hubID)
             .appending(component: LLMLocalModelFiles.downloadDirectoryName, directoryHint: .isDirectory)
@@ -149,6 +160,10 @@ public final class LLMLocalDownloadManager: NSObject, Sendable {
         // A cancelled snapshot returns without an error.
         try Task.checkCancellation()
         try FileManager.default.removeItem(at: downloadDirectory)
+        // The repository of the model may lack files that are required to load it.
+        guard modelExist else {
+            throw LLMLocalError.modelNotFound
+        }
     }
     
     /// Adds missing configuration files, such as a chat template that earlier versions did not download.
