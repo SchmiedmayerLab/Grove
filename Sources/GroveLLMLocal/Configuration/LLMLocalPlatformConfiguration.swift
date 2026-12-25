@@ -15,26 +15,19 @@ public struct LLMLocalPlatformConfiguration: Sendable {
     public struct MemoryLimit: Sendable {
         // periphery:ignore - read only from physical-device builds (the scan indexes a simulator destination)
         /// The memory limit in MB.
-        let limit: Int
-        
-        // periphery:ignore - read only from physical-device builds (the scan indexes a simulator destination)
-        /// Calls to malloc will wait on scheduled tasks if the limit is exceeded.  If
-        /// there are no more scheduled tasks an error will be raised if `relaxed`
-        /// is false or memory will be allocated (including the potential for
-        /// swap) if `relaxed` is true.
+        ///
+        /// Allocations wait for scheduled tasks if the limit is exceeded.
         ///
         /// The memory limit defaults to 1.5 times the maximum recommended working set
         /// size reported by the device ([recommendedMaxWorkingSetSize](https://developer.apple.com/documentation/metal/mtldevice/2369280-recommendedmaxworkingsetsize))
-        let relaxed: Bool
+        let limit: Int
         
         /// Creates the `MemoryLimit` which configures the GPU used by MLX.
         ///
         /// - Parameters:
         ///   - limit: The memory limit in MB.
-        ///   - relaxed: See  `relaxed` in ``LLMLocalPlatformConfiguration/MemoryLimit``.
-        public init(limit: Int, relaxed: Bool = false) {
+        public init(limit: Int) {
             self.limit = limit
-            self.relaxed = relaxed
         }
     }
     

@@ -10,10 +10,7 @@ import Foundation
 #if MLX
 import GroveChat
 import GroveLLM
-import MLX
-import MLXLLM
-@preconcurrency import MLXLMCommon
-import MLXRandom
+import MLXLMCommon
 import os
 
 
@@ -22,14 +19,23 @@ extension LLMLocalSession {
     // periphery:ignore - read only from physical-device builds (the scan indexes a simulator destination)
     private var generationParameters: GenerateParameters {
         .init(
+            maxTokens: schema.parameters.maxOutputLength,
             temperature: schema.samplingParameters.temperature,
             topP: schema.samplingParameters.topP,
             repetitionPenalty: schema.samplingParameters.penaltyRepeat,
-            repetitionContextSize: schema.samplingParameters.repetitionContextSize
+            repetitionContextSize: schema.samplingParameters.repetitionContextSize,
+            seed: schema.parameters.seed
         )
     }
     
-    // swiftlint:disable:next identifier_name function_body_length
+    // periphery:ignore - read only from physical-device builds (the scan indexes a simulator destination)
+    /// The variables that the chat template of the model receives in addition to the messages.
+    private var chatTemplateContext: [String: any Sendable] {
+        // Chat templates that do not support this variable ignore it.
+        schema.parameters.reasoning.map { ["enable_thinking": $0 == .enabled] } ?? [:]
+    }
+    
+    // swiftlint:disable:next identifier_name
     func _generate(
         with continuationObserver: ContinuationObserver<String, any Error>
     ) async {
@@ -58,8 +64,11 @@ extension LLMLocalSession {
             await self.context.formattedChat
         }
         
-        guard let modelInput: LMInput = try? await prepareModelInput(messages: messages, modelContainer: modelContainer) else {
-            await handleError("Failed to format chat with given context", error: .illegalContext, continuation: continuationObserver.continuation)
+        let modelInput: LMInput
+        do {
+            modelInput = try await modelContainer.prepare(input: .init(messages: messages, additionalContext: chatTemplateContext))
+        } catch {
+            await handleError("Failed to format chat with given context: \(error)", error: .illegalContext, continuation: continuationObserver.continuation)
             return
         }
 
@@ -71,37 +80,10 @@ extension LLMLocalSession {
             return
         }
 
-        MLXRandom.seed(self.schema.parameters.seed ?? UInt64(Date.timeIntervalSinceReferenceDate * 1000))
-        
         do {
-            let result = try await modelContainer.perform { modelContext in
-                let result = try MLXLMCommon.generate(
-                    input: modelInput,
-                    parameters: generationParameters,
-                    context: modelContext
-                ) { tokens in
-                    self.processTokens(
-                        tokens,
-                        modelContext: modelContext,
-                        continuationObserver: continuationObserver
-                    )
-                }
-                
-                self.processRemainingTokens(
-                    result: result,
-                    modelContext: modelContext,
-                    continuation: continuationObserver.continuation
-                )
-                return result
+            try await modelContainer.perform(nonSendable: modelInput) { modelContext, modelInput in
+                try await self.streamOutput(for: modelInput, modelContext: modelContext, continuationObserver: continuationObserver)
             }
-            
-            Self.logger.debug(
-                """
-                GroveLLMLocal:
-                Prompt Tokens per second: \(result.promptTokensPerSecond, privacy: .public)
-                Generation tokens per second: \(result.tokensPerSecond, privacy: .public)
-                """
-            )
             
             await MainActor.run {
                 continuationObserver.continuation.finish()
@@ -115,71 +97,139 @@ extension LLMLocalSession {
     }
     
     // periphery:ignore - called only from physical-device builds (the scan indexes a simulator destination)
-    private func prepareModelInput(
-        messages: [[String: String]],
-        modelContainer: ModelContainer
-    ) async throws -> LMInput {
-        try await modelContainer.perform { modelContext in
-            if let chatTemplate = self.schema.parameters.chatTemplate {
-                let tokens = try modelContext.tokenizer.applyChatTemplate(messages: messages, chatTemplate: chatTemplate)
-                return LMInput(text: .init(tokens: MLXArray(tokens)))
-            } else {
-                return try await modelContext.processor.prepare(input: .init(messages: messages))
+    /// Generates the output for the prepared input and publishes it every `displayEveryNTokens` tokens.
+    private func streamOutput(
+        for modelInput: LMInput,
+        modelContext: ModelContext,
+        continuationObserver: ContinuationObserver<String, any Error>
+    ) async throws {
+        let (generations, task) = try generateTask(for: modelInput, modelContext: modelContext)
+        let interactionId = LLMInteractionId()
+        var reasoning = ""
+        var answer = ""
+        var hasAnswer = false
+        var tokenCount = 0
+        
+        for await generation in generations {
+            if continuationObserver.isCancelled {
+                Self.logger.warning("GroveLLMLocal: Generation cancelled by the user.")
+                break
+            }
+            
+            switch generation {
+            case .reasoning(let text):
+                reasoning += text
+            case .chunk(let text):
+                answer += text
+                hasAnswer = true
+            case .info(let info):
+                log(info, hasAnswer: hasAnswer)
+                continue
+            case .toolCall, .rejectedToolCall, .steering:
+                continue
+            }
+            
+            tokenCount += 1
+            if tokenCount.isMultiple(of: schema.parameters.displayEveryNTokens) {
+                await publish(reasoning: reasoning, answer: answer, interactionId: interactionId, to: continuationObserver.continuation)
+                reasoning = ""
+                answer = ""
+            }
+        }
+        
+        // The model has to stay loaded until the GPU finished the work that is already scheduled.
+        task.cancel()
+        await task.value
+        
+        await publish(reasoning: reasoning, answer: answer, interactionId: interactionId, to: continuationObserver.continuation)
+        await MainActor.run {
+            context.completeAssistantThinkingStreaming(for: interactionId)
+            if schema.injectIntoContext {
+                context.markAssistantOutputCompleted()
             }
         }
     }
     
     // periphery:ignore - called only from physical-device builds (the scan indexes a simulator destination)
-    private func processTokens(
-        _ tokens: [Int],
-        modelContext: ModelContext,
-        continuationObserver: ContinuationObserver<String, any Error>
-    ) -> GenerateDisposition {
-        // Check if the generation has been cancelled
-        if continuationObserver.isCancelled {
-            Self.logger.warning("GroveLLMLocal: Generation cancelled by the user.")
-            return .stop
-        }
-
-        if tokens.count >= self.schema.parameters.maxOutputLength {
-            Self.logger.debug("GroveLLMLocal: Max output length exceeded.")
-            return .stop
+    /// Starts the generation, which separates the reasoning of the model from its answer.
+    private func generateTask(for modelInput: LMInput, modelContext: ModelContext) throws -> (AsyncStream<Generation>, Task<Void, Never>) {
+        var configuration = modelContext.configuration
+        // The session offers no tools, but MLX always searches the answer for tool calls and removes them.
+        // The default format also matches plain JSON. The marker of the LFM 2 format does not occur in regular answers.
+        // Two formats have to stay, as they also describe how reasoning and answer are separated.
+        switch configuration.toolCallFormat {
+        case .gptOSS, .atem:
+            break
+        default:
+            configuration.toolCallFormat = .lfm2
         }
         
-        if tokens.count.isMultiple(of: schema.parameters.displayEveryNTokens) {
-            let lastTokens = Array(tokens.suffix(schema.parameters.displayEveryNTokens))
-            let text = modelContext.tokenizer.decode(tokens: lastTokens)
-            
-            Self.logger.debug("GroveLLMLocal: Yielded token: \(text, privacy: .public)")
-            continuationObserver.continuation.yield(text)
-
-            if schema.injectIntoContext {
-                Task { @MainActor in
-                    context.append(assistantOutputDelta: text, isComplete: false)
+        // MLX does not know the reasoning format of every model, such as SmolLM3. These models use the common `<think>` tags.
+        let reasoning = configuration.reasoningConfig ?? .alwaysOnThinking
+        configuration.reasoningConfig = reasoning
+        // The chat templates of some models already open the reasoning in the prompt.
+        // This reads the prompt, which would wait for the GPU once the iterator has started to process it.
+        let promptOpensReasoning = ReasoningEventEmitter.promptEndsInsideReasoning(
+            promptTokens: modelInput.text.tokens.asArray(Int.self),
+            config: reasoning,
+            tokenizer: modelContext.tokenizer
+        )
+        
+        return MLXLMCommon.generateTask(
+            promptTokenCount: modelInput.text.tokens.size,
+            modelConfiguration: configuration,
+            tokenizer: modelContext.tokenizer,
+            iterator: try TokenIterator(input: modelInput, model: modelContext.model, parameters: generationParameters),
+            reasoningPrimedInside: promptOpensReasoning
+        )
+    }
+    
+    // periphery:ignore - called only from physical-device builds (the scan indexes a simulator destination)
+    /// Adds the reasoning to the context and yields the answer.
+    private func publish(
+        reasoning: String,
+        answer: String,
+        interactionId: LLMInteractionId,
+        to continuation: AsyncThrowingStream<String, any Error>.Continuation
+    ) async {
+        await MainActor.run {
+            if !reasoning.isEmpty {
+                context.append(assistantThinkingDelta: reasoning, interactionId: interactionId)
+            }
+            if !answer.isEmpty {
+                context.completeAssistantThinkingStreaming(for: interactionId)
+                if schema.injectIntoContext {
+                    context.append(assistantOutputDelta: answer, isComplete: false, interactionId: interactionId)
                 }
             }
         }
-        
-        return .more
+        if !answer.isEmpty {
+            Self.logger.debug("GroveLLMLocal: Yielded token: \(answer, privacy: .public)")
+            continuation.yield(answer)
+        }
     }
     
     // periphery:ignore - called only from physical-device builds (the scan indexes a simulator destination)
-    private func processRemainingTokens(
-        result: GenerateResult,
-        modelContext: ModelContext,
-        continuation: AsyncThrowingStream<String, any Error>.Continuation
-    ) {
-        // Yielding every Nth token may result in missing the final tokens.
-        let remainingTokens = result.tokens.count % schema.parameters.displayEveryNTokens
-        let lastTokens = Array(result.tokens.suffix(remainingTokens))
-        let text = modelContext.tokenizer.decode(tokens: lastTokens)
-        continuation.yield(text)
-        
-        if schema.injectIntoContext {
-            Task { @MainActor in
-                context.append(assistantOutputDelta: text, isComplete: true)
+    private func log(_ info: GenerateCompletionInfo, hasAnswer: Bool) {
+        if info.stopReason == .length {
+            if hasAnswer {
+                Self.logger.debug("GroveLLMLocal: Max output length exceeded.")
+            } else {
+                Self.logger.warning(
+                    """
+                    GroveLLMLocal: The model reached the maximum output length while reasoning and gave no answer. \
+                    Increase `LLMLocalParameters.maxOutputLength` or disable the reasoning with `LLMLocalParameters.reasoning`.
+                    """
+                )
             }
         }
+        Self.logger.debug(
+            """
+            GroveLLMLocal:
+            Prompt Tokens per second: \(info.promptTokensPerSecond, privacy: .public)
+            Generation tokens per second: \(info.tokensPerSecond, privacy: .public)
+            """
+        )
     }
     
     // periphery:ignore - called only from physical-device builds (the scan indexes a simulator destination)

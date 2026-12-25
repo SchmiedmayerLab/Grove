@@ -11,8 +11,8 @@ public import Foundation
 public import GroveLLMLocal
 import GroveViews
 import Hub
-import MLXLMCommon
 import Observation
+import os
 
 
 /// Manages the download and storage of Large Language Models (LLM) to the local device.
@@ -30,7 +30,8 @@ public final class LLMLocalDownloadManager: NSObject, Sendable {
     /// An enum containing all possible states of the ``LLMLocalDownloadManager``.
     public enum DownloadState: Equatable, Sendable {
         case idle
-        case downloading(progress: Progress)
+        /// The model is being downloaded. The progress is the downloaded fraction of all bytes, from 0 to 1.
+        case downloading(progress: Double)
         case downloaded
         case error(any LocalizedError)
         
@@ -38,7 +39,8 @@ public final class LLMLocalDownloadManager: NSObject, Sendable {
         public static func == (lhs: LLMLocalDownloadManager.DownloadState, rhs: LLMLocalDownloadManager.DownloadState) -> Bool {
             switch (lhs, rhs) {
             case (.idle, .idle): true
-            case (.downloading, .downloading): true
+            // Observers are only notified about states that differ, so the progress has to be part of the comparison.
+            case let (.downloading(lhs), .downloading(rhs)): lhs == rhs
             case (.downloaded, .downloaded): true
             case (.error, .error): true
             default: false
@@ -47,6 +49,10 @@ public final class LLMLocalDownloadManager: NSObject, Sendable {
     }
 
 
+    private static let logger = Logger(subsystem: "org.grovealliance", category: "GroveLLMLocalDownload")
+    private static let weightFiles = ["*.safetensors"]
+    private static let configurationFiles = ["*.json", "*.jinja"]
+    
     /// The model to download.
     private let model: LLMLocalModel
     /// The `URLSessionDownloadTask` that handles the download of the model.
@@ -75,35 +81,30 @@ public final class LLMLocalDownloadManager: NSObject, Sendable {
     /// - Parameter model: The model to check for local existence.
     /// - Returns: A Boolean value indicating whether the model exists on the device.
     public static func modelExist(model: LLMLocalModel) -> Bool {
-        let repo = Hub.Repo(id: model.hubID)
-        let url = LLMLocalSession.hubApi.localRepoLocation(repo)
-        let modelFileExtension = ".safetensors"
-        
-        do {
-            let contents = try FileManager.default.contentsOfDirectory(atPath: url.path())
-            return contents.contains { $0.hasSuffix(modelFileExtension) }
-        } catch {
-            return false
-        }
+        LLMLocalSession.isModelDownloaded(model.hubID)
     }
     
-    /// Starts a `URLSessionDownloadTask` to download the specified model.
+    /// Starts the download of the specified model or continues an interrupted one.
+    ///
+    /// If the model is already downloaded, only configuration files that are missing on the device are added.
     @MainActor
     public func startDownload() {
+        cancelDownload()
+        
         if modelExist {
             state = .downloaded
+            addMissingConfiguration()
             return
         }
         
-        cancelDownload()
+        state = .downloading(progress: 0)
         downloadTask = Task(priority: .userInitiated) {
+            let result: DownloadState
             do {
                 try await downloadWithHub()
-                state = .downloaded
-            } catch is CancellationError {
-                state = .idle
+                result = .downloaded
             } catch {
-                state = .error(
+                result = .error(
                     AnyLocalizedError(
                         error: error,
                         defaultErrorDescription: LocalizedStringResource(
@@ -113,6 +114,12 @@ public final class LLMLocalDownloadManager: NSObject, Sendable {
                     )
                 )
             }
+            // `cancelDownload()` already reset the state, and another download may have started since.
+            guard !Task.isCancelled else {
+                return
+            }
+            downloadTask = nil
+            state = result
         }
     }
     
@@ -124,19 +131,72 @@ public final class LLMLocalDownloadManager: NSObject, Sendable {
         state = .idle
     }
 
+    /// Adds configuration files that are missing on the device if the model is already downloaded.
+    ///
+    /// The files are loaded in the background without changing the ``state``.
+    @MainActor
+    func addMissingConfiguration() {
+        guard modelExist, downloadTask == nil else {
+            return
+        }
+        downloadTask = Task {
+            await downloadMissingConfiguration()
+        }
+    }
+
     private func downloadWithHub() async throws {
-        let repo = Hub.Repo(id: model.hubID)
-        let modelFiles = ["*.safetensors", "*.json"]
-        // important to match the same destination directory as in the `ModelFactory`
-        try await LLMLocalSession.hubApi
-            .snapshot(from: repo, matching: modelFiles) { progress in
+        let downloadDirectory = LLMLocalSession.modelDirectory(for: model.hubID)
+            .appending(component: LLMLocalModelFiles.downloadDirectoryName, directoryHint: .isDirectory)
+        // This directory marks the model as incomplete until all files are present.
+        try FileManager.default.createDirectory(at: downloadDirectory, withIntermediateDirectories: true)
+        // The cache of the client keeps partial files, so that an interrupted download of a large file continues where it stopped.
+        let hubApi = HubApi(downloadBase: .cachesDirectory, cache: .init(cacheDirectory: downloadDirectory), useOfflineMode: false)
+        let filenames = try await hubApi.getFilenames(from: model.hubID, matching: Self.weightFiles + Self.configurationFiles)
+        var files: [(name: String, size: Double)] = []
+        for filename in filenames {
+            let metadata = try await hubApi.getFileMetadata(from: model.hubID, matching: filename)
+            files.append((filename, Double(metadata.first?.size ?? 0)))
+        }
+        // The client weights all files equally, although nearly all bytes of a model are in its weights.
+        let totalSize = max(files.reduce(0) { $0 + $1.size }, 1)
+        var completedSize = 0.0
+        for file in files {
+            let previousSize = completedSize
+            try await hubApi.snapshot(from: model.hubID, matching: file.name) { progress in
+                let fraction = (previousSize + progress.fractionCompleted * file.size) / totalSize
                 Task { @MainActor in
                     guard self.downloadTask != nil else {
                         return
                     }
-                    self.state = .downloading(progress: progress)
+                    self.state = .downloading(progress: fraction)
                 }
             }
+            // A cancelled snapshot returns without an error.
+            try Task.checkCancellation()
+            completedSize += file.size
+        }
+        try FileManager.default.removeItem(at: downloadDirectory)
+        // The repository of the model may lack files that are required to load it.
+        guard modelExist else {
+            throw LLMLocalError.modelNotFound
+        }
+    }
+    
+    /// Adds missing configuration files, such as a chat template that earlier versions did not download.
+    ///
+    /// The model stays usable if this fails, for example without a connection.
+    private func downloadMissingConfiguration() async {
+        let directory = LLMLocalSession.modelDirectory(for: model.hubID)
+        do {
+            let missingFiles = try await LLMLocalSession.hubApi
+                .getFilenames(from: model.hubID, matching: Self.configurationFiles)
+                .filter { !FileManager.default.fileExists(atPath: directory.appending(path: $0).path(percentEncoded: false)) }
+            if !missingFiles.isEmpty {
+                try await LLMLocalSession.hubApi.snapshot(from: model.hubID, matching: missingFiles)
+            }
+        } catch {
+            Self.logger.warning("GroveLLMLocalDownload: Failed to check for missing configuration files: \(error)")
+        }
     }
 }
 #endif

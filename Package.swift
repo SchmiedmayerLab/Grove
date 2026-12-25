@@ -177,9 +177,10 @@ var dependencies: [Package.Dependency] = [
     .package(url: "https://github.com/apple/swift-openapi-urlsession.git", from: "1.1.0"),
     .package(url: "https://github.com/FelixHerrmann/swift-package-list.git", from: "5.0.0"),
     .package(url: "https://github.com/PSchmiedmayer/textual.git", .upToNextMinor(from: "0.6.4")),
-    .package(url: "https://github.com/ml-explore/mlx-swift.git", .upToNextMinor(from: "0.29.1")),
-    .package(url: "https://github.com/ml-explore/mlx-swift-examples.git", from: "2.29.1"),
-    .package(url: "https://github.com/huggingface/swift-transformers.git", from: "1.0.0"),
+    .package(url: "https://github.com/ml-explore/mlx-swift.git", .upToNextMinor(from: "0.33.0")),
+    // The only trait of mlx-swift-lm adds an adapter for FoundationModels, which Grove does not use.
+    .package(url: "https://github.com/ml-explore/mlx-swift-lm.git", .upToNextMinor(from: "3.33.0"), traits: []),
+    .package(url: "https://github.com/huggingface/swift-transformers.git", from: "1.4.0"),
     .package(url: "https://github.com/pointfreeco/swift-snapshot-testing.git", from: "1.19.2"),
     .package(url: "https://github.com/swiftlang/swift-syntax.git", "603.0.0"..<"605.0.0"),
     .package(url: "https://github.com/dfed/swift-testing-expectation.git", .upToNextMinor(from: "0.1.4")),
@@ -1061,9 +1062,10 @@ var targets: [Target] = [
             .target(name: "GroveFoundation"),
             .target(name: "Grove"),
             .product(name: "MLX", package: "mlx-swift", condition: .when(traits: [mlxTrait])),
-            .product(name: "MLXRandom", package: "mlx-swift", condition: .when(traits: [mlxTrait])),
-            .product(name: "Transformers", package: "swift-transformers", condition: .when(traits: [mlxTrait])),
-            .product(name: "MLXLLM", package: "mlx-swift-examples", condition: .when(traits: [mlxTrait]))
+            .product(name: "MLXLLM", package: "mlx-swift-lm", condition: .when(traits: [mlxTrait])),
+            .product(name: "MLXLMCommon", package: "mlx-swift-lm", condition: .when(traits: [mlxTrait])),
+            .product(name: "Hub", package: "swift-transformers", condition: .when(traits: [mlxTrait])),
+            .product(name: "Tokenizers", package: "swift-transformers", condition: .when(traits: [mlxTrait]))
         ],
         exclude: targetExcludes("GroveLLMLocal"),
         resources: [
@@ -1077,7 +1079,7 @@ var targets: [Target] = [
         dependencies: [
             .target(name: "GroveViews"),
             .target(name: "GroveLLMLocal"),
-            .product(name: "MLXLLM", package: "mlx-swift-examples", condition: .when(traits: [mlxTrait]))
+            .product(name: "Hub", package: "swift-transformers", condition: .when(traits: [mlxTrait]))
         ],
         exclude: targetExcludes("GroveLLMLocalDownload"),
         resources: [
