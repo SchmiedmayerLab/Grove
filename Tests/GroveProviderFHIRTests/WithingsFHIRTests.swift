@@ -89,11 +89,28 @@ struct WithingsFHIRTests {
     @Test("A named source zone travels with every effective time, and a fixed offset names none")
     func sourceZoneName() throws {
         func zoneNames(_ zone: TimeZone) throws -> [String?] {
-            let context = try Self.context(timeZone: zone)
+            try zoneNames(Self.context(timeZone: zone))
+        }
+        func context(stated name: String) throws -> ProviderConversionContext {
+            let other = try Self.context()
+            return try ProviderConversionContext(
+                producer: other.producer,
+                scope: other.scope,
+                instant: other.instant,
+                sourceTimeZoneName: name
+            )
+        }
+        func zoneNames(_ context: ProviderConversionContext) throws -> [String?] {
             let group = WithingsMeasureGroup(id: "one", date: Self.date, measures: [.init(type: 1, value: 70, unit: 0)])
             let running = try #require(ProviderWorkoutActivity(rawValue: "running"))
             let workout = WithingsSummary.workout(id: "two", interval: DateInterval(start: Self.date, duration: 60), activity: running)
-            let results = try ProviderFHIRConverter.convert(group, context: context) + ProviderFHIRConverter.convert(workout, context: context)
+            var steps = WithingsSummary.Activity()
+            steps.steps = 1_000
+            let day = try ProviderCivilDay(year: 2026, month: 11, day: 1, timeZone: context.sourceTimeZone)
+            let activity = WithingsSummary.activity(id: "three", day: day, values: steps)
+            let results = try ProviderFHIRConverter.convert(group, context: context)
+                + ProviderFHIRConverter.convert(workout, context: context)
+                + ProviderFHIRConverter.convert(activity, context: context)
             return try results.flatMap { result -> [String?] in
                 let json = try #require(result.record?.json)
                 let bundle = try JSONDecoder().decode(ModelsR4.Bundle.self, from: json)
@@ -111,8 +128,34 @@ struct WithingsFHIRTests {
                 }
             }
         }
-        #expect(try zoneNames(#require(TimeZone(identifier: "Europe/Berlin"))) == ["Europe/Berlin", "Europe/Berlin", "Europe/Berlin"])
-        #expect(try zoneNames(#require(TimeZone(secondsFromGMT: 3_600))) == [nil, nil, nil])
+        #expect(try zoneNames(#require(TimeZone(identifier: "Europe/Berlin"))) == Array(repeating: "Europe/Berlin", count: 5))
+        #expect(try zoneNames(#require(TimeZone(identifier: "US/Pacific"))) == Array(repeating: "US/Pacific", count: 5))
+        for offset in [0, 3_599, 3_600] {
+            let zone = try #require(TimeZone(secondsFromGMT: offset))
+            #expect(try zoneNames(zone) == Array(repeating: nil, count: 5))
+            #expect(try Self.context(timeZone: zone).sourceTimeZone.secondsFromGMT() == offset)
+        }
+        for zone in ["PST", "US:Pacific", "US/Pacific\u{0}"].compactMap(TimeZone.init(identifier:)) {
+            #expect(try Self.context(timeZone: zone).sourceTimeZoneName == nil)
+        }
+        // Foundation considers the zone of each context equal to that of its day.
+        for (context, offset) in try [(Self.context(timeZone: TimeZone(secondsFromGMT: 3_599)), 3_600), (context(stated: "UTC"), 1)] {
+            let day = try ProviderCivilDay(year: 2026, month: 11, day: 1, timeZone: #require(TimeZone(secondsFromGMT: offset)))
+            #expect(context.forDay(day).sourceTimeZone.secondsFromGMT() == offset)
+            #expect(context.forDay(day).sourceTimeZoneName == nil)
+        }
+        for name in ["UTC", "GMT", "Etc/UTC", "Etc/GMT+8", "US/Pacific", "Asia/Kolkata", "EST"] {
+            #expect(try zoneNames(context(stated: name)) == Array(repeating: name, count: 5))
+        }
+        let refused = [
+            "PST", "IST", "SystemV/PST8PDT", "US/Pacific-New", "utc", "US/pacific", "GMT+1", "GMT+0100", "Mars/Olympus", "",
+            "Asia/\u{212A}olkata", "US/Pacific\u{0}", "US:Pacific"
+        ]
+        for name in refused {
+            #expect(throws: ProviderConversionError.invalidTimeZone(name)) {
+                try zoneNames(context(stated: name))
+            }
+        }
     }
 
     @Test("An unpaired pressure, ambiguous type, and undocumented AF value never produce a fabricated measurement")
