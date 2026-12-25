@@ -68,6 +68,31 @@ struct EnablementConsistencyTests {
         )
     }
 
+    /// `depth` items in one another: questions as in ``nestedQuestions(_:)``, or groups around one question.
+    private static func nested(_ type: String, _ depth: Int) -> JSONObject {
+        guard type == "group" else {
+            return nestedQuestions(depth)
+        }
+        return (0..<(depth - 1)).reversed().reduce(item("q\(depth - 1)", "boolean")) { child, level in
+            item("q\(level)", "group", adding: ["item": [child]])
+        }
+    }
+
+    /// Runs `body` on a thread with the stack that concurrent work of an app has on Apple platforms.
+    private static func onSmallStack<Value>(_ body: @escaping () throws -> Value) throws -> Value {
+        nonisolated(unsafe) let work = body
+        nonisolated(unsafe) var result: Result<Value, any Error>?
+        let finished = DispatchSemaphore(value: 0)
+        let thread = Thread {
+            result = Result { try work() }
+            finished.signal()
+        }
+        thread.stackSize = 544 * 1024
+        thread.start()
+        finished.wait()
+        return try #require(result).get()
+    }
+
     /// Questions nested in one another, each enabled by the one that encloses it.
     private static func nestedQuestions(_ depth: Int) -> JSONObject {
         (0..<depth).reversed().reduce(JSONObject()) { child, level in
@@ -172,24 +197,22 @@ struct EnablementConsistencyTests {
         #expect(conditions == expected)
     }
 
-    /// Tests run on a thread with a stack of 544 KB, like any concurrent work of an app.
-    @Test
-    func deeplyNestedQuestionsImportAndExport() throws {
+    @Test(arguments: ["boolean", "group"])
+    func deeplyNestedItemsImportAndExport(type: String) throws {
         let limit = GroveQuestionnaire.Questionnaire.maximumItemNesting
-        let questionnaire = try Self.form([Self.nestedQuestions(limit)])
-        #expect(questionnaire.sections.flatMap(\.tasks).count == limit)
-        #expect(try ModelsR4.Questionnaire(questionnaire).item?.count == 1)
+        let (tasks, items) = try Self.onSmallStack {
+            let questionnaire = try Self.form([Self.nested(type, limit)])
+            return (questionnaire.sections.flatMap(\.tasks).count, try ModelsR4.Questionnaire(questionnaire).item?.count)
+        }
+        #expect(tasks == (type == "group" ? 1 : limit))
+        #expect(items == 1)
     }
 
-    /// FHIRModels decodes up to 31 levels of items with conditions.
     @Test(arguments: ["boolean", "group"], [GroveQuestionnaire.Questionnaire.maximumItemNesting + 1, 31])
     func itemsBeyondTheNestingLimitAreRefused(type: String, depth: Int) throws {
-        let nested = type == "boolean" ? Self.nestedQuestions(depth) : (0..<depth).reversed().reduce(JSONObject()) { child, level in
-            Self.item("q\(level)", child.isEmpty ? "boolean" : "group", adding: child.isEmpty ? [:] : ["item": [child]])
-        }
         let expected = "q\(GroveQuestionnaire.Questionnaire.maximumItemNesting)"
         #expect {
-            try Self.form([Self.item("first", "boolean"), nested])
+            try Self.onSmallStack { try Self.form([Self.item("first", "boolean"), Self.nested(type, depth)]) }
         } throws: { error in
             guard case GroveQuestionnaire.Questionnaire.ConversionError.itemNestedTooDeeply(let linkId) = error else {
                 return false
@@ -198,26 +221,27 @@ struct EnablementConsistencyTests {
         }
     }
 
-    /// Every answer nests four levels deeper than the one of its enclosing question, so the limit keeps the response decodable.
-    @Test
-    func aCodedAnswerAtTheNestingLimitIsRead() throws {
-        let limit = GroveQuestionnaire.Questionnaire.maximumItemNesting
-        let coding: JSONObject = ["system": "https://example.org/drinks", "code": "tea"]
-        let question = (1..<limit).reduce(Self.item("leaf", "choice", adding: ["answerOption": [["valueCoding": coding]]])) { child, level in
-            Self.item("q\(level)", "boolean", adding: ["item": [child]])
+    /// The pair rules and the enablement read a questionnaire as deep as FHIRModels decodes it, although the import refuses it:
+    /// 32 levels of items, or 31 with conditions.
+    @Test(arguments: [("group", 32), ("boolean", 31)])
+    func theDeepestDecodableQuestionnaireIsEvaluated(type: String, depth: Int) throws {
+        let (occurrences, codes) = try Self.onSmallStack {
+            let items = [Self.nested(type, depth)]
+            return (try Self.evaluate(items, answers: []).occurrences.count, try Self.issues(items, answers: []).map(\.code))
         }
-        let answer = (1..<limit).reduce(["linkId": "leaf", "answer": [["valueCoding": coding]]] as JSONObject) { child, level in
-            ["linkId": "q\(level)", "answer": [["valueBoolean": true, "item": [child]] as JSONObject]]
-        }
-        #expect(try Self.form([question]).sections.flatMap(\.tasks).count == limit)
-        #expect(!(try Self.issues([question], answers: [answer])).contains { [.serialization, .enableWhenEvaluation].contains($0.code) })
-        #expect(try Self.evaluate([question], answers: [answer]).occurrences.last?.answers.count == 1)
+        #expect(occurrences == depth)
+        #expect(!codes.contains(.serialization))
     }
 
-    /// A draft is evaluated as deep as its JSON may nest, although the import refuses it.
+    /// The elements of a primitive list can carry metadata, which lies deeper than the deepest element FHIRModels counts.
     @Test
-    func theDeepestReadableQuestionnaireIsEvaluated() throws {
-        #expect(try Self.evaluate([Self.nestedQuestions(30)], answers: []).occurrences.count == 30)
+    func metadataOfTheDeepestPrimitiveIsRead() throws {
+        let name: JSONObject = ["url": "https://example.org/name", "valueHumanName": ["given": ["A"], "_given": [["id": "g"]]] as JSONObject]
+        let extensions = (0..<29).reduce(name) { child, _ in ["url": "https://example.org/nested", "extension": [child]] }
+        var question = Self.item("only", "boolean")
+        question["_text"] = ["extension": [extensions]]
+        #expect(try Self.form([question]).sections.flatMap(\.tasks).count == 1)
+        #expect(!(try Self.issues([question], answers: []).map(\.code)).contains(.serialization))
     }
 
     /// Help with a condition of its own beneath a conditional question exports the conditions of both.

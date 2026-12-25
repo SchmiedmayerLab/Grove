@@ -100,8 +100,8 @@ extension GroveQuestionnaire.Questionnaire {
     
     /// How many levels of items a Questionnaire may nest, a top-level item being the first.
     ///
-    /// The limit keeps the import within the stack of a thread. It also keeps every response readable: FHIRModels decodes 64
-    /// levels, and an answer to a nested question lies four levels deeper than the answer that encloses it.
+    /// The import calls itself for each level, so the limit bounds the stack it needs. It also keeps every response readable:
+    /// FHIRModels decodes elements up to 64 steps beneath the resource, and each nested question takes four of them.
     public static var maximumItemNesting: Int { 12 }
 
     /// Creates a Grove `Questionnaire` from a FHIR R4 `Questionnaire`.
@@ -554,8 +554,8 @@ extension ModelsR4.QuestionnaireItem {
 
     /// The task for a non-group item, followed by the tasks of the items nested beneath it.
     ///
-    /// This function runs once per level of nesting, so the values that only the task itself needs stay in ``questionTask(ofType:using:)``.
-    /// They would otherwise fill the stack of a thread before the deepest questionnaire that FHIRModels decodes is converted.
+    /// This function calls itself for each level of nesting, so the many values that only the task needs stay on the stack of
+    /// ``questionTask(ofType:using:)``, which returns before the next level.
     private func toQuestionTasks(
         ofType itemType: ModelsR4.QuestionnaireItemType,
         using context: ConversionContext

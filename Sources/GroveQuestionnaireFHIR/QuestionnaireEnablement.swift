@@ -261,8 +261,11 @@ public struct QuestionnaireEnablement: Sendable {
         public let answerProblems: [AnswerProblem]
     }
 
-    /// How many arrays and objects the JSON of a Questionnaire or of answers may nest, which is as deep as FHIRModels decodes.
-    public static let maximumNesting = 64
+    /// How many arrays and objects the JSON of a Questionnaire or of answers may nest.
+    ///
+    /// This covers every resource FHIRModels decodes: its elements lie at most 64 steps beneath the resource, and the deepest one
+    /// can hold a list with the metadata of its primitives.
+    public static let maximumNesting = 68
 
     /// Every item, in document order.
     public let items: [Item]

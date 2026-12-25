@@ -134,6 +134,28 @@ struct NestedItemExportTests {
         #expect(PairValidator().issues(questionnaire: questionnaire, response: response).isEmpty)
     }
 
+    /// The response to a questionnaire at the nesting limit can be exported, decoded and accepted, also with a coded answer.
+    @Test
+    func theDeepestAnswerIsExportedAndRead() throws {
+        let limit = GroveQuestionnaire.Questionnaire.maximumItemNesting
+        let leaf = """
+        {
+            "linkId": "leaf", "type": "choice", "text": "Leaf", "required": true,
+            "answerOption": [{ "valueCoding": { "system": "https://example.org/drinks", "code": "tea", "display": "Tea" } }]
+        }
+        """
+        let items = (1..<limit).reduce(into: leaf) { child, level in
+            child = #"{ "linkId": "q\#(level)", "type": "boolean", "text": "Question", "required": true, "item": [\#(child)] }"#
+        }
+        let questionnaire = try questionnaire(items)
+        var answers = Dictionary(uniqueKeysWithValues: (1..<limit).map { ("q\($0)", QuestionnaireResponses.Response.Value.bool(true)) })
+        answers["leaf"] = .choice(.init(selectedOptions: ["https://example.org/drinks|tea"]))
+        let exported = try JSONEncoder().encode(response(to: questionnaire, answers: answers))
+        let response = try JSONDecoder().decode(ModelsR4.QuestionnaireResponse.self, from: exported)
+        #expect(String(decoding: exported, as: UTF8.self).contains(#""code":"tea""#))
+        #expect(PairValidator().issues(questionnaire: questionnaire, response: response).isEmpty)
+    }
+
     /// The exported Questionnaire keeps the same hierarchy, so the response also fits the questionnaire Grove exports.
     @Test
     func exportedQuestionnaireKeepsItemsBeneathQuestions() throws {
