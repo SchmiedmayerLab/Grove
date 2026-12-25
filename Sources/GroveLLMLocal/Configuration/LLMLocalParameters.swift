@@ -40,6 +40,7 @@ public struct LLMLocalParameters: Sendable {
     // periphery:ignore - read only from physical-device builds (the scan indexes a simulator destination)
     /// RNG seed of the LLM
     let seed: UInt64?
+    // periphery:ignore - read only from physical-device builds (the scan indexes a simulator destination)
     /// The chat template to use for the model in the Jinja format
     let chatTemplate: String?
     // periphery:ignore - read only from physical-device builds (the scan indexes a simulator destination)
