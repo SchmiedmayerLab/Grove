@@ -198,6 +198,29 @@ struct EnablementConsistencyTests {
         #expect(conditions == expected)
     }
 
+    /// The form decides the enablement of every task again with each answer. Each level has two conditions of its own.
+    @Test
+    func answersToTheDeepestQuestionsAreDecidedQuickly() throws {
+        let limit = GroveQuestionnaire.Questionnaire.maximumItemNesting
+        let nested = (0..<limit).reversed().reduce(JSONObject()) { child, level in
+            var item = Self.item("q\(level)", "boolean", adding: child.isEmpty ? [:] : ["item": [child]])
+            item["enableBehavior"] = level.isMultiple(of: 2) ? "any" : "all"
+            item["enableWhen"] = [
+                Self.equals("first", "answerBoolean", true),
+                Self.equals(level == 0 ? "second" : "q\(level - 1)", "answerBoolean", true)
+            ]
+            return item
+        }
+        let form = try Self.form([Self.item("first", "boolean"), Self.item("second", "boolean"), nested])
+        let responses = QuestionnaireResponses(questionnaire: form)
+        let tasks = form.sections.flatMap(\.tasks)
+        for (answered, task) in tasks.enumerated() {
+            let enabled = tasks.filter { responses.shouldEnable(task: $0) }.count
+            #expect(enabled == max(2, answered + 1))
+            responses.responses[task.id] = .init(value: .bool(true))
+        }
+    }
+
     @Test(arguments: ["boolean", "group"])
     func deeplyNestedItemsImportAndExport(type: String) throws {
         let limit = GroveQuestionnaire.Questionnaire.maximumItemNesting

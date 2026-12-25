@@ -40,6 +40,36 @@ struct TaskConditionTests {
     }
     
     @Test
+    func nestedConditionsCompareByTheirMeaning() {
+        let first: C = .hasResponse(taskId: "first"), second: C = .hasResponse(taskId: "second")
+        #expect(C.any([.all([first, .all([second, true])]), false]) == .all([second, first]))
+        #expect(C.not(.not(.any([first, .any([second])]))) == .any([second, first]))
+        #expect(C.all([first]) == first)
+        #expect(C.any([first, second]) != .all([first, second]))
+        #expect(Set<C>([.any([.all([first, second])]), .all([second, first])]).count == 1)
+    }
+
+    /// Work that multiplied with every level of a condition would not end at this depth.
+    @Test(.timeLimit(.minutes(1)))
+    func alternatingConditionsAreSimplifiedOnce() {
+        func condition(_ depth: Int) -> C {
+            (0..<depth).reduce(.hasResponse(taskId: "innermost")) { inner, level in
+                let other: C = .hasResponse(taskId: "q\(level)")
+                return switch level % 3 {
+                case 0: .any([inner, other])
+                case 1: .all([inner, other])
+                default: .not(inner)
+                }
+            }
+        }
+        let first = condition(100), second = condition(100)
+        #expect(first == second)
+        #expect(first.hashValue == second.hashValue)
+        #expect(first.simplified() == second)
+        #expect(first != condition(99))
+    }
+
+    @Test
     func nestedTaskConditionLookup() throws {
         let questionnaire = Questionnaire(
             metadata: .init(id: "", url: nil, title: "", explainer: ""),

@@ -299,64 +299,18 @@ extension Questionnaire {
 extension Questionnaire.Condition: Hashable {
     /// Determines whether two conditions are semantically equivalent.
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.simplified().isEqual(to: rhs.simplified())
+        SimplifiedCondition(lhs) == SimplifiedCondition(rhs)
     }
-    
-    private func isEqual(to other: Self) -> Bool {
-        switch (self, other) {
-        case let (.not(lhs), .not(rhs)):
-            lhs.isEqual(to: rhs)
-        case let (.any(lhs), .any(rhs)):
-            Set(lhs) == Set(rhs)
-        case let (.all(lhs), .all(rhs)):
-            Set(lhs) == Set(rhs)
-        case let (.hasResponse(lhs), .hasResponse(rhs)):
-            lhs == rhs
-        case let (.isMissingResponse(lhs), .isMissingResponse(rhs)):
-            lhs == rhs
-        case let (.responseValueComparison(lhsTask, lhsOp, lhsVal), .responseValueComparison(rhsTask, rhsOp, rhsVal)):
-            lhsTask == rhsTask && lhsOp == rhsOp && lhsVal == rhsVal
-        case let (.expression(lhs), .expression(rhs)):
-            lhs == rhs
-        default:
-            false
-        }
-    }
-    
+
     public func hash(into hasher: inout Hasher) {
-        switch simplified() {
-        case .not(let inner):
-            hasher.combine(0)
-            hasher.combine(inner)
-        case .any(let inner):
-            hasher.combine(1)
-            hasher.combine(inner)
-        case .all(let inner):
-            hasher.combine(2)
-            hasher.combine(inner)
-        case .hasResponse(let taskId):
-            hasher.combine(3)
-            hasher.combine(taskId)
-        case .isMissingResponse(let taskId):
-            hasher.combine(4)
-            hasher.combine(taskId)
-        case let .responseValueComparison(taskId, `operator`, value):
-            hasher.combine(5)
-            hasher.combine(taskId)
-            hasher.combine(`operator`)
-            hasher.combine(value)
-        case .expression(let expression):
-            hasher.combine(6)
-            hasher.combine(expression)
-        }
+        SimplifiedCondition(self).hash(into: &hasher)
     }
 }
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension Questionnaire.Condition {
-    /// The conditions that all have to hold for this one. Combined conditions stay flat through them, because a set hashes
-    /// every level of a nested condition again.
+    /// The conditions that all have to hold for this one. Combined conditions stay flat through them.
     private var conjuncts: Set<Self> {
         if case .all(let conditions) = self {
             conditions
@@ -374,49 +328,11 @@ extension Questionnaire.Condition {
         }
     }
 
-    private static func simplifiedNegation(of condition: Self) -> Self {
-        switch condition {
-        case .not(let inner):
-            inner
-        case true:
-            false
-        case false:
-            true
-        default:
-            .not(condition)
-        }
-    }
-
-    private static func simplifiedDisjunction(of conditions: Set<Self>) -> Self {
-        let conditions = conditions.reduce(into: Set<Self>()) { $0.formUnion($1.simplified().disjuncts) }
-        if conditions.contains(true) {
-            return true
-        }
-        return conditions.count == 1 ? conditions.first ?? false : .any(conditions)
-    }
-
-    private static func simplifiedConjunction(of conditions: Set<Self>) -> Self {
-        let conditions = conditions.reduce(into: Set<Self>()) { $0.formUnion($1.simplified().conjuncts) }
-        if conditions.contains(false) {
-            return false
-        }
-        return conditions.count == 1 ? conditions.first ?? true : .all(conditions)
-    }
-
     mutating func simplify() {
         self = self.simplified()
     }
 
     package func simplified() -> Self {
-        switch self {
-        case .not(let inner):
-            Self.simplifiedNegation(of: inner.simplified())
-        case .any(let inner):
-            Self.simplifiedDisjunction(of: inner)
-        case .all(let inner):
-            Self.simplifiedConjunction(of: inner)
-        case .hasResponse, .isMissingResponse, .responseValueComparison, .expression:
-            self
-        }
+        SimplifiedCondition(self).condition
     }
 }
