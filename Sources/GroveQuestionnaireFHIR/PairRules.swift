@@ -44,6 +44,8 @@ enum PairRules {
         static let maxOccurs = "http://hl7.org/fhir/StructureDefinition/questionnaire-maxOccurs"
         static let mimeType = "http://hl7.org/fhir/StructureDefinition/mimeType"
         static let maxSize = "http://hl7.org/fhir/StructureDefinition/maxSize"
+        static let itemControl = "http://hl7.org/fhir/StructureDefinition/questionnaire-itemControl"
+        static let itemControlSystem = "http://hl7.org/fhir/questionnaire-item-control"
         static let optionExclusive =
             "http://hl7.org/fhir/StructureDefinition/questionnaire-optionExclusive"
     }
@@ -86,6 +88,26 @@ enum PairRules {
         "attachment": ["valueAttachment"],
         "quantity": ["valueQuantity"]
     ]
+    /// The `answerOption.value[x]` types an answer can carry. An answer has no `valueReference` for a choice.
+    private static let optionTypes: Set<String> = ["valueCoding", "valueString", "valueInteger", "valueDate", "valueTime"]
+
+    /// The `value[x]` types an answer of the item can have; empty for an item without answers.
+    ///
+    /// A choice takes the types its `answerOption` list uses, and a Coding when its options come from a ValueSet
+    /// or when it lists none. An open choice also takes a string.
+    static func answerTypes(of definition: FHIRJSONObject) -> Set<String> {
+        let type = definition["type"] as? String ?? ""
+        let types = answerTypes[type] ?? []
+        guard ["choice", "open-choice"].contains(type),
+              let options = definition["answerOption"] as? [FHIRJSONObject], !options.isEmpty else {
+            return types
+        }
+        var listed = Set(options.flatMap(\.keys)).intersection(optionTypes)
+        if definition["answerValueSet"] != nil {
+            listed.insert("valueCoding")
+        }
+        return type == "open-choice" ? listed.union(["valueString"]) : listed
+    }
 
     static func issues(
         questionnaire: ModelsR4.Questionnaire,
@@ -112,14 +134,17 @@ enum PairRules {
     }
 
     static func object(_ resource: some Encodable) throws -> FHIRJSONObject {
-        let data = try JSONEncoder().encode(resource)
-        guard case let .object(members) = try LosslessJSONValue(parsing: data) else {
+        try object(parsing: JSONEncoder().encode(resource))
+    }
+
+    static func object(parsing data: Data) throws -> FHIRJSONObject {
+        guard case let .object(members) = try LosslessJSONValue(parsing: data, maximumDepth: QuestionnaireEnablement.maximumNesting) else {
             throw ContractError.invalidQuestionnaireCanonical("non-object FHIR JSON")
         }
         return members.mapValues(foundationValue)
     }
 
-    private static func foundationValue(_ value: LosslessJSONValue) -> Any {
+    static func foundationValue(_ value: LosslessJSONValue) -> Any {
         switch value {
         case let .object(members):
             members.mapValues(foundationValue)
@@ -216,7 +241,7 @@ enum PairRules {
         var context = PairContext(
             allDefinitionIDs: allDefinitionIDs,
             allAnswers: questionnaireAnswerValues(response),
-            occurrences: PairOccurrences(definitions: definitions, response: response) { definition, path in
+            occurrences: PairOccurrences(rules: PairEnableWhenRules(definitions: definitions), response: response) { definition, path in
                 // An item enabled by an expression is a known source only when the expression evaluates.
                 guard let expressionEvaluator,
                       let linkID = definition["linkId"] as? String,
@@ -230,15 +255,23 @@ enum PairRules {
             expressionEvaluator: expressionEvaluator,
             issues: issues
         )
-        context.validateContainer(
-            definitions: definitions,
-            responses: response["item"] as? [FHIRJSONObject] ?? [],
-            path: "QuestionnaireResponse.item"
-        )
-        context.requireTargetConstraintEvaluation(
-            in: questionnaire,
-            path: "QuestionnaireResponse"
-        )
+        if context.occurrences.isTruncated {
+            context.issues.append(.init(
+                code: .enableWhenEvaluation,
+                path: "QuestionnaireResponse.item",
+                message: "The response places more than \(PairOccurrences.defaultMaximum) items, so its items and constraints are not checked."
+            ))
+        } else {
+            context.validateContainer(
+                definitions: definitions,
+                responses: response["item"] as? [FHIRJSONObject] ?? [],
+                path: "QuestionnaireResponse.item"
+            )
+            context.requireTargetConstraintEvaluation(
+                in: questionnaire,
+                path: "QuestionnaireResponse"
+            )
+        }
         return context.issues.sorted {
             ($0.path, $0.code.rawValue, $0.severity.rawValue, $0.message)
                 < ($1.path, $1.code.rawValue, $1.severity.rawValue, $1.message)
@@ -302,7 +335,7 @@ struct PairContext {
             let occurrences = actual[linkID] ?? []
             // Each instance reads the question instances nearest to it, so enablement is evaluated per instance;
             // an item the response omits is evaluated where it would appear.
-            let instancePaths = occurrences.isEmpty ? ["\(path).\(linkID)"] : occurrences.map(\.path)
+            let instancePaths = occurrences.isEmpty ? [PairOccurrences.omittedPath(of: linkID, in: path)] : occurrences.map(\.path)
             // A further instance of a non-repeating item is reported as a duplicate and shares the first instance's state.
             // The items inside a duplicate instance have no occurrence of their own and are not evaluated.
             let instances = instancePaths.map { self.occurrences.byPath[$0] }
@@ -382,7 +415,7 @@ struct PairContext {
                 validateContainer(
                     definitions: definition["item"] as? [FHIRJSONObject] ?? [],
                     responses: [],
-                    path: "\(path).\(linkID).item"
+                    path: "\(PairOccurrences.omittedPath(of: linkID, in: path)).item"
                 )
             }
         }

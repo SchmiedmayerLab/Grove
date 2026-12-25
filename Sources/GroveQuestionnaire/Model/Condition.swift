@@ -124,6 +124,78 @@ extension Questionnaire {
             case greaterThanOrEqual
         }
 
+        /// The FHIR type of a ``Temporal`` value.
+        public enum TemporalType: Hashable, Sendable {
+            case date
+            case dateTime
+            case time
+        }
+
+        /// A FHIR `date`, `dateTime` or `time` a condition compares with, with the precision its text states.
+        ///
+        /// The digits after the second's decimal point count as written, trailing zeros included: `12:00:00.0` covers a
+        /// tenth of a second and `12:00:00` the whole second, so neither equals the other. A second of 60 is a leap
+        /// second, which follows second 59 and precedes the next minute.
+        public struct Temporal: Hashable, Sendable {
+            /// The FHIR type; `nil` takes the type of the question's answers, which is the type an export writes.
+            ///
+            /// A value of another type than the question's answers compares with none of them.
+            public let type: TemporalType?
+            /// The year down to the second as far as the value states them, and the time zone of a date and time with a
+            /// time of day. Never a nanosecond: ``secondFraction`` states the fraction.
+            public let components: DateComponents
+            /// The digits after the second's decimal point as written; empty for a whole second.
+            public let secondFraction: String
+
+            /// A value of `type` with the fraction `secondFraction` states, or else the nanosecond of `components`;
+            /// `nil` when it cannot be one:
+            /// - `secondFraction` is not ASCII digits;
+            /// - a leap second has a fraction or a nanosecond;
+            /// - the components do not fit the type: a date without a year or with a time of day, a time with a date or
+            ///   without an hour, or a date and time with a time of day but without a day.
+            public init?(type: TemporalType?, components: DateComponents, secondFraction: String? = nil) {
+                guard components.second != 60 || (components.nanosecond ?? 0) == 0 else {
+                    return nil
+                }
+                let secondFraction = secondFraction ?? Self.fraction(ofNanosecond: components.nanosecond)
+                var components = components
+                components.nanosecond = nil
+                let hasDate = components.year != nil
+                let hasTime = components.hour != nil
+                let isValid = switch type {
+                case .date: hasDate && !hasTime
+                case .time: !hasDate && hasTime
+                case .dateTime: hasDate && (!hasTime || components.day != nil)
+                case nil: hasDate || hasTime
+                }
+                guard isValid, secondFraction.allSatisfy({ $0.isASCII && $0.isNumber }),
+                      secondFraction.isEmpty || (components.second != nil && components.second != 60) else {
+                    return nil
+                }
+                self.type = type
+                self.components = components
+                self.secondFraction = secondFraction
+            }
+
+            /// A value of the type the question's answers have, with the fraction `nanosecond` states.
+            public init(_ components: DateComponents) {
+                var whole = components
+                whole.nanosecond = nil
+                self.type = nil
+                self.components = whole
+                self.secondFraction = Self.fraction(ofNanosecond: components.nanosecond)
+            }
+
+            private static func fraction(ofNanosecond nanosecond: Int?) -> String {
+                guard let nanosecond, nanosecond > 0 else {
+                    return ""
+                }
+                let digits = String(nanosecond)
+                let padded = String(repeating: "0", count: max(0, 9 - digits.count)) + digits
+                return String(padded.reversed().drop { $0 == "0" }.reversed())
+            }
+        }
+
         /// Value used in comparison conditions.
         public enum Value: Hashable, Sendable {
             case bool(Bool)
@@ -135,7 +207,8 @@ extension Questionnaire {
             /// `.decimal(36.52)`, so that a comparison never depends on binary floating-point rounding.
             case decimal(Decimal)
             case string(String)
-            case date(DateComponents)
+            /// A date, a time, or a date and time, with the precision its digits state.
+            case temporal(Temporal)
             /// A quantity, compared against quantity responses in the same unit, as a FHIR `answerQuantity`.
             ///
             /// Units are not converted. A `code` without a `system` takes the system the question gives it, and
@@ -152,6 +225,12 @@ extension Questionnaire {
             /// (or the bare code when the coding has no system), so matching honors the
             /// coding's system per FHIR enableWhen semantics.
             case SCMCOption(id: String)
+
+            /// A date, a time, or a date and time of the type the question's answers have; `nanosecond` states the
+            /// fraction of the second.
+            public static func date(_ components: DateComponents) -> Self {
+                .temporal(Temporal(components))
+            }
 
             /// A decimal with the digits `value` is written with: `.decimal(36.52)` equals an answer of 36.52.
             public static func decimal(_ value: some Numeric & LosslessStringConvertible) -> Self {
@@ -200,12 +279,12 @@ extension Questionnaire {
         
         /// Constructs a condition that is true iff two other conditions are true.
         public static func && (lhs: Self, rhs: Self) -> Self {
-            .all([lhs, rhs])
+            .all(lhs.conjuncts.union(rhs.conjuncts))
         }
         
         /// Constructs a condition that is true iff either of other conditions is true.
         public static func || (lhs: Self, rhs: Self) -> Self {
-            .any([lhs, rhs])
+            .any(lhs.disjuncts.union(rhs.disjuncts))
         }
         
         /// Negates a condition
@@ -220,104 +299,32 @@ extension Questionnaire {
 extension Questionnaire.Condition: Hashable {
     /// Determines whether two conditions are semantically equivalent.
     public static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.simplified().isEqual(to: rhs.simplified())
+        SimplifiedCondition(lhs) == SimplifiedCondition(rhs)
     }
-    
-    private func isEqual(to other: Self) -> Bool {
-        switch (self, other) {
-        case let (.not(lhs), .not(rhs)):
-            lhs.isEqual(to: rhs)
-        case let (.any(lhs), .any(rhs)):
-            Set(lhs) == Set(rhs)
-        case let (.all(lhs), .all(rhs)):
-            Set(lhs) == Set(rhs)
-        case let (.hasResponse(lhs), .hasResponse(rhs)):
-            lhs == rhs
-        case let (.isMissingResponse(lhs), .isMissingResponse(rhs)):
-            lhs == rhs
-        case let (.responseValueComparison(lhsTask, lhsOp, lhsVal), .responseValueComparison(rhsTask, rhsOp, rhsVal)):
-            lhsTask == rhsTask && lhsOp == rhsOp && lhsVal == rhsVal
-        case let (.expression(lhs), .expression(rhs)):
-            lhs == rhs
-        default:
-            false
-        }
-    }
-    
+
     public func hash(into hasher: inout Hasher) {
-        switch simplified() {
-        case .not(let inner):
-            hasher.combine(0)
-            hasher.combine(inner)
-        case .any(let inner):
-            hasher.combine(1)
-            hasher.combine(inner)
-        case .all(let inner):
-            hasher.combine(2)
-            hasher.combine(inner)
-        case .hasResponse(let taskId):
-            hasher.combine(3)
-            hasher.combine(taskId)
-        case .isMissingResponse(let taskId):
-            hasher.combine(4)
-            hasher.combine(taskId)
-        case let .responseValueComparison(taskId, `operator`, value):
-            hasher.combine(5)
-            hasher.combine(taskId)
-            hasher.combine(`operator`)
-            hasher.combine(value)
-        case .expression(let expression):
-            hasher.combine(6)
-            hasher.combine(expression)
-        }
+        SimplifiedCondition(self).hash(into: &hasher)
     }
 }
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension Questionnaire.Condition {
-    private static func simplifiedNegation(of condition: Self) -> Self {
-        switch condition {
-        case .not(let inner):
-            inner
-        case true:
-            false
-        case false:
-            true
-        default:
-            .not(condition)
+    /// The conditions that all have to hold for this one. Combined conditions stay flat through them.
+    private var conjuncts: Set<Self> {
+        if case .all(let conditions) = self {
+            conditions
+        } else {
+            [self]
         }
     }
 
-    private static func simplifiedDisjunction(of conditions: Set<Self>) -> Self {
-        let conditions: Set<Self> = conditions.compactMapIntoSet {
-            switch $0.simplified() {
-            case false: nil
-            case let cond: cond
-            }
-        }
-        if conditions.isEmpty {
-            return false
-        } else if conditions.contains(true) {
-            return true
+    /// The conditions of which one has to hold for this one.
+    private var disjuncts: Set<Self> {
+        if case .any(let conditions) = self {
+            conditions
         } else {
-            return .any(conditions)
-        }
-    }
-
-    private static func simplifiedConjunction(of conditions: Set<Self>) -> Self {
-        let conditions: Set<Self> = conditions.compactMapIntoSet {
-            switch $0.simplified() {
-            case true: nil
-            case let cond: cond
-            }
-        }
-        if conditions.isEmpty {
-            return true
-        } else if conditions.contains(false) {
-            return false
-        } else {
-            return .all(conditions)
+            [self]
         }
     }
 
@@ -326,15 +333,6 @@ extension Questionnaire.Condition {
     }
 
     package func simplified() -> Self {
-        switch self {
-        case .not(let inner):
-            Self.simplifiedNegation(of: inner.simplified())
-        case .any(let inner):
-            Self.simplifiedDisjunction(of: inner)
-        case .all(let inner):
-            Self.simplifiedConjunction(of: inner)
-        case .hasResponse, .isMissingResponse, .responseValueComparison, .expression:
-            self
-        }
+        SimplifiedCondition(self).condition
     }
 }

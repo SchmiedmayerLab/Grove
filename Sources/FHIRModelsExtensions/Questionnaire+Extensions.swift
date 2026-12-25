@@ -266,6 +266,7 @@ extension QuestionnaireItem {
     /// The minimum value for a date answer, resolving a relative FHIRPath bound such as `today()` at the clock.
     /// - Parameter clock: The instant and zone clock-sensitive expressions read.
     /// - Returns: An optional `DateComponents` containing the minimum date allowed.
+    ///   They keep the precision of the bound: month and day are `nil` where a bound such as `2026` leaves them out.
     public func minDateValue(at clock: FHIRPathClock) throws -> DateComponents? {
         try dateMinMaxValue(url: SupportedExtensions.minValue, clock: clock)
     }
@@ -273,6 +274,7 @@ extension QuestionnaireItem {
     /// The maximum value for a date answer, resolving a relative FHIRPath bound such as `today()` at the clock.
     /// - Parameter clock: The instant and zone clock-sensitive expressions read.
     /// - Returns: An optional `DateComponents` containing the maximum date allowed.
+    ///   They keep the precision of the bound: month and day are `nil` where a bound such as `2026` leaves them out.
     public func maxDateValue(at clock: FHIRPathClock) throws -> DateComponents? {
         try dateMinMaxValue(url: SupportedExtensions.maxValue, clock: clock)
     }
@@ -340,7 +342,8 @@ extension QuestionnaireItem {
             guard let value = value.value else {
                 throw QuestionnaireItemBoundError.missingValue(url: url)
             }
-            return value.dateComponents()
+            // A bound keeps the precision it states: 2026-08 is a month, not its first day.
+            return value.dateComponents(missingComponentFallback: nil)
         case .time(let value):
             guard let value = value.value else {
                 throw QuestionnaireItemBoundError.missingValue(url: url)
@@ -350,7 +353,7 @@ extension QuestionnaireItem {
             guard let value = value.value else {
                 throw QuestionnaireItemBoundError.missingValue(url: url)
             }
-            return value.dateComponents()
+            return value.dateComponents(missingDateComponentFallback: nil)
         case .string(let value):
             guard let expression = value.value?.string else {
                 throw QuestionnaireItemBoundError.missingValue(url: url)

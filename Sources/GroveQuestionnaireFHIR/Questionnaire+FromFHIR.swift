@@ -57,6 +57,12 @@ extension GroveQuestionnaire.Questionnaire {
         case emptyQuestionnaire
         /// The input FHIR questionnaire contained a nonstandard question kind for which there was no matching `QuestionKindDefinition`.
         case unhandledNonstandardQuestionKind(taskLinkId: String)
+        /// A `minQuantity` or `maxQuantity` of the item has a `comparator`, so it states a bound no answer can satisfy.
+        case quantityBoundWithComparator(taskLinkId: String)
+        /// An `enableWhen` condition of the item can never be evaluated, because of its operator or the answer it states.
+        case unevaluableCondition(taskLinkId: String, question: String, problem: QuestionnaireEnablement.Condition.Problem)
+        /// The item lies deeper than ``GroveQuestionnaire/Questionnaire/maximumItemNesting``.
+        case itemNestedTooDeeply(taskLinkId: String)
         /// Some unspecified problem was encountered.
         case other(String)
         
@@ -69,12 +75,35 @@ extension GroveQuestionnaire.Questionnaire {
                 Unable to parse questionnaire item for task '\(taskLinkId)'.
                 No matching task definition.
                 """
+            case .quantityBoundWithComparator(let taskLinkId):
+                "A quantity bound of item '\(taskLinkId)' has a comparator, which no answer can satisfy."
+            case let .unevaluableCondition(taskLinkId, question, problem):
+                "The condition on item '\(taskLinkId)' about question '\(question)' cannot be evaluated: \(Self.reason(for: problem))."
+            case .itemNestedTooDeeply(let taskLinkId):
+                "Item '\(taskLinkId)' lies deeper than \(GroveQuestionnaire.Questionnaire.maximumItemNesting) levels of items."
             case .other(let message):
                 message
             }
         }
+
+        private static func reason(for problem: QuestionnaireEnablement.Condition.Problem) -> String {
+            switch problem {
+            case .answerUnitWithoutSystem: "its unit has a code but no system"
+            case .answerWithComparator: "its quantity has a comparator"
+            case .answerUnordered: "its operator needs an order that its answer type does not have"
+            case .answerIncomplete: "its answer has no code or value to compare"
+            case .answerUnreadable: "its answer is not a valid value"
+            default: "its answer has a type that does not fit the question"
+            }
+        }
     }
     
+    /// How many levels of items a Questionnaire may nest, a top-level item being the first.
+    ///
+    /// The import calls itself for each level, so the limit bounds the stack it needs. It also keeps every response readable:
+    /// FHIRModels decodes elements up to 64 steps beneath the resource, and each question beneath an answer takes four of them.
+    public static var maximumItemNesting: Int { 12 }
+
     /// Creates a Grove `Questionnaire` from a FHIR R4 `Questionnaire`.
     ///
     /// - parameter other: A FHIR R4 Questionnaire
@@ -87,8 +116,12 @@ extension GroveQuestionnaire.Questionnaire {
         clock: QuestionnaireClock,
         using options: ConversionOptions = .init()
     ) throws(ConversionError) {
+        // The conversion calls itself for each level, so this comes before everything else.
+        try Self.refuseDeepNesting(in: other)
         let conversionClock = FHIRPathClock(instant: clock.instant(), timeZone: clock.timeZone)
-        let metadata = try Self.metadata(of: other, at: conversionClock.instant, using: options)
+        let rules = try Self.enableWhenRules(of: other)
+        try Self.refuseUnevaluableConditions(in: rules)
+        let metadata = try Self.metadata(of: other, at: conversionClock.instant, using: options, rules: rules)
         // R4: a resource with unprocessed modifier extensions must not be processed as if
         // their meaning were understood; none are supported, so conversion refuses them.
         if let modifier = other.modifierExtension?.first {
@@ -120,7 +153,8 @@ extension GroveQuestionnaire.Questionnaire {
     private static func metadata(
         of other: ModelsR4.Questionnaire,
         at instant: Date,
-        using options: ConversionOptions
+        using options: ConversionOptions,
+        rules: PairEnableWhenRules
     ) throws(ConversionError) -> Metadata {
         guard let id = other.url?.value?.url.absoluteString ?? other.id?.value?.string else {
             throw .other("Missing both 'url' and 'id' fields. At least one must be present.")
@@ -146,7 +180,7 @@ extension GroveQuestionnaire.Questionnaire {
             lifecycle: lifecycle,
             publisher: other.publisher?.value?.string,
             copyright: other.copyright?.value?.string,
-            administrationWarnings: try administrationWarnings(of: other, lifecycle: lifecycle, at: instant),
+            administrationWarnings: try administrationWarnings(of: other, lifecycle: lifecycle, at: instant, rules: rules),
             entryMode: entryMode(of: other),
             variables: try other.sdcVariables(),
             useContexts: try (other.useContext ?? []).map { context throws(ConversionError) in try .init(context) }
@@ -157,7 +191,8 @@ extension GroveQuestionnaire.Questionnaire {
     private static func administrationWarnings(
         of other: ModelsR4.Questionnaire,
         lifecycle: PublicationLifecycle,
-        at instant: Date
+        at instant: Date,
+        rules: PairEnableWhenRules
     ) throws(ConversionError) -> [String] {
         var warnings: [String] = []
         if lifecycle == .draft {
@@ -194,35 +229,53 @@ extension GroveQuestionnaire.Questionnaire {
             warnings.append("The questionnaire declares itself style-sensitive; this renderer does not apply rendering-style/xhtml.")
         }
         warnings += identityWarnings(in: other.item ?? [])
-        warnings += try conditionWarnings(of: other)
+        warnings += conditionWarnings(in: rules)
         return warnings
     }
 
-    /// Reports every enableWhen condition without an outcome, such as one that compares a date question with a code:
-    /// an item that depends on it alone stays hidden, whatever the participant answers.
-    private static func conditionWarnings(of other: ModelsR4.Questionnaire) throws(ConversionError) -> [String] {
-        let definitions: [FHIRJSONObject]
+    private static func refuseDeepNesting(in other: ModelsR4.Questionnaire) throws(ConversionError) {
+        var level = other.item ?? []
+        for _ in 0..<maximumItemNesting {
+            level = level.flatMap { $0.item ?? [] }
+        }
+        if let item = level.first {
+            throw .itemNestedTooDeeply(taskLinkId: item.linkId.value?.string ?? "?")
+        }
+    }
+
+    private static func enableWhenRules(of other: ModelsR4.Questionnaire) throws(ConversionError) -> PairEnableWhenRules {
         do {
-            definitions = try (other.item ?? []).map { try PairRules.object($0) }
+            return PairEnableWhenRules(definitions: try (other.item ?? []).map { try PairRules.object($0) })
         } catch {
             throw .other("The enableWhen conditions cannot be read: \(error)")
         }
-        let rules = PairEnableWhenRules(definitions: definitions)
-        var warnings: [String] = []
-        var pending = definitions
-        while !pending.isEmpty {
-            let item = pending.removeFirst()
-            let conditions = item["enableWhen"] as? [FHIRJSONObject] ?? []
-            for (condition, rule) in zip(conditions, rules.rules(of: item) ?? []) where rule == nil {
-                let question = condition["question"] as? String ?? "?"
-                warnings.append(
-                    "The enableWhen condition on item '\(item["linkId"] as? String ?? "?")' has no outcome for any answer "
-                        + "to question '\(question)', so it never applies."
-                )
+    }
+
+    /// Refuses a condition that no answer can decide because of its operator or the answer it states. Its item would stay
+    /// hidden, and the pair rules would reject every completed response.
+    private static func refuseUnevaluableConditions(in rules: PairEnableWhenRules) throws(ConversionError) {
+        let refused: Set<QuestionnaireEnablement.Condition.Problem> = [
+            .answerTypeMismatch, .answerUnordered, .answerIncomplete, .answerUnreadable, .answerUnitWithoutSystem, .answerWithComparator
+        ]
+        for item in rules.items {
+            for condition in item.conditions {
+                if let problem = condition.problems.first(where: refused.contains) {
+                    throw .unevaluableCondition(taskLinkId: item.linkID ?? "?", question: condition.linkID ?? "?", problem: problem)
+                }
             }
-            pending = (item["item"] as? [FHIRJSONObject] ?? []) + pending
         }
-        return warnings
+    }
+
+    /// Reports every other enableWhen condition without an outcome, such as one about a group: an item that depends on
+    /// it alone stays hidden, whatever the participant answers.
+    private static func conditionWarnings(in rules: PairEnableWhenRules) -> [String] {
+        rules.items.filter(\.hasValidConditions).flatMap { item in
+            let elements = item.definition["enableWhen"] as? [FHIRJSONObject] ?? []
+            return zip(elements, item.conditions).filter { $1.rule == nil }.map { element, _ in
+                "The enableWhen condition on item '\(item.linkID ?? "?")' has no outcome for any answer "
+                    + "to question '\(element["question"] as? String ?? "?")', so it never applies."
+            }
+        }
     }
 
     /// A coding without a system matches only an answer coding without a system, so every enableWhen
@@ -463,17 +516,7 @@ extension ModelsR4.QuestionnaireItem {
             guard let nestedItems = self.item, !nestedItems.isEmpty else {
                 return []
             }
-            // Non-top-level groups are flattened into a series of tasks for display purposes;
-            // the group itself is recorded on each task's groupPath, carrying the title and
-            // condition that let the export and the response emitter restore the hierarchy.
-            let group = GroveQuestionnaire.Questionnaire.Task.Group(
-                id: try getLinkId(),
-                title: .init(self.text) ?? "",
-                shortTitle: shortText(),
-                condition: try .init(self, using: context),
-                codes: itemCodes(),
-                observationExtraction: try .init(self)
-            )
+            let group = try taskGroup(using: context)
             let itemContext = ConversionContext(
                 options: context.options,
                 clock: context.clock,
@@ -492,11 +535,44 @@ extension ModelsR4.QuestionnaireItem {
         }
     }
 
+    /// Non-top-level groups are flattened into a series of tasks for display purposes;
+    /// the group itself is recorded on each task's groupPath, carrying the title and
+    /// condition that let the export and the response emitter restore the hierarchy.
+    @inline(never)
+    private func taskGroup(
+        using context: ConversionContext
+    ) throws(ConversionError) -> GroveQuestionnaire.Questionnaire.Task.Group {
+        GroveQuestionnaire.Questionnaire.Task.Group(
+            id: try getLinkId(),
+            title: .init(self.text) ?? "",
+            shortTitle: shortText(),
+            condition: try .init(self, using: context),
+            codes: itemCodes(),
+            observationExtraction: try .init(self)
+        )
+    }
+
     /// The task for a non-group item, followed by the tasks of the items nested beneath it.
+    ///
+    /// This function calls itself for each level of nesting, so the many values that only the task needs stay on the stack of
+    /// ``questionTask(ofType:using:)``, which returns before the next level.
     private func toQuestionTasks(
         ofType itemType: ModelsR4.QuestionnaireItemType,
         using context: ConversionContext
     ) throws(ConversionError) -> [GroveQuestionnaire.Questionnaire.Task] {
+        let task = try questionTask(ofType: itemType, using: context)
+        guard itemType != .display, let nestedItems = item?.filter({ !$0.isUnconditionalHelp() }), !nestedItems.isEmpty else {
+            return [task]
+        }
+        return try [task] + nestedTasks(of: nestedItems, under: task, using: context)
+    }
+
+    /// The task for a non-group item, without the items nested beneath it.
+    @inline(never)
+    private func questionTask(
+        ofType itemType: ModelsR4.QuestionnaireItemType,
+        using context: ConversionContext
+    ) throws(ConversionError) -> GroveQuestionnaire.Questionnaire.Task {
         let kind = try toTaskKind(using: context)
         let condition = try enabledCondition(using: context)
         let media = try itemMedia(for: kind)
@@ -534,19 +610,34 @@ extension ModelsR4.QuestionnaireItem {
                 throw .other("initialExpression on item '\(task.id)' failed: \(error)")
             }
         }
-        guard itemType != .display, let nestedItems = item, !nestedItems.isEmpty else {
-            return [task]
-        }
-        // Nested display items with the `help` itemControl are guidance for THIS
-        // question, not standalone items; surface them as the task's footer.
-        let helpItems = nestedItems.filter { $0.type.value == .display && ($0.itemControl == "help" || $0.itemControl == "help-button") }
+        // Nested help without a condition of its own is guidance for THIS question, not a standalone item;
+        // surface it as the task's footer.
+        let helpItems = itemType == .display ? [] : item?.filter { $0.isUnconditionalHelp() } ?? []
         if !helpItems.isEmpty {
             let helpTexts = helpItems.compactMap { GroveQuestionnaire.Questionnaire.LocalizedText($0.text) }
             let footers = task.footer.base.isEmpty ? helpTexts : helpTexts + [task.footer]
             task.footer = .joined(footers, separator: "\n")
         }
-        let questionItems = nestedItems.filter { item in !helpItems.contains { $0.linkId == item.linkId } }
-        return try [task] + nestedTasks(of: questionItems, under: task, using: context)
+        return task
+    }
+
+    /// Whether the item is a display with the item control `help` of the FHIR item control code system, which the guide
+    /// defines as help text. `help-button` is no code of that system.
+    private func isHelp() -> Bool {
+        guard type.value == .display,
+              let control = extensions(for: FHIRPrimitive(FHIRURI(stringLiteral: PairRules.URL.itemControl))).first,
+              case let .codeableConcept(concept) = control.value,
+              let coding = concept.coding?.first else {
+            return false
+        }
+        return coding.system?.value?.url.absoluteString == PairRules.URL.itemControlSystem && coding.code?.value?.string == "help"
+    }
+
+    /// Whether the item is help for its question without a condition of its own. A footer is always shown with its question,
+    /// so help with a condition stays an item, which the condition can hide.
+    private func isUnconditionalHelp() -> Bool {
+        isHelp() && enableWhen?.isEmpty != false
+            && extensions(for: FHIRPrimitive(FHIRURI(stringLiteral: SDCExpressionURLs.enableWhen))).isEmpty
     }
 
     /// The item's own `enableWhen`/`enableWhenExpression`, combined with the condition of its parent.
@@ -606,23 +697,29 @@ extension ModelsR4.QuestionnaireItem {
 
     /// FHIR: items nested beneath a question are only in scope once the parent question is
     /// answered; a generated QuestionnaireResponse nests their answers beneath the parent's answer.
+    /// The tasks of the items beneath a question, which are shown once the question has an answer. A display is shown with
+    /// the question while its own conditions hold, also before an answer.
     private func nestedTasks(
         of items: [ModelsR4.QuestionnaireItem],
         under task: GroveQuestionnaire.Questionnaire.Task,
         using context: ConversionContext
     ) throws(ConversionError) -> [GroveQuestionnaire.Questionnaire.Task] {
-        let itemContext = ConversionContext(
-            options: context.options,
-            clock: context.clock,
-            questionnaire: context.questionnaire,
-            parentItemCondition: context.parentItemCondition && task.enabledCondition
-                && .hasResponse(taskId: task.id),
-            engine: context.engine,
-            groupPath: context.groupPath,
-            parentTaskId: task.id
-        )
+        func itemContext(requiringAnswer: Bool) -> ConversionContext {
+            ConversionContext(
+                options: context.options,
+                clock: context.clock,
+                questionnaire: context.questionnaire,
+                // The task's condition contains the one of the items that enclose it.
+                parentItemCondition: task.enabledCondition && (requiringAnswer ? .hasResponse(taskId: task.id) : .all([])),
+                engine: context.engine,
+                groupPath: context.groupPath,
+                parentTaskId: task.id
+            )
+        }
+        let followUp = itemContext(requiringAnswer: true)
+        let display = itemContext(requiringAnswer: false)
         return try items.flatMap2 { item throws(ConversionError) in
-            try item.toTasks(using: itemContext)
+            try item.toTasks(using: item.type.value == .display ? display : followUp)
         }
     }
 
@@ -712,6 +809,12 @@ extension ModelsR4.QuestionnaireItem {
             // A quantity item with one unitOption is a fixed-unit question. Preserve
             // that coding in the model so its response can emit a coded Quantity.
             let fixedQuantityUnit = itemType == .quantity && unitOptions.count == 1 ? unitOptions.first : nil
+            for url in [PairRules.URL.minQuantity, PairRules.URL.maxQuantity] {
+                let bounds = extensions(for: FHIRPrimitive(FHIRURI(stringLiteral: url)))
+                if bounds.contains(where: { if case .quantity(let bound) = $0.value { bound.comparator != nil } else { false } }) {
+                    throw .quantityBoundWithComparator(taskLinkId: linkId.value?.string ?? "")
+                }
+            }
             let minimumValue: NSNumber?
             let maximumValue: NSNumber?
             do {
@@ -1441,7 +1544,7 @@ extension ModelsR4.QuestionnaireItemEnableWhen.AnswerX {
             let token = (value.system?.value?.url).map { "\($0.absoluteString)|\(code)" } ?? code
             return .SCMCOption(id: token)
         case .date, .time, .dateTime:
-            return .date(try Self.unwrap(dateComponents()))
+            return .temporal(try temporalValue())
         case .decimal(let value):
             return .decimal(try Self.unwrap(value.value?.decimal))
         case .integer(let value):
@@ -1459,6 +1562,21 @@ extension ModelsR4.QuestionnaireItemEnableWhen.AnswerX {
         case .string(let value):
             return .string(try Self.unwrap(value.value?.string))
         }
+    }
+
+    /// The value of a `date`, `time` or `dateTime` answer, with the digits of its fraction as written.
+    private func temporalValue() throws(ConversionError) -> GroveQuestionnaire.Questionnaire.Condition.Temporal {
+        typealias Temporal = GroveQuestionnaire.Questionnaire.Condition.Temporal
+        let (type, fraction): (GroveQuestionnaire.Questionnaire.Condition.TemporalType, String?) = switch self {
+        case .time(let value): (.time, value.value?.secondFraction)
+        case .dateTime(let value): (.dateTime, value.value?.time?.secondFraction)
+        default: (.date, nil)
+        }
+        let components = try Self.unwrap(dateComponents())
+        guard let value = Temporal(type: type, components: components, secondFraction: fraction ?? "") else {
+            throw .other("The \(type) of an enableWhen condition has no supported reading")
+        }
+        return value
     }
 
     /// The components of a `date`, `time` or `dateTime` answer; `nil` for the other kinds.

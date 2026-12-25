@@ -286,11 +286,9 @@ extension EnablementGraph {
         case .not(let inner):
             return isSettled(inner, at: index)
         case .all(let inner):
-            return inner.contains { isSettled($0, at: index) && outcome(of: $0, at: index) == false }
-                || inner.allSatisfy { isSettled($0, at: index) }
+            return areSettled(inner, decidedBy: false, at: index)
         case .any(let inner):
-            return inner.contains { isSettled($0, at: index) && outcome(of: $0, at: index) == true }
-                || inner.allSatisfy { isSettled($0, at: index) }
+            return areSettled(inner, decidedBy: true, at: index)
         case .expression(let expression):
             let occurrence = placement.occurrences[index]
             guard let engine = root.questionnaire.expressionEngine else {
@@ -307,6 +305,21 @@ extension EnablementGraph {
         case .hasResponse(let taskId), .isMissingResponse(let taskId):
             return source(of: taskId, from: index).map(isSettled) ?? true
         }
+    }
+
+    /// Whether an `any` or `all` of these conditions is settled: one of them is settled with the outcome `decisive`, or every one is.
+    ///
+    /// It asks each condition once, because asking twice would double the work with every level of nesting.
+    private func areSettled(_ conditions: Set<Questionnaire.Condition>, decidedBy decisive: Bool, at index: Int) -> Bool {
+        var allSettled = true
+        for condition in conditions {
+            if !isSettled(condition, at: index) {
+                allSettled = false
+            } else if outcome(of: condition, at: index) == decisive {
+                return true
+            }
+        }
+        return allSettled
     }
 
     /// Whether what a condition reads of the occurrence `source` can no longer change with answers not yet given.

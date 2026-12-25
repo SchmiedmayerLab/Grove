@@ -188,15 +188,12 @@ struct EnableWhenTests {
             score,
             item("above-four", .display, when: [condition("score", .greaterThan, .integer(4))]),
             item("three", .display, when: [condition("score", .equal, .integer(3))]),
-            // An integer option has integer values; a decimal condition on it is not met, as the pair rules cannot evaluate it.
-            item("three-as-decimal", .display, when: [condition("score", .equal, .decimal(FHIRPrimitive(FHIRDecimal(3))))]),
             item("below-one", .display, when: [condition("score", .lessThan, .integer(1))])
         ])
         let responses = QuestionnaireResponses(questionnaire: questionnaire)
         responses.responses["score"] = .init(value: .choice(.init(selectedOptions: ["integer|3", "integer|5"])))
         #expect(try enabled("above-four", in: responses))
         #expect(try enabled("three", in: responses))
-        #expect(try !enabled("three-as-decimal", in: responses))
         #expect(try !enabled("below-one", in: responses))
     }
 
@@ -287,25 +284,25 @@ struct EnableWhenTests {
         #expect(warnings.contains { $0.contains("enableWhen coding 'red' on item 'not-red-without-system'") })
     }
 
-    /// A condition that no answer can decide hides its item for good, so the import reports it.
+    /// A condition that no answer can decide hides its item for good. The import refuses it when its answer is the
+    /// cause, and reports a condition about an item without answers.
     @Test
     func conditionsWithoutAnOutcomeAreReported() throws {
-        let code = QuestionnaireItemEnableWhen.AnswerX.coding(Coding(code: "red", system: FHIRPrimitive(FHIRURI(stringLiteral: Self.colors))))
         var group = item("group", .group)
-        group.item = [item("nested", .display, when: [condition("born", .notEqual, code)])]
+        group.item = [item("nested", .display, when: [condition("note", .equal, .string("M"))])]
         let questionnaire = try questionnaire([
             item("born", .date),
             item("name", .string),
-            item("by-code", .display, when: [condition("born", .equal, code)]),
-            item("after-a-name", .display, when: [condition("name", .greaterThan, .string("M"))]),
+            item("note", .display),
+            item("after-a-note", .display, when: [condition("note", .equal, .string("M"))]),
             item("by-date", .display, when: [condition("born", .greaterThan, .date(FHIRPrimitive(try FHIRDate("2000"))))]),
             item("by-name", .display, when: [condition("name", .equal, .string("M"))]),
             item("answered", .display, when: [condition("born", .exists, .boolean(true))]),
             group
         ])
         let warnings = questionnaire.metadata.administrationWarnings.filter { $0.contains("has no outcome") }
-        #expect(warnings.count == 3)
-        for (linkId, question) in [("by-code", "born"), ("after-a-name", "name"), ("nested", "born")] {
+        #expect(warnings.count == 2)
+        for (linkId, question) in [("after-a-note", "note"), ("nested", "note")] {
             #expect(warnings.contains { $0.contains("on item '\(linkId)'") && $0.contains("question '\(question)'") })
         }
     }
@@ -1125,7 +1122,6 @@ struct EnableWhenTests {
         ]
         let cases: [(id: String, question: String, answer: QuestionnaireItemEnableWhen.AnswerX, operation: QuestionnaireItemOperator, enabled: Bool)] = [
             ("coded", "weight", quantity(80, code: "kg", system: ucum), .greaterThanOrEqual, true),
-            ("code-takes-the-question-system", "weight", quantity(80, code: "kg"), .greaterThanOrEqual, true),
             ("unit-text", "weight", quantity(80, unit: "kilogram"), .greaterThanOrEqual, false),
             ("unit-text-not-equal", "weight", quantity(85, unit: "kilogram"), .notEqual, true),
             ("other-system", "weight", quantity(80, code: "kg", system: "https://example.org/units"), .greaterThanOrEqual, false),
@@ -1133,7 +1129,6 @@ struct EnableWhenTests {
             ("without-unit", "weight", quantity(80), .greaterThanOrEqual, false),
             ("uncoded-unit-text", "dose", quantity(5, unit: "milligram"), .equal, true),
             ("uncoded-unit-text-order", "dose", quantity(5, unit: "milligram"), .greaterThanOrEqual, false),
-            ("code-without-system-is-text", "dose", quantity(5, code: "mg"), .equal, false),
             ("chosen-unit", "height", quantity(60, code: "[in_i]", system: ucum), .greaterThan, true),
             ("other-unit-option", "height", quantity(100, code: "cm", system: ucum), .lessThan, false),
             ("other-unit-option-not-equal", "height", quantity(70, code: "cm", system: ucum), .notEqual, true)

@@ -52,7 +52,7 @@ enum ConditionAnswer {
     /// Whether `operator` can compare with `value`: the ordered operators need a value with an order.
     static func compares(_ operator: Questionnaire.Condition.ComparisonOperator, with value: Questionnaire.Condition.Value) -> Bool {
         switch (`operator`, value) {
-        case (.equal, _), (.notEqual, _), (_, .integer), (_, .decimal), (_, .date), (_, .quantity):
+        case (.equal, _), (.notEqual, _), (_, .integer), (_, .decimal), (_, .temporal), (_, .quantity):
             true
         default:
             false
@@ -62,15 +62,16 @@ enum ConditionAnswer {
     /// Whether a condition with `value` can be evaluated on the answers of `task`.
     ///
     /// These are the `answer[x]` types the pair rules compare with each item type; a custom kind compares its own.
+    /// A date the calendar does not have, such as 2026-02-29, compares with no answer.
     static func compares( // swiftlint:disable:this cyclomatic_complexity
         _ value: Questionnaire.Condition.Value,
         withAnswersOf task: Questionnaire.Task
     ) -> Bool {
-        func isDate(_ components: DateComponents) -> Bool {
-            components.year != nil && components.hour == nil
+        func isDate(_ value: Questionnaire.Condition.Temporal) -> Bool {
+            [nil, .date].contains(value.type) && value.components.year != nil && value.components.hour == nil
         }
-        func isTime(_ components: DateComponents) -> Bool {
-            components.year == nil && components.hour != nil
+        func isTime(_ value: Questionnaire.Condition.Temporal) -> Bool {
+            [nil, .time].contains(value.type) && value.components.year == nil && value.components.hour != nil
         }
         switch (task.kind.variant, value) {
         case (.boolean, .bool), (.freeText, .string), (.custom, _):
@@ -81,16 +82,19 @@ enum ConditionAnswer {
             case .quantity: return config.valueKind == .quantity
             default: return false
             }
-        case let (.dateTime(config), .date(components)):
+        case let (.dateTime(config), .temporal(value)):
+            guard value.components.isCalendarDay else {
+                return false
+            }
             switch config.style {
-            case .dateOnly: return isDate(components)
-            case .timeOnly: return isTime(components)
-            case .dateAndTime: return components.year != nil
+            case .dateOnly: return isDate(value)
+            case .timeOnly: return isTime(value)
+            case .dateAndTime: return [nil, .dateTime].contains(value.type) && value.components.year != nil
             }
         case (.choice, .SCMCOption), (.choice, .string), (.choice, .integer):
             return true
-        case let (.choice, .date(components)):
-            return isDate(components) || isTime(components)
+        case let (.choice, .temporal(value)):
+            return value.components.isCalendarDay && (isDate(value) || isTime(value))
         default:
             return false
         }
@@ -148,9 +152,11 @@ enum ConditionAnswer {
         lhs < rhs ? .orderedAscending : lhs > rhs ? .orderedDescending : .orderedSame
     }
 
+    /// - parameter valueFraction: The digits after the second's decimal point of `value`, as written.
     private static func compare(
         _ answer: DateComponents,
         _ value: DateComponents,
+        valueFraction: String,
         style: Questionnaire.Task.Kind.DateTimeConfig.Style
     ) -> ComparisonResult? {
         switch style {
@@ -160,7 +166,7 @@ enum ConditionAnswer {
             guard answerTime == valueTime else {
                 return answerTime.lexicographicallyPrecedes(valueTime) ? .orderedAscending : .orderedDescending
             }
-            return FHIRComparison.order(ofFraction: answer.fractionDigits, value.fractionDigits)
+            return FHIRComparison.order(ofFraction: answer.fractionDigits, valueFraction)
         case .dateOnly:
             // Dates compare as far as both state them; when they agree that far and one is more precise,
             // the order is unknown, as in FHIR (`2024-03-05` neither equals nor follows `2024`).
@@ -174,20 +180,44 @@ enum ConditionAnswer {
                 return answer.count == value.count ? .orderedSame : nil
             }
             return answer.prefix(common).lexicographicallyPrecedes(value.prefix(common)) ? .orderedAscending : .orderedDescending
-        case .dateAndTime where value.hour == nil:
-            // A condition without a time compares with the answer's date, so any time on that day equals it.
-            return compare(answer, value, style: .dateOnly)
+        case .dateAndTime where value.hour == nil || answer.hour == nil:
+            // A value without a time compares with the date the other states, as far as both state it, so any time on
+            // that day equals it. A partial date such as 2026-12 is no instant, and neither is a day without a time.
+            return compare(answer, value, valueFraction: valueFraction, style: .dateOnly)
         case .dateAndTime:
             // A component without a time zone is in the current one, as the exported answer is; a condition
             // imported from FHIR keeps the offset it was given in.
+            // A leap second follows second 59 of its minute and precedes the next minute, which a calendar would roll over to.
             let calendar = Calendar.dateAnswers(in: .current)
-            guard let answerSecond = calendar.date(from: answer.wholeSecond), let valueSecond = calendar.date(from: value.wholeSecond) else {
+            guard let answerSecond = calendar.date(from: answer.wholeSecond.withoutLeapSecond),
+                  let valueSecond = calendar.date(from: value.wholeSecond.withoutLeapSecond) else {
                 return nil
             }
-            return answerSecond == valueSecond
-                ? FHIRComparison.order(ofFraction: answer.fractionDigits, value.fractionDigits)
-                : compare(answerSecond, valueSecond)
+            guard answerSecond == valueSecond else {
+                return compare(answerSecond, valueSecond)
+            }
+            guard answer.isLeapSecond == value.isLeapSecond else {
+                return answer.isLeapSecond ? .orderedDescending : .orderedAscending
+            }
+            return FHIRComparison.order(ofFraction: answer.fractionDigits, valueFraction)
         }
+    }
+
+    /// An answer on a day the calendar does not have, such as 2026-02-29, has no order, as in the pair rules.
+    private static func comparison(
+        of answer: DateComponents,
+        with value: DateComponents,
+        valueFraction: String,
+        style: Questionnaire.Task.Kind.DateTimeConfig.Style
+    ) -> Comparison {
+        // Such as a time option of a choice that also has date options.
+        guard (style == .timeOnly) == (value.year == nil) else {
+            return .incomparable
+        }
+        guard answer.isCalendarDay else {
+            return .unknown
+        }
+        return compare(answer, value, valueFraction: valueFraction, style: style).map { .ordered($0) } ?? .unknown
     }
 
     /// How the answer compares with `expected`, by the rules of the pair validation.
@@ -200,8 +230,9 @@ enum ConditionAnswer {
             return .equal(answer.utf8.elementsEqual(value.utf8))
         case let (.option(id, _), .SCMCOption(conditionId)):
             // Option ids created from FHIR codings are `system|code` tokens, or the bare code for a
-            // coding without a system, so a coding matches only when system and code are both equal.
-            return .equal(id == conditionId)
+            // coding without a system, so a coding matches only when system and code are both equal, without
+            // Unicode normalization.
+            return .equal(id.utf8.elementsEqual(conditionId.utf8))
         case let (.option(_, value?), _):
             return value.comparison(with: expected)
         case let (.number(answer), .integer(value)):
@@ -217,8 +248,8 @@ enum ConditionAnswer {
             return unit.orders(with: threshold)
                 ? .ordered(order)
                 : .unordered(isEqual: order == .orderedSame && unit.isSame(as: threshold))
-        case let (.date(answer, style), .date(value)):
-            return Self.compare(answer, value, style: style).map { .ordered($0) } ?? .unknown
+        case let (.date(answer, style), .temporal(value)):
+            return Self.comparison(of: answer, with: value.components, valueFraction: value.secondFraction, style: style)
         default:
             return .incomparable
         }
@@ -242,6 +273,7 @@ extension [ConditionAnswer] {
                 switch comparison {
                 case .ordered(let order) where accepted.contains(order): return true
                 case .unknown, .unordered: isOpen = true
+                // An open choice's free text is neither above nor below the number its condition states.
                 case .ordered, .equal, .incomparable: continue
                 }
             }
@@ -276,6 +308,30 @@ extension DateComponents {
         let digits = String(nanosecond)
         let padded = String(repeating: "0", count: max(0, 9 - digits.count)) + digits
         return String(padded.reversed().drop { $0 == "0" }.reversed())
+    }
+
+    /// Whether a full date is a day of the proleptic Gregorian calendar; a partial date or a time always is.
+    fileprivate var isCalendarDay: Bool {
+        guard let year, let month, let day else {
+            return true
+        }
+        let isLeapYear = year.isMultiple(of: 4) && (!year.isMultiple(of: 100) || year.isMultiple(of: 400))
+        let lengths = [31, isLeapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+        return (1...12).contains(month) && (1...lengths[month - 1]).contains(day)
+    }
+
+    /// Whether the components name second 60 of a minute.
+    fileprivate var isLeapSecond: Bool {
+        second == 60
+    }
+
+    /// The components with a leap second read as second 59 of its minute, which it follows.
+    fileprivate var withoutLeapSecond: Self {
+        var components = self
+        if isLeapSecond {
+            components.second = 59
+        }
+        return components
     }
 
     /// The components without the fraction of their second.

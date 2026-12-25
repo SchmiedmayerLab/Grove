@@ -59,8 +59,8 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style {
     /// `components` typed as FHIR types this style's values: `date`, `time` or `dateTime`.
     ///
     /// Answers, initial values and bounds are all typed this way. Their components are Gregorian, as FHIR's are, so
-    /// they are written as they stand. A date and time states the offset it was given in; one without names the
-    /// device's wall clock. Returns `nil` when a date lacks its year.
+    /// they are written as they stand. A date and time with a time of day states the offset it was given in; one
+    /// without names the device's wall clock. Returns `nil` when a date lacks its year.
     func fhirValue(of components: DateComponents) -> FHIRTemporalValue? {
         switch self {
         case .dateOnly:
@@ -71,8 +71,9 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style {
             guard let date = Self.fhirDate(of: components) else {
                 return nil
             }
-            // A time needs a full date: a partial one such as 2026-12 stays partial.
-            guard date.month != nil, date.day != nil else {
+            // An answer keeps the precision it states: a partial date such as 2026-12, or a day without a time, is no
+            // instant, so it is written without a time and offset. A time needs a full date.
+            guard date.month != nil, date.day != nil, components.hour != nil else {
                 return .dateTime(DateTime(date: date))
             }
             // Without a zone, FHIRModels serializes a DateTime as date-only, silently dropping

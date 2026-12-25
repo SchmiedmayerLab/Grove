@@ -16,12 +16,6 @@ enum ConditionDependencies {
         case group(Questionnaire.Task.Group.ID)
     }
 
-    private struct Frame {
-        let node: Node
-        let successors: [Node]
-        var next = 0
-    }
-
     /// The tasks and groups whose enablement depends on itself, through the tasks their conditions reference,
     /// the groups enclosing a task, and the choice task a follow-up task belongs to.
     ///
@@ -57,7 +51,7 @@ enum ConditionDependencies {
                 dependencies[.task(task.id), default: []].insert(outer)
             }
         }
-        return stronglyConnected(dependencies)
+        return Set(DependencyCycles.components(of: dependencies).joined())
     }
 
     /// Whether a reference to `task` can be evaluated: a value comparison needs a value and an operator the
@@ -100,59 +94,5 @@ enum ConditionDependencies {
             }
         }
         return references
-    }
-
-    /// The nodes on a cycle: those in a strongly connected component of more than one node, or with an edge to
-    /// themselves. Tarjan's algorithm, with an explicit stack.
-    private static func stronglyConnected(_ edges: [Node: Set<Node>]) -> Set<Node> {
-        var indices: [Node: Int] = [:]
-        var lowLinks: [Node: Int] = [:]
-        var stack: [Node] = []
-        var onStack: Set<Node> = []
-        var cyclic: Set<Node> = []
-        for start in edges.keys where indices[start] == nil {
-            var work: [Frame] = []
-            func open(_ node: Node) {
-                indices[node] = indices.count
-                lowLinks[node] = indices[node]
-                stack.append(node)
-                onStack.insert(node)
-                work.append(Frame(node: node, successors: Array(edges[node] ?? [])))
-            }
-            open(start)
-            while !work.isEmpty {
-                let frame = work[work.count - 1]
-                let node = frame.node
-                if frame.next < frame.successors.count {
-                    work[work.count - 1].next += 1
-                    let successor = frame.successors[frame.next]
-                    if indices[successor] == nil {
-                        open(successor)
-                    } else if onStack.contains(successor) {
-                        lowLinks[node] = min(lowLinks[node] ?? 0, indices[successor] ?? 0)
-                    }
-                    continue
-                }
-                work.removeLast()
-                if let caller = work.last?.node {
-                    lowLinks[caller] = min(lowLinks[caller] ?? 0, lowLinks[node] ?? 0)
-                }
-                guard lowLinks[node] == indices[node] else {
-                    continue
-                }
-                var component: [Node] = []
-                while let member = stack.popLast() {
-                    onStack.remove(member)
-                    component.append(member)
-                    if member == node {
-                        break
-                    }
-                }
-                if component.count > 1 || edges[node]?.contains(node) == true {
-                    cyclic.formUnion(component)
-                }
-            }
-        }
-        return cyclic
     }
 }

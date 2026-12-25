@@ -41,6 +41,8 @@ let questionnaire = try Questionnaire(resource, clock: .authored(storedResponse)
 
 A completed or amended response is exported with its calculated answers recomputed at `authored`, so that later evaluation agrees with what was stored.
 
+Items can nest up to ``GroveQuestionnaire/Questionnaire/maximumItemNesting`` levels; a deeper questionnaire throws `itemNestedTooDeeply`.
+
 Import keeps every `translation` extension on the questionnaire's text instead of resolving one language.
 The renderer picks the language to show with `Questionnaire.renderingLanguage(for:)`.
 
@@ -85,6 +87,26 @@ It also requires both languages, rejects item text other than the questionnaire'
 Supply every ValueSet an answer or unit constraint references; unresolved terminology fails closed, and the validator never performs a network lookup.
 Completed and amended responses that depend on an unevaluated error-severity `targetConstraint` or `enableWhenExpression` are rejected; warning-severity constraints surface in ``ResourcePair/warnings`` instead.
 
+### Explain Enablement
+
+``QuestionnaireEnablement`` says which items a set of answers enables, and why, without a complete response.
+A questionnaire editor uses it to try answers on a draft:
+
+```swift
+let enablement = try QuestionnaireEnablement(questionnaire: data)
+let evaluation = try enablement.evaluate(answers: responseItems)
+let hidden = evaluation.occurrences.filter { $0.reason == .conditionsNotMet }.map { enablement.items[$0.item].path }
+```
+
+It reads the JSON of the Questionnaire and of the answers, so a draft that is not valid FHIR yet can be analyzed too.
+Every condition that cannot be evaluated states its problems, `cycles` lists the items that depend on themselves, and `answerProblems` lists the parts of the answers that do not count.
+The rules are those of ``PairValidator``.
+A quantity with a comparator states a bound, so a condition or an answer with one has no outcome.
+Importing a Questionnaire throws `unevaluableCondition` for a condition that no answer can decide because of its operator or the answer it states, such as a date compared with a code, or a quantity with a comparator or with a unit code and no system.
+A choice question takes the types its `answerOption` list uses, and a Coding when its options come from a ValueSet; an open choice also takes a string.
+Answers and conditions follow the same rule.
+Expressions are not evaluated; an item with an `enableWhenExpression` has an unknown enablement.
+
 ### Boundaries
 
 Questionnaire answers remain QuestionnaireResponse answers: this package does not infer Observations from answers, which requires a separately governed extraction definition.
@@ -96,12 +118,14 @@ A kind with encoding support states the FHIR item type its questions are written
 ### Conversion
 
 - ``GroveQuestionnaire/Questionnaire/init(_:clock:using:)``
+- ``GroveQuestionnaire/Questionnaire/maximumItemNesting``
 - ``GroveQuestionnaire/QuestionnaireClock/authored(_:)``
 - ``ModelsR4/Questionnaire/init(_:repositoryID:)``
 - ``ModelsR4/QuestionnaireResponse/init(_:subject:author:source:status:identifier:repositoryID:renderedIn:authored:authoredTimeZone:)``
 - ``ResourceBuilder``
 - ``ResourcePair``
 - ``PairValidator``
+- ``QuestionnaireEnablement``
 - ``GroveQuestionnaire/Questionnaire/withExpressionEngine(clock:launchContext:)``
 
 ### Custom Question Kinds

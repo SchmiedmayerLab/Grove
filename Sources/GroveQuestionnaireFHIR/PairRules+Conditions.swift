@@ -59,14 +59,15 @@ struct PairTemporal: Equatable {
         )
     }
 
-    /// The order of two dateTimes for an inclusive bound: complete ones by the instant they name, and partial ones, which
-    /// name no instant, as they are written, so `2026-12` lies within a minimum of `2026`.
+    /// The order of two dateTimes for an inclusive bound: two with a time by the instant they name, and others by the date
+    /// components both state, so `2026-12-03` meets a minimum of `2026-12-03T09:00:00Z`, and `2026-12` against `2026`
+    /// has no order.
     static func compareDateTimeBounds(_ left: String, _ right: String) -> ComparisonResult? {
         guard let leftValue = dateTime(left), let rightValue = dateTime(right) else {
             return nil
         }
         guard leftValue.seconds != nil, rightValue.seconds != nil else {
-            return left.compare(right, options: .literal)
+            return leftValue.compare(to: rightValue)
         }
         return leftValue.compareAsBound(to: rightValue)
     }
@@ -212,9 +213,15 @@ enum PairCondition {
         let system: String?
         let code: String?
         let unit: String?
+        let hasComparator: Bool
 
         private var isCoded: Bool {
             system?.isEmpty == false && code?.isEmpty == false
+        }
+
+        /// Whether the quantity has a unit code without the system that defines it, which qty-3 forbids.
+        var isPartlyCoded: Bool {
+            code != nil && system?.isEmpty != false
         }
 
         /// Whether the units are the same, as the Questionnaire Exchange guide decides: coded units by code and
@@ -226,8 +233,11 @@ enum PairCondition {
             return [system, code, other.system, other.code].allSatisfy { $0 == nil } && FHIRComparison.isSameText(unit, other.unit)
         }
 
-        /// Whether value and unit are equal. The guide leaves a comparator out of every comparison.
-        func equals(_ other: Self) -> Bool {
+        /// Whether value and unit are equal; `nil` when either has a comparator, which makes its value a bound.
+        func equals(_ other: Self) -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+            guard !hasComparator, !other.hasComparator else {
+                return nil
+            }
             guard let value, let otherValue = other.value else {
                 return false
             }
@@ -237,7 +247,8 @@ enum PairCondition {
         /// The order of the quantity relative to a threshold. Only quantities in the same coded unit have one: a
         /// text does not identify a unit, and units are not converted.
         func order(comparedTo threshold: Self) -> Ordering {
-            guard isCoded, hasSameUnit(as: threshold), let value, let thresholdValue = threshold.value else {
+            guard !hasComparator, !threshold.hasComparator, isCoded, hasSameUnit(as: threshold), let value,
+                  let thresholdValue = threshold.value else {
                 return .unknown
             }
             return .ordered(PairCondition.order(value, thresholdValue))
@@ -254,7 +265,7 @@ enum PairCondition {
             }
             self = .boolean(value)
         case "Decimal", "Integer":
-            guard let value = PairRules.decimal(value) else {
+            guard type == "Decimal" || PairRules.integer(value) != nil, let value = PairRules.decimal(value) else {
                 return nil
             }
             self = .number(value)
@@ -264,8 +275,8 @@ enum PairCondition {
             }
             self = type == "Uri" ? .uri(value) : .string(value)
         case "Date", "DateTime", "Time":
-            guard let text = value as? String,
-                  let temporal = type == "Time" ? PairTemporal.time(text) : PairTemporal.dateTime(text) else {
+            let read = type == "Time" ? PairTemporal.time : type == "Date" ? PairTemporal.date : PairTemporal.dateTime
+            guard let temporal = (value as? String).flatMap(read) else {
                 return nil
             }
             self = .temporal(temporal, type: type == "Time" ? .time : type == "Date" ? .date : .dateTime)
@@ -282,7 +293,8 @@ enum PairCondition {
                 value: PairRules.decimal(quantity["value"]),
                 system: quantity["system"] as? String,
                 code: quantity["code"] as? String,
-                unit: quantity["unit"] as? String
+                unit: quantity["unit"] as? String,
+                hasComparator: quantity["comparator"] != nil
             ))
         case "Reference":
             self = .reference((value as? FHIRJSONObject)?["reference"] as? String)
@@ -364,8 +376,11 @@ enum PairCondition {
         switch (self, expected) {
         case let (.number(answer), .number(value)):
             .ordered(Self.order(answer, value))
+        case let (.temporal(_, answerType), .temporal(_, valueType)) where (answerType == .time) != (valueType == .time):
+            // Such as a time option of a choice that also has date options.
+            .incomparable
         case let (.temporal(answer, answerType), .temporal(value, valueType)):
-            // FHIR's date, dateTime and time do not stand in for each other.
+            // FHIR's date and dateTime do not stand in for each other.
             (answerType == valueType ? answer.compare(to: value) : nil).map(Ordering.ordered) ?? .unknown
         case let (.quantity(answer), .quantity(threshold)):
             answer.order(comparedTo: threshold)
@@ -377,7 +392,7 @@ enum PairCondition {
         }
     }
 
-    /// Whether the answer satisfies an ordered operator; `nil` when its order is unknown.
+    /// Whether the answer satisfies an ordered operator; `nil` when its order is unknown. An answer of another kind does not.
     private func satisfies(_ operation: String, _ expected: Self) -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
         switch order(comparedTo: expected) {
         case .ordered(let result):
@@ -388,6 +403,7 @@ enum PairCondition {
             default: result != .orderedDescending
             }
         case .unknown: nil
+        // Such as an open choice's free text, which is neither above nor below the number its condition states.
         case .incomparable: false
         }
     }

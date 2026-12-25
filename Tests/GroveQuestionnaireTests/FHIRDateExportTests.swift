@@ -144,6 +144,71 @@ struct FHIRDateExportTests {
         #expect(try Self.task("measured-in", in: imported).initialValue == Self.task("measured-in", in: source).initialValue)
     }
 
+    /// A partial bound read from FHIR keeps its precision, in the form and when it is written again.
+    @Test
+    func partialBoundsKeepTheirPrecision() throws {
+        let month = DateComponents(year: 2026, month: 8)
+        let source = try Self.questionnaire {
+            Section("s1") {
+                DateQuestion("born-in", "Born in").range(from: DateComponents(year: 1900), to: month)
+                DateQuestion.dateTime("measured-in", "Measured in").range(from: DateComponents(year: 1900), to: month)
+            }
+        }
+        let imported = try Self.roundTrip(source, in: Self.tokyo).imported
+        let json = try Self.roundTrip(imported, in: Self.tokyo).json
+        for (id, key) in [("born-in", "valueDate"), ("measured-in", "valueDateTime")] {
+            let config = try Self.config(of: Self.task(id, in: imported))
+            #expect([config.minValue?.year, config.minValue?.month, config.minValue?.day] == [1900, nil, nil], "\(id)")
+            #expect([config.maxValue?.year, config.maxValue?.month, config.maxValue?.day] == [2026, 8, nil], "\(id)")
+            #expect(Self.bound("minValue", of: id, in: json) == [key: "1900"])
+            #expect(Self.bound("maxValue", of: id, in: json) == [key: "2026-08"])
+        }
+    }
+
+    /// The message of a missed bound names the components the bound states.
+    @Test
+    func theMessageOfAPartialBoundNamesItsPeriod() throws {
+        let questionnaire = try Self.questionnaire {
+            Section("s1") {
+                DateQuestion("seen-on", "Seen on").range(from: DateComponents(year: 2026, month: 8))
+            }
+        }
+        let responses = QuestionnaireResponses(questionnaire: questionnaire)
+        responses.responses["seen-on"] = .init(value: .date(DateComponents(year: 2026, month: 8, day: 15)))
+        guard case .invalid(let message) = try responses.validateResponse(for: Self.task("seen-on", in: questionnaire)) else {
+            Issue.record("The answer lies within the month of the bound, so it proves no order")
+            return
+        }
+        let month = QuestionnaireResponses.formattedDate(DateComponents(year: 2026, month: 8), in: .dateAnswers(in: .current))
+        #expect(String(localized: message).contains(month))
+    }
+
+    /// A Hebrew month covers other days than the Gregorian one a bound states, so only a full day reads in the
+    /// participant's calendar.
+    @Test
+    func aPartialBoundReadsInTheGregorianCalendar() {
+        let hebrew = Date.FormatStyle(locale: Locale(identifier: "en_US"), calendar: Calendar(identifier: .hebrew), timeZone: Self.utc)
+        func text(_ bound: DateComponents) -> String {
+            QuestionnaireResponses.formattedDate(bound, in: .dateAnswers(in: Self.utc), base: hebrew)
+        }
+        #expect(text(DateComponents(year: 2026)) == "2026")
+        #expect(text(DateComponents(year: 2026, month: 8)) == "August 2026")
+        #expect(text(DateComponents(year: 2026, month: 8, day: 1)).contains("5786"))
+    }
+
+    /// A day without a time is no instant: it is written as stated, without a midnight or the device's offset.
+    @Test
+    func aDayDateTimeExportsWithoutATime() throws {
+        let source = try Self.questionnaire {
+            Section("s1") {
+                DateQuestion.dateTime("measured-on", "Measured on").initialValue(DateComponents(year: 2026, month: 9, day: 1))
+            }
+        }
+        let (json, imported) = try Self.roundTrip(source, in: Self.tokyo)
+        #expect(Self.initial("measured-on", in: json) == ["valueDateTime": "2026-09-01"])
+        #expect(try Self.task("measured-on", in: imported).initialValue == Self.task("measured-on", in: source).initialValue)
+    }
+
     @Test
     func boundsExportTypedLikeTheirAnswers() throws {
         let opening = Style.dateAndTime.answer(for: Self.morning, in: Self.tokyo)
