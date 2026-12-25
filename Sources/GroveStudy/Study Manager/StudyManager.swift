@@ -40,6 +40,7 @@ import class UIKit.UIApplication
 /// - ``init(preferredLocale:persistence:)``
 ///
 /// ### Study Enrollment
+/// - ``studyEnrollments``
 /// - ``enroll(in:enrollmentDate:)``
 /// - ``unenroll(from:)``
 /// - ``informAboutStudies(_:)``
@@ -74,6 +75,11 @@ public final class StudyManager: Module, EnvironmentAccessible, Sendable {
     /// outcome a participant records hangs off a row keyed by it.
     static let studyComponentTaskIdPrefix = "studyComponentTask."
     
+    /// The schema of the database the ``StudyManager`` stores its enrollments in.
+    nonisolated static var modelSchema: Schema {
+        Schema([StudyEnrollment.self], version: Schema.Version(0, 0, 2))
+    }
+    
     
     @Dependency(HealthKit.self) var healthKit
     @Dependency(Scheduler.self) var scheduler
@@ -105,38 +111,62 @@ public final class StudyManager: Module, EnvironmentAccessible, Sendable {
     private var outcomesObserverToken: AnyObject?
     
     /// All ``StudyEnrollment``s currently registered with the ``StudyManager``.
+    ///
+    /// Throws if the enrollments can't be fetched. An empty array therefore always means that the user isn't enrolled in any study.
+    ///
+    /// Don't ignore the error in decisions that can't be undone, such as whether to discard health data because the user isn't enrolled:
+    /// ```swift
+    /// func handleNewSamples<Sample>(
+    ///     _ addedSamples: some Collection<Sample> & Sendable,
+    ///     ofType sampleType: SampleType<Sample>
+    /// ) async throws -> HealthKitAnchorCommitAction? {
+    ///     // if the fetch fails, this throws, and the samples will be delivered again
+    ///     let isEnrolled = try await MainActor.run {
+    ///         try !studyManager.studyEnrollments.isEmpty
+    ///     }
+    ///     guard isEnrolled else {
+    ///         return nil
+    ///     }
+    ///     // ...
+    /// }
+    /// ```
     public var studyEnrollments: [StudyEnrollment] {
-        (try? modelContext.fetch(FetchDescriptor<StudyEnrollment>())) ?? []
+        get throws {
+            try modelContext.fetch(FetchDescriptor<StudyEnrollment>())
+        }
     }
     
     /// Creates a new Study Manager, using the specified persistence configuration
     ///
     /// - parameter preferredLocale: The study manager's preferred locale.
     /// - parameter persistence: How the study manager should persist its data, such as enrollments. Defaults to using an on-disk Swift Data store.
-    nonisolated public init(
+    nonisolated public convenience init(
         preferredLocale: Locale = .autoupdatingCurrent,
         persistence: PersistenceConfiguration = .onDisk
     ) {
+        let schema = Self.modelSchema
+        let config: ModelConfiguration
+        switch persistence {
+        case .onDisk:
+            // The sandbox guard this replaced existed only because the store lived in ~/Documents.
+            guard let url = StudyStorage.prepareStore() else {
+                fatalError("Could not determine where \(StudyManager.self) should store its data.")
+            }
+            config = ModelConfiguration("GroveStudy", schema: schema, url: url)
+        case .inMemory:
+            config = ModelConfiguration("GroveStudy", schema: schema, isStoredInMemoryOnly: true)
+        }
+        self.init(preferredLocale: preferredLocale, modelConfiguration: config)
+    }
+    
+    /// Creates a new Study Manager, using the store described by the specified model configuration.
+    nonisolated init(preferredLocale: Locale = .autoupdatingCurrent, modelConfiguration: ModelConfiguration) {
         self.preferredLocale = preferredLocale
-        self.modelContainer = { () -> ModelContainer in
-            let schema = Schema([StudyEnrollment.self], version: Schema.Version(0, 0, 2))
-            let config: ModelConfiguration
-            switch persistence {
-            case .onDisk:
-                // The sandbox guard this replaced existed only because the store lived in ~/Documents.
-                guard let url = StudyStorage.prepareStore() else {
-                    fatalError("Could not determine where \(StudyManager.self) should store its data.")
-                }
-                config = ModelConfiguration("GroveStudy", schema: schema, url: url)
-            case .inMemory:
-                config = ModelConfiguration("GroveStudy", schema: schema, isStoredInMemoryOnly: true)
-            }
-            do {
-                return try ModelContainer(for: schema, configurations: [config])
-            } catch {
-                fatalError("Could not create ModelContainer: \(error)")
-            }
-        }()
+        do {
+            self.modelContainer = try ModelContainer(for: Self.modelSchema, configurations: [modelConfiguration])
+        } catch {
+            fatalError("Could not create ModelContainer: \(error)")
+        }
     }
     
     
@@ -172,7 +202,7 @@ public final class StudyManager: Module, EnvironmentAccessible, Sendable {
 
 
     @MainActor
-    private func _configure() async throws { // swiftlint:disable:this function_body_length
+    private func _configure() async throws { // swiftlint:disable:this function_body_length cyclomatic_complexity
         #if targetEnvironment(simulator)
         if autosaveTask == nil {
             autosaveTask = Swift::Task {
@@ -186,16 +216,21 @@ public final class StudyManager: Module, EnvironmentAccessible, Sendable {
         }
         #endif
         outcomesObserverToken = scheduler.observeNewOutcomes { [weak self = self] outcome in
-            guard let self,
-                  let studyContext = outcome.task.studyContext,
-                  let studyBundle = self.studyEnrollments.first(where: { $0.studyId == studyContext.studyId })?.studyBundle else {
+            guard let self, let studyContext = outcome.task.studyContext else {
                 return
             }
-            self.handleStudyLifecycleEvent(
-                .completedTask(componentId: studyContext.componentId),
-                for: studyBundle,
-                at: .now
-            )
+            do {
+                guard let studyBundle = try self.studyEnrollments.first(where: { $0.studyId == studyContext.studyId })?.studyBundle else {
+                    return
+                }
+                self.handleStudyLifecycleEvent(
+                    .completedTask(componentId: studyContext.componentId),
+                    for: studyBundle,
+                    at: .now
+                )
+            } catch {
+                self.logger.error("Unable to fetch the study enrollments for a completed task: \(error)")
+            }
         }
         Swift::Task { [weak self] in
             let localeUpdates = NotificationCenter.default.notifications(named: NSLocale.currentLocaleDidChangeNotification)
@@ -338,7 +373,7 @@ extension StudyManager {
             // if they are empty, none of the properties are non-equal, and `fstVersion` subsumes `sndVersion`
             return nonEqualKeyPaths.isEmpty
         }
-        for enrollment in studyEnrollments {
+        for enrollment in try studyEnrollments {
             guard let studyBundle = enrollment.studyBundle else {
                 continue
             }
@@ -735,10 +770,12 @@ extension StudyManager {
     }
     
     /// Removes all entries in the ``StudyManager/studyBundlesDirectory`` which do not correspond to one of the current study enrollments.
+    ///
+    /// Throws, and removes nothing, if the enrollments can't be fetched.
     @_spi(TestingSupport)
     public func removeOrphanedStudyBundles() throws {
         let fm = FileManager.default // swiftlint:disable:this identifier_name
-        let allStudyEnrollments = self.studyEnrollments
+        let allStudyEnrollments = try self.studyEnrollments
         // A child still carrying the pre-Grove extension is a bundle whose rename failed, not an
         // orphan: enrollment URLs are computed with the new extension, so it can never match one.
         // Deleting it would destroy an enrolled study's content. Leave it for the next launch's
@@ -878,8 +915,15 @@ extension StudyManager {
         logger.notice(
             "Handling study lifecycle event '\(String(describing: event))' for study \(studyBundle.id) (\(studyBundle.studyDefinition.metadata.title[.enUS] ?? ""))"
         )
+        let enrollments: [StudyEnrollment]
+        do {
+            enrollments = try studyEnrollments
+        } catch {
+            logger.error("Unable to fetch the study enrollments for a study lifecycle event: \(error)")
+            return
+        }
         let cal = preferredLocale.calendar
-        for enrollment in studyEnrollments where enrollment.studyId == studyBundle.id {
+        for enrollment in enrollments where enrollment.studyId == studyBundle.id {
             guard let studyBundle = enrollment.studyBundle else {
                 continue
             }
