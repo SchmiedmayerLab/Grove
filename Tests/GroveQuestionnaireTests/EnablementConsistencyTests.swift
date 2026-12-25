@@ -128,12 +128,18 @@ struct EnablementConsistencyTests {
         #expect(evaluation.occurrences.map(\.isEnabled) == [true, nil])
     }
 
-    /// The nanosecond of the components states the fraction, unless its digits are given.
+    /// The nanosecond of the components states the fraction, unless its digits are given, as an imported condition does.
     @Test
-    func aConditionTimeKeepsItsNanosecond() throws {
+    func aConditionTimeKeepsItsFraction() throws {
         let components = DateComponents(hour: 12, minute: 0, second: 0, nanosecond: 500_000_000)
         #expect(try #require(Condition.Temporal(type: .time, components: components)).secondFraction == "5")
-        #expect(Condition.Temporal(type: .time, components: components, secondFraction: "25") == nil)
+        #expect(try #require(Condition.Temporal(type: .time, components: components, secondFraction: "50")).secondFraction == "50")
+        let items = [
+            Self.item("start", "time", adding: ["initial": [["valueTime": "12:00:00.5"]]]),
+            Self.item("same", "string", when: Self.equals("start", "answerTime", "12:00:00.5"))
+        ]
+        let responses = QuestionnaireResponses(questionnaire: try Self.form(items))
+        #expect(responses.questionnaire.sections.flatMap(\.tasks).filter { responses.shouldEnable(task: $0) }.count == 2)
     }
 
     // MARK: Nested conditions

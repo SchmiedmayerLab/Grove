@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import GroveQuestionnaire
 
 
 /// The items of a Questionnaire with the `enableWhen` conditions that can be evaluated, and the items that depend on

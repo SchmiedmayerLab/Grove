@@ -151,12 +151,10 @@ extension Questionnaire {
             /// `nil` when it cannot be one:
             /// - `secondFraction` is not ASCII digits;
             /// - a leap second has a fraction or a nanosecond;
-            /// - `components` has a nanosecond and `secondFraction` is given too;
             /// - the components do not fit the type: a date without a year or with a time of day, a time with a date or
             ///   without an hour, or a date and time with a time of day but without a day.
             public init?(type: TemporalType?, components: DateComponents, secondFraction: String? = nil) {
-                guard components.second != 60 || (components.nanosecond ?? 0) == 0,
-                      secondFraction == nil || components.nanosecond == nil else {
+                guard components.second != 60 || (components.nanosecond ?? 0) == 0 else {
                     return nil
                 }
                 let secondFraction = secondFraction ?? Self.fraction(ofNanosecond: components.nanosecond)

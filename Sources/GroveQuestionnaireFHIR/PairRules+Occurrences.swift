@@ -296,6 +296,9 @@ extension PairOccurrences {
     }
 
     private mutating func place(_ items: [Int], responses: [Any], in container: Container) {
+        guard !isTruncated else {
+            return
+        }
         let linkIDs = Set(items.compactMap { rules.items[$0].linkID })
         var found: [String: [Entry]] = [:]
         for (index, element) in responses.enumerated() {
