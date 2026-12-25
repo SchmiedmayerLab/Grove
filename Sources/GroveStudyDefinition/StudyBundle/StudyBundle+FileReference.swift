@@ -132,22 +132,45 @@ extension StudyBundle {
     /// Resolves a `FileReference`, based on a locale.
     ///
     /// This function will fetch a list of all resources matching the ``FileReference``, and select the one with the best-matching locale.
+    /// If neither `locale` nor `fallbackLocale` leads to a file, it selects one in another language, so that a study written in one language
+    /// is shown in that language.
     ///
-    /// - Note: it is not guaranteed that the `URL` returned points to a file with a perfectly
+    /// - parameter fileRef: The file to look up.
+    /// - parameter locale: The requested locale.
+    /// - parameter localeMatchingBehaviour: The rule by which a file matches a locale. With `requirePerfectMatch` or `custom(_:)`, a file
+    ///     that does not match is never selected.
+    /// - parameter fallbackLocale: The locale to use if there is no match for `locale`. With `nil`, a file that does not match is never
+    ///     selected.
     ///
-    /// - returns: The `URL` of the resolved ``FileReference``, or `nil`
+    /// - returns: The `URL` of the resolved ``FileReference``, or `nil` if there is none.
     public func resolve(
         _ fileRef: FileReference,
         in locale: Locale,
         using localeMatchingBehaviour: LocaleMatchingBehaviour = .default,
         fallback fallbackLocale: LocalizationKey? = .enUS
     ) -> URL? {
-        resolve(
-            fileRef: fileRef,
-            locale: locale,
-            localeMatchingBehaviour: localeMatchingBehaviour,
-            fallback: fallbackLocale
-        )?.url
+        let match = resolve(fileRef: fileRef, locale: locale, localeMatchingBehaviour: localeMatchingBehaviour, fallback: fallbackLocale)
+        if let match {
+            return match.url
+        }
+        guard let fallbackLocale else {
+            return nil
+        }
+        switch localeMatchingBehaviour {
+        case .requirePerfectMatch, .custom:
+            return nil
+        case .preferLanguageMatch, .preferRegionMatch:
+            break
+        }
+        let urls = (try? FileManager.default.contents(of: Self.folderUrl(for: fileRef.category, relativeTo: bundleUrl))) ?? []
+        // Sorted by name, so that equally suitable files always lead to the same one.
+        let files = LocalizedFileResolution
+            .selectCandidatesIgnoringLocalization(matching: LocalizedFileResource(fileRef), from: urls)
+            .sorted { $0.url.lastPathComponent < $1.url.lastPathComponent }
+        func firstFile(in language: Locale.Language) -> URL? {
+            files.first { $0.localization.language.languageCode == language.languageCode }?.url
+        }
+        return firstFile(in: locale.language) ?? firstFile(in: fallbackLocale.language) ?? files.first?.url
     }
     
     func resolve(
