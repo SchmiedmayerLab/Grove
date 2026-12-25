@@ -45,17 +45,22 @@ struct IOS26StringLocalizationValuesMigration {
     /// Reads the texts that need to be migrated. Call this before opening the store with SwiftData.
     init(databaseUrl: URL) throws {
         pendingTextsUrl = databaseUrl.deletingLastPathComponent().appending(component: Self.pendingTextsFilename)
-        let pendingTexts = FileManager.default.fileExists(atPath: pendingTextsUrl.path(percentEncoded: false))
-            ? try Data(contentsOf: pendingTextsUrl)
-            : nil
-        // A damaged file is ignored, as it would otherwise fail every launch.
-        if let pendingTexts, let texts = try? JSONDecoder().decode([TaskText].self, from: pendingTexts) {
-            self.texts = texts
-        } else {
-            texts = try Self.readTexts(from: databaseUrl)
-            if !texts.isEmpty {
-                try JSONEncoder().encode(texts).write(to: pendingTextsUrl, options: .atomic)
+        let storedTexts = try Self.readTexts(from: databaseUrl)
+        if !storedTexts.isEmpty {
+            try JSONEncoder().encode(storedTexts).write(to: pendingTextsUrl, options: .atomic)
+            texts = storedTexts
+        } else if FileManager.default.fileExists(atPath: pendingTextsUrl.path(percentEncoded: false)) {
+            // An earlier launch opened the store without saving the texts.
+            let pendingTexts = try Data(contentsOf: pendingTextsUrl)
+            do {
+                texts = try JSONDecoder().decode([TaskText].self, from: pendingTexts)
+            } catch {
+                // Throwing the error would fail every later launch as well.
+                Self.logger.error("Unable to decode the pending titles and instructions: \(error)")
+                texts = []
             }
+        } else {
+            texts = []
         }
     }
 
