@@ -37,6 +37,7 @@ private struct EntryView: DataEntryView {
     @ValidationState private var familyNameValidation
 
     @Binding private var name: PersonNameComponents
+    @FocusState private var focusedComponent: WritableKeyPath<PersonNameComponents, String?>?
 
     private var nameIsRequired: Bool {
         account.configuration.name?.requirement == .required
@@ -73,6 +74,13 @@ private struct EntryView: DataEntryView {
             }
                 .validate(input: name[keyPath: component] ?? "", rules: validationRule)
                 .receiveValidation(in: validation)
+                .focused($focusedComponent, equals: component)
+                .submitLabel(component == \.givenName ? .next : .return)
+                .onSubmit {
+                    if component == \.givenName {
+                        focusedComponent = \.familyName
+                    }
+                }
             ValidationResultsView(results: validation.wrappedValue.allDisplayedValidationResults)
         }
             .padding(.vertical, 12)
