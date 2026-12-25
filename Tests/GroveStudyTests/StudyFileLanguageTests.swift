@@ -8,6 +8,7 @@
 
 import Foundation
 import GroveLocalization
+@_spi(APISupport)
 @testable import GroveStudyDefinition
 import Testing
 
