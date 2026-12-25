@@ -175,7 +175,7 @@ var dependencies: [Package.Dependency] = [
     .package(url: "https://github.com/PSchmiedmayer/textual.git", .upToNextMinor(from: "0.6.4")),
     .package(url: "https://github.com/ml-explore/mlx-swift.git", .upToNextMinor(from: "0.33.0")),
     // The only trait of mlx-swift-lm adds an adapter for FoundationModels, which Grove does not use.
-    .package(url: "https://github.com/ml-explore/mlx-swift-lm.git", from: "3.33.0", traits: []),
+    .package(url: "https://github.com/ml-explore/mlx-swift-lm.git", .upToNextMinor(from: "3.33.0"), traits: []),
     .package(url: "https://github.com/huggingface/swift-transformers.git", from: "1.4.0"),
     .package(url: "https://github.com/pointfreeco/swift-snapshot-testing.git", from: "1.19.2"),
     .package(url: "https://github.com/swiftlang/swift-syntax.git", "603.0.0"..<"605.0.0"),
@@ -1059,7 +1059,6 @@ var targets: [Target] = [
             .target(name: "GroveFoundation"),
             .target(name: "Grove"),
             .product(name: "MLX", package: "mlx-swift", condition: .when(traits: [mlxTrait])),
-            .product(name: "MLXNN", package: "mlx-swift", condition: .when(traits: [mlxTrait])),
             .product(name: "MLXLLM", package: "mlx-swift-lm", condition: .when(traits: [mlxTrait])),
             .product(name: "MLXLMCommon", package: "mlx-swift-lm", condition: .when(traits: [mlxTrait])),
             .product(name: "Hub", package: "swift-transformers", condition: .when(traits: [mlxTrait])),
