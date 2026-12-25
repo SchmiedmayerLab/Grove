@@ -82,7 +82,7 @@ import SwiftUI
 /// - ``deleteAllVersions(ofTask:)``
 @available(iOS 18, macOS 15, watchOS 11, *)
 @MainActor
-public final class Scheduler: Module, EnvironmentAccessible, DefaultInitializable, Sendable { // swiftlint:disable:this type_body_length
+public final class Scheduler: Module, EnvironmentAccessible, DefaultInitializable, Sendable {
     /// How shadowed outcomes detected when updating a ``Task`` should be handled.
     public enum TaskUpdateShadowedOutcomesHandling {
         /// Attempting to update an already-existing task in a way that would shadow existing outcomes will result in an error
@@ -158,7 +158,6 @@ public final class Scheduler: Module, EnvironmentAccessible, DefaultInitializabl
     @Dependency(SchedulerNotifications.self) private var notifications
 
     private let persistence: PersistenceConfiguration
-    private var pendingIOS26Migration: IOS26StringLocalizationValuesMigration?
     private let _container: Result<ModelContainer, any Error>
 
     private var container: ModelContainer {
@@ -200,34 +199,8 @@ public final class Scheduler: Module, EnvironmentAccessible, DefaultInitializabl
         self.persistence = persistence
         switch persistence {
         case .onDisk(let directory):
-            let fileManager = FileManager.default
-            // Relocation must precede directory creation: a store is committed by renaming a staging
-            // directory onto the destination, which cannot happen if the destination already exists.
-            guard let persistentStorageUrl = Self.prepareStorage(in: directory) else {
-                // The store could not be brought forward safely. Refusing to open anything is the only
-                // option that leaves the user's data recoverable on a later launch.
-                _container = .failure(DataError.invalidContainer(SchedulerStorageUnavailableError()))
-                return
-            }
-            let iOS26MigrationFlagUrl = directory.appending(component: Self.didPerformIOS26MigrationFlagFilename)
-            if fileManager.itemExists(at: persistentStorageUrl) {
-                if !fileManager.itemExists(at: iOS26MigrationFlagUrl) {
-                    // this isn't our first launch (the database already exists), but we haven't yet performed the iOS 26 migration
-                    // --> perform the migration
-                    do {
-                        pendingIOS26Migration = try IOS26StringLocalizationValuesMigration(databaseUrl: persistentStorageUrl)
-                    } catch {
-                        preconditionFailure("Unable to create iOS 26 migration")
-                    }
-                }
-            } else {
-                _ = fileManager.createFile(at: iOS26MigrationFlagUrl, contents: nil)
-            }
             _container = Result {
-                try ModelContainer(
-                    for: Task.self, Outcome.self, // swiftlint:disable:this multiline_arguments
-                    configurations: ModelConfiguration(url: persistentStorageUrl)
-                )
+                try Self.openStore(in: directory)
             }
         case .inMemory:
             _container = Result {
@@ -242,29 +215,39 @@ public final class Scheduler: Module, EnvironmentAccessible, DefaultInitializabl
     }
 
 
+    /// Opens the store in `directory`, and brings the contents of an older store forward.
+    ///
+    /// An error leaves the scheduler without a store instead of stopping the app.
+    /// If the store could not be prepared or read, it hasn't been opened, so a later launch can still recover the user's data.
+    nonisolated private static func openStore(in directory: URL) throws -> ModelContainer {
+        // Relocation must precede directory creation: a store is committed by renaming a staging
+        // directory onto the destination, which cannot happen if the destination already exists.
+        guard let storeUrl = prepareStorage(in: directory) else {
+            throw SchedulerStorageUnavailableError()
+        }
+        let fileManager = FileManager.default
+        let migrationFlagUrl = directory.appending(component: didPerformIOS26MigrationFlagFilename)
+        let needsMigration = !fileManager.itemExists(at: migrationFlagUrl)
+        let migration = needsMigration && fileManager.itemExists(at: storeUrl)
+            ? try IOS26StringLocalizationValuesMigration(databaseUrl: storeUrl)
+            : nil
+        let container = try ModelContainer(
+            for: Task.self, Outcome.self, // swiftlint:disable:this multiline_arguments
+            configurations: ModelConfiguration(url: storeUrl)
+        )
+        try migration?.apply(to: ModelContext(container))
+        if needsMigration {
+            _ = fileManager.createFile(at: migrationFlagUrl, contents: nil)
+        }
+        return container
+    }
+
+
     /// Configure the Scheduler module.
     @_documentation(visibility: internal)
     public func configure() {
-        switch _container {
-        case .failure(let error):
+        if case .failure(let error) = _container {
             logger.error("Failed to initialize ModelContainer for Scheduler module: \(error)")
-        case .success(let container):
-            if let migration = pendingIOS26Migration.take() {
-                do {
-                    try migration.apply(to: container.mainContext)
-                    switch persistence {
-                    case .onDisk(let directory):
-                        _ = FileManager.default.createFile(
-                            at: directory.appending(component: Self.didPerformIOS26MigrationFlagFilename),
-                            contents: nil
-                        )
-                    case .inMemory, .testingContainer:
-                        preconditionFailure("Invalid state: iOS 26 migration can only ever happen for on-disk model containers.")
-                    }
-                } catch {
-                    preconditionFailure("Failed to apply migration")
-                }
-            }
         }
         // This is a really good article explaining some of the concurrency considerations with SwiftData
         // https://medium.com/@samhastingsis/use-swiftdata-like-a-boss-92c05cba73bf

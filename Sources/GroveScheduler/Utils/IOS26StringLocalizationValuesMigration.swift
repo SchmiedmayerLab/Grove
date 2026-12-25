@@ -12,8 +12,12 @@ import SQLite3
 import SwiftData
 
 
+/// Carries the titles and instructions of tasks over from stores that kept them in a format SwiftData can no longer read.
+///
+/// Opening such a store with the current model drops the columns of the previous format.
+/// The migration therefore reads them before the store is opened, and is applied right after.
 @available(iOS 18, macOS 15, watchOS 11, *)
-struct IOS26StringLocalizationValuesMigration: ~Copyable {
+struct IOS26StringLocalizationValuesMigration {
     private struct MigrationError: Error {
         // periphery:ignore - surfaced through the reflection-based description of the thrown error
         let message: String
@@ -28,25 +32,15 @@ struct IOS26StringLocalizationValuesMigration: ~Copyable {
         let title: String.LocalizationValue
         let instructions: String.LocalizationValue
     }
-    
-    fileprivate struct Entry {
-        let taskId: String
-        /// The task's version, modeled as the index of this particular version of the task, in the ordered list of all its versions.
-        let taskVersion: Int
-        let title: String.LocalizationValue
-        let instructions: String.LocalizationValue
-    }
-    
-    private let entries: [Entry]
-    
+
+    /// All versions of every task, from the first to the latest one.
+    private let versionsByTaskId: [String: [TaskRow]]
+
     init(databaseUrl url: URL) throws {
-        entries = try Dictionary(grouping: Self.readTasks(from: url), by: \.taskId).values.flatMap { versions in
-            try Self.sortedByVersion(versions).enumerated().map { index, task in
-                Entry(taskId: task.taskId, taskVersion: index, title: task.title, instructions: task.instructions)
-            }
-        }
+        versionsByTaskId = try Dictionary(grouping: Self.readTasks(from: url), by: \.taskId).mapValues(Self.sortedByVersion)
     }
 
+    /// Reads all tasks, or none if the store doesn't use the previous format.
     private static func readTasks(from url: URL) throws -> [TaskRow] {
         var database: OpaquePointer?
         var statement: OpaquePointer?
@@ -77,8 +71,14 @@ struct IOS26StringLocalizationValuesMigration: ~Copyable {
         }
 
         let query = "SELECT Z_PK, ZID, ZPREVIOUSVERSION, ZNEXTVERSION, ZKEY1, ZARGUMENTS1, ZKEY, ZARGUMENTS FROM ZTASK"
-        guard sqlite3_open_v2(url.path(percentEncoded: false), &database, SQLITE_OPEN_READONLY, nil) == SQLITE_OK,
-              sqlite3_prepare_v2(database, query, -1, &statement, nil) == SQLITE_OK else {
+        guard sqlite3_open_v2(url.path(percentEncoded: false), &database, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
+            throw databaseError()
+        }
+        // SQLite reports a missing table or column as `SQLITE_ERROR`, and an unreadable file with other codes.
+        guard sqlite3_table_column_metadata(database, nil, "ZTASK", "ZKEY", nil, nil, nil, nil, nil) != SQLITE_ERROR else {
+            return []
+        }
+        guard sqlite3_prepare_v2(database, query, -1, &statement, nil) == SQLITE_OK else {
             throw databaseError()
         }
         var tasks: [TaskRow] = []
@@ -110,19 +110,24 @@ struct IOS26StringLocalizationValuesMigration: ~Copyable {
             }
             sorted.append(next)
         }
-        assert(remaining.isEmpty)
+        guard remaining.isEmpty else {
+            throw MigrationError(message: "Found task versions that are not linked to the first version")
+        }
         return sorted
     }
-    
-    consuming func apply(to context: ModelContext) throws {
-        for entry in entries {
-            let taskId = entry.taskId
-            let tasksWithId = try context.fetch(FetchDescriptor<Task>(predicate: #Predicate { $0.id == taskId }))
-            precondition(!tasksWithId.isEmpty) // if we have an entry there also must be tasks...
-            let task = Array(tasksWithId[0].allVersions)[entry.taskVersion]
-            task._updateTitle(entry.title, instructions: entry.instructions)
-            try context.save()
+
+    func apply(to context: ModelContext) throws {
+        for (taskId, versions) in versionsByTaskId {
+            let tasks = try context.fetch(FetchDescriptor<Task>(predicate: #Predicate { $0.id == taskId }))
+            let storedVersions = tasks.first.map { Array($0.allVersions) } ?? []
+            guard storedVersions.count == versions.count else {
+                throw MigrationError(message: "The versions of a task changed while opening the store")
+            }
+            for (task, version) in zip(storedVersions, versions) {
+                task._updateTitle(version.title, instructions: version.instructions)
+            }
         }
+        try context.save()
     }
 }
 
