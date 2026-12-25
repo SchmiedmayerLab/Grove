@@ -159,7 +159,7 @@ public struct LLMLocalDownloadView: View {
     /// Represents the download progress of the model in percent (from 0 to 100)
     @MainActor private var downloadProgress: Double {
         if case .downloading(let progress) = self.downloadManager.state {
-            return progress.fractionCompleted * 100
+            return progress * 100
         } else if case .downloaded = self.downloadManager.state {
             return 100.0
         }

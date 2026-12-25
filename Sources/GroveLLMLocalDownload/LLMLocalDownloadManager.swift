@@ -30,7 +30,8 @@ public final class LLMLocalDownloadManager: NSObject, Sendable {
     /// An enum containing all possible states of the ``LLMLocalDownloadManager``.
     public enum DownloadState: Equatable, Sendable {
         case idle
-        case downloading(progress: Progress)
+        /// The model is being downloaded. The progress is the downloaded fraction of all bytes, from 0 to 1.
+        case downloading(progress: Double)
         case downloaded
         case error(any LocalizedError)
         
@@ -38,7 +39,8 @@ public final class LLMLocalDownloadManager: NSObject, Sendable {
         public static func == (lhs: LLMLocalDownloadManager.DownloadState, rhs: LLMLocalDownloadManager.DownloadState) -> Bool {
             switch (lhs, rhs) {
             case (.idle, .idle): true
-            case (.downloading, .downloading): true
+            // Observers are only notified about states that differ, so the progress has to be part of the comparison.
+            case let (.downloading(lhs), .downloading(rhs)): lhs == rhs
             case (.downloaded, .downloaded): true
             case (.error, .error): true
             default: false
@@ -95,6 +97,7 @@ public final class LLMLocalDownloadManager: NSObject, Sendable {
             return
         }
         
+        state = .downloading(progress: 0)
         downloadTask = Task(priority: .userInitiated) {
             let result: DownloadState
             do {
@@ -148,17 +151,30 @@ public final class LLMLocalDownloadManager: NSObject, Sendable {
         try FileManager.default.createDirectory(at: downloadDirectory, withIntermediateDirectories: true)
         // The cache of the client keeps partial files, so that an interrupted download of a large file continues where it stopped.
         let hubApi = HubApi(downloadBase: .cachesDirectory, cache: .init(cacheDirectory: downloadDirectory), useOfflineMode: false)
-        try await hubApi
-            .snapshot(from: model.hubID, matching: Self.weightFiles + Self.configurationFiles) { progress in
+        let filenames = try await hubApi.getFilenames(from: model.hubID, matching: Self.weightFiles + Self.configurationFiles)
+        var files: [(name: String, size: Double)] = []
+        for filename in filenames {
+            let metadata = try await hubApi.getFileMetadata(from: model.hubID, matching: filename)
+            files.append((filename, Double(metadata.first?.size ?? 0)))
+        }
+        // The client weights all files equally, although nearly all bytes of a model are in its weights.
+        let totalSize = max(files.reduce(0) { $0 + $1.size }, 1)
+        var completedSize = 0.0
+        for file in files {
+            let previousSize = completedSize
+            try await hubApi.snapshot(from: model.hubID, matching: file.name) { progress in
+                let fraction = (previousSize + progress.fractionCompleted * file.size) / totalSize
                 Task { @MainActor in
                     guard self.downloadTask != nil else {
                         return
                     }
-                    self.state = .downloading(progress: progress)
+                    self.state = .downloading(progress: fraction)
                 }
             }
-        // A cancelled snapshot returns without an error.
-        try Task.checkCancellation()
+            // A cancelled snapshot returns without an error.
+            try Task.checkCancellation()
+            completedSize += file.size
+        }
         try FileManager.default.removeItem(at: downloadDirectory)
         // The repository of the model may lack files that are required to load it.
         guard modelExist else {
