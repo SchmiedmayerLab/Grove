@@ -56,13 +56,20 @@ package enum ExchangeInstant {
         try DateTime(utcLexeme(date))
     }
 
-    /// The instant as a FHIR `DateTime` at the offset `timeZone` has at that instant: the wall time at that offset,
+    /// The instant as a FHIR `DateTime` at the offset `timeZone` has at that millisecond: the wall time at that offset,
     /// then `Z` for a zero offset or `±hh:mm`, such as `2026-08-28T08:32:05.123-07:00`.
     ///
     /// A lexeme states whole minutes only, so a zone's sub-minute remainder is dropped from the offset and the wall
-    /// time follows the stated offset: the lexeme always names the exact instant.
+    /// time follows the stated offset: the lexeme always names the rounded instant.
     package static func fhirDateTime(_ date: Date, offsetIn timeZone: TimeZone) throws -> DateTime {
-        try DateTime(lexeme(millisecondsSinceEpoch(date), offsetMinutes: Int64(timeZone.secondsFromGMT(for: date) / 60)))
+        let milliseconds = millisecondsSinceEpoch(date)
+        return try DateTime(lexeme(milliseconds, offsetMinutes: offsetMinutes(of: timeZone, at: milliseconds)))
+    }
+
+    /// The whole minutes `timeZone` is east of UTC at the millisecond a lexeme states, which can lie past a clock
+    /// change that the unrounded instant precedes.
+    static func offsetMinutes(of timeZone: TimeZone, at milliseconds: Int64) -> Int64 {
+        Int64(timeZone.secondsFromGMT(for: Self.date(millisecondsSinceEpoch: milliseconds)) / 60)
     }
 
     /// The lexeme of the instant `milliseconds` after 1970 as the wall time at `offsetMinutes` east of UTC.

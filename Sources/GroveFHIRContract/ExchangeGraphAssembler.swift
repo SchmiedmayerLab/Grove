@@ -389,7 +389,7 @@ extension ExchangeGraphAssembler {
         /// exactly what ``ExchangeInstant`` states for it.
         func forms(of instant: Date, occurredOffset: TimeZone) throws -> (recorded: Instant, occurred: DateTime) {
             let milliseconds = ExchangeInstant.millisecondsSinceEpoch(instant)
-            let offsetMinutes = Int64(occurredOffset.secondsFromGMT(for: instant) / 60)
+            let offsetMinutes = ExchangeInstant.offsetMinutes(of: occurredOffset, at: milliseconds)
             if let last, last.milliseconds == milliseconds, last.offsetMinutes == offsetMinutes {
                 return (last.recorded, last.occurred)
             }
