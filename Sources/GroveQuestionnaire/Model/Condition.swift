@@ -147,15 +147,19 @@ extension Questionnaire {
             /// The digits after the second's decimal point as written; empty for a whole second.
             public let secondFraction: String
 
-            /// A value of `type`, or `nil` when it cannot be one:
+            /// A value of `type` with the fraction `secondFraction` states, or else the nanosecond of `components`;
+            /// `nil` when it cannot be one:
             /// - `secondFraction` is not ASCII digits;
             /// - a leap second has a fraction or a nanosecond;
+            /// - `components` has a nanosecond and `secondFraction` is given too;
             /// - the components do not fit the type: a date without a year or with a time of day, a time with a date or
             ///   without an hour, or a date and time with a time of day but without a day.
-            public init?(type: TemporalType?, components: DateComponents, secondFraction: String = "") {
-                guard components.second != 60 || (components.nanosecond ?? 0) == 0 else {
+            public init?(type: TemporalType?, components: DateComponents, secondFraction: String? = nil) {
+                guard components.second != 60 || (components.nanosecond ?? 0) == 0,
+                      secondFraction == nil || components.nanosecond == nil else {
                     return nil
                 }
+                let secondFraction = secondFraction ?? Self.fraction(ofNanosecond: components.nanosecond)
                 var components = components
                 components.nanosecond = nil
                 let hasDate = components.year != nil
@@ -177,17 +181,20 @@ extension Questionnaire {
 
             /// A value of the type the question's answers have, with the fraction `nanosecond` states.
             public init(_ components: DateComponents) {
-                var fraction = ""
-                if let nanosecond = components.nanosecond, nanosecond > 0 {
-                    let digits = String(nanosecond)
-                    let padded = String(repeating: "0", count: max(0, 9 - digits.count)) + digits
-                    fraction = String(padded.reversed().drop { $0 == "0" }.reversed())
-                }
                 var whole = components
                 whole.nanosecond = nil
                 self.type = nil
                 self.components = whole
-                self.secondFraction = fraction
+                self.secondFraction = Self.fraction(ofNanosecond: components.nanosecond)
+            }
+
+            private static func fraction(ofNanosecond nanosecond: Int?) -> String {
+                guard let nanosecond, nanosecond > 0 else {
+                    return ""
+                }
+                let digits = String(nanosecond)
+                let padded = String(repeating: "0", count: max(0, 9 - digits.count)) + digits
+                return String(padded.reversed().drop { $0 == "0" }.reversed())
             }
         }
 
@@ -274,12 +281,12 @@ extension Questionnaire {
         
         /// Constructs a condition that is true iff two other conditions are true.
         public static func && (lhs: Self, rhs: Self) -> Self {
-            .all([lhs, rhs])
+            .all(lhs.conjuncts.union(rhs.conjuncts))
         }
         
         /// Constructs a condition that is true iff either of other conditions is true.
         public static func || (lhs: Self, rhs: Self) -> Self {
-            .any([lhs, rhs])
+            .any(lhs.disjuncts.union(rhs.disjuncts))
         }
         
         /// Negates a condition
@@ -350,6 +357,25 @@ extension Questionnaire.Condition: Hashable {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension Questionnaire.Condition {
+    /// The conditions that all have to hold for this one. Combined conditions stay flat through them, because a set hashes
+    /// every level of a nested condition again.
+    private var conjuncts: Set<Self> {
+        if case .all(let conditions) = self {
+            conditions
+        } else {
+            [self]
+        }
+    }
+
+    /// The conditions of which one has to hold for this one.
+    private var disjuncts: Set<Self> {
+        if case .any(let conditions) = self {
+            conditions
+        } else {
+            [self]
+        }
+    }
+
     private static func simplifiedNegation(of condition: Self) -> Self {
         switch condition {
         case .not(let inner):
@@ -364,35 +390,19 @@ extension Questionnaire.Condition {
     }
 
     private static func simplifiedDisjunction(of conditions: Set<Self>) -> Self {
-        let conditions: Set<Self> = conditions.compactMapIntoSet {
-            switch $0.simplified() {
-            case false: nil
-            case let cond: cond
-            }
-        }
-        if conditions.isEmpty {
-            return false
-        } else if conditions.contains(true) {
+        let conditions = conditions.reduce(into: Set<Self>()) { $0.formUnion($1.simplified().disjuncts) }
+        if conditions.contains(true) {
             return true
-        } else {
-            return .any(conditions)
         }
+        return conditions.count == 1 ? conditions.first ?? false : .any(conditions)
     }
 
     private static func simplifiedConjunction(of conditions: Set<Self>) -> Self {
-        let conditions: Set<Self> = conditions.compactMapIntoSet {
-            switch $0.simplified() {
-            case true: nil
-            case let cond: cond
-            }
-        }
-        if conditions.isEmpty {
-            return true
-        } else if conditions.contains(false) {
+        let conditions = conditions.reduce(into: Set<Self>()) { $0.formUnion($1.simplified().conjuncts) }
+        if conditions.contains(false) {
             return false
-        } else {
-            return .all(conditions)
         }
+        return conditions.count == 1 ? conditions.first ?? true : .all(conditions)
     }
 
     mutating func simplify() {

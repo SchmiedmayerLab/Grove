@@ -43,6 +43,8 @@ struct PairOccurrences {
         let expressionPath: String
         /// The path of the response item; `nil` where the response omits it.
         let responsePath: String?
+        /// The index after the last occurrence beneath this one.
+        var end = 0
     }
 
     /// An answer that counts.
@@ -59,9 +61,13 @@ struct PairOccurrences {
         let path: String
     }
 
+    /// The most occurrences placed by default. A form a participant fills in stays far below it. A small response to a
+    /// large Questionnaire can exceed it, since an item occurs once beneath each repetition or answer that encloses it.
+    static let defaultMaximum = 100_000
+
     private(set) var occurrences: [Occurrence] = []
     private var byItem: [Int: [Int]] = [:]
-    /// The occurrence at each response item path, and at `<container path>.<linkId>` for an item the response omits.
+    /// The occurrence at each response item path, and at ``omittedPath(of:in:)`` for an item the response omits.
     private(set) var byPath: [String: Int] = [:]
     /// The outcome of each occurrence's own core `enableWhen`; `nil` when it cannot be evaluated.
     private(set) var conditionStates: [Bool?] = [] // swiftlint:disable:this discouraged_optional_boolean
@@ -87,7 +93,7 @@ struct PairOccurrences {
     init(
         rules: PairEnableWhenRules,
         response: FHIRJSONObject,
-        maximumOccurrences: Int = .max,
+        maximumOccurrences: Int = Self.defaultMaximum,
         expressionEnablement: @escaping (FHIRJSONObject, String) -> Bool? // swiftlint:disable:this discouraged_optional_boolean
     ) {
         self.expressionEnablement = expressionEnablement
@@ -110,6 +116,27 @@ struct PairOccurrences {
         }
     }
 
+    /// The path of an item the response omits from the items at `container`.
+    ///
+    /// A linkId with a character that paths use is quoted, so that `a.item.b` differs from `b` within `a`.
+    static func omittedPath(of linkID: String, in container: String) -> String {
+        guard linkID.contains(where: { ".[]\"\\".contains($0) }) else {
+            return "\(container).\(linkID)"
+        }
+        let escaped = linkID.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        return "\(container).\"\(escaped)\""
+    }
+
+    /// How many of the ascending `indices` are less than `bound`.
+    private static func count(of indices: [Int], before bound: Int) -> Int {
+        var range = indices.startIndex..<indices.endIndex
+        while !range.isEmpty {
+            let middle = range.lowerBound + range.count / 2
+            range = indices[middle] < bound ? (middle + 1)..<range.upperBound : range.lowerBound..<middle
+        }
+        return range.lowerBound
+    }
+
     /// The instance of the item `question` that a condition of the occurrence reads.
     ///
     /// Follows FHIR R4 `Questionnaire.item.enableWhen.question`: the nearest occurrence on the ancestor axis,
@@ -126,19 +153,10 @@ struct PairOccurrences {
             ancestor = occurrences[index].parent
         }
         let candidates = byItem[question] ?? []
-        return candidates.last { $0 < occurrence }
-            ?? candidates.first { $0 > occurrence && !isDescendant($0, of: occurrence) }
-    }
-
-    private func isDescendant(_ candidate: Int, of occurrence: Int) -> Bool {
-        var parent = occurrences[candidate].parent
-        while let index = parent {
-            if index == occurrence {
-                return true
-            }
-            parent = occurrences[index].parent
-        }
-        return false
+        // The occurrences beneath an item directly follow it.
+        let preceding = Self.count(of: candidates, before: occurrence)
+        let following = Self.count(of: candidates, before: occurrences[occurrence].end)
+        return preceding > 0 ? candidates[preceding - 1] : following < candidates.count ? candidates[following] : nil
     }
 
     /// The occurrences whose enablement decides this one's: its enclosing item and the questions its conditions read.
@@ -278,11 +296,12 @@ extension PairOccurrences {
     }
 
     private mutating func place(_ items: [Int], responses: [Any], in container: Container) {
+        let linkIDs = Set(items.compactMap { rules.items[$0].linkID })
         var found: [String: [Entry]] = [:]
         for (index, element) in responses.enumerated() {
             let path = "\(container.path)[\(index)]"
             let response = element as? FHIRJSONObject ?? [:]
-            guard let linkID = response["linkId"] as? String, items.contains(where: { rules.items[$0].linkID == linkID }) else {
+            guard let linkID = response["linkId"] as? String, linkIDs.contains(linkID) else {
                 report(.itemUnknown, at: path)
                 continue
             }
@@ -300,7 +319,7 @@ extension PairOccurrences {
         let item = rules.items[itemIndex]
         // Only a repeating group has several instances in one container; of a duplicated item, the first counts.
         let counted = item.type == "group" && item.repeats ? entries : Array(entries.prefix(1))
-        let omittedPath = "\(container.path).\(linkID)"
+        let omittedPath = Self.omittedPath(of: linkID, in: container.path)
         let instances: [Entry?] = counted.isEmpty ? [nil] : counted
         for (repetition, instance) in instances.enumerated() {
             guard occurrences.count < maximumOccurrences else {
@@ -317,12 +336,13 @@ extension PairOccurrences {
                 answers: answers.map(\.value),
                 answerPaths: answers.map(\.path),
                 isAnswered: (instance?.response["answer"] as? [Any])?.isEmpty == false,
-                expressionPath: omittedPath,
+                expressionPath: "\(container.path).\(linkID)",
                 responsePath: instance?.path
             ))
             byItem[itemIndex, default: []].append(index)
             byPath[instance?.path ?? omittedPath] = index
             placeChildren(of: item, instance: instance, path: instance?.path ?? omittedPath, answers: answers, parent: index)
+            occurrences[index].end = occurrences.count
         }
         for duplicate in entries.dropFirst(counted.count) {
             report(item.type == "group" ? .instanceRepeated : .itemDuplicate, at: duplicate.path)
@@ -377,11 +397,13 @@ extension PairOccurrences {
                 reportItems(beneath: answer, at: path)
                 continue
             }
-            if !Self.isValid(value.value, key: value.key) {
+            let isValid = Self.isValid(value.value, key: value.key)
+            if !isValid {
                 report(.valueInvalid, at: "\(path).\(value.key)")
             }
             // An uncomparable answer is still present. Dropping it would make `!=` behave like an unanswered item.
-            counted.append(CountedAnswer(value: PairCondition(key: value.key, value: value.value) ?? .other, path: path, answer: answer))
+            let comparable = isValid ? PairCondition(key: value.key, value: value.value) : nil
+            counted.append(CountedAnswer(value: comparable ?? .other, path: path, answer: answer))
         }
         return counted
     }

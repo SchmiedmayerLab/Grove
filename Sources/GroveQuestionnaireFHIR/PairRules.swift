@@ -255,11 +255,19 @@ enum PairRules {
             expressionEvaluator: expressionEvaluator,
             issues: issues
         )
-        context.validateContainer(
-            definitions: definitions,
-            responses: response["item"] as? [FHIRJSONObject] ?? [],
-            path: "QuestionnaireResponse.item"
-        )
+        if context.occurrences.isTruncated {
+            context.issues.append(.init(
+                code: .enableWhenEvaluation,
+                path: "QuestionnaireResponse.item",
+                message: "The response places more than \(PairOccurrences.defaultMaximum) items, so its items are not checked."
+            ))
+        } else {
+            context.validateContainer(
+                definitions: definitions,
+                responses: response["item"] as? [FHIRJSONObject] ?? [],
+                path: "QuestionnaireResponse.item"
+            )
+        }
         context.requireTargetConstraintEvaluation(
             in: questionnaire,
             path: "QuestionnaireResponse"
@@ -327,7 +335,7 @@ struct PairContext {
             let occurrences = actual[linkID] ?? []
             // Each instance reads the question instances nearest to it, so enablement is evaluated per instance;
             // an item the response omits is evaluated where it would appear.
-            let instancePaths = occurrences.isEmpty ? ["\(path).\(linkID)"] : occurrences.map(\.path)
+            let instancePaths = occurrences.isEmpty ? [PairOccurrences.omittedPath(of: linkID, in: path)] : occurrences.map(\.path)
             // A further instance of a non-repeating item is reported as a duplicate and shares the first instance's state.
             // The items inside a duplicate instance have no occurrence of their own and are not evaluated.
             let instances = instancePaths.map { self.occurrences.byPath[$0] }
@@ -407,7 +415,7 @@ struct PairContext {
                 validateContainer(
                     definitions: definition["item"] as? [FHIRJSONObject] ?? [],
                     responses: [],
-                    path: "\(path).\(linkID).item"
+                    path: "\(PairOccurrences.omittedPath(of: linkID, in: path)).item"
                 )
             }
         }

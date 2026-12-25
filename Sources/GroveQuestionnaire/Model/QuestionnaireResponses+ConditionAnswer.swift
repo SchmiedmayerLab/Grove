@@ -226,8 +226,9 @@ enum ConditionAnswer {
             return .equal(answer.utf8.elementsEqual(value.utf8))
         case let (.option(id, _), .SCMCOption(conditionId)):
             // Option ids created from FHIR codings are `system|code` tokens, or the bare code for a
-            // coding without a system, so a coding matches only when system and code are both equal.
-            return .equal(id == conditionId)
+            // coding without a system, so a coding matches only when system and code are both equal, without
+            // Unicode normalization.
+            return .equal(id.utf8.elementsEqual(conditionId.utf8))
         case let (.option(_, value?), _):
             return value.comparison(with: expected)
         case let (.number(answer), .integer(value)):
@@ -267,8 +268,9 @@ extension [ConditionAnswer] {
             for comparison in comparisons {
                 switch comparison {
                 case .ordered(let order) where accepted.contains(order): return true
-                case .unknown, .unordered: isOpen = true
-                case .ordered, .equal, .incomparable: continue
+                // An open choice's free text is incomparable with the number its condition states and has no order with it.
+                case .unknown, .unordered, .incomparable: isOpen = true
+                case .ordered, .equal: continue
                 }
             }
             return isOpen ? nil : false

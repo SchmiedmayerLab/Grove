@@ -1,0 +1,215 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import Foundation
+import GroveFHIRContract
+@testable import GroveQuestionnaire
+@testable import GroveQuestionnaireFHIR
+import ModelsR4
+import Testing
+
+
+/// Cases in which the form, the pair rules and the evaluation of enablement have to agree, and the limits that keep the
+/// evaluation of large input short.
+@Suite(.timeLimit(.minutes(1)))
+struct EnablementConsistencyTests {
+    private typealias JSONObject = [String: Any]
+    private typealias Condition = GroveQuestionnaire.Questionnaire.Condition
+
+    private static func item(_ linkId: String, _ type: String, when condition: JSONObject? = nil, adding members: JSONObject = [:]) -> JSONObject {
+        var item = members
+        item["linkId"] = linkId
+        item["type"] = type
+        item["text"] = linkId
+        if let condition {
+            item["enableWhen"] = [condition]
+        }
+        return item
+    }
+
+    private static func equals(_ question: String, _ key: String, _ value: Any, operation: String = "=") -> JSONObject {
+        ["question": question, "operator": operation, key: value]
+    }
+
+    private static func resource(_ items: [JSONObject]) throws -> Data {
+        try JSONSerialization.data(withJSONObject: [
+            "resourceType": "Questionnaire", "url": "https://example.org/Questionnaire/consistency", "version": "1.0.0",
+            "status": "active", "language": "en-US", "item": items
+        ] as JSONObject)
+    }
+
+    private static func form(_ items: [JSONObject]) throws -> GroveQuestionnaire.Questionnaire {
+        let decoded = try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: resource(items))
+        return try GroveQuestionnaire.Questionnaire(decoded, clock: questionnaireResponseTestClock)
+    }
+
+    private static func evaluate(_ items: [JSONObject], answers: [JSONObject]) throws -> QuestionnaireEnablement.Evaluation {
+        try QuestionnaireEnablement(questionnaire: resource(items)).evaluate(answers: JSONSerialization.data(withJSONObject: answers))
+    }
+
+    private static func issues(_ items: [JSONObject], answers: [JSONObject]) throws -> [ValidationIssue] {
+        let response = try JSONSerialization.data(withJSONObject: [
+            "resourceType": "QuestionnaireResponse", "status": "completed", "language": "en-US",
+            "questionnaire": "https://example.org/Questionnaire/consistency|1.0.0", "item": answers
+        ] as JSONObject)
+        return PairValidator().issues(
+            questionnaire: try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: resource(items)),
+            response: try JSONDecoder().decode(ModelsR4.QuestionnaireResponse.self, from: response)
+        )
+    }
+
+    /// Questions nested in one another, each enabled by the one that encloses it.
+    private static func nestedQuestions(_ depth: Int) -> JSONObject {
+        (0..<depth).reversed().reduce(JSONObject()) { child, level in
+            item(
+                "q\(level)",
+                "boolean",
+                when: level == 0 ? nil : equals("q\(level - 1)", "answerBoolean", true),
+                adding: child.isEmpty ? [:] : ["item": [child]]
+            )
+        }
+    }
+
+    // MARK: Agreement
+
+    /// A linkId that reads like a path does not take the place of the item at that path.
+    @Test
+    func omittedItemsWithSimilarPathsStayApart() throws {
+        let items = [
+            Self.item("flag", "boolean"),
+            Self.item("a.item.b", "string", adding: ["required": true]),
+            Self.item("a", "group", adding: ["item": [Self.item("b", "string", when: Self.equals("flag", "answerBoolean", true))]])
+        ]
+        let issues = try Self.issues(items, answers: [["linkId": "flag", "answer": [["valueBoolean": false]]]])
+        #expect(issues.filter { $0.code == .requiredItem }.map(\.message) == ["Required enabled item 'a.item.b' is missing."])
+    }
+
+    /// Codes compare by their characters as written, in the form as in the pair rules.
+    @Test
+    func codesCompareWithoutUnicodeNormalization() throws {
+        let composed = ["system": "urn:test", "code": "caf\u{e9}"], decomposed = ["system": "urn:test", "code": "cafe\u{301}"]
+        let items = [
+            Self.item("place", "choice", adding: ["answerOption": [["valueCoding": composed, "initialSelected": true] as JSONObject]]),
+            Self.item("same", "string", when: Self.equals("place", "answerCoding", composed)),
+            Self.item("other", "string", when: Self.equals("place", "answerCoding", decomposed))
+        ]
+        let responses = QuestionnaireResponses(questionnaire: try Self.form(items))
+        let enabled = responses.questionnaire.sections.flatMap(\.tasks).filter { responses.shouldEnable(task: $0) }.map(\.id)
+        #expect(enabled == ["place", "same"])
+        let evaluation = try Self.evaluate(items, answers: [["linkId": "place", "answer": [["valueCoding": composed]]]])
+        #expect(evaluation.occurrences.map(\.isEnabled) == [true, true, false])
+    }
+
+    /// The free text of an open choice has no order with a number, so the outcome is unknown and not false.
+    @Test
+    func freeTextHasNoOrderWithANumber() throws {
+        let items = [
+            Self.item("count", "open-choice", adding: ["answerOption": [["valueInteger": 1], ["valueInteger": 2]]]),
+            Self.item("more", "string", when: Self.equals("count", "answerInteger", 1, operation: ">")),
+            Self.item("one", "string", when: Self.equals("count", "answerInteger", 1))
+        ]
+        let evaluation = try Self.evaluate(items, answers: [["linkId": "count", "answer": [["valueString": "Other"]]]])
+        #expect(evaluation.occurrences.map(\.isEnabled) == [true, nil, false])
+        #expect([ConditionAnswer.string("Other")].satisfy(.greaterThan, .integer(1)) == nil)
+        #expect([ConditionAnswer.string("Other")].satisfy(.equal, .integer(1)) == false)
+    }
+
+    /// An integer beyond 32 bits is no FHIR integer, so no condition compares with it.
+    @Test
+    func anInvalidIntegerIsNotCompared() throws {
+        let items = [Self.item("count", "integer"), Self.item("many", "string", when: Self.equals("count", "answerInteger", 0, operation: ">"))]
+        let evaluation = try Self.evaluate(items, answers: [["linkId": "count", "answer": [["valueInteger": 2_147_483_648]]]])
+        #expect(evaluation.answerProblems.map(\.kind) == [.valueInvalid])
+        #expect(evaluation.occurrences.map(\.isEnabled) == [true, nil])
+    }
+
+    /// The nanosecond of the components states the fraction, unless its digits are given.
+    @Test
+    func aConditionTimeKeepsItsNanosecond() throws {
+        let components = DateComponents(hour: 12, minute: 0, second: 0, nanosecond: 500_000_000)
+        #expect(try #require(Condition.Temporal(type: .time, components: components)).secondFraction == "5")
+        #expect(Condition.Temporal(type: .time, components: components, secondFraction: "25") == nil)
+    }
+
+    // MARK: Nested conditions
+
+    /// A nested question states each inherited condition once and side by side, however deep it is.
+    @Test
+    func inheritedConditionsStayFlat() throws {
+        let tasks = try Self.form([Self.nestedQuestions(8)]).sections.flatMap(\.tasks)
+        let expected = (0..<7).reduce(into: Set<Condition>()) { conditions, level in
+            conditions.insert(.hasResponse(taskId: "q\(level)"))
+            conditions.insert(.responseValueComparison(taskId: "q\(level)", operator: .equal, value: .bool(true)))
+        }
+        guard case .all(let conditions) = try #require(tasks.last).enabledCondition.simplified() else {
+            Issue.record("The condition is no conjunction.")
+            return
+        }
+        #expect(conditions == expected)
+    }
+
+    @Test
+    func deeplyNestedQuestionsImportAndExport() throws {
+        let questionnaire = try Self.form([Self.nestedQuestions(60)])
+        #expect(questionnaire.sections.flatMap(\.tasks).count == 60)
+        #expect(try ModelsR4.Questionnaire(questionnaire).item?.count == 1)
+    }
+
+    /// Help with a condition of its own beneath a conditional question exports the conditions of both.
+    @Test
+    func conditionalHelpBeneathAConditionalQuestionExports() throws {
+        let help = Self.item("help", "display", when: Self.equals("smoke", "answerBoolean", true, operation: "!="))
+        let questionnaire = try Self.form([
+            Self.item("consent", "boolean"),
+            Self.item("smoke", "boolean", when: Self.equals("consent", "answerBoolean", true), adding: ["item": [help]])
+        ])
+        let exported = try ModelsR4.Questionnaire(questionnaire)
+        let conditions = exported.item?.last?.item?.first?.enableWhen ?? []
+        #expect(Set(conditions.compactMap { $0.question.value?.string }) == ["consent", "smoke"])
+    }
+
+    // MARK: Limits
+
+    /// The instances a response places can outnumber its own items by far, so the pair rules stop at a limit.
+    @Test
+    func tooManyInstancesAreRefused() throws {
+        let children = (0..<400).map { Self.item("c\($0)", "string") }
+        let items = [Self.item("round", "group", adding: ["repeats": true, "item": children])]
+        let answers = Array(repeating: ["linkId": "round"] as JSONObject, count: 400)
+        let issues = try Self.issues(items, answers: answers)
+        #expect(issues.contains { $0.code == .enableWhenEvaluation && $0.path == "QuestionnaireResponse.item" })
+        #expect(throws: QuestionnaireEnablement.EvaluationError.tooManyOccurrences) {
+            try Self.evaluate(items, answers: answers)
+        }
+    }
+
+    /// Each question of a long chain depends on the one before it; the chain is a cycle once the first depends on the last.
+    @Test(arguments: [false, true])
+    func longChainsAreCheckedForCycles(isClosed: Bool) throws {
+        let count = 20_000
+        let items = (0..<count).map { index in
+            let source = index > 0 ? index - 1 : isClosed ? count - 1 : nil
+            return Self.item("q\(index)", "boolean", when: source.map { Self.equals("q\($0)", "answerBoolean", true) })
+        }
+        let cycles = try QuestionnaireEnablement(questionnaire: Self.resource(items)).cycles
+        #expect(cycles == (isClosed ? [Array(0..<count)] : []))
+    }
+
+    @Test
+    func theNestingLimitCountsOpenContainers() throws {
+        func parses(_ json: String, _ limit: Int) -> Bool {
+            (try? LosslessJSONValue(parsing: Data(json.utf8), maximumDepth: limit)) != nil
+        }
+        #expect(parses("[[],{}]", 2))
+        #expect(!parses(#"[{"x":[]}]"#, 2))
+        #expect(parses("1", 0))
+        #expect(!parses("[]", 0))
+        let deep = String(repeating: "[", count: 257) + String(repeating: "]", count: 257)
+        #expect((try? LosslessJSONValue(parsing: Data(deep.utf8))) != nil)
+    }
+}

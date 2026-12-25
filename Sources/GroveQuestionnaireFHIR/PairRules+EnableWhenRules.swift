@@ -123,20 +123,6 @@ struct PairEnableWhenRules {
         }
     }
 
-    /// Whether each item can be reached from `start` in one or more steps.
-    private static func reachable(from start: Int, through edges: [[Int]]) -> [Bool] {
-        var visited = Array(repeating: false, count: edges.count)
-        var pending = edges[start]
-        while let next = pending.popLast() {
-            guard !visited[next] else {
-                continue
-            }
-            visited[next] = true
-            pending += edges[next]
-        }
-        return visited
-    }
-
     private mutating func add(_ definitions: [Any], path: String, parent: Int?) {
         for (position, element) in definitions.enumerated() {
             guard let definition = element as? FHIRJSONObject else {
@@ -272,26 +258,13 @@ struct PairEnableWhenRules {
 
     /// Finds the items that depend on themselves. Conditions that cannot be evaluated never close a cycle.
     private mutating func findCycles() {
-        let dependencies = items.map { item in
-            item.conditions.compactMap { $0.rule?.question } + (item.parent.map { [$0] } ?? [])
+        var dependencies: [Int: Set<Int>] = [:]
+        for (index, item) in items.enumerated() {
+            dependencies[index] = Set(item.conditions.compactMap { $0.rule?.question } + (item.parent.map { [$0] } ?? []))
         }
-        var dependents = Array(repeating: [Int](), count: items.count)
-        for (index, sources) in dependencies.enumerated() {
-            for source in sources {
-                dependents[source].append(index)
-            }
-        }
-        for index in items.indices where !items[index].isCyclic {
-            let sources = Self.reachable(from: index, through: dependencies)
-            guard sources[index] else {
-                continue
-            }
-            let gated = Self.reachable(from: index, through: dependents)
-            let members = items.indices.filter { sources[$0] && gated[$0] }
-            for member in members {
-                items[member].isCyclic = true
-            }
-            cycles.append(members)
+        cycles = DependencyCycles.components(of: dependencies).map { $0.sorted() }.sorted { $0[0] < $1[0] }
+        for member in cycles.joined() {
+            items[member].isCyclic = true
         }
     }
 }

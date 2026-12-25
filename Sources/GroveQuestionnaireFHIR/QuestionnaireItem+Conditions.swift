@@ -122,18 +122,7 @@ extension ModelsR4.QuestionnaireItem {
         using context: FHIRExportContext,
         extensions: inout [Extension]
     ) throws {
-        var condition = condition.simplified()
-        // Single-element conjunctions/disjunctions carry no combinator semantics.
-        while true {
-            if case .all(let set) = condition, set.count == 1, let inner = set.first {
-                condition = inner
-            } else if case .any(let set) = condition, set.count == 1, let inner = set.first {
-                condition = inner
-            } else {
-                break
-            }
-        }
-        switch condition {
+        switch condition.simplified() {
         case true:
             return
         case .expression(let expression):

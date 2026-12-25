@@ -364,8 +364,9 @@ public struct QuestionnaireEnablement: Sendable {
     ///
     /// - parameters:
     ///   - answers: The JSON list of `QuestionnaireResponse.item`.
-    ///   - maximumOccurrences: The most item instances the answers may place.
-    public func evaluate(answers: Data, maximumOccurrences: Int = .max) throws(EvaluationError) -> Evaluation {
+    ///   - maximumOccurrences: The most item instances the answers may place; beyond it, the evaluation throws
+    ///     ``EvaluationError/tooManyOccurrences``.
+    public func evaluate(answers: Data, maximumOccurrences: Int = 100_000) throws(EvaluationError) -> Evaluation {
         guard let parsed = try? LosslessJSONValue(parsing: answers, maximumDepth: Self.maximumNesting), case .array = parsed else {
             throw .unreadableAnswers
         }

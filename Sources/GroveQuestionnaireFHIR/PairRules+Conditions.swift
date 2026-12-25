@@ -400,7 +400,8 @@ enum PairCondition {
             default: result != .orderedDescending
             }
         case .unknown: nil
-        case .incomparable: false
+        // Such as an open choice's free text, which has no order with the number its condition states.
+        case .incomparable: nil
         }
     }
 }

@@ -32,10 +32,10 @@ struct GuideFormComparisonTests {
         let condition: String
     }
 
-    /// The cases whose answers the form cannot hold, so that it decides them differently from the guide.
+    /// Known limits of the form: it cannot hold the answers of these cases, so it decides them wrongly by the guide.
     ///
-    /// The test requires that they disagree: a case that comes to agree has to leave the list.
-    private static let unrepresentableAnswers: [String: String] = [
+    /// The test requires that they disagree only so that a case leaves the list when the form can hold its answer.
+    private static let knownWrongOutcomes: [String: String] = [
         "date-time-leap-second-offset-equivalence": "A dateTime answer is an instant, which has no leap second.",
         "date-time-leap-second-before-next-minute": "A dateTime answer is an instant, which has no leap second.",
         "time-fractional-precision-determinate-order": "A time answer keeps no trailing zero of its fraction.",
@@ -47,9 +47,11 @@ struct GuideFormComparisonTests {
             """,
         "not-equal-equal-and-indeterminate-answers-is-false": "A date question holds one answer."
     ]
-    /// The cases whose questionnaire is refused: the FHIR model has no such time, or no answer can decide the condition.
+    /// The case with a time the FHIR model cannot decode.
+    private static let undecodableCase = "fractional-leap-second-is-not-admitted"
+    /// The cases whose questionnaire the import refuses, because no answer can decide the condition.
     private static let refusedCases: Set<String> = [
-        "fractional-leap-second-is-not-admitted", "date-and-date-time-are-not-interchangeable", "strings-do-not-use-lexical-order",
+        "date-and-date-time-are-not-interchangeable", "strings-do-not-use-lexical-order",
         "invalid-calendar-date-is-indeterminate"
     ]
 
@@ -150,15 +152,21 @@ struct GuideFormComparisonTests {
             }
             let condition = try #require(entry["conditionAnswer"] as? JSONObject)
             let operation = try #require(entry["operator"] as? String)
+            guard id != Self.undecodableCase else {
+                #expect(throws: DecodingError.self, "\(id)") {
+                    try Self.form(condition: condition, operation: operation, answers: answers)
+                }
+                continue
+            }
             guard !Self.refusedCases.contains(id) else {
-                #expect(throws: (any Error).self, "\(id)") {
+                #expect(throws: GroveQuestionnaire.Questionnaire.ConversionError.self, "\(id)") {
                     try Self.form(condition: condition, operation: operation, answers: answers)
                 }
                 continue
             }
             let responses = try Self.form(condition: condition, operation: operation, answers: answers)
             let expected = entry["expected"] as? Bool
-            guard Self.unrepresentableAnswers[id] == nil else {
+            guard Self.knownWrongOutcomes[id] == nil else {
                 #expect(try Self.outcome(in: responses) != expected, "\(id)")
                 continue
             }

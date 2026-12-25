@@ -668,8 +668,8 @@ extension ModelsR4.QuestionnaireItem {
                 options: context.options,
                 clock: context.clock,
                 questionnaire: context.questionnaire,
-                parentItemCondition: context.parentItemCondition && task.enabledCondition
-                    && (requiringAnswer ? .hasResponse(taskId: task.id) : .all([])),
+                // The task's condition contains the one of the items that enclose it.
+                parentItemCondition: task.enabledCondition && (requiringAnswer ? .hasResponse(taskId: task.id) : .all([])),
                 engine: context.engine,
                 groupPath: context.groupPath,
                 parentTaskId: task.id
