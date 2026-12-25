@@ -8,15 +8,15 @@
 
 version: 2
 multi-ecosystem-groups:
-  weekly-dependencies:
+  monthly-dependencies:
     schedule:
-      interval: "weekly"
+      interval: "monthly"
 updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     patterns: ["*"]
-    multi-ecosystem-group: "weekly-dependencies"
+    multi-ecosystem-group: "monthly-dependencies"
   - package-ecosystem: "swift"
     directory: "/"
     patterns: ["*"]
-    multi-ecosystem-group: "weekly-dependencies"
+    multi-ecosystem-group: "monthly-dependencies"
