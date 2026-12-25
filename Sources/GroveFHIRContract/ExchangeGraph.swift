@@ -111,8 +111,7 @@ public struct ExchangeGraph: Sendable {
 
     private static func decodeValidated(kind: Kind, jsonData: Data) throws(ExchangeGraphError) -> ModelsR4.Bundle {
         do {
-            var scanner = StrictJSONScanner(jsonData)
-            try scanner.validate()
+            try StrictJSONScanner(jsonData.span).validate()
         } catch {
             throw .invalidEntries("Serialized Bundle is not strict JSON")
         }
