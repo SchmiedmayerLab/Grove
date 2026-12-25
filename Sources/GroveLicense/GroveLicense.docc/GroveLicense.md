@@ -44,7 +44,7 @@ You need to add the GroveLicense and [SwiftPackageList](https://github.com/Felix
 
 ### 2. Add the SwiftPackageListPlugin to your Xcode Project
 
-Add the SwiftPackageListPlugin to the "Run Build Tool Plug-ins" in your Build Phases settings of your Xcode project as described in the [SwiftPackageList](https://github.com/FelixHerrmann/swift-package-list?tab=readme-ov-file#build-tool-plugin) documentation.
+Add the SwiftPackageListPlugin to the "Run Build Tool Plug-ins" in your Build Phases settings of your Xcode project as described in the [SwiftPackageList](https://github.com/FelixHerrmann/swift-package-list/blob/master/Documentation/CommandLineTool/BuildToolPlugin.md) documentation.
 
 
 ## Example

@@ -12,8 +12,12 @@ import SQLite3
 import SwiftData
 
 
+/// Carries the titles and instructions of tasks over from stores that kept them in a format SwiftData can no longer read.
+///
+/// Opening such a store with the current model drops the columns of the previous format.
+/// The migration therefore reads them before the store is opened, and is applied right after.
 @available(iOS 18, macOS 15, watchOS 11, *)
-struct IOS26StringLocalizationValuesMigration: ~Copyable {
+struct IOS26StringLocalizationValuesMigration {
     private struct MigrationError: Error {
         // periphery:ignore - surfaced through the reflection-based description of the thrown error
         let message: String
@@ -28,58 +32,57 @@ struct IOS26StringLocalizationValuesMigration: ~Copyable {
         let title: String.LocalizationValue
         let instructions: String.LocalizationValue
     }
-    
-    fileprivate struct Entry {
-        let taskId: String
-        /// The task's version, modeled as the index of this particular version of the task, in the ordered list of all its versions.
-        let taskVersion: Int
-        let title: String.LocalizationValue
-        let instructions: String.LocalizationValue
-    }
-    
-    private let entries: [Entry]
-    
+
+    /// All versions of every task, from the first to the latest one.
+    private let versionsByTaskId: [String: [TaskRow]]
+
     init(databaseUrl url: URL) throws {
-        entries = try Dictionary(grouping: Self.readTasks(from: url), by: \.taskId).values.flatMap { versions in
-            try Self.sortedByVersion(versions).enumerated().map { index, task in
-                Entry(taskId: task.taskId, taskVersion: index, title: task.title, instructions: task.instructions)
-            }
-        }
+        versionsByTaskId = try Dictionary(grouping: Self.readTasks(from: url), by: \.taskId).mapValues(Self.sortedByVersion)
     }
 
+    /// Reads all tasks, or none if the store doesn't use the previous format.
     private static func readTasks(from url: URL) throws -> [TaskRow] {
         var database: OpaquePointer?
-        // SQLite also returns a connection if it cannot open the database, and that one needs to be closed as well.
-        defer {
-            sqlite3_close(database)
-        }
-        func check(_ result: Int32, expected: Int32 = SQLITE_OK) throws {
-            guard result == expected else {
-                throw MigrationError(message: String(cString: sqlite3_errmsg(database)))
-            }
-        }
-        try check(sqlite3_open_v2(url.path(percentEncoded: false), &database, SQLITE_OPEN_READONLY, nil))
-
         var statement: OpaquePointer?
         defer {
+            // Both functions accept `nil`. The connection exists even if opening the database failed, and it only closes after its statement.
             sqlite3_finalize(statement)
+            sqlite3_close(database)
         }
-        let query = "SELECT Z_PK, ZID, ZPREVIOUSVERSION, ZNEXTVERSION, ZKEY1, ZARGUMENTS1, ZKEY, ZARGUMENTS FROM ZTASK"
-        try check(sqlite3_prepare_v2(database, query, -1, &statement, nil))
 
+        func databaseError() -> MigrationError {
+            MigrationError(message: String(cString: sqlite3_errmsg(database)))
+        }
+        func nextRow() throws -> Bool {
+            switch sqlite3_step(statement) {
+            case SQLITE_ROW: true
+            case SQLITE_DONE: false
+            default: throw databaseError()
+            }
+        }
         func integer(at column: Int32) -> Int64? {
             sqlite3_column_type(statement, column) == SQLITE_NULL ? nil : sqlite3_column_int64(statement, column)
         }
         func string(at column: Int32) throws -> String {
             guard let text = sqlite3_column_text(statement, column) else {
-                throw MigrationError(message: "Unexpected NULL in column \(column)")
+                throw MigrationError(message: "Unexpected NULL in column \(String(cString: sqlite3_column_name(statement, column)))")
             }
             return String(cString: text)
         }
 
+        let query = "SELECT Z_PK, ZID, ZPREVIOUSVERSION, ZNEXTVERSION, ZKEY1, ZARGUMENTS1, ZKEY, ZARGUMENTS FROM ZTASK"
+        guard sqlite3_open_v2(url.path(percentEncoded: false), &database, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
+            throw databaseError()
+        }
+        // SQLite reports a missing table or column as `SQLITE_ERROR`, and an unreadable file with other codes.
+        guard sqlite3_table_column_metadata(database, nil, "ZTASK", "ZKEY", nil, nil, nil, nil, nil) != SQLITE_ERROR else {
+            return []
+        }
+        guard sqlite3_prepare_v2(database, query, -1, &statement, nil) == SQLITE_OK else {
+            throw databaseError()
+        }
         var tasks: [TaskRow] = []
-        var result = sqlite3_step(statement)
-        while result == SQLITE_ROW {
+        while try nextRow() {
             tasks.append(TaskRow(
                 primaryKey: sqlite3_column_int64(statement, 0),
                 taskId: try string(at: 1),
@@ -88,9 +91,7 @@ struct IOS26StringLocalizationValuesMigration: ~Copyable {
                 title: try .construct(fromKey: string(at: 4), arguments: string(at: 5)),
                 instructions: try .construct(fromKey: string(at: 6), arguments: string(at: 7))
             ))
-            result = sqlite3_step(statement)
         }
-        try check(result, expected: SQLITE_DONE)
         return tasks
     }
 
@@ -109,19 +110,24 @@ struct IOS26StringLocalizationValuesMigration: ~Copyable {
             }
             sorted.append(next)
         }
-        assert(remaining.isEmpty)
+        guard remaining.isEmpty else {
+            throw MigrationError(message: "Found task versions that are not linked to the first version")
+        }
         return sorted
     }
-    
-    consuming func apply(to context: ModelContext) throws {
-        for entry in entries {
-            let taskId = entry.taskId
-            let tasksWithId = try context.fetch(FetchDescriptor<Task>(predicate: #Predicate { $0.id == taskId }))
-            precondition(!tasksWithId.isEmpty) // if we have an entry there also must be tasks...
-            let task = Array(tasksWithId[0].allVersions)[entry.taskVersion]
-            task._updateTitle(entry.title, instructions: entry.instructions)
-            try context.save()
+
+    func apply(to context: ModelContext) throws {
+        for (taskId, versions) in versionsByTaskId {
+            let tasks = try context.fetch(FetchDescriptor<Task>(predicate: #Predicate { $0.id == taskId }))
+            let storedVersions = tasks.first.map { Array($0.allVersions) } ?? []
+            guard storedVersions.count == versions.count else {
+                throw MigrationError(message: "The versions of a task changed while opening the store")
+            }
+            for (task, version) in zip(storedVersions, versions) {
+                task._updateTitle(version.title, instructions: version.instructions)
+            }
         }
+        try context.save()
     }
 }
 
@@ -130,8 +136,9 @@ struct IOS26StringLocalizationValuesMigration: ~Copyable {
 extension String.LocalizationValue {
     /// Constructs a `String.LocalizationValue` from its SwiftData SQLite representation (i.e., a `key` String and a JSON-encoded `arguments` Blob)
     fileprivate static func construct(fromKey key: String, arguments: String) throws -> String.LocalizationValue {
-        // since arguments is already JSON-encoded, we simply drop it into the JSON string here.
-        let json = #"{"key": "\#(key)", "arguments": \#(arguments)}"#
+        // The key is plain text and can contain quotes or line breaks, while the arguments are already JSON-encoded.
+        let encodedKey = String(decoding: try JSONEncoder().encode(key), as: UTF8.self)
+        let json = #"{"key": \#(encodedKey), "arguments": \#(arguments)}"#
         return try JSONDecoder().decode(String.LocalizationValue.self, from: Data(json.utf8))
     }
 }
