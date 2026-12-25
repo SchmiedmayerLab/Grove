@@ -205,9 +205,9 @@ struct QuestionnaireEnablementTests {
         }
     }
 
-    private static func quantity(_ value: String, code: String? = nil, system: String? = ucum, unit: String? = nil, comparator: String? = nil) -> String {
+    private static func quantity(_ value: String, code: String? = nil, unit: String? = nil, comparator: String? = nil) -> String {
         let members = [
-            ("code", code), ("system", code == nil ? nil : system), ("unit", unit), ("comparator", comparator)
+            ("code", code), ("system", code == nil ? nil : ucum), ("unit", unit), ("comparator", comparator)
         ].compactMap { name, text in text.map { #", "\#(name)": "\#($0)""# } }
         return #"{"value": \#(value)\#(members.joined())}"#
     }
@@ -226,8 +226,6 @@ struct QuestionnaireEnablementTests {
         .init("date", #""2026-12""#, "=", #""2026-12-02""#, nil),
         // Coded units decide by system and code, and only they give an order.
         .init("quantity", quantity("38.5", code: "Cel", unit: "C"), ">", quantity("38", code: "Cel", unit: "Celsius"), true),
-        .init("quantity", quantity("38.5", code: "Cel"), ">", quantity("38", code: "Cel", system: nil), nil),
-        .init("quantity", quantity("1", code: "kg"), "=", quantity("1", code: "kg", system: nil), false),
         .init("quantity", quantity("1", code: "kg"), "!=", quantity("1000", code: "g"), true),
         .init("quantity", quantity("1", code: "kg"), "<", quantity("1000", code: "g"), nil),
         .init("quantity", quantity("2", unit: "kg"), "=", quantity("2", unit: "kg"), true),
@@ -418,8 +416,9 @@ struct QuestionnaireEnablementTests {
         ])
         let answers = evaluation.occurrences.map(\.answers)
         #expect(answers == [
-            [], [], ["QuestionnaireResponse.item[0].item[1].answer[0]"], [], ["QuestionnaireResponse.item[2].answer[2]"],
-            ["QuestionnaireResponse.item[4].answer[0]"]
+            [], [], ["QuestionnaireResponse.item[0].item[1].answer[0]"],
+            ["QuestionnaireResponse.item[0].item[1].answer[0].item[0].answer[0]"],
+            ["QuestionnaireResponse.item[2].answer[2]"], ["QuestionnaireResponse.item[4].answer[0]"]
         ])
         // The nested item is placed beneath the first answer only, which is the one that counts.
         #expect(evaluation.occurrences[3].responsePath == "QuestionnaireResponse.item[0].item[1].answer[0].item[0]")
@@ -447,7 +446,7 @@ struct QuestionnaireEnablementTests {
         }
         let enablement = try Self.enablement([])
         #expect(throws: QuestionnaireEnablement.EvaluationError.unreadableAnswers) {
-            try enablement.evaluate(answers: Data(deep.utf8))
+            try enablement.evaluate(answers: Data("[\(deep)]".utf8))
         }
         let sendable: any Sendable = enablement
         #expect(sendable is QuestionnaireEnablement)

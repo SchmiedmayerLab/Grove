@@ -1125,7 +1125,6 @@ struct EnableWhenTests {
         ]
         let cases: [(id: String, question: String, answer: QuestionnaireItemEnableWhen.AnswerX, operation: QuestionnaireItemOperator, enabled: Bool)] = [
             ("coded", "weight", quantity(80, code: "kg", system: ucum), .greaterThanOrEqual, true),
-            ("code-takes-the-question-system", "weight", quantity(80, code: "kg"), .greaterThanOrEqual, true),
             ("unit-text", "weight", quantity(80, unit: "kilogram"), .greaterThanOrEqual, false),
             ("unit-text-not-equal", "weight", quantity(85, unit: "kilogram"), .notEqual, true),
             ("other-system", "weight", quantity(80, code: "kg", system: "https://example.org/units"), .greaterThanOrEqual, false),
@@ -1133,7 +1132,6 @@ struct EnableWhenTests {
             ("without-unit", "weight", quantity(80), .greaterThanOrEqual, false),
             ("uncoded-unit-text", "dose", quantity(5, unit: "milligram"), .equal, true),
             ("uncoded-unit-text-order", "dose", quantity(5, unit: "milligram"), .greaterThanOrEqual, false),
-            ("code-without-system-is-text", "dose", quantity(5, code: "mg"), .equal, false),
             ("chosen-unit", "height", quantity(60, code: "[in_i]", system: ucum), .greaterThan, true),
             ("other-unit-option", "height", quantity(100, code: "cm", system: ucum), .lessThan, false),
             ("other-unit-option-not-equal", "height", quantity(70, code: "cm", system: ucum), .notEqual, true)

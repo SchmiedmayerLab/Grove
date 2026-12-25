@@ -28,6 +28,10 @@ struct GuideFormComparisonTests {
         let expected: Bool? // swiftlint:disable:this discouraged_optional_boolean
     }
 
+    private struct NoComparison: Error {
+        let condition: String
+    }
+
     /// The cases whose answers the form cannot hold, so that it decides them differently from the guide.
     ///
     /// The test requires that they disagree: a case that comes to agree has to leave the list.
@@ -76,7 +80,7 @@ struct GuideFormComparisonTests {
         if let quantity = condition["answerQuantity"] as? JSONObject {
             let unit: JSONObject = [
                 "url": "http://hl7.org/fhir/StructureDefinition/questionnaire-unitOption",
-                "valueCoding": ["system": try #require(quantity["system"]), "code": try #require(quantity["code"])]
+                "valueCoding": ["system": "http://unitsofmeasure.org", "code": try #require(quantity["code"])]
             ]
             source["extension"] = [unit]
         }
@@ -91,8 +95,8 @@ struct GuideFormComparisonTests {
         gate["question"] = "source"
         gate["operator"] = operation
         let resource: JSONObject = [
-            "resourceType": "Questionnaire", "url": "https://example.org/Questionnaire/guide-comparison", "status": "active",
-            "language": "en-US",
+            "resourceType": "Questionnaire", "url": "https://example.org/Questionnaire/guide-comparison", "version": "1.0.0",
+            "status": "active", "language": "en-US",
             "item": [
                 try source(condition: condition, answers: answers),
                 ["linkId": "target", "text": "Target", "type": "string", "enableWhen": [gate]]
@@ -103,15 +107,26 @@ struct GuideFormComparisonTests {
         return QuestionnaireResponses(questionnaire: questionnaire)
     }
 
+    /// The one comparison of the gate, which the import places within nested conjunctions.
+    private static func gate(
+        of target: GroveQuestionnaire.Questionnaire.Task
+    ) throws -> (operation: GroveQuestionnaire.Questionnaire.Condition.ComparisonOperator, value: GroveQuestionnaire.Questionnaire.Condition.Value) {
+        var condition = target.enabledCondition.simplified()
+        while case .all(let conditions) = condition, conditions.count == 1, let only = conditions.first {
+            condition = only
+        }
+        guard case let .responseValueComparison(_, operation, value) = condition else {
+            throw NoComparison(condition: "\(condition)")
+        }
+        return (operation, value)
+    }
+
     /// The outcome the form gives the condition for the pre-filled answers; `nil` when it is unknown.
     private static func outcome(in responses: QuestionnaireResponses) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
         let tasks = responses.questionnaire.sections.flatMap(\.tasks)
         let source = try #require(tasks.first { $0.id == "source" })
         let target = try #require(tasks.first { $0.id == "target" })
-        guard case let .responseValueComparison(_, operation, value) = target.enabledCondition else {
-            Issue.record("The gate is no comparison: \(target.enabledCondition)")
-            return nil
-        }
+        let (operation, value) = try gate(of: target)
         guard ConditionAnswer.compares(value, withAnswersOf: source), ConditionAnswer.compares(operation, with: value) else {
             return nil
         }
@@ -156,10 +171,7 @@ struct GuideFormComparisonTests {
     func conditionTimeKeepsItsPrecision() throws {
         let responses = try Self.form(condition: ["answerTime": "12:00:00.0"], operation: "=", answers: [["valueTime": "12:00:00"]])
         let target = try #require(responses.questionnaire.sections.flatMap(\.tasks).first { $0.id == "target" })
-        guard case let .responseValueComparison(_, _, value) = target.enabledCondition else {
-            Issue.record("The gate is no comparison")
-            return
-        }
+        let value = try Self.gate(of: target).value
         let time = try #require(GroveQuestionnaire.Questionnaire.Condition.Temporal(
             type: .time, components: DateComponents(hour: 12, minute: 0, second: 0), secondFraction: "0"
         ))
