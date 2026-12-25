@@ -218,7 +218,8 @@ public final class Scheduler: Module, EnvironmentAccessible, DefaultInitializabl
     /// Opens the store in `directory`, and brings the contents of an older store forward.
     ///
     /// An error leaves the scheduler without a store instead of stopping the app.
-    /// If the store could not be prepared or read, it hasn't been opened, so a later launch can still recover the user's data.
+    /// A later launch can still recover the user's data: a store that could not be prepared or read hasn't been opened,
+    /// and the migration keeps the texts of an opened store in a file until they are saved.
     nonisolated private static func openStore(in directory: URL) throws -> ModelContainer {
         // Relocation must precede directory creation: a store is committed by renaming a staging
         // directory onto the destination, which cannot happen if the destination already exists.
