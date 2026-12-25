@@ -113,7 +113,7 @@ app_plugins = ["SwiftPackageListPlugin"]
 [[GroveLicense.remote_packages]]
 url = "https://github.com/FelixHerrmann/swift-package-list"
 kind = "upToNextMajorVersion"
-minimum_version = "4.10.0"
+minimum_version = "5.0.0"
 products = ["SwiftPackageListPlugin"]
 [[GroveLicense.remote_packages]]
 url = "https://github.com/meta/zstd.git"
