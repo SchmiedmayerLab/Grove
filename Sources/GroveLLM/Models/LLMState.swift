@@ -26,7 +26,7 @@ public enum LLMState: CustomStringConvertible, Equatable, Sendable {
     case generating
     /// The Grove ``LLMSession`` interrupted the generation of an output and continues it automatically.
     ///
-    /// On-device models use this state while the app is not active, as the system does not allow them to use the GPU in the background.
+    /// `LLMLocalSession` uses this state while the app is not active, as the system does not allow it to use the GPU in the background.
     case paused
     /// The Grove ``LLMSession`` is currently executing function calls requested by the LLM.
     case callingTools

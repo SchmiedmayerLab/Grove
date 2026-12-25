@@ -174,6 +174,9 @@ extension LLMLocalSession {
         modelContext: ModelContext,
         gate: InferenceGate
     ) throws -> (AsyncStream<Generation>, Task<Void, Never>) {
+        // Reading the tokens of the prompt already uses the GPU.
+        gate.checkpoint()
+        
         var configuration = modelContext.configuration
         // The session offers no tools, but MLX always searches the answer for tool calls and removes them.
         // The default format also matches plain JSON. The marker of the LFM 2 format does not occur in regular answers.
@@ -211,6 +214,8 @@ extension LLMLocalSession {
             }
             return (generations, task)
         } catch {
+            // Parts of the prompt can still be scheduled.
+            StreamOrDevice.default.stream.synchronize()
             gate.finish()
             throw error
         }

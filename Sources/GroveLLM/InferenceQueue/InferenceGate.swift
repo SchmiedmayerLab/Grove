@@ -111,6 +111,7 @@ package final class InferenceGate: Sendable {
         }
         observe(UIApplication.willResignActiveNotification, handler: pause)
         observe(UIApplication.didEnterBackgroundNotification) { [weak self] in
+            self?.close()
             // The system allows GPU work until this handler returns, and ends apps that block it for several seconds.
             self?.waitUntilStopped(before: .now.addingTimeInterval(3))
         }
