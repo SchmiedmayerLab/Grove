@@ -38,7 +38,24 @@ struct ECGAssemblyTests {
         #expect(try restarted.append(groups, at: 3).sessions == completed.sessions)
     }
 
-    @Test(arguments: ["frequency", "duplicate-date", "empty"])
+    @Test(arguments: ["frequency", "lead", "guidance"])
+    @available(iOS 18, *)
+    func aSessionWhoseFactsChangeIsDeliveredSplit(field: String) throws {
+        let groups = ECGProcessingTests.groups(changing: field)
+        var complete = SensorKitECGAssembly()
+        let output = try complete.append(groups, at: 1)
+        #expect(output.sessions == (try SensorKitECGSession.process(groups)))
+        #expect(output.sessions.count == 2)
+        #expect(output.skippedSessionCount == 0)
+        var unfinished = SensorKitECGAssembly()
+        #expect(try unfinished.append(Array(groups.dropLast()), at: 1).sessions.isEmpty)
+        let finished = unfinished.finishPending()
+        #expect(finished.sessions == SensorKitECGSession.processLeniently(Array(groups.dropLast())))
+        #expect(finished.sessions.count == 2)
+        #expect(finished.skippedSessionCount == 0)
+    }
+
+    @Test(arguments: ["nonfinite-frequency", "duplicate-date", "empty"])
     @available(iOS 18, *)
     func completeButUnusableSessionIsSkippedAndTheNextOneDelivered(field: String) throws {
         var unusable = ECGProcessingTests.groups(changing: field == "empty" ? "" : field).map { group in
