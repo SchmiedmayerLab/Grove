@@ -100,16 +100,14 @@ struct StudyFileLanguageTests {
     
     @Test
     func aFileInTheRequestedOrFallbackLanguageComesFirst() throws {
-        try Self.withBundle(components: Self.components, files: [
-            Self.file(Self.article, "de-DE", Self.articleText(title: "Willkommen")),
-            Self.file(Self.article, "en-AU", Self.articleText(title: "Welcome")),
-            Self.file(Self.article, "en-GB", Self.articleText(title: "Welcome")),
-            Self.file(Self.questionnaire, "de-DE", Self.questionnaireText(language: "de-DE", title: "Umfrage"))
-        ]) { bundle in
-            // Two English files suit these locales equally, and the German one does not.
-            #expect(bundle.resolve(Self.article, in: Self.english)?.lastPathComponent == "Welcome+en-AU.md")
-            #expect(bundle.resolve(Self.article, in: Locale(identifier: "fr_FR"))?.lastPathComponent == "Welcome+en-AU.md")
-            #expect(bundle.resolve(Self.article, in: Locale(identifier: "de_AT"))?.lastPathComponent == "Welcome+de-DE.md")
+        let localizations = ["en-NZ", "de-CA", "en-GB", "es-CA", "en-AU", "en-CA"]
+        let files = try localizations.map { try Self.file(Self.article, $0, Self.articleText(title: $0)) }
+        try Self.withBundle(components: [Self.components[0]], files: files) { bundle in
+            // Several English files suit each of these locales equally. A file that only shares the region does not come before them.
+            for locale in ["en_US", "fr_FR", "fr_CA"] {
+                #expect(bundle.resolve(Self.article, in: Locale(identifier: locale))?.lastPathComponent == "Welcome+en-AU.md", "\(locale)")
+            }
+            #expect(bundle.resolve(Self.article, in: Locale(identifier: "de_DE"))?.lastPathComponent == "Welcome+de-CA.md")
         }
     }
     
