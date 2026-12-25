@@ -56,8 +56,10 @@ public struct LocalizationKey: Sendable {
     public let region: Locale.Region
 
     /// Creates a new Localization Key
+    ///
+    /// A region that `language` contains is replaced by `region`. The script of the language is kept.
     public init(language: Locale.Language, region: Locale.Region) {
-        self.language = language
+        self.language = language.withRegion(nil)
         self.region = region
     }
 
@@ -69,8 +71,7 @@ public struct LocalizationKey: Sendable {
             // this should be exceedingly unlikely to happen: https://stackoverflow.com/a/74563008
             return nil
         }
-        // we need to reset the region that's embedded in the language (if any), bc we otherwise have that twice.
-        self.init(language: locale.language.withRegion(nil), region: region)
+        self.init(language: locale.language, region: region)
     }
 
     /// Creates a new Localization Key by extracting a localization suffix from a filename

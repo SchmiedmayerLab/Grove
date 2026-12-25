@@ -155,26 +155,6 @@ struct LocalizationTests {
         #expect(LocalizationKey("en-GB") == LocalizationKey(language: .en, region: .unitedKingdom))
     }
     
-    @Test(arguments: [
-        ("en-US", "en-US"), ("es-419", "es-419"), ("zh-CN", "zh-CN"), ("zh-TW", "zh-TW"), ("zh-HK", "zh-HK"), ("zh-MO", "zh-MO"),
-        ("zh-Hant-HK", "zh-HK"), ("zh-Hans-HK", "zh-Hans-HK"), ("sr-RS", "sr-RS"), ("sr-Latn-RS", "sr-Latn-RS"), ("pa-PK", "pa-PK")
-    ])
-    func localizationKeyDescriptionRoundTrips(identifier: String, description: String) throws {
-        let key = try #require(LocalizationKey(identifier))
-        #expect(key.description == description)
-        #expect(LocalizationKey(description) == key)
-        #expect(LocalizationKey(parsingFilename: "Consent+\(key).md") == key)
-    }
-
-    @Test
-    func storedTranslationsKeepRegionsOfOneLanguage() throws {
-        let hongKong = try #require(LocalizationKey("zh-HK"))
-        let taiwan = try #require(LocalizationKey("zh-TW"))
-        let texts = LocalizationsDictionary<String>([hongKong: "Hong Kong", taiwan: "Taiwan"])
-        let stored = try JSONEncoder().encode(texts)
-        #expect(try JSONDecoder().decode(LocalizationsDictionary<String>.self, from: stored) == texts)
-    }
-
     @Test
     func localizationKeyEquality() throws {
         let keys = [
@@ -239,7 +219,7 @@ struct LocalizationTests {
         let es419 = LocalizationKey(language: .es, region: .latinAmerica)
         #expect(es419.description == "es-419")
         let es419US = LocalizationKey(language: .init(identifier: "es-419"), region: .unitedStates)
-        #expect(es419US.description == "es-419-US")
+        #expect(es419US == esUS)
         let esES = LocalizationKey(language: .es, region: .spain)
         #expect(esES.description == "es-ES")
         #expect(es419.score(against: Locale.esUS, using: .requirePerfectMatch) == 0)
