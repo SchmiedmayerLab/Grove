@@ -259,7 +259,7 @@ enum PairRules {
             context.issues.append(.init(
                 code: .enableWhenEvaluation,
                 path: "QuestionnaireResponse.item",
-                message: "The response places more than \(PairOccurrences.defaultMaximum) items, so its items are not checked."
+                message: "The response places more than \(PairOccurrences.defaultMaximum) items, so its items and constraints are not checked."
             ))
         } else {
             context.validateContainer(
@@ -267,11 +267,11 @@ enum PairRules {
                 responses: response["item"] as? [FHIRJSONObject] ?? [],
                 path: "QuestionnaireResponse.item"
             )
+            context.requireTargetConstraintEvaluation(
+                in: questionnaire,
+                path: "QuestionnaireResponse"
+            )
         }
-        context.requireTargetConstraintEvaluation(
-            in: questionnaire,
-            path: "QuestionnaireResponse"
-        )
         return context.issues.sorted {
             ($0.path, $0.code.rawValue, $0.severity.rawValue, $0.message)
                 < ($1.path, $1.code.rawValue, $1.severity.rawValue, $1.message)

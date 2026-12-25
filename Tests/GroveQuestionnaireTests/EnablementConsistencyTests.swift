@@ -11,6 +11,7 @@ import GroveFHIRContract
 @testable import GroveQuestionnaire
 @testable import GroveQuestionnaireFHIR
 import ModelsR4
+import Synchronization
 import Testing
 
 
@@ -52,12 +53,16 @@ struct EnablementConsistencyTests {
         try QuestionnaireEnablement(questionnaire: resource(items)).evaluate(answers: JSONSerialization.data(withJSONObject: answers))
     }
 
-    private static func issues(_ items: [JSONObject], answers: [JSONObject]) throws -> [ValidationIssue] {
+    private static func issues(
+        _ items: [JSONObject],
+        answers: [JSONObject],
+        evaluator: PairExpressionEvaluator? = nil
+    ) throws -> [ValidationIssue] {
         let response = try JSONSerialization.data(withJSONObject: [
             "resourceType": "QuestionnaireResponse", "status": "completed", "language": "en-US",
             "questionnaire": "https://example.org/Questionnaire/consistency|1.0.0", "item": answers
         ] as JSONObject)
-        return PairValidator().issues(
+        return PairValidator(expressionEvaluator: evaluator).issues(
             questionnaire: try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: resource(items)),
             response: try JSONDecoder().decode(ModelsR4.QuestionnaireResponse.self, from: response)
         )
@@ -142,6 +147,14 @@ struct EnablementConsistencyTests {
         #expect(responses.questionnaire.sections.flatMap(\.tasks).filter { responses.shouldEnable(task: $0) }.count == 2)
     }
 
+    @Test(arguments: [("time", "answerTime", "12:00:00.500"), ("dateTime", "answerDateTime", "2026-01-01T12:00:00.500Z")])
+    func aConditionKeepsTheDigitsOfItsFraction(type: String, key: String, value: String) throws {
+        let questionnaire = try Self.form([Self.item("start", type), Self.item("same", "string", when: Self.equals("start", key, value))])
+        let exported = try JSONEncoder().encode(ModelsR4.Questionnaire(questionnaire))
+        let items = try #require((JSONSerialization.jsonObject(with: exported) as? JSONObject)?["item"] as? [JSONObject])
+        #expect((items.last?["enableWhen"] as? [JSONObject])?.first?[key] as? String == value)
+    }
+
     // MARK: Nested conditions
 
     /// A nested question states each inherited condition once and side by side, however deep it is.
@@ -161,8 +174,8 @@ struct EnablementConsistencyTests {
 
     @Test
     func deeplyNestedQuestionsImportAndExport() throws {
-        let questionnaire = try Self.form([Self.nestedQuestions(60)])
-        #expect(questionnaire.sections.flatMap(\.tasks).count == 60)
+        let questionnaire = try Self.form([Self.nestedQuestions(64)])
+        #expect(questionnaire.sections.flatMap(\.tasks).count == 64)
         #expect(try ModelsR4.Questionnaire(questionnaire).item?.count == 1)
     }
 
@@ -192,6 +205,45 @@ struct EnablementConsistencyTests {
         #expect(throws: QuestionnaireEnablement.EvaluationError.tooManyOccurrences) {
             try Self.evaluate(items, answers: answers)
         }
+    }
+
+    /// Placing ends at the limit: neither the answers and items after it nor any constraint is looked at.
+    @Test
+    func nothingIsCheckedBeyondTheLimit() throws {
+        let constraint: JSONObject = [
+            "url": "http://hl7.org/fhir/StructureDefinition/targetConstraint",
+            "extension": [
+                ["url": "key", "valueId": "limit"],
+                ["url": "severity", "valueCode": "error"],
+                ["url": "human", "valueString": "Limit"],
+                ["url": "expression", "valueExpression": ["language": "text/fhirpath", "expression": "true"]]
+            ] as [JSONObject]
+        ]
+        let children = (0..<400).map { Self.item("c\($0)", "string") }
+        let items = [Self.item("round", "group", adding: ["repeats": true, "item": children, "extension": [constraint]])]
+        let evaluated = Mutex(0)
+        let evaluator = PairExpressionEvaluator { _, _ in
+            evaluated.withLock { $0 += 1 }
+            return true
+        }
+        let round: JSONObject = ["linkId": "round"]
+        _ = try Self.issues(items, answers: [round], evaluator: evaluator)
+        #expect(evaluated.withLock { $0 } == 1)
+        _ = try Self.issues(items, answers: Array(repeating: round, count: 400), evaluator: evaluator)
+        #expect(evaluated.withLock { $0 } == 1)
+
+        let question = Self.item("q", "string", adding: ["item": [Self.item("child", "string")]])
+        let answered: FHIRJSONObject = ["linkId": "q", "answer": [["valueString": "a"]]]
+        func occurrences(_ maximum: Int) -> PairOccurrences {
+            PairOccurrences(
+                rules: PairEnableWhenRules(definitions: [question]),
+                response: ["item": [answered, answered]],
+                maximumOccurrences: maximum
+            ) { _, _ in nil }
+        }
+        #expect(occurrences(2).answerProblems.map(\.kind) == [.itemDuplicate])
+        #expect(occurrences(1).isTruncated)
+        #expect(occurrences(1).answerProblems.isEmpty)
     }
 
     /// Each question of a long chain depends on the one before it; the chain is a cycle once the first depends on the last.

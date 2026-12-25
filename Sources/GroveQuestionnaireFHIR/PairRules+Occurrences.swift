@@ -310,7 +310,10 @@ extension PairOccurrences {
             }
             found[linkID, default: []].append((response, path))
         }
-        for itemIndex in items where !isTruncated {
+        for itemIndex in items {
+            guard !isTruncated else {
+                return
+            }
             guard let linkID = rules.items[itemIndex].linkID else {
                 continue
             }
@@ -345,6 +348,9 @@ extension PairOccurrences {
             byItem[itemIndex, default: []].append(index)
             byPath[instance?.path ?? omittedPath] = index
             placeChildren(of: item, instance: instance, path: instance?.path ?? omittedPath, answers: answers, parent: index)
+            guard !isTruncated else {
+                return
+            }
             occurrences[index].end = occurrences.count
         }
         for duplicate in entries.dropFirst(counted.count) {
@@ -431,6 +437,9 @@ extension PairOccurrences {
             return
         }
         for (answerIndex, answer) in answers.enumerated() {
+            guard !isTruncated else {
+                return
+            }
             place(
                 item.children,
                 responses: answer.answer["item"] as? [Any] ?? [],

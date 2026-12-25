@@ -112,14 +112,11 @@ struct GuideFormComparisonTests {
         return QuestionnaireResponses(questionnaire: questionnaire)
     }
 
-    /// The one comparison of the gate, which the import places within nested conjunctions.
+    /// The one comparison of the gate.
     private static func gate(
         of target: GroveQuestionnaire.Questionnaire.Task
     ) throws -> (operation: GroveQuestionnaire.Questionnaire.Condition.ComparisonOperator, value: GroveQuestionnaire.Questionnaire.Condition.Value) {
-        var condition = target.enabledCondition.simplified()
-        while case .all(let conditions) = condition, conditions.count == 1, let only = conditions.first {
-            condition = only
-        }
+        let condition = target.enabledCondition.simplified()
         guard case let .responseValueComparison(_, operation, value) = condition else {
             throw NoComparison(condition: "\(condition)")
         }
