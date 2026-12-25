@@ -31,6 +31,40 @@ struct StrictJSONDocumentTests {
         }
     }
 
+    @Test(arguments: [#"{"name":"é😀"}"#, #"{"name":"\u00e9\uD83D\uDE00"}"#, #"{"\uD83D\uDE00":"\/\"\\é"}"#])
+    func acceptsUnicodeStringValues(_ json: String) throws {
+        try StrictJSONDocument.validate(Data(json.utf8))
+    }
+
+    @Test("Malformed UTF-8 is refused in a value, a member name and outside a string")
+    func rejectsMalformedUTF8() {
+        for (prefix, suffix) in [(#"{"name":""#, #""}"#), (#"{"name":"\n"#, #""}"#), (#"{""#, #"":1}"#), ("[", "]")] {
+            for malformed: [UInt8] in [[0xC0, 0xAF], [0xED, 0xA0, 0x80], [0xF0, 0x9F, 0x98], [0x80], [0xFF]] {
+                #expect(throws: StrictJSONDocument.ValidationError.invalidJSON, "\(prefix) \(malformed)") {
+                    try StrictJSONDocument.validate(Data(prefix.utf8) + malformed + Data(suffix.utf8))
+                }
+            }
+        }
+    }
+
+    @Test(arguments: [#"\uD800"#, #"\uDC00"#, #"\uD83Dx"#, #"\uD83D\n"#, #"\uD83D\u0041"#, #"\uD83D\uD83D"#, #"\u12G4"#, #"\x"#])
+    func rejectsMalformedEscapes(_ escape: String) {
+        for json in [#"["\#(escape)"]"#, #"{"\#(escape)":1}"#] {
+            #expect(throws: StrictJSONDocument.ValidationError.invalidJSON, "\(json)") {
+                try StrictJSONDocument.validate(Data(json.utf8))
+            }
+        }
+    }
+
+    @Test("A slice of a larger buffer is read from its own start")
+    func readsASlice() throws {
+        let slice = Data(#"xx{"a":"é"}"#.utf8).dropFirst(2)
+        try StrictJSONDocument.validate(slice)
+        #expect(throws: StrictJSONDocument.ValidationError.duplicateMember("a")) {
+            try StrictJSONDocument.validate(Data(#"xx{"a":1,"a":2}"#.utf8).dropFirst(2))
+        }
+    }
+
     @Test("A caller can tell a duplicate member from malformed JSON")
     func statesWhyADocumentIsRefused() {
         let refusals: [(String, StrictJSONDocument.ValidationError)] = [

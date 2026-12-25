@@ -203,7 +203,6 @@ public struct MarkdownView<CustomElementView: View>: View {
         StructuredText(markdown: markdown, baseURL: baseUrl)
             .textual.imageAttachmentLoader(.image(relativeTo: baseUrl))
             .textual.headingStyle(MarkdownHeadingStyle(headings: headings))
-            .textual.paragraphStyle(MarkdownParagraphStyle())
         #else
         let options = AttributedString.MarkdownParsingOptions(
             interpretedSyntax: .inlineOnlyPreservingWhitespace,
