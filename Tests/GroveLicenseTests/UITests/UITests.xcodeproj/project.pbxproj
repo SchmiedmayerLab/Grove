@@ -501,7 +501,7 @@
 			repositoryURL = "https://github.com/FelixHerrmann/swift-package-list";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 4.10.0;
+				minimumVersion = 5.0.0;
 			};
 		};
 		955421E236376028E1746AE5 /* XCRemoteSwiftPackageReference "https://github.com/meta/zstd.git" */ = {
