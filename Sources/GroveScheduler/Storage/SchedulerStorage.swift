@@ -42,9 +42,9 @@ extension Scheduler {
     /// 2. `Documents/GroveScheduler/edu.stanford.spezi.scheduler.storage.sqlite`
     /// 3. `Documents/edu.stanford.spezi.scheduler.storage.sqlite`, the layout (2) replaced
     ///
-    /// The iOS 26 marker travels with the store. Left behind, its migration re-runs against
-    /// already-migrated rows and traps on launch; invented, a device that genuinely needs that
-    /// migration silently skips it.
+    /// The iOS 26 marker travels with the store. Left behind, the next launch inspects an
+    /// already-migrated store again; invented, a device that genuinely needs that migration
+    /// silently skips it.
     ///
     /// - Parameters:
     ///   - directory: The scheduler's storage directory. Not required to exist.
