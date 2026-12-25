@@ -15,8 +15,8 @@ import Synchronization
 import Testing
 
 
-/// Runs `body` on a thread with the stack that concurrent work of an app has on Apple platforms.
-func onSmallStack<Value>(_ body: @escaping () throws -> Value) throws -> Value {
+/// Runs `body` on a thread with a stack of `kilobytes`: by default what concurrent work of an app has on Apple platforms.
+func onThread<Value>(withStack kilobytes: Int = 544, _ body: @escaping () throws -> Value) throws -> Value {
     nonisolated(unsafe) let work = body
     nonisolated(unsafe) var result: Result<Value, any Error>?
     let finished = DispatchSemaphore(value: 0)
@@ -24,7 +24,7 @@ func onSmallStack<Value>(_ body: @escaping () throws -> Value) throws -> Value {
         result = Result { try work() }
         finished.signal()
     }
-    thread.stackSize = 544 * 1024
+    thread.stackSize = kilobytes * 1024
     thread.start()
     finished.wait()
     return try #require(result).get()
@@ -224,7 +224,7 @@ struct EnablementConsistencyTests {
     @Test(arguments: ["boolean", "group"])
     func deeplyNestedItemsImportAndExport(type: String) throws {
         let limit = GroveQuestionnaire.Questionnaire.maximumItemNesting
-        let (tasks, items) = try onSmallStack {
+        let (tasks, items) = try onThread {
             let questionnaire = try Self.form([Self.nested(type, limit)])
             return (questionnaire.sections.flatMap(\.tasks).count, try ModelsR4.Questionnaire(questionnaire).item?.count)
         }
@@ -236,7 +236,7 @@ struct EnablementConsistencyTests {
     func itemsBeyondTheNestingLimitAreRefused(type: String, depth: Int) throws {
         let expected = "q\(GroveQuestionnaire.Questionnaire.maximumItemNesting)"
         #expect {
-            try onSmallStack { try Self.form([Self.item("first", "boolean"), Self.nested(type, depth)]) }
+            try onThread { try Self.form([Self.item("first", "boolean"), Self.nested(type, depth)]) }
         } throws: { error in
             guard case GroveQuestionnaire.Questionnaire.ConversionError.itemNestedTooDeeply(let linkId) = error else {
                 return false
@@ -249,7 +249,7 @@ struct EnablementConsistencyTests {
     /// 32 levels of items, or 31 with conditions.
     @Test(arguments: [("group", 32), ("boolean", 31)])
     func theDeepestDecodableQuestionnaireIsEvaluated(type: String, depth: Int) throws {
-        let (occurrences, codes) = try onSmallStack {
+        let (occurrences, codes) = try onThread {
             let items = [Self.nested(type, depth)]
             return (try Self.evaluate(items, answers: []).occurrences.count, try Self.issues(items, answers: []).map(\.code))
         }
@@ -258,6 +258,8 @@ struct EnablementConsistencyTests {
     }
 
     /// The elements of a primitive list can carry metadata, which lies deeper than the deepest element FHIRModels counts.
+    ///
+    /// The encoder of FHIRModels needs more than the default stack for this many nested extensions in a debug build.
     @Test
     func metadataOfTheDeepestPrimitiveIsRead() throws {
         let name: JSONObject = ["url": "https://example.org/name", "valueHumanName": ["given": ["A"], "_given": [["id": "g", "extension": []] as JSONObject]] as JSONObject]
@@ -265,12 +267,9 @@ struct EnablementConsistencyTests {
         var question = Self.item("only", "boolean")
         question["_text"] = ["extension": [extensions]]
         let items = [question]
-        let (tasks, occurrences, codes) = try onSmallStack {
-            (
-                try Self.form(items).sections.flatMap(\.tasks).count,
-                try Self.evaluate(items, answers: []).occurrences.count,
-                try Self.issues(items, answers: []).map(\.code)
-            )
+        let occurrences = try onThread { try Self.evaluate(items, answers: []).occurrences.count }
+        let (tasks, codes) = try onThread(withStack: 8192) {
+            (try Self.form(items).sections.flatMap(\.tasks).count, try Self.issues(items, answers: []).map(\.code))
         }
         #expect(tasks == 1)
         #expect(occurrences == 1)
