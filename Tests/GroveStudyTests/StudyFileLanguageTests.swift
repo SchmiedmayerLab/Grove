@@ -121,6 +121,7 @@ struct StudyFileLanguageTests {
         ]) { bundle in
             #expect(bundle.resolve(Self.questionnaire, in: Self.english, fallback: nil) == nil)
             #expect(bundle.resolve(Self.questionnaire, in: Self.english, using: .requirePerfectMatch) == nil)
+            #expect(bundle.resolve(Self.questionnaire, in: Self.english, using: .custom { _, _ in 0 }) == nil)
             #expect(bundle.consentText(for: Self.consent, in: Self.english, fallbackLocale: .enUS) == nil)
         }
     }

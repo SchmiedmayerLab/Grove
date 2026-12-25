@@ -135,8 +135,9 @@ extension StudyBundle {
     /// If neither `locale` nor `fallbackLocale` leads to a file, it selects one in another language, so that a study written in one language
     /// is shown in that language.
     ///
-    /// - parameter fallbackLocale: The locale to use if there is no match for `locale`. With `nil`, and with
-    ///     ``LocaleMatchingBehaviour/requirePerfectMatch``, only a file that matches `locale` under `localeMatchingBehaviour` is selected.
+    /// - parameter fallbackLocale: The locale to use if there is no match for `locale`. With `nil`, with
+    ///     ``LocaleMatchingBehaviour/requirePerfectMatch`` and with ``LocaleMatchingBehaviour/custom(_:)``, only a file that matches
+    ///     under `localeMatchingBehaviour` is selected.
     ///
     /// - returns: The `URL` of the resolved ``FileReference``, or `nil` if there is none.
     public func resolve(
@@ -152,8 +153,11 @@ extension StudyBundle {
         guard let fallbackLocale else {
             return nil
         }
-        if case .requirePerfectMatch = localeMatchingBehaviour {
+        switch localeMatchingBehaviour {
+        case .requirePerfectMatch, .custom:
             return nil
+        case .preferLanguageMatch, .preferRegionMatch:
+            break
         }
         let urls = (try? FileManager.default.contents(of: Self.folderUrl(for: fileRef.category, relativeTo: bundleUrl))) ?? []
         // Sorted by name, so that equally suitable files always lead to the same one.
