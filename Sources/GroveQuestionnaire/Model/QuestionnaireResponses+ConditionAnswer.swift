@@ -210,6 +210,10 @@ enum ConditionAnswer {
         valueFraction: String,
         style: Questionnaire.Task.Kind.DateTimeConfig.Style
     ) -> Comparison {
+        // Such as a time option of a choice that also has date options.
+        guard (style == .timeOnly) == (value.year == nil) else {
+            return .incomparable
+        }
         guard answer.isCalendarDay else {
             return .unknown
         }

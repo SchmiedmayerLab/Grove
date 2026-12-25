@@ -376,8 +376,11 @@ enum PairCondition {
         switch (self, expected) {
         case let (.number(answer), .number(value)):
             .ordered(Self.order(answer, value))
+        case let (.temporal(_, answerType), .temporal(_, valueType)) where (answerType == .time) != (valueType == .time):
+            // Such as a time option of a choice that also has date options.
+            .incomparable
         case let (.temporal(answer, answerType), .temporal(value, valueType)):
-            // FHIR's date, dateTime and time do not stand in for each other.
+            // FHIR's date and dateTime do not stand in for each other.
             (answerType == valueType ? answer.compare(to: value) : nil).map(Ordering.ordered) ?? .unknown
         case let (.quantity(answer), .quantity(threshold)):
             answer.order(comparedTo: threshold)

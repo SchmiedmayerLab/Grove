@@ -39,11 +39,15 @@ struct ConditionExportTests {
         Example(testDescription: "A question with two conditions beneath a question", items: #"""
             {"linkId":"parent","type":"boolean","item":[{"linkId":"child","type":"boolean",\#(either)}]}
             """#),
+        Example(testDescription: "A display with two conditions in a group beneath a question", items: #"""
+            {"linkId":"parent","type":"boolean","item":[
+              {"linkId":"group","type":"group","item":[{"linkId":"note","type":"display","text":"Note",\#(either)}]}]}
+            """#),
         Example(testDescription: "A question with a condition beneath one with two in a group with other two", items: #"""
             {"linkId":"group","type":"group",\#(either),"item":[
               {"linkId":"parent","type":"boolean",\#(otherEither),"item":[
                 {"linkId":"child","type":"boolean","enableWhen":[\#(isTrue("a"))]},
-                {"linkId":"help","type":"display","enableWhen":[{"question":"parent","operator":"exists","answerBoolean":true}]}]}]}
+                {"linkId":"help","type":"display","text":"Help","enableWhen":[{"question":"parent","operator":"exists","answerBoolean":true}]}]}]}
             """#)
     ]
 
@@ -85,6 +89,32 @@ struct ConditionExportTests {
             let item = enablement.items[occurrence.item]
             return item.type == "group" ? nil : (try #require(item.linkId), try #require(occurrence.isEnabled))
         })
+    }
+
+    /// `%qitem` is the item that states the expression, so the export refuses to divide the conditions instead of moving it.
+    @Test
+    func anExpressionIsNotMovedToAnotherItem() throws {
+        let isFirst = GroveQuestionnaire.Questionnaire.Condition.expression("%qitem.linkId = 'first'")
+        let tasks = ["first", "second"].map { id in
+            GroveQuestionnaire.Questionnaire.Task(
+                id: id, title: "Question", kind: .boolean, enabledCondition: isFirst && .hasResponse(taskId: "a")
+            )
+        }
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(
+                id: "expression",
+                url: URL(string: "https://example.org/Questionnaire/expression"),
+                version: "1.0.0",
+                language: "en-US",
+                title: "",
+                explainer: ""
+            ),
+            sections: [
+                .init(id: "questions", tasks: [.init(id: "a", title: "Question", kind: .boolean)]),
+                .init(id: "group", tasks: tasks, fhirGroupId: "group")
+            ]
+        )
+        #expect(throws: ExportError.self) { try ModelsR4.Questionnaire(questionnaire) }
     }
 
     /// The export enables the same items as the imported questionnaire, for every combination of answers.

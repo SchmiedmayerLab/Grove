@@ -45,20 +45,27 @@ extension GroveQuestionnaire.Questionnaire.Section {
     /// A task's condition contains those of the section and of the question it is nested beneath. Together they can combine
     /// `all` and `any`, which one `enableWhen` cannot state. Such a task keeps only what its enclosing items do not state
     /// already: FHIR enables an item only while they are enabled, and asks a nested question only once its parent has an answer.
-    /// A section whose conditions FHIR can state as they are is returned unchanged.
+    /// A section whose conditions FHIR can state as they are is returned unchanged, and so is a condition that cannot be
+    /// divided safely, which the export then refuses.
     func withExportableConditions() -> (section: Self, groupCondition: GroveQuestionnaire.Questionnaire.Condition) {
         guard tasks.contains(where: { !Self.isExportable($0.enabledCondition) }) else {
             return (self, .none)
         }
         let conditions = Dictionary(tasks.map { ($0.id, Self.conjuncts(of: $0.enabledCondition)) }) { first, _ in first }
+        // An expression can refer to the item that states it, and a task does not tell whether that was an enclosing item.
+        guard !conditions.values.contains(where: { $0.contains { if case .expression = $0 { true } else { false } } }) else {
+            return (self, .none)
+        }
+        let groupDepths = Dictionary(tasks.map { ($0.id, $0.groupPath.count) }) { first, _ in first }
         var section = self
         for index in tasks.indices where !Self.isExportable(tasks[index].enabledCondition) {
             guard let parent = tasks[index].parentTaskId, let inherited = conditions[parent] else {
                 continue
             }
             var own = Self.conjuncts(of: tasks[index].enabledCondition).subtracting(inherited)
-            // A display is shown with its question also before an answer.
-            if case .instructional = tasks[index].kind.variant {} else {
+            // A display directly beneath its question is shown also before an answer.
+            let isInGroup = tasks[index].groupPath.count > (groupDepths[parent] ?? 0)
+            if case .instructional = tasks[index].kind.variant, !isInGroup {} else {
                 own.remove(.hasResponse(taskId: parent))
             }
             section.tasks[index].enabledCondition = .all(own)

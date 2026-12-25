@@ -151,6 +151,21 @@ struct EnablementConsistencyTests {
         #expect([ConditionAnswer.string("Other")].satisfy(.equal, .integer(1)) == false)
     }
 
+    /// A choice can offer dates and times. A time is no date, so a condition on a date is not met by it, in the form and in
+    /// the pair rules.
+    @Test(arguments: ["=", ">"])
+    func aTimeSatisfiesNoConditionOnADate(operation: String) throws {
+        let items = [
+            Self.item("moment", "choice", adding: ["answerOption": [["valueDate": "2026-01-01"], ["valueTime": "12:00:00"]]]),
+            Self.item("more", "string", when: Self.equals("moment", "answerDate", "2026-01-01", operation: operation))
+        ]
+        let answers: [JSONObject] = [["linkId": "moment", "answer": [["valueTime": "12:00:00"]]]]
+        #expect(try Self.evaluate(items, answers: answers).occurrences.map(\.isEnabled) == [true, false])
+        let responses = QuestionnaireResponses(questionnaire: try Self.form(items))
+        responses.responses["moment"] = .init(value: .choice(.init(selectedOptions: ["time|12:00:00"])))
+        #expect(!responses.shouldEnable(task: try #require(responses.questionnaire.sections.flatMap(\.tasks).last)))
+    }
+
     /// An integer beyond 32 bits is no FHIR integer, so no condition compares with it.
     @Test
     func anInvalidIntegerIsNotCompared() throws {
