@@ -40,9 +40,19 @@ A standalone measurement is an item marked `observationExtract = true` that carr
 }
 ```
 
-The item's code selects the Grove measurement contract, and the contract then judges the answer: units must match the contract's UCUM unit, coded results must come from the measurement's admitted set, and a panel answered only in part refuses.
+The item's code selects the Grove measurement contract, and the contract then judges the answer: units must match the contract's UCUM unit, coded results must come from the measurement's admitted set, a value must lie in the measurement's domain, and a panel answered only in part refuses.
 A marked item or panel the participant left unanswered states no reading and extracts nothing, even when the instrument declares it `required`: a disabled required item is legitimately absent, and enforcing required answers is the pair validator's job, not extraction's.
+Measurements extract wherever the response answers them, including in a follow-up beneath an answer and in a repeating group.
+A record states each measurement once, so a response that answers one twice refuses, whether in two occurrences of a repeating group or at two items with the same code.
 Nothing is inferred from answer shapes alone, so adding extraction to an instrument is a content change, not an app change.
+
+## Previewing synthetic measurements
+
+Call ``QuestionnaireObservationPreview/project(questionnaire:responseItems:)`` with synthetic response items to inspect the measurements declared by an instrument.
+Each result carries a FHIR code and categories with either an Observation value or a panel of Observation components.
+The preview runs the exporter's own extraction, so an answer that extraction refuses throws the same ``ObservationExtractionError`` in both.
+It omits element IDs and extensions.
+Pair validation is separate, and so is what a record needs beyond its measurements, such as the writer context and the subject.
 
 ## Exporting the pair
 
@@ -70,7 +80,8 @@ Stage `ExchangeRecord.json` verbatim; `ExchangeBundlePacker` packs records into 
 
 When a projected response is withdrawn, it is taken back through the guide's retraction path, which suppresses every output of every version of the response's source record; the response's `entered-in-error` status is a different statement and retracts nothing.
 ``QuestionnaireFHIRExporter/retract(_:at:receive:)`` takes each ``QuestionnaireFHIRExporter/Withdrawal``: the pair, and when it was withdrawn.
-It extracts the pair again to list the outputs it emits, so keep the pair, not the record; a pair the export refused is refused here too.
+It lists the outputs of the measurements the response answers, so keep the pair, not the record.
+A pair the export refuses for what its answers state is withdrawn all the same, because an earlier revision or release may have exported it; one that names no record, such as a response in progress, is refused here too.
 Those targets are informative: only the source record addresses the retraction, so the pair need not be the revision that was exported.
 
 ```swift
@@ -91,5 +102,5 @@ The record is the exchange artifact: pack it, upload the Bundle, dedup on its id
 A consumer can also read it back locally — `GroveHealthKitFHIR`'s sample projection turns each of the record's quantity Observations into the HealthKit sample it describes, using the minted source-output identity as the HealthKit sync identifier, so HealthKit dedup and exchange dedup ride the same identity.
 An app that only wants that local readback still exports the full record and discards it afterwards; the identities it minted stay deterministic, so nothing is lost by not keeping it.
 
-Extraction refuses loudly — ``ObservationExtractionError`` names the item and the contradiction — so an instrument is validated by exporting it, the same way the conformance gates do.
+The conformance gates exercise the full exchange path. ``ObservationExtractionError`` identifies extraction failures.
 A response refused for an identity or record failure is reported the same way, and never ends the export of the others.

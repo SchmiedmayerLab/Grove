@@ -46,12 +46,26 @@ private struct GoldenBundle: Decodable {
 struct ObservationExtractionTests {
     // MARK: Fixtures
 
+    private static let previewIdentityExtension = Extension(
+        url: "https://example.org/fhir/StructureDefinition/private-link",
+        value: .reference(Reference(reference: "Patient/preview-private"))
+    )
+
     private static func fixture<Resource: Decodable>(_ name: String, as type: Resource.Type) throws -> Resource {
         let url = try #require(Bundle.module.url(
             forResource: name,
             withExtension: "json"
         ))
         return try JSONDecoder().decode(Resource.self, from: Data(contentsOf: url))
+    }
+
+    /// The measurements extraction reads from the pair, before any record is built.
+    private static func measurements(
+        _ questionnaire: ModelsR4.Questionnaire,
+        _ response: ModelsR4.QuestionnaireResponse
+    ) throws -> [ExtractedMeasurement] {
+        let extractor = QuestionnaireObservationExtractor(questionnaire: questionnaire)
+        return try extractor.measurements(of: extractor.markedItems(of: response))
     }
 
     /// The guide's deployment, as the projection seam takes it.
@@ -91,12 +105,13 @@ struct ObservationExtractionTests {
     private static func syntheticPair(
         code: (system: String, value: String),
         marking: Extension,
-        answer: QuestionnaireResponseItemAnswer.ValueX
+        answer: QuestionnaireResponseItemAnswer.ValueX,
+        type: QuestionnaireItemType = .choice
     ) throws -> (ModelsR4.Questionnaire, ModelsR4.QuestionnaireResponse) {
         var questionnaire = try fixture("HomeVitals_questionnaire", as: ModelsR4.Questionnaire.self)
         var item = QuestionnaireItem(
             linkId: "synthetic".asFHIRStringPrimitive(),
-            type: FHIRPrimitive(.choice)
+            type: FHIRPrimitive(type)
         )
         item.code = [
     Coding(
@@ -195,6 +210,101 @@ struct ObservationExtractionTests {
         #expect(systolic.value?.value?.decimal == 118)
         #expect(diastolic.value?.value?.decimal == 76)
         #expect(systolic.code?.value?.string == "mm[Hg]")
+    }
+
+    @Test("Synthetic Home Vitals items preview the exact exchange measurement fields")
+    func previewMatchesExchangeMeasurements() throws {
+        let questionnaire = try Self.fixture("HomeVitals_questionnaire", as: ModelsR4.Questionnaire.self)
+        let response = try Self.fixture("HomeVitals_response", as: ModelsR4.QuestionnaireResponse.self)
+        let preview = try QuestionnaireObservationPreview.project(
+            questionnaire: questionnaire, responseItems: try #require(response.item)
+        )
+        let (_, observations) = try Self.projected()
+        #expect(preview.count == 2)
+        #expect(preview.map { $0.code.coding?.first?.code?.value?.string } == ["29463-7", "85354-9"])
+        #expect(preview.count == observations.count)
+        for (measurement, observation) in zip(preview, observations) {
+            #expect(measurement.code == observation.code)
+            #expect(measurement.categories == observation.category ?? [])
+            #expect(measurement.categories.first?.coding?.first?.code?.value?.string == "vital-signs")
+        }
+        let weight = try #require(preview.first)
+        guard case .scalar(let scalar) = weight.content, case .quantity(let value) = scalar else {
+            Issue.record("The preview weight has no quantity")
+            return
+        }
+        #expect(scalar == observations.first?.value)
+        #expect(value.value?.value?.decimal == 72.5)
+        #expect(value.system?.value?.url.absoluteString == "http://unitsofmeasure.org")
+        #expect(value.code?.value?.string == "kg")
+
+        let panel = try #require(preview.last)
+        guard case .panel(let components) = panel.content else {
+            Issue.record("The blood pressure preview has no panel")
+            return
+        }
+        #expect(components.map { $0.code.coding?.first?.code?.value?.string } == ["8480-6", "8462-4"])
+        #expect(components == observations.last?.component)
+        for (component, reading) in zip(components, [118, 76]) {
+            guard case .quantity(let quantity)? = component.value else {
+                Issue.record("The preview panel component has no quantity")
+                return
+            }
+            #expect(quantity.value?.value?.decimal == Decimal(reading))
+            #expect(quantity.unit?.value?.string == "mmHg")
+            #expect(quantity.code?.value?.string == "mm[Hg]")
+        }
+    }
+
+    @Test("Preview strips reference extensions and element metadata from quantities and categories")
+    func previewStripsQuantityAndCategoryMetadata() throws {
+        var questionnaire = try Self.fixture("HomeVitals_questionnaire", as: ModelsR4.Questionnaire.self)
+        let response = try Self.fixture("HomeVitals_response", as: ModelsR4.QuestionnaireResponse.self)
+        var items = try #require(response.item)
+        let identity = Self.previewIdentityExtension
+        let weight = try #require(items.firstIndex { $0.linkId.value?.string == "body-weight" })
+        guard case .quantity(var quantity)? = items[weight].answer?.first?.value else {
+            Issue.record("The fixture weight has no quantity")
+            return
+        }
+        let magnitude = try #require(Decimal(string: "72.51234567890123456789"))
+        quantity.value = FHIRPrimitive(FHIRDecimal(magnitude))
+        quantity.comparator = FHIRPrimitive(.lessThan)
+        items[weight].answer?[0].value = .quantity(quantity)
+        let expected = try QuestionnaireObservationPreview.project(questionnaire: questionnaire, responseItems: items)
+        quantity.id = "private-quantity".asFHIRStringPrimitive()
+        quantity.extension = [identity]
+        quantity.value?.extension = [identity]
+        quantity.comparator?.id = "private-comparator"
+        quantity.comparator?.extension = [identity]
+        items[weight].answer?[0].value = .quantity(quantity)
+        let definition = try #require(questionnaire.item?.firstIndex { $0.linkId.value?.string == "body-weight" })
+        var category = try #require(questionnaire.item?[definition].extractionCategories.first)
+        category.id = "private-category".asFHIRStringPrimitive()
+        category.extension = [identity]
+        category.coding?[0].extension = [identity]
+        category.coding?[0].code?.extension = [identity]
+        let marker = try #require(questionnaire.item?[definition].extension?.firstIndex {
+            $0.url.value?.url.absoluteString == ExtractionCanonical.observationExtractCategory
+        })
+        questionnaire.item?[definition].extension?[marker].value = .codeableConcept(category)
+        let preview = try QuestionnaireObservationPreview.project(questionnaire: questionnaire, responseItems: items)
+        #expect(preview == expected)
+        guard case .scalar(.quantity(let value))? = preview.first?.content else {
+            Issue.record("The preview weight has no quantity")
+            return
+        }
+        #expect(value.value == FHIRPrimitive(FHIRDecimal(magnitude)))
+        #expect(value.comparator == FHIRPrimitive(.lessThan))
+    }
+
+    @Test("Preview refuses a partially answered panel")
+    func previewRefusesIncompletePanel() throws {
+        let questionnaire = try Self.fixture("HomeVitals_questionnaire", as: ModelsR4.Questionnaire.self)
+        let response = try Self.response(skipping: ["diastolic"])
+        #expect(throws: ObservationExtractionError.componentIncomplete(measurement: "blood-pressure", missing: "8462-4")) {
+            try QuestionnaireObservationPreview.project(questionnaire: questionnaire, responseItems: try #require(response.item))
+        }
     }
 
     @Test("Every Observation takes the response's exact authored instant, and issues it")
@@ -427,17 +537,58 @@ struct ObservationExtractionTests {
                 value: .boolean(FHIRPrimitive(FHIRBool(true)))
             ),
             answer: .coding(Coding(
-                code: "mild".asFHIRStringPrimitive(),
-                system: FHIRPrimitive(FHIRURI(stringLiteral: system))
+                code: FHIRPrimitive(FHIRString("mild"), extension: [Self.previewIdentityExtension]),
+                extension: [Self.previewIdentityExtension],
+                id: "private-choice".asFHIRStringPrimitive(),
+                system: FHIRPrimitive(FHIRURI(stringLiteral: system)),
+                userSelected: FHIRPrimitive(FHIRBool(true))
             ))
         )
-        let extracted = try QuestionnaireObservationExtractor(questionnaire: questionnaire, response: response).extract()
+        let extracted = try Self.measurements(questionnaire, response)
         let measurement = try #require(extracted.first { $0.contract.id == contract.id })
         guard case .codeableConcept(let concept) = measurement.value else {
             Issue.record("coded answer did not extract as a CodeableConcept")
             return
         }
         #expect(concept.coding?.first?.code?.value?.string == "mild")
+        #expect(concept.coding?.first?.extension == [Self.previewIdentityExtension])
+        let previews = try QuestionnaireObservationPreview.project(
+            questionnaire: questionnaire, responseItems: try #require(response.item)
+        )
+        let matching = previews.filter { preview in
+            preview.code.coding?.contains {
+                $0.system?.value?.url.absoluteString == contract.code.system && $0.code?.value?.string == contract.code.code
+            } == true
+        }
+        try #require(matching.count == 1)
+        guard case .scalar(.codeableConcept(let preview))? = matching.first?.content else {
+            Issue.record("The preview answer is not coded")
+            return
+        }
+        let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(preview)) as? [String: Any]
+        let codings = try #require(encoded?["coding"] as? [[String: String]])
+        #expect(codings == [["system": system, "code": "mild"]])
+    }
+
+    @Test("Boolean previews keep false and strip primitive metadata")
+    func booleanPreviewMatchesExtractedValue() throws {
+        let contract = HealthKitMeasurementCatalog.bladderIncontinence
+        let (questionnaire, response) = try Self.syntheticPair(
+            code: (system: contract.code.system, value: contract.code.code),
+            marking: Extension(
+                url: FHIRPrimitive(FHIRURI(stringLiteral: ExtractionCanonical.observationExtract)),
+                value: .boolean(FHIRPrimitive(FHIRBool(true)))
+            ),
+            answer: .boolean(FHIRPrimitive(FHIRBool(false), extension: [Self.previewIdentityExtension])),
+            type: .boolean
+        )
+        let items = try #require(response.item)
+        let extracted = try Self.measurements(questionnaire, response)
+        let measurement = try #require(extracted.last)
+        let previews = try QuestionnaireObservationPreview.project(questionnaire: questionnaire, responseItems: items)
+        let preview = try #require(previews.last)
+        #expect(preview.content == measurement.value.observationContent)
+        #expect(preview.content == .scalar(.boolean(FHIRPrimitive(FHIRBool(false)))))
     }
 
     @Test("A coded answer the measurement admits extracts as a CodeableConcept")
@@ -614,8 +765,11 @@ struct ObservationExtractionTests {
     func unansweredResponseExtractsNothing() throws {
         let questionnaire = try Self.fixture("HomeVitals_questionnaire", as: ModelsR4.Questionnaire.self)
         let response = try Self.response(skipping: ["body-weight", "systolic", "diastolic"])
-        let extracted = try QuestionnaireObservationExtractor(questionnaire: questionnaire, response: response).extract()
+        let extracted = try Self.measurements(questionnaire, response)
         #expect(extracted.isEmpty)
+        #expect(try QuestionnaireObservationPreview.project(
+            questionnaire: questionnaire, responseItems: try #require(response.item)
+        ).isEmpty)
         #expect(throws: ObservationExtractionError.noExtractableMeasurements) {
             try QuestionnaireExchangeProjection.exchangeRecord(
                 questionnaire: questionnaire,
@@ -659,15 +813,14 @@ struct ObservationExtractionTests {
         let systolic = try #require(questionnaire.item?[panel].item?.firstIndex { $0.linkId.value?.string == "systolic" })
         questionnaire.item?[panel].item?[systolic].code?[0].system = system.map { FHIRPrimitive(FHIRURI(stringLiteral: $0)) }
         let response = try Self.fixture("HomeVitals_response", as: ModelsR4.QuestionnaireResponse.self)
-        let extractor = QuestionnaireObservationExtractor(questionnaire: questionnaire, response: response)
 
         if system == nil {
             #expect(throws: ObservationExtractionError.itemCodeMissing(linkID: "systolic")) {
-                try extractor.extract()
+                try Self.measurements(questionnaire, response)
             }
         } else {
             #expect(throws: ObservationExtractionError.componentNotInMeasurement(linkID: "systolic", code: "8480-6")) {
-                try extractor.extract()
+                try Self.measurements(questionnaire, response)
             }
         }
     }
@@ -686,6 +839,9 @@ struct ObservationExtractionTests {
             }
             return item
         }
+        #expect(try QuestionnaireObservationPreview.project(
+            questionnaire: questionnaire, responseItems: try #require(response.item)
+        ).isEmpty)
         #expect(throws: ObservationExtractionError.noExtractableMeasurements) {
             try QuestionnaireExchangeProjection.exchangeRecord(
                 questionnaire: questionnaire,
@@ -695,13 +851,31 @@ struct ObservationExtractionTests {
         }
     }
 
-    @Test("An in-progress response does not project")
+    @Test("Synthetic items preview without admission metadata while an in-progress response refuses")
     func inProgressResponseRefuses() throws {
+        let questionnaire = try Self.fixture("HomeVitals_questionnaire", as: ModelsR4.Questionnaire.self)
         var response = try Self.fixture("HomeVitals_response", as: ModelsR4.QuestionnaireResponse.self)
         response.status = FHIRPrimitive(.inProgress)
+        response.subject = nil
+        response.identifier = nil
+        response.authored = nil
+        response.questionnaire = nil
+        response.extension = nil
+        let preview = try QuestionnaireObservationPreview.project(
+            questionnaire: questionnaire, responseItems: try #require(response.item)
+        )
+        #expect(preview.map { $0.code.coding?.first?.code?.value?.string } == ["29463-7", "85354-9"])
         #expect(throws: ObservationExtractionError.responseNotCompleted(status: "in-progress")) {
             try QuestionnaireExchangeProjection.exchangeRecord(
-                questionnaire: try Self.fixture("HomeVitals_questionnaire", as: ModelsR4.Questionnaire.self),
+                questionnaire: questionnaire,
+                response: response,
+                context: try Self.context()
+            )
+        }
+        response.status = FHIRPrimitive(.completed)
+        #expect(throws: ObservationExtractionError.subjectMissing) {
+            try QuestionnaireExchangeProjection.exchangeRecord(
+                questionnaire: questionnaire,
                 response: response,
                 context: try Self.context()
             )
@@ -710,6 +884,7 @@ struct ObservationExtractionTests {
 
     @Test("An answer in the wrong unit does not project")
     func wrongUnitRefuses() throws {
+        let questionnaire = try Self.fixture("HomeVitals_questionnaire", as: ModelsR4.Questionnaire.self)
         var response = try Self.fixture("HomeVitals_response", as: ModelsR4.QuestionnaireResponse.self)
         let weightIndex = try #require(response.item?.firstIndex { $0.linkId.value?.string == "body-weight" })
         guard case .quantity(var quantity)? = response.item?[weightIndex].answer?.first?.value else {
@@ -718,13 +893,33 @@ struct ObservationExtractionTests {
         }
         quantity.code = "[lb_av]".asFHIRStringPrimitive()
         response.item?[weightIndex].answer?[0].value = .quantity(quantity)
-        #expect(throws: ObservationExtractionError.unitMismatch(
-            linkID: "body-weight",
-            expected: "kg",
-            answered: "[lb_av]"
-        )) {
+        let expected = ObservationExtractionError.unitMismatch(linkID: "body-weight", expected: "kg", answered: "[lb_av]")
+        #expect(throws: expected) {
+            try QuestionnaireObservationPreview.project(questionnaire: questionnaire, responseItems: try #require(response.item))
+        }
+        #expect(throws: expected) {
             try QuestionnaireExchangeProjection.exchangeRecord(
-                questionnaire: try Self.fixture("HomeVitals_questionnaire", as: ModelsR4.Questionnaire.self),
+                questionnaire: questionnaire,
+                response: response,
+                context: try Self.context()
+            )
+        }
+    }
+
+    @Test("A response with several answers cannot silently project only one")
+    func multipleAnswersRefuseInPreviewAndExchange() throws {
+        let questionnaire = try Self.fixture("HomeVitals_questionnaire", as: ModelsR4.Questionnaire.self)
+        var response = try Self.fixture("HomeVitals_response", as: ModelsR4.QuestionnaireResponse.self)
+        let weightIndex = try #require(response.item?.firstIndex { $0.linkId.value?.string == "body-weight" })
+        let answer = try #require(response.item?[weightIndex].answer?.first)
+        response.item?[weightIndex].answer = [answer, answer]
+        let expected = ObservationExtractionError.multipleAnswers(linkID: "body-weight")
+        #expect(throws: expected) {
+            try QuestionnaireObservationPreview.project(questionnaire: questionnaire, responseItems: try #require(response.item))
+        }
+        #expect(throws: expected) {
+            try QuestionnaireExchangeProjection.exchangeRecord(
+                questionnaire: questionnaire,
                 response: response,
                 context: try Self.context()
             )

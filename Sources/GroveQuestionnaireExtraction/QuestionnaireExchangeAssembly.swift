@@ -84,10 +84,11 @@ package enum QuestionnaireExchangeProjection {
 
 // MARK: Extracted Response
 
-/// One response's measurements and the facts its record states, validated before any record is built.
+/// One response's marked items and the facts its record states, validated before any record is built.
 struct ExtractedResponse {
     let response: ModelsR4.QuestionnaireResponse
-    let measurements: [ExtractedMeasurement]
+    let extractor: QuestionnaireObservationExtractor
+    let markedItems: [MarkedItem]
     let writer: QuestionnaireWriterContext
     let authored: DateTime
     /// Named by the repository's native submission identity when supplied, otherwise by the response identifier value.
@@ -100,10 +101,11 @@ struct ExtractedResponse {
         repositoryScope: BusinessIdentifier,
         nativeSubmissionID: String? = nil
     ) throws {
-        let measurements = try QuestionnaireObservationExtractor(questionnaire: questionnaire, response: response).extract()
+        let extractor = QuestionnaireObservationExtractor(questionnaire: questionnaire)
+        let markedItems = try extractor.markedItems(of: response)
         // A record must carry at least one source output; an unmarked instrument, or a response answering none of its
         // marked items, refuses here, before any identity is minted.
-        guard !measurements.isEmpty else {
+        guard markedItems.contains(where: extractor.isAnswered) else {
             throw ObservationExtractionError.noExtractableMeasurements
         }
         guard let writer = try response.writerContext() else {
@@ -123,7 +125,8 @@ struct ExtractedResponse {
         }
         try Self.validateActors(of: response)
         self.response = response
-        self.measurements = measurements
+        self.extractor = extractor
+        self.markedItems = markedItems
         self.writer = writer
         self.authored = authored
         // The source type names the record kind, as every adapter's does; which instrument was
@@ -167,6 +170,7 @@ extension ExtractedResponse {
 
     /// The validated record of this response under `context`.
     func record(context: QuestionnaireExtractionContext) throws -> ExchangeRecord {
+        let measurements = try extractor.measurements(of: markedItems)
         let frame = try GraphFrame(extracted: self, context: context)
         var entries = frame.supportEntries()
         var observationURLs: [String] = []

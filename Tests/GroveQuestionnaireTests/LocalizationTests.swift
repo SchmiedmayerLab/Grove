@@ -191,6 +191,31 @@ struct LocalizationTests {
         #expect(Self.questionnaire().renderingLanguage(for: Locale(identifier: locale)) == language)
     }
 
+    @Test("Among the translations of its language, a locale renders in one written in its script", arguments: [
+        ("zh_Hant_TW", "en-US", ["zh-Hans", "zh-Hant"], "zh-Hant"),
+        ("zh_TW", "en-US", ["zh-Hans", "zh-Hant"], "zh-Hant"),
+        ("zh_Hant_HK", "en-US", ["zh-Hans", "zh-Hant"], "zh-Hant"),
+        ("zh_CN", "en-US", ["zh-Hans", "zh-Hant"], "zh-Hans"),
+        // A tag without a script has the one its region is written in.
+        ("zh_HK", "en-US", ["zh-CN", "zh-TW"], "zh-TW"),
+        ("sr_Latn_RS", "en-US", ["sr-Cyrl", "sr-Latn"], "sr-Latn"),
+        ("sr_RS", "en-US", ["sr-Cyrl", "sr-Latn"], "sr-Cyrl"),
+        // A tag of the locale's region is no match in another script.
+        ("zh_Hans_HK", "en-US", ["zh-HK", "zh-Hans"], "zh-Hans"),
+        ("sr_Latn_RS", "en-US", ["sr-Latn-BA", "sr-RS"], "sr-Latn-BA"),
+        // The script comes before the base language's precedence, and a shared language before the base.
+        ("zh_TW", "zh-Hans", ["zh-Hant"], "zh-Hant"),
+        ("zh_TW", "en-US", ["zh-Hans"], "zh-Hans")
+    ])
+    func renderingLanguagePrefersTheLocalesScript(locale: String, base: String, translations: [String], language: String) {
+        let title = Text("Check-In", translations: Dictionary(uniqueKeysWithValues: translations.map { ($0, "Check-In (\($0))") }))
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "scripts", url: Self.url, language: base, title: title, explainer: ""),
+            sections: []
+        )
+        #expect(questionnaire.renderingLanguage(for: Locale(identifier: locale)) == language)
+    }
+
     @Test
     func questionnaireOffersItsBaseAndEveryTranslationLanguage() {
         #expect(Self.questionnaire().languages == ["en-US", "en-GB", "es", "es-MX"])
@@ -257,6 +282,47 @@ struct LocalizationTests {
             Text("meh", translations: ["es": "regular"])
         ])
         #expect(config.options.last?.answerValue == .string("meh"))
+    }
+
+    @Test
+    func scriptAndRegionTranslationsSurviveFHIRRoundTrip() throws {
+        let title = Text("Weekly check-in", translations: [
+            "de": "Wöchentliche Abfrage",
+            "zh-Hant": "每週問卷",
+            "zh-Hant-TW": "臺灣每週問卷"
+        ])
+        let item = Text("Ready?", translations: ["de": "Bereit?", "zh-Hant": "準備好了嗎？", "zh-Hant-TW": "準備好了嗎？"])
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(id: "script-tags", url: Self.url, version: "1.0.0", language: "en-US", title: title, explainer: ""),
+            sections: [.init(id: "section", tasks: [.init(id: "ready", title: item, kind: .boolean)])]
+        )
+        let exported = try ModelsR4.Questionnaire(questionnaire)
+        let wireBytes = try JSONEncoder().encode(exported)
+        let resource = try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: wireBytes)
+        let imported = try GroveQuestionnaire.Questionnaire(resource, clock: questionnaireResponseTestClock)
+
+        #expect(imported.languages == ["en-US", "de", "zh-Hant", "zh-Hant-TW"])
+        #expect(imported.metadata.title == title)
+        #expect(imported.sections.first?.tasks.first?.title == item)
+        #expect(imported.renderingLanguage(for: Locale(identifier: "zh_Hant_TW")) == "zh-Hant-TW")
+        #expect(imported.renderingLanguage(for: Locale(identifier: "zh-Hant")) == "zh-Hant")
+        #expect(imported.renderingLanguage(for: Locale(identifier: "de_DE")) == "de")
+        #expect(try ModelsR4.Questionnaire(imported) == exported)
+    }
+
+    @Test
+    func localePreferencesPreserveTheRegionalTranslation() {
+        let questionnaire = GroveQuestionnaire.Questionnaire(
+            metadata: .init(
+                id: "regional-preference",
+                url: Self.url,
+                language: "en-US",
+                title: Text("Weekly check-in", translations: ["de-DE": "Wöchentliche Abfrage", "de-Latn-DE": "Wöchentliche Umfrage"]),
+                explainer: ""
+            ),
+            sections: []
+        )
+        #expect(questionnaire.renderingLanguage(for: Locale(identifier: "de-DE-u-ca-gregory")) == "de-DE")
     }
 
     @Test
