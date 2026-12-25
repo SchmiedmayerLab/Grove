@@ -101,7 +101,7 @@ extension GroveQuestionnaire.Questionnaire {
     /// How many levels of items a Questionnaire may nest, a top-level item being the first.
     ///
     /// The import calls itself for each level, so the limit bounds the stack it needs. It also keeps every response readable:
-    /// FHIRModels decodes elements up to 64 steps beneath the resource, and each nested question takes four of them.
+    /// FHIRModels decodes elements up to 64 steps beneath the resource, and each question beneath an answer takes four of them.
     public static var maximumItemNesting: Int { 12 }
 
     /// Creates a Grove `Questionnaire` from a FHIR R4 `Questionnaire`.

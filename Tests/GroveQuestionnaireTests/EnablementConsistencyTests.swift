@@ -15,6 +15,22 @@ import Synchronization
 import Testing
 
 
+/// Runs `body` on a thread with the stack that concurrent work of an app has on Apple platforms.
+func onSmallStack<Value>(_ body: @escaping () throws -> Value) throws -> Value {
+    nonisolated(unsafe) let work = body
+    nonisolated(unsafe) var result: Result<Value, any Error>?
+    let finished = DispatchSemaphore(value: 0)
+    let thread = Thread {
+        result = Result { try work() }
+        finished.signal()
+    }
+    thread.stackSize = 544 * 1024
+    thread.start()
+    finished.wait()
+    return try #require(result).get()
+}
+
+
 /// Cases in which the form, the pair rules and the evaluation of enablement have to agree, and the limits that keep the
 /// evaluation of large input short.
 @Suite(.timeLimit(.minutes(1)))
@@ -76,21 +92,6 @@ struct EnablementConsistencyTests {
         return (0..<(depth - 1)).reversed().reduce(item("q\(depth - 1)", "boolean")) { child, level in
             item("q\(level)", "group", adding: ["item": [child]])
         }
-    }
-
-    /// Runs `body` on a thread with the stack that concurrent work of an app has on Apple platforms.
-    private static func onSmallStack<Value>(_ body: @escaping () throws -> Value) throws -> Value {
-        nonisolated(unsafe) let work = body
-        nonisolated(unsafe) var result: Result<Value, any Error>?
-        let finished = DispatchSemaphore(value: 0)
-        let thread = Thread {
-            result = Result { try work() }
-            finished.signal()
-        }
-        thread.stackSize = 544 * 1024
-        thread.start()
-        finished.wait()
-        return try #require(result).get()
     }
 
     /// Questions nested in one another, each enabled by the one that encloses it.
@@ -200,7 +201,7 @@ struct EnablementConsistencyTests {
     @Test(arguments: ["boolean", "group"])
     func deeplyNestedItemsImportAndExport(type: String) throws {
         let limit = GroveQuestionnaire.Questionnaire.maximumItemNesting
-        let (tasks, items) = try Self.onSmallStack {
+        let (tasks, items) = try onSmallStack {
             let questionnaire = try Self.form([Self.nested(type, limit)])
             return (questionnaire.sections.flatMap(\.tasks).count, try ModelsR4.Questionnaire(questionnaire).item?.count)
         }
@@ -208,11 +209,11 @@ struct EnablementConsistencyTests {
         #expect(items == 1)
     }
 
-    @Test(arguments: ["boolean", "group"], [GroveQuestionnaire.Questionnaire.maximumItemNesting + 1, 31])
+    @Test(arguments: [("boolean", 13), ("boolean", 31), ("group", 13), ("group", 32)])
     func itemsBeyondTheNestingLimitAreRefused(type: String, depth: Int) throws {
         let expected = "q\(GroveQuestionnaire.Questionnaire.maximumItemNesting)"
         #expect {
-            try Self.onSmallStack { try Self.form([Self.item("first", "boolean"), Self.nested(type, depth)]) }
+            try onSmallStack { try Self.form([Self.item("first", "boolean"), Self.nested(type, depth)]) }
         } throws: { error in
             guard case GroveQuestionnaire.Questionnaire.ConversionError.itemNestedTooDeeply(let linkId) = error else {
                 return false
@@ -225,7 +226,7 @@ struct EnablementConsistencyTests {
     /// 32 levels of items, or 31 with conditions.
     @Test(arguments: [("group", 32), ("boolean", 31)])
     func theDeepestDecodableQuestionnaireIsEvaluated(type: String, depth: Int) throws {
-        let (occurrences, codes) = try Self.onSmallStack {
+        let (occurrences, codes) = try onSmallStack {
             let items = [Self.nested(type, depth)]
             return (try Self.evaluate(items, answers: []).occurrences.count, try Self.issues(items, answers: []).map(\.code))
         }
@@ -236,12 +237,21 @@ struct EnablementConsistencyTests {
     /// The elements of a primitive list can carry metadata, which lies deeper than the deepest element FHIRModels counts.
     @Test
     func metadataOfTheDeepestPrimitiveIsRead() throws {
-        let name: JSONObject = ["url": "https://example.org/name", "valueHumanName": ["given": ["A"], "_given": [["id": "g"]]] as JSONObject]
+        let name: JSONObject = ["url": "https://example.org/name", "valueHumanName": ["given": ["A"], "_given": [["id": "g", "extension": []] as JSONObject]] as JSONObject]
         let extensions = (0..<29).reduce(name) { child, _ in ["url": "https://example.org/nested", "extension": [child]] }
         var question = Self.item("only", "boolean")
         question["_text"] = ["extension": [extensions]]
-        #expect(try Self.form([question]).sections.flatMap(\.tasks).count == 1)
-        #expect(!(try Self.issues([question], answers: []).map(\.code)).contains(.serialization))
+        let items = [question]
+        let (tasks, occurrences, codes) = try onSmallStack {
+            (
+                try Self.form(items).sections.flatMap(\.tasks).count,
+                try Self.evaluate(items, answers: []).occurrences.count,
+                try Self.issues(items, answers: []).map(\.code)
+            )
+        }
+        #expect(tasks == 1)
+        #expect(occurrences == 1)
+        #expect(!codes.contains(.serialization))
     }
 
     /// Help with a condition of its own beneath a conditional question exports the conditions of both.

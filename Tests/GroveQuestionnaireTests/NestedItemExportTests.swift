@@ -150,10 +150,13 @@ struct NestedItemExportTests {
         let questionnaire = try questionnaire(items)
         var answers = Dictionary(uniqueKeysWithValues: (1..<limit).map { ("q\($0)", QuestionnaireResponses.Response.Value.bool(true)) })
         answers["leaf"] = .choice(.init(selectedOptions: ["https://example.org/drinks|tea"]))
-        let exported = try JSONEncoder().encode(response(to: questionnaire, answers: answers))
-        let response = try JSONDecoder().decode(ModelsR4.QuestionnaireResponse.self, from: exported)
+        let (exported, issues) = try onSmallStack {
+            let exported = try JSONEncoder().encode(response(to: questionnaire, answers: answers))
+            let response = try JSONDecoder().decode(ModelsR4.QuestionnaireResponse.self, from: exported)
+            return (exported, PairValidator().issues(questionnaire: questionnaire, response: response))
+        }
         #expect(String(decoding: exported, as: UTF8.self).contains(#""code":"tea""#))
-        #expect(PairValidator().issues(questionnaire: questionnaire, response: response).isEmpty)
+        #expect(issues.isEmpty)
     }
 
     /// The exported Questionnaire keeps the same hierarchy, so the response also fits the questionnaire Grove exports.
