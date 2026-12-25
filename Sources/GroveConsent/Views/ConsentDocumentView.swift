@@ -272,7 +272,7 @@ extension MarkdownHeadings {
         scales: [22 / 17, 20 / 17, 19 / 17, 18 / 17, 1, 1],
         weight: .bold,
         topSpacing: 1,
-        bottomSpacing: 0.5
+        bottomSpacing: 0.8
     )
 }
 
