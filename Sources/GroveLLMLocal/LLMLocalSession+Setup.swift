@@ -6,8 +6,8 @@
 // SPDX-License-Identifier: MIT
 //
 
-import Foundation
 #if MLX
+package import Foundation
 import Hub
 import MLXLLM
 import MLXLMCommon
@@ -15,23 +15,19 @@ import MLXLMCommon
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension LLMLocalSession {
-    /// Checks if all files needed to load a model are present on the device.
-    ///
-    /// The weights of larger models are split into several files, which state their number in their name.
+    /// The directory in which the files of a model are stored.
     ///
     /// - Parameter modelID: The Huggingface ID of the model.
-    /// - Returns: `false` if the model was not downloaded or its download was interrupted.
+    package static func modelDirectory(for modelID: String) -> URL {
+        hubApi.localRepoLocation(Hub.Repo(id: modelID))
+    }
+    
+    /// Checks if a model is completely downloaded.
+    ///
+    /// - Parameter modelID: The Huggingface ID of the model.
     package static func isModelDownloaded(_ modelID: String) -> Bool {
-        let directory = hubApi.localRepoLocation(Hub.Repo(id: modelID))
-        guard let files = try? FileManager.default.contentsOfDirectory(atPath: directory.path()) else {
-            return false
-        }
-        let weightFiles = files.filter { $0.hasSuffix(".safetensors") }
-        let expectedCount = weightFiles
-            .compactMap { $0.wholeMatch(of: /.+-of-(\d+)\.safetensors/) }
-            .compactMap { Int($0.output.1) }
-            .max() ?? 1
-        return weightFiles.count >= expectedCount && files.contains("tokenizer.json")
+        let files = try? FileManager.default.contentsOfDirectory(at: modelDirectory(for: modelID), includingPropertiesForKeys: nil)
+        return LLMLocalModelFiles.areComplete(files?.map(\.lastPathComponent) ?? [])
     }
     
     // swiftlint:disable:next identifier_name
@@ -47,13 +43,16 @@ extension LLMLocalSession {
             if let continuation {
                 await finishGenerationWithError(LLMLocalError.modelNotFound, on: continuation)
             }
+            await MainActor.run {
+                self.state = .uninitialized
+            }
             Self.logger.error("GroveLLMLocal: Local LLM file could not be opened, indicating that the model file doesn't exist")
             return false
         }
         
         do {
             let modelContainer = try await LLMModelFactory.shared.loadContainer(
-                from: Self.hubApi.localRepoLocation(Hub.Repo(id: self.schema.configuration.name)),
+                from: Self.modelDirectory(for: self.schema.configuration.name),
                 using: TransformersTokenizerLoader(chatTemplate: self.schema.parameters.chatTemplate)
             )
             await modelContainer.update { modelContext in
@@ -71,7 +70,10 @@ extension LLMLocalSession {
             }
         } catch {
             continuation?.yield(with: .failure(error))
-            Self.logger.error("GroveLLMLocal: Failed to load local `modelContainer`")
+            await MainActor.run {
+                self.state = .uninitialized
+            }
+            Self.logger.error("GroveLLMLocal: Failed to load local `modelContainer`: \(error)")
             return false
         }
         return true

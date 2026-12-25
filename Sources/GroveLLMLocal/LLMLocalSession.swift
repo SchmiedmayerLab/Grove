@@ -9,7 +9,7 @@
 #if MLX
 import Foundation
 public import GroveLLM
-@preconcurrency package import Hub
+package import Hub
 import MLX
 public import MLXLLM
 public import MLXLMCommon
@@ -68,11 +68,8 @@ public final class LLMLocalSession: LLMSession, Sendable {
     static let logger = Logger(subsystem: "org.grovealliance", category: "GroveLLMLocal")
     /// The HuggingFace Hub API client.
     ///
-    /// The additional cache of the client is disabled, as it would store every model a second time.
-    package static let hubApi = HubApi(
-        downloadBase: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first,
-        cache: nil
-    )
+    /// Without a connection, the automatic offline mode reports a partially downloaded model as a success, so it is disabled.
+    package static let hubApi = HubApi(downloadBase: .cachesDirectory, cache: nil, useOfflineMode: false)
 
     let platform: LLMLocalPlatform
     let schema: LLMLocalSchema

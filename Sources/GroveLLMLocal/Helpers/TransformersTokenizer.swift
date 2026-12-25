@@ -20,10 +20,13 @@ struct TransformersTokenizerLoader: MLXLMCommon.TokenizerLoader {
     let chatTemplate: String?
     
     func load(from directory: URL) async throws -> any MLXLMCommon.Tokenizer {
-        TransformersTokenizer(
-            tokenizer: try await AutoTokenizer.from(modelFolder: directory),
-            chatTemplate: chatTemplate
-        )
+        let tokenizer = try await AutoTokenizer.from(modelFolder: directory)
+        if chatTemplate == nil, !tokenizer.hasChatTemplate {
+            LLMLocalSession.logger.warning(
+                "GroveLLMLocal: The model has no chat template, so messages are passed to it as plain text. Set `LLMLocalParameters.chatTemplate`."
+            )
+        }
+        return TransformersTokenizer(tokenizer: tokenizer, chatTemplate: chatTemplate)
     }
 }
 
