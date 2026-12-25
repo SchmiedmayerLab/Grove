@@ -119,6 +119,11 @@ public struct MessagesView: View {
         }
     }
 
+    /// Where the conversation is scrolled to, kept out of the view's state because it changes while an answer streams in.
+    private final class ScrollTracking {
+        var isAtBottom = true
+    }
+
 
     /// How close (in points) to the bottom edge the user must be for the view to keep following new content.
     private static let followContentThreshold: CGFloat = 64
@@ -145,13 +150,28 @@ public struct MessagesView: View {
     @State private var isScrolling = false
     @Environment(\.chatColumns) private var columns
     @State private var scrollPosition = ScrollPosition()
+    @State private var scrollTracking = ScrollTracking()
     @Environment(\.chatHiddenMessages) private var hiddenMessages
     @Environment(\.chatEmptyState) private var emptyState
     @Environment(\.chatErrorState) private var errorState
     @Environment(\.chatGeneration) private var generation
+    @Environment(\.chatInterventions) private var interventions
 
     private var visibleMessages: [ChatEntity] {
         chat.filter { !messagesVisibility.hides($0, namedAsHidden: hiddenMessages) }
+    }
+
+    /// The messages that an intervention is attached to, which shows below them.
+    private var flaggedMessages: Set<ChatEntity.ID> {
+        guard let interventions else {
+            return []
+        }
+        let flagged = interventions.interventions.flaggedMessages(inChat: interventions.chatID)
+        return flagged.isEmpty ? [] : flagged.intersection(visibleMessages.lazy.map(\.id))
+    }
+
+    private var activeInterventions: Set<ChatIntervention.ID> {
+        interventions.map { Set($0.interventions.active(inChat: $0.chatID).map(\.id)) } ?? []
     }
 
     private var shouldDisplayTypingIndicator: Bool {
@@ -182,6 +202,7 @@ public struct MessagesView: View {
 
     private var messageStack: some View {
         let messages = visibleMessages
+        let flaggedMessages = flaggedMessages
         // A conversation is small enough to lay out eagerly, and a lazily materialized first row can
         // miss its appear events entirely — leaving a streamed answer parsed but never rendered.
         return VStack(spacing: 0) {
@@ -189,6 +210,11 @@ public struct MessagesView: View {
                 // Only the last message of a sender's run carries the bubble's tail, the way Messages
                 // marks where a turn ends.
                 MessageView(message, endsSenderRun: messages[safe: index + 1]?.role != message.role)
+                    .modifier(ChatInterventionCardInset(
+                        messageID: message.id,
+                        alignment: message.alignment == .leading ? .leading : .trailing,
+                        isFlagged: flaggedMessages.contains(message.id)
+                    ))
                     .chatColumn(columns, alignment: message.alignment)
                     .padding(.top, messages[safe: index - 1].map { Self.spacing(from: $0, to: message) } ?? 0)
                     .id(message.id)
@@ -215,8 +241,13 @@ public struct MessagesView: View {
         }
     }
 
-    /// The conversation itself, plus everything that decides where it is scrolled to.
     public var body: some View {
+        conversation
+            .modifier(ChatInterventionOverlay(cardMessages: flaggedMessages))
+    }
+
+    /// The conversation itself, plus everything that decides where it is scrolled to.
+    private var conversation: some View {
         // Only the content is held to the conversation's width: the margins beside it scroll and dismiss the
         // keyboard too, and the scroll indicator stays at the window's edge.
         ScrollView {
@@ -247,6 +278,7 @@ public struct MessagesView: View {
         .onScrollGeometryChange(for: Bool.self) { geometry in
             geometry.contentSize.height + geometry.contentInsets.bottom - geometry.visibleRect.maxY < Self.followContentThreshold
         } action: { _, newValue in
+            scrollTracking.isAtBottom = newValue
             // An answer streaming in grows the content faster than a scroll can follow it, which would
             // otherwise read as the user having scrolled away and stop the view following at all.
             if newValue || isScrolling {
@@ -263,6 +295,13 @@ public struct MessagesView: View {
             } else if isNearBottom && Self.answerIsStreaming(from: oldValue, to: newValue) {
                 // Follow streaming content only while the user hasn't scrolled away to read.
                 scrollToBottom(animated: newValue.count != oldValue.count)
+            }
+        }
+        .onChange(of: activeInterventions) { oldValue, newValue in
+            // A banner pushes the conversation down and a card makes it longer, either of which would leave the newest
+            // message behind the composer.
+            if scrollTracking.isAtBottom, !newValue.isSubset(of: oldValue) {
+                scrollToBottom()
             }
         }
         #if os(iOS)
