@@ -146,6 +146,11 @@ tests = ["GroveLLMTests"]
 linuxTargets = ["GroveLLM", "GeneratedOpenAIClient", "GroveLLMOpenAI", "GroveLLMAnthropic", "GroveLLMGemini"]
 uiTests = ["iOS", "iPadOS", "visionOS"]
 
+[GroveLegacyIdentifiers]
+platforms = ["iOS", "macOS", "macCatalyst", "watchOS", "visionOS", "tvOS"]
+targets = ["GroveLegacyIdentifiers"]
+tests = ["GroveLegacyIdentifiersTests"]
+
 [GroveLicense]
 platforms = ["iOS"]
 targets = ["GroveLicense"]
