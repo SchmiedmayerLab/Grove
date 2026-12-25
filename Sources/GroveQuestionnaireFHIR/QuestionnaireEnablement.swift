@@ -35,7 +35,7 @@ public struct QuestionnaireEnablement: Sendable {
     public enum EvaluationError: Error {
         /// The data is not a JSON list, or nests deeper than ``QuestionnaireEnablement/maximumNesting``.
         case unreadableAnswers
-        /// The answers place more item instances than the limit given.
+        /// The answers place more item instances than the limit given, or the instances have too many conditions.
         case tooManyOccurrences
     }
 
@@ -368,7 +368,8 @@ public struct QuestionnaireEnablement: Sendable {
     /// - parameters:
     ///   - answers: The JSON list of `QuestionnaireResponse.item`.
     ///   - maximumOccurrences: The most item instances the answers may place; beyond it, the evaluation throws
-    ///     ``EvaluationError/tooManyOccurrences``.
+    ///     ``EvaluationError/tooManyOccurrences``. It also throws this error when these instances have more than
+    ///     100,000 conditions together.
     public func evaluate(answers: Data, maximumOccurrences: Int = 100_000) throws(EvaluationError) -> Evaluation {
         guard let parsed = try? LosslessJSONValue(parsing: answers, maximumDepth: Self.maximumNesting), case .array = parsed else {
             throw .unreadableAnswers
@@ -377,7 +378,8 @@ public struct QuestionnaireEnablement: Sendable {
         let placed = PairOccurrences(
             rules: rules,
             response: ["item": PairRules.foundationValue(parsed)],
-            maximumOccurrences: maximumOccurrences
+            maximumOccurrences: maximumOccurrences,
+            keepsConditionResults: true
         ) { _, _ in nil }
         guard !placed.isTruncated else {
             throw .tooManyOccurrences

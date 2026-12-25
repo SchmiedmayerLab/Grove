@@ -304,6 +304,30 @@ struct EnablementConsistencyTests {
         }
     }
 
+    /// An item with many conditions beneath a repeating question has them once per answer. The evaluation reports each of
+    /// them, so it refuses too many; the pair rules only need the outcome and check the response.
+    @Test
+    func tooManyConditionsAreNotReported() throws {
+        let conditions = Array(repeating: ["question": "consent", "operator": "=", "answerBoolean": true] as JSONObject, count: 1001)
+        let options = (0..<100).map { ["valueString": "o\($0)"] as JSONObject }
+        let detail = Self.item("detail", "string", adding: ["enableWhen": conditions, "enableBehavior": "all"])
+        let items = [
+            Self.item("consent", "boolean"),
+            Self.item("pick", "choice", adding: ["repeats": true, "answerOption": options, "item": [detail]])
+        ]
+        func answers(_ count: Int) -> [JSONObject] {
+            [
+                ["linkId": "consent", "answer": [["valueBoolean": true]]],
+                ["linkId": "pick", "answer": Array(options.prefix(count))]
+            ]
+        }
+        #expect(try Self.evaluate(items, answers: answers(99)).occurrences.count == 101)
+        #expect(throws: QuestionnaireEnablement.EvaluationError.tooManyOccurrences) {
+            try Self.evaluate(items, answers: answers(100))
+        }
+        #expect(try Self.issues(items, answers: answers(100)).isEmpty)
+    }
+
     /// Placing ends at the limit: neither the answers and items after it nor any constraint is looked at.
     @Test
     func nothingIsCheckedBeyondTheLimit() throws {

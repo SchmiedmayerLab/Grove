@@ -64,6 +64,9 @@ struct PairOccurrences {
     /// The most occurrences placed by default. A form a participant fills in stays far below it. A small response to a
     /// large Questionnaire can exceed it, since an item occurs once beneath each repetition or answer that encloses it.
     static let defaultMaximum = 100_000
+    /// The most condition results kept. An item with many conditions beneath a repeating question exceeds it far below
+    /// ``defaultMaximum``.
+    static let maximumConditionResults = 100_000
 
     private(set) var occurrences: [Occurrence] = []
     private var byItem: [Int: [Int]] = [:]
@@ -74,41 +77,50 @@ struct PairOccurrences {
     /// The outcome of each of an occurrence's conditions, and the occurrence of the question it reads.
     ///
     /// The conditions of an item that depends on itself, and those that cannot be evaluated, read no occurrence.
+    /// Empty unless the results are kept.
     private(set) var conditionResults: [[QuestionnaireEnablement.Occurrence.ConditionResult]] = []
     /// What decides whether each occurrence is enabled, by its enclosing items and its own enablement.
     private(set) var reasons: [QuestionnaireEnablement.Occurrence.Reason] = []
     /// Why parts of the response do not count.
     private(set) var answerProblems: [QuestionnaireEnablement.AnswerProblem] = []
-    /// Whether placing stopped at `maximumOccurrences`.
+    /// Whether placing stopped at `maximumOccurrences`, or the results to keep exceed ``maximumConditionResults``.
     private(set) var isTruncated = false
     private var evaluated: [Bool] = []
     let rules: PairEnableWhenRules
     private let maximumOccurrences: Int
+    private let keepsConditionResults: Bool
     private let expressionEnablement: (FHIRJSONObject, String) -> Bool? // swiftlint:disable:this discouraged_optional_boolean
 
     /// - parameters:
     ///   - maximumOccurrences: The most occurrences placed; beyond it, nothing is evaluated and `isTruncated` is set.
+    ///   - keepsConditionResults: Whether ``conditionResults`` is filled, which only a report of the conditions needs.
     ///   - expressionEnablement: The outcome of an item definition's `enableWhenExpression` at a path,
     ///     `nil` when it cannot be evaluated.
     init(
         rules: PairEnableWhenRules,
         response: FHIRJSONObject,
         maximumOccurrences: Int = Self.defaultMaximum,
+        keepsConditionResults: Bool = false,
         expressionEnablement: @escaping (FHIRJSONObject, String) -> Bool? // swiftlint:disable:this discouraged_optional_boolean
     ) {
         self.expressionEnablement = expressionEnablement
         self.rules = rules
         self.maximumOccurrences = maximumOccurrences
+        self.keepsConditionResults = keepsConditionResults
         place(
             rules.roots,
             responses: response["item"] as? [Any] ?? [],
             in: Container(parent: nil, answerIndex: nil, path: "QuestionnaireResponse.item")
         )
+        if keepsConditionResults, !isTruncated {
+            let results = occurrences.reduce(0) { $0 + rules.items[$1.item].conditions.count }
+            isTruncated = results > Self.maximumConditionResults
+        }
         guard !isTruncated else {
             return
         }
         conditionStates = Array(repeating: nil, count: occurrences.count)
-        conditionResults = Array(repeating: [], count: occurrences.count)
+        conditionResults = Array(repeating: [], count: keepsConditionResults ? occurrences.count : 0)
         reasons = Array(repeating: .dependencyCycle, count: occurrences.count)
         evaluated = Array(repeating: false, count: occurrences.count)
         for index in occurrences.indices {
@@ -217,11 +229,14 @@ struct PairOccurrences {
     private mutating func ownReason(for index: Int) -> QuestionnaireEnablement.Occurrence.Reason {
         let occurrence = occurrences[index]
         let item = rules.items[occurrence.item]
-        conditionResults[index] = item.conditions.map { result(of: $0, for: index) }
+        let results = item.conditions.map { result(of: $0, for: index) }
+        if keepsConditionResults {
+            conditionResults[index] = results
+        }
         guard !item.isCyclic else {
             return .dependencyCycle
         }
-        let condition = conditionState(of: index)
+        let condition = conditionState(of: item, outcomes: results.map(\.outcome))
         conditionStates[index] = condition
         if item.hasExpression {
             return switch expressionEnablement(item.definition, occurrence.expressionPath) {
@@ -237,16 +252,17 @@ struct PairOccurrences {
         }
     }
 
-    /// The outcome of the occurrence's core `enableWhen`. The answers of a disabled question count as absent.
-    private func conditionState(of index: Int) -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
-        let item = rules.items[occurrences[index].item]
+    /// The outcome of an occurrence's core `enableWhen`. The answers of a disabled question count as absent.
+    private func conditionState(
+        of item: PairEnableWhenRules.Item,
+        outcomes: [Bool?] // swiftlint:disable:this discouraged_optional_boolean
+    ) -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
         guard item.hasValidConditions else {
             return nil
         }
         guard !item.conditions.isEmpty else {
             return true
         }
-        let outcomes = conditionResults[index].map(\.outcome)
         return item.definition["enableBehavior"] as? String == "any" ? PairCondition.any(outcomes) : PairCondition.all(outcomes)
     }
 
