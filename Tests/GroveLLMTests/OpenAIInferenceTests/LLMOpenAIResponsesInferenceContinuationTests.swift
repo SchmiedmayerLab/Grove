@@ -17,7 +17,7 @@ extension LLMOpenAIResponsesInferenceTests {
     @MainActor
     @Test("A refusal streams to the user exactly like output text")
     func surfacesRefusals() async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "Do something disallowed")
 
         let client = MockChatClient()
@@ -44,7 +44,7 @@ extension LLMOpenAIResponsesInferenceTests {
     @MainActor
     @Test("An incomplete response still commits the conversation for continuation")
     func handlesIncompleteResponses() async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "Write a novel")
 
         let client = MockChatClient()
@@ -78,7 +78,7 @@ extension LLMOpenAIResponsesInferenceTests {
     @MainActor
     @Test("The turn after an incomplete response with a function call replays the context", arguments: [true, false])
     func incompleteResponseWithFunctionCallIsNotContinued(callFinished: Bool) async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "Look it up")
 
         let previousResponses = Mutex<[String?]>([])
@@ -88,7 +88,7 @@ extension LLMOpenAIResponsesInferenceTests {
                 throw LLMOpenAIError.invalidRequest
             }
             let isFirst = previousResponses.withLock { previousResponses in
-                previousResponses.append(body.value2.previous_response_id)
+                previousResponses.append(body.value1.value2.previous_response_id)
                 return previousResponses.count == 1
             }
             var builder = ResponsesStreamBuilder()
@@ -120,7 +120,7 @@ extension LLMOpenAIResponsesInferenceTests {
     @MainActor
     @Test("An in-stream error event aborts the generation")
     func surfacesStreamErrors() async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "Hello!")
 
         let client = MockChatClient()
@@ -142,7 +142,7 @@ extension LLMOpenAIResponsesInferenceTests {
     @Test("Without context injection, tokens only stream and the context receives no assistant text")
     func streamsWithoutContextInjection() async throws {
         let session = try initTestLLMSession(
-            LLMOpenAISchema(parameters: .init(modelType: .gpt5_mini))  // injectIntoContext defaults to false
+            LLMOpenAISchema(parameters: .init(modelType: .gpt5_4_mini))  // injectIntoContext defaults to false
         )
         session.context.append(userMessage: "Hello!")
 
@@ -176,7 +176,7 @@ extension LLMOpenAIResponsesInferenceTests {
     @MainActor
     @Test("An image entity becomes an input_image item in the request")
     func buildsImageInputItems() async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "What is this?")
         let imageEntity = try #require(LLMContextEntity(
             _role: .user,
@@ -186,7 +186,7 @@ extension LLMOpenAIResponsesInferenceTests {
         session.context.append(imageEntity)
 
         let query = try await session.openAIResponsesQuery()
-        guard case let .json(body) = query.body, case .case2(let items) = body.value3.input else {
+        guard case let .json(body) = query.body, let items = body.value2.input?.value2 else {
             Issue.record("Expected a list of input items")
             return
         }
@@ -204,7 +204,7 @@ extension LLMOpenAIResponsesInferenceTests {
     @MainActor
     @Test("A failed request does not mark its input as delivered; the retry re-sends it")
     func failedRequestIsRetriedWithFullInput() async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "Hello!")
 
         let client = MockChatClient()
@@ -240,8 +240,8 @@ extension LLMOpenAIResponsesInferenceTests {
 
         // The failed request never committed its input; the retry starts fresh and carries the user message.
         let body = try #require(secondRequestInput)
-        #expect(body.value2.previous_response_id == nil)
-        guard case .case2(let items) = body.value3.input else {
+        #expect(body.value1.value2.previous_response_id == nil)
+        guard let items = body.value2.input?.value2 else {
             Issue.record("Expected a list of input items")
             return
         }
@@ -256,7 +256,7 @@ extension LLMOpenAIResponsesInferenceTests {
     @MainActor
     @Test("Replaying a history with parallel tool calls emits one function_call item per call")
     func multiToolCallReplay() async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "Check two things")
         session.context.append(
             toolCalls: [
@@ -268,13 +268,13 @@ extension LLMOpenAIResponsesInferenceTests {
         session.context.append(toolCallResponse: "b ok", for: "check_b", withId: "call_2")
 
         let query = try await session.openAIResponsesQuery()
-        guard case let .json(body) = query.body, case .case2(let items) = body.value3.input else {
+        guard case let .json(body) = query.body, let items = body.value2.input?.value2 else {
             Issue.record("Expected a list of input items")
             return
         }
 
         var functionCallIds: [String] = []
-        var outputIds: [String] = []
+        var outputIds: [String?] = []
         for item in items {
             if case .Item(.FunctionToolCall(let call)) = item {
                 functionCallIds.append(call.call_id)
@@ -289,7 +289,7 @@ extension LLMOpenAIResponsesInferenceTests {
     @MainActor
     @Test("Clearing the context starts a fresh server-side conversation")
     func clearingTheContextResetsTheConversation() async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "Hello!")
 
         // A full successful round leaves the conversation held server-side.
@@ -314,8 +314,8 @@ extension LLMOpenAIResponsesInferenceTests {
             Issue.record("Expected a JSON body")
             return
         }
-        #expect(body.value2.previous_response_id == nil)
-        guard case .case2(let items) = body.value3.input else {
+        #expect(body.value1.value2.previous_response_id == nil)
+        guard let items = body.value2.input?.value2 else {
             Issue.record("Expected a list of input items")
             return
         }
@@ -325,7 +325,7 @@ extension LLMOpenAIResponsesInferenceTests {
     @MainActor
     @Test("A schema's functions are advertised as tools")
     func advertisesTools() async throws {
-        let session = try makeSession(modelType: .gpt5_mini) {
+        let session = try makeSession(modelType: .gpt5_4_mini) {
             LLMOpenAITestFunction()
         }
         session.context.append(userMessage: "Hello!")
@@ -335,7 +335,7 @@ extension LLMOpenAIResponsesInferenceTests {
             Issue.record("Expected a JSON body")
             return
         }
-        let tools = try #require(body.value2.tools)
+        let tools = try #require(body.value1.value2.tools)
         #expect(tools.count == 1)
         guard case .function(let tool) = tools[0] else {
             Issue.record("Expected a function tool, got \(tools[0])")

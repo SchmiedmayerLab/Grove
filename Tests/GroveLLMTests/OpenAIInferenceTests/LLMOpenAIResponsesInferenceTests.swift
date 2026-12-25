@@ -40,7 +40,7 @@ class LLMOpenAIResponsesInferenceTests: LLMOpenAIInferenceTests {
     @MainActor
     @Test("Streamed text deltas are yielded and injected into the context")
     func streamsTextOutput() async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "Hello!")
 
         let client = MockChatClient()
@@ -71,7 +71,7 @@ class LLMOpenAIResponsesInferenceTests: LLMOpenAIInferenceTests {
     @MainActor
     @Test("Reasoning summaries land in thinking entities that share the interaction of the response")
     func streamsReasoningSummaries() async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "Why?")
 
         let client = MockChatClient()
@@ -104,7 +104,7 @@ class LLMOpenAIResponsesInferenceTests: LLMOpenAIInferenceTests {
     @MainActor
     @Test("A thinking placeholder that never receives a summary is not left dangling")
     func discardsEmptyThinkingPlaceholder() async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "Hi")
 
         let client = MockChatClient()
@@ -128,7 +128,7 @@ class LLMOpenAIResponsesInferenceTests: LLMOpenAIInferenceTests {
     @MainActor
     @Test("A requested tool is executed and its output is fed back in a second request")
     func executesFunctionCalls() async throws {
-        let session = try makeSession(modelType: .gpt5_mini) {
+        let session = try makeSession(modelType: .gpt5_4_mini) {
             LLMOpenAITestFunction()
         }
         session.context.append(userMessage: "Run the test")
@@ -175,8 +175,8 @@ class LLMOpenAIResponsesInferenceTests: LLMOpenAIInferenceTests {
         // The follow-up request continues the server-side conversation, and carries only the tool output —
         // not the model's own turn, which the server already holds.
         let body = try #require(secondRequestInput)
-        #expect(body.value2.previous_response_id == "resp_0")
-        guard case .case2(let items) = body.value3.input else {
+        #expect(body.value1.value2.previous_response_id == "resp_0")
+        guard let items = body.value2.input?.value2 else {
             Issue.record("Expected a list of input items")
             return
         }
@@ -191,7 +191,7 @@ class LLMOpenAIResponsesInferenceTests: LLMOpenAIInferenceTests {
     @MainActor
     @Test("A failed response surfaces as an error and leaves no incomplete thinking entity behind")
     func surfacesResponseFailure() async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "Hello!")
 
         let client = MockChatClient()
@@ -215,7 +215,7 @@ class LLMOpenAIResponsesInferenceTests: LLMOpenAIInferenceTests {
     @MainActor
     @Test("A Responses tool round reports both requests and completes after the second")
     func reportsToolRoundRequests() async throws {
-        let session = try makeSession(modelType: .gpt5_mini) {
+        let session = try makeSession(modelType: .gpt5_4_mini) {
             LLMOpenAITestFunction()
         }
         session.context.append(userMessage: "Run the test")
@@ -256,7 +256,7 @@ class LLMOpenAIResponsesInferenceTests: LLMOpenAIInferenceTests {
     @MainActor
     @Test("A failed response delivers its failed outcome before the stream throws and keeps delivered text")
     func reportsResponseFailure() async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "Hello!")
 
         let client = MockChatClient()
@@ -292,7 +292,7 @@ class LLMOpenAIResponsesInferenceTests: LLMOpenAIInferenceTests {
     @MainActor
     @Test(arguments: [false, true])
     func reportsTerminalUsageOnlyFromTerminalResponse(terminal: Bool) async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "Hello!")
         let client = MockChatClient()
         client.createResponseHandler = { _ in
@@ -322,7 +322,7 @@ class LLMOpenAIResponsesInferenceTests: LLMOpenAIInferenceTests {
     @MainActor
     @Test
     func incompleteTerminalUsageDoesNotInheritCountsFromEarlierEvents() async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "Hello!")
         let client = MockChatClient()
         client.createResponseHandler = { _ in
@@ -347,7 +347,7 @@ class LLMOpenAIResponsesInferenceTests: LLMOpenAIInferenceTests {
     @MainActor
     @Test(arguments: ["omitted", "null", "numeric", "conflicting", "missing-response"])
     func acceptsOnlyValidTerminalEnvelopes(variant: String) async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "Hello!")
         let client = MockChatClient()
         client.createResponseHandler = { _ in
@@ -384,7 +384,7 @@ class LLMOpenAIResponsesInferenceTests: LLMOpenAIInferenceTests {
     @MainActor
     @Test("Malformed and unrecognized events are skipped rather than aborting the stream")
     func toleratesUnknownEvents() async throws {
-        let session = try makeSession(modelType: .gpt5_mini)
+        let session = try makeSession(modelType: .gpt5_4_mini)
         session.context.append(userMessage: "Hello!")
 
         let client = MockChatClient()
@@ -412,7 +412,7 @@ class LLMOpenAIResponsesInferenceTests: LLMOpenAIInferenceTests {
     @MainActor
     @Test("System prompts are hoisted into `instructions`, and a reasoning model requests summaries")
     func buildsRequestFromSchema() async throws {
-        let session = try makeSession(modelType: .gpt5_mini, systemPrompt: "You are terse.")
+        let session = try makeSession(modelType: .gpt5_4_mini, systemPrompt: "You are terse.")
         session.context.append(systemMessage: "You are terse.", to: .leadingSystemMessages)
         session.context.append(userMessage: "Hello!")
 
@@ -423,13 +423,13 @@ class LLMOpenAIResponsesInferenceTests: LLMOpenAIInferenceTests {
             return
         }
 
-        #expect(body.value3.instructions == "You are terse.")
-        #expect(body.value3.stream == true)
-        #expect(body.value2.previous_response_id == nil)
-        #expect(body.value2.reasoning?.summary == .auto)
+        #expect(body.value1.value3.instructions == "You are terse.")
+        #expect(body.value1.value3.stream == true)
+        #expect(body.value1.value2.previous_response_id == nil)
+        #expect(body.value1.value3.reasoning?.summary == .auto)
 
         // The system message goes into `instructions`, so only the user message remains as an input item.
-        guard case .case2(let items) = body.value3.input else {
+        guard let items = body.value2.input?.value2 else {
             Issue.record("Expected a list of input items")
             return
         }
@@ -439,7 +439,7 @@ class LLMOpenAIResponsesInferenceTests: LLMOpenAIInferenceTests {
     @MainActor
     @Test("A non-reasoning model does not request reasoning summaries")
     func omitsReasoningForNonReasoningModels() async throws {
-        let session = try makeSession(modelType: .gpt5_chat)
+        let session = try makeSession(modelType: .gpt4_1_mini)
         session.context.append(userMessage: "Hello!")
 
         let query = try await session.openAIResponsesQuery()
@@ -447,7 +447,7 @@ class LLMOpenAIResponsesInferenceTests: LLMOpenAIInferenceTests {
             Issue.record("Expected a JSON body")
             return
         }
-        #expect(body.value2.reasoning == nil)
+        #expect(body.value1.value3.reasoning == nil)
     }
 
 

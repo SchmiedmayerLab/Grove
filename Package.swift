@@ -165,8 +165,8 @@ var dependencies: [Package.Dependency] = [
     .package(url: "https://github.com/apple/swift-algorithms.git", from: "1.2.1"),
     .package(url: "https://github.com/apple/swift-async-algorithms.git", from: "1.1.3"),
     .package(url: "https://github.com/apple/swift-atomics.git", from: "1.2.0"),
-    // 1.7.0 references swift_initBorrow, absent before iOS 27.
-    .package(url: "https://github.com/apple/swift-collections.git", "1.1.4"..<"1.7.0"),
+    // 1.7.0 references swift_initBorrow, absent before iOS 27; 1.7.1 no longer does.
+    .package(url: "https://github.com/apple/swift-collections.git", from: "1.7.1"),
     // CryptoKit's HMAC API for the Linux legs; Apple platforms keep CryptoKit itself.
     .package(url: "https://github.com/apple/swift-crypto.git", "4.0.0"..<"6.0.0"),
     .package(url: "https://github.com/apple/swift-log.git", from: "1.6.2"),
@@ -1172,11 +1172,7 @@ var targets: [Target] = [
             .target(name: "GroveViews", condition: applePlatformsOnly),
             .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime")
         ],
-        exclude: targetExcludes("GeneratedOpenAIClient", additional: [
-            "package.json",
-            "preprocess-openapi-spec.js",
-            "package-lock.json"
-        ]),
+        exclude: targetExcludes("GeneratedOpenAIClient"),
         resources: [
             .process("Resources")
         ],
@@ -1190,7 +1186,9 @@ var targets: [Target] = [
             .target(name: "GroveTesting"),
             .target(name: "GroveChat"),
             .target(name: "GroveLLM"),
+            .target(name: "GroveLLMAnthropic"),
             .target(name: "GroveLLMFoundationModels"),
+            .target(name: "GroveLLMGemini"),
             .target(name: "GroveLLMOpenAI"),
             .target(name: "GroveLLMOpenAIRealtime")
         ],

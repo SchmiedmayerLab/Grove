@@ -19,7 +19,7 @@ struct LLMOpenAIImageStreamingTests {
         let platform = LLMOpenAIPlatform(configuration: .init(authToken: .constant("mocked-token")))
         let session = LLMOpenAISession(
             platform,
-            schema: .init(parameters: .init(modelType: .gpt5_mini), injectIntoContext: true),
+            schema: .init(parameters: .init(modelType: .gpt5_4_mini), injectIntoContext: true),
             keychainStorage: nil
         )
         let platformTask = Task { await platform.run() }

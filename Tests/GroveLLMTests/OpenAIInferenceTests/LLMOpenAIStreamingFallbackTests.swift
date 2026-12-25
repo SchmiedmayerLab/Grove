@@ -65,7 +65,7 @@ final class LLMOpenAIStreamingFallbackTests {
         guard case let .json(body) = input.body else {
             return false
         }
-        return body.value3.stream ?? false
+        return body.value1.value3.stream ?? false
     }
 
     /// The client the session builds, on the given transport.
@@ -520,7 +520,7 @@ extension LLMOpenAIStreamingFallbackTests {
         platformTask = Task { await platform.run() }
 
         return platform(
-            with: LLMOpenAISchema(parameters: .init(modelType: .gpt5_mini), injectIntoContext: true, functions)
+            with: LLMOpenAISchema(parameters: .init(modelType: .gpt5_4_mini), injectIntoContext: true, functions)
         )
     }
 }

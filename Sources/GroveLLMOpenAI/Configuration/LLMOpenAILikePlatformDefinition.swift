@@ -107,6 +107,11 @@ public protocol LLMOpenAILikePlatformModelType: Hashable, RawRepresentable<Strin
     /// answers for its own models instead of the answer being inferred from the identifier. Defaults to `true`.
     var supportsSamplingControls: Bool { get }
 
+    /// Whether this model accepts a ``LLMOpenAIModelParameters/ResponseFormat``.
+    ///
+    /// An OpenAI-compatible API can reject the formats with a `400`. Defaults to `true`.
+    var supportsResponseFormat: Bool { get }
+
     /// Whether this model can draw images with the platform's hosted image generation tool.
     ///
     /// When `true` and ``LLMOpenAILikeSchema/generatesImages`` is set, `GroveLLMOpenAI` offers the tool on
@@ -134,6 +139,10 @@ extension LLMOpenAILikePlatformModelType {
     }
 
     public var supportsSamplingControls: Bool { // swiftlint:disable:this missing_docs
+        true
+    }
+
+    public var supportsResponseFormat: Bool { // swiftlint:disable:this missing_docs
         true
     }
 

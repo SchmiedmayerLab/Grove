@@ -58,6 +58,7 @@
 #   has_ui_jobs=true|false
 #   has_fhir_conformance=true|false
 #   fhir_components=healthkit,providers,questionnaire,sensor
+#   has_openapi_preprocessor=true|false
 #   affected=GroveAccount,GroveViews
 #   runner_note=<why Scripts/ci-job-durations.toml needs a refresh, or empty>
 import argparse
@@ -157,6 +158,9 @@ FHIR_PACKAGES = {
     "GroveSensorKit",
     "GroveSensorKitFHIR",
 }
+
+# A standalone package outside the root manifest, tested by a job of its own.
+OPENAPI_PREPROCESSOR_PREFIX = "Tools/OpenAPIPreprocessor/"
 
 # Targets of those packages that only draw UI: no conformance lane emits anything from them.
 FHIR_UI_DIRECTORIES = {"GroveQuestionnaireUI", "XCTGroveQuestionnaire"}
@@ -590,7 +594,7 @@ def changes_shared_fhir(path):
     return DIR2PKG.get(parts[1]) in FHIR_PACKAGES - set().union(*FHIR_COMPONENT_PACKAGES.values())
 
 
-def write_outputs(unit, ui, run_fhir_conformance, fhir_components, affected, runner_note=""):
+def write_outputs(unit, ui, run_fhir_conformance, fhir_components, affected, runner_note="", test_openapi_preprocessor=False):
     lines = [
         f'matrix={json.dumps({"include": unit})}',
         f'ui_matrix={json.dumps({"include": ui})}',
@@ -598,6 +602,7 @@ def write_outputs(unit, ui, run_fhir_conformance, fhir_components, affected, run
         f'has_ui_jobs={"true" if ui else "false"}',
         f'has_fhir_conformance={"true" if run_fhir_conformance else "false"}',
         f'fhir_components={",".join(sorted(fhir_components)) if fhir_components else "(none)"}',
+        f'has_openapi_preprocessor={"true" if test_openapi_preprocessor else "false"}',
         f'affected={",".join(sorted(affected)) if affected else "(none)"}',
         f"runner_note={runner_note}",
     ]
@@ -786,8 +791,9 @@ def main():
     durations = load_job_durations() if floating else None
     routing = route_unit_jobs(floating, placed, durations) if durations else []
     runner_note = durations_note(durations, floating, datetime.date.today()) if durations else ""
+    test_openapi_preprocessor = run_all or any(path.startswith(OPENAPI_PREPROCESSOR_PREFIX) for path in changed)
 
-    write_outputs(unit, ui, run_fhir_conformance, fhir_components, affected, runner_note)
+    write_outputs(unit, ui, run_fhir_conformance, fhir_components, affected, runner_note, test_openapi_preprocessor)
     sys.stderr.write(
         f"[affected-test-matrix] run_all={run_all} affected={sorted(affected)} "
         f"unit_jobs={len(unit)} ui_jobs={len(ui)} fhir_components={sorted(fhir_components)}\n"

@@ -13,10 +13,19 @@ multi-ecosystem-groups:
       interval: "weekly"
 updates:
   - package-ecosystem: "github-actions"
-    directory: "/"
+    directories:
+      - "/"
+      - "/.github/actions/*"
     patterns: ["*"]
+    cooldown:
+      default-days: 7
+      exclude: ["SchmiedmayerLab/*"]
     multi-ecosystem-group: "weekly-dependencies"
   - package-ecosystem: "swift"
-    directory: "/"
+    directories:
+      - "/"
+      - "/Tools/OpenAPIPreprocessor"
     patterns: ["*"]
+    cooldown:
+      default-days: 7
     multi-ecosystem-group: "weekly-dependencies"

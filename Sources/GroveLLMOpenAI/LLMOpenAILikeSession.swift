@@ -19,7 +19,7 @@ import Synchronization
 /// Represents an ``LLMOpenAILikeSchema`` in execution.
 ///
 /// The ``LLMOpenAILikeSession`` is the executable version of the OpenAI LLM containing context and state as defined by the ``LLMOpenAILikeSchema``.
-/// It provides access to text-based models from OpenAI, such as GPT-3.5 or GPT-4.
+/// It provides access to text-based models from OpenAI, such as GPT-6.
 ///
 /// The inference is started by ``LLMOpenAILikeSession/generate()``, returning an `AsyncThrowingStream` and can be cancelled via ``LLMOpenAILikeSession/cancel()``.
 /// The ``LLMOpenAISession`` exposes its current state via the ``LLMOpenAILikeSession/context`` property, containing all the conversational history with the LLM.
@@ -50,7 +50,7 @@ import Synchronization
 ///                 let llmSession: LLMOpenAISession = runner(
 ///                     with: LLMOpenAISchema(
 ///                         parameters: .init(
-///                             modelType: .gpt4o,
+///                             modelType: .gpt6_2_sol,
 ///                             systemPrompt: "You're a helpful assistant that answers questions from users.",
 ///                             overwritingAuthToken: "abc123"
 ///                         )

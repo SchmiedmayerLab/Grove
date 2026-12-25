@@ -56,15 +56,15 @@ extension ContentView {
             case .llmMockChat:
                 LLMMockChatTestView()
             case .llmOpenAI:
-                LLMOpenAILikeChatTestView<OpenAIPlatformDefinition>(model: .gpt4o)
+                LLMOpenAILikeChatTestView<OpenAIPlatformDefinition>(model: .gpt6_2_sol)
             case .llmLocal:
                 LLMLocalTestView()
             case .llmOpenAIRealtime:
                 LLMOpenAIRealtimeTestView()
             case .llmAnthropic:
-                LLMOpenAILikeChatTestView<AnthropicPlatformDefinition>(model: .opus4_6)
+                LLMOpenAILikeChatTestView<AnthropicPlatformDefinition>(model: .opus5_5)
             case .llmGemini:
-                LLMOpenAILikeChatTestView<GeminiPlatformDefinition>(model: .gemini2_5_pro)
+                LLMOpenAILikeChatTestView<GeminiPlatformDefinition>(model: .geminiHelium)
             case .llmFoundationModelsOnDevice:
                 if #available(iOS 27, macOS 27, visionOS 27, *) {
                     LLMFoundationModelsChatTestView(modelType: .onDevice)
