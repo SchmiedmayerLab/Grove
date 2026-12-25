@@ -160,8 +160,18 @@ extension LocalizationKey: Hashable {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension LocalizationKey: LosslessStringConvertible {
+    /// The language and region, such as `en-US`, with the script where the region does not imply it, such as `zh-Hans-HK`.
+    ///
+    /// Creating a key from its description results in an equal key.
     public var description: String {
-        language.minimalIdentifier + "-" + region.identifier
+        // The minimal identifier of a language can contain a region: `zh-Hant` becomes `zh-TW`.
+        let complete = language.withRegion(region)
+        guard let code = complete.languageCode?.identifier, let script = complete.script?.identifier else {
+            return language.minimalIdentifier + "-" + region.identifier
+        }
+        let short = "\(code)-\(region.identifier)"
+        let impliesScript = Locale.Language(identifier: short).maximalIdentifier == complete.maximalIdentifier
+        return impliesScript ? short : "\(code)-\(script)-\(region.identifier)"
     }
 
     /// Attempts to create a Localization Key, by parsing the input.
