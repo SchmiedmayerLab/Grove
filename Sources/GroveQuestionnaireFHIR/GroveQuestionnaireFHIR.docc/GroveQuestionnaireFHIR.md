@@ -41,6 +41,8 @@ let questionnaire = try Questionnaire(resource, clock: .authored(storedResponse)
 
 A completed or amended response is exported with its calculated answers recomputed at `authored`, so that later evaluation agrees with what was stored.
 
+Items can nest up to ``GroveQuestionnaire/Questionnaire/maximumItemNesting`` levels; a deeper questionnaire throws `itemNestedTooDeeply`.
+
 Import keeps every `translation` extension on the questionnaire's text instead of resolving one language.
 The renderer picks the language to show with `Questionnaire.renderingLanguage(for:)`.
 
@@ -116,6 +118,7 @@ A kind with encoding support states the FHIR item type its questions are written
 ### Conversion
 
 - ``GroveQuestionnaire/Questionnaire/init(_:clock:using:)``
+- ``GroveQuestionnaire/Questionnaire/maximumItemNesting``
 - ``GroveQuestionnaire/QuestionnaireClock/authored(_:)``
 - ``ModelsR4/Questionnaire/init(_:repositoryID:)``
 - ``ModelsR4/QuestionnaireResponse/init(_:subject:author:source:status:identifier:repositoryID:renderedIn:authored:authoredTimeZone:)``

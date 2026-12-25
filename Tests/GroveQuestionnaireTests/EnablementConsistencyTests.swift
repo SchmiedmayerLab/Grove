@@ -172,13 +172,52 @@ struct EnablementConsistencyTests {
         #expect(conditions == expected)
     }
 
-    /// FHIRModels decodes at most 64 levels of JSON, which are 32 levels of items with conditions. Tests run on a thread with a stack
-    /// of 544 KB, like any concurrent work of an app.
+    /// Tests run on a thread with a stack of 544 KB, like any concurrent work of an app.
     @Test
     func deeplyNestedQuestionsImportAndExport() throws {
-        let questionnaire = try Self.form([Self.nestedQuestions(30)])
-        #expect(questionnaire.sections.flatMap(\.tasks).count == 30)
+        let limit = GroveQuestionnaire.Questionnaire.maximumItemNesting
+        let questionnaire = try Self.form([Self.nestedQuestions(limit)])
+        #expect(questionnaire.sections.flatMap(\.tasks).count == limit)
         #expect(try ModelsR4.Questionnaire(questionnaire).item?.count == 1)
+    }
+
+    /// FHIRModels decodes up to 31 levels of items with conditions.
+    @Test(arguments: ["boolean", "group"], [GroveQuestionnaire.Questionnaire.maximumItemNesting + 1, 31])
+    func itemsBeyondTheNestingLimitAreRefused(type: String, depth: Int) throws {
+        let nested = type == "boolean" ? Self.nestedQuestions(depth) : (0..<depth).reversed().reduce(JSONObject()) { child, level in
+            Self.item("q\(level)", child.isEmpty ? "boolean" : "group", adding: child.isEmpty ? [:] : ["item": [child]])
+        }
+        let expected = "q\(GroveQuestionnaire.Questionnaire.maximumItemNesting)"
+        #expect {
+            try Self.form([Self.item("first", "boolean"), nested])
+        } throws: { error in
+            guard case GroveQuestionnaire.Questionnaire.ConversionError.itemNestedTooDeeply(let linkId) = error else {
+                return false
+            }
+            return linkId == expected
+        }
+    }
+
+    /// Every answer nests four levels deeper than the one of its enclosing question, so the limit keeps the response decodable.
+    @Test
+    func aCodedAnswerAtTheNestingLimitIsRead() throws {
+        let limit = GroveQuestionnaire.Questionnaire.maximumItemNesting
+        let coding: JSONObject = ["system": "https://example.org/drinks", "code": "tea"]
+        let question = (1..<limit).reduce(Self.item("leaf", "choice", adding: ["answerOption": [["valueCoding": coding]]])) { child, level in
+            Self.item("q\(level)", "boolean", adding: ["item": [child]])
+        }
+        let answer = (1..<limit).reduce(["linkId": "leaf", "answer": [["valueCoding": coding]]] as JSONObject) { child, level in
+            ["linkId": "q\(level)", "answer": [["valueBoolean": true, "item": [child]] as JSONObject]]
+        }
+        #expect(try Self.form([question]).sections.flatMap(\.tasks).count == limit)
+        #expect(!(try Self.issues([question], answers: [answer])).contains { [.serialization, .enableWhenEvaluation].contains($0.code) })
+        #expect(try Self.evaluate([question], answers: [answer]).occurrences.last?.answers.count == 1)
+    }
+
+    /// A draft is evaluated as deep as its JSON may nest, although the import refuses it.
+    @Test
+    func theDeepestReadableQuestionnaireIsEvaluated() throws {
+        #expect(try Self.evaluate([Self.nestedQuestions(30)], answers: []).occurrences.count == 30)
     }
 
     /// Help with a condition of its own beneath a conditional question exports the conditions of both.

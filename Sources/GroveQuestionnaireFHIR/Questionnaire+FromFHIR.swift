@@ -61,6 +61,8 @@ extension GroveQuestionnaire.Questionnaire {
         case quantityBoundWithComparator(taskLinkId: String)
         /// An `enableWhen` condition of the item can never be evaluated, because of its operator or the answer it states.
         case unevaluableCondition(taskLinkId: String, question: String, problem: QuestionnaireEnablement.Condition.Problem)
+        /// The item lies deeper than ``GroveQuestionnaire/Questionnaire/maximumItemNesting``.
+        case itemNestedTooDeeply(taskLinkId: String)
         /// Some unspecified problem was encountered.
         case other(String)
         
@@ -77,6 +79,8 @@ extension GroveQuestionnaire.Questionnaire {
                 "A quantity bound of item '\(taskLinkId)' has a comparator, which no answer can satisfy."
             case let .unevaluableCondition(taskLinkId, question, problem):
                 "The condition on item '\(taskLinkId)' about question '\(question)' cannot be evaluated: \(Self.reason(for: problem))."
+            case .itemNestedTooDeeply(let taskLinkId):
+                "Item '\(taskLinkId)' lies deeper than \(GroveQuestionnaire.Questionnaire.maximumItemNesting) levels of items."
             case .other(let message):
                 message
             }
@@ -94,6 +98,12 @@ extension GroveQuestionnaire.Questionnaire {
         }
     }
     
+    /// How many levels of items a Questionnaire may nest, a top-level item being the first.
+    ///
+    /// The limit keeps the import within the stack of a thread. It also keeps every response readable: FHIRModels decodes 64
+    /// levels, and an answer to a nested question lies four levels deeper than the answer that encloses it.
+    public static var maximumItemNesting: Int { 12 }
+
     /// Creates a Grove `Questionnaire` from a FHIR R4 `Questionnaire`.
     ///
     /// - parameter other: A FHIR R4 Questionnaire
@@ -106,6 +116,8 @@ extension GroveQuestionnaire.Questionnaire {
         clock: QuestionnaireClock,
         using options: ConversionOptions = .init()
     ) throws(ConversionError) {
+        // The conversion calls itself for each level, so this comes before everything else.
+        try Self.refuseDeepNesting(in: other)
         let conversionClock = FHIRPathClock(instant: clock.instant(), timeZone: clock.timeZone)
         let rules = try Self.enableWhenRules(of: other)
         try Self.refuseUnevaluableConditions(in: rules)
@@ -219,6 +231,16 @@ extension GroveQuestionnaire.Questionnaire {
         warnings += identityWarnings(in: other.item ?? [])
         warnings += conditionWarnings(in: rules)
         return warnings
+    }
+
+    private static func refuseDeepNesting(in other: ModelsR4.Questionnaire) throws(ConversionError) {
+        var level = other.item ?? []
+        for _ in 0..<maximumItemNesting {
+            level = level.flatMap { $0.item ?? [] }
+        }
+        if let item = level.first {
+            throw .itemNestedTooDeeply(taskLinkId: item.linkId.value?.string ?? "?")
+        }
     }
 
     private static func enableWhenRules(of other: ModelsR4.Questionnaire) throws(ConversionError) -> PairEnableWhenRules {
