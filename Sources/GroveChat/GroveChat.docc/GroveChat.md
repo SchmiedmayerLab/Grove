@@ -236,7 +236,7 @@ struct ConversationView: View {
     var body: some View {
         ChatView($chat)
             .chatEmptyState("Ask About Your Medication", description: "Answers come from your care team's guidance.")
-            .chatGenerating(session.state.representation == .processing, queuePaused: lastError != nil) {
+            .chatGenerating([.generating, .paused, .callingTools].contains(session.state), queuePaused: lastError != nil) {
                 session.cancel()
             }
             .chatError(lastError) {

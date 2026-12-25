@@ -174,7 +174,7 @@ extension LLMLocalSession {
         modelContext: ModelContext,
         gate: InferenceGate
     ) throws -> (AsyncStream<Generation>, Task<Void, Never>) {
-        // Reading the tokens of the prompt already uses the GPU.
+        // Reading the tokens of the prompt already uses the GPU, as it converts them to `Int`.
         gate.checkpoint()
         
         var configuration = modelContext.configuration

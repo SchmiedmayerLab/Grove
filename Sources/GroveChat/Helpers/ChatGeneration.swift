@@ -46,7 +46,7 @@ extension View {
     ///
     /// ```swift
     /// ChatView($chat)
-    ///     .chatGenerating(llm.state.representation == .processing) {
+    ///     .chatGenerating([.generating, .paused, .callingTools].contains(llm.state)) {
     ///         llm.cancel()
     ///     }
     /// ```
