@@ -150,8 +150,10 @@ struct GuideFormComparisonTests {
             let condition = try #require(entry["conditionAnswer"] as? JSONObject)
             let operation = try #require(entry["operator"] as? String)
             guard id != Self.undecodableCase else {
-                #expect(throws: DecodingError.self, "\(id)") {
+                #expect("\(id)") {
                     try Self.form(condition: condition, operation: operation, answers: answers)
+                } throws: { error in
+                    "\(error)".contains("invalidSecond")
                 }
                 continue
             }
