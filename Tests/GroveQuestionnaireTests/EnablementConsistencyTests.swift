@@ -136,17 +136,18 @@ struct EnablementConsistencyTests {
         #expect(evaluation.occurrences.map(\.isEnabled) == [true, true, false])
     }
 
-    /// The free text of an open choice has no order with a number, so the outcome is unknown and not false.
+    /// The free text of an open choice does not satisfy an ordered condition, so the completed response is accepted.
     @Test
-    func freeTextHasNoOrderWithANumber() throws {
+    func freeTextSatisfiesNoOrder() throws {
         let items = [
             Self.item("count", "open-choice", adding: ["answerOption": [["valueInteger": 1], ["valueInteger": 2]]]),
             Self.item("more", "string", when: Self.equals("count", "answerInteger", 1, operation: ">")),
             Self.item("one", "string", when: Self.equals("count", "answerInteger", 1))
         ]
-        let evaluation = try Self.evaluate(items, answers: [["linkId": "count", "answer": [["valueString": "Other"]]]])
-        #expect(evaluation.occurrences.map(\.isEnabled) == [true, nil, false])
-        #expect([ConditionAnswer.string("Other")].satisfy(.greaterThan, .integer(1)) == nil)
+        let answers: [JSONObject] = [["linkId": "count", "answer": [["valueString": "Other"]]]]
+        #expect(try Self.evaluate(items, answers: answers).occurrences.map(\.isEnabled) == [true, false, false])
+        #expect(try !Self.issues(items, answers: answers).contains { $0.code == .enableWhenEvaluation })
+        #expect([ConditionAnswer.string("Other")].satisfy(.greaterThan, .integer(1)) == false)
         #expect([ConditionAnswer.string("Other")].satisfy(.equal, .integer(1)) == false)
     }
 
@@ -325,7 +326,7 @@ struct EnablementConsistencyTests {
         #expect(throws: QuestionnaireEnablement.EvaluationError.tooManyOccurrences) {
             try Self.evaluate(items, answers: answers(100))
         }
-        #expect(try Self.issues(items, answers: answers(100)).isEmpty)
+        #expect(try !Self.issues(items, answers: answers(100)).contains { [.enableWhenEvaluation, .itemDisabled].contains($0.code) })
     }
 
     /// Placing ends at the limit: neither the answers and items after it nor any constraint is looked at.

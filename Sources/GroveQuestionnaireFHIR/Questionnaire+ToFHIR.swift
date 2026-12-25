@@ -189,6 +189,7 @@ extension ModelsR4.Questionnaire {
         let context = FHIRExportContext(questionnaire)
         var items: [QuestionnaireItem] = []
         for section in questionnaire.sections {
+            let (section, groupCondition) = section.withExportableConditions()
             let sectionItems = try QuestionnaireItem.items(for: section, using: context)
             guard !sectionItems.isEmpty else {
                 continue
@@ -209,7 +210,8 @@ extension ModelsR4.Questionnaire {
             if !section.codes.isEmpty {
                 group.code = section.codes.map(\.fhirCoding)
             }
-            let extensions = (section.shortTitle.map { [.shortText($0)] } ?? []) + (section.observationExtraction?.fhirExtensions ?? [])
+            var extensions = (section.shortTitle.map { [.shortText($0)] } ?? []) + (section.observationExtraction?.fhirExtensions ?? [])
+            try group.applyCondition(groupCondition, using: context, extensions: &extensions)
             group.extension = extensions.isEmpty ? nil : extensions
             group.item = sectionItems
             items.append(group)

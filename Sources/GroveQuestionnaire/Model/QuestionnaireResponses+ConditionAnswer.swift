@@ -268,9 +268,9 @@ extension [ConditionAnswer] {
             for comparison in comparisons {
                 switch comparison {
                 case .ordered(let order) where accepted.contains(order): return true
-                // An open choice's free text is incomparable with the number its condition states and has no order with it.
-                case .unknown, .unordered, .incomparable: isOpen = true
-                case .ordered, .equal: continue
+                case .unknown, .unordered: isOpen = true
+                // An open choice's free text is neither above nor below the number its condition states.
+                case .ordered, .equal, .incomparable: continue
                 }
             }
             return isOpen ? nil : false

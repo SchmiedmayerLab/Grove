@@ -389,7 +389,7 @@ enum PairCondition {
         }
     }
 
-    /// Whether the answer satisfies an ordered operator; `nil` when its order is unknown.
+    /// Whether the answer satisfies an ordered operator; `nil` when its order is unknown. An answer of another kind does not.
     private func satisfies(_ operation: String, _ expected: Self) -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
         switch order(comparedTo: expected) {
         case .ordered(let result):
@@ -400,8 +400,8 @@ enum PairCondition {
             default: result != .orderedDescending
             }
         case .unknown: nil
-        // Such as an open choice's free text, which has no order with the number its condition states.
-        case .incomparable: nil
+        // Such as an open choice's free text, which is neither above nor below the number its condition states.
+        case .incomparable: false
         }
     }
 }

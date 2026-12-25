@@ -1,0 +1,105 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import Foundation
+import GroveQuestionnaire
+import GroveQuestionnaireFHIR
+import ModelsR4
+import Testing
+
+
+/// Questionnaires whose nested items combine `all` and `any`, which one `enableWhen` cannot state.
+struct ConditionExportTests {
+    struct Example: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        /// The items after the questions `a`, `b`, `c` and `d`, as JSON.
+        let items: String
+    }
+
+    private static let either = #""enableBehavior":"any","enableWhen":[\#(isTrue("a")),\#(isTrue("b"))]"#
+    private static let otherEither = #""enableBehavior":"any","enableWhen":[\#(isTrue("c")),\#(isTrue("d"))]"#
+    private static let both = #""enableBehavior":"all","enableWhen":[\#(isTrue("c")),\#(isTrue("d"))]"#
+    private static let examples = [
+        Example(testDescription: "A question with a condition in a group with two", items: #"""
+            {"linkId":"group","type":"group",\#(either),"item":[
+              {"linkId":"first","type":"boolean","enableWhen":[\#(isTrue("c"))]},{"linkId":"second","type":"boolean"}]}
+            """#),
+        Example(testDescription: "A question and its group with two conditions each", items: #"""
+            {"linkId":"group","type":"group",\#(either),"item":[{"linkId":"first","type":"boolean",\#(otherEither)}]}
+            """#),
+        Example(testDescription: "Two conditions in a group with other two", items: #"""
+            {"linkId":"group","type":"group",\#(both),"item":[
+              {"linkId":"first","type":"boolean",\#(either)},{"linkId":"second","type":"boolean"}]}
+            """#),
+        Example(testDescription: "A question with two conditions beneath a question", items: #"""
+            {"linkId":"parent","type":"boolean","item":[{"linkId":"child","type":"boolean",\#(either)}]}
+            """#),
+        Example(testDescription: "A question with a condition beneath one with two in a group with other two", items: #"""
+            {"linkId":"group","type":"group",\#(either),"item":[
+              {"linkId":"parent","type":"boolean",\#(otherEither),"item":[
+                {"linkId":"child","type":"boolean","enableWhen":[\#(isTrue("a"))]},
+                {"linkId":"help","type":"display","enableWhen":[{"question":"parent","operator":"exists","answerBoolean":true}]}]}]}
+            """#)
+    ]
+
+    private static func isTrue(_ question: String) -> String {
+        #"{"question":"\#(question)","operator":"=","answerBoolean":true}"#
+    }
+
+    private static func questionnaire(_ items: String) throws -> ModelsR4.Questionnaire {
+        let questions = ["a", "b", "c", "d"].map { #"{"linkId":"\#($0)","type":"boolean"}"# }.joined(separator: ",")
+        return try JSONDecoder().decode(ModelsR4.Questionnaire.self, from: Data(#"""
+            {"resourceType":"Questionnaire","url":"https://example.org/Questionnaire/conditions","version":"1.0.0",
+             "status":"active","language":"en-US","item":[\#(questions),\#(items)]}
+            """#.utf8))
+    }
+
+    /// Whether each question and display is enabled, by its linkId, once the questions `answered` are answered with yes.
+    ///
+    /// Groups are left out: a group and its only question can exchange their conditions.
+    private static func enabled(in questionnaire: ModelsR4.Questionnaire, answered: Set<String>) throws -> [String: Bool] {
+        let enablement = try QuestionnaireEnablement(questionnaire: JSONEncoder().encode(questionnaire))
+        func answers(_ items: [QuestionnaireItem]) -> [[String: Any]] {
+            items.compactMap { item in
+                guard let linkId = item.linkId.value?.string else {
+                    return nil
+                }
+                let nested = answers(item.item ?? [])
+                if item.type.value == .group {
+                    return nested.isEmpty ? nil : ["linkId": linkId, "item": nested]
+                }
+                guard answered.contains(linkId) else {
+                    return nil
+                }
+                let answer: [String: Any] = nested.isEmpty ? ["valueBoolean": true] : ["valueBoolean": true, "item": nested]
+                return ["linkId": linkId, "answer": [answer]]
+            }
+        }
+        let evaluation = try enablement.evaluate(answers: JSONSerialization.data(withJSONObject: answers(questionnaire.item ?? [])))
+        return try Dictionary(uniqueKeysWithValues: evaluation.occurrences.compactMap { occurrence in
+            let item = enablement.items[occurrence.item]
+            return item.type == "group" ? nil : (try #require(item.linkId), try #require(occurrence.isEnabled))
+        })
+    }
+
+    /// The export enables the same items as the imported questionnaire, for every combination of answers.
+    @Test(arguments: examples)
+    func exportKeepsTheEnablement(example: Example) throws {
+        let source = try Self.questionnaire(example.items)
+        let exported = try ModelsR4.Questionnaire(GroveQuestionnaire.Questionnaire(source, clock: questionnaireResponseTestClock))
+        let questions = ["a", "b", "c", "d", "parent"]
+        for combination in 0..<(1 << questions.count) {
+            let answered = Set(questions.enumerated().filter { combination & (1 << $0.offset) != 0 }.map(\.element))
+            #expect(try Self.enabled(in: exported, answered: answered) == Self.enabled(in: source, answered: answered), "\(answered.sorted())")
+        }
+        // The form reads the same questionnaire from its export.
+        let imported = try GroveQuestionnaire.Questionnaire(exported, clock: questionnaireResponseTestClock)
+        let original = try GroveQuestionnaire.Questionnaire(source, clock: questionnaireResponseTestClock)
+        #expect(imported.sections.flatMap(\.tasks).map(\.enabledCondition) == original.sections.flatMap(\.tasks).map(\.enabledCondition))
+    }
+}
