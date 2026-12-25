@@ -206,7 +206,7 @@ final class BasicTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(waitUntil(timeout: 3) { app.keyboards.firstMatch.exists }, "a tap on the unit brings the keyboard back")
         XCTAssert(decimalField.hasKeyboardFocus, "for the field beside it")
         app.typeText("7")
-        XCTAssertEqual(questionnaire.question("t1").fieldValue, "7")
+        XCTAssert(waitUntil(timeout: 3) { questionnaire.question("t1").fieldValue == "7" })
     }
 }
 
