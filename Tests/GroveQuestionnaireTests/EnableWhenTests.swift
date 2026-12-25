@@ -1160,6 +1160,34 @@ struct EnableWhenTests {
         #expect(try disagreements(answeringEnabled: cases.map(\.id).filter { !uncoded.contains($0) }, in: exported).isEmpty)
     }
 
+    /// A condition quantity with a unit code and no system is not valid FHIR (`qty-3`), and the guide leaves the condition
+    /// without an outcome, so the import does not complete the unit from the question, whether or not the question's
+    /// unit has a system.
+    @Test(arguments: [
+        ("http://unitsofmeasure.org", 80, "kg", .greaterThanOrEqual), (nil, 5, "mg", .equal)
+    ] as [(String?, Int, String, QuestionnaireItemOperator)])
+    func conditionUnitCodeWithoutASystemIsRefused(
+        questionSystem: String?, value: Int, code: String, operation: QuestionnaireItemOperator
+    ) throws {
+        var source = item("source", .quantity)
+        source.extension = [Extension(
+            url: "http://hl7.org/fhir/StructureDefinition/questionnaire-unit",
+            value: .coding(Coding(
+                code: code.asFHIRStringPrimitive(), system: questionSystem.map { FHIRPrimitive(FHIRURI(stringLiteral: $0)) }
+            ))
+        )]
+        let quantity = Quantity(code: code.asFHIRStringPrimitive(), value: FHIRPrimitive(FHIRDecimal(Decimal(value))))
+        let target = item("target", .boolean, when: [condition("source", operation, .quantity(quantity))])
+        #expect {
+            try questionnaire([source, target])
+        } throws: { error in
+            guard case .other(let message)? = error as? GroveQuestionnaire.Questionnaire.ConversionError else {
+                return false
+            }
+            return message == "The quantity of an enableWhen condition has a unit code without a system"
+        }
+    }
+
     /// A date-time condition keeps the offset and the fraction of a second it is written with, on import and on
     /// export, so it names the same instant as in the pair rules.
     @Test
