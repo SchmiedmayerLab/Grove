@@ -35,8 +35,9 @@ let fhirModelsCondition: TargetDependencyCondition? = isLoweredDeploymentTargetE
     : nil
 
 /// The platforms that ship the SwiftUI-based layers. Linux gets the LLM core and the consent document model without them.
-let applePlatforms: [Platform] = [.iOS, .macOS, .macCatalyst, .visionOS, .tvOS, .watchOS]
-let applePlatformsOnly: TargetDependencyCondition? = .when(platforms: applePlatforms)
+let applePlatformsOnly: TargetDependencyCondition? = .when(
+    platforms: [.iOS, .macOS, .macCatalyst, .visionOS, .tvOS, .watchOS]
+)
 
 var defaultPlugins: [Target.PluginUsage] {
     enableSwiftLint ? [.plugin(name: "SwiftLintBuildToolPlugin", package: "SwiftLintPlugins")] : []
@@ -61,7 +62,7 @@ let fhirModelsDSTU2Condition: TargetDependencyCondition? = isLoweredDeploymentTa
     ? .when(platforms: [.iOS, .macOS, .macCatalyst, .visionOS, .tvOS, .linux], traits: [dstu2Trait])
     : .when(traits: [dstu2Trait])
 
-// Rich Markdown rendering is what the chat is expected to look like — tables, code blocks and all — so Textual is
+// Chats, consent forms, and questionnaires are expected to show rich Markdown with tables and code blocks, so Textual is
 // on unless a consumer deliberately turns it off, rather than something every app has to remember to ask for.
 let defaultEnabledTraits: Set<String> = if isLoweredDeploymentTargetEnabled {
     []
@@ -1412,6 +1413,7 @@ var targets: [Target] = [
     .target(
         name: "GroveQuestionnaireUI",
         dependencies: [
+            .target(name: "GroveFoundation"),
             .target(name: "GroveLocalization", condition: applePlatformsOnly),
             .target(name: "GroveQuestionnaire"),
             .target(name: "GroveQuestionnaireMacrosImpl"),
