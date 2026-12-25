@@ -19,7 +19,7 @@ extension LLMState: OperationState {
         switch self {
         case .uninitialized, .ready:
             .idle
-        case .generating, .loading, .callingTools:
+        case .generating, .paused, .loading, .callingTools:
             .processing
         case .error(let error):
             .error(error)

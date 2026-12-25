@@ -9,6 +9,7 @@
 #if MLX
 package import Foundation
 import GroveFoundation
+import GroveLLM
 import Hub
 import MLXLLM
 import MLXLMCommon
@@ -91,10 +92,7 @@ extension LLMLocalSession {
         }
         
         do {
-            let modelContainer = try await LLMModelFactory.shared.loadContainer(
-                from: Self.modelDirectory(for: self.schema.configuration.name),
-                using: TransformersTokenizerLoader(chatTemplate: self.schema.parameters.chatTemplate)
-            )
+            let modelContainer = try await loadModelContainer()
             await modelContainer.update { modelContext in
                 let extraEOSTokens = self.schema.parameters.extraEOSTokens
                 modelContext.configuration.extraEOSTokens = extraEOSTokens
@@ -120,6 +118,30 @@ extension LLMLocalSession {
             return false
         }
         return true
+    }
+    
+    /// Loads the model once the app is active, and again if the app became inactive while loading failed.
+    ///
+    /// Loading uses the GPU as well, but it cannot be paused.
+    private func loadModelContainer() async throws -> ModelContainer {
+        while true {
+            let gate = InferenceGate()
+            await gate.followAppActivity()
+            do {
+                return try await withTaskExecutorPreference(InferenceExecutor()) {
+                    gate.checkpoint()
+                    defer {
+                        gate.finish()
+                    }
+                    return try await LLMModelFactory.shared.loadContainer(
+                        from: Self.modelDirectory(for: self.schema.configuration.name),
+                        using: TransformersTokenizerLoader(chatTemplate: self.schema.parameters.chatTemplate)
+                    )
+                }
+            } catch where gate.wasInterrupted {
+                Self.logger.warning("GroveLLMLocal: Loading the model again, as the app was not active: \(error)")
+            }
+        }
     }
 #endif
 }

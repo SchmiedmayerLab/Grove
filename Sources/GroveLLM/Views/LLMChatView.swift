@@ -69,9 +69,9 @@ public struct LLMChatView<Session: LLMSession>: View {
 
     /// Whether the session is working on an answer, which is what puts the stop button in the composer.
     ///
-    /// Running a tool counts: the turn is still in flight and stopping it is still what the user means.
+    /// A paused generation and running a tool count: the turn is still in flight and stopping it is still what the user means.
     @MainActor private var isGenerating: Bool {
-        llm.state == .generating || llm.state == .callingTools
+        [.generating, .paused, .callingTools].contains(llm.state)
     }
 
     /// The failure to show under the conversation, if the last turn ended in one.
