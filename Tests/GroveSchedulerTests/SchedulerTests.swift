@@ -14,6 +14,7 @@ import Grove
 @_spi(APISupport)
 @testable import GroveScheduler
 import GroveTesting
+import SQLite3
 import SwiftData
 import Testing
 
@@ -829,13 +830,7 @@ struct SchedulerTests { // swiftlint:disable:this type_body_length
         }
         let didMigrateFlagUrl = schedulerDir.appending(component: Scheduler.didPerformIOS26MigrationFlagFilename)
         #expect(!fm.itemExists(at: didMigrateFlagUrl))
-        let copyInputFile = { (ext: String) in
-            let url = try #require(Bundle.module.url(forResource: "iOS26MigrationInput", withExtension: ext))
-            try fm.copyItem(at: url, to: schedulerDir.appending(component: "edu.stanford.spezi.scheduler.storage.\(ext)"))
-        }
-        try copyInputFile("sqlite")
-        try copyInputFile("sqlite-shm")
-        try copyInputFile("sqlite-wal")
+        _ = try copyIOS26MigrationInput(to: schedulerDir)
         try await withOnDiskScheduler(in: schedulerDir) { scheduler in
             #expect(fm.itemExists(at: didMigrateFlagUrl))
             let tasks = try scheduler.queryAllTasks()
@@ -858,6 +853,41 @@ struct SchedulerTests { // swiftlint:disable:this type_body_length
             )
             #expect(String(localized: task3.instructions) == "Task 3")
         }
+    }
+
+    /// Text that needs escaping in JSON must not fail the migration, which would keep the app from launching.
+    @Test
+    func iOS26MigrationOfTextWithSpecialCharacters() async throws {
+        let fm = FileManager.default // swiftlint:disable:this identifier_name
+        let schedulerDir = URL.temporaryDirectory.appending(component: UUID().uuidString, directoryHint: .isDirectory)
+        try fm.createDirectory(at: schedulerDir, withIntermediateDirectories: true)
+        defer {
+            try? fm.removeItem(at: schedulerDir)
+        }
+        let storeUrl = try copyIOS26MigrationInput(to: schedulerDir)
+        var database: OpaquePointer?
+        defer {
+            sqlite3_close(database)
+        }
+        try #require(sqlite3_open(storeUrl.path(percentEncoded: false), &database) == SQLITE_OK)
+        let update = #"UPDATE ZTASK SET ZKEY = 'Answer "yes"' || char(10) || 'or \ "no"' WHERE ZID = 'task3'"#
+        try #require(sqlite3_exec(database, update, nil, nil, nil) == SQLITE_OK)
+        try #require(sqlite3_changes(database) == 1)
+
+        try await withOnDiskScheduler(in: schedulerDir) { scheduler in
+            let task = try #require(try scheduler.queryAllTasks().first { $0.id == "task3" })
+            #expect(String(localized: task.instructions) == "Answer \"yes\"\nor \\ \"no\"")
+        }
+    }
+
+    /// Copies the store that was created before iOS 26 and returns the location of the copy.
+    private func copyIOS26MigrationInput(to directory: URL) throws -> URL {
+        let storeUrl = directory.appending(component: "edu.stanford.spezi.scheduler.storage.sqlite")
+        for suffix in ["", "-shm", "-wal"] {
+            let url = try #require(Bundle.module.url(forResource: "iOS26MigrationInput", withExtension: "sqlite\(suffix)"))
+            try FileManager.default.copyItem(at: url, to: URL(filePath: storeUrl.path(percentEncoded: false) + suffix))
+        }
+        return storeUrl
     }
 
     /// A store that can no longer be read must fail the check rather than report notification tasks.
