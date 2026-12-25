@@ -135,9 +135,12 @@ extension StudyBundle {
     /// If neither `locale` nor `fallbackLocale` leads to a file, it selects one in another language, so that a study written in one language
     /// is shown in that language.
     ///
-    /// - parameter fallbackLocale: The locale to use if there is no match for `locale`. With `nil`, with
-    ///     ``LocaleMatchingBehaviour/requirePerfectMatch`` and with ``LocaleMatchingBehaviour/custom(_:)``, only a file that matches
-    ///     under `localeMatchingBehaviour` is selected.
+    /// - parameter fileRef: The file to look up.
+    /// - parameter locale: The requested locale.
+    /// - parameter localeMatchingBehaviour: The rule by which a file matches a locale. With `requirePerfectMatch` or `custom(_:)`, a file
+    ///     that does not match is never selected.
+    /// - parameter fallbackLocale: The locale to use if there is no match for `locale`. With `nil`, a file that does not match is never
+    ///     selected.
     ///
     /// - returns: The `URL` of the resolved ``FileReference``, or `nil` if there is none.
     public func resolve(
