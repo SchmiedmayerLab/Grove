@@ -29,6 +29,8 @@ public enum LLMLocalModel: Sendable {
     case smolLM_135M_4bit
     /// Mistral, 7 Billion Parameters, Instruction-Tuned, Version 0.3, 4-bit Version
     case mistral7B4bit
+    /// Ministral 3, 3 Billion Parameters, Instruction-Tuned, Model 2512, 4-bit Version
+    case ministral3_3B_4bit
     /// Code Llama, 13 Billion Parameters, Instruction-Tuned, Hugging Face Format, 4-bit, MLX Version
     case codeLlama13b4bit
     /// Phi 2, Hugging Face Format, 4-bit, MLX Version
@@ -63,16 +65,32 @@ public enum LLMLocalModel: Sendable {
     case qwen3_4B_4bit
     /// Qwen 3, 8 Billion Parameters, 4-bit Version
     case qwen3_8B_4bit
+    /// Qwen 3.5, 0.8 Billion Parameters, 4-bit Version
+    case qwen3_5_0_8B_4bit
+    /// Qwen 3.5, 2 Billion Parameters, 4-bit Version
+    case qwen3_5_2B_4bit
+    /// Qwen 3.5, 4 Billion Parameters, 4-bit Version
+    case qwen3_5_4B_4bit
     /// Gemma 3, 1 Billion Parameters, Instruction-Tuned, Quantization-Aware Trained, 4-bit Version
     case gemma_3_1b_it_4bit
     /// Gemma 3n, 2 Billion Effective Parameters, Instruction-Tuned, 4-bit Version
     case gemma_3n_e2b_it_4bit
     /// Gemma 3n, 4 Billion Effective Parameters, Instruction-Tuned, 4-bit Version
     case gemma_3n_e4b_it_4bit
+    /// Gemma 4, 2 Billion Effective Parameters, Instruction-Tuned, 4-bit Version
+    case gemma_4_e2b_it_4bit
+    /// Gemma 4, 4 Billion Effective Parameters, Instruction-Tuned, 4-bit Version
+    case gemma_4_e4b_it_4bit
+    /// MedGemma 1.5, 4 Billion Parameters, Instruction-Tuned, 4-bit Version
+    case medgemma_1_5_4b_it_4bit
     /// SmolLM 3, 3 Billion Parameters, 4-bit Version
     case smolLM3_3B_4bit
     /// LFM 2, 1.2 Billion Parameters, 4-bit Version
     case lfm2_1_2B_4bit
+    /// LFM 2.5, 1.2 Billion Parameters, Instruction-Tuned, 4-bit Version
+    case lfm2_5_1_2B_4bit
+    /// LFM 3, 1.7 Billion Parameters, 4-bit Version
+    case lfm3_1_7B_4bit
     /// Granite 3.3, 2 Billion Parameters, Instruction-Tuned, 4-bit Version
     case granite3_3_2B_4bit
     /// gpt-oss, 20 Billion Parameters, 4-bit Version
@@ -101,6 +119,8 @@ public enum LLMLocalModel: Sendable {
             return "mlx-community/SmolLM-135M-Instruct-4bit"
         case .mistral7B4bit:
             return "mlx-community/Mistral-7B-Instruct-v0.3-4bit"
+        case .ministral3_3B_4bit:
+            return "mlx-community/Ministral-3-3B-Instruct-2512-4bit"
         case .codeLlama13b4bit:
             return "mlx-community/CodeLlama-13b-Instruct-hf-4bit-MLX"
         case .phi4bit:
@@ -135,16 +155,32 @@ public enum LLMLocalModel: Sendable {
             return "mlx-community/Qwen3-4B-4bit"
         case .qwen3_8B_4bit:
             return "mlx-community/Qwen3-8B-4bit"
+        case .qwen3_5_0_8B_4bit:
+            return "mlx-community/Qwen3.5-0.8B-4bit"
+        case .qwen3_5_2B_4bit:
+            return "mlx-community/Qwen3.5-2B-4bit"
+        case .qwen3_5_4B_4bit:
+            return "mlx-community/Qwen3.5-4B-MLX-4bit"
         case .gemma_3_1b_it_4bit:
             return "mlx-community/gemma-3-1b-it-qat-4bit"
         case .gemma_3n_e2b_it_4bit:
             return "mlx-community/gemma-3n-E2B-it-lm-4bit"
         case .gemma_3n_e4b_it_4bit:
             return "mlx-community/gemma-3n-E4B-it-lm-4bit"
+        case .gemma_4_e2b_it_4bit:
+            return "mlx-community/gemma-4-e2b-it-4bit"
+        case .gemma_4_e4b_it_4bit:
+            return "mlx-community/gemma-4-e4b-it-4bit"
+        case .medgemma_1_5_4b_it_4bit:
+            return "mlx-community/medgemma-1.5-4b-it-4bit"
         case .smolLM3_3B_4bit:
             return "mlx-community/SmolLM3-3B-4bit"
         case .lfm2_1_2B_4bit:
             return "mlx-community/LFM2-1.2B-4bit"
+        case .lfm2_5_1_2B_4bit:
+            return "LiquidAI/LFM2.5-1.2B-Instruct-MLX-4bit"
+        case .lfm3_1_7B_4bit:
+            return "LiquidAI/LFM3-1.7B-MLX-4bit"
         case .granite3_3_2B_4bit:
             return "mlx-community/granite-3.3-2b-instruct-4bit"
         case .gptOss_20b_4bit:
