@@ -35,9 +35,8 @@ let fhirModelsCondition: TargetDependencyCondition? = isLoweredDeploymentTargetE
     : nil
 
 /// The platforms that ship the SwiftUI-based layers. Linux gets the LLM core and the consent document model without them.
-let applePlatformsOnly: TargetDependencyCondition? = .when(
-    platforms: [.iOS, .macOS, .macCatalyst, .visionOS, .tvOS, .watchOS]
-)
+let applePlatforms: [Platform] = [.iOS, .macOS, .macCatalyst, .visionOS, .tvOS, .watchOS]
+let applePlatformsOnly: TargetDependencyCondition? = .when(platforms: applePlatforms)
 
 var defaultPlugins: [Target.PluginUsage] {
     enableSwiftLint ? [.plugin(name: "SwiftLintBuildToolPlugin", package: "SwiftLintPlugins")] : []
@@ -165,7 +164,6 @@ var dependencies: [Package.Dependency] = [
     // CryptoKit's HMAC API for the Linux legs; Apple platforms keep CryptoKit itself.
     .package(url: "https://github.com/apple/swift-crypto.git", "4.0.0"..<"6.0.0"),
     .package(url: "https://github.com/apple/swift-log.git", from: "1.6.2"),
-    .package(url: "https://github.com/gonzalezreal/swift-markdown-ui.git", from: "2.4.1"),
     .package(url: "https://github.com/apple/swift-nio.git", from: "2.59.0"),
     .package(url: "https://github.com/apple/swift-numerics.git", from: "1.1.1"),
     .package(url: "https://github.com/apple/swift-openapi-generator.git", from: "1.13.0"),
@@ -669,7 +667,7 @@ var targets: [Target] = [
             .target(name: "GroveViews", condition: applePlatformsOnly),
             .target(name: "GrovePersonalInfo", condition: applePlatformsOnly),
             .product(name: "TPPDF", package: "TPPDF", condition: applePlatformsOnly),
-            .product(name: "MarkdownUI", package: "swift-markdown-ui", condition: applePlatformsOnly)
+            .product(name: "Textual", package: "textual", condition: .when(platforms: applePlatforms, traits: [textualTrait]))
         ],
         exclude: targetExcludes("GroveConsent"),
         resources: [
@@ -1419,7 +1417,6 @@ var targets: [Target] = [
             .target(name: "GroveQuestionnaire"),
             .target(name: "GroveQuestionnaireMacrosImpl"),
             .target(name: "GroveViews", condition: applePlatformsOnly),
-            .product(name: "MarkdownUI", package: "swift-markdown-ui", condition: applePlatformsOnly),
             .product(name: "Numerics", package: "swift-numerics")
         ],
         exclude: targetExcludes("GroveQuestionnaireUI"),
@@ -1711,7 +1708,7 @@ var targets: [Target] = [
             .target(name: "Grove"),
             .target(name: "GroveFoundation"),
             .target(name: "GroveLocalization"),
-            .product(name: "MarkdownUI", package: "swift-markdown-ui")
+            .product(name: "Textual", package: "textual", condition: .when(traits: [textualTrait]))
         ],
         exclude: targetExcludes("GroveViews"),
         resources: [
@@ -2049,7 +2046,7 @@ let package = Package(
         .default(enabledTraits: defaultEnabledTraits),
         .trait(
             name: textualTrait,
-            description: "Enable targets that depend on Textual for rich chat message rendering."
+            description: "Render Markdown in chats, consent forms, and questionnaires with Textual."
         ),
         .trait(
             name: mlxTrait,
