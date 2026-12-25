@@ -15,18 +15,23 @@ import MLXLMCommon
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension LLMLocalSession {
-    // periphery:ignore - called only from physical-device builds (the scan indexes a simulator destination)
-    private func verifyModelDownload() -> Bool {
-        let repo = Hub.Repo(id: self.schema.configuration.name)
-        let url = Self.hubApi.localRepoLocation(repo)
-        let modelFileExtension = ".safetensors"
-        
-        do {
-            let contents = try FileManager.default.contentsOfDirectory(atPath: url.path())
-            return contents.contains { $0.hasSuffix(modelFileExtension) }
-        } catch {
+    /// Checks if all files needed to load a model are present on the device.
+    ///
+    /// The weights of larger models are split into several files, which state their number in their name.
+    ///
+    /// - Parameter modelID: The Huggingface ID of the model.
+    /// - Returns: `false` if the model was not downloaded or its download was interrupted.
+    package static func isModelDownloaded(_ modelID: String) -> Bool {
+        let directory = hubApi.localRepoLocation(Hub.Repo(id: modelID))
+        guard let files = try? FileManager.default.contentsOfDirectory(atPath: directory.path()) else {
             return false
         }
+        let weightFiles = files.filter { $0.hasSuffix(".safetensors") }
+        let expectedCount = weightFiles
+            .compactMap { $0.wholeMatch(of: /.+-of-(\d+)\.safetensors/) }
+            .compactMap { Int($0.output.1) }
+            .max() ?? 1
+        return weightFiles.count >= expectedCount && files.contains("tokenizer.json")
     }
     
     // swiftlint:disable:next identifier_name
@@ -38,7 +43,7 @@ extension LLMLocalSession {
             self.state = .loading
         }
         
-        guard verifyModelDownload() else {
+        guard Self.isModelDownloaded(self.schema.configuration.name) else {
             if let continuation {
                 await finishGenerationWithError(LLMLocalError.modelNotFound, on: continuation)
             }
@@ -47,7 +52,13 @@ extension LLMLocalSession {
         }
         
         do {
-            let modelContainer = try await LLMModelFactory.shared.loadContainer(configuration: self.schema.configuration)
+            let modelContainer = try await LLMModelFactory.shared.loadContainer(
+                from: Self.hubApi.localRepoLocation(Hub.Repo(id: self.schema.configuration.name)),
+                using: TransformersTokenizerLoader(chatTemplate: self.schema.parameters.chatTemplate)
+            )
+            await modelContainer.update { modelContext in
+                modelContext.configuration.extraEOSTokens = self.schema.parameters.extraEOSTokens
+            }
             
             let numParams = await modelContainer.perform { modelContext in
                 modelContext.model.numParameters()

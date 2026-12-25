@@ -10,10 +10,7 @@ import Foundation
 #if MLX
 import GroveChat
 import GroveLLM
-import MLX
-import MLXLLM
-@preconcurrency import MLXLMCommon
-import MLXRandom
+import MLXLMCommon
 import os
 
 
@@ -22,14 +19,16 @@ extension LLMLocalSession {
     // periphery:ignore - read only from physical-device builds (the scan indexes a simulator destination)
     private var generationParameters: GenerateParameters {
         .init(
+            maxTokens: schema.parameters.maxOutputLength,
             temperature: schema.samplingParameters.temperature,
             topP: schema.samplingParameters.topP,
             repetitionPenalty: schema.samplingParameters.penaltyRepeat,
-            repetitionContextSize: schema.samplingParameters.repetitionContextSize
+            repetitionContextSize: schema.samplingParameters.repetitionContextSize,
+            seed: schema.parameters.seed
         )
     }
     
-    // swiftlint:disable:next identifier_name function_body_length
+    // swiftlint:disable:next identifier_name
     func _generate(
         with continuationObserver: ContinuationObserver<String, any Error>
     ) async {
@@ -58,7 +57,7 @@ extension LLMLocalSession {
             await self.context.formattedChat
         }
         
-        guard let modelInput: LMInput = try? await prepareModelInput(messages: messages, modelContainer: modelContainer) else {
+        guard let modelInput = try? await modelContainer.prepare(input: .init(messages: messages)) else {
             await handleError("Failed to format chat with given context", error: .illegalContext, continuation: continuationObserver.continuation)
             return
         }
@@ -71,37 +70,10 @@ extension LLMLocalSession {
             return
         }
 
-        MLXRandom.seed(self.schema.parameters.seed ?? UInt64(Date.timeIntervalSinceReferenceDate * 1000))
-        
         do {
-            let result = try await modelContainer.perform { modelContext in
-                let result = try MLXLMCommon.generate(
-                    input: modelInput,
-                    parameters: generationParameters,
-                    context: modelContext
-                ) { tokens in
-                    self.processTokens(
-                        tokens,
-                        modelContext: modelContext,
-                        continuationObserver: continuationObserver
-                    )
-                }
-                
-                self.processRemainingTokens(
-                    result: result,
-                    modelContext: modelContext,
-                    continuation: continuationObserver.continuation
-                )
-                return result
+            try await modelContainer.perform(nonSendable: modelInput) { modelContext, modelInput in
+                try await self.streamOutput(for: modelInput, modelContext: modelContext, continuationObserver: continuationObserver)
             }
-            
-            Self.logger.debug(
-                """
-                GroveLLMLocal:
-                Prompt Tokens per second: \(result.promptTokensPerSecond, privacy: .public)
-                Generation tokens per second: \(result.tokensPerSecond, privacy: .public)
-                """
-            )
             
             await MainActor.run {
                 continuationObserver.continuation.finish()
@@ -115,69 +87,65 @@ extension LLMLocalSession {
     }
     
     // periphery:ignore - called only from physical-device builds (the scan indexes a simulator destination)
-    private func prepareModelInput(
-        messages: [[String: String]],
-        modelContainer: ModelContainer
-    ) async throws -> LMInput {
-        try await modelContainer.perform { modelContext in
-            if let chatTemplate = self.schema.parameters.chatTemplate {
-                let tokens = try modelContext.tokenizer.applyChatTemplate(messages: messages, chatTemplate: chatTemplate)
-                return LMInput(text: .init(tokens: MLXArray(tokens)))
-            } else {
-                return try await modelContext.processor.prepare(input: .init(messages: messages))
-            }
-        }
-    }
-    
-    // periphery:ignore - called only from physical-device builds (the scan indexes a simulator destination)
-    private func processTokens(
-        _ tokens: [Int],
+    /// Generates the output for the prepared input and yields it every `displayEveryNTokens` tokens.
+    private func streamOutput(
+        for modelInput: LMInput,
         modelContext: ModelContext,
         continuationObserver: ContinuationObserver<String, any Error>
-    ) -> GenerateDisposition {
-        // Check if the generation has been cancelled
-        if continuationObserver.isCancelled {
-            Self.logger.warning("GroveLLMLocal: Generation cancelled by the user.")
-            return .stop
-        }
-
-        if tokens.count >= self.schema.parameters.maxOutputLength {
-            Self.logger.debug("GroveLLMLocal: Max output length exceeded.")
-            return .stop
-        }
+    ) async throws {
+        let (generations, task) = try generateTokensTask(input: modelInput, parameters: generationParameters, context: modelContext)
+        // A character can span several tokens. The detokenizer holds back incomplete characters.
+        var detokenizer = modelContext.tokenizer.makeStreamingDetokenizer()
+        var tokenCount = 0
         
-        if tokens.count.isMultiple(of: schema.parameters.displayEveryNTokens) {
-            let lastTokens = Array(tokens.suffix(schema.parameters.displayEveryNTokens))
-            let text = modelContext.tokenizer.decode(tokens: lastTokens)
+        for await generation in generations {
+            if continuationObserver.isCancelled {
+                Self.logger.warning("GroveLLMLocal: Generation cancelled by the user.")
+                break
+            }
             
-            Self.logger.debug("GroveLLMLocal: Yielded token: \(text, privacy: .public)")
-            continuationObserver.continuation.yield(text)
-
-            if schema.injectIntoContext {
-                Task { @MainActor in
-                    context.append(assistantOutputDelta: text, isComplete: false)
+            switch generation {
+            case .token(let token):
+                detokenizer.append(token: token)
+                tokenCount += 1
+                if tokenCount.isMultiple(of: schema.parameters.displayEveryNTokens), let text = detokenizer.next() {
+                    await yield(text, isComplete: false, to: continuationObserver.continuation)
                 }
+            case .info(let info):
+                if info.stopReason == .length {
+                    Self.logger.debug("GroveLLMLocal: Max output length exceeded.")
+                }
+                Self.logger.debug(
+                    """
+                    GroveLLMLocal:
+                    Prompt Tokens per second: \(info.promptTokensPerSecond, privacy: .public)
+                    Generation tokens per second: \(info.tokensPerSecond, privacy: .public)
+                    """
+                )
             }
         }
         
-        return .more
+        // The model has to stay loaded until the GPU finished the work that is already scheduled.
+        task.cancel()
+        await task.value
+        
+        await yield(detokenizer.finish() ?? "", isComplete: true, to: continuationObserver.continuation)
     }
     
     // periphery:ignore - called only from physical-device builds (the scan indexes a simulator destination)
-    private func processRemainingTokens(
-        result: GenerateResult,
-        modelContext: ModelContext,
-        continuation: AsyncThrowingStream<String, any Error>.Continuation
-    ) {
-        // Yielding every Nth token may result in missing the final tokens.
-        let remainingTokens = result.tokens.count % schema.parameters.displayEveryNTokens
-        let lastTokens = Array(result.tokens.suffix(remainingTokens))
-        let text = modelContext.tokenizer.decode(tokens: lastTokens)
-        continuation.yield(text)
+    private func yield(
+        _ text: String,
+        isComplete: Bool,
+        to continuation: AsyncThrowingStream<String, any Error>.Continuation
+    ) async {
+        if !text.isEmpty {
+            Self.logger.debug("GroveLLMLocal: Yielded token: \(text, privacy: .public)")
+            continuation.yield(text)
+        }
         
         if schema.injectIntoContext {
-            Task { @MainActor in
-                context.append(assistantOutputDelta: text, isComplete: true)
+            await MainActor.run {
+                context.append(assistantOutputDelta: text, isComplete: isComplete)
             }
         }
     }

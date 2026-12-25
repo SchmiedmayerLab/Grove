@@ -84,10 +84,10 @@ public final class LLMLocalPlatform: LLMPlatform, DefaultInitializable {
         ).warning("\(String(localized: "LLM_MLX_NOT_SUPPORTED_WORKAROUND", bundle: .module))")
 #else
         if let cacheLimit = configuration.cacheLimit {
-            MLX.GPU.set(cacheLimit: cacheLimit * 1024 * 1024)
+            Memory.cacheLimit = cacheLimit * 1024 * 1024
         }
         if let memoryLimit = configuration.memoryLimit {
-            MLX.GPU.set(memoryLimit: memoryLimit.limit, relaxed: memoryLimit.relaxed)
+            Memory.memoryLimit = memoryLimit.limit * 1024 * 1024
         }
 #endif
     }
@@ -108,7 +108,7 @@ public final class LLMLocalPlatform: LLMPlatform, DefaultInitializable {
     }
     
     deinit {
-        MLX.GPU.clearCache()
+        Memory.clearCache()
         self.queue.shutdown()   // Safeguard shutdown of queue (should happen upon `ServiceModule/run() cancellation)
     }
 }

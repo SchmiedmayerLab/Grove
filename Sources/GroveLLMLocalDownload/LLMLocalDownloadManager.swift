@@ -11,7 +11,6 @@ public import Foundation
 public import GroveLLMLocal
 import GroveViews
 import Hub
-import MLXLMCommon
 import Observation
 
 
@@ -75,16 +74,7 @@ public final class LLMLocalDownloadManager: NSObject, Sendable {
     /// - Parameter model: The model to check for local existence.
     /// - Returns: A Boolean value indicating whether the model exists on the device.
     public static func modelExist(model: LLMLocalModel) -> Bool {
-        let repo = Hub.Repo(id: model.hubID)
-        let url = LLMLocalSession.hubApi.localRepoLocation(repo)
-        let modelFileExtension = ".safetensors"
-        
-        do {
-            let contents = try FileManager.default.contentsOfDirectory(atPath: url.path())
-            return contents.contains { $0.hasSuffix(modelFileExtension) }
-        } catch {
-            return false
-        }
+        LLMLocalSession.isModelDownloaded(model.hubID)
     }
     
     /// Starts a `URLSessionDownloadTask` to download the specified model.
@@ -126,8 +116,8 @@ public final class LLMLocalDownloadManager: NSObject, Sendable {
 
     private func downloadWithHub() async throws {
         let repo = Hub.Repo(id: model.hubID)
-        let modelFiles = ["*.safetensors", "*.json"]
-        // important to match the same destination directory as in the `ModelFactory`
+        let modelFiles = ["*.safetensors", "*.json", "*.jinja"]
+        // The `LLMLocalSession` loads the model from the directory in which the `hubApi` stores it.
         try await LLMLocalSession.hubApi
             .snapshot(from: repo, matching: modelFiles) { progress in
                 Task { @MainActor in

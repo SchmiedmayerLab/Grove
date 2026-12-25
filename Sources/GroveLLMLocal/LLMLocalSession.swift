@@ -13,7 +13,6 @@ public import GroveLLM
 import MLX
 public import MLXLLM
 public import MLXLMCommon
-import MLXRandom
 public import Observation
 import os
 
@@ -68,7 +67,12 @@ public final class LLMLocalSession: LLMSession, Sendable {
     /// A Swift Logger that logs important information from the ``LLMLocalSession``.
     static let logger = Logger(subsystem: "org.grovealliance", category: "GroveLLMLocal")
     /// The HuggingFace Hub API client.
-    package static let hubApi = HubApi(downloadBase: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first)
+    ///
+    /// The additional cache of the client is disabled, as it would store every model a second time.
+    package static let hubApi = HubApi(
+        downloadBase: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first,
+        cache: nil
+    )
 
     let platform: LLMLocalPlatform
     let schema: LLMLocalSchema
@@ -117,7 +121,7 @@ public final class LLMLocalSession: LLMSession, Sendable {
             modelContainer = nil
             state = .uninitialized
         }
-        MLX.GPU.clearCache()
+        Memory.clearCache()
     }
     
     
