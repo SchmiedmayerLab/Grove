@@ -7,8 +7,10 @@
 //
 
 public import GroveFoundation
-import MarkdownUI
 public import SwiftUI
+#if Textual
+import Textual
+#endif
 
 
 /// Displays a Markdown document, with optional support for dynamic and interactive content.
@@ -90,10 +92,19 @@ public struct MarkdownView<CustomElementView: View>: View {
 
 
     @Environment(\.multilineTextAlignment) private var textAlignment
+    @Environment(\.markdownHeadings) private var headings
 
     private let dividerRule: DividerRule
     private let customElementViewProvider: CustomElementViewProvider
     @State private var loadingState: LoadingState
+
+    private var frameAlignment: Alignment {
+        switch textAlignment {
+        case .leading: .leading
+        case .center: .center
+        case .trailing: .trailing
+        }
+    }
 
     @_documentation(visibility: internal)
     public var body: some View {
@@ -180,28 +191,25 @@ public struct MarkdownView<CustomElementView: View>: View {
     private func view(for block: MarkdownDocument.Block, at idx: Int, in document: MarkdownDocument) -> some View {
         switch block {
         case .markdown(id: _, let content):
-            // ISSUE: we can't seem to get the `Markdown` view to make itself as wide as possible.
-            // SOLUTION: depending on the text alignment, we place the `Markdown` view inside a HStack, alongside a Spacer to push it to the edge.
-            let markdown = Markdown(content, baseURL: document.baseUrl)
-                .markdownImageProvider(MarkdownViewImageProvider())
-                .markdownInlineImageProvider(MarkdownViewInlineImageProvider())
-            switch textAlignment {
-            case .center:
-                markdown
-            case .trailing:
-                HStack(spacing: 0) {
-                    Spacer()
-                    markdown
-                }
-            case .leading:
-                HStack(spacing: 0) {
-                    markdown
-                    Spacer()
-                }
-            }
+            text(for: content, baseUrl: document.baseUrl)
+                .frame(maxWidth: .infinity, alignment: frameAlignment)
         case .customElement(let element):
             customElementViewProvider(idx, element)
         }
+    }
+
+    private func text(for markdown: String, baseUrl: URL?) -> some View {
+        #if Textual
+        StructuredText(markdown: markdown, baseURL: baseUrl)
+            .textual.imageAttachmentLoader(.image(relativeTo: baseUrl))
+            .textual.headingStyle(MarkdownHeadingStyle(headings: headings))
+        #else
+        let options = AttributedString.MarkdownParsingOptions(
+            interpretedSyntax: .inlineOnlyPreservingWhitespace,
+            failurePolicy: .returnPartiallyParsedIfPossible
+        )
+        return Text((try? AttributedString(markdown: markdown, options: options, baseURL: baseUrl)) ?? AttributedString(markdown))
+        #endif
     }
 }
 
