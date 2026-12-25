@@ -865,14 +865,7 @@ struct SchedulerTests { // swiftlint:disable:this type_body_length
             try? fm.removeItem(at: schedulerDir)
         }
         let storeUrl = try copyIOS26MigrationInput(to: schedulerDir)
-        var database: OpaquePointer?
-        defer {
-            sqlite3_close(database)
-        }
-        try #require(sqlite3_open(storeUrl.path(percentEncoded: false), &database) == SQLITE_OK)
-        let update = #"UPDATE ZTASK SET ZKEY = 'Answer "yes"' || char(10) || 'or \ "no"' WHERE ZID = 'task3'"#
-        try #require(sqlite3_exec(database, update, nil, nil, nil) == SQLITE_OK)
-        try #require(sqlite3_changes(database) == 1)
+        try execute(#"UPDATE ZTASK SET ZKEY = 'Answer "yes"' || char(10) || 'or \ "no"' WHERE ZID = 'task3'"#, in: storeUrl)
 
         try await withOnDiskScheduler(in: schedulerDir) { scheduler in
             let task = try #require(try scheduler.queryAllTasks().first { $0.id == "task3" })
@@ -900,6 +893,72 @@ struct SchedulerTests { // swiftlint:disable:this type_body_length
         }
     }
 
+    /// Opening the store drops the previous format, so an app that is terminated right after that continues with the texts it kept.
+    @Test
+    func iOS26MigrationContinuesAfterTermination() async throws {
+        let fm = FileManager.default // swiftlint:disable:this identifier_name
+        let schedulerDir = URL.temporaryDirectory.appending(component: UUID().uuidString, directoryHint: .isDirectory)
+        try fm.createDirectory(at: schedulerDir, withIntermediateDirectories: true)
+        defer {
+            try? fm.removeItem(at: schedulerDir)
+        }
+        _ = try copyIOS26MigrationInput(to: schedulerDir)
+        let storeUrl = try #require(Scheduler.prepareStorage(in: schedulerDir))
+        let pendingTextsUrl = schedulerDir.appending(component: IOS26StringLocalizationValuesMigration.pendingTextsFilename)
+        do {
+            _ = try IOS26StringLocalizationValuesMigration(databaseUrl: storeUrl)
+            let container = try ModelContainer(for: Task.self, Outcome.self, configurations: ModelConfiguration(url: storeUrl))
+            let tasks = try ModelContext(container).fetch(FetchDescriptor<Task>())
+            #expect(tasks.count == 5)
+            #expect(tasks.allSatisfy { String(localized: $0.title).isEmpty })
+        }
+        #expect(fm.itemExists(at: pendingTextsUrl))
+        try await withOnDiskScheduler(in: schedulerDir) { scheduler in
+            let task = try #require(try scheduler.queryAllTasks().first { $0.id == "task2" })
+            #expect(task.allVersions.map { String(localized: $0.title) } == ["Task 2 Title (#items: 1)", "Task 2 Title (#items: 2)"])
+        }
+        #expect(!fm.itemExists(at: pendingTextsUrl))
+    }
+
+    /// A text that can't be read must not keep the other tasks from being migrated.
+    @Test
+    func iOS26MigrationSkipsUnreadableText() async throws {
+        let fm = FileManager.default // swiftlint:disable:this identifier_name
+        let schedulerDir = URL.temporaryDirectory.appending(component: UUID().uuidString, directoryHint: .isDirectory)
+        try fm.createDirectory(at: schedulerDir, withIntermediateDirectories: true)
+        defer {
+            try? fm.removeItem(at: schedulerDir)
+        }
+        let storeUrl = try copyIOS26MigrationInput(to: schedulerDir)
+        try execute("UPDATE ZTASK SET ZARGUMENTS1 = 'invalid' WHERE ZID = 'task3'", in: storeUrl)
+        try await withOnDiskScheduler(in: schedulerDir) { scheduler in
+            let tasks = try scheduler.queryAllTasks()
+            #expect(String(localized: try #require(tasks.first { $0.id == "task3" }).title).isEmpty)
+            let task1 = try #require(tasks.first { $0.id == "task1" })
+            #expect(task1.allVersions.map { String(localized: $0.title) } == ["Task 1 Title", "Task 1 Title (new)"])
+        }
+    }
+
+    /// SQLite removes the `-wal` file when it closes a store, but the store stays in WAL mode.
+    @Test
+    func iOS26MigrationWithoutWriteAheadLog() async throws {
+        let fm = FileManager.default // swiftlint:disable:this identifier_name
+        let schedulerDir = URL.temporaryDirectory.appending(component: UUID().uuidString, directoryHint: .isDirectory)
+        try fm.createDirectory(at: schedulerDir, withIntermediateDirectories: true)
+        defer {
+            try? fm.removeItem(at: schedulerDir)
+        }
+        let storeUrl = try copyIOS26MigrationInput(to: schedulerDir)
+        try execute("PRAGMA wal_checkpoint(TRUNCATE)", in: storeUrl)
+        for suffix in ["-shm", "-wal"] {
+            try? fm.removeItem(at: URL(filePath: storeUrl.path(percentEncoded: false) + suffix))
+        }
+        try await withOnDiskScheduler(in: schedulerDir) { scheduler in
+            let task = try #require(try scheduler.queryAllTasks().first { $0.id == "task1" })
+            #expect(task.allVersions.map { String(localized: $0.title) } == ["Task 1 Title", "Task 1 Title (new)"])
+        }
+    }
+
     /// A store that the migration cannot read stays untouched, and the scheduler reports the failure instead of stopping the app.
     @Test
     func iOS26MigrationOfUnreadableStoreLeavesItUntouched() async throws {
@@ -919,6 +978,16 @@ struct SchedulerTests { // swiftlint:disable:this type_body_length
         }
         #expect(try Data(contentsOf: storeUrl) == contents)
         #expect(!fm.itemExists(at: schedulerDir.appending(component: Scheduler.didPerformIOS26MigrationFlagFilename)))
+    }
+
+    /// Executes a single SQL statement in the store.
+    private func execute(_ statement: String, in storeUrl: URL) throws {
+        var database: OpaquePointer?
+        defer {
+            sqlite3_close(database)
+        }
+        try #require(sqlite3_open(storeUrl.path(percentEncoded: false), &database) == SQLITE_OK)
+        try #require(sqlite3_exec(database, statement, nil, nil, nil) == SQLITE_OK)
     }
 
     /// Copies the store that was created before iOS 26 and returns the location of the copy.

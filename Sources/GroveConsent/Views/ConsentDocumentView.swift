@@ -50,8 +50,7 @@ public struct ConsentDocumentView<Footer: View>: View {
                 }
                 view(for: section)
             }
-            // A document hierarchy beneath the enclosing screen title, without shrinking deep headings below body text.
-            .environment(\.markdownHeadingScales, [22 / 17, 20 / 17, 19 / 17, 18 / 17, 1, 1])
+            .environment(\.markdownHeadings, .consentDocument)
             footer
         }
     }
@@ -264,6 +263,17 @@ extension View {
             .blockingHighlight(isBlocking, in: shape)
             .padding(.vertical, 4)
     }
+}
+
+
+extension MarkdownHeadings {
+    /// A document hierarchy beneath the enclosing screen title, without shrinking deep headings below body text.
+    fileprivate static let consentDocument = MarkdownHeadings(
+        scales: [22 / 17, 20 / 17, 19 / 17, 18 / 17, 1, 1],
+        weight: .bold,
+        topSpacing: 1,
+        bottomSpacing: 0.5
+    )
 }
 
 
