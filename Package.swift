@@ -48,6 +48,11 @@ let defaultSwiftSettings: [SwiftSetting] = [
     .enableUpcomingFeature("InternalImportsByDefault")
 ]
 
+/// Lets a type store a `Span`. The flag is experimental, but swift-nio enables it too: the Language Steering Group promised not to break
+/// what it covers today without two subsequent releases.
+/// https://forums.swift.org/t/experimental-support-for-lifetime-dependencies-in-swift-6-2-and-beyond/78638
+let lifetimesSwiftSettings: [SwiftSetting] = [.enableExperimentalFeature("Lifetimes")]
+
 let textualTrait = "Textual"
 let mlxTrait = "MLX"
 let dstu2Trait = "DSTU2"
@@ -809,7 +814,7 @@ var targets: [Target] = [
             .target(name: "ThreadLocal")
         ],
         exclude: targetExcludes("GroveFHIRContract"),
-        swiftSettings: defaultSwiftSettings,
+        swiftSettings: defaultSwiftSettings + lifetimesSwiftSettings,
         plugins: [] + defaultPlugins
     ),
     .target(
