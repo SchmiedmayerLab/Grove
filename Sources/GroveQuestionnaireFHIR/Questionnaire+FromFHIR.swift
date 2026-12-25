@@ -494,17 +494,7 @@ extension ModelsR4.QuestionnaireItem {
             guard let nestedItems = self.item, !nestedItems.isEmpty else {
                 return []
             }
-            // Non-top-level groups are flattened into a series of tasks for display purposes;
-            // the group itself is recorded on each task's groupPath, carrying the title and
-            // condition that let the export and the response emitter restore the hierarchy.
-            let group = GroveQuestionnaire.Questionnaire.Task.Group(
-                id: try getLinkId(),
-                title: .init(self.text) ?? "",
-                shortTitle: shortText(),
-                condition: try .init(self, using: context),
-                codes: itemCodes(),
-                observationExtraction: try .init(self)
-            )
+            let group = try taskGroup(using: context)
             let itemContext = ConversionContext(
                 options: context.options,
                 clock: context.clock,
@@ -523,11 +513,44 @@ extension ModelsR4.QuestionnaireItem {
         }
     }
 
+    /// Non-top-level groups are flattened into a series of tasks for display purposes;
+    /// the group itself is recorded on each task's groupPath, carrying the title and
+    /// condition that let the export and the response emitter restore the hierarchy.
+    @inline(never)
+    private func taskGroup(
+        using context: ConversionContext
+    ) throws(ConversionError) -> GroveQuestionnaire.Questionnaire.Task.Group {
+        GroveQuestionnaire.Questionnaire.Task.Group(
+            id: try getLinkId(),
+            title: .init(self.text) ?? "",
+            shortTitle: shortText(),
+            condition: try .init(self, using: context),
+            codes: itemCodes(),
+            observationExtraction: try .init(self)
+        )
+    }
+
     /// The task for a non-group item, followed by the tasks of the items nested beneath it.
+    ///
+    /// This function runs once per level of nesting, so the values that only the task itself needs stay in ``questionTask(ofType:using:)``.
+    /// They would otherwise fill the stack of a thread before the deepest questionnaire that FHIRModels decodes is converted.
     private func toQuestionTasks(
         ofType itemType: ModelsR4.QuestionnaireItemType,
         using context: ConversionContext
     ) throws(ConversionError) -> [GroveQuestionnaire.Questionnaire.Task] {
+        let task = try questionTask(ofType: itemType, using: context)
+        guard itemType != .display, let nestedItems = item?.filter({ !$0.isUnconditionalHelp() }), !nestedItems.isEmpty else {
+            return [task]
+        }
+        return try [task] + nestedTasks(of: nestedItems, under: task, using: context)
+    }
+
+    /// The task for a non-group item, without the items nested beneath it.
+    @inline(never)
+    private func questionTask(
+        ofType itemType: ModelsR4.QuestionnaireItemType,
+        using context: ConversionContext
+    ) throws(ConversionError) -> GroveQuestionnaire.Questionnaire.Task {
         let kind = try toTaskKind(using: context)
         let condition = try enabledCondition(using: context)
         let media = try itemMedia(for: kind)
@@ -565,19 +588,15 @@ extension ModelsR4.QuestionnaireItem {
                 throw .other("initialExpression on item '\(task.id)' failed: \(error)")
             }
         }
-        guard itemType != .display, let nestedItems = item, !nestedItems.isEmpty else {
-            return [task]
-        }
         // Nested help without a condition of its own is guidance for THIS question, not a standalone item;
         // surface it as the task's footer.
-        let helpItems = nestedItems.filter { $0.isUnconditionalHelp() }
+        let helpItems = itemType == .display ? [] : item?.filter { $0.isUnconditionalHelp() } ?? []
         if !helpItems.isEmpty {
             let helpTexts = helpItems.compactMap { GroveQuestionnaire.Questionnaire.LocalizedText($0.text) }
             let footers = task.footer.base.isEmpty ? helpTexts : helpTexts + [task.footer]
             task.footer = .joined(footers, separator: "\n")
         }
-        let questionItems = nestedItems.filter { item in !helpItems.contains { $0.linkId == item.linkId } }
-        return try [task] + nestedTasks(of: questionItems, under: task, using: context)
+        return task
     }
 
     /// Whether the item is a display with the item control `help` of the FHIR item control code system, which the guide

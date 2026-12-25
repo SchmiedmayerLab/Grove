@@ -172,7 +172,8 @@ struct EnablementConsistencyTests {
         #expect(conditions == expected)
     }
 
-    /// FHIRModels decodes at most 64 levels of JSON, which are 32 levels of items with conditions.
+    /// FHIRModels decodes at most 64 levels of JSON, which are 32 levels of items with conditions. Tests run on a thread with a stack
+    /// of 544 KB, like any concurrent work of an app.
     @Test
     func deeplyNestedQuestionsImportAndExport() throws {
         let questionnaire = try Self.form([Self.nestedQuestions(30)])
