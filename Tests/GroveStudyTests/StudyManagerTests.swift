@@ -171,7 +171,7 @@ final class StudyManagerTests {
         
         try await studyManager.enroll(in: studyBundle)
         
-        #expect(studyManager.studyEnrollments.count == 1)
+        #expect(try studyManager.studyEnrollments.count == 1)
         let enrollment = try #require(studyManager.studyEnrollments.first)
         #expect(enrollment.studyId == studyBundle.id)
         #expect(enrollment.studyId == studyBundle.studyDefinition.id)
@@ -201,7 +201,7 @@ final class StudyManagerTests {
         #expect(try scheduler.queryEvents(for: next4Weeks).isEmpty)
         
         try await studyManager.enroll(in: studyBundle, enrollmentDate: cal.startOfPrevDay(for: .now))
-        #expect(studyManager.studyEnrollments.count == 1)
+        #expect(try studyManager.studyEnrollments.count == 1)
         let enrollment = try #require(studyManager.studyEnrollments.first)
         #expect(enrollment.studyId == studyBundle.id)
         #expect(enrollment.studyId == studyBundle.studyDefinition.id)
@@ -226,7 +226,7 @@ final class StudyManagerTests {
         }
         try await studyManager.enroll(in: studyBundle)
         
-        #expect(studyManager.studyEnrollments.count == 1)
+        #expect(try studyManager.studyEnrollments.count == 1)
         let enrollment = try #require(studyManager.studyEnrollments.first)
         #expect(enrollment.studyId == studyBundle.id)
         #expect(enrollment.studyId == studyBundle.studyDefinition.id)
@@ -251,7 +251,7 @@ final class StudyManagerTests {
         }
         try await studyManager.enroll(in: studyBundle)
         
-        #expect(studyManager.studyEnrollments.count == 1)
+        #expect(try studyManager.studyEnrollments.count == 1)
         let enrollment = try #require(studyManager.studyEnrollments.first)
         #expect(enrollment.studyId == studyBundle.id)
         #expect(enrollment.studyId == studyBundle.studyDefinition.id)
@@ -286,7 +286,7 @@ final class StudyManagerTests {
             studyManager
         }
         try await studyManager.enroll(in: studyBundle)
-        #expect(studyManager.studyEnrollments.count == 1)
+        #expect(try studyManager.studyEnrollments.count == 1)
         let enrollment = try #require(studyManager.studyEnrollments.first)
         
         do {
@@ -762,13 +762,12 @@ final class StudyManagerTests {
         }
         let storeUrl = storeDirectory.appending(path: "GroveStudy.sqlite", directoryHint: .notDirectory)
         let studyManager = StudyManager(modelConfiguration: ModelConfiguration(schema: StudyManager.modelSchema, url: storeUrl))
-        #expect(try studyManager.fetchStudyEnrollments().isEmpty)
+        #expect(try studyManager.studyEnrollments.isEmpty)
         
         let enrollment = try StudyEnrollment(enrollmentDate: .now, studyBundle: studyBundle)
         studyManager.modelContext.insert(enrollment)
         try studyManager.modelContext.save()
-        #expect(try studyManager.fetchStudyEnrollments().map(\.id) == [enrollment.id])
-        #expect(studyManager.studyEnrollments.map(\.id) == [enrollment.id])
+        #expect(try studyManager.studyEnrollments.map(\.id) == [enrollment.id])
         let studyBundleUrl = enrollment.studyBundleUrl
         #expect(FileManager.default.fileExists(atPath: studyBundleUrl.path))
         
@@ -781,9 +780,8 @@ final class StudyManagerTests {
         try #require(sqlite3_exec(database, "DROP TABLE ZSTUDYENROLLMENT", nil, nil, nil) == SQLITE_OK)
         
         #expect(throws: (any Error).self) {
-            try studyManager.fetchStudyEnrollments()
+            try studyManager.studyEnrollments
         }
-        #expect(studyManager.studyEnrollments.isEmpty)
         
         // The bundle must not be taken for an orphaned one.
         #expect(throws: (any Error).self) {

@@ -41,7 +41,6 @@ import class UIKit.UIApplication
 ///
 /// ### Study Enrollment
 /// - ``studyEnrollments``
-/// - ``fetchStudyEnrollments()``
 /// - ``enroll(in:enrollmentDate:)``
 /// - ``unenroll(from:)``
 /// - ``informAboutStudies(_:)``
@@ -113,10 +112,28 @@ public final class StudyManager: Module, EnvironmentAccessible, Sendable {
     
     /// All ``StudyEnrollment``s currently registered with the ``StudyManager``.
     ///
-    /// - Important: This is also empty if the enrollments can't be fetched.
-    ///     Use ``fetchStudyEnrollments()`` where a failed fetch must not be treated as the user not being enrolled in any study.
+    /// Throws if the enrollments can't be fetched. An empty array therefore always means that the user isn't enrolled in any study.
+    ///
+    /// Don't ignore the error in decisions that can't be undone, such as whether to discard health data because the user isn't enrolled:
+    /// ```swift
+    /// func handleNewSamples<Sample>(
+    ///     _ addedSamples: some Collection<Sample> & Sendable,
+    ///     ofType sampleType: SampleType<Sample>
+    /// ) async throws -> HealthKitAnchorCommitAction? {
+    ///     // if the fetch fails, this throws, and the samples will be delivered again
+    ///     let isEnrolled = try await MainActor.run {
+    ///         try !studyManager.studyEnrollments.isEmpty
+    ///     }
+    ///     guard isEnrolled else {
+    ///         return nil
+    ///     }
+    ///     // ...
+    /// }
+    /// ```
     public var studyEnrollments: [StudyEnrollment] {
-        (try? fetchStudyEnrollments()) ?? []
+        get throws {
+            try modelContext.fetch(FetchDescriptor<StudyEnrollment>())
+        }
     }
     
     /// Creates a new Study Manager, using the specified persistence configuration
@@ -185,7 +202,7 @@ public final class StudyManager: Module, EnvironmentAccessible, Sendable {
 
 
     @MainActor
-    private func _configure() async throws { // swiftlint:disable:this function_body_length
+    private func _configure() async throws { // swiftlint:disable:this function_body_length cyclomatic_complexity
         #if targetEnvironment(simulator)
         if autosaveTask == nil {
             autosaveTask = Swift::Task {
@@ -199,16 +216,21 @@ public final class StudyManager: Module, EnvironmentAccessible, Sendable {
         }
         #endif
         outcomesObserverToken = scheduler.observeNewOutcomes { [weak self = self] outcome in
-            guard let self,
-                  let studyContext = outcome.task.studyContext,
-                  let studyBundle = self.studyEnrollments.first(where: { $0.studyId == studyContext.studyId })?.studyBundle else {
+            guard let self, let studyContext = outcome.task.studyContext else {
                 return
             }
-            self.handleStudyLifecycleEvent(
-                .completedTask(componentId: studyContext.componentId),
-                for: studyBundle,
-                at: .now
-            )
+            do {
+                guard let studyBundle = try self.studyEnrollments.first(where: { $0.studyId == studyContext.studyId })?.studyBundle else {
+                    return
+                }
+                self.handleStudyLifecycleEvent(
+                    .completedTask(componentId: studyContext.componentId),
+                    for: studyBundle,
+                    at: .now
+                )
+            } catch {
+                self.logger.error("Unable to fetch the study enrollments for a completed task: \(error)")
+            }
         }
         Swift::Task { [weak self] in
             let localeUpdates = NotificationCenter.default.notifications(named: NSLocale.currentLocaleDidChangeNotification)
@@ -351,7 +373,7 @@ extension StudyManager {
             // if they are empty, none of the properties are non-equal, and `fstVersion` subsumes `sndVersion`
             return nonEqualKeyPaths.isEmpty
         }
-        for enrollment in studyEnrollments {
+        for enrollment in try studyEnrollments {
             guard let studyBundle = enrollment.studyBundle else {
                 continue
             }
@@ -706,31 +728,6 @@ extension StudyManager {
     }
     
     
-    /// Fetches all ``StudyEnrollment``s currently registered with the ``StudyManager``.
-    ///
-    /// Unlike ``studyEnrollments``, this function throws if the enrollments can't be fetched.
-    /// An empty result therefore always means that the user isn't enrolled in any study.
-    ///
-    /// Use it for decisions that can't be undone, such as whether to discard health data because the user isn't enrolled:
-    /// ```swift
-    /// func handleNewSamples<Sample>(
-    ///     _ addedSamples: some Collection<Sample> & Sendable,
-    ///     ofType sampleType: SampleType<Sample>
-    /// ) async throws -> HealthKitAnchorCommitAction? {
-    ///     // if the fetch fails, this throws, and the samples will be delivered again
-    ///     let isEnrolled = try await MainActor.run {
-    ///         try !studyManager.fetchStudyEnrollments().isEmpty
-    ///     }
-    ///     guard isEnrolled else {
-    ///         return nil
-    ///     }
-    ///     // ...
-    /// }
-    /// ```
-    public func fetchStudyEnrollments() throws -> [StudyEnrollment] {
-        try modelContext.fetch(FetchDescriptor<StudyEnrollment>())
-    }
-    
     /// Fetches the ``StudyEnrollment`` for the specified ``StudyEnrollment/ID``.
     public func enrollment(withId id: StudyEnrollment.ID) -> StudyEnrollment? {
         let enrollments = (try? modelContext.fetch(FetchDescriptor(predicate: #Predicate<StudyEnrollment> {
@@ -778,7 +775,7 @@ extension StudyManager {
     @_spi(TestingSupport)
     public func removeOrphanedStudyBundles() throws {
         let fm = FileManager.default // swiftlint:disable:this identifier_name
-        let allStudyEnrollments = try fetchStudyEnrollments()
+        let allStudyEnrollments = try self.studyEnrollments
         // A child still carrying the pre-Grove extension is a bundle whose rename failed, not an
         // orphan: enrollment URLs are computed with the new extension, so it can never match one.
         // Deleting it would destroy an enrolled study's content. Leave it for the next launch's
@@ -918,8 +915,15 @@ extension StudyManager {
         logger.notice(
             "Handling study lifecycle event '\(String(describing: event))' for study \(studyBundle.id) (\(studyBundle.studyDefinition.metadata.title[.enUS] ?? ""))"
         )
+        let enrollments: [StudyEnrollment]
+        do {
+            enrollments = try studyEnrollments
+        } catch {
+            logger.error("Unable to fetch the study enrollments for a study lifecycle event: \(error)")
+            return
+        }
         let cal = preferredLocale.calendar
-        for enrollment in studyEnrollments where enrollment.studyId == studyBundle.id {
+        for enrollment in enrollments where enrollment.studyId == studyBundle.id {
             guard let studyBundle = enrollment.studyBundle else {
                 continue
             }
