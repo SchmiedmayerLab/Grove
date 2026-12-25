@@ -666,8 +666,7 @@ var targets: [Target] = [
             .target(name: "GroveFoundation"),
             .target(name: "GroveViews", condition: applePlatformsOnly),
             .target(name: "GrovePersonalInfo", condition: applePlatformsOnly),
-            .product(name: "TPPDF", package: "TPPDF", condition: applePlatformsOnly),
-            .product(name: "Textual", package: "textual", condition: .when(platforms: applePlatforms, traits: [textualTrait]))
+            .product(name: "TPPDF", package: "TPPDF", condition: applePlatformsOnly)
         ],
         exclude: targetExcludes("GroveConsent"),
         resources: [

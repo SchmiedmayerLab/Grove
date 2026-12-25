@@ -50,7 +50,8 @@ public struct ConsentDocumentView<Footer: View>: View {
                 }
                 view(for: section)
             }
-            .modifier(ConsentMarkdownStyle())
+            // A document hierarchy beneath the enclosing screen title, without shrinking deep headings below body text.
+            .environment(\.markdownHeadingScales, [22 / 17, 20 / 17, 19 / 17, 18 / 17, 1, 1])
             footer
         }
     }

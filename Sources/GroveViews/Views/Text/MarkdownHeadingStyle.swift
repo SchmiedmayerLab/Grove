@@ -6,8 +6,7 @@
 // SPDX-License-Identifier: MIT
 //
 
-#if canImport(SwiftUI)
-import SwiftUI
+package import SwiftUI
 #if Textual
 import Textual
 #endif
@@ -15,15 +14,15 @@ import Textual
 
 #if Textual
 @available(iOS 18, macOS 15, watchOS 11, *)
-private struct ConsentHeadingStyle: StructuredText.HeadingStyle {
-    /// Relative to the body font, which scales with Dynamic Type.
-    private static let fontScales: [CGFloat] = [22 / 17, 20 / 17, 19 / 17, 18 / 17, 1, 1]
+struct MarkdownHeadingStyle: StructuredText.HeadingStyle {
     private static let accessibilityLevels: [AccessibilityHeadingLevel] = [.h1, .h2, .h3, .h4, .h5, .h6]
+
+    let scales: [CGFloat]
 
     func makeBody(configuration: Configuration) -> some View {
         let level = min(configuration.headingLevel, 6)
         configuration.label
-            .textual.fontScale(Self.fontScales[level - 1])
+            .textual.fontScale(scales[level - 1])
             .textual.blockSpacing(.fontScaled(top: 1, bottom: 0.5))
             .fontWeight(level == 6 ? .semibold : .bold)
             .italic(level == 6)
@@ -34,15 +33,8 @@ private struct ConsentHeadingStyle: StructuredText.HeadingStyle {
 #endif
 
 
-/// A document hierarchy beneath the enclosing screen title, without shrinking deep headings below body text.
 @available(iOS 18, macOS 15, watchOS 11, *)
-struct ConsentMarkdownStyle: ViewModifier {
-    func body(content: Content) -> some View {
-        #if Textual
-        content.textual.headingStyle(ConsentHeadingStyle())
-        #else
-        content
-        #endif
-    }
+extension EnvironmentValues {
+    /// The sizes of the heading levels 1 to 6 in a ``MarkdownView``, relative to the body font, which scales with Dynamic Type.
+    @Entry package var markdownHeadingScales: [CGFloat] = [2, 1.5, 1.17, 1, 1, 1]
 }
-#endif

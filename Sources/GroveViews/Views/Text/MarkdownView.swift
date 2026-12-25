@@ -92,6 +92,7 @@ public struct MarkdownView<CustomElementView: View>: View {
 
 
     @Environment(\.multilineTextAlignment) private var textAlignment
+    @Environment(\.markdownHeadingScales) private var headingScales
 
     private let dividerRule: DividerRule
     private let customElementViewProvider: CustomElementViewProvider
@@ -201,6 +202,7 @@ public struct MarkdownView<CustomElementView: View>: View {
         #if Textual
         StructuredText(markdown: markdown, baseURL: baseUrl)
             .textual.imageAttachmentLoader(.image(relativeTo: baseUrl))
+            .textual.headingStyle(MarkdownHeadingStyle(scales: headingScales))
         #else
         let options = AttributedString.MarkdownParsingOptions(
             interpretedSyntax: .inlineOnlyPreservingWhitespace,
