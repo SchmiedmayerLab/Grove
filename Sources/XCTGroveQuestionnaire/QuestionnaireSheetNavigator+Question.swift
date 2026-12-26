@@ -446,15 +446,24 @@ extension QuestionnaireSheetNavigator.Question {
     private func focusBehindText(of editor: XCUIElement, file: StaticString, line: UInt) -> Bool {
         let focused = NSPredicate(format: "hasKeyboardFocus == YES")
         let action = navigator.primaryAction
-        // The corner is tapped, so the keyboard and the primary action must not cover it.
+        let bar = navigator.navigationBar
+        // Low in the field, behind the last line. A tall field may reach beneath the bar with its top.
+        let corner = CGVector(dx: 0.98, dy: 0.95)
         navigator.dismissKeyboard()
         navigator.waitUntilPageIsAtRest()
-        guard navigator.scan(for: { navigator.isReachable(editor) && (!action.exists || editor.frame.maxY <= action.frame.minY) }) else {
+        let isCornerInReach = navigator.scan {
+            guard editor.exists else {
+                return false
+            }
+            let tapHeight = editor.frame.minY + corner.dy * editor.frame.height
+            return tapHeight > (bar.exists ? bar.frame.maxY : 0) && tapHeight < (action.exists ? action.frame.minY : app.frame.maxY)
+        }
+        guard isCornerInReach else {
             XCTFail("The end of the field of question '\(linkId)' cannot be brought onto the screen.", file: file, line: line)
             return false
         }
         let isFocused = navigator.perform("Tap behind the text of \(editor)", until: { focused.evaluate(with: editor) }) {
-            editor.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.95)).tap()
+            editor.coordinate(withNormalizedOffset: corner).tap()
         }
         XCTAssert(isFocused, "The field of question '\(linkId)' did not gain keyboard focus.", file: file, line: line)
         return isFocused
