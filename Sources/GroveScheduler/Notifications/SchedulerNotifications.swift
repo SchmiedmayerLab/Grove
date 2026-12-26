@@ -388,7 +388,7 @@ public final class SchedulerNotifications: Module, DefaultInitializable, Environ
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension SchedulerNotifications {
-    // swiftlint:disable:next function_body_length cyclomatic_complexity
+    // swiftlint:disable:next function_body_length
     private func scheduleNotifications(for scheduler: borrowing Scheduler) async throws {
         // 1: remove all pending notification requests scheduled by GroveScheduler
         await notifications.removePendingNotificationRequests { request in
@@ -451,16 +451,70 @@ extension SchedulerNotifications {
         let currentSchedulerLimit = min(notificationLimit, notificationLimit + remainingNotificationSlots)
 
         let range = now..<now.addingTimeInterval(schedulingInterval)
+        let tasks = try scheduler.queryTasks(for: range, predicate: #Predicate { $0.scheduleNotifications })
+        let unscheduledEvents = try await addNotificationRequests(
+            for: tasks,
+            using: scheduler,
+            in: range,
+            limit: currentSchedulerLimit
+        ) { request in
+            try await notifications.add(request: request)
+        }
 
-        var upcomingEventsByTask: [[Event]] = try scheduler.queryTasks(for: range, predicate: #Predicate { $0.scheduleNotifications })
-            .map { task in
-                try scheduler.queryEvents(for: task, in: range).filter { !$0.isCompleted }
+        if let earliestNonScheduledEvent = unscheduledEvents.min(by: { $0.occurrence.start < $1.occurrence.start }) {
+            // register a background refresh for the earliest event we did not schedule a notification for
+            scheduleNotificationsRefresh(nextThreshold: earliestNonScheduledEvent.occurrence.start)
+        }
+    }
+
+    // swiftlint:disable function_body_length
+    /// Adds the notification requests for the upcoming events of the given tasks.
+    ///
+    /// Leaves out every task for which the Standard's ``SchedulerNotificationsConstraint/shouldScheduleNotifications(for:)`` returns `false`.
+    /// A request that can't be added is logged and skipped, so that it doesn't keep the remaining tasks from getting their notifications.
+    /// - Parameters:
+    ///   - tasks: The tasks that have notifications enabled.
+    ///   - scheduler: The scheduler to query the tasks' events from.
+    ///   - range: The time range to schedule notifications for. Its lower bound is the current date.
+    ///   - limit: The maximum number of requests to add.
+    ///   - add: Adds a request to the notification center.
+    /// - Returns: The events that didn't get a notification because the limit was reached.
+    func addNotificationRequests(
+        for tasks: [Task],
+        using scheduler: borrowing Scheduler,
+        in range: Range<Date>,
+        limit: Int,
+        add: @MainActor (UNNotificationRequest) async throws -> Void
+    ) async throws -> [Event] {
+        let now = range.lowerBound
+        let constraint = standard as? any SchedulerNotificationsConstraint
+        var upcomingEventsByTask: [[Event]] = []
+        for task in tasks {
+            if let constraint, await !constraint.shouldScheduleNotifications(for: task) {
+                continue
             }
+            upcomingEventsByTask.append(try scheduler.queryEvents(for: task, in: range).filter { !$0.isCompleted })
+        }
         var numScheduledNotificationRequests = 0
+
+        /// Adds a request, logging instead of throwing if it fails (e.g., because iOS rejects its content).
+        /// - Returns: Whether the request was added.
+        func addRequest(_ request: UNNotificationRequest, for task: Task) async throws -> Bool {
+            do {
+                try await add(request)
+                return true
+            } catch let error as CancellationError {
+                throw error
+            } catch {
+                logger.error("Failed to schedule notification \(request.identifier) for task \(task.id): \(error)")
+                return false
+            }
+        }
+
         // as long as possible ...
         while true {
             // ... while we haven't yet reached the notification scheduling limits, and while there are still un-scheduled events ...
-            guard numScheduledNotificationRequests < currentSchedulerLimit, upcomingEventsByTask.contains(where: { !$0.isEmpty }) else {
+            guard numScheduledNotificationRequests < limit, upcomingEventsByTask.contains(where: { !$0.isEmpty }) else {
                 break
             }
             // ... we go over each task's list of upcoming events ...
@@ -481,11 +535,9 @@ extension SchedulerNotifications {
                     // the reason being that the Calendar/DateComponents approach will be correct w.r.t. to eg leap years, DST transitions, etc.
                     cal.dateComponents([.year, .month, .day, .hour, .minute, .second], from: event0.occurrence.start, to: event1.occurrence.start)
                 }
-                let scheduleSingleEvent = { [unowned self] () async throws in // swiftlint:disable:this unowned_variable_capture
+                func scheduleSingleEvent() async throws {
                     let content = event.task.notificationContent()
-                    if let standard = standard as? any SchedulerNotificationsConstraint {
-                        standard.notificationContent(for: event.task, content: content)
-                    }
+                    constraint?.notificationContent(for: event.task, content: content)
                     let notificationDate = if let notificationTime = event.task.notificationTime {
                         notificationTime.date(in: event.occurrence.start, using: cal)
                     } else {
@@ -495,12 +547,14 @@ extension SchedulerNotifications {
                             allDayNotificationTime: allDayNotificationTime
                         )
                     }
-                    try await notifications.add(request: UNNotificationRequest(
+                    let request = UNNotificationRequest(
                         identifier: Self.notificationId(for: event),
                         content: content,
                         trigger: UNTimeIntervalNotificationTrigger(timeInterval: notificationDate.timeIntervalSinceNow, repeats: false)
-                    ))
-                    numScheduledNotificationRequests += 1
+                    )
+                    if try await addRequest(request, for: event.task) {
+                        numScheduledNotificationRequests += 1
+                    }
                 }
                 if implies(upcomingEventsForCurrentTask.count > 1, Set(eventsDistances).count == 1),
                    case let hint = event.task.schedule.notificationMatchingHint,
@@ -517,9 +571,7 @@ extension SchedulerNotifications {
                    ) {
                     // ... if they are (and we actually have multiple events), we can schedule them via a single, repeating UNCalendarNotificationTrigger ...
                     let content = event.task.notificationContent()
-                    if let standard = standard as? any SchedulerNotificationsConstraint {
-                        standard.notificationContent(for: event.task, content: content)
-                    }
+                    constraint?.notificationContent(for: event.task, content: content)
                     let trigger = UNCalendarNotificationTrigger(
                         dateMatching: triggerDateComponents,
                         repeats: true
@@ -529,28 +581,29 @@ extension SchedulerNotifications {
                     } else {
                         event.occurrence.start
                     }
-                    guard let nextNotificationTriggerDate = trigger.nextTriggerDate() else {
-                        // this should probably be practically unreachable.
-                        continue
-                    }
-                    if nextNotificationTriggerDate == nextTriggerDate {
+                    // (A trigger without a next date should be practically unreachable. It takes the individual scheduling branch below,
+                    // which, unlike skipping the task, removes the event from our workset and therefore can't stall the loop.)
+                    if let nextNotificationTriggerDate = trigger.nextTriggerDate(), nextNotificationTriggerDate == nextTriggerDate {
                         // ... if the notification would actually get delivered at the date of the next event, we can use this trigger ...
                         // reasons why this wouldn't work: we have a daily event, but its supposed to start only 2 days from now.
                         // the UNUserNotificationRequest API doesn't let us express this (you can't specify a start and/or end date),
                         // so if we were to schedule it via the UNCalendarNotificationRequest, we'd get notifications starting tomorrow,
                         // even though we'd want them to start 2 days from now.
-                        try await notifications.add(request: UNNotificationRequest(
+                        let request = UNNotificationRequest(
                             identifier: Self.notificationId(for: event.task),
                             content: content,
                             trigger: trigger
-                        ))
-                        numScheduledNotificationRequests += 1
-                        // ... we have scheduled all events for this task, and can therefore remove them all from our workset
+                        )
+                        if try await addRequest(request, for: event.task) {
+                            numScheduledNotificationRequests += 1
+                        }
+                        // ... we have scheduled all events for this task (or failed to, which `addRequest` logged; the next rebuild tries again),
+                        // and can therefore remove them all from our workset
                         upcomingEventsForCurrentTask.removeAll()
                     } else {
                         // ... otherwise we'll have to schedule it via the individual scheduling branch
-                        try await scheduleSingleEvent()
                         upcomingEventsForCurrentTask.removeFirst()
+                        try await scheduleSingleEvent()
                     }
                 } else {
                     // ... if the events are not spaced equidistant, we need to schedule them individually
@@ -560,11 +613,9 @@ extension SchedulerNotifications {
             }
         }
 
-        if let earliestNonScheduledEvent = upcomingEventsByTask.flatMap({ $0 }).min(by: { $0.occurrence.start < $1.occurrence.start }) {
-            // register a background refresh for the earliest event we did not schedule a notification for
-            scheduleNotificationsRefresh(nextThreshold: earliestNonScheduledEvent.occurrence.start)
-        }
+        return upcomingEventsByTask.flatMap { $0 }
     }
+    // swiftlint:enable function_body_length
 }
 
 
