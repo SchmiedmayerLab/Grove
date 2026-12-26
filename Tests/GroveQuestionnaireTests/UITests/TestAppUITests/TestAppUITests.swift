@@ -244,6 +244,39 @@ class TestAppUITests: XCTestCase, @unchecked Sendable {
     private func waitForQuestionnaire(titled title: String, timeout: TimeInterval = QuestionnaireSheetNavigator.defaultTimeout) {
         XCTAssert(questionnaire.waitUntilPresented(timeout: timeout))
         XCTAssert(questionnaire.waitUntilTitled(title))
+        // XCTest reads a page the app has laid out but not shown yet, where a wide form still has the margins of a narrow
+        // one. Once the page is drawn, its frames are the ones a participant sees. Its filled action tells it from the
+        // blank screen of a launching app and from the catalog behind it.
+        let action = questionnaire.primaryAction
+        XCTAssert(
+            waitUntil(timeout: timeout) { action.exists && action.screenshot().isColorful },
+            "The questionnaire '\(title)' was not drawn."
+        )
+    }
+}
+
+
+extension XCUIScreenshot {
+    /// Whether the picture is a color on average, rather than white, gray or black.
+    fileprivate var isColorful: Bool {
+        guard let picture = image.cgImage, let context = CGContext(
+            data: nil,
+            width: 1,
+            height: 1,
+            bitsPerComponent: 8,
+            bytesPerRow: 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else {
+            return false
+        }
+        context.interpolationQuality = .high
+        context.draw(picture, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        guard let pixel = context.data else {
+            return false
+        }
+        let channels = UnsafeRawBufferPointer(start: pixel, count: 3)
+        return (channels.max() ?? 0) - (channels.min() ?? 0) > 64
     }
 }
 
