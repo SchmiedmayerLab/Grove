@@ -436,18 +436,26 @@ extension QuestionnaireSheetNavigator.Question {
         navigator.dismissKeyboard()
     }
 
-    /// Moves the insertion point behind the text of the focused `editor`.
+    /// Taps `editor` behind the answer it holds, which focuses it with the insertion point there.
     ///
-    /// The tap that focuses a field can leave the insertion point in front of the answer it holds.
-    private func moveInsertionPointToEnd(of editor: XCUIElement) {
-        editor.typeKey(.downArrow, modifierFlags: .command)
+    /// XCTest taps a text view at the start of its text. A key such as ⌘↓ does not correct that dependably: while the
+    /// software keyboard is up, the first key of a hardware keyboard can hide it and move nothing.
+    private func focusBehindText(of editor: XCUIElement, file: StaticString, line: UInt) -> Bool {
+        let focused = NSPredicate(format: "hasKeyboardFocus == YES")
+        let action = navigator.primaryAction
+        // The corner is tapped, so the keyboard and the primary action must not cover it.
+        navigator.dismissKeyboard()
+        navigator.waitUntilPageIsAtRest()
+        navigator.scan { navigator.isReachable(editor) && (!action.exists || editor.frame.maxY <= action.frame.minY) }
+        let isFocused = navigator.perform("Tap behind the text of \(editor)", until: { focused.evaluate(with: editor) }) {
+            editor.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.95)).tap()
+        }
+        XCTAssert(isFocused, "The field of question '\(linkId)' did not gain keyboard focus.", file: file, line: line)
+        return isFocused
     }
 
     /// Types `text` into `editor`, after what it holds, and waits until it is all there.
     private func type(_ text: String, into editor: XCUIElement, file: StaticString, line: UInt) {
-        guard focus(editor, file: file, line: line) else {
-            return
-        }
         // An empty text field reads as its placeholder; a text view does not.
         var held: String?
         waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) {
@@ -458,14 +466,14 @@ extension QuestionnaireSheetNavigator.Question {
             XCTFail("The field of question '\(linkId)' is gone.", file: file, line: line)
             return
         }
-        if !written.isEmpty {
-            moveInsertionPointToEnd(of: editor)
+        guard written.isEmpty ? focus(editor, file: file, line: line) : focusBehindText(of: editor, file: file, line: line) else {
+            return
         }
         editor.typeText(text)
         // The keyboard hands the text over key by key, and is not done when `typeText` returns.
         XCTAssert(
             waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { editor.valueIfPresent == written + text },
-            "The field of question '\(linkId)' did not take '\(text)'.",
+            "The field of question '\(linkId)' did not take '\(text)', it holds '\(editor.valueIfPresent ?? "nothing, it is gone")'.",
             file: file,
             line: line
         )
@@ -478,12 +486,11 @@ extension QuestionnaireSheetNavigator.Question {
     /// may not have, and quietly deleted a single character when it did not; both editors are
     /// emptied a keystroke per character instead.
     public func clearText(file: StaticString = #filePath, line: UInt = #line) throws {
-        guard let editor = freeTextField(file: file, line: line), focus(editor, file: file, line: line) else {
+        guard let editor = freeTextField(file: file, line: line), focusBehindText(of: editor, file: file, line: line) else {
             return
         }
         // An empty text field reads as its placeholder; a text view does not, and has no `textFieldValue`.
         let written = { editor.elementType == .textField ? editor.textFieldValue : editor.valueIfPresent }
-        moveInsertionPointToEnd(of: editor)
         // Counted from the value as it stands, since an answer can read like the placeholder.
         editor.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: editor.valueIfPresent?.count ?? 0))
         XCTAssert(
