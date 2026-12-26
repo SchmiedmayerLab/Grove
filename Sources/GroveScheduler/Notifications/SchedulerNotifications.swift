@@ -245,6 +245,26 @@ public final class SchedulerNotifications: Module, DefaultInitializable, Environ
         }
     }
 
+    /// Whether a launch or a return to the foreground has to rebuild the pending notifications itself, in place of the background refresh task.
+    ///
+    /// A rebuild that leaves upcoming events without a notification (because of the ``notificationLimit``) stores the date by which the pending
+    /// notifications need their next refresh; with a registered background task, the task runs then.
+    /// Without one, the first launch or return to the foreground on or after that date does the rebuild. Before that date, no rebuild is needed.
+    /// - Parameters:
+    ///   - backgroundTaskRegistered: Whether the background refresh task is registered.
+    ///   - earliestRefreshDate: The date stored by the last rebuild, or `nil` if it stored none.
+    ///   - now: The current date.
+    nonisolated static func isRefreshDueWithoutBackgroundTask(
+        backgroundTaskRegistered: Bool,
+        earliestRefreshDate: Date?,
+        now: Date = .now
+    ) -> Bool {
+        guard !backgroundTaskRegistered, let earliestRefreshDate else {
+            return false
+        }
+        return earliestRefreshDate <= now
+    }
+
     /// Configures the module.
     @_documentation(visibility: internal)
     public func configure() {
@@ -334,7 +354,10 @@ public final class SchedulerNotifications: Module, DefaultInitializable, Environ
         }
 
         // fallback plan if we do not have background fetch enabled
-        if !backgroundTaskRegistered, let earliestScheduleRefreshDate, earliestScheduleRefreshDate > .now {
+        if Self.isRefreshDueWithoutBackgroundTask(
+            backgroundTaskRegistered: backgroundTaskRegistered,
+            earliestRefreshDate: earliestScheduleRefreshDate
+        ) {
             logger.debug("Background task failed to register and we passed earliest refresh date. Manually scheduling...")
             scheduleNotificationUpdate = true
         }
