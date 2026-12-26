@@ -449,7 +449,15 @@ extension QuestionnaireSheetNavigator.Question {
             return
         }
         // An empty text field reads as its placeholder; a text view does not.
-        let written = editor.elementType == .textField ? editor.textFieldValue : editor.valueIfPresent ?? ""
+        var held: String?
+        waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) {
+            held = editor.elementType == .textField ? editor.textFieldValue : editor.valueIfPresent
+            return held != nil
+        }
+        guard let written = held else {
+            XCTFail("The field of question '\(linkId)' is gone.", file: file, line: line)
+            return
+        }
         if !written.isEmpty {
             moveInsertionPointToEnd(of: editor)
         }
