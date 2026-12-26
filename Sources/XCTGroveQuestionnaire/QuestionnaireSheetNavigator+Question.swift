@@ -436,6 +436,13 @@ extension QuestionnaireSheetNavigator.Question {
         navigator.dismissKeyboard()
     }
 
+    /// Moves the insertion point behind the text of the focused `editor`.
+    ///
+    /// The tap that focuses a field can leave the insertion point in front of the answer it holds.
+    private func moveInsertionPointToEnd(of editor: XCUIElement) {
+        editor.typeKey(.downArrow, modifierFlags: .command)
+    }
+
     /// Types `text` into `editor`, after what it holds, and waits until it is all there.
     private func type(_ text: String, into editor: XCUIElement, file: StaticString, line: UInt) {
         guard focus(editor, file: file, line: line) else {
@@ -443,6 +450,9 @@ extension QuestionnaireSheetNavigator.Question {
         }
         // An empty text field reads as its placeholder; a text view does not.
         let written = editor.elementType == .textField ? editor.textFieldValue : editor.valueIfPresent ?? ""
+        if !written.isEmpty {
+            moveInsertionPointToEnd(of: editor)
+        }
         editor.typeText(text)
         // The keyboard hands the text over key by key, and is not done when `typeText` returns.
         XCTAssert(
@@ -465,10 +475,9 @@ extension QuestionnaireSheetNavigator.Question {
         }
         // An empty text field reads as its placeholder; a text view does not, and has no `textFieldValue`.
         let written = { editor.elementType == .textField ? editor.textFieldValue : editor.valueIfPresent }
-        if editor.elementType == .textField {
-            editor.typeKey(.rightArrow, modifierFlags: .command)
-        }
-        editor.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: written()?.count ?? 0))
+        moveInsertionPointToEnd(of: editor)
+        // Counted from the value as it stands, since an answer can read like the placeholder.
+        editor.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: editor.valueIfPresent?.count ?? 0))
         XCTAssert(
             waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { written()?.isEmpty == true },
             "The free-text field for question '\(linkId)' was not emptied.",
