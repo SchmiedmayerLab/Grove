@@ -23,6 +23,7 @@ struct ZoomableImageAnnotationView: UIViewRepresentable {
     let tool: any PKTool
     let isDrawingEnabled: Bool
     let contentInsets: UIEdgeInsets
+    let overlayInsets: UIEdgeInsets
     let history: AnnotationHistoryController
 
     func makeUIView(context: Context) -> AnnotationCanvasView {
@@ -71,6 +72,7 @@ struct ZoomableImageAnnotationView: UIViewRepresentable {
             bundle: .module
         )
         canvasView.accessibilityIdentifier = "ImageAnnotationCanvas"
+        canvasView.overlayInsets = overlayInsets
         coordinator.updateImage(in: canvasView)
         coordinator.updateLayout(of: canvasView)
     }
@@ -81,6 +83,14 @@ struct ZoomableImageAnnotationView: UIViewRepresentable {
 extension ZoomableImageAnnotationView {
     final class AnnotationCanvasView: PKCanvasView {
         var layoutHandler: ((AnnotationCanvasView) -> Void)?
+        /// How far the controls laid over the canvas reach into its safe area.
+        var overlayInsets = UIEdgeInsets.zero
+
+        /// The canvas between the controls laid over it, where touches reach it.
+        override var accessibilityFrame: CGRect {
+            get { UIAccessibility.convertToScreenCoordinates(bounds.inset(by: safeAreaInsets).inset(by: overlayInsets), in: self) }
+            set { super.accessibilityFrame = newValue }
+        }
 
         override func layoutSubviews() {
             super.layoutSubviews()
