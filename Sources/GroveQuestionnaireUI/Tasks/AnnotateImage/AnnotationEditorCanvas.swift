@@ -18,6 +18,7 @@ struct AnnotationEditorCanvas: View {
     let isDrawingEnabled: Bool
     @Binding var drawing: PKDrawing
     let contentInsets: UIEdgeInsets
+    let overlayInsets: UIEdgeInsets
     let history: AnnotationHistoryController
 
     var body: some View {
@@ -27,6 +28,7 @@ struct AnnotationEditorCanvas: View {
             tool: tool,
             isDrawingEnabled: isDrawingEnabled,
             contentInsets: contentInsets,
+            overlayInsets: overlayInsets,
             history: history
         )
         .background(Color(uiColor: .secondarySystemBackground))
