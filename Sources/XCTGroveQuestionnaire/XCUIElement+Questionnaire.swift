@@ -36,8 +36,12 @@ extension XCUIElement {
     /// What the element holds, or `nil` while it is not there.
     ///
     /// Asking a missing element for its `value` fails the test, and a field can be gone for a moment while its page moves.
+    /// An empty text view has no value, which reads as an empty text here.
     var valueIfPresent: String? {
-        (try? snapshot())?.value as? String
+        guard let snapshot = try? snapshot() else {
+            return nil
+        }
+        return snapshot.value == nil ? "" : snapshot.value as? String
     }
 }
 

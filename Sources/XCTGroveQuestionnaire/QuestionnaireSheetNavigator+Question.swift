@@ -436,18 +436,60 @@ extension QuestionnaireSheetNavigator.Question {
         navigator.dismissKeyboard()
     }
 
+    /// Taps `editor` behind the answer it holds, which focuses it with the insertion point there.
+    ///
+    /// XCTest taps a text view at the start of its text. A key such as ⌘↓ does not correct that dependably: while the
+    /// software keyboard is up, the first key of a hardware keyboard can hide it and move nothing.
+    ///
+    /// An answer too long for its field ends beneath the fold, where the tap does not reach; what is typed or deleted
+    /// then differs from what the caller expects, and the caller fails.
+    private func focusBehindText(of editor: XCUIElement, file: StaticString, line: UInt) -> Bool {
+        let focused = NSPredicate(format: "hasKeyboardFocus == YES")
+        let action = navigator.primaryAction
+        let bar = navigator.navigationBar
+        // Low in the field, behind the last line. A tall field may reach beneath the bar with its top.
+        let corner = CGVector(dx: 0.98, dy: 0.95)
+        navigator.dismissKeyboard()
+        navigator.waitUntilPageIsAtRest()
+        let isCornerInReach = navigator.scan {
+            guard editor.exists, editor.isHittable else {
+                return false
+            }
+            let page = navigator.scrollablePage.frame
+            let tapHeight = editor.frame.minY + corner.dy * editor.frame.height
+            return tapHeight > (bar.exists ? bar.frame.maxY : page.minY) && tapHeight < min(page.maxY, action.exists ? action.frame.minY : page.maxY)
+        }
+        guard isCornerInReach else {
+            XCTFail("The end of the field of question '\(linkId)' cannot be brought onto the screen.", file: file, line: line)
+            return false
+        }
+        let isFocused = navigator.perform("Tap behind the text of \(editor)", until: { focused.evaluate(with: editor) }) {
+            editor.coordinate(withNormalizedOffset: corner).tap()
+        }
+        XCTAssert(isFocused, "The field of question '\(linkId)' did not gain keyboard focus.", file: file, line: line)
+        return isFocused
+    }
+
     /// Types `text` into `editor`, after what it holds, and waits until it is all there.
     private func type(_ text: String, into editor: XCUIElement, file: StaticString, line: UInt) {
-        guard focus(editor, file: file, line: line) else {
+        // An empty text field reads as its placeholder; a text view does not.
+        var held: String?
+        waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) {
+            held = editor.elementType == .textField ? editor.textFieldValue : editor.valueIfPresent
+            return held != nil
+        }
+        guard let written = held else {
+            XCTFail("The field of question '\(linkId)' is gone.", file: file, line: line)
             return
         }
-        // An empty text field reads as its placeholder; a text view does not.
-        let written = editor.elementType == .textField ? editor.textFieldValue : editor.valueIfPresent ?? ""
+        guard written.isEmpty ? focus(editor, file: file, line: line) : focusBehindText(of: editor, file: file, line: line) else {
+            return
+        }
         editor.typeText(text)
         // The keyboard hands the text over key by key, and is not done when `typeText` returns.
         XCTAssert(
             waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { editor.valueIfPresent == written + text },
-            "The field of question '\(linkId)' did not take '\(text)'.",
+            "The field of question '\(linkId)' did not take '\(text)', it holds '\(editor.valueIfPresent ?? "nothing, it is gone")'.",
             file: file,
             line: line
         )
@@ -460,18 +502,16 @@ extension QuestionnaireSheetNavigator.Question {
     /// may not have, and quietly deleted a single character when it did not; both editors are
     /// emptied a keystroke per character instead.
     public func clearText(file: StaticString = #filePath, line: UInt = #line) throws {
-        guard let editor = freeTextField(file: file, line: line), focus(editor, file: file, line: line) else {
+        guard let editor = freeTextField(file: file, line: line), focusBehindText(of: editor, file: file, line: line) else {
             return
         }
         // An empty text field reads as its placeholder; a text view does not, and has no `textFieldValue`.
         let written = { editor.elementType == .textField ? editor.textFieldValue : editor.valueIfPresent }
-        if editor.elementType == .textField {
-            editor.typeKey(.rightArrow, modifierFlags: .command)
-        }
-        editor.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: written()?.count ?? 0))
+        // Counted from the value as it stands, since an answer can read like the placeholder.
+        editor.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: editor.valueIfPresent?.count ?? 0))
         XCTAssert(
             waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { written()?.isEmpty == true },
-            "The free-text field for question '\(linkId)' was not emptied.",
+            "The free-text field for question '\(linkId)' was not emptied, it holds '\(editor.valueIfPresent ?? "nothing, it is gone")'.",
             file: file,
             line: line
         )
