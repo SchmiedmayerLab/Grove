@@ -440,13 +440,19 @@ extension QuestionnaireSheetNavigator.Question {
     ///
     /// XCTest taps a text view at the start of its text. A key such as ⌘↓ does not correct that dependably: while the
     /// software keyboard is up, the first key of a hardware keyboard can hide it and move nothing.
+    ///
+    /// An answer too long for its field ends beneath the fold, where the tap does not reach; what is typed or deleted
+    /// then differs from what the caller expects, and the caller fails.
     private func focusBehindText(of editor: XCUIElement, file: StaticString, line: UInt) -> Bool {
         let focused = NSPredicate(format: "hasKeyboardFocus == YES")
         let action = navigator.primaryAction
         // The corner is tapped, so the keyboard and the primary action must not cover it.
         navigator.dismissKeyboard()
         navigator.waitUntilPageIsAtRest()
-        navigator.scan { navigator.isReachable(editor) && (!action.exists || editor.frame.maxY <= action.frame.minY) }
+        guard navigator.scan(for: { navigator.isReachable(editor) && (!action.exists || editor.frame.maxY <= action.frame.minY) }) else {
+            XCTFail("The end of the field of question '\(linkId)' cannot be brought onto the screen.", file: file, line: line)
+            return false
+        }
         let isFocused = navigator.perform("Tap behind the text of \(editor)", until: { focused.evaluate(with: editor) }) {
             editor.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.95)).tap()
         }
