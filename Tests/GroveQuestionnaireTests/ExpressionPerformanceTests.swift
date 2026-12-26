@@ -130,6 +130,19 @@ struct ExpressionPerformanceTests {
         responses.responses[linkId] = .init(value: .choice(.init(selectedOptions: ["\(codeSystem)|\(yes ? "yes" : "no")"])))
     }
 
+    /// The time the calling thread spends computing in `work`. Wall time also counts the tests that run alongside, which can
+    /// take several times as long as the work itself. All of the engine's work stays on the thread that asks.
+    private static func processorTime(of work: () -> Void) throws -> Swift.Duration {
+        func now() throws -> Swift.Duration {
+            var time = timespec()
+            try #require(clock_gettime(CLOCK_THREAD_CPUTIME_ID, &time) == 0)
+            return .seconds(Int64(time.tv_sec)) + .nanoseconds(Int64(time.tv_nsec))
+        }
+        let start = try now()
+        work()
+        return try now() - start
+    }
+
     /// One pass over every task, the way a page asks on each render.
     @discardableResult
     private static func pass(over responses: QuestionnaireResponses) -> Int {
@@ -179,7 +192,7 @@ struct ExpressionPerformanceTests {
     func aRenderPassIsQuick(pages: Int) throws {
         let responses = try Self.responses(pages: pages)
         Self.pass(over: responses)
-        let steady = ContinuousClock().measure {
+        let steady = try Self.processorTime {
             for _ in 0..<20 {
                 Self.pass(over: responses)
             }
@@ -190,14 +203,14 @@ struct ExpressionPerformanceTests {
     /// An answer encodes the form twice, once to recompute every score and once to see them settle, and the render
     /// after it evaluates every gate anew: eight ProMotion frames for twelve pages on the runner, where it takes
     /// about four, against the hundreds an encoding per calculated item cost. The quickest of three rounds counts,
-    /// so tests running alongside do not read as a regression; the shipped intake is held to a frame in Plainly.
+    /// because the answers and gates differ between them; the shipped intake is held to a frame in Plainly.
     @Test(arguments: sizes)
     func anAnswerReachesTheNextRenderQuickly(pages: Int) throws {
         let responses = try Self.responses(pages: pages)
         Self.pass(over: responses)
         var perAnswer = Swift.Duration.seconds(1)
         for round in 0..<3 {
-            let measured = ContinuousClock().measure {
+            let measured = try Self.processorTime {
                 for page in 0..<pages {
                     Self.answer("p\(page).q1", yes: (page + round).isMultiple(of: 2), in: responses)
                     Self.pass(over: responses)
