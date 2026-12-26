@@ -452,11 +452,12 @@ extension QuestionnaireSheetNavigator.Question {
         navigator.dismissKeyboard()
         navigator.waitUntilPageIsAtRest()
         let isCornerInReach = navigator.scan {
-            guard editor.exists else {
+            guard editor.exists, editor.isHittable else {
                 return false
             }
+            let page = navigator.scrollablePage.frame
             let tapHeight = editor.frame.minY + corner.dy * editor.frame.height
-            return tapHeight > (bar.exists ? bar.frame.maxY : 0) && tapHeight < (action.exists ? action.frame.minY : app.frame.maxY)
+            return tapHeight > (bar.exists ? bar.frame.maxY : page.minY) && tapHeight < min(page.maxY, action.exists ? action.frame.minY : page.maxY)
         }
         guard isCornerInReach else {
             XCTFail("The end of the field of question '\(linkId)' cannot be brought onto the screen.", file: file, line: line)
