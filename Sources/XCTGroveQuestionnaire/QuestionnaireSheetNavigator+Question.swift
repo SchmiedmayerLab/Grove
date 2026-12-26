@@ -480,7 +480,7 @@ extension QuestionnaireSheetNavigator.Question {
         editor.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: editor.valueIfPresent?.count ?? 0))
         XCTAssert(
             waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { written()?.isEmpty == true },
-            "The free-text field for question '\(linkId)' was not emptied.",
+            "The free-text field for question '\(linkId)' was not emptied, it holds '\(editor.valueIfPresent ?? "nothing, it is gone")'.",
             file: file,
             line: line
         )
