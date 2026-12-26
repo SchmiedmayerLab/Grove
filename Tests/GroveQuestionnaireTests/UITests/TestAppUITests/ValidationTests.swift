@@ -34,7 +34,7 @@ final class ValidationTests: TestAppUITests, @unchecked Sendable {
 
 
     @MainActor
-    func testFreeTextIsRejectedUntilItIsLongEnough() {
+    func testFreeTextIsRejectedUntilItIsLongEnough() throws {
         startQuestionKinds()
 
         questionnaire.question("about").enterText("ab")
@@ -42,6 +42,8 @@ final class ValidationTests: TestAppUITests, @unchecked Sendable {
 
         questionnaire.question("about").enterText("cde")
         XCTAssert(waitUntil(timeout: 10) { !questionnaire.question("about").showsText("Length must be between 3 and 280") })
+
+        try questionnaire.question("about").clearText()
     }
 
 
