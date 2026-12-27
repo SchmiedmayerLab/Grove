@@ -48,12 +48,17 @@ struct StreamingScrollTests {
         let longer = ChatEntity(role: .assistant(.response), text: "Hello th", complete: false, id: partial.id)
         let final = ChatEntity(role: .assistant(.response), text: "Hello there", id: partial.id)
         let followUp = ChatEntity(role: .user, text: "And then?")
+        let edited = ChatEntity(role: .user, text: "Hello again", id: user.id)
 
-        #expect(MessagesView.onlyGrowsStreamingAnswer(from: [user, partial], to: [user, longer]))
-        #expect(!MessagesView.onlyGrowsStreamingAnswer(from: [user], to: [user, partial]), "A new message is drawn at once")
-        #expect(!MessagesView.onlyGrowsStreamingAnswer(from: [user, longer], to: [user, final]), "So is the finished answer")
-        #expect(!MessagesView.onlyGrowsStreamingAnswer(from: [user, final], to: [user, final, followUp]))
-        #expect(!MessagesView.onlyGrowsStreamingAnswer(from: [], to: []))
+        #expect(MessagesView.onlyChangesArrivingAnswers(from: [user, partial], to: [user, longer]))
+        #expect(
+            MessagesView.onlyChangesArrivingAnswers(from: [user, partial, followUp], to: [user, longer, followUp]),
+            "An answer keeps arriving after the participant has spoken again"
+        )
+        #expect(!MessagesView.onlyChangesArrivingAnswers(from: [user], to: [user, partial]), "A new message is drawn at once")
+        #expect(!MessagesView.onlyChangesArrivingAnswers(from: [user, longer], to: [user, final]), "So is the finished answer")
+        #expect(!MessagesView.onlyChangesArrivingAnswers(from: [user, partial], to: [edited, longer]), "So is an edit further up")
+        #expect(!MessagesView.onlyChangesArrivingAnswers(from: [user, final], to: [user, final, followUp]))
     }
 
     @Test("A paced redraw shows the newest text that arrived before it came due")

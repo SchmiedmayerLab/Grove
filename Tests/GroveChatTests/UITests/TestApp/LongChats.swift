@@ -228,6 +228,8 @@ final class StreamingChatModel {
     /// How the current or last stream is going, for the navigation bar.
     private(set) var status: String?
     @ObservationIgnored private var streamTask: Task<Void, Never>?
+    /// The message the current stream writes. A stream that has been replaced still finishes, but no longer reports.
+    @ObservationIgnored private var streamedMessageID: UUID?
 
     init(chat: Chat) {
         self.chat = chat
@@ -275,6 +277,7 @@ final class StreamingChatModel {
         let tokens = Self.tokens(of: answer)
         let messageID = UUID()
         let partID = UUID()
+        streamedMessageID = messageID
         isStreaming = true
         status = "Streaming \(tokens.count.formatted()) tokens at \(pace.title)"
         streamTask = Task.detached(priority: .userInitiated) { [weak self] in
@@ -320,8 +323,11 @@ final class StreamingChatModel {
     }
 
     private func finish(messageID: UUID, summary: String) {
-        if let index = chat.indices.last, chat[index].id == messageID {
+        if let index = chat.lastIndex(where: { $0.id == messageID }) {
             chat[index].complete = true
+        }
+        guard messageID == streamedMessageID else {
+            return
         }
         isStreaming = false
         status = summary

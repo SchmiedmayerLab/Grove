@@ -17,9 +17,9 @@ public import SwiftUI
 ///
 /// A model delivers up to a hundred tokens a second, each its own change to the chat. Drawing every one lays out
 /// the whole answer per token, and a lazy stack driven straight from the binding at that rate lays the newest rows
-/// out without ever drawing them, leaving a blank page until the reader scrolls. So an answer's growth is drawn at
-/// most every ``interval``, its newest text always last, while anything else — a new message, a finished answer,
-/// an edit — is drawn at once.
+/// out without ever drawing them, leaving a blank page until the reader scrolls. So answers that are still arriving
+/// are drawn at most every ``interval``, their newest text always last, while anything else — a new message, a
+/// finished answer, an edit — is drawn at once.
 ///
 /// UI tests do not catch the blank page: with accessibility automation running, the rows are drawn. The GroveChat
 /// test app shows it, with the pacer taken out, when launched with
@@ -40,7 +40,7 @@ final class StreamedAnswerPacer {
 
     /// Takes in a change to the chat.
     func receive(_ newValue: Chat, after oldValue: Chat) {
-        guard MessagesView.onlyGrowsStreamingAnswer(from: oldValue, to: newValue),
+        guard MessagesView.onlyChangesArrivingAnswers(from: oldValue, to: newValue),
               let lastShown, ContinuousClock.now < lastShown + Self.interval else {
             show(newValue)
             return
@@ -404,14 +404,13 @@ public struct MessagesView: View {
         return !previousLast.complete || previousLast.content.images.contains(.generating)
     }
 
-    /// Whether a change only adds to an answer that is still arriving, the one change worth pacing.
+    /// Whether a change touches nothing but answers that are still arriving, the one change worth pacing.
     ///
-    /// The rest of the conversation may have changed too; it is drawn with the answer's next paced update.
-    static func onlyGrowsStreamingAnswer(from previous: Chat, to current: Chat) -> Bool {
-        guard let last = current.last, let previousLast = previous.last else {
-            return false
+    /// Such an answer need not be the last message: the participant can speak or write before it is finished.
+    static func onlyChangesArrivingAnswers(from previous: Chat, to current: Chat) -> Bool {
+        previous.count == current.count && zip(previous, current).allSatisfy { old, new in
+            old == new || (old.id == new.id && !old.complete && !new.complete)
         }
-        return previous.count == current.count && previousLast.id == last.id && !previousLast.complete && !last.complete
     }
 
     /// Room between a message and the one before it.

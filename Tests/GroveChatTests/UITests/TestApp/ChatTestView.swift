@@ -95,7 +95,6 @@ struct ChatTestView: View {
                 if Self.offersLongChats {
                     ToolbarItem(placement: .primaryAction) {
                         Button("Long Chats", systemImage: "text.bubble") {
-                            generationTask?.cancel()
                             showsLongChats = true
                         }
                     }
