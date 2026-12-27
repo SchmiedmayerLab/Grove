@@ -13,6 +13,61 @@ import ModelsR4
 import Testing
 
 
+/// An answer of a kind its measurement has no value for.
+enum MismatchedAnswer: CaseIterable {
+    case booleanForCodedResult
+    case booleanForQuantity
+    case codingForQuantity
+    case integerForCodedResult
+    case quantityForCodedResult
+
+    var contract: MeasurementContract {
+        switch self {
+        case .booleanForCodedResult, .integerForCodedResult, .quantityForCodedResult: MeasurementCatalog.intermenstrualBleeding
+        case .booleanForQuantity, .codingForQuantity: MeasurementCatalog.bodyWeight
+        }
+    }
+
+    var value: QuestionnaireResponseItemAnswer.ValueX {
+        switch self {
+        case .booleanForCodedResult, .booleanForQuantity:
+            .boolean(FHIRPrimitive(FHIRBool(true)))
+        case .codingForQuantity:
+            .coding(Coding(code: "heavy", system: "https://example.org/weight"))
+        case .integerForCodedResult:
+            .integer(FHIRPrimitive(FHIRInteger(2)))
+        case .quantityForCodedResult:
+            .quantity(Quantity(code: "mL", system: "http://unitsofmeasure.org", unit: "mL", value: FHIRPrimitive(FHIRDecimal(2))))
+        }
+    }
+
+    var refusal: ObservationExtractionError {
+        switch self {
+        case .codingForQuantity: .answerNotInMeasurement(linkID: "mismatched", code: "heavy")
+        default: .unsupportedAnswer(linkID: "mismatched")
+        }
+    }
+
+    var itemType: QuestionnaireItemType {
+        switch value {
+        case .boolean: .boolean
+        case .integer: .integer
+        case .quantity: .quantity
+        default: .choice
+        }
+    }
+}
+
+
+/// Where the guide's pair asks a heart rate beneath a marked item.
+enum NestedPlacement: CaseIterable {
+    case followUpOfAMeasurement
+    case inAPanel
+    case inAGroupOfAPanel
+    case followUpOfAComponent
+}
+
+
 /// Holds the preview to what the exporter makes of the same answers: the same measurements, or the same refusal.
 ///
 /// Every case varies the guide's Home Vitals pair, which answers a body weight and a blood pressure panel.
@@ -39,6 +94,27 @@ struct PreviewExportAgreementTests {
         var item = QuestionnaireItem(linkId: linkID.asFHIRStringPrimitive(), type: FHIRPrimitive(type))
         item.repeats = repeats ? FHIRPrimitive(FHIRBool(true)) : nil
         item.item = children.isEmpty ? nil : children
+        return item
+    }
+
+    /// A question coded as `contract`'s measurement, marked by `marking` and fixing `unit` for a number without its own.
+    private static func measurement(
+        _ linkID: String,
+        _ type: QuestionnaireItemType,
+        _ contract: MeasurementContract,
+        marking: Extension.ValueX = .boolean(FHIRPrimitive(FHIRBool(true))),
+        unit: String? = nil,
+        children: [QuestionnaireItem] = []
+    ) -> QuestionnaireItem {
+        var item = question(linkID, type, children: children)
+        item.code = [Coding(code: contract.code.code.asFHIRStringPrimitive(), system: contract.code.system.asFHIRURIPrimitive())]
+        item.extension = [Extension(url: FHIRPrimitive(FHIRURI(stringLiteral: ExtractionCanonical.observationExtract)), value: marking)]
+        if let unit {
+            item.extension?.append(Extension(
+                url: FHIRPrimitive(FHIRURI(stringLiteral: ExtractionCanonical.questionnaireUnit)),
+                value: .coding(Coding(code: unit.asFHIRStringPrimitive(), system: "http://unitsofmeasure.org"))
+            ))
+        }
         return item
     }
 
@@ -106,6 +182,7 @@ struct PreviewExportAgreementTests {
         let observations = try record.observations
         #expect(previews.map { $0.code.coding?.first?.code?.value?.string } == codes)
         #expect(previews.map(\.code) == observations.map(\.code))
+        #expect(previews.map(\.categories) == observations.map { $0.category ?? [] })
         for (preview, observation) in zip(previews, observations) {
             switch preview.content {
             case .scalar(let value):
@@ -247,6 +324,24 @@ struct PreviewExportAgreementTests {
         try await expectRefusal(.answerMissing(linkID: linkID))
     }
 
+    @Test("An answer of a kind the measurement has no value for refuses", arguments: MismatchedAnswer.allCases)
+    mutating func mismatchedAnswerRefuses(_ answer: MismatchedAnswer) async throws {
+        questionnaire.item = [Self.measurement("mismatched", answer.itemType, answer.contract, unit: "mL")]
+        response.item = [Self.answer("mismatched", answer.value)]
+        try await expectRefusal(answer.refusal)
+    }
+
+    @Test("A number answering a component with coded results refuses")
+    mutating func numberForACodedComponentRefuses() async throws {
+        let contract = MeasurementCatalog.cervicalMucusQuality
+        let sensation = try #require(contract.components.first)
+        var component = Self.measurement("sensation", .integer, contract, marking: .code("component"), unit: "1")
+        component.code = [Coding(code: sensation.code.asFHIRStringPrimitive(), system: sensation.system.asFHIRURIPrimitive())]
+        questionnaire.item = [Self.measurement("mucus", .group, contract, children: [component])]
+        response.item = [Self.group("mucus", [Self.answer("sensation", .integer(FHIRPrimitive(FHIRInteger(2))))])]
+        try await expectRefusal(.unsupportedAnswer(linkID: "sensation"))
+    }
+
     @Test("A value extracts only within the measurement's domain", arguments: [(-1, false), (0, true), (100, true), (150, false)])
     mutating func valueDomainIsHeld(percent: Decimal, admitted: Bool) async throws {
         let contract = MeasurementCatalog.oxygenSaturation
@@ -267,5 +362,148 @@ struct PreviewExportAgreementTests {
         } else {
             try await expectRefusal(.valueOutsideDomain(linkID: "oxygen-saturation"))
         }
+    }
+}
+
+
+// MARK: Nested Measurements
+
+extension PreviewExportAgreementTests {
+    private static let heartRateCode = "8867-4"
+
+    private static func heartRate(marking: Extension.ValueX) -> QuestionnaireItem {
+        var item = measurement("heart-rate", .integer, MeasurementCatalog.heartRate, marking: marking, unit: "/min")
+        item.extension?.append(Extension(
+            url: FHIRPrimitive(FHIRURI(stringLiteral: ExtractionCanonical.observationExtractCategory)),
+            value: .codeableConcept(CodeableConcept(coding: [
+                Coding(code: "vital-signs", system: "http://terminology.hl7.org/CodeSystem/observation-category")
+            ]))
+        ))
+        return item
+    }
+
+    private static func heartRateAnswer(_ rate: Int32 = 62) -> QuestionnaireResponseItem {
+        answer("heart-rate", .integer(FHIRPrimitive(FHIRInteger(rate))))
+    }
+
+    /// Adds `item` beneath a marked item of the guide's instrument, and `answer` where the response nests it.
+    private mutating func nest(_ item: QuestionnaireItem, answered answer: QuestionnaireResponseItem?, at placement: NestedPlacement) throws {
+        let answers = answer.map { [$0] } ?? []
+        switch placement {
+        case .followUpOfAMeasurement:
+            var weight = try definition("body-weight")
+            weight.item = [item]
+            questionnaire.item = [weight, try definition("blood-pressure")]
+            var answered = try answered("body-weight")
+            answered.answer?[0].item = answers.isEmpty ? nil : answers
+            response.item = [answered, try self.answered("blood-pressure")]
+        case .inAPanel, .inAGroupOfAPanel:
+            let grouped = placement == .inAGroupOfAPanel
+            var panel = try definition("blood-pressure")
+            panel.item?.append(grouped ? Self.question("extra", .group, children: [item]) : item)
+            questionnaire.item = [try definition("body-weight"), panel]
+            var answered = try answered("blood-pressure")
+            answered.item? += grouped && !answers.isEmpty ? [Self.group("extra", answers)] : answers
+            response.item = [try self.answered("body-weight"), answered]
+        case .followUpOfAComponent:
+            var panel = try definition("blood-pressure")
+            let systolic = try #require(panel.item?.firstIndex { $0.linkId.value?.string == "systolic" })
+            panel.item?[systolic].item = [item]
+            questionnaire.item = [try definition("body-weight"), panel]
+            try changeComponent("systolic") { components, index in
+                components[index].answer?[0].item = answers.isEmpty ? nil : answers
+            }
+        }
+    }
+
+    @Test("A measurement marked beneath another marked item extracts on its own", arguments: NestedPlacement.allCases, [
+        Extension.ValueX.code("independent"), .boolean(FHIRPrimitive(FHIRBool(true)))
+    ])
+    mutating func nestedMeasurementExtracts(at placement: NestedPlacement, marking: Extension.ValueX) async throws {
+        try nest(Self.heartRate(marking: marking), answered: Self.heartRateAnswer(), at: placement)
+        try await expectMeasurements(
+            placement == .followUpOfAMeasurement
+                ? [Self.weightCode, Self.heartRateCode, Self.bloodPressureCode]
+                : [Self.weightCode, Self.bloodPressureCode, Self.heartRateCode]
+        )
+    }
+
+    @Test("A measurement left unanswered beneath another leaves that one to extract", arguments: NestedPlacement.allCases)
+    mutating func unansweredNestedMeasurementExtractsNothing(at placement: NestedPlacement) async throws {
+        try nest(Self.heartRate(marking: .code("independent")), answered: nil, at: placement)
+        try await expectMeasurements([Self.weightCode, Self.bloodPressureCode])
+    }
+
+    @Test("A panel marked beneath a measurement extracts with its components")
+    mutating func nestedPanelExtracts() async throws {
+        var weight = try definition("body-weight")
+        weight.item = [try definition("blood-pressure")]
+        var answered = try answered("body-weight")
+        answered.answer?[0].item = [try self.answered("blood-pressure")]
+        questionnaire.item = [weight]
+        response.item = [answered]
+        try await expectMeasurements([Self.weightCode, Self.bloodPressureCode])
+    }
+
+    @Test("A relationship no Observation states refuses beneath a marked item, answered or not", arguments: NestedPlacement.allCases, [
+        "member", "derived", "component"
+    ])
+    mutating func nestedRelationshipRefuses(at placement: NestedPlacement, relationship: String) async throws {
+        // A component directly in the panel is held to the panel's own components instead.
+        let refusal: ObservationExtractionError = placement == .inAPanel && relationship == "component"
+            ? .componentNotInMeasurement(linkID: "heart-rate", code: Self.heartRateCode)
+            : .unsupportedRelationship(linkID: "heart-rate", relationship: relationship)
+        let item = Self.heartRate(marking: .code(relationship.asFHIRStringPrimitive()))
+        let answered = response
+        try nest(item, answered: Self.heartRateAnswer(), at: placement)
+        try await expectRefusal(refusal)
+        response = answered
+        try await expectRefusal(refusal)
+        response.item = nil
+        try await expectRefusal(refusal)
+    }
+
+    @Test("The components of a group that isn't marked refuse, answered or not")
+    mutating func componentsOfAnUnmarkedGroupRefuse() async throws {
+        var group = try definition("blood-pressure")
+        group.extension = nil
+        questionnaire.item = [try definition("body-weight"), group]
+        let refusal = ObservationExtractionError.unsupportedRelationship(linkID: "systolic", relationship: "component")
+        try await expectRefusal(refusal)
+        response.item = [try answered("body-weight")]
+        try await expectRefusal(refusal)
+    }
+
+    @Test("A measurement HealthKit owns refuses once it is answered, naming the item", arguments: [false, true])
+    mutating func healthKitMeasurementRefuses(nested: Bool) async throws {
+        let contract = HealthKitMeasurementCatalog.bladderIncontinence
+        let item = Self.measurement("incontinence", .choice, contract)
+        let answer = Self.answer("incontinence", .coding(Coding(code: "mild", system: contract.resultCodeSystem?.asFHIRURIPrimitive())))
+        let answered = response
+        if nested {
+            try nest(item, answered: nil, at: .followUpOfAMeasurement)
+        } else {
+            questionnaire.item?.append(item)
+        }
+        try await expectMeasurements([Self.weightCode, Self.bloodPressureCode])
+        response = answered
+        if nested {
+            try nest(item, answered: answer, at: .followUpOfAMeasurement)
+        } else {
+            response.item?.append(answer)
+        }
+        try await expectRefusal(
+            .measurementNotInCatalog(linkID: "incontinence", system: contract.code.system, code: contract.code.code)
+        )
+    }
+
+    @Test("A second reading of a measurement beneath the first refuses")
+    mutating func nestedSecondReadingRefuses() async throws {
+        var evening = try definition("body-weight")
+        evening.linkId = "evening-weight"
+        var reading = try answered("body-weight")
+        reading.linkId = "evening-weight"
+        try nest(evening, answered: reading, at: .followUpOfAMeasurement)
+        try await expectRefusal(.repeatedMeasurement(linkID: "evening-weight", measurement: "body-weight"))
     }
 }

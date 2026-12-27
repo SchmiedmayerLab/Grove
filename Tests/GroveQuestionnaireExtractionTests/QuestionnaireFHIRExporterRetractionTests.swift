@@ -19,6 +19,7 @@ enum UnreadableAnswer: CaseIterable {
     case repeatedComponent
     case missingComponent
     case weightWithoutNumber
+    case weightAsABoolean
 
     func apply(to response: inout ModelsR4.QuestionnaireResponse) throws {
         var items = try #require(response.item)
@@ -34,8 +35,47 @@ enum UnreadableAnswer: CaseIterable {
             items[panel].item = Array(components.prefix(1))
         case .weightWithoutNumber:
             items[weight].answer?[0].value = .quantity(Quantity(code: "kg", system: "http://unitsofmeasure.org", unit: "kg"))
+        case .weightAsABoolean:
+            items[weight].answer?[0].value = .boolean(FHIRPrimitive(FHIRBool(true)))
         }
         response.item = items
+    }
+}
+
+
+/// A marking beneath the guide's body weight that does not extract.
+enum UnextractableNestedMarking: CaseIterable {
+    case member
+    case derived
+    case component
+    case uncatalogedCode
+    case periodMeasurement
+    case contradictoryMarking
+
+    /// The question, added beneath the weight.
+    var item: QuestionnaireItem {
+        let relationship: FHIRPrimitive<FHIRString> = switch self {
+        case .member: "member"
+        case .derived: "derived"
+        case .component: "component"
+        case .uncatalogedCode, .periodMeasurement: "independent"
+        case .contradictoryMarking: "unknown"
+        }
+        let code = self == .periodMeasurement ? MeasurementCatalog.stepCount.code : MeasurementCatalog.heartRate.code
+        var item = QuestionnaireItem(linkId: "nested", type: FHIRPrimitive(.integer))
+        item.code = [
+            Coding(
+                code: self == .uncatalogedCode ? "not-in-the-catalog" : code.code.asFHIRStringPrimitive(),
+                system: code.system.asFHIRURIPrimitive()
+            )
+        ]
+        item.extension = [
+            Extension(
+                url: FHIRPrimitive(FHIRURI(stringLiteral: ExtractionCanonical.observationExtract)),
+                value: .code(relationship)
+            )
+        ]
+        return item
     }
 }
 
@@ -199,6 +239,51 @@ struct QuestionnaireFHIRExporterRetractionTests {
         let guide = try await Self.retraction(of: Fixtures.guideRecord())
         #expect(retraction.version == guide.version)
         #expect(try retraction.provenance.target.map(\.identifier) == guide.provenance.target.map(\.identifier))
+    }
+
+    /// Releases that passed over every marking beneath a marked item exported these pairs, so the markings the export
+    /// refuses now never keep a response from being withdrawn.
+    @Test("A response whose instrument the export refuses for a nested marking is withdrawn all the same", arguments: UnextractableNestedMarking.allCases)
+    func unextractableNestedMarkingsAreWithdrawn(_ marking: UnextractableNestedMarking) async throws {
+        let exporter = try Fixtures.exporter(Fixtures.producer())
+        let guide = try Fixtures.guideRecord()
+        var questionnaire = guide.questionnaire
+        let weight = try #require(questionnaire.item?.firstIndex { $0.linkId.value?.string == "body-weight" })
+        questionnaire.item?[weight].item = [marking.item]
+        let record = QuestionnaireFHIRExporter.Record(questionnaire: questionnaire, response: guide.response)
+        #expect(try await Fixtures.collect(exporter, [record]).first?.record == nil)
+        let retraction = try await Self.retraction(of: record)
+        let guideRetraction = try await Self.retraction(of: guide)
+        #expect(retraction.version == guideRetraction.version)
+        #expect(try retraction.provenance.target.map(\.identifier) == guideRetraction.provenance.target.map(\.identifier))
+    }
+
+    /// Earlier releases passed over a component that no marked panel takes up, but not over the measurements beneath it, so
+    /// they exported the weight in both cases.
+    @Test("A response whose instrument the export refuses for a component without a panel is withdrawn all the same", arguments: [false, true])
+    func componentsWithoutAPanelAreWithdrawn(weightIsBeneathTheComponent: Bool) async throws {
+        let guide = try Fixtures.guideRecord()
+        var questionnaire = guide.questionnaire
+        var response = guide.response
+        let weight = try #require(questionnaire.item?.first { $0.linkId.value?.string == "body-weight" })
+        var panel = try #require(questionnaire.item?.first { $0.linkId.value?.string == "blood-pressure" })
+        if weightIsBeneathTheComponent {
+            var component = try #require(panel.item?.first)
+            component.item = [weight]
+            questionnaire.item = [component]
+            var answered = QuestionnaireResponseItem(linkId: component.linkId)
+            answered.item = response.item?.filter { $0.linkId.value?.string == "body-weight" }
+            response.item = [answered]
+        } else {
+            panel.extension = nil
+            questionnaire.item = [weight, panel]
+        }
+        let record = QuestionnaireFHIRExporter.Record(questionnaire: questionnaire, response: response)
+        #expect(try await Fixtures.collect(Fixtures.exporter(Fixtures.producer()), [record]).first?.record == nil)
+        let retraction = try await Self.retraction(of: record)
+        let guideRetraction = try await Self.retraction(of: guide)
+        #expect(retraction.version == guideRetraction.version)
+        #expect(try retraction.provenance.target.map(\.identifier) == guideRetraction.provenance.target.prefix(1).map(\.identifier))
     }
 
     @Test("A withdrawal instant no FHIR dateTime can state is refused, and a recorded instant none can state ends the call")

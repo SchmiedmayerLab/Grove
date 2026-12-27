@@ -40,9 +40,14 @@ A standalone measurement is an item marked `observationExtract = true` that carr
 }
 ```
 
-The item's code selects the Grove measurement contract, and the contract then judges the answer: units must match the contract's UCUM unit, coded results must come from the measurement's admitted set, a value must lie in the measurement's domain, and a panel answered only in part refuses.
+The item's code selects the Grove measurement contract, and the contract then judges the answer: units must match the contract's UCUM unit, coded results must come from the measurement's admitted set, an answer must be of the kind the measurement takes, a value must lie in the measurement's domain, and a panel answered only in part refuses.
+No measurement takes a Boolean, so ask a finding such as intermenstrual bleeding as a choice of the measurement's coded results, not as a yes-or-no question.
+A measurement that an adapter owns, such as HealthKit's bladder incontinence, refuses once it is answered, because only that adapter's records can claim its profile.
 A marked item or panel the participant left unanswered states no reading and extracts nothing, even when the instrument declares it `required`: a disabled required item is legitimately absent, and enforcing required answers is the pair validator's job, not extraction's.
 Measurements extract wherever the response answers them, including in a follow-up beneath an answer and in a repeating group.
+An item marked beneath another marked item, such as a heart rate asked in the blood pressure group, extracts as an Observation of its own when its marking is `independent` or `true`.
+The `member` and `derived` relationships refuse wherever they are, because the links they ask for aren't implemented, and so does a `component` that no marked panel takes up, for example because the panel's group isn't marked.
+These refusals concern the instrument, so they don't depend on whether the item is answered.
 A record states each measurement once, so a response that answers one twice refuses, whether in two occurrences of a repeating group or at two items with the same code.
 Nothing is inferred from answer shapes alone, so adding extraction to an instrument is a content change, not an app change.
 
@@ -81,7 +86,7 @@ Stage `ExchangeRecord.json` verbatim; `ExchangeBundlePacker` packs records into 
 When a projected response is withdrawn, it is taken back through the guide's retraction path, which suppresses every output of every version of the response's source record; the response's `entered-in-error` status is a different statement and retracts nothing.
 ``QuestionnaireFHIRExporter/retract(_:at:receive:)`` takes each ``QuestionnaireFHIRExporter/Withdrawal``: the pair, and when it was withdrawn.
 It lists the outputs of the measurements the response answers, so keep the pair, not the record.
-A pair the export refuses for what its answers state is withdrawn all the same, because an earlier revision or release may have exported it; one that names no record, such as a response in progress, is refused here too.
+A pair the export refuses for what its answers state, or for a marking that earlier releases passed over, is withdrawn all the same, because an earlier revision or release may have exported it; one that names no record, such as a response in progress, is refused here too.
 Those targets are informative: only the source record addresses the retraction, so the pair need not be the revision that was exported.
 
 ```swift
