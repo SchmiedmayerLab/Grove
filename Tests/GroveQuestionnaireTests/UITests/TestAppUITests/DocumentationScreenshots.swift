@@ -7,6 +7,7 @@
 //
 
 import XCTest
+import XCTestExtensions
 @_spi(TestingSupport) import XCTGroveQuestionnaire
 
 // documentation-screenshots: copy Overview Sources/Grove/Grove.docc/Resources/Questionnaire.png
@@ -105,6 +106,9 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
         app.descendants(matching: .any)["OpenImageAnnotationEditor"].firstMatch.tap()
         let canvas = app.descendants(matching: .any)["ImageAnnotationCanvas"].firstMatch
         XCTAssert(canvas.waitForExistence(timeout: 5))
+        // The canvas takes strokes once the editor has selected a region to draw.
+        let region = app.buttons["AnnotationRegion:Pain"]
+        XCTAssert(waitUntil(timeout: 10) { region.exists && region.isSelected })
         // A cross over the left knee.
         canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.45))
             .press(forDuration: 0.1, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.43, dy: 0.55)))
@@ -126,12 +130,13 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
     @MainActor
     private func closePopover() {
         // A compact date picker can leave its calendar up behind the time wheels; one tap outside closes only the top.
-        let dismissRegions = app.otherElements.matching(identifier: "PopoverDismissRegion")
-        XCTAssert(dismissRegions.firstMatch.waitForExistence(timeout: 10))
-        while dismissRegions.firstMatch.exists {
-            let layers = dismissRegions.count + app.datePickers.count
+        // Each layer holds one picker, and the page itself has none.
+        let pickers = app.datePickers
+        XCTAssert(pickers.firstMatch.waitForExistence(timeout: 10))
+        while pickers.firstMatch.exists {
+            let layers = pickers.count
             XCTAssert(
-                questionnaire.tap(app.navigationBars.firstMatch) { dismissRegions.count + app.datePickers.count < layers },
+                questionnaire.tap(app.navigationBars.firstMatch) { pickers.count < layers },
                 "A tap outside closed no layer of the popover."
             )
         }

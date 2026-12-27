@@ -45,7 +45,9 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         let canvas = openAnnotationEditor()
         // the questionnaire behind the sheet has a Close button of its own
         let closeEditor = app.buttons["CloseImageAnnotationEditor"]
-        XCTAssert(app.staticTexts["Where do you feel pain or stiffness?"].exists)
+        // The question behind the sheet reads the same.
+        let prompt = app.staticTexts["AnnotationPrompt"]
+        XCTAssertEqual(prompt.label, "Where do you feel pain or stiffness?")
         XCTAssertFalse(app.staticTexts["Region"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["Move & Zoom"].exists)
         XCTAssert(closeEditor.exists)
@@ -60,7 +62,7 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(eraser.exists)
         XCTAssertFalse(eraser.isSelected)
         // Touches reach the canvas between the prompt and the region picker, and nowhere else.
-        XCTAssertGreaterThanOrEqual(canvas.frame.minY, app.staticTexts["Where do you feel pain or stiffness?"].frame.maxY)
+        XCTAssertGreaterThanOrEqual(canvas.frame.minY, prompt.frame.maxY)
         XCTAssertLessThanOrEqual(canvas.frame.maxY, painRegion.frame.minY)
         // The canvas reports how far the image is zoomed, relative to the size at which it fits.
         XCTAssertEqual(settledZoom(of: canvas) { $0 > 0 }, 1)
