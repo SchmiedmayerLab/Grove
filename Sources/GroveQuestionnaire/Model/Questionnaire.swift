@@ -295,10 +295,16 @@ extension Questionnaire {
         /// The linkId of the top-level FHIR group this section was created from, if any.
         ///
         /// `nil` for sections synthesized around ungrouped top-level FHIR items, and for
-        /// sections created without one unless they are hidden. When set, a generated `QuestionnaireResponse`
+        /// sections created without one. A hidden section always has one, because its group carries the mark. When set, a generated `QuestionnaireResponse`
         /// wraps this section's answers in an item with this linkId, mirroring the
         /// questionnaire's structure.
-        public var fhirGroupId: String?
+        public var fhirGroupId: String? {
+            didSet {
+                if isHidden, fhirGroupId == nil {
+                    fhirGroupId = id
+                }
+            }
+        }
         /// Whether the section, and with it every task inside it, is hidden from the user (FHIR `questionnaire-hidden`).
         public let isHidden: Bool
 

@@ -40,6 +40,13 @@ struct HiddenItemTests {
         {
             #"{"linkId": "group", "type": "group", \#($0), "item": [{"linkId": "nested", "type": "group", "text": "N", "item": [\#(inner)]}]}, \#(other)"#
         },
+        {
+            #"""
+            {"linkId": "page", "type": "group", "item": [
+             {"linkId": "group", "type": "group", \#($0), "item": [{"linkId": "nested", "type": "group", "text": "N", "item": [\#(inner)]}]},
+             \#(other)]}
+            """#
+        },
         { #"{"linkId": "outer", "type": "boolean", "text": "Outer", "initial": [{"valueBoolean": true}], \#($0), "item": [\#(inner)]}, \#(other)"# },
         {
             #"""
@@ -160,6 +167,8 @@ struct HiddenItemTests {
         var hidden = Form.Section(id: "b", tasks: [nested], isHidden: true)
         hidden.tasks.append(.init(id: "added", title: "Added", kind: .boolean))
         #expect(hidden.tasks.map(\.isHidden) == [true, true])
+        hidden.fhirGroupId = nil
+        #expect(hidden.fhirGroupId == "b")
         #expect(Form.Section(id: "c", tasks: hidden.tasks).tasks.map(\.isHidden) == [false, false])
     }
 

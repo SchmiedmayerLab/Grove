@@ -72,8 +72,8 @@ Section("symptoms", title: "Your Symptoms") {
 }
 ```
 
-The section's title captions its page, and every named group captions the questions it
-covers, outermost group first — so a name written at any depth reaches the participant.
+The section's title captions its page, and every named group with a question to show
+captions the questions it covers, outermost group first — so a name written at any depth reaches the participant.
 
 ``Instruction`` is text with no answer; its content is Markdown. Both builders accept `if`
 and `for`, so a section can be assembled from configuration:
