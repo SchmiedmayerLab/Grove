@@ -193,7 +193,10 @@ extension TaskHistory {
     }
 
     private func occurrence(_ id: TaskOccurrence.ID, version: TaskVersion?) -> TaskOccurrence {
-        let records = records[id.date]?.filter { $0.occurrence == id } ?? []
+        // The order of a snapshot is arbitrary, and all devices have to show the same.
+        let records = records[id.date]?.filter { $0.occurrence == id }.sorted { lhs, rhs in
+            lhs.authoredOn == rhs.authoredOn ? lhs.id.isOrderedBefore(rhs.id) : lhs.authoredOn < rhs.authoredOn
+        } ?? []
         let completions = records.compactMap(\.completion).sorted { lhs, rhs in
             lhs.completedAt == rhs.completedAt ? lhs.id.isOrderedBefore(rhs.id) : lhs.completedAt < rhs.completedAt
         }

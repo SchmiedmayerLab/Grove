@@ -80,6 +80,20 @@ public struct TaskText: Hashable, Sendable {
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
+extension TaskText {
+    /// Compares the texts character by character. Swift treats different ways of writing a character such as "é" as equal, but other platforms don't.
+    public static func == (lhs: TaskText, rhs: TaskText) -> Bool {
+        lhs.text.unicodeScalars.elementsEqual(rhs.text.unicodeScalars)
+            && lhs.language == rhs.language
+            && lhs.translations.count == rhs.translations.count
+            && lhs.translations.allSatisfy { language, text in
+                rhs.translations[language].map { $0.unicodeScalars.elementsEqual(text.unicodeScalars) } ?? false
+            }
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
 extension TaskText: ExpressibleByStringInterpolation {
     /// Creates a text without translations.
     public init(stringLiteral value: String) {

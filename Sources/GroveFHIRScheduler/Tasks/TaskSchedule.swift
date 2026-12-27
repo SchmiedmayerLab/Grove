@@ -15,7 +15,7 @@ public import Foundation
 /// TaskSchedule.daily(at: "08:00", "20:00")
 /// TaskSchedule.weekly(every: 2, on: .monday, at: "09:00")
 /// TaskSchedule.monthly(onDay: 15, ending: .on("2027-12-31"))
-/// TaskSchedule.once(on: "2027-01-04", at: "14:00", lasting: .minutes(30))
+/// TaskSchedule.once(on: "2027-01-04", at: "14:00", lasting: .seconds(1800))
 /// ```
 ///
 /// A schedule contains local dates and times. A task that is due at 9:00 is due at 9:00 wherever the user is.
@@ -76,7 +76,11 @@ public struct TaskSchedule: Hashable, Sendable {
     /// On which days the task is due.
     public var rhythm: Rhythm
     /// The times on each of these days, in ascending order. If there are none, the task takes the whole day.
-    public var times: [LocalTime]
+    public var times: [LocalTime] {
+        didSet {
+            times.sort()
+        }
+    }
     /// How long an occurrence lasts. Without a duration, it lasts until the end of its day.
     public var duration: Duration?
     /// The date from which the schedule counts.
@@ -200,6 +204,8 @@ extension TaskSchedule {
 extension TaskSchedule {
     /// The largest number of days, weeks, months or years between two due days, which is the limit of FHIR's `positiveInt`.
     static let largestInterval = Int(Int32.max)
+    /// All durations are shorter than this.
+    private static let durationLimit = Duration.seconds(Int64(Int32.max))
 
     /// The reason why this schedule can't be stored, if there is one.
     var problem: String? {
@@ -222,8 +228,8 @@ extension TaskSchedule {
         if Set(times).count != times.count {
             return "The same time appears twice."
         }
-        if let duration, duration <= .zero {
-            return "The duration has to be more than 0."
+        if let duration, duration <= .zero || duration >= Self.durationLimit {
+            return "The duration has to be more than 0 and less than 2,147,483,647 seconds."
         }
         if duration != nil, times.isEmpty {
             return "A task that takes the whole day can't have a duration."

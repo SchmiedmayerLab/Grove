@@ -25,7 +25,7 @@ private struct StoredTask {
     let late: [StoredVersion]
     /// The version that applies on the latest date, without late ones.
     let latest: StoredVersion?
-    /// The version that was written last, without late ones.
+    /// The version that was written last, without those that are older than the newest registration.
     let lastWritten: StoredVersion?
 
     /// The task set that the task belongs to, or `nil` if no task set has written one of its versions.
@@ -50,18 +50,21 @@ private struct StoredTask {
     init(_ history: TaskHistory?) {
         let versions = history?.versions ?? []
         let newest = versions.compactMap(\.registration).max { $1.isNewer(than: $0) }
-        func isLate(_ version: StoredVersion) -> Bool {
+        func isOutdated(_ version: StoredVersion) -> Bool {
             guard let newest, let registration = version.registration else {
                 return false
             }
-            return version.status == .active && newest.isNewer(than: registration)
+            return newest.isNewer(than: registration)
         }
-        let inTime = versions.filter { !isLate($0) }
+        let inTime = versions.filter { $0.status != .active || !isOutdated($0) }
         self.versions = versions.sorted { $1.wasWritten(after: $0) }
         self.newestRegistration = newest
-        self.late = versions.filter(isLate)
+        self.late = versions.filter { $0.status == .active && isOutdated($0) }
         self.latest = TaskHistory.latest(of: inTime)
-        self.lastWritten = inTime.max { $1.wasWritten(after: $0) }
+        // An outdated version stays out after it was ended too. Otherwise, cleaning up a late version would hide that a server acted last.
+        self.lastWritten = versions
+            .filter { !isOutdated($0) && ($0.status != .void || $0.authoredOn != nil) }
+            .max { $1.wasWritten(after: $0) }
     }
 }
 
@@ -205,16 +208,17 @@ struct RegistrationPlanner: Sendable {
         // Another device can have ended a version later than yesterday, if it is already tomorrow there. That can't be changed any more.
         let lastDays = stored.versions.compactMap { $0.status == .ended ? $0.period?.lastDay : nil }
         let firstDay = lastDays.max().map { max(today, $0.adding(days: 1)) } ?? today
-        let voided = Set(ends.compactMap { change in
+        let voided = ends.compactMap { change in
             if case .void(let id, _) = change { id } else { nil }
-        })
+        }
+        let excluded = Set(voided + stored.late.map(\.id))
         let version = makeVersion(
             definition,
             of: task,
             as: revision,
             startDate: definition.schedule.startDate(stored: storedStartDate, today: today),
             firstDay: firstDay,
-            replacing: TaskHistory.latest(of: stored.versions.filter { !voided.contains($0.id) })?.id
+            replacing: TaskHistory.latest(of: stored.versions.filter { !excluded.contains($0.id) })?.id
         )
         return ends + (version.map { [.create($0)] } ?? [])
     }

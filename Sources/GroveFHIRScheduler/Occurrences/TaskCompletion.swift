@@ -59,7 +59,8 @@ extension TaskCompletion {
             at: try ExchangeInstant.fhirDateTime(date, offsetIn: timeZone),
             result: result
         )
-        self.init(id: id, completedAt: date, results: result.map { [$0] } ?? [], resource: resource)
+        let completedAt = resource.authoredOn?.value?.pointInTime?.date ?? date
+        self.init(id: id, completedAt: completedAt, results: result.map { [$0] } ?? [], resource: resource)
     }
 }
 

@@ -241,6 +241,8 @@ struct RegistrationPlannerTests {
         let changes: [(inout TaskDefinition) -> Void] = [
             { $0.title = TaskText("Title", language: "en", translations: ["de": "Überschrift"]) },
             { $0.title = TaskText("Title", language: "en") },
+            { $0.title = TaskText("Title", language: "en-US", translations: ["de": "Titel"]); $0.instructions = TaskText("Instructions", language: "en-US") },
+            { $0.instructions = TaskText("Other", language: "en") },
             { $0.instructions = nil },
             { $0.category = .questionnaire },
             { $0.schedule.rhythm = .weekly(every: 2, weekdays: [.monday]) },
@@ -319,6 +321,62 @@ struct RegistrationPlannerTests {
         device.today = "2027-01-09"
         #expect(try device.register([Device.definition("v3")], revision: 5).map(\.count) == [1])
         #expect(try device.register([Device.definition("v2")], revision: 6).map(\.count) == [2])
+        let replaced = RegistrationPlanner.versionID(subject: "Patient/x", task: Device.task, revision: TaskSetRevision(set: Device.set, run: 1, revision: 3))
+        #expect(device.versions.last?.supported?.serviceRequest.replaces?.map(\.serviceRequestID) == [replaced])
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func replacedVersionIsNeverALateOne() throws {
+        var device = Device(today: "2027-01-05")
+        try device.receive("v3", id: "current", revision: 3, from: "2027-01-05", until: "2027-01-31", authoredOn: "2027-01-05T08:00:00Z")
+        try device.receive("v2", id: "late", revision: 2, from: "2027-01-04", authoredOn: "2027-01-04T08:00:00Z")
+        device.today = "2027-01-09"
+        #expect(try device.register([Device.definition("v4")], revision: 4).map(\.count) == [3])
+        #expect(device.versions.last?.supported?.serviceRequest.replaces?.map(\.serviceRequestID) == ["current"])
+    }
+
+    /// Late versions are also ended if a server acted last, and together with a first version.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func lateVersionsEndInEveryRow() throws {
+        // A server has ended the version of revision 3, and then a version of revision 2 arrived.
+        var device = Device(today: "2027-01-10")
+        try device.receive("v3", id: "three", revision: 3, from: "2027-01-01", until: "2027-01-04", status: .revoked, authoredOn: "2027-01-01T08:00:00Z")
+        try device.receive("v2", id: "late", revision: 2, from: "2027-01-02", authoredOn: "2027-01-02T08:00:00Z")
+        #expect(try device.register([Device.definition("v4")], revision: 4).map { $0.map(\.reference) } == [["ServiceRequest/late"]])
+        // The cleanup must not hide that the server acted last. The task stays ended, however often the app starts.
+        #expect(try device.register([Device.definition("v4")], revision: 4).isEmpty)
+        #expect(try device.register([Device.definition("v5")], revision: 5).isEmpty)
+
+        // The version of revision 3 was ended by the app on its first day, so there is no latest version.
+        device = Device(today: "2027-01-05")
+        try device.register([Device.definition("v3")], revision: 3)
+        try device.register([], revision: 4)
+        try device.receive("v2", id: "late", revision: 2, from: "2027-01-04", authoredOn: "2027-01-04T08:00:00Z")
+        #expect(try device.register([Device.definition("v5")], revision: 5).map(\.count) == [2])
+        #expect(device.versions.last?.supported?.title == "v5")
+    }
+
+    /// A task that is due once is over on this device, but it is still the day before on another one.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func revisionThatEndedATaskDoesNotWriteItOnAnotherDevice() throws {
+        var device = Device(today: "2027-01-05")
+        try device.receive("v1", id: "one", revision: 1, from: "2027-01-01", until: "2027-01-02", authoredOn: "2027-01-01T00:00:00Z")
+        let once = Device.definition("v2", .once(on: "2027-01-04"))
+        #expect(try device.register([once], revision: 2).map(\.count) == [1])
+        device.today = "2027-01-04"
+        #expect(try device.register([once], revision: 2).isEmpty)
+    }
+
+    /// A one-time task or a schedule that ends can still be due today.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func versionThatEndsTodayIsWritten() throws {
+        var device = Device(today: "2027-01-05")
+        #expect(try device.register([Device.definition("v1", .daily(ending: .on("2027-01-05")))], revision: 1).count == 1)
+        #expect(device.versions.first?.period == ActivePeriod(firstDay: "2027-01-05", lastDay: "2027-01-05"))
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
@@ -369,6 +427,32 @@ struct RegistrationPlannerTests {
         #expect(try device.plan([], revision: 1).units.isEmpty)
     }
 
+    /// The app hasn't forgotten to increase the revision if the version on the user's devices comes from a server.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func adaptedVersionIsNotAForgottenRevision() throws {
+        var device = Device(today: "2027-01-05")
+        try device.receive("v1", id: "one", revision: 1, from: "2027-01-01", until: "2027-01-03", status: .revoked, authoredOn: "2027-01-01T00:00:00Z")
+        try device.receive("adapted", id: "server", from: "2027-01-04", authoredOn: "2027-01-04T00:00:00Z")
+        for revision in [1, 2] {
+            let plan = try device.plan([Device.definition("v1")], revision: revision)
+            #expect(plan.units.isEmpty)
+            #expect(plan.issues.isEmpty)
+        }
+    }
+
+    /// A server can take back a mistake, also one that the scheduler doesn't support or that has no date.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func mistakeThatAServerTookBackDoesNotBlockTheTask() throws {
+        var device = Device(today: "2027-01-05")
+        try device.register([Device.definition("v1")], revision: 1)
+        let identifier = #""identifier": [{"system": "\#(Device.task.system)", "value": "bp"}]"#
+        device.store.load(try LosslessJSONValue(parsing: Data(#"{"resourceType": "ServiceRequest", "id": "x", "status": "entered-in-error", \#(identifier)}"#.utf8)))
+        device.today = "2027-01-06"
+        #expect(try device.register([Device.definition("v2")], revision: 2).map(\.count) == [2])
+    }
+
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func taskThatAServerEndedStaysEnded() throws {
@@ -392,6 +476,63 @@ struct RegistrationPlannerTests {
     }
 
     // MARK: Removing and ending
+
+    /// Another study of the same user goes on.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func endingASetLeavesOtherSetsAlone() throws {
+        var device = Device(today: "2027-01-05")
+        try device.register([Device.definition("v1")], revision: 1)
+        let other = "https://example.org/other"
+        #expect(try device.register([TaskDefinition(id: "other", title: "Other", schedule: .daily())], revision: 1, set: other).count == 1)
+        let version = try #require(device.versions.first)
+        #expect(try device.end(run: 1, on: "2027-01-05").map { $0.map(\.reference) } == [["ServiceRequest/\(version.id)"]])
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func endingWithADateInThePast() throws {
+        var device = Device(today: "2027-01-05")
+        try device.register([Device.definition("v1")], revision: 1)
+        device.today = "2027-01-20"
+        // The user had already left before the task began.
+        try device.end(run: 1, on: "2027-01-03")
+        #expect(device.versions.first?.status == .void)
+    }
+
+    /// The end of a run counts as newer than every revision, also than the largest one.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func orderOfRevisions() {
+        let end = TaskSetRevision(set: Device.set, run: 1, revision: nil)
+        let largest = TaskSetRevision(set: Device.set, run: 1, revision: Int(Int32.max))
+        let nextRun = TaskSetRevision(set: Device.set, run: 2, revision: 0)
+        #expect(end.isNewer(than: largest) && !largest.isNewer(than: end))
+        #expect(nextRun.isNewer(than: end) && !end.isNewer(than: nextRun))
+        #expect(!end.isNewer(than: end) && !largest.isNewer(than: largest))
+    }
+
+    /// A server brings a task back by copying an ended version, with the extension that says who ended it.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func copyOfAnEndedVersionCanBeEndedAgain() throws {
+        var device = Device(today: "2027-01-05")
+        try device.register([Device.definition("v1")], revision: 1)
+        device.today = "2027-01-10"
+        try device.register([], revision: 2)
+        let ended = try #require(device.versions.first)
+        var copy = try #require(device.store.json(of: "ServiceRequest/\(ended.id)"))
+        copy["id"] = .string("copy")
+        copy["status"] = .string("active")
+        copy["occurrenceTiming"]?["repeat"]?["boundsPeriod"] = .object(["start": .string("2027-01-10")])
+        device.store.load(copy)
+        #expect(device.versions.first { $0.id == "copy" }?.endedBy == nil)
+        device.today = "2027-01-15"
+        #expect(try device.register([], revision: 3).map { $0.map(\.reference) } == [["ServiceRequest/copy"]])
+        let endedCopy = try #require(device.versions.first { $0.id == "copy" })
+        #expect(endedCopy.endedBy?.revision == 3)
+        #expect(endedCopy.supported != nil)
+    }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test

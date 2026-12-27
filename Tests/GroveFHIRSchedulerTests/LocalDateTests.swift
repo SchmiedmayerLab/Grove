@@ -27,6 +27,7 @@ struct LocalDateTests {
             try #require(date.year == components.year && date.month == components.month && date.day == components.day)
             try #require((date.daysSinceMonday + 1) % 7 + 1 == components.weekday)
             try #require(LocalDate(year: date.year, month: date.month, day: date.day) == date)
+            try #require(date.weekday == [.sunday, .monday, .tuesday, .wednesday, .thursday, .friday, .saturday][(components.weekday ?? 1) - 1])
         }
     }
 
@@ -40,6 +41,7 @@ struct LocalDateTests {
             #expect(LocalDate(invalid) == nil, "\(invalid)")
         }
         #expect(LocalTime("09:00").description == "09:00:00")
+        #expect(LocalTime("9:00").description == "09:00:00")
         #expect(LocalTime("23:59:59").second == 59)
         for invalid in ["9:00", "24:00", "09:60", "09:00:60", "09:00:00.5", "09", ""] {
             #expect(LocalTime(invalid) == nil, "\(invalid)")
@@ -53,6 +55,7 @@ struct LocalDateTests {
         #expect(LocalDate("2027-01-01").adding(days: -1) == "2026-12-31")
         #expect(LocalDate.distantFuture.adding(days: 1) == .distantFuture)
         #expect(LocalDate("0001-01-01").adding(days: .min) == "0001-01-01")
+        #expect(LocalDate("2027-01-01").adding(days: .max) == .distantFuture)
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)

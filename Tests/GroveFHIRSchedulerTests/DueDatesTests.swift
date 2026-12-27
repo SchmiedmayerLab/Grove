@@ -93,6 +93,7 @@ struct DueDatesTests {
         let invalid: [TaskSchedule] = [
             .daily(every: 0), .weekly(every: -1), .monthly(onDay: 32), .monthly(onDay: 0), .yearly(every: Int.max),
             .daily(at: "08:00", "08:00"), .daily(lasting: .minutes(5)), .daily(at: "08:00", lasting: .zero),
+            .daily(at: "08:00", lasting: .seconds(-1)), .daily(at: "08:00", lasting: .seconds(Int64(Int32.max))),
             .daily(at: "08:00", "20:00", ending: .after(occurrences: 3)), .daily(ending: .after(occurrences: 0)),
             TaskSchedule(rhythm: .once, times: ["08:00", "09:00"]), TaskSchedule(rhythm: .once, end: .on("2027-01-01"))
         ]
@@ -100,5 +101,17 @@ struct DueDatesTests {
             #expect(schedule.problem != nil, "\(schedule)")
         }
         #expect(TaskSchedule.daily(at: "20:00", "08:00", lasting: .minutes(30), ending: .after(occurrences: 4)).problem == nil)
+        #expect(TaskSchedule.daily(every: TaskSchedule.largestInterval, at: "08:00", lasting: .seconds(Int64(Int32.max) - 1)).problem == nil)
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func timesAreAlwaysSorted() {
+        var schedule = TaskSchedule.daily(at: "20:00", "08:00")
+        #expect(schedule.times == ["08:00", "20:00"])
+        schedule.times = ["21:00", "09:00"]
+        #expect(schedule.times == ["09:00", "21:00"])
+        schedule.times.append("06:00")
+        #expect(schedule.times == ["06:00", "09:00", "21:00"])
     }
 }

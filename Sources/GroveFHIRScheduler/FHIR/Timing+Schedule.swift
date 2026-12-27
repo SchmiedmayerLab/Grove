@@ -235,8 +235,9 @@ extension FHIRDate {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension FHIRTime {
+    /// Creates a FHIR time from its text. When FHIRModels has to write the text itself, it uses the digits of the device's region.
     init(_ time: LocalTime) {
-        self.init(hour: UInt8(time.hour), minute: UInt8(time.minute), second: Decimal(time.second))
+        self.init(stringLiteral: time.description)
     }
 }
 
@@ -290,13 +291,13 @@ extension Swift.Duration {
         guard let secondsPerUnit = Self.secondsPerUnit.first(where: { $0.unit == unit })?.seconds else {
             return nil
         }
-        var seconds = value * secondsPerUnit
-        var wholeSeconds = Decimal()
-        NSDecimalRound(&wholeSeconds, &seconds, 0, .down)
-        guard abs(wholeSeconds) <= Decimal(Int32.max) else {
+        let seconds = value * secondsPerUnit
+        let wholeSeconds = seconds.roundedDown
+        // Only whole numbers can be converted to integers. `Decimal` returns arbitrary ones for others.
+        let attoseconds = ((seconds - wholeSeconds) * Self.attosecondsPerSecond).roundedDown
+        guard !seconds.isNaN, abs(wholeSeconds) < Decimal(Int32.max) else {
             return nil
         }
-        let attoseconds = (seconds - wholeSeconds) * Self.attosecondsPerSecond
         self.init(
             secondsComponent: (wholeSeconds as NSDecimalNumber).int64Value,
             attosecondsComponent: (attoseconds as NSDecimalNumber).int64Value

@@ -170,6 +170,8 @@ extension LocalDate: LosslessStringConvertible, ExpressibleByStringLiteral {
     }
 
     /// Creates a date from a literal in the form `"2027-01-04"`.
+    ///
+    /// Any other literal stops the app. To read text that isn't part of the code, pass a variable to ``init(_:)``, which returns `nil` for invalid text.
     public init(stringLiteral value: String) {
         guard let date = LocalDate(value) else {
             preconditionFailure("'\(value)' is not a date in the form 2027-01-04.")

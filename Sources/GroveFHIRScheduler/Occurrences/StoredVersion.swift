@@ -38,7 +38,7 @@ struct StoredVersion: Sendable {
     /// The dates on which the version applies, or `nil` if they can't be read.
     let period: ActivePeriod?
     /// When the version was written, or `nil` if that can't be read. It then counts as later than all others.
-    let authoredOn: Date?
+    let authoredOn: PointInTime?
     /// The revision that wrote the version, or `nil` if someone else did.
     let registration: TaskSetRevision?
     /// The revision that ended the version, or `nil` if it is active or someone else ended it.
@@ -73,7 +73,8 @@ extension StoredVersion {
         self.period = period.flatMap(ActivePeriod.init(_:))
         self.authoredOn = serviceRequest.authoredOn?.value?.pointInTime
         self.registration = try? TaskSetRevision.registration(of: serviceRequest)
-        self.endedBy = try? TaskSetRevision.end(of: serviceRequest)
+        // A server can have copied it from a version that was ended.
+        self.endedBy = serviceRequest.status.value == .active ? nil : try? TaskSetRevision.end(of: serviceRequest)
         self.title = TaskText(titleOf: serviceRequest)
         self.instructions = TaskText(instructionsOf: serviceRequest)
         switch serviceRequest.status.value {
@@ -86,6 +87,10 @@ extension StoredVersion {
         default:
             self.status = .active
             self.content = .unsupported("The status '\(serviceRequest.status.value?.rawValue ?? "")' isn't supported.")
+            return
+        }
+        guard status != .ended || self.period?.lastDay != nil else {
+            self.content = .unsupported("The version was ended, but has no last day.")
             return
         }
         do throws(UnsupportedFormat) {
@@ -108,8 +113,9 @@ extension StoredVersion {
         self.authoredOn = json["authoredOn"]?.text.flatMap { try? DateTime($0) }?.pointInTime
         self.registration = nil
         self.endedBy = nil
-        self.title = json["code"]?["text"]?.text.map { TaskText($0) }
-        self.instructions = json["patientInstruction"]?.text.map { TaskText($0) }
+        let language = json["language"]?.text
+        self.title = TaskText(json["code"], "text", language: language)
+        self.instructions = TaskText(json, "patientInstruction", language: language)
         self.content = .unsupported(reason)
     }
 
@@ -125,9 +131,12 @@ extension StoredVersion {
 
     /// Whether this version was written after another one. If both were written at the same time, their ids decide.
     func wasWritten(after other: StoredVersion) -> Bool {
-        let authoredOn = authoredOn ?? .distantFuture
-        let otherAuthoredOn = other.authoredOn ?? .distantFuture
-        return authoredOn == otherAuthoredOn ? other.id.isOrderedBefore(id) : authoredOn > otherAuthoredOn
+        switch (authoredOn, other.authoredOn) {
+        case let (authoredOn?, otherAuthoredOn?) where authoredOn != otherAuthoredOn: authoredOn > otherAuthoredOn
+        case (nil, _?): true
+        case (_?, nil): false
+        default: other.id.isOrderedBefore(id)
+        }
     }
 }
 
@@ -146,5 +155,21 @@ extension ActivePeriod {
             return nil
         }
         self.init(firstDay: firstDay, lastDay: lastDay)
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension TaskText {
+    /// Reads a text with its translations from a resource that can't be decoded as a whole.
+    fileprivate init?(_ json: LosslessJSONValue?, _ name: String, language: String?) {
+        // `CodeableConcept` has a text with the same form.
+        var concept = LosslessJSONValue.object([:])
+        concept["text"] = json?[name]
+        concept["_text"] = json?["_" + name]
+        guard let concept = try? JSONDecoder().decode(CodeableConcept.self, from: concept.canonicalBytes()) else {
+            return nil
+        }
+        self.init(concept.text, language: language)
     }
 }

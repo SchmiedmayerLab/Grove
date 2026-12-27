@@ -660,5 +660,415 @@
       {"date": "2028-04-30", "state": "open", "version": "a"}
     ],
     "reported": []
+  },
+  {
+    "name": "title-of-the-seen-version-also-if-it-is-not-supported",
+    "from": "2027-02-01", "to": "2027-02-01",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "ServiceRequest", "id": "seen", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "Seen"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 6, "periodUnit": "h", "boundsPeriod": {"start": "2028-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "Task", "id": "t", "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-occurrence", "extension": [{"url": "date", "valueDate": "2027-02-01"}]}], "status": "completed", "intent": "order", "focus": {"reference": "ServiceRequest/seen", "identifier": {"system": "https://example.org/my-app/tasks", "value": "x"}}, "for": {"reference": "Patient/x"}, "executionPeriod": {"end": "2027-02-01T09:00:00+01:00"}, "authoredOn": "2027-02-01T09:00:00+01:00", "lastModified": "2027-02-01T09:00:00+01:00"}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "state": "done", "version": "a", "title": "Seen"}
+    ],
+    "reported": [
+      "ServiceRequest/seen"
+    ]
+  },
+  {
+    "name": "title-of-the-seen-version-also-if-it-cannot-be-decoded",
+    "from": "2027-02-01", "to": "2027-02-01",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "ServiceRequest", "id": "seen", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "paused", "intent": "order", "code": {"text": "Seen"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2028-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "Task", "id": "t", "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-occurrence", "extension": [{"url": "date", "valueDate": "2027-02-01"}]}], "status": "completed", "intent": "order", "focus": {"reference": "ServiceRequest/seen", "identifier": {"system": "https://example.org/my-app/tasks", "value": "x"}}, "for": {"reference": "Patient/x"}, "executionPeriod": {"end": "2027-02-01T09:00:00+01:00"}, "authoredOn": "2027-02-01T09:00:00+01:00", "lastModified": "2027-02-01T09:00:00+01:00"}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "state": "done", "version": "a", "title": "Seen"}
+    ],
+    "reported": [
+      "ServiceRequest/seen"
+    ]
+  },
+  {
+    "name": "title-of-the-current-version-if-the-seen-one-has-none",
+    "from": "2027-02-01", "to": "2027-02-01",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "ServiceRequest", "id": "seen", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2028-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "Task", "id": "t", "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-occurrence", "extension": [{"url": "date", "valueDate": "2027-02-01"}]}], "status": "completed", "intent": "order", "focus": {"reference": "ServiceRequest/seen", "identifier": {"system": "https://example.org/my-app/tasks", "value": "x"}}, "for": {"reference": "Patient/x"}, "executionPeriod": {"end": "2027-02-01T09:00:00+01:00"}, "authoredOn": "2027-02-01T09:00:00+01:00", "lastModified": "2027-02-01T09:00:00+01:00"}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "state": "done", "version": "a", "title": "a"}
+    ],
+    "reported": [
+      "ServiceRequest/seen"
+    ]
+  },
+  {
+    "name": "title-of-the-version-that-applies-if-nothing-creates-the-occurrence",
+    "from": "2027-02-01", "to": "2027-02-01",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "revoked", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "wk", "dayOfWeek": ["wed"], "boundsPeriod": {"start": "2027-01-01", "end": "2027-02-07"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "ServiceRequest", "id": "z", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "z"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "wk", "dayOfWeek": ["wed"], "boundsPeriod": {"start": "2027-02-08"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "Task", "id": "t", "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-occurrence", "extension": [{"url": "date", "valueDate": "2027-02-01"}]}], "status": "completed", "intent": "order", "focus": {"reference": "ServiceRequest/missing", "identifier": {"system": "https://example.org/my-app/tasks", "value": "x"}}, "for": {"reference": "Patient/x"}, "executionPeriod": {"end": "2027-02-01T09:00:00+01:00"}, "authoredOn": "2027-02-01T09:00:00+01:00", "lastModified": "2027-02-01T09:00:00+01:00"}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "state": "done", "version": "a", "title": "a"}
+    ],
+    "reported": []
+  },
+  {
+    "name": "title-of-the-latest-version-if-none-applies",
+    "from": "2027-02-01", "to": "2027-02-01",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "revoked", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-02-11", "end": "2027-02-12"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "ServiceRequest", "id": "z", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "revoked", "intent": "order", "code": {"text": "z"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-02-13", "end": "2027-02-15"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "Task", "id": "t", "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-occurrence", "extension": [{"url": "date", "valueDate": "2027-02-01"}]}], "status": "completed", "intent": "order", "focus": {"reference": "ServiceRequest/missing", "identifier": {"system": "https://example.org/my-app/tasks", "value": "x"}}, "for": {"reference": "Patient/x"}, "executionPeriod": {"end": "2027-02-01T09:00:00+01:00"}, "authoredOn": "2027-02-01T09:00:00+01:00", "lastModified": "2027-02-01T09:00:00+01:00"}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "state": "done", "version": "z", "title": "z"}
+    ],
+    "reported": []
+  },
+  {
+    "name": "title-of-the-latest-version-that-has-one",
+    "from": "2027-02-01", "to": "2027-02-01",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "revoked", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-02-11", "end": "2027-02-12"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "ServiceRequest", "id": "z", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "revoked", "intent": "order", "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-02-13", "end": "2027-02-15"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "Task", "id": "t", "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-occurrence", "extension": [{"url": "date", "valueDate": "2027-02-01"}]}], "status": "completed", "intent": "order", "focus": {"reference": "ServiceRequest/missing", "identifier": {"system": "https://example.org/my-app/tasks", "value": "x"}}, "for": {"reference": "Patient/x"}, "executionPeriod": {"end": "2027-02-01T09:00:00+01:00"}, "authoredOn": "2027-02-01T09:00:00+01:00", "lastModified": "2027-02-01T09:00:00+01:00"}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "state": "done", "version": "a", "title": "a"}
+    ],
+    "reported": [
+      "ServiceRequest/z"
+    ]
+  },
+  {
+    "name": "title-is-the-identifier-if-there-is-no-version",
+    "from": "2027-02-01", "to": "2027-02-01",
+    "resources": [
+      {"resourceType": "Task", "id": "t", "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-occurrence", "extension": [{"url": "date", "valueDate": "2027-02-01"}]}], "status": "completed", "intent": "order", "focus": {"reference": "ServiceRequest/missing", "identifier": {"system": "https://example.org/my-app/tasks", "value": "x"}}, "for": {"reference": "Patient/x"}, "executionPeriod": {"end": "2027-02-01T09:00:00+01:00"}, "authoredOn": "2027-02-01T09:00:00+01:00", "lastModified": "2027-02-01T09:00:00+01:00"}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "state": "done", "title": "x"}
+    ],
+    "reported": []
+  },
+  {
+    "name": "completions-at-the-same-time-are-ordered-by-id",
+    "from": "2027-02-01", "to": "2027-02-01",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "ServiceRequest", "id": "v", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "entered-in-error", "intent": "order", "code": {"text": "v"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "Task", "id": "t2", "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-occurrence", "extension": [{"url": "date", "valueDate": "2027-02-01"}]}], "status": "completed", "intent": "order", "focus": {"reference": "ServiceRequest/a", "identifier": {"system": "https://example.org/my-app/tasks", "value": "x"}}, "for": {"reference": "Patient/x"}, "executionPeriod": {"end": "2027-02-01T09:00:00Z"}, "authoredOn": "2027-02-01T09:00:00Z", "lastModified": "2027-02-01T09:00:00Z"},
+      {"resourceType": "Task", "id": "t1", "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-occurrence", "extension": [{"url": "date", "valueDate": "2027-02-01"}]}], "status": "completed", "intent": "order", "focus": {"reference": "ServiceRequest/v", "identifier": {"system": "https://example.org/my-app/tasks", "value": "x"}}, "for": {"reference": "Patient/x"}, "executionPeriod": {"end": "2027-02-01T10:00:00+01:00"}, "authoredOn": "2027-02-01T10:00:00+01:00", "lastModified": "2027-02-01T10:00:00+01:00"}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "state": "done", "version": "v", "title": "v"}
+    ],
+    "reported": []
+  },
+  {
+    "name": "version-named-with-an-absolute-address",
+    "from": "2027-02-01", "to": "2027-02-01",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "ServiceRequest", "id": "v", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "entered-in-error", "intent": "order", "code": {"text": "v"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "Task", "id": "t", "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-occurrence", "extension": [{"url": "date", "valueDate": "2027-02-01"}]}], "status": "completed", "intent": "order", "focus": {"reference": "https://example.org/fhir/ServiceRequest/v/_history/2", "identifier": {"system": "https://example.org/my-app/tasks", "value": "x"}}, "for": {"reference": "Patient/x"}, "executionPeriod": {"end": "2027-02-01T09:00:00+01:00"}, "authoredOn": "2027-02-01T09:00:00+01:00", "lastModified": "2027-02-01T09:00:00+01:00"}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "state": "done", "version": "v", "title": "v"}
+    ],
+    "reported": []
+  },
+  {
+    "name": "focus-on-something-else-is-reported",
+    "from": "2027-02-01", "to": "2027-02-01",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "Task", "id": "t", "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-occurrence", "extension": [{"url": "date", "valueDate": "2027-02-01"}]}], "status": "completed", "intent": "order", "focus": {"reference": "Patient/x", "identifier": {"system": "https://example.org/my-app/tasks", "value": "x"}}, "for": {"reference": "Patient/x"}, "executionPeriod": {"end": "2027-02-01T09:00:00+01:00"}, "authoredOn": "2027-02-01T09:00:00+01:00", "lastModified": "2027-02-01T09:00:00+01:00"}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "state": "open", "version": "a"}
+    ],
+    "reported": [
+      "Task/t"
+    ]
+  },
+  {
+    "name": "output-that-is-not-a-reference-is-ignored",
+    "from": "2027-02-01", "to": "2027-02-01",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "Task", "id": "t", "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-occurrence", "extension": [{"url": "date", "valueDate": "2027-02-01"}]}], "status": "completed", "intent": "order", "focus": {"reference": "ServiceRequest/a", "identifier": {"system": "https://example.org/my-app/tasks", "value": "x"}}, "for": {"reference": "Patient/x"}, "executionPeriod": {"end": "2027-02-01T09:00:00+01:00"}, "authoredOn": "2027-02-01T09:00:00+01:00", "lastModified": "2027-02-01T09:00:00+01:00", "output": [{"type": {"text": "Note"}, "valueString": "x"}]}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "state": "done", "version": "a"}
+    ],
+    "reported": []
+  },
+  {
+    "name": "reason-of-the-first-skip-counts",
+    "from": "2027-02-01", "to": "2027-02-02",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "Task", "id": "t1", "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-occurrence", "extension": [{"url": "date", "valueDate": "2027-02-01"}]}], "status": "cancelled", "intent": "order", "focus": {"reference": "ServiceRequest/a", "identifier": {"system": "https://example.org/my-app/tasks", "value": "x"}}, "for": {"reference": "Patient/x"}, "authoredOn": "2027-01-20T09:00:00Z", "lastModified": "2027-01-20T09:00:00Z", "statusReason": {"text": "Second"}},
+      {"resourceType": "Task", "id": "t2", "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-occurrence", "extension": [{"url": "date", "valueDate": "2027-02-01"}]}], "status": "cancelled", "intent": "order", "focus": {"reference": "ServiceRequest/a", "identifier": {"system": "https://example.org/my-app/tasks", "value": "x"}}, "for": {"reference": "Patient/x"}, "authoredOn": "2027-01-20T09:30:00+01:00", "lastModified": "2027-01-20T09:30:00+01:00", "statusReason": {"text": "First"}},
+      {"resourceType": "Task", "id": "t3", "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-occurrence", "extension": [{"url": "date", "valueDate": "2027-02-02"}]}], "status": "failed", "intent": "order", "focus": {"reference": "ServiceRequest/a", "identifier": {"system": "https://example.org/my-app/tasks", "value": "x"}}, "for": {"reference": "Patient/x"}, "authoredOn": "2027-02-01T09:00:00+01:00", "lastModified": "2027-02-01T09:00:00+01:00", "statusReason": {"text": "Closed"}}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "state": "skipped", "version": "a", "reason": "First"},
+      {"date": "2027-02-02", "state": "failed", "version": "a", "reason": "Closed"}
+    ],
+    "reported": []
+  },
+  {
+    "name": "undecodable-task-is-reported",
+    "from": "2027-02-01", "to": "2027-02-01",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "Task", "id": "t", "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-occurrence", "extension": [{"url": "date", "valueDate": "2027-02-01"}]}], "status": "finished", "intent": "order", "focus": {"reference": "ServiceRequest/a", "identifier": {"system": "https://example.org/my-app/tasks", "value": "x"}}, "for": {"reference": "Patient/x"}, "authoredOn": "2027-02-01T09:00:00+01:00", "lastModified": "2027-02-01T09:00:00+01:00"}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "state": "open", "version": "a"}
+    ],
+    "reported": [
+      "Task/t"
+    ]
+  },
+  {
+    "name": "undecodable-task-of-someone-else-is-ignored",
+    "from": "2027-02-01", "to": "2027-02-01",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "Task", "id": "t", "status": "finished", "intent": "order", "focus": {"reference": "ServiceRequest/a", "identifier": {"system": "https://example.org/my-app/tasks", "value": "x"}}, "for": {"reference": "Patient/x"}, "authoredOn": "2027-02-01T09:00:00+01:00", "lastModified": "2027-02-01T09:00:00+01:00"}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "state": "open", "version": "a"}
+    ],
+    "reported": []
+  },
+  {
+    "name": "undecodable-task-that-was-taken-back-is-ignored",
+    "from": "2027-02-01", "to": "2027-02-01",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "Task", "id": "t", "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-occurrence", "extension": [{"url": "date", "valueDate": "2027-02-01"}]}], "status": "entered-in-error", "intent": "order", "focus": {"reference": "ServiceRequest/a", "identifier": {"system": "https://example.org/my-app/tasks", "value": "x"}}, "for": {"reference": "Patient/x"}, "executionPeriod": {"end": "2027-02-01T09:00:00+01:00"}, "authoredOn": "2027-02-01T09:00:00+01:00", "lastModified": "2027-02-01T09:00:00+01:00", "priority": "x"}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "state": "open", "version": "a"}
+    ],
+    "reported": []
+  },
+  {
+    "name": "task-with-a-modifier-extension-is-reported",
+    "from": "2027-02-01", "to": "2027-02-01",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "Task", "id": "t", "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-occurrence", "extension": [{"url": "date", "valueDate": "2027-02-01"}]}], "status": "completed", "intent": "order", "focus": {"reference": "ServiceRequest/a", "identifier": {"system": "https://example.org/my-app/tasks", "value": "x"}}, "for": {"reference": "Patient/x"}, "executionPeriod": {"end": "2027-02-01T09:00:00+01:00"}, "authoredOn": "2027-02-01T09:00:00+01:00", "lastModified": "2027-02-01T09:00:00+01:00", "modifierExtension": [{"url": "https://example.org/x", "valueBoolean": true}]}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "state": "open", "version": "a"}
+    ],
+    "reported": [
+      "Task/t"
+    ]
+  },
+  {
+    "name": "undecodable-version-that-was-taken-back-is-ignored",
+    "from": "2027-02-01", "to": "2027-02-01",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "ServiceRequest", "id": "b", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "entered-in-error", "intent": "order", "code": {"text": "b"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-20"}}}, "authoredOn": "2027-01-01T08:00:00+01:00", "priority": "x"}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "state": "open", "version": "a"}
+    ],
+    "reported": []
+  },
+  {
+    "name": "undecodable-version-with-an-end",
+    "from": "2027-02-01", "to": "2027-02-04",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "ServiceRequest", "id": "b", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "paused", "intent": "order", "code": {"text": "b"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-02-02", "end": "2027-02-03"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "state": "open", "version": "a"},
+      {"date": "2027-02-04", "state": "open", "version": "a"}
+    ],
+    "reported": [
+      "ServiceRequest/b"
+    ]
+  },
+  {
+    "name": "undecodable-version-with-an-unreadable-end-replaces-nothing",
+    "from": "2027-02-01", "to": "2027-02-02",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "ServiceRequest", "id": "b", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "paused", "intent": "order", "code": {"text": "b"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-02-01", "end": "2027-03"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "state": "open", "version": "a"},
+      {"date": "2027-02-02", "state": "open", "version": "a"}
+    ],
+    "reported": [
+      "ServiceRequest/b"
+    ]
+  },
+  {
+    "name": "undecodable-version-that-was-written-earlier",
+    "from": "2027-02-01", "to": "2027-02-01",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-02-01"}}}, "authoredOn": "2027-01-02T08:00:00Z"},
+      {"resourceType": "ServiceRequest", "id": "b", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "paused", "intent": "order", "code": {"text": "b"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-02-01"}}}, "authoredOn": "2027-01-01T08:00:00Z"}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "state": "open", "version": "a"}
+    ],
+    "reported": [
+      "ServiceRequest/b"
+    ]
+  },
+  {
+    "name": "two-identifiers-affect-no-task",
+    "from": "2027-02-01", "to": "2027-02-02",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "ServiceRequest", "id": "b", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}, {"system": "https://example.org/my-app/tasks", "value": "y"}], "status": "active", "intent": "order", "code": {"text": "b"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-02-02"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "state": "open", "version": "a"},
+      {"date": "2027-02-02", "state": "open", "version": "a"}
+    ],
+    "reported": [
+      "ServiceRequest/b"
+    ]
+  },
+  {
+    "name": "end-before-the-start-is-reported-and-replaces-nothing",
+    "from": "2027-02-01", "to": "2027-02-01",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "ServiceRequest", "id": "b", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "b"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-20", "end": "2027-01-19"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "state": "open", "version": "a"}
+    ],
+    "reported": [
+      "ServiceRequest/b"
+    ]
+  },
+  {
+    "name": "start-with-a-time-is-reported-and-replaces-nothing",
+    "from": "2027-02-01", "to": "2027-02-01",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "ServiceRequest", "id": "b", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "b"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-20T00:00:00+01:00"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "state": "open", "version": "a"}
+    ],
+    "reported": [
+      "ServiceRequest/b"
+    ]
+  },
+  {
+    "name": "ended-version-without-a-last-day-is-reported",
+    "from": "2027-02-01", "to": "2027-02-01",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "revoked", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"}
+    ],
+    "occurrences": [],
+    "reported": [
+      "ServiceRequest/a"
+    ]
+  },
+  {
+    "name": "field-that-fhir-does-not-define-is-reported-in-a-schedule",
+    "from": "2027-02-01", "to": "2027-02-08",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "wk", "daysOfWeek": ["mon"], "boundsPeriod": {"start": "2027-02-05"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"}
+    ],
+    "occurrences": [],
+    "reported": [
+      "ServiceRequest/a"
+    ]
+  },
+  {
+    "name": "empty-entry-in-a-schedule-is-reported",
+    "from": "2027-02-01", "to": "2027-02-01",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:00", null], "boundsPeriod": {"start": "2027-02-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"}
+    ],
+    "occurrences": [],
+    "reported": [
+      "ServiceRequest/a"
+    ]
+  },
+  {
+    "name": "identifier-that-needs-escaping-is-reported",
+    "from": "2027-02-01", "to": "2027-02-02",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/{study}", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"},
+      {"resourceType": "ServiceRequest", "id": "b", "identifier": [{"system": "https://example.org/ä", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "b"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-02-02"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"}
+    ],
+    "occurrences": [],
+    "reported": [
+      "ServiceRequest/a",
+      "ServiceRequest/b"
+    ]
+  },
+  {
+    "name": "ended-by-that-was-copied-to-an-active-version-is-ignored",
+    "from": "2027-02-01", "to": "2027-02-01",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "boundsPeriod": {"start": "2027-01-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00", "extension": [{"url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-ended-by", "extension": [{"url": "set", "valueUri": "https://example.org/s"}, {"url": "run", "valuePositiveInt": 1}]}]}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "state": "open", "version": "a"}
+    ],
+    "reported": []
+  },
+  {
+    "name": "authoring-dates-are-compared-in-milliseconds",
+    "from": "2027-02-01", "to": "2027-02-01",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "b", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "b"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["08:00:00"], "boundsPeriod": {"start": "2027-02-01"}}}, "authoredOn": "2027-01-01T08:00:00.100Z"},
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:00"], "boundsPeriod": {"start": "2027-02-01"}}}, "authoredOn": "2027-01-01T08:00:00.200Z"}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "time": "09:00:00", "state": "open", "version": "a"}
+    ],
+    "reported": []
+  },
+  {
+    "name": "authoring-dates-in-the-same-millisecond-are-equal",
+    "from": "2027-02-01", "to": "2027-02-01",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "b", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "b"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["08:00:00"], "boundsPeriod": {"start": "2027-02-01"}}}, "authoredOn": "2027-01-01T08:00:00.1231Z"},
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:00"], "boundsPeriod": {"start": "2027-02-01"}}}, "authoredOn": "2027-01-01T08:00:00.1239Z"}
+    ],
+    "occurrences": [
+      {"date": "2027-02-01", "time": "08:00:00", "state": "open", "version": "b"}
+    ],
+    "reported": []
+  },
+  {
+    "name": "every-day-of-the-week",
+    "from": "2027-02-01", "to": "2027-02-07",
+    "resources": [
+      {"resourceType": "ServiceRequest", "id": "a", "identifier": [{"system": "https://example.org/my-app/tasks", "value": "x"}], "status": "active", "intent": "order", "code": {"text": "a"}, "subject": {"reference": "Patient/x"}, "occurrenceTiming": {"repeat": {"frequency": 3, "period": 1, "periodUnit": "wk", "dayOfWeek": ["tue", "fri", "sat"], "boundsPeriod": {"start": "2027-02-01"}}}, "authoredOn": "2027-01-01T08:00:00+01:00"}
+    ],
+    "occurrences": [
+      {"date": "2027-02-02", "state": "open", "version": "a"},
+      {"date": "2027-02-05", "state": "open", "version": "a"},
+      {"date": "2027-02-06", "state": "open", "version": "a"}
+    ],
+    "reported": []
   }
 ]

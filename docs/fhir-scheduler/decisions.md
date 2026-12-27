@@ -182,6 +182,8 @@ If there is a completion as well, the occurrence counts as done.
 A task applies from the day on which it is registered for the first time, even if its start date is earlier.
 Otherwise, days on which the user couldn't know about the task would show up as missed.
 
+The exception is a schedule that the user already had elsewhere, such as in the old scheduler. The app will be able to pass its first day.
+
 ### D25: A second result is stored too
 
 If the user does something again that is already done, and the app passes a new result, the scheduler writes another completion.
@@ -215,7 +217,7 @@ Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became
 | **A10** | How a migrated completion finds its occurrence. | [Converting a completion](migration.md#converting-a-completion) |
 | **A11** | The names of all extensions, code systems and codes. | [Data format](data-format.md) |
 | **A12** | Every platform calculates dates with its own implementation of the rules, not with its calendar library. | [Calculating occurrences](occurrences.md#calculating-occurrences) |
-| **A13** | A local time that doesn't exist moves forward, and one that exists twice is the first one. | [From local time to a point in time](occurrences.md#from-local-time-to-a-point-in-time) |
+| **A13** | A local time that doesn't exist moves forward, and one that exists twice is the first one. An occurrence never ends before it starts. | [From local time to a point in time](occurrences.md#from-local-time-to-a-point-in-time) |
 | **A14** | A task that comes from the old scheduler can have an initial start date, which is never compared later. | [The start date](behavior.md#the-start-date) |
 | **A16** | A reminder for a task that takes the whole day comes at 9:00. | [Reminders](behavior.md#reminders) |
 | **A19** | No stored name contains the name of the Swift module (R13). | [Rules](README.md#rules-that-must-not-be-broken) |

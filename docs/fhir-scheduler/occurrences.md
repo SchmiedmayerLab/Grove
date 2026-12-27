@@ -31,7 +31,7 @@ Every schedule also has an active period in `boundsPeriod`, and usually a start 
 
 - **`timeOfDay`** contains the local times on each due day. Without it, an occurrence takes the whole day.
 - **The day of the month** is the standard extension `http://hl7.org/fhir/StructureDefinition/timing-dayOfMonth` on `repeat`, with a `valuePositiveInt` from 1 to 31. It may appear once.
-- **`duration`** with `durationUnit` (`s`, `min` or `h`) says how long an occurrence lasts. Both can be added to any schedule with a `timeOfDay`, and the duration has to be more than 0. Without them, an occurrence lasts until the end of its day.
+- **`duration`** with `durationUnit` (`s`, `min` or `h`) says how long an occurrence lasts. Both can be added to any schedule with a `timeOfDay`, and the duration has to be more than 0 and less than 2,147,483,647 seconds. Without them, an occurrence lasts until the end of its day.
 - **`period`** has to be a positive whole number, up to 2,147,483,647.
 - **`frequency`** says how many occurrences one period contains: the number of days in `dayOfWeek`, or 1 without them, multiplied by the number of times in `timeOfDay`, or 1 without them. A different value makes the schedule unsupported, because it's unclear which of the two is right.
 - **`dayOfWeek` and `timeOfDay`** must not contain duplicates.
@@ -139,7 +139,7 @@ Their status decides whether the occurrence is open, done, skipped or failed, se
 
 - **A completion without an occurrence.** A completion can have a date and time for which no version creates an occurrence, for example because the task moved to another time after the user had completed it. It is then shown as a done occurrence of its own (R7), which lasts until the end of its day. A `Task` with another status isn't shown in this case.
 - **Several completions.** If an occurrence has several completions, the one with the earliest `executionPeriod.end`, compared as points in time, counts wherever only one can be used. If two are equal, it is the one whose `id` comes first when compared character by character.
-- **The title.** A done occurrence is shown with the title and instructions of the version that its completion points to, because this is what the user saw. If that version is missing or its title can't be read, the version that creates the occurrence is used, then the version that applies on that date, and then the latest version with a title. All other occurrences use the version that creates them.
+- **The title.** A done occurrence is shown with the title and instructions of the version that its completion points to, because this is what the user saw. If that version is missing or its title can't be read, the version that creates the occurrence is used, then the version that applies on that date, and then the latest version with a title. If there is none, the value of the task identifier is shown. All other occurrences use the version that creates them.
 
 "Missed" is not a stored state. An occurrence is missed if it is over and still open.
 
@@ -153,6 +153,7 @@ It is calculated with the device's current time zone whenever it's needed, and n
 - A local time that exists twice because the clocks go back is the first of the two.
 - An occurrence that lasts the whole day, or until the end of its day, ends where the next local date begins.
 - An occurrence with a duration ends that much later in elapsed time.
+- An occurrence never ends before it starts. In Greenland, the clocks go forward from 23:00 to midnight, so an occurrence at 23:30 on that day starts and ends on the next one.
 
 ## Completion policy
 
@@ -272,7 +273,8 @@ Some events already have a resource of their own, for example `ResearchSubject.p
 The rules in this document need one set of test cases that Swift, Kotlin and servers all run: resources and a range of dates as the input, and the list of occurrences with their states as the expected result.
 The cases are in [`occurrence-cases.json`](../../Tests/GroveFHIRSchedulerTests/Resources/occurrence-cases.json) until the format is published. After that, they should live next to it.
 
-In each case, `version` is the id of the `ServiceRequest` that an occurrence is shown with, `time` is missing if the occurrence takes the whole day, and `reported` lists the unsupported resources.
+In each case, `version` is the id of the supported `ServiceRequest` that an occurrence is shown with, `time` is missing if the occurrence takes the whole day, and `reported` lists the unsupported resources.
+`title` and `reason` (the text of `statusReason`) are only there if a case is about them.
 Write the expected results by hand from this document, never by running an implementation.
 
 Points in time aren't part of the set yet. The cases for local times that don't exist or exist twice are in [`LocalDateTests.swift`](../../Tests/GroveFHIRSchedulerTests/LocalDateTests.swift).

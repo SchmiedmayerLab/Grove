@@ -81,21 +81,34 @@ extension TaskDefinition {
     func validate() throws(InvalidTaskSet) {
         let problem: String? = if !TaskIdentifier.isValid(id) {
             "The id may only contain ASCII characters without spaces."
-        } else if title.text.isEmpty {
-            "The title is empty."
-        } else if let instructions, instructions.text.isEmpty {
-            "The instructions are empty."
+        } else if let problem = title.problem ?? instructions?.problem {
+            problem
         } else if let instructions, instructions.language != title.language {
             "The title and the instructions have to be in the same language."
-        } else if let category, category.code.isEmpty || !category.system.isCanonicalURI {
+        } else if let category, !category.code.isFHIRCode || !category.system.isCanonicalURI {
             "The category needs a code, and a URI without spaces and special characters as its code system."
-        } else if let component, Canonical(stringLiteral: component).description != component {
+        } else if let component, component.contains(where: \.isWhitespace) || Canonical(stringLiteral: component).description != component {
             "The component isn't a canonical URL."
         } else {
             schedule.problem
         }
         if let problem {
             throw .task(id: id, reason: problem)
+        }
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension TaskText {
+    /// The reason why this text can't be stored, if there is one. FHIR doesn't allow empty strings.
+    fileprivate var problem: String? {
+        if text.isEmpty || translations.values.contains(where: \.isEmpty) {
+            "The title, the instructions or one of their translations is empty."
+        } else if let language = ([language].compactMap(\.self) + translations.keys).first(where: { !$0.isLanguageTag }) {
+            "'\(language)' isn't a language tag such as 'en' or 'en-US'."
+        } else {
+            nil
         }
     }
 }

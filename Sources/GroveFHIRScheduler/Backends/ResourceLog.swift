@@ -14,13 +14,16 @@ import GroveFoundation
 /// A file with all resources of one user.
 ///
 /// Every line is a FHIR `Bundle` with the resources that one call to ``append(_:)`` has changed, in their new form. A later line replaces the
-/// resources of earlier ones. A call is therefore stored completely or not at all (B9), and storing it doesn't rewrite the file.
+/// resources of earlier ones. A call is therefore stored completely or not at all (B9), and storing it doesn't rewrite the file. Because a resource
+/// changes at most once, the file never gets larger than twice of what it has to contain.
 @available(iOS 18, macOS 15, watchOS 11, *)
 struct ResourceLog: Sendable {
     private static let newline = UInt8(ascii: "\n")
 
     private let file: URL
     private(set) var store = ResourceStore()
+    /// The number of bytes that belong to complete lines. Everything after them is from a call that was interrupted and never returned.
+    private var length: UInt64 = 0
 
     /// Reads the file, or starts with no resources if there is none.
     init(file: URL) async throws {
@@ -29,22 +32,15 @@ struct ResourceLog: Sendable {
             return
         }
         let data = try Data(contentsOf: file)
-        // A line without a newline is from a call that was interrupted and never returned.
         let complete = data.lastIndex(of: Self.newline).map { data[...$0] } ?? Data()
-        let lines = complete.split(separator: Self.newline)
+        length = UInt64(complete.count)
         // Reading JSON takes the most time, so this uses all cores.
-        let resources = await ConcurrentBuild.map(ArraySlice(lines.enumerated()), width: ConcurrentBuild.defaultWidth) { index, line in
+        let lines = ArraySlice(complete.split(separator: Self.newline).enumerated())
+        let resources = await ConcurrentBuild.map(lines, width: ConcurrentBuild.defaultWidth) { index, line in
             Result { try Self.resources(in: Data(line), number: index + 1) }
         }
-        var numberOfResources = 0
-        for resources in resources {
-            for resource in try resources.get() {
-                store.load(resource)
-                numberOfResources += 1
-            }
-        }
-        if complete.count != data.count || numberOfResources > 2 * store.count + 100 {
-            try rewrite()
+        for resource in try resources.flatMap({ try $0.get() }) {
+            store.load(resource)
         }
     }
 
@@ -55,7 +51,10 @@ struct ResourceLog: Sendable {
         } catch {
             throw DamagedFile(line: number, reason: error)
         }
-        return try (bundle["entry"]?.elements ?? []).map { entry in
+        guard bundle["resourceType"]?.text == "Bundle", case .array(let entries) = bundle["entry"] else {
+            throw DamagedFile(line: number, reason: nil)
+        }
+        return try entries.map { entry in
             guard let resource = entry["resource"].flatMap(ResourceStore.Entry.init(_:)) else {
                 throw DamagedFile(line: number, reason: nil)
             }
@@ -79,37 +78,32 @@ struct ResourceLog: Sendable {
         guard !updated.isEmpty else {
             return
         }
-        try write(Self.line(with: updated.map(\.json)))
-        for entry in updated {
-            store.load(entry)
+        if let size = try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? UInt64, size >= length {
+            try write(Self.line(with: updated.map(\.json)))
+        } else {
+            // There is no file yet, or someone has deleted it while the app was running.
+            var complete = store
+            complete.load(updated)
+            let data = Data(complete.allJSON.map { Self.line(with: [$0]) }.joined())
+            try FileManager.default.prepareForWriting(to: file)
+            try data.write(to: file, options: .atomic)
+            length = UInt64(data.count)
         }
+        store.load(updated)
     }
 
-    private func write(_ line: Data) throws {
-        if !FileManager.default.itemExists(at: file) {
-            try FileManager.default.prepareForWriting(to: file)
-            try Data().write(to: file, options: .withoutOverwriting)
-        }
+    /// Writes a line behind the complete ones.
+    private mutating func write(_ line: Data) throws {
         let handle = try FileHandle(forWritingTo: file)
         defer {
             try? handle.close()
         }
-        let end = try handle.seekToEnd()
-        do {
-            try handle.write(contentsOf: line)
-            try handle.synchronize()
-        } catch {
-            // Nothing of a call that fails may stay behind.
-            try? handle.truncate(atOffset: end)
-            throw error
-        }
-    }
-
-    /// Replaces the file by one that contains every resource once.
-    private func rewrite() throws {
-        // One line per resource, so that several cores can read them.
-        let lines = store.allJSON.map { Self.line(with: [$0]) }
-        try Data(lines.joined()).write(to: file, options: .atomic)
+        // Removes what an interrupted or failed call has left behind.
+        try handle.truncate(atOffset: length)
+        try handle.seek(toOffset: length)
+        try handle.write(contentsOf: line)
+        try handle.synchronize()
+        length += UInt64(line.count)
     }
 }
 

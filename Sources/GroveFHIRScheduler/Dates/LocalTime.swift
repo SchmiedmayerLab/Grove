@@ -73,9 +73,11 @@ extension LocalTime: LosslessStringConvertible, ExpressibleByStringLiteral {
         self.init(hour: hour, minute: minute, second: second)
     }
 
-    /// Creates a time from a literal in the form `"09:00"` or `"09:00:00"`.
+    /// Creates a time from a literal in the form `"9:00"`, `"09:00"` or `"09:00:00"`.
+    ///
+    /// Any other literal stops the app. To read text that isn't part of the code, pass a variable to ``init(_:)``, which returns `nil` for invalid text.
     public init(stringLiteral value: String) {
-        guard let time = LocalTime(value) else {
+        guard let time = LocalTime(value) ?? LocalTime("0" + value) else {
             preconditionFailure("'\(value)' is not a time in the form 09:00.")
         }
         self = time

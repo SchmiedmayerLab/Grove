@@ -146,7 +146,8 @@ extension TaskSetRevision {
 
     /// The revision that ended a version, if it was ended by a task set.
     static func end(of serviceRequest: ServiceRequest) throws(UnsupportedFormat) -> TaskSetRevision? {
-        guard let endedBy = try serviceRequest.onlyExtension(SchedulerFormat.Extension.endedBy) else {
+        // A version that a server copied can already contain one. The last one says who ended this version.
+        guard let endedBy = serviceRequest.extensions(for: SchedulerFormat.Extension.endedBy).last else {
             return nil
         }
         guard let revision = try TaskSetRevision(endedBy) else {
@@ -160,14 +161,14 @@ extension TaskSetRevision {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension TaskText {
     init?(titleOf serviceRequest: ServiceRequest) {
-        self.init(serviceRequest.code?.text, language: serviceRequest.language)
+        self.init(serviceRequest.code?.text, language: serviceRequest.language?.value?.string)
     }
 
     init?(instructionsOf serviceRequest: ServiceRequest) {
-        self.init(serviceRequest.patientInstruction, language: serviceRequest.language)
+        self.init(serviceRequest.patientInstruction, language: serviceRequest.language?.value?.string)
     }
 
-    private init?(_ text: FHIRPrimitive<FHIRString>?, language: FHIRPrimitive<FHIRString>?) {
+    init?(_ text: FHIRPrimitive<FHIRString>?, language: String?) {
         guard let text, let value = text.value?.string, !value.isEmpty else {
             return nil
         }
@@ -180,7 +181,7 @@ extension TaskText {
             }
             translations[language] = translations[language] ?? content
         }
-        self.init(value, language: language?.value?.string, translations: translations)
+        self.init(value, language: language, translations: translations)
     }
 }
 

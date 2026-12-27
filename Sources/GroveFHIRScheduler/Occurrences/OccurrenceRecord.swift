@@ -23,6 +23,7 @@ struct OccurrenceRecord: Sendable {
 
     let id: String
     let occurrence: TaskOccurrence.ID
+    let authoredOn: PointInTime
     /// The id of the version that the `Task` points to.
     let versionID: String
     let status: Status
@@ -55,10 +56,11 @@ extension OccurrenceRecord {
         guard task.for?.reference?.value != nil else {
             throw UnsupportedFormat("There is no user.")
         }
-        guard task.authoredOn?.value?.pointInTime != nil, task.lastModified?.value?.pointInTime != nil else {
+        guard let authoredOn = task.authoredOn?.value?.pointInTime, task.lastModified?.value?.pointInTime != nil else {
             throw UnsupportedFormat("The authoring date or the date of the last change is missing, or has no time or no UTC offset.")
         }
         self.id = id
+        self.authoredOn = authoredOn
         self.versionID = versionID
         self.occurrence = try TaskOccurrence.ID(task: identifier, occurrenceOf: task)
         self.status = try Self.status(of: task, id: id)
@@ -78,7 +80,7 @@ extension OccurrenceRecord {
             let results: [Reference] = task.output?.compactMap { output in
                 if case .reference(let reference) = output.value { reference } else { nil }
             } ?? []
-            return .completed(TaskCompletion(id: id, completedAt: completedAt, results: results, resource: task))
+            return .completed(TaskCompletion(id: id, completedAt: completedAt.date, results: results, resource: task))
         case .cancelled:
             return .cancelled(reason: task.statusReason)
         case .failed:

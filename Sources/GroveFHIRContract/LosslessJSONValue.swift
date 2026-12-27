@@ -349,7 +349,7 @@ extension LosslessJSONValue {
     /// Whether `kept`, the FHIR model's encoding of what it decoded from this document, states the same content: the
     /// same members, elements and scalars, with numbers compared by their exact value, as the model rewrites a decimal
     /// lexeme such as `72.0` but must not round a value or rewrite any other scalar.
-    func isKept(as kept: LosslessJSONValue) -> Bool {
+    package func isKept(as kept: LosslessJSONValue) -> Bool {
         matches(kept) { given, kept in
             given == kept || ExactNumber(given).map { $0 == ExactNumber(kept) } ?? false
         }

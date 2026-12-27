@@ -47,6 +47,13 @@ struct RegistrationHistory {
         case 44..<58:
             world.devices[device].wantsToRegister = true
             try world.sync(device)
+            // The second time, there is nothing left to do.
+            let numberOfCalls = world.log.count
+            world.devices[device].wantsToRegister = true
+            try world.sync(device)
+            if world.log.count != numberOfCalls {
+                throw Violation("Registering again changes something.")
+            }
         case 58..<66:
             if world.devices[device].isOnline {
                 try world.register(on: device, limit: Int.random(in: 0..<3, using: &generator))

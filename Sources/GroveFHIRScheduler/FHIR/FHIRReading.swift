@@ -83,12 +83,13 @@ extension LocalTime {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension DateTime {
     /// The point in time, or `nil` if this has no complete date, no time or no UTC offset.
-    var pointInTime: Date? {
+    var pointInTime: PointInTime? {
         guard let day = LocalDate(date), let time, let timeZone else {
             return nil
         }
         let seconds = Int64(time.hour) * 3600 + Int64(time.minute) * 60 - Int64(timeZone.secondsFromGMT())
-        return Date(timeIntervalSince1970: TimeInterval(day.dayNumber * 86_400 + seconds) + (time.second as NSDecimalNumber).doubleValue)
+        let milliseconds = ((time.second * 1000).roundedDown as NSDecimalNumber).int64Value
+        return PointInTime(milliseconds: (day.dayNumber * 86_400 + seconds) * 1000 + milliseconds)
     }
 }
 
@@ -129,6 +130,17 @@ extension TaskIdentifier {
 }
 
 
+extension Decimal {
+    /// The whole number that isn't larger, for a number that isn't negative.
+    var roundedDown: Decimal {
+        var value = self
+        var result = Decimal()
+        NSDecimalRound(&result, &value, 0, .down)
+        return result
+    }
+}
+
+
 extension String {
     /// Whether this is a valid id of a FHIR resource.
     var isFHIRID: Bool {
@@ -143,8 +155,24 @@ extension String {
         }
     }
 
-    /// Whether FHIRModels keeps this text exactly as it is when it is used as a URI.
+    /// Whether every platform keeps this text exactly as it is when it is used as a URI. Some of them escape other characters.
     var isCanonicalURI: Bool {
-        !isEmpty && URL(string: self)?.absoluteString == self
+        !isEmpty && utf8.allSatisfy { (0x21...0x7E).contains($0) } && URL(string: self)?.absoluteString == self
+    }
+
+    /// Whether this has the form of a FHIR `code`: it isn't empty, and has no spaces except single ones between words.
+    var isFHIRCode: Bool {
+        !isEmpty && split(separator: " ", omittingEmptySubsequences: false).allSatisfy { word in
+            !word.isEmpty && !word.unicodeScalars.contains { $0.properties.isWhitespace || $0.value < 0x20 }
+        }
+    }
+
+    /// Whether this has the form of a BCP 47 language tag, such as `en` or `en-US`.
+    var isLanguageTag: Bool {
+        split(separator: "-", omittingEmptySubsequences: false).allSatisfy { part in
+            (1...8).contains(part.utf8.count) && part.utf8.allSatisfy { byte in
+                (0x30...0x39).contains(byte) || (0x41...0x5A).contains(byte) || (0x61...0x7A).contains(byte)
+            }
+        }
     }
 }

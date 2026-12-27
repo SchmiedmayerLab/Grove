@@ -54,7 +54,8 @@ public struct TaskOccurrence: Identifiable, Hashable, Sendable {
     public let instructions: TaskText?
     /// The version of the task that the occurrence belongs to. For a done occurrence, it is the one that the user saw.
     ///
-    /// It is `nil` if that version isn't stored on this device yet, or isn't supported.
+    /// If that version isn't stored on this device yet or isn't supported, another one of the same task stands in for it, or this is `nil` if there is
+    /// none. The `focus` of a completion's ``TaskCompletion/resource`` always names the version that the user saw.
     public let version: TaskVersion?
     /// All completions of the occurrence, the earliest one first. There can be several if several devices completed it.
     public let completions: [TaskCompletion]
@@ -90,10 +91,12 @@ public struct TaskOccurrence: Identifiable, Hashable, Sendable {
     ///
     /// - Parameter timeZone: The time zone in which the user is.
     public func end(in timeZone: TimeZone = .current) -> Date {
-        if let duration {
-            start(in: timeZone).addingTimeInterval(duration / Swift.Duration.seconds(1))
+        let start = start(in: timeZone)
+        return if let duration {
+            start.addingTimeInterval(duration / Swift.Duration.seconds(1))
         } else {
-            timeZone.start(of: date.adding(days: 1))
+            // In a few time zones, the last hour of a day can be left out. A time in it is moved to the next day.
+            max(start, timeZone.start(of: date.adding(days: 1)))
         }
     }
 
@@ -119,5 +122,25 @@ extension TaskOccurrence.ID: Comparable {
         } else {
             (lhs.date, lhsTime) < (rhs.date, rhsTime)
         }
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension TaskOccurrence {
+    /// Creates the state of an occurrence that its task doesn't have any more, and that isn't completed.
+    init(reopening occurrence: TaskOccurrence) {
+        self.init(
+            id: occurrence.id,
+            state: .open,
+            title: occurrence.title,
+            instructions: occurrence.instructions,
+            version: occurrence.version,
+            completions: [],
+            statusReason: nil,
+            completionPolicy: occurrence.completionPolicy,
+            duration: occurrence.duration,
+            shownVersionID: occurrence.shownVersionID
+        )
     }
 }

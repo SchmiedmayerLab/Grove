@@ -175,6 +175,62 @@ struct DataFormatTests {
         }
     }
 
+    /// Compares with JSON that is written by hand, because reading and writing could contain the same mistake.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func writtenSchedules() throws {
+        func json(_ schedule: TaskSchedule) throws -> LosslessJSONValue? {
+            let stored = StoredSchedule(
+                rhythm: schedule.rhythm,
+                times: schedule.times,
+                duration: schedule.duration,
+                statedStartDate: nil,
+                period: ActivePeriod(firstDay: "2027-01-04", lastDay: nil)
+            )
+            var json = try LosslessJSONValue(encoding: Timing(stored))["repeat"]
+            json?["boundsPeriod"] = nil
+            return json
+        }
+        let expected: [(TaskSchedule, String)] = [
+            (.once(on: "2027-01-04", at: "14:00"), #"{"count": 1, "timeOfDay": ["14:00:00"]}"#),
+            (.daily(every: 3), #"{"frequency": 1, "period": 3, "periodUnit": "d"}"#),
+            (
+                .weekly(every: 2, on: .sunday, .saturday, .friday, .thursday, .wednesday, .tuesday, .monday),
+                #"{"frequency": 7, "period": 2, "periodUnit": "wk", "dayOfWeek": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]}"#
+            ),
+            (.monthly(), #"{"frequency": 1, "period": 1, "periodUnit": "mo"}"#),
+            (.yearly(), #"{"frequency": 1, "period": 1, "periodUnit": "a"}"#),
+            (.daily(at: "09:00", lasting: .minutes(30)), #"{"frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:00"], "duration": 30, "durationUnit": "min"}"#),
+            (.daily(at: "09:00", lasting: .hours(2)), #"{"frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:00"], "duration": 2, "durationUnit": "h"}"#),
+            (.daily(at: "09:00", lasting: .minutes(90)), #"{"frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:00"], "duration": 90, "durationUnit": "min"}"#),
+            (.daily(at: "09:00", lasting: .seconds(90)), #"{"frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:00"], "duration": 90, "durationUnit": "s"}"#),
+            (.daily(at: "09:00", lasting: .milliseconds(500)), #"{"frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:00"], "duration": 0.5, "durationUnit": "s"}"#)
+        ]
+        for (schedule, text) in expected {
+            #expect(try json(schedule) == LosslessJSONValue(parsing: Data(text.utf8)))
+        }
+        #expect([TaskCategory.questionnaire, .measurement, .medication].map(\.code) == ["questionnaire", "measurement", "medication"])
+    }
+
+    /// FHIRModels writes the seconds of a time that wasn't read from text with the digits of the device's region, for example in Arabic.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func timesDoNotDependOnTheRegion() {
+        #expect(FHIRTime("09:00" as LocalTime).originalSecondsString == "00")
+        #expect(FHIRTime("23:59:59" as LocalTime).description == "23:59:59")
+    }
+
+    /// A third of an hour has endless digits. The whole seconds have to be right anyway.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [("0.3333333333333333333333333333", 1199.999), ("0.5", 1800), ("0.99999999999999999999999", 3599.999)])
+    func durationWithManyDigits(value: String, seconds: Double) throws {
+        var json = try Self.example("version")
+        json["occurrenceTiming"]?["repeat"]?["duration"] = .number(value)
+        json["occurrenceTiming"]?["repeat"]?["durationUnit"] = .string("h")
+        let duration = try #require(try TaskVersion(Self.decode(json)).schedule.duration)
+        #expect(abs(duration / .seconds(1) - seconds) < 0.002)
+    }
+
     /// Everything that "Supported schedules" doesn't list makes a schedule unsupported.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: [
@@ -206,6 +262,16 @@ struct DataFormatTests {
         #""frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:00"], "duration": 5, "durationMax": 6, "durationUnit": "min""#,
         #""count": 2"#,
         #""count": 1, "countMax": 2"#,
+        #""count": 1, "frequency": 1, "period": 1, "periodUnit": "d""#,
+        #""count": 1, "extension": [{"url": "@day", "valuePositiveInt": 4}]"#,
+        #""frequency": 1, "period": 1, "periodUnit": "mo", "extension": [{"url": "@day", "valuePositiveInt": 0}]"#,
+        #""frequency": 1, "period": 1, "periodUnit": "mo", "extension": [{"url": "@day", "extension": [{"url": "x", "valueBoolean": true}]}]"#,
+        #""frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:00"], "_timeOfDay": [{"id": "x"}]"#,
+        #""frequency": 1, "period": 1, "periodUnit": "wk", "dayOfWeek": ["mon"], "_dayOfWeek": [{"id": "x"}]"#,
+        #""frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:00"], "duration": -5, "durationUnit": "min""#,
+        #""frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:00"], "duration": 1000000, "durationUnit": "h""#,
+        #""frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:00"], "duration": 9e127, "durationUnit": "h""#,
+        #""frequency": 1, "period": 1, "periodUnit": "d", "skipHolidays": true"#,
         #""count": 1, "dayOfWeek": ["mon"]"#,
         #""count": 1, "timeOfDay": ["09:00:00", "10:00:00"]"#,
         #""frequency": 1, "period": 1, "periodUnit": "d", "extension": [{"url": "@start"}]"#,
@@ -223,6 +289,24 @@ struct DataFormatTests {
             .replacing("@day", with: "http://hl7.org/fhir/StructureDefinition/timing-dayOfMonth")
         var json = try Self.example("version")
         json["occurrenceTiming"] = try LosslessJSONValue(parsing: Data(#"{"repeat": {"boundsPeriod": {"start": "2027-01-04"}, \#(fields)}}"#.utf8))
+        try Self.expectUnsupported(json)
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [
+        #"{"start": "2027-01-04T00:00:00+01:00"}"#,
+        #"{"start": "2027-01-04", "end": "2027-02-04T00:00:00Z"}"#,
+        #"{"start": "2027-01-04", "end": "2027-01-03"}"#,
+        #"{"start": "2027-01-04", "end": "2027-02"}"#,
+        #"{"end": "2027-01-04"}"#,
+        #"{"start": "2027-01-04", "id": "x"}"#,
+        #"{"start": "2027-01-04", "extension": [{"url": "https://example.org/x", "valueBoolean": true}]}"#,
+        #"{"start": "2027-01-04", "_start": {"id": "x"}}"#,
+        #"{"start": "2027-01-04", "end": "2027-02-04", "_end": {"id": "x"}}"#
+    ])
+    func unsupportedActivePeriods(period: String) throws {
+        var json = try Self.example("version")
+        json["occurrenceTiming"]?["repeat"]?["boundsPeriod"] = try LosslessJSONValue(parsing: Data(period.utf8))
         try Self.expectUnsupported(json)
     }
 
@@ -257,6 +341,7 @@ struct DataFormatTests {
             "identifier": [
                 nil, "[]", #"[{"value": "x"}]"#, #"[{"system": "https://example.org"}]"#, #"[{"system": "https://example.org", "value": "ä"}]"#,
                 #"[{"system": "https://example.org", "value": "a b"}]"#,
+                #"[{"system": "https://example.org/a b", "value": "a"}]"#, #"[{"system": "https://example.org/ä", "value": "a"}]"#,
                 #"[{"system": "https://example.org", "value": "a"}, {"system": "https://example.org", "value": "b"}]"#
             ],
             "authoredOn": [nil, #""2027-01-04""#],
@@ -286,12 +371,19 @@ struct DataFormatTests {
             #"{"url": "@completion-policy", "valueCode": "on-weekends"}"#,
             #"{"url": "@completion-policy", "valueString": "anytime"}"#,
             #"{"url": "@reminder", "valueTime": "09:00:00.5"}"#,
-            #"{"url": "@reminder", "valueString": "09:00:00"}"#
+            #"{"url": "@reminder", "valueString": "09:00:00"}"#,
+            #"{"url": "@reminder", "valueBoolean": false}"#,
+            #"{"url": "@reminder", "valueBoolean": true}, {"url": "@reminder", "valueTime": "10:00:00"}"#,
+            #"{"url": "@completion-policy", "valueCode": "during"}, {"url": "@completion-policy", "valueCode": "anytime"}"#,
+            // A mark without a revision, with a set that needs escaping, and one that ends a revision that can't be read.
+            #"{"url": "@registration", "extension": [{"url": "set", "valueUri": "urn:x"}, {"url": "run", "valuePositiveInt": 1}, {"url": "version", "valueId": "a"}]}"#,
+            #"{"url": "@ended-by", "extension": [{"url": "set", "valueUri": "urn:ä"}, {"url": "run", "valuePositiveInt": 1}]}"#,
+            #"{"url": "@ended-by", "extension": [{"url": "set", "valueUri": "urn:x"}, {"url": "run", "valuePositiveInt": 1}, {"url": "revision", "valueString": "1"}]}"#
         ]
         for text in extensions {
             var json = try Self.example("version")
             let url = SchedulerFormat.root + "StructureDefinition/grove-scheduler-"
-            json["extension"] = .array([try LosslessJSONValue(parsing: Data(text.replacing("@", with: url).utf8))])
+            json["extension"] = try LosslessJSONValue(parsing: Data("[\(text.replacing("@", with: url))]".utf8))
             try Self.expectUnsupported(json, "\(text)")
         }
     }
@@ -315,16 +407,21 @@ struct DataFormatTests {
             "intent": [#""plan""#],
             "focus": [
                 nil, #"{"reference": "ServiceRequest/x"}"#, #"{"identifier": {"system": "https://example.org", "value": "x"}}"#,
-                #"{"reference": "Patient/x", "identifier": {"system": "https://example.org", "value": "x"}}"#
+                #"{"reference": "Patient/x", "identifier": {"system": "https://example.org", "value": "x"}}"#,
+                #"{"reference": "ServiceRequest/x", "identifier": {"system": "https://example.org", "value": "a b"}}"#,
+                #"{"reference": "ServiceRequest/x", "identifier": {"system": "https://example.org/ä", "value": "x"}}"#
             ],
             "for": [nil],
             "executionPeriod": [nil, #"{"start": "2027-01-04T09:12:05+01:00"}"#, #"{"end": "2027-01-04"}"#],
             "authoredOn": [nil, #""2027-01-04""#],
-            "lastModified": [nil],
+            "lastModified": [nil, #""2027-01-04""#],
+            "modifierExtension": [#"[{"url": "https://example.org/x", "valueBoolean": true}]"#],
             "implicitRules": [#""https://example.org/rules""#],
             "extension": [
                 #"[{"url": "@"}]"#, #"[{"url": "@", "extension": [{"url": "date", "valueDate": "2027-01"}]}]"#,
-                #"[{"url": "@", "extension": [{"url": "date", "valueDate": "2027-01-04"}, {"url": "time", "valueTime": "09:00:00.0"}]}]"#
+                #"[{"url": "@", "extension": [{"url": "date", "valueDate": "2027-01-04"}, {"url": "time", "valueTime": "09:00:00.0"}]}]"#,
+                #"[{"url": "@", "extension": [{"url": "date", "valueDate": "2027-01-04"}, {"url": "time", "valueString": "09:00:00"}]}]"#,
+                #"[{"url": "@", "extension": [{"url": "date", "valueDate": "2027-01-04"}]}, {"url": "@", "extension": [{"url": "date", "valueDate": "2027-01-05"}]}]"#
             ]
         ]
         for (field, values) in changes {
@@ -355,7 +452,7 @@ struct DataFormatTests {
         ("2027-01-04T09:12:05+01:00", "2027-01-04T08:12:05Z"), ("2027-01-04T00:30:00-05:30", "2027-01-04T06:00:00Z"), ("2027-01-04T09:12:05Z", "2027-01-04T09:12:05Z")
     ])
     func pointInTime(text: String, expected: String) throws {
-        #expect(try DateTime(text).pointInTime == Date(expected, strategy: .iso8601))
+        #expect(try DateTime(text).pointInTime?.date == Date(expected, strategy: .iso8601))
         let withoutTime: DateTime = "2027-01-04"
         #expect(withoutTime.pointInTime == nil)
     }
@@ -374,6 +471,31 @@ struct DataFormatTests {
             translations: ["de-DE": "Titel", "es-US": "Título"]
         ))
         #expect(TaskText([spanish: "Título", german: "Titel"]) == TaskText("Titel", language: "de-DE", translations: ["es-US": "Título"]))
+    }
+
+    /// Swift treats both as equal, but other platforms don't.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func textsAreComparedCharacterByCharacter() {
+        #expect(TaskText("Caf\u{E9}") != TaskText("Cafe\u{301}"))
+        #expect(TaskText("x", translations: ["fr": "Caf\u{E9}"]) != TaskText("x", translations: ["fr": "Cafe\u{301}"]))
+        #expect(TaskText("x", translations: ["fr": "é"]) != TaskText("x", translations: ["de": "é"]))
+        #expect(TaskText("x", language: "en") != TaskText("x"))
+        #expect(Set(["y", "y", "z"].map { TaskText("x", language: "en", translations: ["fr": $0]) }).count == 2)
+    }
+
+    /// The translations of a version that can't be decoded aren't lost, because a done occurrence shows what the user saw.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func textsOfAnUndecodableVersion() throws {
+        var json = try Self.example("version")
+        json["priority"] = .string("unknown")
+        json["language"] = .string("en")
+        let version = try #require(StoredVersion(undecodable: json, reason: ""))
+        #expect(version.title == TaskText("Measure your blood pressure", language: "en", translations: ["de": "Blutdruck messen"]))
+        #expect(version.instructions == TaskText("Sit down and rest for five minutes first.", language: "en"))
+        json["code"]?["text"] = .string("")
+        #expect(StoredVersion(undecodable: json, reason: "")?.title == nil)
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)

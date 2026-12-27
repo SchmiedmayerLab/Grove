@@ -112,6 +112,8 @@ The scheduler therefore passes the ends of all old versions and the new version 
 
 **B6 can't be met by decoding and encoding.** FHIRModels drops fields that it doesn't know. To end a version or undo a completion, a backend changes only the listed fields in the stored JSON.
 
+**A backend has to check the stored JSON when it reads it,** because some mistakes can't be seen any more after decoding: unknown fields in a schedule, and [URIs](data-format.md#uris) that need escaping. Such a resource is `undecodable`. This check will be available to all backends when the first one with a server is built.
+
 **Calls without an effect.** A call can have no effect because another device was faster, or because the server refuses it.
 The backend reports every such call as `refused`, with its changes and the reason. The next snapshot shows what is really stored.
 
@@ -137,9 +139,10 @@ Reinstalling the app or changing the device loses the data. An app that needs to
 Every user has one file, whose name is a hash of the user's reference. Every line is a FHIR `Bundle` with the resources that one call to `save` has changed, in their new form, and later lines replace the resources of earlier ones.
 This has three advantages: a call is stored completely or not at all (B9), saving doesn't rewrite the whole file, and everything in the file is still FHIR (R1).
 
-- A line without an end is from a call that was interrupted. It is ignored, because that call never returned.
-- A file with a damaged line is reported and left as it is. It is never treated as empty, because that would overwrite the user's data.
-- If most of the lines are outdated, the file is written again with every resource once.
+- A line without an end is from a call that was interrupted. It is ignored, because that call never returned, and removed before the next line is written.
+- A file with a damaged line is reported and left as it is. It is never treated as empty, because that would overwrite the user's data. The same applies to a line that isn't a `Bundle`, which a newer version of the app may have written.
+- A file that can't be opened, for example because the device is locked, is read later.
+- A resource changes at most once (B5), so the file never gets larger than twice of what it has to contain. It doesn't have to be cleaned up.
 
 ## Firebase
 

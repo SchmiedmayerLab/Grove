@@ -16,50 +16,79 @@ Schedule tasks for a user, record when they were done, and share both between th
 
 ## Overview
 
-A ``FHIRScheduler`` shows the tasks of one user. The app describes them with ``TaskDefinition`` and registers its complete set of tasks whenever it starts:
+A ``FHIRScheduler`` shows the tasks of one user. Add it to the configuration of your app:
 
 ```swift
-let scheduler = FHIRScheduler(identifierSystem: "https://example.org/my-app/tasks", backend: OnDeviceSchedulerBackend())
+import Grove
+import GroveFHIRScheduler
 
+class ExampleDelegate: GroveAppDelegate {
+    override var configuration: Configuration {
+        Configuration {
+            FHIRScheduler(identifierSystem: "https://example.org/my-app/tasks", backend: OnDeviceSchedulerBackend())
+        }
+    }
+}
+```
+
+Describe the tasks with ``TaskDefinition``, and register all of them whenever the app starts:
+
+```swift
 let bloodPressure = TaskDefinition(
     id: "bp",
     title: TaskText("Measure your blood pressure", language: "en", translations: ["de": "Blutdruck messen"]),
-    schedule: .weekly(every: 2, on: .monday, at: "09:00", lasting: .minutes(30)),
+    schedule: .weekly(every: 2, on: .monday, at: "09:00", lasting: .seconds(1800)),
     completionPolicy: .sameDay
 )
 
 try await scheduler.register([bloodPressure], as: "https://example.org/my-app/task-sets/main", revision: 1)
 ```
 
-The scheduler calculates when the tasks are due. A SwiftUI view that asks for the occurrences updates when something changes, also if the user did it on another device:
+The scheduler calculates when the tasks are due. A SwiftUI view that asks for the occurrences updates when a task or a completion changes, also if that happened on another device:
 
 ```swift
 struct TaskList: View {
     @Environment(FHIRScheduler.self) private var scheduler
+    @State private var errorMessage: String?
     let date: LocalDate
 
     var body: some View {
-        ForEach(scheduler.occurrences(on: date)) { occurrence in
+        List(scheduler.occurrences(on: date)) { occurrence in
             Button(occurrence.title.localized()) {
-                Task {
-                    try await scheduler.complete(occurrence)
-                }
+                complete(occurrence)
             }
-            .disabled(occurrence.state == .done)
+            .disabled(occurrence.state == .done || !occurrence.completionPolicy.allowsCompletion(of: occurrence))
+        }
+        if let errorMessage {
+            Text(errorMessage)
+        }
+    }
+
+    private func complete(_ occurrence: TaskOccurrence) {
+        Task {
+            do {
+                try await scheduler.complete(occurrence)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 }
 ```
 
+To link a result, such as the answers to a questionnaire, pass a FHIR reference as `result`. Import only this type with `import class ModelsR4.Reference`, because FHIR also has types called `Task` and `Observation`.
+
 ### Changing tasks
 
 Increase the revision whenever something in the set changes. The scheduler ends the stored version of a changed task and stores a new one, so that a completion always shows what the user saw at that time. Tasks that aren't part of the set any more end. Changes apply from the beginning of the current day.
 
-All devices that register the same revision have to pass the same tasks, whatever their language and their platform are. An older app that isn't updated yet recognizes a newer revision and changes nothing.
+All devices that register the same revision have to pass the same tasks, whatever their language and their platform are. An older app that isn't updated yet recognizes a newer revision and changes nothing. If a task has changed but the revision hasn't, the change is ignored, and it is in ``FHIRScheduler/issues``.
 
 ### Local time
 
 Tasks are due at local dates and times, which ``LocalDate`` and ``LocalTime`` represent. A task at 9:00 is due at 9:00 wherever the user is, and a completed occurrence stays completed when they travel.
+
+The scheduler doesn't tell the app that a new day has begun. A view that shows today has to pass the new date when the app gets `NSCalendarDayChanged` or `NSSystemTimeZoneDidChange`. The same applies to ``TaskOccurrence/isMissed(at:in:)`` and ``CompletionPolicy/allowsCompletion(of:at:in:)``, which depend on the current time.
 
 ### Where the data is stored
 

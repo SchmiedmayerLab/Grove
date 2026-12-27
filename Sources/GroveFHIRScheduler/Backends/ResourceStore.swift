@@ -70,7 +70,13 @@ struct ResourceStore: Sendable {
         return true
     }
 
-    /// Stores a resource as it is, and replaces an existing one with the same type and id.
+    /// Stores resources as they are, and replaces existing ones with the same type and id.
+    mutating func load(_ updated: [Entry]) {
+        for entry in updated {
+            load(entry)
+        }
+    }
+
     mutating func load(_ entry: Entry) {
         entries[entry.reference] = entry
     }
@@ -86,9 +92,7 @@ struct ResourceStore: Sendable {
     @discardableResult
     mutating func apply(_ changes: [SchedulerChange]) throws -> [Entry] {
         let updated = try result(of: changes)
-        for entry in updated {
-            load(entry)
-        }
+        load(updated)
         return updated
     }
 
@@ -127,6 +131,7 @@ extension ResourceStore.Resource {
     fileprivate init(_ json: LosslessJSONValue) {
         let data = json.canonicalBytes()
         do {
+            try json.checkWhatFHIRModelsHides()
             switch json["resourceType"]?.text {
             case "ServiceRequest":
                 self = .serviceRequest(SharedResource(try JSONDecoder().decode(ServiceRequest.self, from: data)))
@@ -136,7 +141,8 @@ extension ResourceStore.Resource {
                 self = .undecodable(UndecodableResource(json: data, reason: "The scheduler doesn't use resources of the type '\(type ?? "")'."))
             }
         } catch {
-            self = .undecodable(UndecodableResource(json: data, reason: String(describing: error)))
+            let reason = (error as? UnsupportedFormat)?.reason ?? String(describing: error)
+            self = .undecodable(UndecodableResource(json: data, reason: reason))
         }
     }
 }
@@ -148,15 +154,9 @@ extension SchedulerChange {
     fileprivate func applied(to current: LosslessJSONValue?) throws -> LosslessJSONValue {
         switch self {
         case .create(let serviceRequest):
-            guard current == nil else {
-                throw ResourceStore.Refusal(reason: "\(reference) exists already.")
-            }
-            return try LosslessJSONValue(encoding: serviceRequest)
+            return try created(LosslessJSONValue(encoding: serviceRequest), insteadOf: current)
         case .complete(let task):
-            guard current == nil else {
-                throw ResourceStore.Refusal(reason: "\(reference) exists already.")
-            }
-            return try LosslessJSONValue(encoding: task)
+            return try created(LosslessJSONValue(encoding: task), insteadOf: current)
         case let .end(_, lastDay, revision):
             var json = try checked(current, hasStatus: RequestStatus.active.rawValue)
             json["status"] = .string(RequestStatus.revoked.rawValue)
@@ -174,6 +174,16 @@ extension SchedulerChange {
             json["lastModified"] = .string(time.description)
             return json
         }
+    }
+
+    private func created(_ json: LosslessJSONValue, insteadOf current: LosslessJSONValue?) throws -> LosslessJSONValue {
+        guard current == nil else {
+            throw ResourceStore.Refusal(reason: "\(reference) exists already.")
+        }
+        guard json["id"]?.text?.isFHIRID == true else {
+            throw ResourceStore.Refusal(reason: "The resource has no valid id.")
+        }
+        return json
     }
 
     private func checked(_ current: LosslessJSONValue?, hasStatus status: String) throws -> LosslessJSONValue {

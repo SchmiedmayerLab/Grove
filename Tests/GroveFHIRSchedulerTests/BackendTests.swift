@@ -14,7 +14,7 @@ import Testing
 
 
 /// Checks the guarantees B1 to B9 of `docs/fhir-scheduler/backends.md` for every backend that keeps its data on the device.
-@Suite
+@Suite(.timeLimit(.minutes(1)))
 struct BackendTests {
     enum Kind: CaseIterable {
         case inMemory
@@ -88,7 +88,8 @@ struct BackendTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: Kind.allCases)
     func changesAreVisibleAtOnce(kind: Kind) async throws {
-        let backend = Fixture(kind: kind).makeBackend()
+        let fixture = Fixture(kind: kind)
+        let backend = fixture.makeBackend()
         #expect(Self.summary(try await backend.catchUp()).isEmpty)
         #expect(Self.summary(try await backend.save([.create(try Self.version("a"))])) == ["a active"])
         #expect(Self.summary(try await backend.save([.complete(Self.completion("c"))])) == ["a active", "c completed"])
@@ -109,7 +110,8 @@ struct BackendTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: Kind.allCases)
     func refusedChangesHaveNoEffectAndAreReported(kind: Kind) async throws {
-        let backend = Fixture(kind: kind).makeBackend()
+        let fixture = Fixture(kind: kind)
+        let backend = fixture.makeBackend()
         try await backend.save([.create(try Self.version("a"))])
         try await backend.save([.create(try Self.version("b"))])
         try await backend.save([.end(serviceRequest: "a", lastDay: "2027-02-01", revision: Self.revision)])
@@ -125,6 +127,8 @@ struct BackendTests {
             [.undo(task: "c", at: time)],
             [.end(serviceRequest: "missing", lastDay: "2027-01-10", revision: Self.revision)],
             [.undo(task: "missing", at: time)],
+            // A resource without an id could never be found again.
+            [.create(try Self.version(""))],
             // One change without an effect keeps the others from being stored (B9).
             [.create(try Self.version("new")), .end(serviceRequest: "a", lastDay: "2027-01-10", revision: Self.revision)],
             [.end(serviceRequest: "b", lastDay: "2027-01-10", revision: Self.revision), .create(try Self.version("a"))]
@@ -185,7 +189,8 @@ struct BackendTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: Kind.allCases)
     func everySubscriberGetsASnapshotAtFirstAndAfterEveryChange(kind: Kind) async throws {
-        let backend = Fixture(kind: kind).makeBackend()
+        let fixture = Fixture(kind: kind)
+        let backend = fixture.makeBackend()
         try await backend.save([.create(try Self.version("a"))])
         // The first stream stays open while the second one is used.
         let first = backend.updates()
@@ -263,39 +268,113 @@ struct BackendTests {
 
     /// A damaged file is never treated as empty, because the user's data would be overwritten.
     @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [
+        #"{"resourceType": "#,
+        #"{"resourceType": "Bundle", "type": "collection", "entry": [{"resource": {"resourceType": "Task"}}]}"#,
+        #"{"resourceType": "Bundle", "type": "collection", "entry": [{}]}"#,
+        #"{"resourceType": "Bundle", "type": "collection"}"#,
+        #"{"resourceType": "Task", "id": "x"}"#,
+        #"{"resourceType": "List", "entry": []}"#,
+        "[]"
+    ])
+    func damagedFileIsLeftAsItIs(damage: String) async throws {
+        for isLastLine in [false, true] {
+            let fixture = Fixture(kind: .onDevice)
+            try await fixture.makeBackend().save([.create(try Self.version("a"))])
+            let file = try fixture.file
+            let line = try Data(contentsOf: file)
+            let damaged = isLastLine ? line + Data((damage + "\n").utf8) : Data((damage + "\n").utf8) + line
+            try damaged.write(to: file)
+            let backend = fixture.makeBackend()
+            await #expect(throws: (any Error).self) {
+                try await backend.catchUp()
+            }
+            await #expect(throws: (any Error).self) {
+                try await backend.save([.create(try Self.version("b"))])
+            }
+            #expect(try Data(contentsOf: file) == damaged)
+            var updates = backend.updates().makeAsyncIterator()
+            guard case .problem(.disconnected) = await updates.next() else {
+                Issue.record("The damaged file isn't reported.")
+                return
+            }
+        }
+    }
+
+    /// The device can be locked when the system starts the app in the background.
+    @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
-    func damagedFileIsLeftAsItIs() async throws {
+    func fileThatCannotBeOpenedIsReadLater() async throws {
         let fixture = Fixture(kind: .onDevice)
         try await fixture.makeBackend().save([.create(try Self.version("a"))])
         let file = try fixture.file
-        let damaged = Data("{\"resourceType\": \n".utf8) + (try Data(contentsOf: file))
-        try damaged.write(to: file)
         let backend = fixture.makeBackend()
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
         await #expect(throws: (any Error).self) {
             try await backend.catchUp()
         }
         await #expect(throws: (any Error).self) {
             try await backend.save([.create(try Self.version("b"))])
         }
-        #expect(try Data(contentsOf: file) == damaged)
-        var updates = backend.updates().makeAsyncIterator()
-        guard case .problem(.disconnected) = await updates.next() else {
-            Issue.record("The damaged file isn't reported.")
-            return
-        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        #expect(Self.summary(try await backend.catchUp()) == ["a active"])
     }
 
+    /// A call that fails stores nothing, and doesn't keep later ones from working.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
-    func outdatedLinesAreRemovedFromALargeFile() async throws {
+    func callThatCannotBeStoredThrows() async throws {
+        let fixture = Fixture(kind: .onDevice)
+        let backend = fixture.makeBackend()
+        try await backend.save([.create(try Self.version("a"))])
+        let file = try fixture.file
+        try FileManager.default.setAttributes([.posixPermissions: 0o400], ofItemAtPath: file.path)
+        await #expect(throws: (any Error).self) {
+            try await backend.save([.create(try Self.version("b"))])
+        }
+        #expect(Self.summary(try await backend.catchUp()) == ["a active"])
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        // What a write that failed halfway has left behind is removed.
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data("{\"resourceType\": \"Bun".utf8))
+        try handle.close()
+        #expect(Self.summary(try await backend.save([.create(try Self.version("c"))])) == ["a active", "c active"])
+        #expect(Self.summary(try await fixture.makeBackend().catchUp()) == ["a active", "c active"])
+    }
+
+    /// The app can delete the directory without telling the backend.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func deletedFileIsWrittenAgainCompletely() async throws {
+        let fixture = Fixture(kind: .onDevice)
+        let backend = fixture.makeBackend()
+        try await backend.save([.create(try Self.version("a"))])
+        try await backend.save([.create(try Self.version("b"))])
+        try FileManager.default.removeItem(at: fixture.directory)
+        try await backend.save([.complete(Self.completion("c"))])
+        #expect(Self.summary(try await fixture.makeBackend().catchUp()) == ["a active", "b active", "c completed"])
+    }
+
+    /// Several calls at the same time, also while the file is still being read.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func simultaneousCalls() async throws {
         let fixture = Fixture(kind: .onDevice)
         try await fixture.makeBackend().save([.create(try Self.version("a"))])
-        let file = try fixture.file
-        let line = try Data(contentsOf: file)
-        try Data(repeatElement(line, count: 200).joined()).write(to: file)
-        #expect(Self.summary(try await fixture.makeBackend().catchUp()) == ["a active"])
-        #expect(try Data(contentsOf: file).count == line.count)
-        #expect(Self.summary(try await fixture.makeBackend().catchUp()) == ["a active"])
+        let backend = fixture.makeBackend()
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for index in 0..<50 {
+                let change = SchedulerChange.complete(Self.completion("c\(index)"))
+                group.addTask {
+                    try await backend.save([change])
+                }
+            }
+            try await group.waitForAll()
+        }
+        #expect(try await backend.catchUp().tasks.count == 50)
+        #expect(try await fixture.makeBackend().catchUp().tasks.count == 50)
+        #expect(try await fixture.makeBackend().catchUp().serviceRequests.count == 1)
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
@@ -304,7 +383,18 @@ struct BackendTests {
         let fixture = Fixture(kind: .onDevice)
         let backend = OnDeviceSchedulerBackend(subject: "Patient/x", directory: fixture.directory)
         _ = try await backend.save([.create(try Self.version("a"))])
+        var updates = backend.updates().makeAsyncIterator()
+        guard case .snapshot(let before) = await updates.next() else {
+            Issue.record("The first update isn't a snapshot.")
+            return
+        }
         try await backend.deleteAllData()
+        guard case .snapshot(let after) = await updates.next() else {
+            Issue.record("Deleting the data isn't reported.")
+            return
+        }
+        #expect(after.serviceRequests.isEmpty)
+        #expect(after.number > before.number)
         #expect(try await backend.catchUp().serviceRequests.isEmpty)
         #expect(try FileManager.default.contents(of: fixture.directory).isEmpty)
         _ = try await backend.save([.create(try Self.version("b"))])

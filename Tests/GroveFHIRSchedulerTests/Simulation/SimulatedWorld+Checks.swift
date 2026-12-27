@@ -40,11 +40,14 @@ extension SimulatedWorld {
                 throw Violation("The devices never settle.")
             }
         }
-        hours += 72
-        if try registerEverywhere(&self) {
-            throw Violation("The devices write again, although nothing has changed.")
+        // Neither starting the app again nor waiting a few days changes anything.
+        for days in [0, 3] {
+            hours += days * 24
+            if try registerEverywhere(&self) {
+                throw Violation("The devices write again, although nothing has changed.")
+            }
+            hours -= days * 24
         }
-        hours -= 72
     }
 
     /// Checks everything that has to be true after the devices have settled.

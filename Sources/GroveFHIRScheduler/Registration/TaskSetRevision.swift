@@ -32,7 +32,8 @@ public struct TaskSetRevision: Hashable, Sendable {
 
     /// Whether this is newer than another revision. The end of a run is newer than every revision of the run.
     func isNewer(than other: TaskSetRevision) -> Bool {
-        (run, revision ?? .max) > (other.run, other.revision ?? .max)
+        // `Int.max` is a valid revision on platforms with 32 bits, so the end of a run needs a larger number.
+        (run, revision.map(Int64.init) ?? .max) > (other.run, other.revision.map(Int64.init) ?? .max)
     }
 
     /// Whether both are the same revision of the same run.

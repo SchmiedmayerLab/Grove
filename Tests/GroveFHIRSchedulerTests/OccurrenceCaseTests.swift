@@ -19,16 +19,16 @@ import Testing
 @Suite
 struct OccurrenceCaseTests {
     struct Case: Decodable, CustomTestStringConvertible {
-        struct Occurrence: Decodable, Hashable, CustomStringConvertible {
+        struct Occurrence: Decodable {
             let date: String
             let time: String?
             let state: String
-            /// The id of the version that the title comes from.
-            let version: String
-
-            var description: String {
-                "\(date) \(time ?? "all day") \(state) \(version)"
-            }
+            /// The id of the version that the occurrence is shown with, if there is one.
+            let version: String?
+            /// The title, in cases that are about it.
+            let title: String?
+            /// Why the occurrence was skipped or has failed, in cases that are about it.
+            let reason: String?
         }
 
         let name: String
@@ -54,7 +54,7 @@ struct OccurrenceCaseTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func casesAreLoaded() {
-        #expect(Self.cases.count >= 50)
+        #expect(Self.cases.count >= 80)
         #expect(Set(Self.cases.map(\.name)).count == Self.cases.count)
     }
 
@@ -72,15 +72,15 @@ struct OccurrenceCaseTests {
         let state = SchedulerState(store.snapshot(number: 0))
         let from = try #require(LocalDate(testCase.from))
         let to = try #require(LocalDate(testCase.to))
-        let occurrences = state.occurrences(in: from...to).map { occurrence in
-            Case.Occurrence(
-                date: occurrence.date.description,
-                time: occurrence.time?.description,
-                state: String(describing: occurrence.state),
-                version: occurrence.version?.id ?? ""
-            )
+        let occurrences = state.occurrences(in: from...to)
+        #expect(occurrences.map(\.date.description) == testCase.occurrences.map(\.date))
+        #expect(occurrences.map(\.time?.description) == testCase.occurrences.map(\.time))
+        #expect(occurrences.map { String(describing: $0.state) } == testCase.occurrences.map(\.state))
+        #expect(occurrences.map(\.version?.id) == testCase.occurrences.map(\.version))
+        for (occurrence, expected) in zip(occurrences, testCase.occurrences) {
+            #expect(expected.title == nil || occurrence.title.text == expected.title)
+            #expect(expected.reason == nil || occurrence.statusReason?.text?.value?.string == expected.reason)
         }
-        #expect(occurrences == testCase.occurrences)
         #expect(state.unsupported.map(\.reference).sorted() == testCase.reported)
         // Asking for single days gives the same result as asking for a range.
         let days = sequence(first: from) { $0 < to ? $0.adding(days: 1) : nil }

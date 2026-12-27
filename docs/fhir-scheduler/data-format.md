@@ -96,7 +96,7 @@ This task belongs to revision 4 of an app's task set. It asks the user to measur
 |---|---|---|
 | `id` | yes | Identifies this version. See [Ids](#ids). |
 | `extension` | see below | The registration mark, the completion policy and the reminder. |
-| `identifier` | exactly one | The task identifier. It has a `system` and a `value`, and is the same in all versions of a task. Both only contain ASCII characters without spaces, because platforms compare other characters differently. The `system` must be a URI that needs no escaping, because some platforms change others when they read them. |
+| `identifier` | exactly one | The task identifier. It has a `system` and a `value`, and is the same in all versions of a task. Both only contain ASCII characters without spaces, because platforms compare other characters differently. The `system` follows the [rule for URIs](#uris). |
 | `status` | yes | See [Status of a version](#status-of-a-version). |
 | `intent` | yes | Always `order`. |
 | `code.text` | yes | The title. |
@@ -104,18 +104,27 @@ This task belongs to revision 4 of an app's task set. It asks the user to measur
 | `category` | no | The kind of task, for example to choose an icon. The codes are `questionnaire`, `measurement` and `medication`. An app uses its own code system for others. |
 | `subject` | yes | The user. FHIR requires it, so an app without accounts uses one fixed reference. |
 | `occurrenceTiming` | yes | The schedule and the active period. See [Schedules and occurrences](occurrences.md). |
-| `occurrenceTiming.repeat.boundsPeriod` | `start` yes, `end` no | The active period. `end` is included. While the status is `active`, it is the end of the schedule, if there is one. |
+| `occurrenceTiming.repeat.boundsPeriod` | `start` yes, `end` if the version was ended | The active period. `end` is included. While the status is `active`, it is the end of the schedule, if there is one. A version with the status `revoked` or `completed` without an `end` is unsupported, because nobody can say until when it applied. |
 | `replaces` | when there is one | The version that this one replaces. |
 | `authoredOn` | yes | When this version was written, with a time and a UTC offset. |
 | `instantiatesCanonical` | no | The study component that the task comes from, for example a questionnaire of the study. |
 | `language` | no | The language of the title and the instructions, without their translations. |
 
 Dates are always complete (`2027-01-04`). Local times always have the form `09:00:00`, without fractions of a second, from `00:00:00` to `23:59:59`.
-Points in time can have fractions of a second. The scheduler writes them with milliseconds, because `authoredOn` decides which of two versions was written last.
+Points in time can have fractions of a second. The scheduler writes them with milliseconds. They are also compared in whole milliseconds, and further digits are cut off, so that all platforms agree on which of two is later.
 Revisions are whole numbers from 0 to 2,147,483,647, which is the limit of FHIR's `unsignedInt`.
+
+### URIs
+
+The `system` of a task identifier, the `system` of a category and the name of a task set only contain ASCII characters that need no escaping in a URI. Spaces, umlauts and curly brackets, for example, aren't allowed.
+Some platforms escape such characters when they read them, and two devices would then see different identifiers.
+A platform has to check the text as it was stored, before its FHIR library can change it.
+
+### Texts
 
 Titles and instructions carry their translations in the standard [`translation`](https://hl7.org/fhir/R4/extension-translation.html) extension.
 This is the current idea and not decided ([Q4](decisions.md#open-questions)).
+A text or a translation is never empty, because FHIR doesn't allow that.
 
 ### Status of a version
 
@@ -124,7 +133,7 @@ This is the current idea and not decided ([Q4](decisions.md#open-questions)).
 | `active` | The version hasn't been ended. Its active period can be over or still in the future. | the scheduler and servers |
 | `revoked` | The version was ended. It still applies on the dates in its active period. | the scheduler and servers |
 | `completed` | The same as `revoked`. | servers |
-| `entered-in-error` | The version was ended before its active period began, or on its first day. It creates no occurrences. | the scheduler and servers |
+| `entered-in-error` | The version was ended from its first day on or from an earlier one, so that it never applied. It creates no occurrences. | the scheduler and servers |
 
 Any other status makes the version unsupported.
 
@@ -144,7 +153,7 @@ A standard FHIR extension is used wherever there is a suitable one.
 | `grove-scheduler-completion-policy` | `ServiceRequest` | `code`: when the user may complete an occurrence, see [Completion policy](occurrences.md#completion-policy) | `anytime` |
 | `grove-scheduler-reminder` | `ServiceRequest` | `boolean` `true`: remind when the occurrence starts, or at 9:00 if it takes the whole day. `time`: remind at this local time on the day of the occurrence. | No reminder. |
 | `grove-scheduler-occurrence` | `Task` | `date` (`date`) and `time` (`time`, optional): the occurrence that this `Task` is about | The `Task` doesn't belong to the scheduler and is ignored. |
-| `grove-scheduler-migrated-from` | `Task` | `task` (`string`), `effectiveFrom` (`dateTime`) and `start` (`dateTime`): the id and version of the task in the old scheduler, and the start of the old event | The completion wasn't [migrated](migration.md). |
+| `grove-scheduler-migrated-from` | `Task` | `task` (`string`), `effectiveFrom` (`dateTime`) and `start` (`dateTime`): the id and version of the task in the old scheduler, and the start of the old event | The completion wasn't [migrated](migration.md). It is only information for later. Its content isn't checked. |
 
 The extensions `grove-scheduler-start` and the standard `timing-dayOfMonth` (see [Supported schedules](occurrences.md#supported-schedules)) are the only ones that may appear inside `occurrenceTiming`.
 
@@ -155,7 +164,7 @@ A `Task` belongs to the scheduler if it has the occurrence extension.
 
 A resource that belongs to the scheduler is unsupported (R10) if
 
-- it can't be decoded,
+- it can't be decoded, or its FHIR library drops or changes something that this document forbids, such as an unknown field in the schedule,
 - a required field is missing, or a field has a value that this document doesn't allow,
 - one of the scheduler's own extensions is incomplete, has an unknown value, or appears twice,
 - it has a `modifierExtension` or `implicitRules` that the scheduler doesn't know, because FHIR uses these to change the meaning of a resource,
@@ -163,6 +172,8 @@ A resource that belongs to the scheduler is unsupported (R10) if
 - `occurrenceTiming` contains anything that isn't described in [Schedules and occurrences](occurrences.md), including unknown extensions on nested fields.
 
 All other unknown fields and extensions are ignored when reading, and kept when writing.
+
+FHIR libraries often drop fields that FHIR doesn't define. In `occurrenceTiming`, this could go unnoticed and show a task on wrong days, for example if a server writes `daysOfWeek` instead of `dayOfWeek`. A platform therefore has to compare the schedule that its library has read with the stored one.
 
 An unsupported resource is reported, and nothing about it is changed.
 A resource with the status `entered-in-error` isn't checked and never reported, so that a server can take back a mistake.
@@ -175,6 +186,7 @@ A resource with the status `entered-in-error` isn't checked and never reported, 
 The registration mark says that the scheduler wrote this version on behalf of an app, and from which run and revision of which task set.
 It is only valid if its `version` is the `id` of the resource that carries it. The mark never changes.
 A server that copies a version, edits the copy and stores it under a new id therefore doesn't have a valid mark, even if it copied the extension.
+In the same way, `grove-scheduler-ended-by` has no meaning on a version with the status `active`. If such a version ends, another one is added, and the last one counts.
 
 A version without a valid mark was written by someone else, for example a server that adapted the task for one participant.
 [Registering tasks](behavior.md#registering-tasks) explains how the scheduler uses this.
@@ -292,7 +304,7 @@ This is the completion of the occurrence on 4 January 2027. Skipped and failed o
 |---|---|---|
 | `id` | yes | Identifies this `Task`. See [Ids](#ids). |
 | occurrence extension | yes | The local date, and the local time if the occurrence has one. |
-| `focus` | yes | `reference` is the version that the user completed. `identifier` is the task identifier. It alone decides which task this `Task` belongs to, so this works even if the version is missing or unsupported. |
+| `focus` | yes | `reference` is the version that the user completed. The scheduler writes `ServiceRequest/<id>`. A server can add its address and `/_history/<version>`, and any other form makes the `Task` unsupported. `identifier` is the task identifier. It alone decides which task this `Task` belongs to, so this works even if the version is missing or unsupported. |
 | `status` | yes | See the table below. |
 | `statusReason` | no | Why an occurrence was skipped, for example because a study excused the participant. |
 | `intent` | yes | Always `order`. |
@@ -300,7 +312,7 @@ This is the completion of the occurrence on 4 January 2027. Skipped and failed o
 | `executionPeriod.end` | yes, if `completed` | When the user completed the occurrence, with the UTC offset of their device at that moment (R12). |
 | `authoredOn` | yes | When the resource was written, with a time and a UTC offset. |
 | `lastModified` | yes | When the resource last changed. FHIR doesn't allow it to be before `authoredOn`. If the device's clock says so, it is set to `authoredOn`. |
-| `output` | no | References to the results, such as questionnaire answers. FHIR requires a `type` for each. The scheduler writes the text `Result` and ignores it when reading. |
+| `output` | no | References to the results, such as questionnaire answers. FHIR requires a `type` for each. The scheduler writes the text `Result` and ignores it when reading. Outputs that aren't references are ignored too. |
 
 The occurrence needs its own extension because a FHIR `dateTime` with a time must also have a time zone, and an occurrence has none (R6).
 
@@ -315,6 +327,7 @@ The occurrence needs its own extension because a FHIR `dateTime` with a time mus
 
 A `Task` with any other status is unsupported ([D23](decisions.md#d23-a-server-can-close-an-occurrence)).
 If an occurrence has several `Task`s, `completed` counts before `cancelled`, and `cancelled` before `failed`.
+If several of them have the status that counts, `statusReason` comes from the one with the earliest `authoredOn`, and if these are equal, from the one whose `id` comes first when compared character by character.
 
 ## What may change after writing
 
@@ -323,8 +336,8 @@ When the scheduler changes one of these fields, it keeps all other fields, inclu
 
 | Resource | Change | When |
 |---|---|---|
-| `ServiceRequest` | `status` from `active` to `revoked`, and `boundsPeriod.end` is set to the last day on which the version applies | The version is replaced, or its task is removed. |
-| `ServiceRequest` | `status` from `active` to `entered-in-error` | The version is replaced or its task is removed before the active period has begun, or on its first day. |
+| `ServiceRequest` | `status` from `active` to `revoked`, and `boundsPeriod.end` is set to the last day on which the version applies | The version is replaced, its task is removed, or its task set ends. |
+| `ServiceRequest` | `status` from `active` to `entered-in-error` | The same, if the version would end before its first day. When a task set ends, this can happen long after that day, because the user may have left the study earlier. |
 | `ServiceRequest` | `grove-scheduler-ended-by` is added, together with one of the changes above | The scheduler ends the version. |
 | `Task` | `status` from `completed` to `entered-in-error`, with a new `lastModified` | The completion is undone. |
 | `Task` | `status` from `cancelled` or `failed` to `entered-in-error`, with a new `lastModified` | A server takes it back. |

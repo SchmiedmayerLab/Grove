@@ -41,6 +41,11 @@ enum SchedulerFormat {
     }
 
     static let root = "https://grovealliance.org/fhir/scheduler/"
+    /// The URLs of the extensions that name a task set.
+    static let taskSetURLs: Set<String?> = [
+        root + "StructureDefinition/grove-scheduler-registration",
+        root + "StructureDefinition/grove-scheduler-ended-by"
+    ]
     static let occurrenceURL = root + "StructureDefinition/grove-scheduler-occurrence"
     static let categorySystem = root + "CodeSystem/grove-scheduler-task-category"
 

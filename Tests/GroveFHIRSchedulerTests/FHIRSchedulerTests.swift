@@ -16,7 +16,7 @@ import Testing
 
 
 /// Tests what an app sees, mostly with several devices that share a simulated server.
-@Suite
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct FHIRSchedulerTests {
     /// The time and the time zone of a device.
@@ -76,7 +76,8 @@ struct FHIRSchedulerTests {
 
     @available(iOS 18, macOS 15, watchOS 11, *)
     fileprivate static func makeScheduler(_ clock: Clock, backend: (any SchedulerBackend)? = nil) -> FHIRScheduler {
-        FHIRScheduler(identifierSystem: "https://example.org/my-app/tasks", backend: backend, now: { clock.now }, timeZone: { clock.timeZone })
+        let environment = FHIRScheduler.Environment(now: { clock.now }, timeZone: { clock.timeZone })
+        return FHIRScheduler(identifierSystem: "https://example.org/my-app/tasks", backend: backend, environment: environment)
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
@@ -184,7 +185,7 @@ struct FHIRSchedulerTests {
     @Test
     func doneOccurrenceStaysAfterTheTaskMovedToAnotherTime() async throws {
         let scheduler = Self.makeScheduler(try Clock("2027-01-05T10:00:00Z"), backend: InMemorySchedulerBackend())
-        try await scheduler.register([Self.task(title: "Old")], as: Self.set, revision: 1)
+        try await scheduler.register([Self.task(title: "Old", .daily(at: "09:00", lasting: .minutes(30)))], as: Self.set, revision: 1)
         let old = try #require(scheduler.occurrences(on: "2027-01-05").first)
         try await scheduler.complete(old)
         try await scheduler.register([Self.task(title: "New", .daily(at: "14:00"))], as: Self.set, revision: 2)
@@ -216,6 +217,25 @@ struct FHIRSchedulerTests {
         #expect(try await scheduler.complete(next).resource.executionPeriod?.end?.value?.description == "2027-01-05T01:00:00-08:00")
     }
 
+    /// The user can set the clock back. FHIR doesn't allow a change before the resource was written.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func undoingIsNeverBeforeTheCompletion() async throws {
+        let clock = try Clock("2027-01-05T09:00:00Z")
+        let backend = ControllableBackend()
+        let scheduler = Self.makeScheduler(clock, backend: backend)
+        try await scheduler.register([Self.task()], as: Self.set, revision: 1)
+        let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
+        try await scheduler.complete(occurrence)
+        clock.now -= 3600
+        try await scheduler.undoCompletion(of: occurrence)
+        guard case .undo(_, let time) = await backend.saved.last?.first else {
+            Issue.record("The completion wasn't undone.")
+            return
+        }
+        #expect(time.description == "2027-01-05T09:00:00Z")
+    }
+
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func invalidTaskSetsAreRefused() async throws {
@@ -224,7 +244,14 @@ struct FHIRSchedulerTests {
             Self.task("a b"), Self.task(""), Self.task("ä"), Self.task(title: ""), Self.task("x", .daily(every: 0)),
             TaskDefinition(id: "x", title: TaskText("x", language: "en"), instructions: "y", schedule: .daily()),
             TaskDefinition(id: "x", title: "x", category: TaskCategory(system: "not a uri", code: "x"), schedule: .daily()),
-            TaskDefinition(id: "x", title: "x", schedule: .daily(), component: "not a uri")
+            TaskDefinition(id: "x", title: "x", category: TaskCategory(system: "https://example.org", code: ""), schedule: .daily()),
+            TaskDefinition(id: "x", title: "x", category: TaskCategory(system: "https://example.org", code: " a"), schedule: .daily()),
+            TaskDefinition(id: "x", title: "x", schedule: .daily(), component: "not a uri"),
+            TaskDefinition(id: "x", title: "x", schedule: .daily(), component: "https://example.org/q|1 0"),
+            TaskDefinition(id: "x", title: "x", instructions: "", schedule: .daily()),
+            Self.task(title: TaskText("x", translations: ["de": ""])), Self.task(title: TaskText("x", translations: ["": "y"])),
+            Self.task(title: TaskText("x", language: "en_US")), Self.task(title: TaskText("x", language: "")),
+            Self.task("x", .daily(at: "09:00", lasting: .seconds(3_000_000_000)))
         ]
         for task in invalid {
             await #expect(throws: InvalidTaskSet.self, "\(task)") {
@@ -234,10 +261,16 @@ struct FHIRSchedulerTests {
         await #expect(throws: InvalidTaskSet.self) {
             try await scheduler.register([Self.task(), Self.task()], as: Self.set, revision: 1)
         }
-        for (set, revision, run) in [("a b", 1, 1), ("", 1, 1), (Self.set, -1, 1), (Self.set, 1 << 31, 1), (Self.set, 1, 0)] where revision <= Int.max {
+        for (set, revision, run) in [("a b", 1, 1), ("https://example.org/ä", 1, 1), ("", 1, 1), (Self.set, -1, 1), (Self.set, 1, 0)] {
             await #expect(throws: InvalidTaskSet.self) {
                 try await scheduler.register([Self.task()], as: set, revision: revision, run: run)
             }
+            await #expect(throws: InvalidTaskSet.self) {
+                try await scheduler.end(revision < 0 ? "" : set, run: run, on: "2027-01-05")
+            }
+        }
+        #expect(throws: Never.self) {
+            try TaskSetRevision(set: Self.set, run: Int(Int32.max), revision: 0).validate()
         }
         #expect(scheduler.occurrences(on: "2027-01-05").isEmpty)
     }
@@ -296,18 +329,6 @@ struct FHIRSchedulerTests {
         await eventually { scheduler.isConnected }
         #expect(await scheduler.refresh())
         #expect(scheduler.occurrences(on: "2027-01-05").isEmpty)
-    }
-
-    @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test
-    func registrationSurvivesTheCallerThatStartedIt() async throws {
-        let scheduler = Self.makeScheduler(try Clock("2027-01-05T09:00:00Z"), backend: InMemorySchedulerBackend())
-        let caller = Task {
-            try await scheduler.register([Self.task()], as: Self.set, revision: 1)
-        }
-        caller.cancel()
-        _ = await caller.result
-        await eventually { scheduler.occurrences(on: "2027-01-05").count == 1 }
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)

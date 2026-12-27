@@ -69,6 +69,8 @@ Registering first asks the backend to catch up with the server (R11).
 It also waits until the server has confirmed or refused all earlier changes that this device made to versions. Otherwise, the device could decide based on a version that another device has already replaced.
 
 If the server can't be reached, `register` returns and says that the tasks are waiting, and the scheduler registers them as soon as it has caught up.
+It waits for the backend's next snapshot, and also tries again by itself, with a delay that grows with every failure. The same happens if changes couldn't be stored on the device.
+A later registration of the same set replaces one that is waiting.
 On a device that has never reached the server for this user, no registered tasks appear until then. On all other devices, the stored ones are shown.
 
 If one of its changes has no effect because another device was faster, registering runs again from the beginning. It then either finds that nothing is left to do, or decides again with the current data.
@@ -80,7 +82,7 @@ These terms are used in the rules:
 
 - **Late version:** a version with the status `active` whose registration mark has an older revision than the mark of another version of the same task. It comes from an app that was out of date, and arrived after the newer one.
 - **Latest version:** the version that applies on the latest date, using the order from [All versions of a task](occurrences.md#all-versions-of-a-task). Late versions and those that are `entered-in-error` are left out.
-- **Last written version:** the version with the latest `authoredOn`, compared as points in time. If two are equal, it is the one whose `id` comes last when compared character by character. Late versions are left out, but those that are `entered-in-error` count.
+- **Last written version:** the version with the latest `authoredOn`, compared as points in time. If two are equal, it is the one whose `id` comes last when compared character by character. Versions that are `entered-in-error` count too, unless they have no readable `authoredOn`. Left out are all versions whose registration mark is older than the newest one of the task, whatever their status is. This includes late versions that were already cleaned up. Otherwise, cleaning up would hide that a server had acted last, and a task that the server ended would come back the next time.
 - **A revision has written a version** if it is in the version's valid registration mark. **It has ended a version** if it is in its `grove-scheduler-ended-by`. An entry there without a revision ended the whole run, and counts as newer than every revision of this run. Versions that are `entered-in-error` count here too.
 - **The set of a task** is the one in the valid registration mark with the newest revision. A task without any valid mark belongs to no set. A task keeps its set for good. To move it to another set, the app has to give it a new identifier.
 
@@ -121,12 +123,12 @@ An app whose revision lies between the two can then still change or remove the t
 
 ### What counts as the same content
 
-The scheduler compares what the app defined, not the JSON: title, instructions and their translations, category, schedule including its end, completion policy, reminder and study component.
+The scheduler compares what the app defined, not the JSON: title, instructions, their translations and their language, category, schedule including its end, completion policy, reminder and study component.
 It doesn't compare the start of the active period, the authoring date or the registration mark.
 
 The start date is only compared if the app asks for a specific one, see below.
 
-A change that only affects the texts creates a new version too.
+A change that only affects the texts creates a new version too. Texts are compared character by character, so "é" as one character and as "e" with an accent are different.
 
 ### The start date
 
@@ -151,7 +153,7 @@ Where this date is stored is part of [Q7](decisions.md#open-questions).
 The active period begins today, or on the start date if that is in the future ([D24](decisions.md#d24-a-new-task-has-no-occurrences-in-the-past)).
 A new task therefore has no occurrences in the past, even if its start date is.
 
-An app that restores a schedule that the user already had, such as during the [migration](migration.md), can pass an earlier first day.
+An app that restores a schedule that the user already had, such as during the [migration](migration.md), will be able to pass an earlier first day. This isn't implemented yet.
 
 ### Ending a version
 
@@ -167,7 +169,7 @@ Replacing and removing a task both end versions, in the same way:
 
 1. All versions of the task that have the status `active` end.
 2. The new version applies from today. If a `revoked` version of the task still has a last day of today or later after step 1, the new version applies from the day after the latest such day instead. Versions that are `entered-in-error` don't count here.
-3. `replaces` names the latest version that isn't `entered-in-error` after step 1.
+3. `replaces` names the latest version that isn't `entered-in-error` after step 1. Late versions don't count.
 
 The ends of the old versions and the new version are passed to the backend in one call to `save`: either all of them are stored or none ([B9](backends.md#what-every-backend-guarantees)).
 
@@ -252,6 +254,7 @@ Completing writes one `Task`, see [Data format](data-format.md#a-completion-task
 The completion counts right away. The scheduler doesn't wait for the server. Whether some servers need to accept a completion first is an open question ([Q1](decisions.md#open-questions)).
 
 The app can pass a reference to the result. The scheduler stores the reference, but doesn't read, upload or change the result itself.
+Two references mean the same result if their `reference` is equal, or if they have none and are equal in everything else.
 
 If two devices complete the same occurrence while they are offline, both completions are stored and keep their results. The occurrence shows as done once.
 A server that counts progress has to count done occurrences, not `Task`s.
@@ -272,6 +275,7 @@ Completing it again writes a new `Task` with a new id.
 
 The result of an undone completion is left to the app.
 Undoing tells the app which results belonged to it, and the app decides what to do with them.
+If undoing fails halfway because an occurrence has several completions, the app gets an error and finds the results in the completions that it had before.
 This is current behavior and not a guarantee: the undone `Task` keeps its reference, so a later release could also mark the results.
 
 ## Reminders
@@ -316,6 +320,7 @@ The language of the device never changes what is stored (R8).
 ## Accounts
 
 A scheduler shows the data of one user at a time.
+Everything that waits belongs to the user for whom it was started. If the user signs out in the meantime, the call fails or is cancelled. It never continues with the data of the next user (B8).
 
 - **Signing in** connects the scheduler to that user's data.
 - **Signing out** disconnects it, removes all reminders and clears the data from memory. It deletes nothing on the server. The scheduler also forgets which task sets were registered, because they can belong to the user, such as the tasks of their study. The app registers them again for the next user (**assumption A22**).

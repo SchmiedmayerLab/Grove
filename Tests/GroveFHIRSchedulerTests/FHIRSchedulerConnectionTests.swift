@@ -1,0 +1,478 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import Foundation
+import GroveFHIRContract
+@testable import GroveFHIRScheduler
+import class ModelsR4.Reference
+import Testing
+
+
+/// Tests the scheduler with backends that are slow, offline or fail, and with users who sign out while something is still running.
+@Suite(.timeLimit(.minutes(1)))
+@MainActor
+struct FHIRSchedulerConnectionTests {
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private static let set = "https://example.org/set"
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private static func makeScheduler(
+        _ backend: (any SchedulerBackend)? = nil,
+        now: String = "2027-01-05T09:00:00Z",
+        timeZone: String = "GMT",
+        retryDelay: Duration = .milliseconds(5)
+    ) throws -> FHIRScheduler {
+        let now = try Date(now, strategy: .iso8601)
+        let timeZone = try #require(TimeZone(identifier: timeZone))
+        let environment = FHIRScheduler.Environment(now: { now }, timeZone: { timeZone }, retryDelay: { _ in retryDelay })
+        return FHIRScheduler(identifierSystem: "https://example.org/tasks", backend: backend, environment: environment)
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private static func task(_ id: String = "bp", title: TaskText = "Title", policy: CompletionPolicy = .anytime) -> TaskDefinition {
+        TaskDefinition(id: id, title: title, schedule: .daily(), completionPolicy: policy)
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private func eventually(sourceLocation: SourceLocation = #_sourceLocation, _ condition: () async throws -> Bool) async rethrows {
+        for _ in 0..<5000 {
+            if try await condition() {
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(2))
+        }
+        Issue.record("The condition never became true.", sourceLocation: sourceLocation)
+    }
+
+    /// Gives everything that shouldn't happen a chance to happen.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private func settle() async {
+        try? await Task.sleep(for: .milliseconds(50))
+    }
+
+    // MARK: Switching users
+
+    /// A write that was started for one user never ends up with another one (B8).
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func completionOfTheFirstUserIsNeverWrittenForTheSecond() async throws {
+        let first = ControllableBackend("Patient/1")
+        let second = ControllableBackend("Patient/2")
+        let scheduler = try Self.makeScheduler(first)
+        try await scheduler.register([Self.task(), Self.task("other")], as: Self.set, revision: 1)
+        let occurrences = scheduler.occurrences(on: "2027-01-05")
+        let done = try #require(occurrences.first)
+        let open = try #require(occurrences.last)
+        try await scheduler.complete(done, result: Reference(reference: "Observation/1"))
+        // The first call is held back by the backend, and the others wait for it.
+        await first.hold()
+        let heldCall = Task { try await scheduler.complete(open) }
+        await eventually { await first.numberOfHeldCalls > 0 }
+        let waitingCalls = [
+            Task { try await scheduler.complete(open, result: Reference(reference: "Observation/2")).id },
+            Task { try await scheduler.undoCompletion(of: done).description }
+        ]
+        await settle()
+        scheduler.connect(to: second)
+        try await scheduler.register([Self.task(), Self.task("other")], as: Self.set, revision: 1)
+        try await scheduler.complete(try #require(scheduler.occurrence(done.id)))
+        await first.release()
+        for call in waitingCalls {
+            await #expect(throws: FHIRScheduler.CompletionError.notConnected) {
+                try await call.value
+            }
+        }
+        _ = await heldCall.result
+        await settle()
+        #expect(scheduler.occurrences(on: "2027-01-05").map(\.state) == [.done, .open])
+        #expect(await second.saved.count == 3)
+        for case .complete(let resource) in await second.saved.joined() {
+            #expect(resource.for?.reference?.value?.string == "Patient/2")
+            #expect(resource.output == nil)
+        }
+        // An occurrence that is still on the screen belongs to the first user.
+        scheduler.connect(to: ControllableBackend("Patient/3"))
+        await eventually { scheduler.isConnected }
+        await #expect(throws: FHIRScheduler.CompletionError.unknownOccurrence) {
+            try await scheduler.complete(open)
+        }
+    }
+
+    /// A backend that never answers only affects its own user.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func hangingBackendDoesNotBlockTheNextUser() async throws {
+        let first = ControllableBackend("Patient/1")
+        let scheduler = try Self.makeScheduler(first)
+        try await scheduler.register([Self.task()], as: Self.set, revision: 1)
+        let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
+        await first.hold()
+        let calls = [
+            Task { _ = try? await scheduler.complete(occurrence) },
+            Task { _ = try? await scheduler.register([Self.task(title: "2")], as: Self.set, revision: 2) }
+        ]
+        await eventually { await first.numberOfHeldCalls == 2 }
+        scheduler.disconnect()
+        scheduler.connect(to: ControllableBackend("Patient/2"))
+        #expect(try await scheduler.register([Self.task()], as: Self.set, revision: 1) == .done)
+        #expect(await scheduler.refresh())
+        try await scheduler.complete(try #require(scheduler.occurrences(on: "2027-01-05").first))
+        await first.release()
+        for call in calls {
+            await call.value
+        }
+        await settle()
+        #expect(scheduler.occurrences(on: "2027-01-05").map(\.title) == ["Title"])
+    }
+
+    /// The answers for the first user arrive after they have signed out.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func lateAnswerDoesNotShowTheFirstUsersData() async throws {
+        // The snapshots of the first backend have higher numbers, so the numbers alone don't help.
+        let first = ControllableBackend("Patient/1", number: 100)
+        let scheduler = try Self.makeScheduler(first)
+        try await scheduler.register([Self.task()], as: Self.set, revision: 1)
+        try await scheduler.register([Self.task(title: "Changed")], as: Self.set, revision: 1)
+        #expect(!scheduler.issues.isEmpty)
+        await first.hold()
+        let refresh = Task { await scheduler.refresh() }
+        await eventually { await first.numberOfHeldCalls > 0 }
+        scheduler.connect(to: ControllableBackend("Patient/2"))
+        #expect(scheduler.occurrences(on: "2027-01-05").isEmpty)
+        #expect(scheduler.issues.isEmpty)
+        await eventually { scheduler.isConnected }
+        await first.release()
+        #expect(await !refresh.value)
+        await settle()
+        #expect(scheduler.occurrences(on: "2027-01-05").isEmpty)
+    }
+
+    /// Task sets can belong to the user, such as the tasks of their study (assumption A22).
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func signingOutForgetsTheTaskSets() async throws {
+        let first = ControllableBackend("Patient/1")
+        let scheduler = try Self.makeScheduler(first)
+        try await scheduler.register([Self.task()], as: Self.set, revision: 1)
+        await first.setOnline(false)
+        #expect(try await scheduler.register([Self.task("waiting")], as: "https://example.org/waiting", revision: 1) == .waiting)
+        scheduler.disconnect()
+        await eventually { first.numberOfOpenStreams.withLock { $0 } == 0 }
+        let second = ControllableBackend("Patient/2")
+        scheduler.connect(to: second)
+        await eventually { scheduler.isConnected }
+        // The finished task set would run again after a refusal.
+        await second.refuse([.void(serviceRequest: "x", revision: TaskSetRevision(set: Self.set, run: 1, revision: 1))])
+        await settle()
+        #expect(await scheduler.refresh())
+        #expect(await second.saved.isEmpty)
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func callsThatAreOvertakenAreCancelled() async throws {
+        let backend = ControllableBackend()
+        let scheduler = try Self.makeScheduler(backend)
+        await backend.hold()
+        let first = Task { try await scheduler.register([Self.task(title: "1")], as: Self.set, revision: 1) }
+        await eventually { await backend.numberOfHeldCalls > 0 }
+        let second = Task { try await scheduler.register([Self.task(title: "2")], as: Self.set, revision: 2) }
+        await settle()
+        await backend.release()
+        #expect(try await first.value == .cancelled)
+        #expect(try await second.value == .done)
+        #expect(scheduler.occurrences(on: "2027-01-05").map(\.title) == ["2"])
+        #expect(await backend.saved.count == 1)
+
+        await backend.hold()
+        let third = Task { try await scheduler.register([Self.task(title: "3")], as: Self.set, revision: 3) }
+        await eventually { await backend.numberOfHeldCalls > 0 }
+        scheduler.disconnect()
+        await backend.release()
+        #expect(try await third.value == .cancelled)
+        #expect(await backend.saved.count == 1)
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func nothingIsWrittenBeforeTheStoredDataIsKnown() async throws {
+        let backend = ControllableBackend()
+        let scheduler = try Self.makeScheduler(backend)
+        try await scheduler.register([Self.task()], as: Self.set, revision: 1)
+        let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
+        await backend.setOnline(false)
+        scheduler.connect(to: backend)
+        await #expect(throws: FHIRScheduler.CompletionError.notConnected) {
+            try await scheduler.complete(occurrence)
+        }
+        await #expect(throws: FHIRScheduler.CompletionError.notConnected) {
+            try await scheduler.undoCompletion(of: occurrence)
+        }
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func schedulerThatIsNotUsedAnyMoreIsReleased() async throws {
+        let backend = ControllableBackend()
+        weak var released: FHIRScheduler?
+        do {
+            let scheduler = try Self.makeScheduler(backend)
+            released = scheduler
+            try await scheduler.register([Self.task()], as: Self.set, revision: 1)
+        }
+        await eventually { released == nil }
+        await eventually { backend.numberOfOpenStreams.withLock { $0 } == 0 }
+    }
+
+    // MARK: Failures
+
+    /// A device can be locked when the system starts the app, and a request can fail. The scheduler tries again by itself.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func triesAgainUntilTheBackendAnswers() async throws {
+        let backend = ControllableBackend()
+        await backend.setOnline(false)
+        let scheduler = try Self.makeScheduler(backend)
+        #expect(try await scheduler.register([Self.task()], as: Self.set, revision: 1) == .waiting)
+        await backend.loseConnection()
+        await eventually { scheduler.issues == [.disconnected(reason: "Lost")] }
+        #expect(!scheduler.isConnected)
+        await eventually { await backend.numberOfCatchUps > 3 }
+        await backend.setOnline(true)
+        await eventually { scheduler.occurrences(on: "2027-01-05").count == 1 }
+        // The connection works again, so the issue is gone.
+        #expect(scheduler.issues.isEmpty)
+        // There is nothing left to try again.
+        await settle()
+        let numberOfCatchUps = await backend.numberOfCatchUps
+        await settle()
+        #expect(await backend.numberOfCatchUps == numberOfCatchUps)
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func connectsLaterEvenIfNothingIsRegistered() async throws {
+        let backend = ControllableBackend()
+        await backend.setOnline(false)
+        let scheduler = try Self.makeScheduler()
+        scheduler.connect(to: backend)
+        await settle()
+        await backend.loseConnection()
+        await eventually { !scheduler.issues.isEmpty }
+        await backend.setOnline(true)
+        await eventually { scheduler.isConnected && scheduler.issues.isEmpty }
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func taskSetThatCannotBeStoredIsThrownAndTriedAgain() async throws {
+        let backend = ControllableBackend()
+        await backend.setFailsToSave { _ in true }
+        let scheduler = try Self.makeScheduler(backend)
+        await #expect(throws: ControllableBackend.Failure.self) {
+            try await scheduler.register([Self.task()], as: Self.set, revision: 1)
+        }
+        #expect(scheduler.occurrences(on: "2027-01-05").isEmpty)
+        await backend.setFailsToSave { _ in false }
+        await eventually { scheduler.occurrences(on: "2027-01-05").count == 1 }
+    }
+
+    /// This backend sends a snapshot whenever it catches up. That must not make the scheduler try again without a pause.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func waitsBeforeTryingAgain() async throws {
+        let backend = ControllableBackend()
+        await backend.setFailsToSave { _ in true }
+        let scheduler = try Self.makeScheduler(backend, retryDelay: .seconds(100))
+        _ = try? await scheduler.register([Self.task()], as: Self.set, revision: 1)
+        await backend.loseConnection()
+        await backend.publish()
+        await settle()
+        #expect(await backend.numberOfCatchUps == 1)
+        // The app can still try again at any time.
+        await backend.setFailsToSave { _ in false }
+        #expect(await scheduler.refresh())
+        #expect(scheduler.occurrences(on: "2027-01-05").count == 1)
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func retryDelayGrows() {
+        let environment = FHIRScheduler.Environment()
+        #expect((0..<8).map(environment.retryDelay) == [5, 10, 20, 40, 80, 160, 320, 320].map { .seconds($0) })
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func taskSetThatCannotBeStoredDoesNotBlockOthers() async throws {
+        let backend = ControllableBackend()
+        await backend.setFailsToSave { changes in
+            changes.contains { $0.taskSet == "https://example.org/broken" }
+        }
+        let scheduler = try Self.makeScheduler(backend, retryDelay: .seconds(100))
+        await #expect(throws: ControllableBackend.Failure.self) {
+            try await scheduler.register([Self.task("broken")], as: "https://example.org/broken", revision: 1)
+        }
+        #expect(try await scheduler.register([Self.task()], as: Self.set, revision: 1) == .done)
+        #expect(scheduler.occurrences(on: "2027-01-05").map(\.id.task.value) == ["bp"])
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func completionThatCannotBeStoredIsThrown() async throws {
+        let backend = ControllableBackend()
+        let scheduler = try Self.makeScheduler(backend)
+        try await scheduler.register([Self.task()], as: Self.set, revision: 1)
+        let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
+        await backend.setFailsToSave { _ in true }
+        await #expect(throws: ControllableBackend.Failure.self) {
+            try await scheduler.complete(occurrence)
+        }
+        #expect(scheduler.occurrence(occurrence.id)?.state == .open)
+        // The next call isn't blocked by the one that failed.
+        await backend.setFailsToSave { _ in false }
+        try await scheduler.complete(occurrence)
+        #expect(scheduler.occurrence(occurrence.id)?.state == .done)
+    }
+
+    /// A view that disappears cancels its tasks. The registration goes on.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func cancelledCallerDoesNotCancelTheRegistration() async throws {
+        let backend = ControllableBackend()
+        let scheduler = try Self.makeScheduler(backend, retryDelay: .seconds(100))
+        await backend.hold()
+        let caller = Task { try await scheduler.register([Self.task()], as: Self.set, revision: 1) }
+        await eventually { await backend.numberOfHeldCalls > 0 }
+        caller.cancel()
+        await backend.release()
+        _ = await caller.result
+        #expect(scheduler.occurrences(on: "2027-01-05").count == 1)
+    }
+
+    // MARK: Waiting task sets
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func endingARunKeepsTheRegistrationOfTheNextOne() async throws {
+        let backend = ControllableBackend()
+        await backend.setOnline(false)
+        let scheduler = try Self.makeScheduler(backend, retryDelay: .seconds(100))
+        #expect(try await scheduler.register([Self.task()], as: Self.set, revision: 1, run: 2) == .waiting)
+        #expect(try await scheduler.end(Self.set, run: 1, on: "2027-01-05") == .waiting)
+        await backend.setOnline(true)
+        #expect(await scheduler.refresh())
+        #expect(scheduler.occurrences(on: "2027-01-05").count == 1)
+    }
+
+    /// After a refusal, everything that the app did with the task set runs again, in the same order.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func refusalRunsAllOperationsOfTheSetAgain() async throws {
+        let backend = ControllableBackend()
+        let scheduler = try Self.makeScheduler(backend)
+        try await scheduler.end(Self.set, run: 1, on: "2027-01-03")
+        try await scheduler.register([Self.task()], as: Self.set, revision: 1, run: 2)
+        #expect(await backend.saved.count == 1)
+        // A version of the first run arrives late, and changes of this device are refused at the same time.
+        let id = RegistrationPlanner.versionID(
+            subject: "Patient/x",
+            task: TaskIdentifier(system: scheduler.identifierSystem, value: "late"),
+            revision: TaskSetRevision(set: Self.set, run: 1, revision: 1)
+        )
+        let planner = RegistrationPlanner(subject: "Patient/x", identifierSystem: scheduler.identifierSystem, today: "2027-01-01", now: "2027-01-01T08:00:00Z")
+        let plan = planner.plan(registering: [Self.task("late")], as: TaskSetRevision(set: Self.set, run: 1, revision: 1), in: SchedulerState())
+        var store = ResourceStore()
+        try store.apply(try #require(plan.units.first))
+        await backend.load(try #require(store.json(of: "ServiceRequest/\(id)")))
+        await backend.refuse([.void(serviceRequest: "x", revision: TaskSetRevision(set: Self.set, run: 2, revision: 1))])
+        await eventually { scheduler.occurrences(in: "2027-01-01"..."2027-01-05").map(\.id.task.value) == ["late", "late", "bp"] }
+        #expect(scheduler.occurrences(in: "2027-01-01"..."2027-01-05").map(\.date) == ["2027-01-01", "2027-01-02", "2027-01-05"])
+    }
+
+    // MARK: Completions
+
+    /// References don't need an address. Two different ones without it are two results.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func resultsThatOnlyHaveAnIdentifier() async throws {
+        let scheduler = try Self.makeScheduler(InMemorySchedulerBackend())
+        try await scheduler.register([Self.task()], as: Self.set, revision: 1)
+        let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
+        let results = ["1", "2"].map { TaskIdentifier(system: "https://example.org/results", value: $0) }.map { Reference(identifier: $0.fhirIdentifier) }
+        for result in results + results {
+            try await scheduler.complete(occurrence, result: result)
+        }
+        #expect(scheduler.occurrence(occurrence.id)?.completions.flatMap(\.results).count == 2)
+        #expect(try await Set(scheduler.undoCompletion(of: occurrence)) == Set(results))
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [("cancelled", TaskOccurrence.State.skipped), ("failed", .failed)])
+    func occurrenceThatAServerClosedCanBeCompleted(status: String, state: TaskOccurrence.State) async throws {
+        let backend = ControllableBackend()
+        let scheduler = try Self.makeScheduler(backend)
+        try await scheduler.register([Self.task()], as: Self.set, revision: 1)
+        let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
+        let json = #"""
+        {
+            "resourceType": "Task", "id": "server", "status": "\#(status)", "intent": "order", "for": {"reference": "Patient/x"},
+            "extension": [{"url": "\#(SchedulerFormat.occurrenceURL)", "extension": [{"url": "date", "valueDate": "2027-01-05"}]}],
+            "focus": {"reference": "ServiceRequest/x", "identifier": {"system": "https://example.org/tasks", "value": "bp"}},
+            "authoredOn": "2027-01-05T08:00:00Z", "lastModified": "2027-01-05T08:00:00Z"
+        }
+        """#
+        await backend.load(try LosslessJSONValue(parsing: Data(json.utf8)))
+        await eventually { scheduler.occurrence(occurrence.id)?.state == state }
+        try await scheduler.complete(occurrence)
+        #expect(scheduler.occurrence(occurrence.id)?.state == .done)
+        try await scheduler.undoCompletion(of: occurrence)
+        #expect(scheduler.occurrence(occurrence.id)?.state == state)
+    }
+
+    /// A refused completion that is stored anyway is no problem.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func refusedCompletionThatIsStoredIsIgnored() async throws {
+        let backend = ControllableBackend()
+        let scheduler = try Self.makeScheduler(backend)
+        try await scheduler.register([Self.task()], as: Self.set, revision: 1)
+        let completion = try await scheduler.complete(try #require(scheduler.occurrences(on: "2027-01-05").first))
+        await backend.refuse([.complete(completion.resource)])
+        await backend.publish()
+        await settle()
+        #expect(scheduler.issues.isEmpty)
+    }
+
+    /// The local date decides, not the one in UTC.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [
+        ("Pacific/Kiritimati", "2027-01-05", "2027-01-05T10:00:00+14:00"),
+        ("America/Los_Angeles", "2027-01-04", "2027-01-04T12:00:00-08:00")
+    ])
+    func timeZoneOfTheDevice(timeZone: String, today: String, authoredOn: String) async throws {
+        let backend = ControllableBackend()
+        let scheduler = try Self.makeScheduler(backend, now: "2027-01-04T20:00:00Z", timeZone: timeZone)
+        try await scheduler.register([Self.task(policy: .sameDay)], as: Self.set, revision: 1)
+        let occurrences = scheduler.occurrences(in: "2027-01-01"..."2027-01-06")
+        let occurrence = try #require(occurrences.first)
+        #expect(occurrence.date.description == today)
+        #expect(occurrence.version?.serviceRequest.authoredOn?.value?.description == authoredOn)
+        try await scheduler.complete(occurrence)
+        await #expect(throws: FHIRScheduler.CompletionError.notAllowedNow) {
+            try await scheduler.complete(occurrences[1])
+        }
+        try await scheduler.undoCompletion(of: occurrence)
+        guard case .undo(_, let time) = await backend.saved.last?.first else {
+            Issue.record("The completion wasn't undone.")
+            return
+        }
+        #expect(time.description == authoredOn)
+    }
+}

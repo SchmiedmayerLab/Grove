@@ -15,8 +15,13 @@ public enum SchedulerChange: Hashable, Sendable {
     /// Stores a new version. It has no effect if a `ServiceRequest` with the same id exists.
     case create(ServiceRequest)
     /// Ends an active version: its status becomes `revoked`, and `boundsPeriod.end` becomes the last day.
+    ///
+    /// The extension `grove-scheduler-ended-by` with the revision is added at the end of `extension`. Without it, the version looks as if a server had
+    /// ended it, and the scheduler never brings the task back. All other fields stay as they are.
     case end(serviceRequest: String, lastDay: LocalDate, revision: TaskSetRevision)
-    /// Ends an active version that has never applied: its status becomes `entered-in-error`.
+    /// Ends an active version that didn't apply on any day: its status becomes `entered-in-error`.
+    ///
+    /// The extension `grove-scheduler-ended-by` is added as for ``end(serviceRequest:lastDay:revision:)``.
     case void(serviceRequest: String, revision: TaskSetRevision)
     /// Stores a completion. It has no effect if a `Task` with the same id exists.
     case complete(ModelsR4.Task)
