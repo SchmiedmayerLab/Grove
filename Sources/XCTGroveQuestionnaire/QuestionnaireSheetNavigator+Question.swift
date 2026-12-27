@@ -535,7 +535,10 @@ extension QuestionnaireSheetNavigator.Question {
             return
         }
         type(NumberFormatter.localizedString(from: NSNumber(value: value), number: .decimal), into: field, file: file, line: line)
+        let typed = field.valueIfPresent
         navigator.dismissKeyboard()
+        // The field reads the number, and writes it anew, once editing ends.
+        XCTAssertEqual(field.valueIfPresent, typed, "The field of question '\(linkId)' did not keep the number.", file: file, line: line)
     }
 
     /// Moves a numeric question that is drawn as a slider, where 0 is its minimum and 1 its maximum.
@@ -560,15 +563,21 @@ extension QuestionnaireSheetNavigator.Question {
 
 
 extension QuestionnaireSheetNavigator {
-    /// Taps the navigation bar, the one spot never under a field or the keyboard.
+    /// Ends editing with a tap on the navigation bar, the one spot never under a field or the keyboard.
+    ///
+    /// A field can be edited without a keyboard on screen: while the keyboard is on its way, or with a hardware keyboard.
     public func dismissKeyboard(file: StaticString = #filePath, line: UInt = #line) {
-        guard app.keyboards.firstMatch.exists else {
+        let focused = NSPredicate(format: "hasKeyboardFocus == YES")
+        let isEditing = {
+            app.keyboards.firstMatch.exists || [app.textFields, app.textViews].contains { $0.matching(focused).firstMatch.exists }
+        }
+        guard isEditing() else {
             return
         }
         navigationBar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssert(
-            waitUntil(timeout: Self.defaultTimeout) { !app.keyboards.firstMatch.exists },
-            "A tap on the navigation bar did not dismiss the keyboard.",
+            waitUntil(timeout: Self.defaultTimeout) { !isEditing() },
+            "A tap on the navigation bar did not end editing.",
             file: file,
             line: line
         )

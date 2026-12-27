@@ -536,10 +536,13 @@ extension QuestionnaireSheetNavigator {
     ) {
         let option = exitOption(.keepAnswering)
         // The confirmation's buttons arrive together, so one that is up without this button is a popover.
-        waitUntil(timeout: timeout) { option.exists || isShowingExitConfirmation }
+        guard waitUntil(timeout: timeout, { option.exists || isShowingExitConfirmation }) else {
+            XCTFail("The questionnaire is not asking whether to close.", file: file, line: line)
+            return
+        }
         if option.exists {
             option.tap()
-        } else if isShowingExitConfirmation {
+        } else {
             // A popover has no cancel button; tapping away from it is the way back.
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
         }

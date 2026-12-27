@@ -53,7 +53,10 @@ final class BasicTests: TestAppUITests, @unchecked Sendable {
         questionnaire.question("1.1").select("Confused")
         questionnaire.question("1.2").select("Obeys commands")
         questionnaire.question("1.3").select("Eye opening to verbal command")
-        XCTAssert(questionnaire.question("1.3").isSelected("Eye opening to verbal command"))
+        // None of the questions is required, so the page would also submit without an answer.
+        for (question, title) in [("1.1", "Confused"), ("1.2", "Obeys commands"), ("1.3", "Eye opening to verbal command")] {
+            XCTAssert(questionnaire.question(question).isSelected(title))
+        }
 
         // No completion page here, so submitting hands the answers straight to the app; the page
         // itself is exercised by the Completion Flow examples, which ask for one.

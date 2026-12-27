@@ -7,7 +7,7 @@
 //
 
 import XCTest
-import XCTGroveQuestionnaire
+@_spi(TestingSupport) import XCTGroveQuestionnaire
 
 // documentation-screenshots: copy Overview Sources/Grove/Grove.docc/Resources/Questionnaire.png
 
@@ -116,7 +116,8 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
         questionnaire.closeDiscardingAnswers()
         startExample("Stopwatch")
         XCTAssert(questionnaire.question("t0").waitUntilAsked())
-        app.buttons["StopwatchToggle"].firstMatch.tap()
+        let toggle = app.buttons["StopwatchToggle"].firstMatch
+        XCTAssert(questionnaire.tap(toggle) { toggle.label == "Stop" })
         sleep(3)
         capture("CustomKind")
     }
@@ -125,13 +126,15 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
     @MainActor
     private func closePopover() {
         // A compact date picker can leave its calendar up behind the time wheels; one tap outside closes only the top.
-        let dismissRegion = app.otherElements["PopoverDismissRegion"].firstMatch
-        var attempts = 0
-        repeat {
-            app.navigationBars.firstMatch.tap()
-            sleep(1)
-            attempts += 1
-        } while dismissRegion.exists && attempts < 3
+        let dismissRegions = app.otherElements.matching(identifier: "PopoverDismissRegion")
+        XCTAssert(dismissRegions.firstMatch.waitForExistence(timeout: 10))
+        while dismissRegions.firstMatch.exists {
+            let layers = dismissRegions.count + app.datePickers.count
+            XCTAssert(
+                questionnaire.tap(app.navigationBars.firstMatch) { dismissRegions.count + app.datePickers.count < layers },
+                "A tap outside closed no layer of the popover."
+            )
+        }
     }
 
     /// Turns a wheel picker's wheels to `values`, one per wheel, as far as it has wheels.
