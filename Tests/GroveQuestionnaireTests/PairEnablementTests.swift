@@ -137,6 +137,28 @@ struct PairEnablementTests {
         #expect(try Self.issues(items, answers: answers) == testCase.expected)
     }
 
+    /// An omitted group that may be enabled leaves open whether its child is, also when the child is optional.
+    @Test
+    func anOpenConditionBeneathAnOmittedUnknownGroupIsReported() throws {
+        let child = Self.item("child", "string", adding: ["enableWhen": [Self.open]])
+        let items = [Self.item("day", "date"), Self.item("group", "group", adding: ["enableWhen": [Self.open], "item": [child]])]
+        #expect(try Self.issues(items, answers: [Self.day]) == [
+            "enableWhenEvaluation QuestionnaireResponse.item", "enableWhenEvaluation QuestionnaireResponse.item.group.item"
+        ])
+    }
+
+    /// A disabled group disables its child, so the child's open condition does not matter.
+    @Test
+    func anOpenConditionBeneathADisabledGroupDoesNotMatter() throws {
+        let child = Self.item("child", "string", adding: ["enableWhen": [Self.open]])
+        let items = [Self.item("day", "date"), Self.item("group", "group", adding: ["enableWhen": [Self.closed], "item": [child]])]
+        #expect(try Self.issues(items, answers: [Self.day]).isEmpty)
+        let answered: JSONObject = ["linkId": "child", "answer": [["valueString": "text"]]]
+        #expect(try Self.issues(items, answers: [Self.day, ["linkId": "group", "item": [answered]]]) == [
+            "itemDisabled QuestionnaireResponse.item[1]", "itemDisabled QuestionnaireResponse.item[1].item[0]"
+        ])
+    }
+
     // MARK: Work
 
     /// Every item beneath the answers reads all of them, so the comparison is made once instead of once for each.
