@@ -163,8 +163,10 @@ struct ObservationExtractionTests {
             url: "http://hl7.org/fhir/StructureDefinition/questionnaire-hidden",
             value: .boolean(FHIRPrimitive(FHIRBool(true)))
         )
-        for index in try #require(questionnaire.item).indices {
-            questionnaire.item?[index].extension = (questionnaire.item?[index].extension ?? []) + [hidden]
+        questionnaire.item = questionnaire.item?.map { item in
+            var item = item
+            item.extension = (item.extension ?? []) + [hidden]
+            return item
         }
         let record = try QuestionnaireExchangeProjection.exchangeRecord(
             questionnaire: questionnaire,
