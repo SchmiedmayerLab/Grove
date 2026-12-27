@@ -182,6 +182,26 @@ struct FHIRSchedulerConnectionTests {
         #expect(await backend.saved.count == numberOfCalls + 1)
     }
 
+    /// The only version that has a text has an id that nothing can refer to. The new completion has to point somewhere else.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func completionNeverPointsToAnInvalidID() async throws {
+        let backend = ControllableBackend()
+        let scheduler = try Self.makeScheduler(backend)
+        try await scheduler.register([Self.task()], as: Self.set, revision: 1)
+        let shown = try #require(scheduler.occurrences(on: "2027-01-05").first)
+        let first = try await scheduler.complete(shown, result: Reference(reference: "Observation/1"))
+        let other = ControllableBackend()
+        scheduler.connect(to: other)
+        var version = try LosslessJSONValue(encoding: try #require(shown.version).serviceRequest)
+        version["id"] = .string("bad_id")
+        await other.load(version)
+        await other.load(try LosslessJSONValue(encoding: first.resource))
+        await eventually { scheduler.occurrence(shown.id)?.state == .done }
+        try await scheduler.complete(try #require(scheduler.occurrence(shown.id)), result: Reference(reference: "Observation/2"))
+        #expect(scheduler.occurrence(shown.id)?.completions.count == 2)
+    }
+
     /// A backend that never answers only affects its own user.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
@@ -454,6 +474,33 @@ struct FHIRSchedulerConnectionTests {
         #expect(try await first.value == .done)
         #expect(try await second.value == .waiting)
         #expect(await backend.saved.count == 2)
+    }
+
+    /// The server never allows the end of the first run. The second one must not end the old tasks with another date instead.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func nextRunWaitsIfTheServerNeverAllowsTheEndOfTheLastOne() async throws {
+        let backend = ControllableBackend()
+        let scheduler = try Self.makeScheduler(backend, now: "2027-01-05T09:00:00Z")
+        try await scheduler.register([Self.task()], as: Self.set, revision: 1)
+        await backend.setRefuses { changes in
+            changes.contains {
+                if case .void(_, let revision) = $0 { revision.revision == nil } else { false }
+            }
+        }
+        _ = try await scheduler.end(Self.set, run: 1, on: "2027-01-05")
+        #expect(try await scheduler.register([Self.task(title: "2")], as: Self.set, revision: 1, run: 2) == .waiting)
+        await eventually { !scheduler.issues.isEmpty }
+        await settle()
+        #expect(scheduler.occurrences(on: "2027-01-05").map(\.title) == ["Title"])
+        // It doesn't try again and again. Another task set isn't affected.
+        let numberOfCatchUps = await backend.numberOfCatchUps
+        await backend.publish()
+        await settle()
+        #expect(await backend.numberOfCatchUps == numberOfCatchUps)
+        #expect(try await scheduler.register([Self.task("other")], as: "https://example.org/other", revision: 1) == .done)
+        #expect(try await scheduler.register([Self.task(title: "2")], as: Self.set, revision: 1, run: 2) == .waiting)
+        #expect(scheduler.occurrences(on: "2027-01-05").map(\.title) == ["Title", "Title"])
     }
 
     /// Ending a whole run isn't the same change as removing a task, even if both end the same version.

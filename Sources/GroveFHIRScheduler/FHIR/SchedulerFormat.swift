@@ -46,6 +46,8 @@ enum SchedulerFormat {
         root + "StructureDefinition/grove-scheduler-registration",
         root + "StructureDefinition/grove-scheduler-ended-by"
     ]
+    /// The URLs of the parts of these extensions.
+    static let taskSetParts: Set<String?> = ["set", "run", "revision", "version"]
     static let occurrenceURL = root + "StructureDefinition/grove-scheduler-occurrence"
     static let categorySystem = root + "CodeSystem/grove-scheduler-task-category"
 

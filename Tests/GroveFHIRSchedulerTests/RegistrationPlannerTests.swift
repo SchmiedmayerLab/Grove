@@ -483,6 +483,33 @@ struct RegistrationPlannerTests {
         #expect(try device.register([Device.definition("v1")], revision: 1, run: 2).count == 1)
     }
 
+    /// Only the last mark says who ended a version, also if a part of it that the scheduler doesn't know can't be decoded.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func lastEndMarkCountsEvenIfAnUnknownPartIsInvalid() throws {
+        var device = Device(today: "2027-01-05")
+        try device.register([Device.definition("v1")], revision: 1)
+        try device.end(run: 1, on: "2027-01-05")
+        var json = try #require(device.store.allJSON.first)
+        var marks = try #require(json["extension"]?.elements)
+        var last = try #require(marks.last)
+        let unknown = LosslessJSONValue.object(["url": .string("x"), "valuePositiveInt": .number("0")])
+        var parts = last["extension"]?.elements ?? []
+        parts[1]["valuePositiveInt"] = .number("2")
+        last["extension"] = .array(parts + [unknown])
+        marks.append(last)
+        json["extension"] = .array(marks)
+        device.store.load(json)
+        #expect(device.versions.first?.endedBy == TaskSetRevision(set: Device.set, run: 2, revision: nil))
+        #expect(try device.register([Device.definition("v1")], revision: 1, run: 2).isEmpty)
+        // If the last mark itself can't be read, no earlier one takes its place.
+        parts[1]["valuePositiveInt"] = .number("0")
+        last["extension"] = .array(parts)
+        json["extension"] = .array(marks.dropLast() + [last])
+        device.store.load(json)
+        #expect(device.versions.first?.endedBy == nil)
+    }
+
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func taskThatAServerEndedStaysEnded() throws {

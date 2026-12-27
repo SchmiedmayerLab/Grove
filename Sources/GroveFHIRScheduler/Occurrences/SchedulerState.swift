@@ -228,7 +228,8 @@ extension TaskHistory {
             statusReason: statusReason,
             completionPolicy: (version ?? shown?.supported)?.completionPolicy ?? .anytime,
             duration: version?.storedSchedule.duration,
-            shownVersionID: shown?.id ?? seenVersionID ?? version?.id ?? "",
+            // Nothing can refer to a version with an invalid id, so another one of the task has to do.
+            shownVersionID: [shown?.id, seenVersionID, version?.id].lazy.compactMap(\.self).first(where: \.isFHIRID) ?? "",
             subject: subject
         )
     }

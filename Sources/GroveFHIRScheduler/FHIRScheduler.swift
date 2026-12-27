@@ -104,6 +104,15 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
         case snapshot
     }
 
+    /// What became of the changes that an operation needs.
+    private enum Outcome {
+        case complete
+        /// Some of them had no effect, because another device was faster. The scheduler has to decide again.
+        case refused
+        /// Some of them never have an effect, because the server doesn't allow them.
+        case blocked
+    }
+
     /// Something that the app wants to do with a task set.
     private struct Operation {
         enum Kind {
@@ -136,6 +145,8 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     @ObservationIgnored private var waitingOperations: [Operation] = []
     /// Operations that have run. They run again if another device was faster.
     @ObservationIgnored private var finishedOperations: [Operation] = []
+    /// The task sets with a run that the server doesn't allow to end. Their next run has to wait until the app starts again.
+    @ObservationIgnored private var blockedTaskSets: Set<String> = []
     /// The operations whose callers are waiting for a result.
     @ObservationIgnored private var awaitedOperations: Set<UUID> = []
     @ObservationIgnored private var results: [UUID: Result<Void, any Error>] = [:]
@@ -247,6 +258,7 @@ extension FHIRScheduler {
         waitingOperations = []
         finishedOperations = []
         taskSetsToRunAgain = []
+        blockedTaskSets = []
         refusals = [:]
         refusedCompletions = []
         stopRetrying()
@@ -369,7 +381,7 @@ extension FHIRScheduler {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension FHIRScheduler {
     private var hasOperations: Bool {
-        !waitingOperations.isEmpty || !taskSetsToRunAgain.isEmpty
+        !taskSetsToRunAgain.isEmpty || waitingOperations.contains { !blockedTaskSets.contains($0.set) }
     }
 
     /// Whether the stored versions are up to date, and the server has confirmed or refused all changes that this device has made to them.
@@ -446,6 +458,7 @@ extension FHIRScheduler {
     private func schedule(_ operation: Operation) async throws -> TaskSetStatus {
         connectToInitialBackend()
         waitingOperations.append(operation)
+        blockedTaskSets.remove(operation.set)
         awaitedOperations.insert(operation.id)
         // The task is independent of the caller, so that a view that disappears doesn't cancel the registration.
         _ = await Task {
@@ -513,11 +526,18 @@ extension FHIRScheduler {
                 continue
             }
             do {
-                if try await perform(operation, with: connection) {
+                switch try await perform(operation, with: connection) {
+                case .complete:
                     finish(operation, with: .success(()))
-                } else {
-                    // Another device was faster. The next run decides again.
+                case .refused:
                     stoppedSets.insert(operation.set)
+                case .blocked:
+                    finish(operation, with: .success(()))
+                    // The next run would end the old tasks with a wrong date, and that could never be corrected.
+                    if case .end = operation.kind {
+                        stoppedSets.insert(operation.set)
+                        blockedTaskSets.insert(operation.set)
+                    }
                 }
             } catch {
                 logger.error("The changes to the task set '\(operation.set)' couldn't be stored: \(error)")
@@ -555,9 +575,7 @@ extension FHIRScheduler {
     }
 
     /// Makes the changes that an operation needs.
-    ///
-    /// - Returns: `false` if some of them had no effect.
-    private func perform(_ operation: Operation, with connection: Connection) async throws -> Bool {
+    private func perform(_ operation: Operation, with connection: Connection) async throws -> Outcome {
         let plan = try plan(for: operation, with: connection)
         for issue in plan.issues where taskSetIssues[operation.set]?.contains(issue) != true {
             logger.error("\(String(describing: issue))")
@@ -567,10 +585,11 @@ extension FHIRScheduler {
         for changes in units {
             await apply(try await connection.backend.save(changes), from: connection)
             guard self.connection === connection else {
-                return false
+                return .refused
             }
         }
-        return try units.isEmpty || self.plan(for: operation, with: connection).units.allSatisfy(isBlocked)
+        let remaining = units.isEmpty ? plan.units : try self.plan(for: operation, with: connection).units
+        return remaining.isEmpty ? .complete : remaining.allSatisfy(isBlocked) ? .blocked : .refused
     }
 
     private func plan(for operation: Operation, with connection: Connection) throws -> RegistrationPlanner.Plan {

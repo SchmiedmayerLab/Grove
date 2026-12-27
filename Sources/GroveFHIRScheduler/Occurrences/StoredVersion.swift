@@ -213,11 +213,17 @@ extension TimingRepeat {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension ServiceRequest {
-    /// Reads only the marks of a resource that can't be decoded as a whole. Another extension can be the reason for that.
+    /// Reads only the marks of a resource that can't be decoded as a whole. Another extension, or an unknown part of a mark, can be the reason for that.
     fileprivate init(id: String, marksOf json: LosslessJSONValue) {
         let marks = (json["extension"]?.elements ?? []).filter { SchedulerFormat.taskSetURLs.contains($0["url"]?.text) }
         self.init(
-            extension: marks.compactMap { try? JSONDecoder().decode(ModelsR4.Extension.self, from: $0.canonicalBytes()) },
+            extension: marks.map { mark in
+                var mark = mark
+                mark["extension"] = .array((mark["extension"]?.elements ?? []).filter { SchedulerFormat.taskSetParts.contains($0["url"]?.text) })
+                // A mark that can't be read stays as an empty one, so that an earlier one doesn't count instead.
+                return (try? JSONDecoder().decode(ModelsR4.Extension.self, from: mark.canonicalBytes()))
+                    ?? Extension(url: FHIRPrimitive(FHIRURI(stringLiteral: mark["url"]?.text ?? "")))
+            },
             id: FHIRPrimitive(FHIRString(id)),
             intent: FHIRPrimitive(.order),
             status: FHIRPrimitive(.active),
