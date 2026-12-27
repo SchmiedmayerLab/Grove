@@ -105,7 +105,6 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
         app.descendants(matching: .any)["OpenImageAnnotationEditor"].firstMatch.tap()
         let canvas = app.descendants(matching: .any)["ImageAnnotationCanvas"].firstMatch
         XCTAssert(canvas.waitForExistence(timeout: 5))
-        app.descendants(matching: .any)["AnnotationRegion:Pain"].firstMatch.tap()
         // A cross over the left knee.
         canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.45))
             .press(forDuration: 0.1, thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.43, dy: 0.55)))

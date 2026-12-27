@@ -243,10 +243,11 @@ extension QuestionnaireSheetNavigator.Question {
             return
         }
         let selected = element.buttons.matching(label: "Option: \(title), Selected").firstMatch
-        // The page moves on once the answer is recorded, so the question can be gone. While it is there, the option has to
-        // read as selected.
+        // The page moves on after a selection, so the question can be out of view, or beneath the option's own questions.
         XCTAssert(
-            tap(option, timeout: timeout) { !option.exists } && (selected.exists || !element.exists || isSelected(title)),
+            tap(option, timeout: timeout) {
+                !option.exists && (selected.exists || navigator.isTitled("Follow-Up: \(title)") || isSelected(title))
+            },
             "Question '\(linkId)' did not select option '\(title)'.",
             file: file,
             line: line
@@ -327,9 +328,10 @@ extension QuestionnaireSheetNavigator.Question {
             XCTFail("The drop-down of question '\(linkId)' does not offer '\(title)'.", file: file, line: line)
             return
         }
-        // Closing the menu is not enough: a tap beside the item closes it too.
+        // Closing the menu is not enough: a tap beside the item closes it too. The page moves on after a selection, so the
+        // question can be out of view.
         XCTAssert(
-            navigator.tap(item, timeout: timeout) { !item.exists && (!dropDown.exists || dropDown.value as? String == title) },
+            navigator.tap(item, timeout: timeout) { !item.exists && scrollIntoView() && dropDown.valueIfPresent == title },
             "The drop-down of question '\(linkId)' did not take '\(title)'.",
             file: file,
             line: line
@@ -474,18 +476,21 @@ extension QuestionnaireSheetNavigator.Question {
 
     /// Types `text` into `editor`, after what it holds, ends editing, and checks that the answer stays.
     private func enter(_ text: String, into editor: XCUIElement, file: StaticString, line: UInt) {
-        type(text, into: editor, file: file, line: line)
-        let typed = editor.valueIfPresent
+        guard let expected = type(text, into: editor, file: file, line: line) else {
+            return
+        }
         navigator.dismissKeyboard(file: file, line: line)
         if !editor.exists {
             scrollIntoView()
         }
         // A field can write its answer anew once editing ends, as one for numbers does.
-        XCTAssertEqual(editor.valueIfPresent, typed, "The field of question '\(linkId)' did not keep its answer.", file: file, line: line)
+        XCTAssertEqual(editor.valueIfPresent, expected, "The field of question '\(linkId)' did not keep its answer.", file: file, line: line)
     }
 
     /// Types `text` into `editor`, after what it holds, and waits until it is all there.
-    private func type(_ text: String, into editor: XCUIElement, file: StaticString, line: UInt) {
+    ///
+    /// - Returns: The whole answer that the field has to hold now, or `nil` if it does not.
+    private func type(_ text: String, into editor: XCUIElement, file: StaticString, line: UInt) -> String? {
         // An empty text field reads as its placeholder; a text view does not.
         var held: String?
         waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) {
@@ -494,23 +499,25 @@ extension QuestionnaireSheetNavigator.Question {
         }
         guard let written = held else {
             XCTFail("The field of question '\(linkId)' is gone.", file: file, line: line)
-            return
+            return nil
         }
         guard editor.elementType != .textField || written + text != editor.placeholderValue else {
             XCTFail("'\(text)' reads like the placeholder of question '\(linkId)', so nothing shows whether it was typed.", file: file, line: line)
-            return
+            return nil
         }
         guard written.isEmpty ? focus(editor, file: file, line: line) : focusBehindText(of: editor, file: file, line: line) else {
-            return
+            return nil
         }
         editor.typeText(text)
         // The keyboard hands the text over key by key, and is not done when `typeText` returns.
+        let isWritten = waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { editor.valueIfPresent == written + text }
         XCTAssert(
-            waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { editor.valueIfPresent == written + text },
+            isWritten,
             "The field of question '\(linkId)' did not take '\(text)', it holds '\(editor.valueIfPresent ?? "nothing, it is gone")'.",
             file: file,
             line: line
         )
+        return isWritten ? written + text : nil
     }
 
     /// Empties a free-text question, so that the next ``enterText(_:file:line:)`` replaces the
@@ -534,6 +541,7 @@ extension QuestionnaireSheetNavigator.Question {
             line: line
         )
         navigator.dismissKeyboard()
+        XCTAssertEqual(written(), "", "The free-text field for question '\(linkId)' did not stay empty.", file: file, line: line)
     }
 
     /// Enters `value` into a numeric question that is drawn as a field.
