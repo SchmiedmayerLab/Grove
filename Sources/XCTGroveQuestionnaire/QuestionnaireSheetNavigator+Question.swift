@@ -242,9 +242,11 @@ extension QuestionnaireSheetNavigator.Question {
             XCTFail("Question '\(linkId)' does not offer an option titled '\(title)'.", file: file, line: line)
             return
         }
-        // Selected, the option reads differently; it may also have scrolled away with its question.
+        let selected = element.buttons.matching(label: "Option: \(title), Selected").firstMatch
+        // The page moves on once the answer is recorded, so the question can be gone. While it is there, the option has to
+        // read as selected.
         XCTAssert(
-            tap(option, timeout: timeout) { !option.exists },
+            tap(option, timeout: timeout) { !option.exists } && (selected.exists || !element.exists || isSelected(title)),
             "Question '\(linkId)' did not select option '\(title)'.",
             file: file,
             line: line
@@ -347,7 +349,8 @@ extension QuestionnaireSheetNavigator.Question {
         line: UInt = #line
     ) throws {
         select(label, file: file, line: line)
-        let field = element.textFields.firstMatch
+        // The search field of an autocomplete question is a text field as well.
+        let field = element.textFields["OtherAnswer"]
         guard waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout, { field.exists }) else {
             XCTFail("Selecting '\(label)' on question '\(linkId)' did not offer a field to write in.", file: file, line: line)
             return

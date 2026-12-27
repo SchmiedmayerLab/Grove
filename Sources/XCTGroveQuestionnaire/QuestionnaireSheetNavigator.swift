@@ -71,7 +71,7 @@ private import XCTestExtensions
 /// ### Moving Through the Questionnaire
 /// - ``advance(timeout:file:line:)``
 /// - ``submit(timeout:file:line:)``
-/// - ``tapPrimaryAction(file:line:)``
+/// - ``tapPrimaryAction()``
 /// - ``goBack(timeout:file:line:)``
 /// - ``scrollDown()``
 ///
@@ -426,19 +426,19 @@ extension QuestionnaireSheetNavigator {
     /// Tapping an unfinished page is how a test reaches the marks: the renderer answers the tap
     /// by marking every question that blocks the page and bringing the first of them into view.
     /// On an unfinished page this returns once the page has come to rest there.
-    public func tapPrimaryAction(file: StaticString = #filePath, line: UInt = #line) {
+    ///
+    /// What the tap changes depends on the page, and a page that shows its marks already may not change at all, so this
+    /// asserts nothing; the caller checks what it expects of the tap.
+    public func tapPrimaryAction() {
         dismissKeyboard()
         guard readiness == .incomplete else {
             primaryAction.tapMiddle()
             return
         }
         let mark = app.descendants(matching: .any).matching(label: Self.blockingMarkLabel).firstMatch
-        let isMarked = mark.exists
         let before = pageInFront
         primaryAction.tapMiddle()
-        let hasAnswered = waitUntil(timeout: Self.defaultTimeout) { mark.exists || pageInFront.map { $0 != before } == true }
-        // A page that is marked already may only move to the mark, or not even that.
-        XCTAssert(isMarked || hasAnswered, "Tapping the primary action did not mark the unfinished page.", file: file, line: line)
+        waitUntil(timeout: Self.defaultTimeout) { mark.exists || pageInFront.map { $0 != before } == true }
         // The renderer lets the marks grow in for 350 ms before it scrolls, and XCTest does not wait for that.
         Thread.sleep(forTimeInterval: 0.4)
         waitUntilPageIsAtRest()

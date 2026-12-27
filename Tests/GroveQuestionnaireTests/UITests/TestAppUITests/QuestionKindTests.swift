@@ -59,20 +59,19 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(painRegion.isSelected)
         XCTAssert(eraser.exists)
         XCTAssertFalse(eraser.isSelected)
+        // Touches reach the canvas between the prompt and the region picker, and nowhere else.
+        XCTAssertGreaterThanOrEqual(canvas.frame.minY, app.staticTexts["Where do you feel pain or stiffness?"].frame.maxY)
+        XCTAssertLessThanOrEqual(canvas.frame.maxY, painRegion.frame.minY)
         // The canvas reports how far the image is zoomed, relative to the size at which it fits.
-        XCTAssertEqual(zoom(of: canvas), 1)
+        XCTAssertEqual(settledZoom(of: canvas), 1)
         canvas.pinch(withScale: 2, velocity: 1)
-        XCTAssert(waitUntil(timeout: 10) { zoom(of: canvas) > 1.5 }, "Pinching out zoomed to \(zoom(of: canvas)).")
-        let zoomedIn = zoom(of: canvas)
+        let zoomedIn = settledZoom(of: canvas)
+        XCTAssertGreaterThan(zoomedIn, 1.5)
         canvas.pinch(withScale: 0.5, velocity: -1)
-        XCTAssert(waitUntil(timeout: 10) { zoom(of: canvas) < zoomedIn * 0.75 }, "Pinching in zoomed to \(zoom(of: canvas)).")
-        // An image pinched below the size at which it fits grows back, and takes no stroke meanwhile.
-        var last = zoom(of: canvas)
-        XCTAssert(waitUntil(timeout: 10) {
-            let previous = last
-            last = zoom(of: canvas)
-            return last == previous && last >= 1
-        })
+        // An image pinched below the size at which it fits grows back.
+        let zoomedOut = settledZoom(of: canvas)
+        XCTAssertLessThan(zoomedOut, zoomedIn * 0.75)
+        XCTAssertGreaterThanOrEqual(zoomedOut, 1)
         // the stroke is drawn at once but filed into the history a moment after the pen lifts
         XCTAssert(drawAcross(canvas) { app.buttons["Done"].exists })
         XCTAssert(waitUntil(timeout: Self.strokeTimeout) {
@@ -172,7 +171,19 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(questionnaire.waitUntilReadiness(.incomplete))
         XCTAssertFalse(questionnaire.question("t0").isSelected("Mango"))
 
+        // The field is an element of its own beside the option, and takes the cursor by itself.
+        let field = app.otherElements["Task:t0"].textFields["OtherAnswer"]
+        XCTAssert(waitUntil(timeout: 10) { field.exists && field.hasKeyboardFocus })
+        XCTAssertEqual(field.label, "Other")
+        field.tap()
+        XCTAssert(questionnaire.question("t0").isSelected("Other"), "a tap into the field keeps the option selected")
+
         try questionnaire.question("t0").enterOtherAnswer("Pistachio")
+        XCTAssert(questionnaire.waitUntilReadiness(.ready))
+
+        questionnaire.question("t0").select("Mango")
+        XCTAssertFalse(questionnaire.question("t0").isSelected("Other"))
+        XCTAssert(waitUntil(timeout: 10) { !field.exists })
         XCTAssert(questionnaire.waitUntilReadiness(.ready))
     }
 
@@ -245,10 +256,20 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         return canvas
     }
 
-    /// How far the image on the canvas is zoomed, where 1 is the size at which it fits.
+    /// How far the image on the canvas is zoomed once it has come to rest, where 1 is the size at which it fits.
     @MainActor
-    private func zoom(of canvas: XCUIElement) -> Double {
-        (canvas.value as? String).flatMap { try? Double($0, format: .percent) } ?? 0
+    private func settledZoom(of canvas: XCUIElement) -> Double {
+        var zoom: Double?
+        var restingSince = Date()
+        XCTAssert(waitUntil(timeout: 10) {
+            let current = (canvas.value as? String).flatMap { try? Double($0, format: .percent) }
+            if current == nil || current != zoom {
+                zoom = current
+                restingSince = Date()
+            }
+            return Date().timeIntervalSince(restingSince) > 0.5
+        }, "The canvas does not report a zoom at rest.")
+        return zoom ?? .nan
     }
 
     /// Draws or erases along one line across the canvas and waits for what that is meant to do.

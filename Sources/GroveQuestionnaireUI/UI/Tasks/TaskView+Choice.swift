@@ -141,6 +141,7 @@ extension TaskView {
                     .multilineTextAlignment(.trailing)
                     .focused($isOtherFieldFocused)
                     .accessibilityLabel(otherTitle)
+                    .accessibilityIdentifier("OtherAnswer")
                 }
         }
 
