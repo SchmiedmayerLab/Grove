@@ -35,9 +35,16 @@ extension FHIRPrimitive {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension FHIRTypeWithExtensions {
+    /// All extensions with a URL.
+    ///
+    /// This only compares the URLs. FHIR doesn't allow anything else in them, but FHIRModels would read an id and then treat the URL as another one.
+    func extensions(named url: FHIRPrimitive<FHIRURI>) -> [ModelsR4.Extension] {
+        `extension`?.filter { $0.url.value == url.value } ?? []
+    }
+
     /// The only extension with a URL, or `nil` if there is none.
     func onlyExtension(_ url: FHIRPrimitive<FHIRURI>) throws(UnsupportedFormat) -> ModelsR4.Extension? {
-        let extensions = extensions(for: url)
+        let extensions = extensions(named: url)
         guard extensions.count <= 1 else {
             throw UnsupportedFormat("The extension \(url.value?.description ?? "") appears more than once.")
         }

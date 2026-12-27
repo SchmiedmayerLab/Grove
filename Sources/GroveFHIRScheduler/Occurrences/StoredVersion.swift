@@ -199,7 +199,7 @@ extension TaskText {
 extension TimingRepeat {
     /// The date from which the schedule counts, also if the scheduler doesn't support the rest of it.
     fileprivate var startDate: LocalDate? {
-        let starts = extensions(for: SchedulerFormat.Extension.start)
+        let starts = extensions(named: SchedulerFormat.Extension.start)
         if starts.isEmpty, case .period(let period) = bounds {
             return period.start?.value.flatMap(LocalDate.init(_:))
         }

@@ -149,7 +149,7 @@ extension TaskSetRevision {
     /// The revision that ended a version, if it was ended by a task set.
     static func end(of serviceRequest: ServiceRequest) throws(UnsupportedFormat) -> TaskSetRevision? {
         // A version that a server copied can already contain one. The last one says who ended this version.
-        guard let endedBy = serviceRequest.extensions(for: SchedulerFormat.Extension.endedBy).last else {
+        guard let endedBy = serviceRequest.extensions(named: SchedulerFormat.Extension.endedBy).last else {
             return nil
         }
         guard let revision = try TaskSetRevision(endedBy) else {
@@ -175,10 +175,10 @@ extension TaskText {
             return nil
         }
         var translations: [String: String] = [:]
-        for translation in text.extensions(for: SchedulerFormat.Extension.translation) {
-            guard case .code(let language) = translation.extensions(for: SchedulerFormat.Part.language).first?.value,
+        for translation in text.extensions(named: SchedulerFormat.Extension.translation) {
+            guard case .code(let language) = translation.extensions(named: SchedulerFormat.Part.language).first?.value,
                   let language = language.value?.string,
-                  let content = translation.extensions(for: SchedulerFormat.Part.content).first?.value?.stringValue?.value?.string else {
+                  let content = translation.extensions(named: SchedulerFormat.Part.content).first?.value?.stringValue?.value?.string else {
                 continue
             }
             translations[language] = translations[language] ?? content
@@ -195,7 +195,7 @@ extension FHIRPrimitive where PrimitiveType == FHIRString {
         guard value?.string.isEmpty == false else {
             throw UnsupportedFormat("The title or the instructions are empty.")
         }
-        for translation in extensions(for: SchedulerFormat.Extension.translation) {
+        for translation in extensions(named: SchedulerFormat.Extension.translation) {
             guard case .code(let language) = try translation.onlyExtension(SchedulerFormat.Part.language)?.value,
                   language.value?.string.isEmpty == false,
                   let content = try translation.onlyExtension(SchedulerFormat.Part.content)?.value?.stringValue,

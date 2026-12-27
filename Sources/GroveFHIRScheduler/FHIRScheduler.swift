@@ -145,7 +145,10 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     @ObservationIgnored private var waitingOperations: [Operation] = []
     /// Operations that have run. They run again if another device was faster.
     @ObservationIgnored private var finishedOperations: [Operation] = []
-    /// The task sets with a run that the server doesn't allow to end. Their next run has to wait until the app starts again.
+    /// The task sets with a run that the server doesn't allow to end. Their next run waits until that run has ended, for example by another device.
+    ///
+    /// The scheduler doesn't try again by itself. It looks again when the app changes a task set or refreshes, and sends the refused changes again only
+    /// after the app was started again.
     @ObservationIgnored private var blockedTaskSets: Set<String> = []
     /// The operations whose callers are waiting for a result.
     @ObservationIgnored private var awaitedOperations: Set<UUID> = []

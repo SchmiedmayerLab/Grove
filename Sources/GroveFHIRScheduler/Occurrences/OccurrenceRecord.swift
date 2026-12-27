@@ -71,7 +71,7 @@ extension OccurrenceRecord {
 
     /// Whether a `Task` belongs to the scheduler.
     static func isRecord(_ task: ModelsR4.Task) -> Bool {
-        !task.extensions(for: SchedulerFormat.Extension.occurrence).isEmpty
+        !task.extensions(named: SchedulerFormat.Extension.occurrence).isEmpty
     }
 
     private static func status(of task: ModelsR4.Task, id: String) throws(UnsupportedFormat) -> Status {

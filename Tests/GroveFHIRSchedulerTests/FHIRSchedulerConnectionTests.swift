@@ -501,6 +501,12 @@ struct FHIRSchedulerConnectionTests {
         #expect(try await scheduler.register([Self.task("other")], as: "https://example.org/other", revision: 1) == .done)
         #expect(try await scheduler.register([Self.task(title: "2")], as: Self.set, revision: 1, run: 2) == .waiting)
         #expect(scheduler.occurrences(on: "2027-01-05").map(\.title) == ["Title", "Title"])
+        // Another device, which the server allows to do so, ends the first run. Now nothing is in the way of the second one.
+        let version = try #require(scheduler.occurrences(on: "2027-01-05").first { $0.id.task.value == "bp" }?.version)
+        await backend.setRefuses { _ in false }
+        _ = try await backend.save([.void(serviceRequest: version.id, revision: TaskSetRevision(set: Self.set, run: 1, revision: nil))])
+        #expect(await scheduler.refresh())
+        #expect(scheduler.occurrences(on: "2027-01-05").map(\.title.text).sorted() == ["2", "Title"])
     }
 
     /// Ending a whole run isn't the same change as removing a task, even if both end the same version.

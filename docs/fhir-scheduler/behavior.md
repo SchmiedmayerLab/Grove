@@ -76,7 +76,7 @@ On a device that has never reached the server for this user, no registered tasks
 If one of its changes has no effect because another device was faster, registering runs again from the beginning. It then either finds that nothing is left to do, or decides again with the current data.
 Everything that the app has done with the same task set since it started is checked again first, in the same order. Otherwise, the next run could end the tasks of an earlier one with a wrong date if the end of that run was refused.
 If it comes to the same change again and this still has no effect, the server doesn't allow it. The scheduler then stops, tells the app, and tries again the next time the app starts.
-If this was the end of a run, the next run isn't registered either. It would end the old tasks with a wrong date, and that could never be corrected.
+If this was the end of a run, the next run isn't registered as long as the old one hasn't ended, for example by another device. It would end the old tasks with a wrong date, and that could never be corrected.
 
 ### What happens to each task
 

@@ -502,6 +502,11 @@ struct RegistrationPlannerTests {
         device.store.load(json)
         #expect(device.versions.first?.endedBy == TaskSetRevision(set: Device.set, run: 2, revision: nil))
         #expect(try device.register([Device.definition("v1")], revision: 1, run: 2).isEmpty)
+        // FHIR doesn't allow this, but FHIRModels reads it.
+        last["_url"] = .object(["id": .string("x")])
+        json["extension"] = .array(marks.dropLast() + [last])
+        device.store.load(json)
+        #expect(device.versions.first?.endedBy?.run == 2)
         // If the last mark itself can't be read, no earlier one takes its place.
         parts[1]["valuePositiveInt"] = .number("0")
         last["extension"] = .array(parts)
