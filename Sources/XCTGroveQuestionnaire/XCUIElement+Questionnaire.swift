@@ -43,6 +43,14 @@ extension XCUIElement {
         }
         return snapshot.value == nil ? "" : snapshot.value as? String
     }
+
+    /// Taps the middle of the element.
+    ///
+    /// `tap()` leaves the point to XCTest. When SwiftUI lists a button's text beneath the button, as it can after the
+    /// keyboard has gone, XCTest picks a corner of the frame, which lies outside a button with round ends.
+    func tapMiddle() {
+        coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
 }
 
 
@@ -56,5 +64,13 @@ extension XCUIElementSnapshot {
     /// order in which a `staticTexts` query lists them.
     @MainActor var staticTextsWithin: [any XCUIElementSnapshot] {
         (elementType == .staticText ? [self] : []) + children.flatMap(\.staticTextsWithin)
+    }
+
+    /// The static texts among ``staticTextsWithin`` that are not part of a button.
+    @MainActor var staticTextsOutsideButtons: [any XCUIElementSnapshot] {
+        guard elementType != .button else {
+            return []
+        }
+        return (elementType == .staticText ? [self] : []) + children.flatMap(\.staticTextsOutsideButtons)
     }
 }

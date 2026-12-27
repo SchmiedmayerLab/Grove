@@ -341,7 +341,8 @@ extension QuestionnaireSheetNavigator {
     /// What the frontmost page asks, says and offers, and how many sheets and alerts there are, or `nil` while the
     /// page cannot be read.
     ///
-    /// The questions' identifiers tell apart two pages that say the same.
+    /// The questions' identifiers tell apart two pages that say the same. The texts inside buttons are left out: SwiftUI
+    /// lists a button's own text beneath the button at one moment and not at the next, with the page unchanged.
     private var pageInFront: [String]? { // swiftlint:disable:this discouraged_optional_collection
         let sheets = app.descendants(matching: .any).matching(identifier: "GroveQuestionnaireNavStack")
         let count = sheets.count
@@ -352,7 +353,7 @@ extension QuestionnaireSheetNavigator {
         let action = primaryActionAsItStands
         return [String(count), String(app.alerts.count), action?.label ?? "", action?.value as? String ?? ""]
             + (page?.taskIdentifiersWithin ?? [])
-            + (page?.staticTextsWithin.map(\.label) ?? [])
+            + (page?.staticTextsOutsideButtons.map(\.label) ?? [])
     }
 
     /// Performs `gesture` and waits for what it is meant to do, repeating it once if nothing came of it.
@@ -421,20 +422,16 @@ extension QuestionnaireSheetNavigator {
         }
     }
 
-    /// Taps `element`, which leaves the page or changes what it says. Only the page it was on gets a second tap.
+    /// Taps `element`, which leaves the page or changes what it says, and returns whether the page did.
+    ///
+    /// The tap is not repeated: a button that leaves the page and needs a second tap has failed the participant.
     private func tapUntilPageChanges(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
         waitUntilPageIsAtRest()
         guard let before = pageInFront else {
             return false
         }
-        return perform(
-            "Tap \(element)",
-            timeout: timeout,
-            until: { pageInFront.map { $0 != before } == true },
-            repeatingIf: { pageInFront == before && element.isHittable }
-        ) {
-            element.tap()
-        }
+        element.tapMiddle()
+        return waitUntil(timeout: timeout) { pageInFront.map { $0 != before } == true }
     }
 }
 
@@ -480,13 +477,14 @@ extension QuestionnaireSheetNavigator {
     public func tapPrimaryAction() {
         dismissKeyboard()
         guard readiness == .incomplete else {
-            primaryAction.tap()
+            primaryAction.tapMiddle()
             return
         }
         let mark = app.descendants(matching: .any).matching(label: Self.blockingMarkLabel).firstMatch
         let before = pageInFront
-        // A page that is marked already may only move to the mark, or not even that; a second tap does the same again.
-        tap(primaryAction) { mark.exists || pageInFront.map { $0 != before } == true }
+        primaryAction.tapMiddle()
+        // A page that is marked already may only move to the mark, or not even that, so nothing is asserted here.
+        waitUntil(timeout: Self.defaultTimeout) { mark.exists || pageInFront.map { $0 != before } == true }
         // The renderer lets the marks grow in for 350 ms before it scrolls, and XCTest does not wait for that.
         Thread.sleep(forTimeInterval: 0.4)
         waitUntilPageIsAtRest()
