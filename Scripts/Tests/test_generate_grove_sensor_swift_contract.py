@@ -141,9 +141,10 @@ class SensorSwiftContractTests(unittest.TestCase):
             projected_registry = MODULE.generate_registry(sensor, registry)
 
             self.assertLess(
-                generated.index("case callerAuthorizedOpaquePayload"),
-                generated.index("case verifiedSanitizedInput"),
+                projected_registry.index("case callerAuthorizedOpaquePayload"),
+                projected_registry.index("case verifiedSanitizedInput"),
             )
+            self.assertNotIn("RecordingPayloadAdmission", generated)
             self.assertIn("sourceToken: \"SRSensor.accelerometer\"", generated)
             self.assertIn("status: .mappedStandard", generated)
             self.assertIn("conversionProvenanceProfile", generated)
@@ -204,6 +205,37 @@ class SensorSwiftContractTests(unittest.TestCase):
             sensor, adapter, registry = self.write_catalogs(directory, entries=rows)
             with self.assertRaisesRegex(ValueError, "must declare registry formats"):
                 MODULE.generate(sensor, adapter, registry)
+
+    def test_csv_preserves_types_and_absence_rules(self):
+        with tempfile.TemporaryDirectory() as directory:
+            sensor, _, registry = self.write_catalogs(directory)
+            value = json.loads(registry.read_text())
+            column = {"name": "value", "type": "number", "nullable": True}
+            value["formats"]["grove-csv-1"].update({"encoding": "csv", "columns": [column]})
+            registry.write_text(json.dumps(value))
+            generated = MODULE.generate_registry(sensor, registry)
+            self.assertIn('.init(name: "value", type: .number, nullable: true)', generated)
+            self.assertIn("csvSchema?.map(\\.name)", generated)
+            for invalid in [{"type": "arbitrary"}, {"nullable": "true"}]:
+                column.update(invalid)
+                registry.write_text(json.dumps(value))
+                with self.assertRaisesRegex(ValueError, "invalid column type or nullability"):
+                    MODULE.generate_registry(sensor, registry)
+                column.update({"type": "number", "nullable": True})
+
+    def test_csv_nullable_group(self):
+        with tempfile.TemporaryDirectory() as directory:
+            sensor, _, registry = self.write_catalogs(directory)
+            value = json.loads(registry.read_text())
+            column = {"name": "setting", "type": "integer", "nullable": True, "nullableGroup": "settings"}
+            value["formats"]["grove-csv-1"].update({"encoding": "csv", "columns": [column]})
+            registry.write_text(json.dumps(value))
+            self.assertIn('nullableGroup: "settings"', MODULE.generate_registry(sensor, registry))
+            for nullable, group in [(False, "settings"), (True, ""), (True, None)]:
+                column.update(nullable=nullable, nullableGroup=group)
+                registry.write_text(json.dumps(value))
+                with self.assertRaisesRegex(ValueError, "invalid nullable group"):
+                    MODULE.generate_registry(sensor, registry)
 
     def test_rejects_duplicate_assertions(self):
         with tempfile.TemporaryDirectory() as directory:

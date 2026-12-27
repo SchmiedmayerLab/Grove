@@ -109,7 +109,8 @@ if let credentials = try keychainStorage.retrieveCredentials(withUsername: "luka
 }
 ```
 
-Credentials cannot be modified once they have been stored into the keychain, but you can use ``KeychainStorage/updateCredentials(withUsername:for:with:)`` which provides this functionality by replacing an existing credentials item with a new one.
+Use ``KeychainStorage/updatePassword(_:withUsername:for:)`` to change the password of an existing entry in place, keeping its attributes and access controls.
+``KeychainStorage/updateCredentials(withUsername:for:with:)`` replaces an existing credentials item with a new one.
 
 
 You also can delete credentials entries from the keychain, using ``KeychainStorage/deleteCredentials(withUsername:for:)``:

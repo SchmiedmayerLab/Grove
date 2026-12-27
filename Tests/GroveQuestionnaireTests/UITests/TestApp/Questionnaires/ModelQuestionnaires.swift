@@ -233,12 +233,12 @@ extension Questionnaire {
         sections: Task.allInputKinds.enumerated().map { Questionnaire.Section(id: "s\($0)", tasks: [$1]) }
     )
 
-    /// Two numeric fields: integer and decimal entry through the number pad.
+    /// Two numeric fields: integer and decimal entry through the number pad, the decimal one measured in a unit.
     static let simpleNumberEntry = Self(
         metadata: metadata("simple-number-entry", "Simple Number Entry"),
         sections: [.init(id: "s0", tasks: [
             .init(id: "t0", title: "Integer Entry", kind: .numeric(.init(inputMode: .numberPad(.integer)))),
-            .init(id: "t1", title: "Decimal Entry", kind: .numeric(.init(inputMode: .numberPad(.decimal))))
+            .init(id: "t1", title: "Decimal Entry", kind: .numeric(.init(inputMode: .numberPad(.decimal), unit: "kg")))
         ])]
     )
 

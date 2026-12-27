@@ -51,8 +51,13 @@ enum ContentCorpusRecorder {
     /// Converts the sample a guide example depicts, as the reverse projection reads it from the example, under the
     /// fixed record identity and no writer, so Scripts/check-ig-example-containment.py can check that the example is
     /// contained in what Grove emits for it. An example the projection cannot read renders as `unprojected` with the
-    /// projection's error, so the check tells a sample it cannot build apart from a conversion that refuses.
+    /// projection's error, so the check tells a sample it cannot build apart from a conversion that refuses. An example
+    /// of a platform 27 type this system or build does not have throws ``ContentCorpusSamples/RebuildError/unavailableHere(_:)``.
     static func guideExample(_ observation: Observation) async throws -> LosslessJSONValue {
+        let marker = observation.extension?.first { $0.url == Canonicals.healthKitSourceTypeExtension }
+        if case .code(let sourceType)? = marker?.value, let identifier = sourceType.value?.string {
+            try ContentCorpusSamples.requireAvailable(identifier)
+        }
         let sample: HKSample
         do {
             sample = try observation.healthKitSample()

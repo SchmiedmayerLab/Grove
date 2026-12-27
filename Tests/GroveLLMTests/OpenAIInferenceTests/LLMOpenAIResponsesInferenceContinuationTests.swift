@@ -9,6 +9,7 @@
 import GeneratedOpenAIClient
 @testable import GroveLLM
 @testable import GroveLLMOpenAI
+import Synchronization
 import Testing
 
 
@@ -57,12 +58,63 @@ extension LLMOpenAIResponsesInferenceTests {
         session.openAiClient = client
 
         var output = ""
-        for try await piece in try await session.generate() {
-            output.append(piece)
+        var request: LLMRequestResult?
+        var final: LLMGenerationResult?
+        for try await event in try await session.generateEvents() {
+            switch event {
+            case .textDelta(let delta): output.append(delta)
+            case .requestFinished(let result): request = result
+            case .finished(let result): final = result
+            }
         }
+        #expect(request?.providerID == "resp_truncated")
+        #expect(request?.reason == .outputLimit)
+        #expect(final == .init(status: .incomplete, attempts: 1, usage: .init(inputTokens: 7, outputTokens: 4)))
         #expect(output == "Once upon a ti")
         #expect(session.lastResponseId == "resp_truncated", "A truncated response remains the continuation point")
         #expect(session.state == .ready)
+    }
+
+    @MainActor
+    @Test("The turn after an incomplete response with a function call replays the context", arguments: [true, false])
+    func incompleteResponseWithFunctionCallIsNotContinued(callFinished: Bool) async throws {
+        let session = try makeSession(modelType: .gpt5_mini)
+        session.context.append(userMessage: "Look it up")
+
+        let previousResponses = Mutex<[String?]>([])
+        let client = MockChatClient()
+        client.createResponseHandler = { input in
+            guard case .json(let body) = input.body else {
+                throw LLMOpenAIError.invalidRequest
+            }
+            let isFirst = previousResponses.withLock { previousResponses in
+                previousResponses.append(body.value2.previous_response_id)
+                return previousResponses.count == 1
+            }
+            var builder = ResponsesStreamBuilder()
+            builder.created()
+            if isFirst {
+                builder.outputTextDelta("Let me check")
+                if callFinished {
+                    builder.functionCall(name: "lookup", arguments: "{}")
+                }
+                builder.incomplete(responseId: "resp_truncated", holdsFunctionCall: true)
+            } else {
+                builder.outputTextDelta("Done.")
+                builder.completed(responseId: "resp_next")
+            }
+            return builder.output()
+        }
+        session.openAiClient = client
+
+        for try await _ in try await session.generate() {}
+        #expect(session.lastResponseId == nil, "The server would reject a request that continues from the unanswered call")
+        #expect(!session.context.contains { if case .toolCalls = $0.role { true } else { false } })
+
+        session.context.append(userMessage: "Go on")
+        for try await _ in try await session.generate() {}
+        #expect(previousResponses.withLock { $0 } == [nil, nil])
+        #expect(session.lastResponseId == "resp_next")
     }
 
     @MainActor

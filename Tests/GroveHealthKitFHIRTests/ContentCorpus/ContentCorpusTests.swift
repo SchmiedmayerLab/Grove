@@ -31,6 +31,9 @@ struct ContentCorpusTests {
     /// The tokens a checked-in line's vector converts to now, checking that every emitted output is cataloged, or
     /// nil when this platform cannot rebuild the vector's record.
     private static func reproduction(of line: ContentCorpusStore.Line, uncataloged: inout [String]) async throws -> LosslessJSONValue? {
+        guard !Platform27Fixtures.namesUnavailableType(line.id) else {
+            return nil
+        }
         do {
             guard case .convert(let source) = line.input else {
                 return try await ContentCorpusRecorder.output(for: line.input)
@@ -75,8 +78,11 @@ struct ContentCorpusTests {
     /// The generator and the file agree line for line, and ids are unique; a failure names the first difference.
     @Test(.enabled(if: !ContentCorpusStore.isGenerating))
     func gridIsTheCheckedInCorpus() throws {
-        let grid = ContentCorpusGrid.vectors
-        let checkedIn = try ContentCorpusStore.vectors(in: ContentCorpusStore.checkedIn())
+        // The grid builds no sample vector of a type this system lacks, so neither side counts the vectors of one.
+        let grid = ContentCorpusGrid.vectors.filter { !Platform27Fixtures.namesUnavailableType($0.id) }
+        let checkedIn = try ContentCorpusStore.vectors(in: ContentCorpusStore.checkedIn()).filter {
+            !Platform27Fixtures.namesUnavailableType($0.id)
+        }
         let ids = grid.map(\.id)
         let duplicates = Dictionary(grouping: ids, by: \.self).filter { $0.value.count > 1 }.keys.sorted()
         #expect(duplicates.isEmpty, "the grid names vectors twice: \(duplicates.prefix(10))")

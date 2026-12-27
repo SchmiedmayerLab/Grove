@@ -89,6 +89,8 @@ struct ConformanceFixtureTests {
     private static let validatedGoldens: Set<String> = [
         "guide-example-heart-rate",
         "guide-example-source-metadata",
+        "guide-example-audiogram",
+        "audiogram-test-details",
         "high-heart-rate-threshold",
         "workout-session",
         "workout-session-context",
@@ -102,6 +104,7 @@ struct ConformanceFixtureTests {
         "exporter-deployment-own-heart-rate",
         "exporter-deployment-electrocardiogram",
         "exporter-deployment-electrocardiogram-symptom",
+        "electrocardiogram-unreadable-symptoms",
         "exporter-deployment-blood-pressure",
         "exporter-deployment-retraction",
         "exporter-clinical-record-r4",

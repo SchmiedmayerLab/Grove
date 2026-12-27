@@ -34,7 +34,7 @@ class ExampleModule: Module {
 
 ### Default Initialization of Dependencies
 
-By default, `Module`s are initialized with the options passed to the `Module`'s initialization within the ``GroveAppDelegate/configuration``
+By default, `Module`s are initialized with the options passed to the `Module`'s initialization within the ``GroveApplicationDelegate/configuration``
 section.
 If you declare a dependency to a `Module` that is not configured by the users (e.g., some underlying configuration `Module`s might not event be
 publicly accessible), is initialized with the instance that was passed to the ``Module/Dependency`` property wrapper.

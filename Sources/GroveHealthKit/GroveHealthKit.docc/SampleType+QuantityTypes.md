@@ -59,6 +59,7 @@ Well-known quantity sample types
 - ``SampleType/restingHeartRate``
 - ``SampleType/walkingHeartRateAverage``
 - ``SampleType/heartRateVariabilitySDNN``
+- ``SampleType/heartRateVariabilityRMSSD``
 - ``SampleType/heartRateRecoveryOneMinute``
 - ``SampleType/atrialFibrillationBurden``
 - ``SampleType/bloodOxygen``

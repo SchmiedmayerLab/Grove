@@ -37,11 +37,21 @@ enum AssemblyFixtures {
             return try exporter.assembly.convert(unsavedSample.sample, plan: plan, request: request)
         case let .electrocardiogram(ecg, voltages, symptoms):
             var symptomRequests: [UUID: HealthKitAssembly.Request] = [:]
-            for symptom in symptoms {
+            for symptom in symptoms.samples {
                 symptomRequests[symptom.uuid] = Self.request(for: symptom, exporter: exporter, inputs: inputs)
             }
             let evidence = try plan.ecgEvidence(ecg, voltages: voltages)
             return try exporter.assembly.convertECG(evidence, symptoms: symptoms, plan: plan, request: request, symptomRequests: symptomRequests)
+        case .fileRecording(let recording):
+            guard !record.isWorkoutRoute || inputs.options.route == .authorized else {
+                return []
+            }
+            return try exporter.assembly.documentGraph(
+                for: recording.sample,
+                plan: plan,
+                document: plan.fileDocument().document(recording: recording),
+                request: request
+            )
         case let .heartbeatSeries(series, _):
             let recording = try #require(record.recording(content: plan)).get()
             return try exporter.assembly.convertHeartbeatSeries(series, recording: recording, plan: plan, request: request)
@@ -53,8 +63,8 @@ enum AssemblyFixtures {
             let recording = try #require(record.recording(content: plan)).get()
             return try exporter.assembly.convertWorkoutRoute(route, recording: recording, plan: plan, request: request)
         #if !os(watchOS)
-        case let .clinicalRecord(clinicalRecord, attachments):
-            return try exporter.assembly.convertClinicalRecord(clinicalRecord, attachments: attachments, plan: plan, request: request)
+        case let .clinicalRecord(resource, attachments):
+            return try exporter.assembly.convertClinicalRecord(resource, attachments: attachments, plan: plan, request: request)
         #endif
         }
     }

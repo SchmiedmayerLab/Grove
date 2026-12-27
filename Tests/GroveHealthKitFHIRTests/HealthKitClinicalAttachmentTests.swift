@@ -28,16 +28,8 @@ struct HealthKitClinicalAttachmentTests {
     private static let clinicalProfiles = [Profile.groveClinicalRecordDocument, HealthKitContract.clinicalRecordProfile]
         .compactMap { $0.value?.url.absoluteString }
 
-    /// The deployment's exporter, which names a study, and its clinical record.
-    private static func setUp() async throws -> (HealthKitFHIRExporter, HKClinicalRecord) {
-        let exporter = try ExporterGolden.exporter(deployment: true)
-        let record = try await ExporterGolden.clinicalRecord(
-            uuid: 0xC1,
-            version: .primaryR4(),
-            payload: #"{"resourceType":"DocumentReference","id":"note","status":"current"}"#
-        )
-        return (exporter, record)
-    }
+    /// The provider-issued resource of ``setUp()``'s clinical record.
+    private static let resource = #"{"resourceType":"DocumentReference","id":"note","status":"current"}"#
 
     /// The one record `exporter` delivers for `record`, which must not be refused.
     private static func export(_ record: HealthKitFHIRExporter.Record, with exporter: HealthKitFHIRExporter) async throws -> ExportedGraph {
@@ -62,28 +54,33 @@ struct HealthKitClinicalAttachmentTests {
     }
 
 
-    @Test("A clinical record without files exports byte for byte as a bare sample")
+    @Test("A clinical record without files exports byte for byte as its file recording")
     func recordWithoutFilesIsUnchanged() async throws {
-        let (exporter, record) = try await Self.setUp()
-        let bare = try await Self.export(.sample(record), with: exporter)
-        let empty = try await Self.export(.clinicalRecord(record, attachments: []), with: exporter)
-        #expect(empty.record.json == bare.record.json)
+        let (exporter, staged) = try await Self.setUp()
+        let file = try await Self.export(.fileRecording(Self.fileRecording(of: staged)), with: exporter)
+        let empty = try await Self.export(.clinicalRecord(staged, attachments: []), with: exporter)
+        #expect(empty.record.json == file.record.json)
         #expect(Self.documents(of: empty).count == 1)
     }
 
-    @Test("Each file is an attachment document that appends to the unchanged clinical-record document")
+    @Test("Each file is an attachment document that appends to the clinical-record document, which references the resource")
     func attachmentsAppendToTheClinicalDocument() async throws {
-        let (exporter, record) = try await Self.setUp()
-        let bare = try await Self.export(.sample(record), with: exporter)
-        let graph = try await Self.export(.clinicalRecord(record, attachments: ExporterGolden.clinicalAttachments), with: exporter)
+        let (exporter, staged) = try await Self.setUp()
+        let file = try await Self.export(.fileRecording(Self.fileRecording(of: staged)), with: exporter)
+        let graph = try await Self.export(.clinicalRecord(staged, attachments: ExporterGolden.clinicalAttachments), with: exporter)
 
         let documents = Self.documents(of: graph)
         let clinical = try #require(documents.first { Self.profiles($0.document) == Self.clinicalProfiles })
         let attachments = documents.filter { Self.profiles($0.document) == Self.attachmentProfiles }
         #expect(attachments.count == 2)
-        // The clinical-record document is the record's primary and says nothing of its files.
-        #expect(clinical.document == bare.document)
+        // The clinical-record document is the record's primary, references the staged resource as its file recording
+        // does, and says nothing of its files.
+        #expect(clinical.document == file.document)
         #expect(clinical.document.relatesTo == nil)
+        let content = try #require(clinical.document.content.first?.attachment)
+        #expect(content.data == nil && content.url?.value?.url.absoluteString == "documents/note.json")
+        #expect(content.size?.value?.integer == Int32(Self.resource.utf8.count))
+        #expect(!String(decoding: graph.record.json, as: UTF8.self).contains(Data(Self.resource.utf8).base64EncodedString()))
         #expect(graph.provenance.target.map { $0.reference?.value?.string } == [clinical.url] + attachments.map(\.url))
 
         for (_, attachment) in attachments {
@@ -105,11 +102,11 @@ struct HealthKitClinicalAttachmentTests {
 
     @Test("An attachment states its own output and its part, never the primary's writer or native identifiers")
     func attachmentIdentities() async throws {
-        let (exporter, record) = try await Self.setUp()
-        let graph = try await Self.export(.clinicalRecord(record, attachments: ExporterGolden.clinicalAttachments), with: exporter)
+        let (exporter, staged) = try await Self.setUp()
+        let graph = try await Self.export(.clinicalRecord(staged, attachments: ExporterGolden.clinicalAttachments), with: exporter)
         let sourceRecord = try exporter.assembly.scope.sourceRecord(
             sourceType: HKClinicalTypeIdentifier.labResultRecord.rawValue,
-            nativeRecordID: record.uuid.uuidString.lowercased()
+            nativeRecordID: staged.sample.uuid.uuidString.lowercased()
         )
         let attachments = Self.documents(of: graph).map(\.document).filter { Self.profiles($0) == Self.attachmentProfiles }
         // The scan was created first, so it is part 0 though the caller listed it second.
@@ -128,8 +125,8 @@ struct HealthKitClinicalAttachmentTests {
 
     @Test("An attachment carries its file inline or by location, with its size, hash, name, creation and media type")
     func attachmentContent() async throws {
-        let (exporter, record) = try await Self.setUp()
-        let graph = try await Self.export(.clinicalRecord(record, attachments: ExporterGolden.clinicalAttachments), with: exporter)
+        let (exporter, staged) = try await Self.setUp()
+        let graph = try await Self.export(.clinicalRecord(staged, attachments: ExporterGolden.clinicalAttachments), with: exporter)
         let contents = Self.documents(of: graph)
             .map(\.document)
             .filter { Self.profiles($0) == Self.attachmentProfiles }
@@ -161,8 +158,8 @@ struct HealthKitClinicalAttachmentTests {
 
     @Test("An attachment's metadata travels in the HealthKit source-metadata extension on its own document")
     func attachmentMetadata() async throws {
-        let (exporter, record) = try await Self.setUp()
-        let graph = try await Self.export(.clinicalRecord(record, attachments: ExporterGolden.clinicalAttachments), with: exporter)
+        let (exporter, staged) = try await Self.setUp()
+        let graph = try await Self.export(.clinicalRecord(staged, attachments: ExporterGolden.clinicalAttachments), with: exporter)
         let attachments = Self.documents(of: graph).map(\.document).filter { Self.profiles($0) == Self.attachmentProfiles }
         func metadataKeys(_ document: DocumentReference) -> [String] {
             (document.extension ?? [])
@@ -195,7 +192,7 @@ struct HealthKitClinicalAttachmentTests {
             inputs.options.syncIdentifier = .omit
             inputs.options.metadata = policy
             let exporter = try ExporterFixtures.exporter(inputs)
-            let (_, record) = try await Self.setUp()
+            let (_, staged) = try await Self.setUp()
             let attachment = ClinicalAttachment(
                 identifier: GoldenFixtures.uuid(0xC3),
                 name: "note.pdf",
@@ -204,7 +201,7 @@ struct HealthKitClinicalAttachmentTests {
                 metadata: [HKMetadataKeySyncIdentifier: "writer-record-7", HKMetadataKeySyncVersion: NSNumber(value: 2), "Pages": "3"],
                 payload: .inline(Data("%PDF".utf8))
             )
-            let graph = try await Self.export(.clinicalRecord(record, attachments: [attachment]), with: exporter)
+            let graph = try await Self.export(.clinicalRecord(staged, attachments: [attachment]), with: exporter)
             let json = String(decoding: graph.record.json, as: UTF8.self)
             #expect(!json.contains("writer-record-7"))
             #expect(!json.contains(HKMetadataKeySyncIdentifier))
@@ -215,8 +212,8 @@ struct HealthKitClinicalAttachmentTests {
 
     @Test("Validation refuses the native identifier on an attachment, even when the clinical document carries none")
     func nativeIdentifierOnAttachmentIsRefused() async throws {
-        let (exporter, record) = try await Self.setUp()
-        let graph = try await Self.export(.clinicalRecord(record, attachments: ExporterGolden.clinicalAttachments), with: exporter)
+        let (exporter, staged) = try await Self.setUp()
+        let graph = try await Self.export(.clinicalRecord(staged, attachments: ExporterGolden.clinicalAttachments), with: exporter)
         var bundle = graph.bundle
         var entries = try #require(bundle.entry)
         func document(at index: Int) -> DocumentReference? {
@@ -240,7 +237,7 @@ struct HealthKitClinicalAttachmentTests {
 
     @Test("A file R4 cannot size, or a sidecar without a SHA-1 digest, refuses the record")
     func malformedAttachmentsAreRefused() async throws {
-        let (exporter, record) = try await Self.setUp()
+        let (exporter, staged) = try await Self.setUp()
         func refusal(_ payload: ClinicalAttachment.Payload) async throws -> HealthKitConversionError? {
             let attachment = ClinicalAttachment(
                 identifier: GoldenFixtures.uuid(0xC2),
@@ -249,7 +246,7 @@ struct HealthKitClinicalAttachmentTests {
                 creationDate: GoldenFixtures.sampleStart,
                 payload: payload
             )
-            let exports = try await ExporterFixtures.collect(exporter, [.clinicalRecord(record, attachments: [attachment])])
+            let exports = try await ExporterFixtures.collect(exporter, [.clinicalRecord(staged, attachments: [attachment])])
             guard case .refused(let error)? = exports.first?.outcome else {
                 return nil
             }
@@ -264,9 +261,9 @@ struct HealthKitClinicalAttachmentTests {
 
     @Test("Two files of one record with the same identifier cannot both be outputs")
     func duplicateAttachmentIdentifiersAreRefused() async throws {
-        let (exporter, record) = try await Self.setUp()
+        let (exporter, staged) = try await Self.setUp()
         let attachment = ExporterGolden.clinicalAttachments[0]
-        let exports = try await ExporterFixtures.collect(exporter, [.clinicalRecord(record, attachments: [attachment, attachment])])
+        let exports = try await ExporterFixtures.collect(exporter, [.clinicalRecord(staged, attachments: [attachment, attachment])])
         guard case .refused? = exports.first?.outcome else {
             Issue.record("A record whose two attachments share an identifier was exported")
             return
@@ -296,6 +293,23 @@ struct HealthKitClinicalAttachmentTests {
         #expect(!fhir.admitsContentType("application/fhir+json"))
         #expect(!fhir.admitsContentType("application/fhir+json; fhirVersion=4"))
         #expect(RegisteredRecordingFormat.beatIntervalSeries.statedContentType(declared: "application/pdf") == "text/csv")
+    }
+}
+
+
+extension HealthKitClinicalAttachmentTests {
+    /// The deployment's exporter, which names a study, and its clinical record's resource staged for export with its files.
+    private static func setUp() async throws -> (HealthKitFHIRExporter, HealthKitRecordingFile) {
+        let exporter = try ExporterGolden.exporter(deployment: true)
+        let record = try await ExporterGolden.clinicalRecord(uuid: 0xC1, version: .primaryR4(), payload: resource)
+        let staged = try await HealthKitRecordingFile.clinicalRecordResource(record, relativePath: "documents/note.json", maximumByteCount: 4_096)
+        return (exporter, staged)
+    }
+
+    /// The file recording of the record whose resource `staged` holds, as a record without files stages it.
+    private static func fileRecording(of staged: HealthKitRecordingFile) async throws -> HealthKitRecordingFile {
+        let record = try #require(staged.sample as? HKClinicalRecord)
+        return try await HealthKitRecordingFile.clinicalRecord(record, relativePath: staged.relativePath, maximumByteCount: 4_096) { 0 }
     }
 }
 

@@ -97,8 +97,16 @@ enum ContentCorpusSamples {
         try StoredSampleFixtures.quantitySample(try quantityType(type), value: value, unit: HKUnit(from: unit), facts: facts)
     }
 
+    /// Throws ``RebuildError/unavailableHere(_:)`` for a platform 27 type this system or build does not have.
+    static func requireAvailable(_ type: String) throws {
+        if Platform27Fixtures.isUnavailable(type) {
+            throw RebuildError.unavailableHere(type)
+        }
+    }
+
     /// The quantity type an identifier names.
     static func quantityType(_ type: String) throws -> HKQuantityType {
+        try requireAvailable(type)
         guard let quantityType = HKObjectType.quantityType(forIdentifier: HKQuantityTypeIdentifier(rawValue: type)) else {
             throw RebuildError.unknownType(type)
         }
@@ -107,6 +115,7 @@ enum ContentCorpusSamples {
 
     /// The category type an identifier names.
     static func categoryType(_ type: String) throws -> HKCategoryType {
+        try requireAvailable(type)
         guard let categoryType = HKObjectType.categoryType(forIdentifier: HKCategoryTypeIdentifier(rawValue: type)) else {
             throw RebuildError.unknownType(type)
         }

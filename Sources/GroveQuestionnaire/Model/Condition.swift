@@ -19,8 +19,15 @@ extension Questionnaire {
     ///
     /// A condition may reference any other task in the questionnaire, including tasks that appear
     /// after the one it belongs to (matching FHIR's `enableWhen`, which places no ordering
-    /// restriction on references). A condition that references its own task, an unknown task, or a
-    /// task that is itself currently disabled evaluates as if the referenced response were absent.
+    /// restriction on references). A condition that references a task that is itself currently
+    /// disabled evaluates as if the referenced response were absent; one that references its own task or an
+    /// unknown task cannot be evaluated and leaves the task disabled.
+    ///
+    /// A follow-up task occurs once for every selected option of its choice task, and once without answers while
+    /// the choice task has no selection or is disabled. A condition reads the
+    /// occurrence FHIR R4 names for `enableWhen.question`: the nearest occurrence on the ancestor axis,
+    /// then on the preceding axis, then on the following axis, in document order, where the follow-up
+    /// tasks of the selected options follow their choice task in the order of the options.
     ///
     /// ## Topics
     ///
@@ -70,8 +77,18 @@ extension Questionnaire {
         
         /// A condition that compares a task's response to some value.
         ///
-        /// - Note: Not all comparisons make sense for all question types.
-        ///     If a response is compared against a value of a different type, or if the operator isn't applicable for the type, the condition evaluates to `false`.
+        /// Integer and decimal values compare numerically with integer and decimal responses, without
+        /// binary floating-point rounding, so a response of `80.5` satisfies `>= .integer(80)`.
+        /// A ``Value/SCMCOption(id:)`` matches only the option with exactly that id.
+        ///
+        /// - Note: Not all comparisons make sense for all question types. A value of a type the question's answers
+        ///     cannot be compared with, such as a string for a boolean question or a decimal for integer options,
+        ///     makes the condition one that cannot be evaluated, and so does a reference to the task itself, to a
+        ///     task it encloses, or to a task whose enablement depends on it. Such a condition satisfies no operator,
+        ///     ``ComparisonOperator/notEqual`` included, and leaves the task disabled; within ``all(_:)`` and
+        ///     ``any(_:)`` the other conditions still decide where they suffice. A comparison whose outcome the
+        ///     values leave open, such as a full date against `2024` or a quantity in another unit, also satisfies
+        ///     no operator.
         ///
         /// - parameter taskId: The id of the task whose response should be inspected.
         /// - parameter operator: The comparison operation
@@ -91,10 +108,11 @@ extension Questionnaire {
         public enum ComparisonOperator: Hashable, Sendable {
             /// True if at least one answer has a value that is equal to the enableWhen answer
             case equal
-            /// True if at least one answer has a value that is not equal to the enableWhen answer.
+            /// True if no answer has a value that is equal to the enableWhen answer.
             ///
-            /// Unlike `.not(.responseValueComparison(…, .equal, …))`, this evaluates to `false`
-            /// when the referenced question has no answer, matching FHIR's enableWhen semantics.
+            /// This also holds when the referenced question has no answer, matching FHIR's enableWhen semantics.
+            /// It differs from `.not(.responseValueComparison(…, .equal, …))` where equality is open, such as for
+            /// a full date against `2024`: there neither holds.
             case notEqual
             /// True if at least one answer has a value that is less than the enableWhen answer
             case lessThan
@@ -109,19 +127,53 @@ extension Questionnaire {
         /// Value used in comparison conditions.
         public enum Value: Hashable, Sendable {
             case bool(Bool)
+            /// An integer, compared numerically with integer and decimal responses.
             case integer(Int)
-            case decimal(Double)
+            /// A decimal, compared numerically with integer and decimal responses.
+            ///
+            /// It keeps the digits it was given, such as a FHIR `answerDecimal` or the literal in
+            /// `.decimal(36.52)`, so that a comparison never depends on binary floating-point rounding.
+            case decimal(Decimal)
             case string(String)
             case date(DateComponents)
-            /// A quantity, compared against numeric responses whose unit matches `unitCode`
-            /// (a `nil` `unitCode` matches any unit).
-            case quantity(value: Double, unitCode: String?)
+            /// A quantity, compared against quantity responses in the same unit, as a FHIR `answerQuantity`.
+            ///
+            /// Units are not converted. A `code` without a `system` takes the system the question gives it, and
+            /// without one counts as unit text, since FHIR records a unit code only together with its system.
+            ///
+            /// The ordered operators need a code and a system: they compare with responses in the same coded unit,
+            /// and a response in any other unit, or a value with only `unit` text, leaves the comparison open.
+            /// `equal` and `notEqual` always decide: coded units are the same when code and system are, and units
+            /// without a code when their text is.
+            case quantity(value: Decimal, system: URL? = nil, code: String? = nil, unit: String? = nil)
             /// A choice option, identified by its ``Questionnaire/Task/Kind-swift.struct/ChoiceConfig/Option/id``.
             ///
             /// For options created from FHIR codings, the id is the `system|code` token
             /// (or the bare code when the coding has no system), so matching honors the
             /// coding's system per FHIR enableWhen semantics.
             case SCMCOption(id: String)
+
+            /// A decimal with the digits `value` is written with: `.decimal(36.52)` equals an answer of 36.52.
+            public static func decimal(_ value: some Numeric & LosslessStringConvertible) -> Self {
+                .decimal(digits(of: value))
+            }
+
+            /// A quantity whose value has the digits `value` is written with.
+            public static func quantity(
+                value: some Numeric & LosslessStringConvertible,
+                system: URL? = nil,
+                code: String? = nil,
+                unit: String? = nil
+            ) -> Self {
+                .quantity(value: digits(of: value), system: system, code: code, unit: unit)
+            }
+
+            private static func digits(of value: some Numeric & LosslessStringConvertible) -> Decimal {
+                guard let decimal = Decimal(shortestDigitsOf: value) else {
+                    preconditionFailure("A condition compares with a finite value within the range of Decimal, not \(value).")
+                }
+                return decimal
+            }
         }
         
         /// The lack of a condition.

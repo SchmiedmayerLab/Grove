@@ -10,7 +10,7 @@
 # Emits the selected Swift producer's R4 resources and validates them against the exact
 # adapter-inclusive grove-fhir package stack. No resources are uploaded.
 #
-# Usage: Scripts/validate-fhir-conformance.sh [healthkit|questionnaire|sensor|all]
+# Usage: Scripts/validate-fhir-conformance.sh [healthkit|providers|questionnaire|sensor|all]
 
 set -euo pipefail
 
@@ -20,16 +20,17 @@ cd "$(dirname "$0")/.."
 
 COMPONENT="${1:-${GROVE_FHIR_COMPONENT:-healthkit}}"
 GUIDES="${GROVE_FHIR_GUIDES:-$(pwd)/.fhir/grove-fhir}"
-# Grove pins a grove-fhir release by its version and by the commit its tag named when pinned. A tag can be moved, as
-# grove-fhir's 0.6.0 was, and a moved tag would change the contract checked here without any change to Grove.
-# .github/workflows/tests.yml defaults to the same version.
-PINNED_GROVE_FHIR_VERSION=0.9.0
-PINNED_GROVE_FHIR_COMMIT=805da4180ac1c42e8d5383a0e74d0f1e91a62a83
-GROVE_FHIR_REF="${GROVE_FHIR_REF:-$PINNED_GROVE_FHIR_VERSION}"
+# Grove pins grove-fhir by commit. A release is pinned by its version and by the commit its tag named when pinned: a tag
+# can be moved, as grove-fhir's 0.6.0 was, and a moved tag would change the contract checked here without any change to
+# Grove. An unreleased contract is pinned by its commit alone, with an empty version.
+# .github/workflows/tests.yml defaults to the same ref.
+PINNED_GROVE_FHIR_VERSION=0.10.0
+PINNED_GROVE_FHIR_COMMIT=9c640937afaae15933bd40e08262b739cd663ceb
+GROVE_FHIR_REF="${GROVE_FHIR_REF:-${PINNED_GROVE_FHIR_VERSION:-$PINNED_GROVE_FHIR_COMMIT}}"
 GUIDE_SOURCE="${GROVE_FHIR_GUIDE_SOURCE:-}"
 
 if [ "$COMPONENT" = "all" ]; then
-    for component in healthkit questionnaire sensor; do
+    for component in healthkit providers questionnaire sensor; do
         "$0" "$component"
     done
     exit 0
@@ -38,6 +39,7 @@ fi
 # One guide list per component; package names and ids derive from it below.
 case "$COMPONENT" in
     healthkit)     TEST_PACKAGE="GroveHealthKitFHIR"; GUIDE_NAMES=(mobile sensor clinical-records healthkit) ;;
+    providers)     TEST_PACKAGE="GroveFHIR"; GUIDE_NAMES=(mobile sensor providers withings oura google-health) ;;
     questionnaire) TEST_PACKAGE="GroveQuestionnaire"; GUIDE_NAMES=(questionnaire) ;;
     sensor)        TEST_PACKAGE="GroveSensorKitFHIR"; GUIDE_NAMES=(mobile sensor sensorkit) ;;
     *)
@@ -68,7 +70,8 @@ if [ -z "$EXPECTED_GROVE_FHIR_REF" ] || [ "$ACTUAL_GROVE_FHIR_REF" != "$EXPECTED
     echo "error: actual grove-fhir SHA is $ACTUAL_GROVE_FHIR_REF" >&2
     exit 1
 fi
-if [ "$GROVE_FHIR_REF" = "$PINNED_GROVE_FHIR_VERSION" ] && [ "$ACTUAL_GROVE_FHIR_REF" != "$PINNED_GROVE_FHIR_COMMIT" ]; then
+if [ -n "$PINNED_GROVE_FHIR_VERSION" ] && [ "$GROVE_FHIR_REF" = "$PINNED_GROVE_FHIR_VERSION" ] \
+    && [ "$ACTUAL_GROVE_FHIR_REF" != "$PINNED_GROVE_FHIR_COMMIT" ]; then
     echo "error: grove-fhir $GROVE_FHIR_REF names $ACTUAL_GROVE_FHIR_REF, not the pinned $PINNED_GROVE_FHIR_COMMIT" >&2
     echo "error: the tag was moved; review what changed before pinning the commit it names now" >&2
     exit 1
@@ -169,6 +172,11 @@ mkdir -p "$OUT"
 find "$OUT" -type f -delete
 
 echo "==> emitting $COMPONENT resources from Swift"
+# The provider tests write their records only into a folder they are given. xcodebuild passes a variable with the prefix
+# on to the tests without it.
+if [ "$COMPONENT" = "providers" ]; then
+    export TEST_RUNNER_GROVE_PROVIDER_FIXTURE_DIRECTORY="$OUT"
+fi
 ./Scripts/run-package-tests.sh "$TEST_PACKAGE" macOS >/dev/null
 
 count=$(find "$OUT" -name '*.json' | wc -l | tr -d ' ')

@@ -58,7 +58,10 @@ final class ChatInteractionUITests: XCTestCase {
         XCTAssert(app.buttons["Stop Generating"].waitForExistence(timeout: 3))
 
         // The field stays open while the answer arrives; what is written goes once the answer is in.
-        try app.textFields["Message Input Textfield"].enter(value: "And another thing", options: [.disableKeyboardDismiss])
+        // It asks for a slow answer too, so that answer is still arriving when the test looks for it: XCTest notices the
+        // queue go up to a second late, and each wait checks only a second in, which can outlast a quick answer.
+        let followUp = "And answer this one slowly too"
+        try app.textFields["Message Input Textfield"].enter(value: followUp, options: [.disableKeyboardDismiss])
         let queueButton = app.buttons["Queue Message"]
         XCTAssert(queueButton.waitForExistence(timeout: 2), "Mid-answer the send button queues the message.")
         queueButton.tap()
@@ -67,8 +70,68 @@ final class ChatInteractionUITests: XCTestCase {
         XCTAssert(app.buttons["Stop Generating"].exists, "The answer in flight goes on while a message waits.")
 
         XCTAssert(queuedMessage.waitForNonExistence(timeout: 40), "The queued message goes once the answer is in.")
-        XCTAssert(app.staticTexts["And another thing"].waitForExistence(timeout: 3), "The queued message is in the conversation.")
+        XCTAssert(app.staticTexts[followUp].waitForExistence(timeout: 3), "The queued message is in the conversation.")
         XCTAssert(app.buttons["Stop Generating"].waitForExistence(timeout: 3), "The queued message gets an answer of its own.")
+    }
+
+    func testWhatIsTypedWhileSendingStartsTheNextMessage() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--testMode", "--sendWhileTyping"]
+        let textField = app.textFields["Message Input Textfield"]
+        XCTAssert(app.launchAndWait(for: textField), "The chat did not come up after launch.")
+        let emptyValue = textField.value as? String
+
+        textField.tap()
+        // The test app taps Send at the exclamation mark. Digits, as autocorrection leaves them alone.
+        textField.typeText("Answer slowly!0123456789")
+        XCTAssert(app.staticTexts["Answer slowly!"].waitForExistence(timeout: 3))
+        XCTAssertEqual(textField.value as? String, "0123456789", "Only what was typed after tapping Send is left in the field.")
+
+        let queueButton = app.buttons["Queue Message"]
+        XCTAssert(queueButton.waitForExistence(timeout: 3), "What is left in the field can be sent.")
+        queueButton.tap()
+        XCTAssert(app.descendants(matching: .any)["Queued Message"].waitForExistence(timeout: 3))
+        XCTAssertEqual(textField.value as? String, emptyValue, "Queueing a message empties the field.")
+
+        // Fails unless the field still has the keyboard.
+        textField.typeText("Done")
+        XCTAssertEqual(textField.value as? String, "Done")
+    }
+
+    func testAConfirmedCompositionLeavesTheFieldWhenSent() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--testMode", "--composeOnFocus"]
+        let textField = app.textFields["Message Input Textfield"]
+        XCTAssert(app.launchAndWait(for: textField), "The chat did not come up after launch.")
+        let emptyValue = textField.value as? String
+
+        textField.tap()
+        let entered = expectation(for: NSPredicate(format: "value == %@", "にほん"), evaluatedWith: textField)
+        wait(for: [entered], timeout: 5)
+        // Long after the word was confirmed: nothing is being typed when the message goes.
+        sleep(2)
+        app.buttons["Send Message"].tap()
+        XCTAssert(app.staticTexts["にほん"].waitForExistence(timeout: 3))
+        XCTAssertEqual(textField.value as? String, emptyValue, "Sending a message empties the field.")
+    }
+
+    func testAQueuedMessageIsTakenBackInFrontOfTheDraft() throws {
+        let app = XCUIApplication()
+        let textField = app.textFields["Message Input Textfield"]
+
+        try textField.enter(value: "Answer slowly", options: [.disableKeyboardDismiss])
+        app.buttons["Send Message"].tap()
+        XCTAssert(app.buttons["Stop Generating"].waitForExistence(timeout: 3))
+        try textField.enter(value: "Queued", options: [.disableKeyboardDismiss])
+        app.buttons["Queue Message"].tap()
+        try textField.enter(value: "Draft", options: [.disableKeyboardDismiss])
+
+        app.buttons["Edit Queued Message"].tap()
+        XCTAssert(app.descendants(matching: .any)["Queued Message"].waitForNonExistence(timeout: 3))
+        XCTAssertEqual(textField.value as? String, "Queued\nDraft")
+
+        textField.typeText(" and more")
+        XCTAssertEqual(textField.value as? String, "Queued\nDraft and more", "Typing goes on at the end.")
     }
 
     func testSeveralQueuedMessagesStackAndFanOut() throws {

@@ -178,4 +178,42 @@ final class BasicTests: TestAppUITests, @unchecked Sendable {
         questionnaire.section.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.25)).tap()
         XCTAssert(waitUntil(timeout: 3) { !app.keyboards.firstMatch.exists }, "a tap beside the fields lets it go")
     }
+
+    /// A number's row leads into its field: a tap on the unit beside the field types into it, from another field too.
+    @MainActor
+    func testATapOnTheUnitTypesIntoTheNumberField() throws {
+        launchAppAndStartExample("Simple Number Entry", in: .modelValues)
+        let integerField = questionnaire.question("t0").element.textFields.firstMatch
+        let decimalField = questionnaire.question("t1").element.textFields.firstMatch
+        XCTAssert(waitUntil(timeout: 10) { decimalField.exists })
+        // The unit is drawn just past the field's trailing edge, and is hidden from accessibility.
+        let unit = decimalField.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: 16, dy: 0))
+
+        integerField.tap()
+        guard waitUntil(timeout: 3, { app.keyboards.firstMatch.exists }) else {
+            throw XCTSkip("A hardware keyboard is attached; there is no keyboard to watch.")
+        }
+        unit.tap()
+        XCTAssert(waitUntil(timeout: 3) { decimalField.hasKeyboardFocus }, "the tap moves the keyboard over from another field")
+        XCTAssert(app.keyboards.firstMatch.exists, "and keeps it up on the way")
+        unit.tap()
+        XCTAssert(decimalField.hasKeyboardFocus, "a tap on the focused field's unit keeps the field focused")
+        XCTAssert(app.keyboards.firstMatch.exists, "and keeps the keyboard")
+
+        questionnaire.dismissKeyboard()
+        XCTAssert(waitUntil(timeout: 3) { !app.keyboards.firstMatch.exists })
+        unit.tap()
+        XCTAssert(waitUntil(timeout: 3) { app.keyboards.firstMatch.exists }, "a tap on the unit brings the keyboard back")
+        XCTAssert(decimalField.hasKeyboardFocus, "for the field beside it")
+        app.typeText("7")
+        XCTAssertEqual(questionnaire.question("t1").fieldValue, "7")
+    }
+}
+
+
+extension XCUIElement {
+    /// Whether typing goes into this element; XCTest knows, but offers it only to predicates.
+    fileprivate var hasKeyboardFocus: Bool {
+        (value(forKey: "hasKeyboardFocus") as? Bool) ?? false
+    }
 }

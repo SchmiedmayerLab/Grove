@@ -97,7 +97,7 @@ You can learn more about modules in the <doc:Module> documentation.
 - <doc:Initial-Setup>
 - ``GroveAppDelegate``
 - ``Configuration``
-- ``SwiftUICore/View/grove(_:)``
+- ``SwiftUICore/View/grove(_:)-(GroveAppDelegate)``
 
 ### Essential Concepts
 

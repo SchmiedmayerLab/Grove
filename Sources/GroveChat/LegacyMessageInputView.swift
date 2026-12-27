@@ -12,13 +12,14 @@ import SwiftUI
 
 /// The pre-Liquid-Glass message composer, used on platforms that don't offer the glass material.
 @available(iOS 18, macOS 15, watchOS 11, *)
-struct LegacyMessageInputView: View {
+struct LegacyMessageInputView: View { // swiftlint:disable:this type_body_length
     @Binding private var chat: Chat
     private let placeholder: LocalizedStringResource
     private let speechToText: Bool
 
     @State private var speechRecognizer = SpeechRecognizer()
     @State private var message: String = ""
+    @State private var field = ComposerField()
     /// A passage of an earlier message the participant is asking about, staged until the message goes.
     @State private var quotation: String?
     /// What was written before dictation began, to fall back to if it is cancelled.
@@ -117,8 +118,10 @@ struct LegacyMessageInputView: View {
             }
             .accessibilityLabel(Text("MESSAGE_INPUT_TEXTFIELD", bundle: .module))
             .focused($textFieldIsFocused)
+            .composerField(field)
             .modifier(QuotationPickup(quotation: $quotation, isFocused: $textFieldIsFocused))
             .lineLimit(1...5)
+            .readableMessageWidth()
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
             .background(.thinMaterial, in: .rect(cornerRadius: 20, style: .continuous))
@@ -143,6 +146,7 @@ struct LegacyMessageInputView: View {
             }
             sendButton
         }
+        .centeredComposerRow()
     }
 
     private var sendButton: some View {
@@ -235,7 +239,11 @@ struct LegacyMessageInputView: View {
         }
         speechRecognizer.stop()
         let draft = QueuedMessage(text: message.trimmingCharacters(in: .whitespacesAndNewlines), quotation: quotation, attachments: [])
-        message = ""
+        // Empties the field. `message = ""` is not enough on iOS: SwiftUI has a bug where a `TextField` that is being edited
+        // can keep showing its old text although the bound text is empty, for example after a word confirmed by an input
+        // method. Keys typed right after tapping Send can also bring the sent text back. `replaceText` therefore also
+        // empties the text view behind the field, and whatever is typed from here on starts the next message.
+        $message.replaceText(with: "", in: field)
         quotation = nil
         if isGenerating || !queue.messages.isEmpty {
             queue.messages.append(draft)
@@ -261,7 +269,8 @@ struct LegacyMessageInputView: View {
     /// Takes a queued message back into the field, ahead of whatever is being written there.
     private func edit(_ queuedMessage: QueuedMessage) {
         queue.messages.removeAll { $0.id == queuedMessage.id }
-        message = [queuedMessage.text, message].filter { !$0.isEmpty }.joined(separator: "\n")
+        let text = [queuedMessage.text, message].filter { !$0.isEmpty }.joined(separator: "\n")
+        $message.replaceText(with: text, in: field)
         quotation = queuedMessage.quotation ?? quotation
         textFieldIsFocused = true
     }

@@ -7,6 +7,7 @@
 //
 
 public import Foundation
+public import GroveFoundation
 
 
 /// Represents the context of an ``LLMSession``.
@@ -190,6 +191,15 @@ extension LLMContext {
         interactionId: LLMInteractionId? = nil
     ) {
         storage.append(.init(id: id, date: date, role: .user, interactionId: interactionId, content: userMessage, complete: true))
+    }
+
+    /// Attaches document bytes as a user message, which a chat shows by the document's name.
+    ///
+    /// The generation session must support inline file attachments. The bytes travel in the request, a third larger as
+    /// base64, and again in every later request that replays the context, as with disabled response storage. Grove sets no
+    /// limit of its own, so keep documents within the provider's.
+    public mutating func append(userFile data: Data, filename: String, contentType: MIMEType) {
+        storage.append(.init(fileData: data, contentType: contentType, filename: filename))
     }
 
     /// Appends an assistant output delta to the context, creating a new entity if necessary.

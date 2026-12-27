@@ -409,7 +409,15 @@ extension QuestionnaireSheetNavigator.Question {
         guard let editor = freeTextField(file: file, line: line) else {
             return
         }
+        let focused = NSPredicate(format: "hasKeyboardFocus == YES")
         tap(editor)
+        if !waitUntil(timeout: 2, { focused.evaluate(with: editor) }) {
+            tap(editor)
+        }
+        guard waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout, { focused.evaluate(with: editor) }) else {
+            XCTFail("The free-text field for question '\(linkId)' did not gain keyboard focus.", file: file, line: line)
+            return
+        }
         editor.typeText(text)
         navigator.dismissKeyboard()
     }

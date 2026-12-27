@@ -175,6 +175,10 @@ try await disclosing.export(
 }
 ```
 
+``SensorKitFHIRExporter/Options/sleepSessionIdentifier`` discloses the exact `SRSleepSession.identifier` on a sleep session's Observation, under a system of its own that names the sleep sessions of this installation's SensorKit store.
+An Observation carries one governed source identifier, so on a session that states its identifier, this one takes the place of the record id.
+Neither disclosure changes a Grove identity.
+
 A record that cannot be converted is reported as ``SensorKitFHIRExporter/Export/Outcome/refused(_:)`` and the export continues; its ``SensorKitConversionError/diagnostic`` is one registered producer rule.
 
 A retry is exact when its record's `version` repeats.
@@ -183,13 +187,13 @@ The conformance lane in `Scripts/validate-fhir-conformance.sh` proves this adapt
 
 ### Publish an anchored batch
 
-`SensorKit.fetchAnchored(_:batchSize:)` in `GroveSensorKit` delivers each batch with its `info`, whose acquisition coordinate survives a restart, and advances its query anchor only when you call `acknowledge()`.
+`SensorKit.fetchAnchored(_:acquisitionNamespace:batchSize:initialStartDate:ecgProcessingLimits:)` in `GroveSensorKit` delivers each batch with its `info`, whose acquisition coordinate survives a restart, and advances its query anchor only when you call `acknowledge()`.
 One batch becomes records in one of two ways:
 
-- **One record per batch.** A tabular stream (accelerometer, ambient light, ambient pressure, heart rate, pedometer) becomes one ``SensorKitTabularRecording`` from all its samples, and a photoplethysmogram batch one ``SensorKitPreparedPPGRecording`` from `SensorKitPPGRecording(samples:).prepared()`. A rotation-rate batch becomes one ``SensorKitRotationRateRecord`` from its samples, which exposes no `retryEvidence`, so digest the samples you pass. The record's ordinal is 0.
-- **One record per sample.** A visit, an on-wrist event, a device-usage report and an ECG session each become one ``SensorKitPreparedStructuredRecord``, and a wrist-temperature session one ``SensorKitTabularRecording``; each takes the zero-based position of its sample in the batch as its ordinal.
+- **One record per batch.** A tabular stream (accelerometer, ambient light, ambient pressure, heart rate, pedometer, headphone motion, headphone settings) becomes one ``SensorKitTabularRecording`` from all its samples, and a photoplethysmogram batch one ``SensorKitPreparedPPGRecording`` from `SensorKitPPGRecording(samples:).prepared()`. A rotation-rate batch becomes one ``SensorKitRotationRateRecord`` from its samples, which exposes no `retryEvidence`, so digest the samples you pass. The record's ordinal is 0.
+- **One record per sample.** A visit, an on-wrist event, a sleep session, a messages-usage or phone-usage report, a device-usage report and an ECG session each become one ``SensorKitPreparedStructuredRecord``, and a wrist-temperature session one ``SensorKitTabularRecording``; each takes the zero-based position of its sample in the batch as its ordinal. ``SensorKitPreparedStructuredFile`` writes the native evidence of a device-usage report or an ECG session directly into a recording file.
 
-The other record cases, such as messages or phone usage, keyboard metrics, sleep sessions and a raw recording, take values you assemble; digest exactly what you pass.
+The other record cases, such as keyboard metrics and a raw recording, take values you assemble; digest exactly what you pass.
 
 ``SensorKitSourceRecordID/derived(acquisitionBatch:sourceToken:deviceProductType:recordOrdinal:)`` names each record from the batch's coordinate, the stream's catalog token (`SensorKitCatalog.sourceToken(for:)`), the batch's device product type and that ordinal, never from its content.
 A fresh query anchor starts a random stream partition of its own, which the coordinate states, so a reinstall names no record of an earlier installation although its cursor restarts at the same place.
@@ -197,10 +201,14 @@ A fresh query anchor starts a random stream partition of its own, which the coor
 Your digest keeps one name meaning one content.
 Each preparation exposes `retryEvidence`, the bytes Grove derives the record from.
 Digest them, persist the digest beside the record's id, and on a redelivery of the batch fail the batch when a digest differs: SensorKit may change records inside an unacknowledged boundary, and only this digest stops an id from naming other content.
-An ECG session's evidence covers its identifier, states and waveform; its start, sampling frequency, lead and guidance enter its record too, so digest them beside it.
+An ECG session's evidence covers its identifier, states and waveform, followed by its start, sampling frequency, lead and guidance, which its record states too.
+A sleep session's evidence covers its stored time, start, duration and native identifier.
+
+Persist a ``SensorKitBatchSnapshot`` of the application, host and source devices, the time zone and the conversion instant before the first conversion of a batch, and convert a redelivery with the decoded snapshot, so the retry states the same facts.
 
 Failing a batch means throwing before `acknowledge()`: the anchor stays, and the batch is reissued after a restart under the same coordinate and ids.
-A batch whose digests drifted can never be acknowledged as it was first delivered; abandon it with `SensorKit.discardPendingBatches(for:)`, which keeps the acknowledged cursor and fetches the same range again under new coordinates, so new ids.
+The reissued batch holds the same samples while SensorKit returns the same fetch results up to the batch's boundary; data recorded after the batch does not change it. An ECG batch whose last session was delivered without its end state also depends on what followed that session, as the ECG Sessions section of the GroveSensorKit documentation describes.
+A batch whose digests drifted, or whose redelivery fails with `QueryAnchorAcknowledgementError.pendingBatchMismatch`, can never be acknowledged as it was first delivered; abandon it with `SensorKit.discardPendingBatches(for:acquisitionNamespace:)`, which keeps the acknowledged cursor and fetches the same range again under new coordinates, so new ids.
 
 A tabular batch, with `retryLog` standing for your app's durable store of each batch's digests, time zone and conversion instant, and `stageSidecar` for your upload of the bytes:
 
@@ -244,15 +252,15 @@ A structured stream prepares each sample instead, such as `try SensorKitPrepared
 
 A sidecar keeps large bytes out of the record: the DocumentReference states the path you chose as `Attachment.url`, verbatim, with the bytes' size and SHA-1, and never fetches or carries them.
 The path is a relative reference your deployment resolves, typically against the storage root you upload sidecars to, so ship the bytes there, unchanged, before the batch is acknowledged, and keep them immutable; a receiver checks what it fetched against the size and hash.
-A path must be relative, with no empty, `.` or `..` segment, query or fragment.
+A path must be relative, with no empty, `.` or `..` segment, query, fragment or percent-encoded byte.
 
 The exporter has no retraction: it takes no input that names a record to take back.
 
 ### Declare native recording bytes
 
 Opaque native bytes can carry identifying or sensitive provider content.
-Creating ``SensorKitNativeRecording`` therefore requires one explicit ``SensorRawPayloadAdmission``: caller-authorized opaque disclosure or verified sanitized input.
-Grove does not inspect or sanitize those bytes, and the admission choice is never serialized.
+Creating ``SensorKitNativeRecording`` therefore requires one explicit `GroveFHIRContract.RecordingPayloadAdmission`: caller-authorized opaque disclosure or verified sanitized input.
+Grove validates the registered payload grammar but does not sanitize sensitive content. The admission choice is never serialized.
 The registered format determines the media types that the payload is allowed to use, and formats with one representation derive their media type automatically:
 
 ```swift
@@ -269,6 +277,59 @@ Some registry formats admit more than one exact media type.
 A producer can use such a format only when its generated adapter row admits that format, and it must then supply one of the registered media types explicitly.
 Construction rejects an unregistered media type and does not infer a FHIR release from payload bytes.
 If the source payload already is a complete R4 `collection` Bundle, declare the registry's `sensor-sample-collection-bundle` format; its initializer validates that envelope before conversion.
+
+### File-backed sidecars
+
+A recording that is already stored in a file is attached as a `GroveFHIRContract.RecordingFile` snapshot, which validation, hashing, conversion and later readers all use, even if the original file changes or is removed:
+
+```swift
+func prepareRotationRecording(
+    from sourceURL: URL,
+    maximumByteCount: Int,
+    admission: RecordingPayloadAdmission
+) throws -> SensorKitNativeRecording {
+    let file = try RecordingFile.stage(copying: sourceURL, maximumByteCount: maximumByteCount)
+    return try SensorKitNativeRecording(
+        title: "Rotation recording",
+        format: .triaxialRotationSamples,
+        payload: .file(path: "recordings/rotation.csv", contents: file),
+        admission: admission
+    )
+}
+```
+
+A file payload states the same relative URL, size and SHA-1 attachment checksum as a Data sidecar, and it embeds neither the bytes nor a local path. Validation and summaries read every row, so call them from a background executor, including for Data payloads.
+
+| Payload | Validation and summary memory |
+| --- | --- |
+| Registered CSV | Incremental parsing, with at most 4 MiB per encoded row and 1 MiB per decoded field. An accelerometer summary counts the distinct batches in memory: at most 1,000,000 per recording from at most 16 devices, retained in about 16.3 MiB for one device and at most about 20.7 MiB plus each device's name and up to a memory page per device; a set that grows briefly also holds its previous buckets, at most about 8.1 MiB more. A recording that states more cannot be summarized, and creating its record throws a ``SensorKitSummaryError``. |
+| JSON and PPG | Complete decoding, limited to 64 MiB before allocation. A larger payload is refused. |
+| CDA documents and source files | Byte-preserved; Grove does not decode them. |
+
+The limits apply to Data and file payloads alike, and no path truncates bytes or splits a recording to satisfy one.
+
+### Generate a tabular recording directly into a file
+
+``SensorKitTabularRecording/File`` consumes a sample sequence once with the field mapping of ``SensorKitTabularRecording`` and writes the CSV directly into a recording file, so its bytes, retry evidence and FHIR output equal those of the Data representation:
+
+```swift
+let recording = try SensorKitTabularRecording.File(
+    samples: batch.samples,
+    deviceProductType: batch.info.device.productType,
+    maximumByteCount: recordingByteBudget
+)
+var retryHasher = SHA256()
+try recording.readRetryEvidenceChunks { retryHasher.update(data: $0) }
+let record = try recording.sensorKitRecord(
+    sourceRecordID: sourceRecordID,
+    title: "Accelerometer",
+    sidecarPath: sidecarPath,
+    admission: .callerAuthorizedOpaquePayload
+)
+try recording.file.readChunks { try destination.write(contentsOf: $0) }
+```
+
+For a wrist-temperature session, `readRetryEvidenceChunks` includes the algorithm-version prefix, which the sidecar bytes don't. Disk, batch-limit, byte-budget and cancellation failures are not clinical refusals: they abort publication and leave the batch available for a retry. A batch-limit failure repeats for the same recording, so fetch its samples in smaller batches.
 
 ### What converts
 
@@ -292,7 +353,7 @@ On iOS, typed initializers map Grove's already-fetched safe representations into
 | Study enrollment | `StudyEnrollment` |
 | Application, host and recording device | `ApplicationDevice`, `HostDevice`, `RecordingDevice` |
 | Writer | the converting application, which SensorKit records as the assembler |
-| Governed source identifier | `GovernedSourceIdentifierDisclosurePolicy` on ``SensorKitFHIRExporter/Options/nativeIdentifier`` |
+| Governed source identifier | `GovernedSourceIdentifierDisclosurePolicy` on ``SensorKitFHIRExporter/Options/nativeIdentifier`` and ``SensorKitFHIRExporter/Options/sleepSessionIdentifier`` |
 | Producer diagnostic | `ProducerDiagnostic` from ``SensorKitConversionError/diagnostic`` |
 
 ## Topics
@@ -304,18 +365,20 @@ On iOS, typed initializers map Grove's already-fetched safe representations into
 - ``SensorKitRecord``
 - ``SensorKitSourceRecordID``
 - ``SensorKitNativeRecording``
-- ``SensorRawPayloadAdmission``
 
 ### Preparing fetched batches
 
 - ``SensorKitTabularRecording``
+- ``SensorKitTabularRecording/File``
 - ``SensorKitPreparedPPGRecording``
 - ``SensorKitPreparedStructuredRecord``
+- ``SensorKitPreparedStructuredFile``
 - ``SensorKitRecordingLocation``
+- ``SensorKitBatchSnapshot``
+- ``SensorKitSummaryError``
 
 ### Recording payloads
 
-- ``RecordingCSVReader``
 - ``RecordingBinaryReader``
 - ``RecordingBinaryWriter``
 - ``SensorKitPPGRecording``
@@ -324,3 +387,4 @@ On iOS, typed initializers map Grove's already-fetched safe representations into
 
 - ``SensorKitCatalog``
 - ``SensorKitCatalogEntry``
+- ``SensorKitOutputDefinition``

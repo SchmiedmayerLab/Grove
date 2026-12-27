@@ -285,7 +285,9 @@ extension QuestionnaireSheetNavigator {
     /// The one prominent button floating over the foot of the page on screen.
     ///
     /// Every page in the stack keeps its own, and a follow-up question stacks another sheet on
-    /// top of them all, so the last match is the one the participant can reach.
+    /// top of them all, so the last match is the one the participant can reach. It stays at the foot
+    /// of the screen while the keyboard is up, under it, so the taps below let the keyboard go first;
+    /// a number field also only writes its answer once it lets the keyboard go.
     public var primaryAction: XCUIElement {
         app.buttons.lastMatch(identifier: "PrimaryAction")
     }
@@ -342,6 +344,7 @@ extension QuestionnaireSheetNavigator {
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
+        dismissKeyboard()
         guard waitUntilReadiness(.ready, timeout: timeout) else {
             XCTFail("The page is not ready to advance; it reports '\(readiness?.rawValue ?? "nothing")'.", file: file, line: line)
             return
@@ -368,6 +371,7 @@ extension QuestionnaireSheetNavigator {
     /// by marking every question that blocks the page and bringing the first of them into view.
     /// On an unfinished page this returns once the page has come to rest there.
     public func tapPrimaryAction() {
+        dismissKeyboard()
         let isUnfinished = readiness == .incomplete
         primaryAction.tap()
         guard isUnfinished else {

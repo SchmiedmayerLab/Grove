@@ -115,8 +115,6 @@ self-hosted = [0.1, 0.1, 3.5, 5.2]
 "GroveViews (macOS)" = { github-hosted = 6.9, self-hosted = 2.3 }
 "GroveViews (watchOS)" = { github-hosted = 9.5, self-hosted = 2.6 }
 "GroveViews UI (iOS)" = { self-hosted = 29.7 }
-"ResearchKitOnFHIR (iOS)" = { github-hosted = 14.8, self-hosted = 4.6 }
-"ResearchKitOnFHIR UI (iOS)" = { self-hosted = 10.7 }
 "RuntimeAssertions (iOS)" = { self-hosted = 5.8 }
 "RuntimeAssertions (macOS)" = { self-hosted = 3.7 }
 "RuntimeAssertions (watchOS)" = { self-hosted = 2.9 }

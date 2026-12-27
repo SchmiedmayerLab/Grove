@@ -60,6 +60,25 @@ struct DocumentPlan: Sendable {
         value < 0 ? .absent : .number(value)
     }
 
+    static func locationFields(_ fix: CLLocation) -> [RecordingCSVWriter.Field] {
+        [
+            .timestamp(fix.timestamp),
+            .number(fix.coordinate.latitude),
+            .number(fix.coordinate.longitude),
+            .number(fix.altitude),
+            Self.reported(fix.horizontalAccuracy),
+            Self.reported(fix.verticalAccuracy),
+            Self.reported(fix.speed),
+            Self.reported(fix.speedAccuracy),
+            Self.reported(fix.course),
+            Self.reported(fix.courseAccuracy)
+        ]
+    }
+
+    static func heartbeatFields(_ beat: HealthKitFHIRExporter.Record.Heartbeat, start: TimeInterval) -> [RecordingCSVWriter.Field] {
+        [.number(start + beat.timeSinceSeriesStart), .integer(beat.precededByGap ? 1 : 0)]
+    }
+
     /// A heartbeat series' beats in the plan's format, the registry's `beat-interval-series` column schema: one row per
     /// beat, its instant in epoch seconds and whether a gap preceded it. A series without beats is refused.
     func beatIntervals(seriesStart: Date, heartbeats: [HealthKitFHIRExporter.Record.Heartbeat]) throws -> Data {
@@ -71,7 +90,7 @@ struct DocumentPlan: Sendable {
         // and reading it back as epoch seconds rounds twice and moves the beat.
         let start = seriesStart.timeIntervalSince1970
         for beat in heartbeats {
-            try writer.append([.number(start + beat.timeSinceSeriesStart), .integer(beat.precededByGap ? 1 : 0)])
+            try writer.append(Self.heartbeatFields(beat, start: start))
         }
         return writer.data()
     }
@@ -85,18 +104,7 @@ struct DocumentPlan: Sendable {
         }
         var writer = try RecordingCSVWriter(format: format)
         for fix in locations {
-            try writer.append([
-                .timestamp(fix.timestamp),
-                .number(fix.coordinate.latitude),
-                .number(fix.coordinate.longitude),
-                .number(fix.altitude),
-                Self.reported(fix.horizontalAccuracy),
-                Self.reported(fix.verticalAccuracy),
-                Self.reported(fix.speed),
-                Self.reported(fix.speedAccuracy),
-                Self.reported(fix.course),
-                Self.reported(fix.courseAccuracy)
-            ])
+            try writer.append(Self.locationFields(fix))
         }
         return writer.data()
     }
@@ -105,6 +113,24 @@ struct DocumentPlan: Sendable {
     /// or ``locationTrack(_:)`` serialized.
     func document(recording: Data) throws -> DocumentReference {
         try document(recording, title: title, contentType: format.registeredContentType)
+    }
+
+    /// References the complete immutable recording under the title and media type it was staged with, without
+    /// embedding its bytes or rewriting its sample envelope.
+    func document(recording: HealthKitRecordingFile) throws -> DocumentReference {
+        guard recording.format == format, let size = Int32(exactly: recording.file.byteCount) else {
+            throw HealthKitConversionError.ValueFailure.shapeInvalid
+        }
+        let attachment = Attachment(
+            contentType: recording.contentType.asFHIRStringPrimitive(),
+            hash: FHIRPrimitive(Base64Binary(with: recording.file.attachmentSHA1)),
+            size: FHIRPrimitive(FHIRUnsignedInteger(size)),
+            title: recording.title.asFHIRStringPrimitive(),
+            url: FHIRPrimitive(FHIRURI(stringLiteral: recording.relativePath))
+        )
+        var document = skeleton
+        document.content = [DocumentReferenceContent(attachment: attachment, format: formatCoding)]
+        return document
     }
 
     /// The document carrying `payload` under `title`, with its SHA-1 hash and size.
@@ -138,22 +164,23 @@ extension DocumentPlan {
         }
     }
 
-    /// The document carrying a clinical record's provider-issued FHIR resource: one JSON resource of an admitted
-    /// release, typed by that release's media type. Grove never converts or claims conformance over it.
-    func document(_ record: HKClinicalRecord) throws -> DocumentReference {
+    /// A clinical record's provider-issued FHIR resource and the media type of its release: one JSON resource of an
+    /// admitted release. Grove never converts or claims conformance over it.
+    func payload(_ record: HKClinicalRecord) throws(HealthKitConversionError) -> (data: Data, contentType: String) {
         guard let resource = record.fhirResource else {
-            throw HealthKitConversionError.clinicalRecord(.empty)
+            throw .clinicalRecord(.empty)
         }
         guard let release = Self.releaseCode(resource.fhirVersion.fhirRelease),
+              let contentType = HealthKitContract.clinicalFHIRContentTypeByRelease[release],
               HealthKitContract.admittedClinicalFHIRReleaseCodes.contains(release) else {
-            throw HealthKitConversionError.clinicalRecord(.unsupportedRelease)
+            throw .clinicalRecord(.unsupportedRelease)
         }
         do {
             try FHIRJSONResourcePayload.validate(resource.data)
         } catch {
-            throw HealthKitConversionError.clinicalRecord(.undecodable)
+            throw .clinicalRecord(.undecodable)
         }
-        return try document(resource.data, title: title, contentType: HealthKitContract.clinicalFHIRContentTypeByRelease[release])
+        return (resource.data, contentType)
     }
 
     /// The document carrying one file HealthKit stores with a clinical record of this plan's type, beside the record's
@@ -204,14 +231,26 @@ extension DocumentPlan {
         return document
     }
 
-    /// The document carrying a CDA document, under the title it states, else the plan's. Only an `HKDocumentQuery`
-    /// that asked for document data fills one in, so a sample from any other query is refused as empty.
-    func document(_ sample: HKCDADocumentSample) throws -> DocumentReference {
+    /// A CDA document's bytes and the title it states, else the plan's. Only an `HKDocumentQuery` that asked for
+    /// document data fills them in, so a sample from any other query is refused as empty.
+    func payload(_ sample: HKCDADocumentSample) throws(HealthKitConversionError) -> (data: Data, title: String) {
         guard let document = sample.document, let data = document.documentData, !data.isEmpty else {
-            throw HealthKitConversionError.clinicalRecord(.empty)
+            throw .clinicalRecord(.empty)
         }
         let stated = document.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return try self.document(data, title: stated.isEmpty ? title : stated, contentType: format.registeredContentType)
+        return (data, stated.isEmpty ? title : stated)
+    }
+
+    /// The document carrying a clinical record's provider-issued FHIR resource, typed by its release's media type.
+    func document(_ record: HKClinicalRecord) throws -> DocumentReference {
+        let payload = try payload(record)
+        return try document(payload.data, title: title, contentType: payload.contentType)
+    }
+
+    /// The document carrying a CDA document, under the title it states, else the plan's.
+    func document(_ sample: HKCDADocumentSample) throws -> DocumentReference {
+        let payload = try payload(sample)
+        return try document(payload.data, title: payload.title, contentType: format.registeredContentType)
     }
 }
 #endif

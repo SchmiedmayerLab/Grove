@@ -51,6 +51,12 @@ struct PageNaming: ViewModifier {
     let subtitle: String?
     let inBar: Bool
 
+    /// The name of the page that asks about one selected option, in the language its questions render in.
+    static func followUpTitle(for optionTitle: String, language: String?, sheetLocale: Locale) -> String {
+        LocalizedStringResource("Follow-Up: \(optionTitle)", bundle: .atURL(from: .module))
+            .localizedString(inQuestionnaireLanguage: language, sheetLocale: sheetLocale)
+    }
+
     func body(content: Content) -> some View {
         if inBar {
             content
@@ -83,7 +89,7 @@ extension QuestionnaireSectionView {
             let shortNames = [soleVisibleGroup?.shortTitle, section.shortTitle].compactMap { $0?.resolved(in: language) }
             return shortNames.first { !$0.isEmpty } ?? questionnaire.metadata.title.resolved(in: language)
         case .answerNestedQuestions(parentTask: _, let selectedOptionTitle, sections: _):
-            return String(localized: "Follow-Up: \(selectedOptionTitle)", bundle: .module)
+            return PageNaming.followUpTitle(for: selectedOptionTitle, language: language, sheetLocale: locale)
         }
     }
 

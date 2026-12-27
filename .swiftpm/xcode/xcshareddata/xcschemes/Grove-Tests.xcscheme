@@ -20,9 +20,6 @@
             reference = "container:Tests/TestPlans/GroveHealthKitFHIR.xctestplan">
          </TestPlanReference>
          <TestPlanReference
-            reference = "container:Tests/TestPlans/ResearchKitOnFHIR.xctestplan">
-         </TestPlanReference>
-         <TestPlanReference
             reference = "container:Tests/TestPlans/Grove.xctestplan">
          </TestPlanReference>
          <TestPlanReference
@@ -63,6 +60,9 @@
          </TestPlanReference>
          <TestPlanReference
             reference = "container:Tests/TestPlans/GroveLLM.xctestplan">
+         </TestPlanReference>
+         <TestPlanReference
+            reference = "container:Tests/TestPlans/GroveLegacyIdentifiers.xctestplan">
          </TestPlanReference>
          <TestPlanReference
             reference = "container:Tests/TestPlans/GroveLicense.xctestplan">

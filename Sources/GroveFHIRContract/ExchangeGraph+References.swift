@@ -39,6 +39,10 @@ extension ExchangeGraph {
         Canonicals.retractionTargetRoleCodeSystem
     ].compactMap { $0.value?.url.absoluteString })
     private static let roleSystem = Canonicals.identifierRoleCodeSystemValue
+    /// The reference policy's data-absent references at `Observation.hasMember`.
+    private static let dataAbsentMemberPolicies = ExchangeContract.dataAbsentReferences.filter {
+        $0.resourceType == ResourceType.observation.rawValue && $0.path == "hasMember"
+    }
 
     static func validateGovernedReferenceTargets(
         entries: [BundleEntry],
@@ -123,7 +127,17 @@ extension ExchangeGraph {
         if let literal = observation.device?.reference?.value?.string, !context.recordingDeviceURLs.contains(literal) {
             throw .ruleViolation(.mobileExchangeReferenceTargetType)
         }
-        try validateReferences(observation.hasMember ?? [], expected: [.observation], context: context)
+        // A member that carries only a data-absent reason names no target; the guide admits one only as the single
+        // `hasMember` entry, where its reference policy lists the path and the Observation's profile. Beside other
+        // members it is validated as an ordinary reference and refused for its shape.
+        var members = observation.hasMember ?? []
+        if members.count == 1, let member = members.first {
+            let profiles = observation.meta?.profile ?? []
+            if dataAbsentMemberPolicies.contains(where: { $0.admits(member, profiles: profiles) }) {
+                members = []
+            }
+        }
+        try validateReferences(members, expected: [.observation], context: context)
         try validateReferences(
             observation.derivedFrom ?? [],
             expected: [.documentReference, .observation, .questionnaireResponse],

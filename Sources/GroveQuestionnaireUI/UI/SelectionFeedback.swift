@@ -40,26 +40,28 @@ enum SelectionFeedback {
     ///   - apply: Writes the answer into the responses.
     ///   - advance: Moves the participant on. Pass `nil` for an answer that leaves them where they are —
     ///     clearing a choice, or ticking one box of several.
+    /// - Returns: The scheduled advance, if it will run after this call returns.
+    @discardableResult
     @MainActor
     static func record(
         reduceMotion: Bool,
         _ apply: () -> Void,
         thenAdvance advance: (() -> Void)?
-    ) {
+    ) -> Task<Void, Never>? {
         guard !reduceMotion else {
             apply()
             advance?()
-            return
+            return nil
         }
         guard let advance else {
             withAnimation(confirmation, apply)
-            return
+            return nil
         }
         // Moving on is timed against the confirmation rather than driven by its completion handler:
         // where nothing animates — a UI test host among them — that handler never runs, and the
         // participant is left on a page that should have moved.
         withAnimation(confirmation, apply)
-        Task { @MainActor in
+        return Task { @MainActor in
             try? await Task.sleep(for: advanceDelay)
             advance()
         }

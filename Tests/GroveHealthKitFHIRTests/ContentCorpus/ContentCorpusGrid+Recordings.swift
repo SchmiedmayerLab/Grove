@@ -194,6 +194,10 @@ extension ContentCorpusGrid {
             ("symptoms/duplicate-source", symptoms(present, [symptom(chest, 2, 0xE1), symptom(fatigue, 2, 0xE1)])),
             ("symptoms/unexpected", symptoms(HKElectrocardiogram.SymptomsStatus.none.rawValue, [symptom(chest, 2, 0xE1)])),
             ("symptoms/required", symptoms(present, [])),
+            ("symptoms/unreadable", reading(symptoms(present, [])) { $0.symptomsUnreadable = true }),
+            ("symptoms/unreadable-without-present-status", reading(symptoms(HKElectrocardiogram.SymptomsStatus.none.rawValue, [])) {
+                $0.symptomsUnreadable = true
+            }),
             ("symptoms/invalid-value", symptoms(present, [symptom(chest, 9, 0xE1)])),
             ("precedence/symptoms-before-classification", reading(symptoms(present, [symptom(headache, 2, 0xE1)])) { $0.classification = 99 }),
             ("precedence/duplicate-source-before-later-type", symptoms(present, [symptom(chest, 2, 0xE1), symptom(chest, 2, 0xE1), symptom(headache, 2, 0xE2)])),

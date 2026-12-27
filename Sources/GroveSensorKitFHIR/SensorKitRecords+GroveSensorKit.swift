@@ -9,6 +9,7 @@
 #if os(iOS)
 public import CoreMotion
 import Foundation
+public import GroveFHIRContract
 public import GroveSensorKit
 public import SensorKit
 
@@ -44,6 +45,12 @@ extension SensorKitCatalog {
             sensors[.acousticSettings] = "SRSensor.acousticSettings"
             sensors[.sleepSessions] = "SRSensor.sleepSessions"
         }
+        #if compiler(>=6.4)
+        if #available(iOS 27, *) {
+            sensors[.headphoneMotion] = "SRSensor.headphoneMotion"
+            sensors[.headphoneSettings] = "SRSensor.headphoneSettings"
+        }
+        #endif
         return sensors
     }
 
@@ -273,7 +280,7 @@ extension SensorKitPPGRecording {
         sourceRecordID: SensorKitSourceRecordID,
         title: String,
         location: SensorKitRecordingLocation,
-        admission: SensorRawPayloadAdmission
+        admission: RecordingPayloadAdmission
     ) throws -> SensorKitRecord {
         try prepared().sensorKitRecord(
             sourceRecordID: sourceRecordID,

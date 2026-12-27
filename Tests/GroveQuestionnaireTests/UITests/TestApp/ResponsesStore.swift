@@ -43,8 +43,4 @@ final class ResponsesStore {
             )
         ))
     }
-
-    func record(_ response: QuestionnaireResponse, from source: String) {
-        entries.append(Entry(source: source, response: response))
-    }
 }

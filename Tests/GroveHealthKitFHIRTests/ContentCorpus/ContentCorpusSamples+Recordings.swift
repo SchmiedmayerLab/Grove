@@ -39,13 +39,13 @@ extension ContentCorpusSamples {
             voltages: try reading.voltages.map { voltage in
                 try StoredSampleFixtures.voltageMeasurement(offset: voltage.offset, millivolts: voltage.millivolts)
             },
-            symptoms: try reading.symptoms.map { symptom in
+            symptoms: reading.symptomsUnreadable == true ? .unreadable : .samples(try reading.symptoms.map { symptom in
                 try StoredSampleFixtures.categorySample(
                     try categoryType(symptom.type),
                     value: symptom.value,
                     facts: facts(symptomSource, uuid: GoldenFixtures.uuid(symptom.ordinal))
                 )
-            }
+            })
         )
     }
 

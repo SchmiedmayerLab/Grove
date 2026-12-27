@@ -36,6 +36,15 @@ extension PairContext {
                 ))
                 continue
             }
+            if ["valueDate", "valueDateTime", "valueTime"].contains(answerValue.key),
+               PairCondition(key: answerValue.key, value: answerValue.value) == nil {
+                issues.append(.init(
+                    code: .answerType,
+                    path: answerPath,
+                    message: "Temporal answer is invalid or uses a fractional leap second."
+                ))
+                continue
+            }
             let options = definition["answerOption"] as? [FHIRJSONObject] ?? []
             if !options.isEmpty,
                ["valueCoding", "valueString", "valueInteger", "valueDate", "valueTime"]
@@ -206,13 +215,13 @@ extension PairContext {
             guard let value = PairRules.firstExtensionValue(
                 definition,
                 url: bound.url
-            )?.value else {
+            ) else {
                 continue
             }
             let valid = bound.minimum
-                ? PairRules.lessThanOrEqual(value, answer.value)
-                : PairRules.lessThanOrEqual(answer.value, value)
-            if valid != true {
+                ? PairRules.lessThanOrEqual(value.value, answer.value, valueKey: answer.key)
+                : PairRules.lessThanOrEqual(answer.value, value.value, valueKey: answer.key)
+            if value.key != answer.key || valid != true {
                 issues.append(.init(
                     code: bound.code,
                     path: path,

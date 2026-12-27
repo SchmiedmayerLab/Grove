@@ -1,0 +1,48 @@
+#
+# This source file is part of the Grove open-source project
+#
+# SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+#
+# SPDX-License-Identifier: MIT
+#
+
+name: Changed files
+description: >-
+  Whether a pull request or a push changes a file whose path matches a pattern. Every other event counts as a match, so
+  manual runs and release validation always run everything. Needs a checkout with `fetch-depth: 2` or more.
+
+inputs:
+  pattern:
+    description: Extended regular expression, matched against each changed path.
+    required: true
+
+outputs:
+  matched:
+    description: "`true` or `false`."
+    value: ${{ steps.match.outputs.matched }}
+
+runs:
+  using: composite
+  steps:
+    - id: match
+      shell: bash
+      env:
+        BEFORE: ${{ github.event.before }}
+        EVENT_NAME: ${{ github.event_name }}
+        PATTERN: ${{ inputs.pattern }}
+      run: |
+        base=""
+        if [ "$EVENT_NAME" = "pull_request" ]; then
+          # HEAD is GitHub's test merge of the PR, and its first parent is the commit it was merged onto.
+          base="HEAD^1"
+        elif [ "$EVENT_NAME" = "push" ] && git fetch --quiet --no-tags --depth=1 origin "$BEFORE"; then
+          # A push can bring several commits, so it is compared with what the branch was before. A new branch has no such
+          # commit: the fetch fails, and everything runs.
+          base="$BEFORE"
+        fi
+        matched=true
+        if [ -n "$base" ]; then
+          files="$(git -c core.quotePath=false diff --name-only --no-renames "$base" HEAD)"
+          grep -Eq "$PATTERN" <<< "$files" || matched=false
+        fi
+        echo "matched=$matched" | tee -a "$GITHUB_OUTPUT"

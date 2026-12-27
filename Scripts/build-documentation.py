@@ -61,6 +61,7 @@ def documentation_warnings(repo: Path, log_path: Path) -> list[str]:
         "/SourcePackages/",
     )
     warnings = []
+    located_messages = set()
     for line in log_path.read_text(encoding="utf-8", errors="replace").splitlines():
         stripped = line.strip()
         # Catalog-level DocC diagnostics have no source location. Keep these even
@@ -69,7 +70,10 @@ def documentation_warnings(repo: Path, log_path: Path) -> list[str]:
             if stripped not in warnings:
                 warnings.append(stripped)
             continue
-        if ": warning:" not in line or repo_prefix not in line:
+        if ": warning:" not in line:
+            continue
+        located_messages.add("warning:" + line.split(": warning:", maxsplit=1)[1].rstrip())
+        if repo_prefix not in line:
             continue
         if any(marker in line for marker in ignored_markers):
             continue
@@ -87,7 +91,10 @@ def documentation_warnings(repo: Path, log_path: Path) -> list[str]:
             )
         ):
             warnings.append(line)
-    return warnings
+    # Parallel build processes interleave their output, which can separate a located
+    # diagnostic, often a dependency's, from its location. Such a fragment repeats the
+    # message of a located diagnostic and is not a catalog-level warning.
+    return [warning for warning in warnings if warning not in located_messages]
 
 
 def find_archive(products: Path, target: str) -> Path | None:

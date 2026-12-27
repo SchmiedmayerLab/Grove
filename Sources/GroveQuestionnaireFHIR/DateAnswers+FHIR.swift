@@ -56,14 +56,6 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style {
         )
     }
 
-    private static func fhirTime(of components: DateComponents) -> FHIRTime {
-        FHIRTime(
-            hour: UInt8(clamping: components.hour ?? 0),
-            minute: UInt8(clamping: components.minute ?? 0),
-            second: Decimal(components.second ?? 0)
-        )
-    }
-
     /// `components` typed as FHIR types this style's values: `date`, `time` or `dateTime`.
     ///
     /// Answers, initial values and bounds are all typed this way. Their components are Gregorian, as FHIR's are, so
@@ -74,7 +66,7 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style {
         case .dateOnly:
             return Self.fhirDate(of: components).map(FHIRTemporalValue.date)
         case .timeOnly:
-            return .time(Self.fhirTime(of: components))
+            return .time(FHIRTime(timeOf: components))
         case .dateAndTime:
             guard let date = Self.fhirDate(of: components) else {
                 return nil
@@ -85,7 +77,7 @@ extension GroveQuestionnaire.Questionnaire.Task.Kind.DateTimeConfig.Style {
             }
             // Without a zone, FHIRModels serializes a DateTime as date-only, silently dropping
             // the time of day; R4 also requires an offset whenever a time is present.
-            return .dateTime(DateTime(date: date, time: Self.fhirTime(of: components), timezone: components.timeZone ?? .current))
+            return .dateTime(DateTime(date: date, time: FHIRTime(timeOf: components), timezone: components.timeZone ?? .current))
         }
     }
 }

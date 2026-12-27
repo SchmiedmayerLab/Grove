@@ -175,7 +175,15 @@ class TestAppUITests: XCTestCase {
             guard preview.wait(for: .runningForeground, timeout: 3.0) else {
                 throw XCTSkip("The Preview App seems to fail on iOS 26 simulators; please double-check with furhter updates and re-activate.")
             }
-            XCTAssert(preview.staticTexts.matching(predicate).firstMatch.waitForExistence(timeout: 10))
+            // The first time Preview runs on a simulator, it comes up empty, then with its start page, and opens the file
+            // only after that. On the runners this can take longer than 10 seconds.
+            let message = preview.staticTexts.matching(predicate).firstMatch
+            if !message.waitForExistence(timeout: 30) {
+                filesApp.activate()
+                XCTAssert(exportedChat.wait(for: \.isHittable, toEqual: true, timeout: 5))
+                exportedChat.tap()
+                XCTAssert(message.waitForExistence(timeout: 30))
+            }
         } else {
             XCTAssert(filesApp.otherElements.containing(predicate).firstMatch.waitForExistence(timeout: 10))
             // Close File in Files App

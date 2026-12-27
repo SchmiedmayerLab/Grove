@@ -17,7 +17,10 @@ on:
   workflow_call:
 
 concurrency:
-  group: static-analysis-${{ github.ref }}
+  # Every push to main gets a group of its own, so a merge never cancels the run of the merge before it. A run only covers
+  # what its own push changed: with a shared group, PRs merged in quick succession could leave the changes of the earlier
+  # ones untested. Turning off cancel-in-progress would not be enough, as GitHub keeps only one waiting run per group.
+  group: static-analysis-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -28,6 +31,27 @@ env:
   ANALYSIS_XCODE_VERSION: 'latest-stable'
 
 jobs:
+  # Dead Code Analysis and Documentation build the whole package, so a pull request or a push that changes nothing they
+  # read skips them, also when it only edits this workflow. GitHub counts a skipped required check as passed.
+  changes:
+    name: Detect analysis changes
+    runs-on: ubuntu-latest
+    outputs:
+      dead_code: ${{ steps.dead-code.outputs.matched }}
+      documentation: ${{ steps.documentation.outputs.matched }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: dead-code
+        uses: ./.github/actions/changed-files
+        with:
+          pattern: '\.(swift|h|m|modulemap)$|^\.periphery\.yml$|^Scripts/run-periphery\.sh$'
+      - id: documentation
+        uses: ./.github/actions/changed-files
+        with:
+          pattern: '\.(swift|h|m|modulemap)$|\.docc/|^\.spi\.yml$|^Scripts/(build-documentation\.py|build_support\.py|cleanup-generated-artifacts\.sh)$'
+
   ui-test-projects:
     name: UI Test Project Consistency
     runs-on: ubuntu-latest
@@ -78,6 +102,9 @@ jobs:
 
   periphery:
     name: Dead Code Analysis
+    needs: [changes]
+    # `!= 'false'`, so the analysis still runs when the detection itself failed.
+    if: ${{ !cancelled() && needs.changes.outputs.dead_code != 'false' }}
     runs-on: [self-hosted, macOS, ARM64]
     steps:
       - uses: actions/checkout@v7
@@ -99,6 +126,8 @@ jobs:
 
   documentation:
     name: Documentation
+    needs: [changes]
+    if: ${{ !cancelled() && needs.changes.outputs.documentation != 'false' }}
     runs-on: [self-hosted, macOS, ARM64]
     steps:
       - uses: actions/checkout@v7

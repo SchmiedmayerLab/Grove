@@ -57,14 +57,7 @@ Questionnaire.exampleQuestionnaires
 
 **Skip Logic Example**
 
-A FHIR questionnaire demonstrating enableWhen conditions that are converted to ResearchKit skip logic:
-```swift
-Questionnaire.skipLogicExample
-```
-
-**Skip Logic Example**
-
-A FHIR questionnaire demonstrating enableWhen conditions that are converted to ResearchKit skip logic:
+A FHIR questionnaire demonstrating enableWhen conditions that skip questions:
 ```swift
 Questionnaire.skipLogicExample
 ```

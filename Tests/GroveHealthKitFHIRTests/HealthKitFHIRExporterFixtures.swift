@@ -118,11 +118,14 @@ enum ExporterFixtures {
 
     /// The goldens' ECG record with its correlated symptoms, which it states present exactly when there are any.
     static func electrocardiogram(uuid ordinal: UInt8, symptoms: [HKCategorySample]) throws -> HealthKitFHIRExporter.Record {
-        try electrocardiogram(GoldenCase.electrocardiogramRecord(uuid: ordinal, symptoms: symptoms), symptoms: symptoms)
+        try electrocardiogram(GoldenCase.electrocardiogramRecord(uuid: ordinal, symptoms: symptoms), symptoms: .samples(symptoms))
     }
 
     /// `record`'s ECG and voltages with `symptoms`, whatever symptoms status the ECG states.
-    static func electrocardiogram(_ record: ECGRecording, symptoms: [HKCategorySample]) -> HealthKitFHIRExporter.Record {
+    static func electrocardiogram(
+        _ record: ECGRecording,
+        symptoms: HealthKitFHIRExporter.Record.ElectrocardiogramSymptoms
+    ) -> HealthKitFHIRExporter.Record {
         .electrocardiogram(record.electrocardiogram, voltages: record.voltageMeasurements, symptoms: symptoms)
     }
 

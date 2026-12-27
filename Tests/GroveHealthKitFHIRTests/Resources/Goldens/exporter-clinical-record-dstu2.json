@@ -48,24 +48,6 @@
           {
             "url" : "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-type",
             "valueCode" : "HKClinicalTypeIdentifierLabResultRecord"
-          },
-          {
-            "extension" : [
-              {
-                "extension" : [
-                  {
-                    "url" : "key",
-                    "valueString" : "HKTimeZone"
-                  },
-                  {
-                    "url" : "value",
-                    "valueString" : "America/Los_Angeles"
-                  }
-                ],
-                "url" : "entry"
-              }
-            ],
-            "url" : "https://grovealliance.org/fhir/core/StructureDefinition/metadata"
           }
         ],
         "identifier" : [
@@ -406,11 +388,11 @@
                 }
               ]
             },
-            "value" : "v0:test:1:UGK2t0U4g4odzkG8KHlHDZGsbHbWhZJ9S5J1lhS-JHY"
+            "value" : "v0:test:1:DNTat4y3q7HUw_PjE9ig57Id3db8I31ukr2xw1etIiI"
           }
         }
       ],
-      "fullUrl" : "urn:uuid:eba657a1-db4b-5bb1-a8bb-6f11c69bde41",
+      "fullUrl" : "urn:uuid:198bd204-09eb-5744-8e58-b9078b99b916",
       "resource" : {
         "activity" : {
           "coding" : [
@@ -464,6 +446,38 @@
                   }
                 ],
                 "url" : "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-revision"
+              },
+              {
+                "extension" : [
+                  {
+                    "url" : "basis",
+                    "valueCode" : "clinical-record-download"
+                  },
+                  {
+                    "url" : "period",
+                    "valuePeriod" : {
+                      "_end" : {
+                        "extension" : [
+                          {
+                            "url" : "http://hl7.org/fhir/StructureDefinition/timezone",
+                            "valueCode" : "America/Los_Angeles"
+                          }
+                        ]
+                      },
+                      "_start" : {
+                        "extension" : [
+                          {
+                            "url" : "http://hl7.org/fhir/StructureDefinition/timezone",
+                            "valueCode" : "America/Los_Angeles"
+                          }
+                        ]
+                      },
+                      "end" : "2026-08-17T15:30:00-07:00",
+                      "start" : "2026-08-17T15:30:00-07:00"
+                    }
+                  }
+                ],
+                "url" : "https://grovealliance.org/fhir/healthkit/StructureDefinition/healthkit-source-document-time"
               }
             ],
             "role" : "source",
@@ -496,7 +510,7 @@
                   }
                 ]
               },
-              "value" : "v0:test:1:UGK2t0U4g4odzkG8KHlHDZGsbHbWhZJ9S5J1lhS-JHY"
+              "value" : "v0:test:1:DNTat4y3q7HUw_PjE9ig57Id3db8I31ukr2xw1etIiI"
             }
           }
         ],

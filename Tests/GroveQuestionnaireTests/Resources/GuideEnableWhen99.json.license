@@ -1,0 +1,7 @@
+SPDX-FileCopyrightText: 2026 Schmiedmayer Lab and the project authors (see grove-fhir CONTRIBUTORS.md)
+SPDX-License-Identifier: MIT
+
+Source: grove-fhir 843dc79ddb74bf68cede72c42938f05db7d01293
+Nearest-occurrence pairs are the inputs captured from #99 assertions in Tests/test_questionnaire_contract.py.
+The comparison vectors are copied unchanged from questionnaire/fixtures/pairs/cases.json.
+Supplemental outcomes were evaluated with the signed guide comparator.

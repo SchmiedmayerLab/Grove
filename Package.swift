@@ -48,14 +48,18 @@ let defaultSwiftSettings: [SwiftSetting] = [
     .enableUpcomingFeature("InternalImportsByDefault")
 ]
 
+/// Lets a type store a `Span`. The flag is experimental, but swift-nio enables it too: the Language Steering Group promised not to break
+/// what it covers today without two subsequent releases.
+/// https://forums.swift.org/t/experimental-support-for-lifetime-dependencies-in-swift-6-2-and-beyond/78638
+let lifetimesSwiftSettings: [SwiftSetting] = [.enableExperimentalFeature("Lifetimes")]
+
 let textualTrait = "Textual"
 let mlxTrait = "MLX"
-let researchKitTrait = "ResearchKit"
 let dstu2Trait = "DSTU2"
-// MLX, ResearchKit and DSTU2 stay opt-in: they pull in large dependencies a consumer may not want in its graph.
+// MLX and DSTU2 stay opt-in: they pull in large dependencies a consumer may not want in its graph.
 // Swift keeps every linked module's types in the binary, used or not, so linking FHIRModels' ModelsDSTU2 alone
 // costs an app about 11 MB of machine code.
-let optionalPackageTraits = [mlxTrait, researchKitTrait, dstu2Trait]
+let optionalPackageTraits = [mlxTrait, dstu2Trait]
 
 /// The condition of a dependency on FHIRModels' ModelsDSTU2: only with the DSTU2 trait, and on the same platforms as
 /// ``fhirModelsCondition``.
@@ -178,7 +182,6 @@ var dependencies: [Package.Dependency] = [
     .package(url: "https://github.com/ml-explore/mlx-swift-examples.git", from: "2.29.1"),
     .package(url: "https://github.com/huggingface/swift-transformers.git", from: "1.0.0"),
     .package(url: "https://github.com/pointfreeco/swift-snapshot-testing.git", from: "1.19.2"),
-    .package(url: "https://github.com/SchmiedmayerLab/ResearchKit.git", "3.1.4"..<"3.2.0"),
     .package(url: "https://github.com/swiftlang/swift-syntax.git", "603.0.0"..<"605.0.0"),
     .package(url: "https://github.com/dfed/swift-testing-expectation.git", .upToNextMinor(from: "0.1.4")),
     .package(url: "https://github.com/techprimate/TPPDF.git", from: "2.6.1"),
@@ -208,8 +211,6 @@ var products: [Product] = [
     .library(name: "FHIRModelsExtensions", targets: ["FHIRModelsExtensions"]),
     .library(name: "FHIRPathParser", targets: ["FHIRPathParser"]),
     .library(name: "FHIRQuestionnaires", targets: ["FHIRQuestionnaires"]),
-    // MARK: ResearchKitOnFHIR
-    .library(name: "ResearchKitOnFHIR", targets: ["ResearchKitOnFHIR"]),
     // MARK: Grove
     .library(name: "Grove", targets: ["Grove"]),
     .library(name: "GroveTesting", targets: ["GroveTesting"]),
@@ -237,6 +238,7 @@ var products: [Product] = [
     .library(name: "GroveFHIRContract", targets: ["GroveFHIRContract"]),
     .library(name: "GroveFHIR", targets: ["GroveFHIR"]),
     .library(name: "GroveFHIRMockPatients", targets: ["GroveFHIRMockPatients"]),
+    .library(name: "GroveProviderFHIR", targets: ["GroveProviderFHIR"]),
     // MARK: GroveFileFormats
     .library(name: "EDFFormat", targets: ["EDFFormat"]),
     // MARK: GroveFoundation
@@ -278,7 +280,6 @@ var products: [Product] = [
     .library(name: "GroveQuestionnaireCatalog", targets: ["GroveQuestionnaireCatalog"]),
     .library(name: "GroveQuestionnaireFHIR", targets: ["GroveQuestionnaireFHIR"]),
     .library(name: "GroveQuestionnaireExtraction", targets: ["GroveQuestionnaireExtraction"]),
-    .library(name: "GroveQuestionnaireLegacy", targets: ["GroveQuestionnaireLegacy"]),
     .library(name: "XCTGroveQuestionnaire", targets: ["XCTGroveQuestionnaire"]),
     // MARK: GroveScheduler
     .library(name: "GroveScheduler", targets: ["GroveScheduler"]),
@@ -374,6 +375,25 @@ var targets: [Target] = [
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins
     ),
+    // MARK: GroveProviderFHIR
+    .target(
+        name: "GroveProviderFHIR",
+        dependencies: [
+            .target(name: "GroveFHIRContract"),
+            .target(name: "FHIRModelsExtensions"),
+            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
+        ],
+        exclude: targetExcludes("GroveProviderFHIR"),
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    .testTarget(
+        name: "GroveProviderFHIRTests",
+        dependencies: ["GroveProviderFHIR", "GroveFHIRContract"],
+        exclude: testTargetExcludes("GroveProviderFHIRTests"),
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
     // MARK: GroveHealthKitFHIR
     .target(
         name: "GroveHealthKitFHIR",
@@ -397,31 +417,6 @@ var targets: [Target] = [
         resources: [
             .process("Resources")
         ],
-        swiftSettings: defaultSwiftSettings,
-        plugins: [] + defaultPlugins
-    ),
-    // MARK: ResearchKitOnFHIR
-    .target(
-        name: "ResearchKitOnFHIR",
-        dependencies: [
-            .product(name: "ResearchKit", package: "ResearchKit", condition: .when(platforms: [.iOS], traits: [researchKitTrait])),
-            .product(name: "ResearchKitSwiftUI", package: "ResearchKit", condition: .when(platforms: [.iOS], traits: [researchKitTrait])),
-            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition),
-            .target(name: "FHIRModelsExtensions"),
-            .target(name: "FHIRPathParser")
-        ],
-        exclude: targetExcludes("ResearchKitOnFHIR"),
-        swiftSettings: defaultSwiftSettings,
-        plugins: [] + defaultPlugins
-    ),
-    .testTarget(
-        name: "ResearchKitOnFHIRTests",
-        dependencies: [
-            .target(name: "ResearchKitOnFHIR", condition: .when(traits: [researchKitTrait])),
-            .target(name: "FHIRPathParser"),
-            .target(name: "FHIRQuestionnaires")
-        ],
-        exclude: testTargetExcludes("ResearchKitOnFHIRTests", additional: ["UITests"]),
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins
     ),
@@ -814,12 +809,13 @@ var targets: [Target] = [
     .target(
         name: "GroveFHIRContract",
         dependencies: [
+            .target(name: "GroveFoundation"),
             .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition),
             .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux])),
             .target(name: "ThreadLocal")
         ],
         exclude: targetExcludes("GroveFHIRContract"),
-        swiftSettings: defaultSwiftSettings,
+        swiftSettings: defaultSwiftSettings + lifetimesSwiftSettings,
         plugins: [] + defaultPlugins
     ),
     .target(
@@ -933,11 +929,6 @@ var targets: [Target] = [
         providers: [.apt(["zlib1g-dev"])]
     ),
     .target(
-        name: "GroveLegacyIdentifiers",
-        swiftSettings: defaultSwiftSettings,
-        plugins: [] + defaultPlugins
-    ),
-    .target(
         name: "GroveFoundation",
         dependencies: [
             .target(name: "GroveFoundationObjC"),
@@ -973,8 +964,7 @@ var targets: [Target] = [
     .testTarget(
         name: "GroveFoundationTests",
         dependencies: [
-            .target(name: "GroveFoundation"),
-            .target(name: "GroveLegacyIdentifiers")
+            .target(name: "GroveFoundation")
         ],
         exclude: testTargetExcludes("GroveFoundationTests", additional: ["UITests"]),
         swiftSettings: defaultSwiftSettings,
@@ -1208,6 +1198,20 @@ var targets: [Target] = [
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins
     ),
+    // MARK: GroveLegacyIdentifiers
+    .target(
+        name: "GroveLegacyIdentifiers",
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    .testTarget(
+        name: "GroveLegacyIdentifiersTests",
+        dependencies: [
+            .target(name: "GroveLegacyIdentifiers")
+        ],
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
     // MARK: GroveLicense
     .target(
         name: "GroveLicense",
@@ -1419,9 +1423,9 @@ var targets: [Target] = [
     .target(
         name: "GroveQuestionnaireUI",
         dependencies: [
+            .target(name: "GroveLocalization", condition: applePlatformsOnly),
             .target(name: "GroveQuestionnaire"),
             .target(name: "GroveQuestionnaireMacrosImpl"),
-            .target(name: "GroveQuestionnaireLegacy", condition: .when(platforms: [.iOS], traits: [researchKitTrait])),
             .target(name: "GroveViews", condition: applePlatformsOnly),
             .product(name: "MarkdownUI", package: "swift-markdown-ui", condition: applePlatformsOnly),
             .product(name: "Numerics", package: "swift-numerics")
@@ -1454,17 +1458,6 @@ var targets: [Target] = [
             .target(name: "GroveFoundation")
         ],
         exclude: targetExcludes("GroveQuestionnaireFHIR"),
-        swiftSettings: defaultSwiftSettings,
-        plugins: [] + defaultPlugins
-    ),
-    .target(
-        name: "GroveQuestionnaireLegacy",
-        dependencies: [
-            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition),
-            .product(name: "ResearchKit", package: "ResearchKit", condition: .when(platforms: [.iOS], traits: [researchKitTrait])),
-            .product(name: "ResearchKitSwiftUI", package: "ResearchKit", condition: .when(platforms: [.iOS], traits: [researchKitTrait])),
-            .target(name: "ResearchKitOnFHIR", condition: .when(platforms: [.iOS], traits: [researchKitTrait]))
-        ],
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins
     ),
@@ -2074,10 +2067,6 @@ let package = Package(
         .trait(
             name: dstu2Trait,
             description: "Enable GroveFHIR and the DSTU2 API of FHIRModelsExtensions, which depend on FHIRModels' ModelsDSTU2."
-        ),
-        .trait(
-            name: researchKitTrait,
-            description: "Enable legacy questionnaire targets that depend on ResearchKit."
         )
     ],
     dependencies: dependencies,

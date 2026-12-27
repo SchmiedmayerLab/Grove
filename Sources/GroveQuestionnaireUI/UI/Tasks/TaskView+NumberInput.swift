@@ -19,6 +19,7 @@ extension TaskView {
         let label: String
         let config: Questionnaire.Task.Kind.NumericTaskConfig
         @Binding var value: QuestionnaireResponses.Response.Value
+        @FocusState private var isFieldFocused: Bool
 
         var body: some View {
             HStack {
@@ -29,10 +30,23 @@ extension TaskView {
                     // Without it the participant is asked for a number and never told of what.
                     Text(unit)
                         .foregroundStyle(.secondary)
+                        .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
             }
             .frame(minHeight: 44)
+            // The field is only as wide as what is typed into it, and the row is where the participant aims.
+            .focusesOnTap($isFieldFocused, isEnabled: showsField)
+        }
+
+        /// Whether the number is typed into a field, rather than set with a slider.
+        private var showsField: Bool {
+            switch config.inputMode {
+            case .numberPad:
+                true
+            case .slider:
+                config.minimum == nil || config.maximum == nil
+            }
         }
 
         /// The one unit the answer is measured in, when the question does not offer a choice.
@@ -132,6 +146,7 @@ extension TaskView {
                     }
                 }()
             )
+            .focused($isFieldFocused)
             .accessibilityLabel(spokenLabel)
         }
 

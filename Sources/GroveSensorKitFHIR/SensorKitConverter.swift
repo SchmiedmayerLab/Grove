@@ -33,11 +33,11 @@ enum SensorKitConverter {
 
     /// The record's outputs, the designated primary first: the structured Observation, then the raw
     /// DocumentReference, as the record's catalog row admits them. Each names the other by its source-output
-    /// identity; `nativeIdentifier` travels on the primary alone.
+    /// identity; `nativeIdentifiers` travel on the primary alone.
     static func outputs(
         of record: SensorKitRecord,
         sourceRecord: SourceRecordIdentity,
-        nativeIdentifier: Identifier?,
+        nativeIdentifiers: [Identifier],
         context: ContentContext
     ) throws -> [ExchangeOutputDraft] {
         try validateCatalogContract(record)
@@ -73,7 +73,7 @@ enum SensorKitConverter {
         guard !outputs.isEmpty else {
             throw SensorKitConversionError.invalidIdentity("record has no catalog-admitted output")
         }
-        outputs[0].clearIdentifiers = nativeIdentifier.map { [$0] } ?? []
+        outputs[0].clearIdentifiers = nativeIdentifiers
         return outputs
     }
 

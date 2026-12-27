@@ -48,13 +48,6 @@
     {
       "target": {
         "containerPath": "container:",
-        "identifier": "ResearchKitOnFHIRTests",
-        "name": "ResearchKitOnFHIRTests"
-      }
-    },
-    {
-      "target": {
-        "containerPath": "container:",
         "identifier": "RuntimeAssertionsTests",
         "name": "RuntimeAssertionsTests"
       }
@@ -141,6 +134,13 @@
         "containerPath": "container:",
         "identifier": "GroveLLMTests",
         "name": "GroveLLMTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:",
+        "identifier": "GroveLegacyIdentifiersTests",
+        "name": "GroveLegacyIdentifiersTests"
       }
     },
     {

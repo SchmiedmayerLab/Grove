@@ -192,10 +192,10 @@ struct HealthKitFHIRAggregateConversionTests {
     /// reaches for such a type: it reports that the deletion has nothing to retract.
     @Test("Every registered type a bare sample cannot convert is refused for what its catalog row states")
     func unconvertibleRowsFailClosedWithTheirCatalogReason() throws {
-        let notYetConvertible: Set<HealthKitSourceType> = [
-            .food, .audiogram, .biologicalSex, .bloodType, .dateOfBirth, .fitzpatrickSkinType, .wheelchairUse,
+        let notYetConvertible = Set<HealthKitSourceType>([
+            .biologicalSex, .bloodType, .dateOfBirth, .fitzpatrickSkinType, .wheelchairUse,
             .visionPrescription, .medicationDoseEvent, .userAnnotatedMedicationConcept
-        ]
+        ]).union(Platform27Fixtures.isAvailable ? [] : Platform27Fixtures.convertibleOnlyWhereAvailable)
         let recordingDocuments: Set<HealthKitSourceType> = [
             .heartbeatSeries, .workoutRoute, .cda, .allergyRecord, .clinicalNoteRecord, .conditionRecord, .coverageRecord,
             .immunizationRecord, .labResultRecord, .medicationRecord, .procedureRecord, .vitalSignRecord
@@ -221,7 +221,10 @@ struct HealthKitFHIRAggregateConversionTests {
                 nil
             }
             guard let expected else {
-                let converts = if case .observation = HealthKitContentPlan[type].route { true } else { false }
+                let converts = switch HealthKitContentPlan[type].route {
+                case .observation, .food: true
+                default: false
+                }
                 #expect(converts && !HealthKitContentPlan[type].outputs.isEmpty, "\(type) converts no sample of its own")
                 continue
             }

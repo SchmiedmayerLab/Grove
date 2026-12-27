@@ -259,6 +259,33 @@ struct GroveQuestionnaireFHIRPairRuleTests {
         #expect(issues.first?.path == "Questionnaire.item[0].item[0]._text.extension")
     }
 
+    @Test("Partial dateTime bounds order valid civil values", arguments: [true, false])
+    func validatesPartialDateTimeBounds(minimum: Bool) throws {
+        let url = minimum ? minValue : maxValue
+        let (bound, answer) = minimum ? ("2026", "2026-12") : ("2026-12", "2026")
+        let accepted = try dateTimeBoundPair(url: url, bound: bound, answer: answer)
+        let validator = PairValidator()
+        try validator.validate(questionnaire: accepted.questionnaire, response: accepted.response)
+
+        let rejected = try dateTimeBoundPair(url: url, bound: answer, answer: bound)
+        #expect(validator.issues(questionnaire: rejected.questionnaire, response: rejected.response).map(\.code) == [.answerValueBound])
+    }
+
+    @Test("Equivalent offset dateTimes satisfy inclusive bounds at either precision", arguments: [true, false], [true, false])
+    func validatesEquivalentDateTimeBounds(minimum: Bool, fractionalAnswer: Bool) throws {
+        let url = minimum ? minValue : maxValue
+        let utc = "2026-12-03T10:00:00Z"
+        let offset = "2026-12-03T11:00:00.000000000000000000+01:00"
+        let (bound, answer) = fractionalAnswer ? (utc, offset) : (offset, utc)
+        let accepted = try dateTimeBoundPair(url: url, bound: bound, answer: answer)
+        let validator = PairValidator()
+        try validator.validate(questionnaire: accepted.questionnaire, response: accepted.response)
+
+        let outside = minimum ? "2026-12-03T10:59:59.999999999999999999+01:00" : "2026-12-03T11:00:00.000000000000000001+01:00"
+        let rejected = try dateTimeBoundPair(url: url, bound: bound, answer: outside)
+        #expect(validator.issues(questionnaire: rejected.questionnaire, response: rejected.response).map(\.code) == [.answerValueBound])
+    }
+
     @Test("Rejects every deterministic answer-constraint family", arguments: AnswerRuleCase.allCases)
     func rejectsAnswerConstraintFamily(testCase: AnswerRuleCase) throws {
         var objects = try basePairObjects()
@@ -500,7 +527,7 @@ struct GroveQuestionnaireFHIRPairRuleTests {
         #expect(pair.warnings.first?.code == .expressionEngineRequired)
     }
 
-    @Test("Coded enableWhen uses a system only when the condition declares one", arguments: [false, true])
+    @Test("Coded enableWhen matches only when system and code are both equal", arguments: [false, true])
     func codedConditionSystemMatching(negated: Bool) throws {
         for expectedSystem in [nil, Self.codingSystem, "https://example.org/other-codes"] {
             var objects = try basePairObjects()
@@ -522,12 +549,16 @@ struct GroveQuestionnaireFHIRPairRuleTests {
             var targetResponse = triggerResponse
             triggerResponse["answer"] = [["valueCoding": coding]]
             targetResponse["linkId"] = "target"
-            let matches = expectedSystem == nil || expectedSystem == Self.codingSystem
+            let matches = expectedSystem == Self.codingSystem
             responseGroup["item"] = matches != negated ? [triggerResponse, targetResponse] : [triggerResponse]
             try replaceGroup(in: &objects.response, with: responseGroup)
             let pair = try decodePair(objects)
             let issues = PairValidator().issues(questionnaire: pair.questionnaire, response: pair.response)
-            #expect(issues.isEmpty)
+            #expect(!issues.contains { $0.severity == .error })
+            // A condition without a system is reported, since it matches only answers without a system.
+            #expect(issues.filter { $0.code == .codingSystem }.map(\.path) == (expectedSystem == nil
+                ? ["Questionnaire.item[0].item[1].enableWhen[0].answerCoding"]
+                : []))
         }
     }
 
@@ -700,6 +731,25 @@ extension GroveQuestionnaireFHIRPairRuleTests {
     private var targetConstraintURL: String { "http://hl7.org/fhir/StructureDefinition/targetConstraint" }
     private var enableWhenExpression: String {
         "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-enableWhenExpression"
+    }
+
+    private func dateTimeBoundPair(url: String, bound: String, answer: String) throws -> DecodedPair {
+        var objects = try basePairObjects()
+        var definition = try question(in: objects.questionnaire)
+        definition["type"] = "dateTime"
+        definition["extension"] = [extensionJSON(url, "valueDateTime", bound)]
+        try replaceQuestion(in: &objects.questionnaire, with: definition)
+
+        var response = try question(in: objects.response)
+        response["answer"] = [["valueDateTime": answer]]
+        try replaceQuestion(in: &objects.response, with: response)
+
+        let pair = try decodePair(objects)
+        let exportedDefinition = try question(in: object(pair.questionnaire))
+        let exportedResponse = try question(in: object(pair.response))
+        #expect((exportedDefinition["extension"] as? [[String: String]])?.first?["valueDateTime"] == bound)
+        #expect((exportedResponse["answer"] as? [[String: String]])?.first?["valueDateTime"] == answer)
+        return pair
     }
 
     private func basePairObjects() throws -> PairObjects {

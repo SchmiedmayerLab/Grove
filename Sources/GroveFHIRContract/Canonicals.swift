@@ -17,6 +17,11 @@ public import ModelsR4
 /// extensions, terminology, and adapter identity systems that are also normative but are not listed as profiles in
 /// the package graph catalog.
 public enum Canonicals {
+    // MARK: Connected providers
+
+    public static let providerExtension = ProviderContract.providerExtension
+    public static let providerSourceTypeExtension = ProviderContract.sourceTypeExtension
+
     // MARK: Mobile
 
     public static let recordingMethod = uri("/mobile/StructureDefinition/grove-recording-method")
@@ -53,7 +58,8 @@ public enum Canonicals {
     /// than one platform produces the same complete identifier.
     public static let writerRecordIdentifierSystem = "\(root)/mobile/NamingSystem/grove-writer-record-id"
     public static let writerRecordVersion = uri("/mobile/StructureDefinition/grove-writer-record-version")
-    public static let healthKitMetadataKey = uri("/healthkit/CodeSystem/healthkit-metadata-key")
+    public static let healthKitMetadataKey = FHIRPrimitive(FHIRURI(stringLiteral: healthKitMetadataKeyValue))
+    static let healthKitMetadataKeyValue = "\(root)/healthkit/CodeSystem/healthkit-metadata-key"
     public static let healthKitSourceTypeExtension = HealthKitContract.sourceTypeExtension
     public static let healthKitHeartRateMotionContext = uri("/healthkit/CodeSystem/healthkit-heart-rate-motion-context")
     public static let healthKitInsulinDeliveryReason = uri("/healthkit/CodeSystem/healthkit-insulin-delivery-reason")

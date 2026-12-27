@@ -185,6 +185,9 @@ struct ContentCorpusElectrocardiogram: Codable, Sendable {
     var voltages: [Voltage]
     /// The symptom samples correlated with the ECG, in the record's order.
     var symptoms: [Symptom] = []
+    /// Whether the record states the symptoms as unreadable instead of passing samples; absent means samples, so the
+    /// inputs that pass samples keep their encoding.
+    var symptomsUnreadable: Bool? // swiftlint:disable:this discouraged_optional_boolean
 }
 
 

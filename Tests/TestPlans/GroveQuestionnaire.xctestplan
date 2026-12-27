@@ -26,11 +26,6 @@
         },
         {
           "containerPath": "container:",
-          "identifier": "GroveQuestionnaireLegacy",
-          "name": "GroveQuestionnaireLegacy"
-        },
-        {
-          "containerPath": "container:",
           "identifier": "XCTGroveQuestionnaire",
           "name": "XCTGroveQuestionnaire"
         }

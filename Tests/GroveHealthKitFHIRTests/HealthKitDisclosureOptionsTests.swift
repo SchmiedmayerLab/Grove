@@ -49,13 +49,36 @@ struct HealthKitDisclosureOptionsTests {
     /// One record of each kind of output, each measured on a device and stating every device metadata key.
     enum Output: CaseIterable, Sendable {
         case heartbeatSeries
+        case fileRecording
         case electrocardiogram
         case workout
+        #if !os(watchOS)
+        case clinicalRecordFile
+        case cdaDocumentFile
+        #endif
 
         /// The identifying facts of the goldens' watch, which records the ECG.
         static let watchValues = ["Apple Watch", "6C4B1D1E-0000-4000-8000-000000000001", "(01)00844588003288"]
 
-        func record() throws -> HealthKitFHIRExporter.Record {
+        /// Whether the sample's time zone has no place but source metadata.
+        var keepsTimeZoneAsMetadata: Bool {
+            #if os(watchOS)
+            false
+            #else
+            self == .cdaDocumentFile
+            #endif
+        }
+
+        /// Whether the record is a clinical record or CDA document, which states a source document time.
+        var statesSourceDocumentTime: Bool {
+            #if os(watchOS)
+            false
+            #else
+            self == .clinicalRecordFile || self == .cdaDocumentFile
+            #endif
+        }
+
+        func record() async throws -> HealthKitFHIRExporter.Record {
             let metadata = deviceMetadata.merging(GoldenFixtures.timeZoneMetadata) { $1 }
             switch self {
             case .heartbeatSeries:
@@ -64,6 +87,23 @@ struct HealthKitDisclosureOptionsTests {
                 facts.metadata = metadata
                 let series = try StoredSampleFixtures.seriesSample(HKHeartbeatSeriesSample.self, sampleType: HKSeriesType.heartbeat(), facts: facts)
                 return .heartbeatSeries(series, beats: ContentCorpusGrid.heartbeats.map(\.heartbeat))
+            case .fileRecording:
+                var facts = GoldenCase.seriesFacts(uuid: 0xB8, duration: 2)
+                facts.device = device
+                facts.metadata = metadata
+                let series = try StoredSampleFixtures.seriesSample(HKHeartbeatSeriesSample.self, sampleType: HKSeriesType.heartbeat(), facts: facts)
+                let beats = ContentCorpusGrid.heartbeats.map(\.heartbeat)
+                try StoredSampleFixtures.restate(series, with: ["numberOfDataPoints": NSNumber(value: beats.count)])
+                let stream = AsyncThrowingStream<HealthKitFHIRExporter.Record.Heartbeat, any Error> { continuation in
+                    beats.forEach { continuation.yield($0) }
+                    continuation.finish()
+                }
+                return .fileRecording(try await HealthKitRecordingFile.heartbeatSeries(
+                    series,
+                    beats: stream,
+                    relativePath: "recordings/beats.csv",
+                    maximumByteCount: 1 << 20
+                ))
             case .electrocardiogram:
                 let symptom = try StoredSampleFixtures.stored(
                     HKCategorySample(
@@ -97,6 +137,37 @@ struct HealthKitDisclosureOptionsTests {
                     metadata: metadata
                 )
                 return .sample(try StoredSampleFixtures.stored(workout, uuid: GoldenFixtures.uuid(0xB6), writer: writer))
+            #if !os(watchOS)
+            case .clinicalRecordFile:
+                var facts = GoldenCase.seriesFacts(uuid: 0xB9, duration: 2)
+                facts.device = device
+                facts.metadata = metadata
+                let record = try StoredSampleFixtures.clinicalRecord(
+                    HKClinicalType(.labResultRecord),
+                    fhirVersion: .primaryR4(),
+                    resource: Data(#"{"resourceType":"Observation","id":"a1c","status":"final"}"#.utf8),
+                    facts: facts
+                )
+                return .fileRecording(try await HealthKitRecordingFile.clinicalRecord(
+                    record,
+                    relativePath: "documents/a1c.json",
+                    maximumByteCount: 1 << 20
+                ) { 0 })
+            case .cdaDocumentFile:
+                var facts = GoldenCase.seriesFacts(uuid: 0xBA, duration: 2)
+                facts.device = device
+                facts.metadata = metadata
+                let document = try StoredSampleFixtures.cdaDocument(
+                    title: "Grove Golden Summary",
+                    document: Data(GoldenCase.clinicalDocumentXML.utf8),
+                    facts: facts
+                )
+                return .fileRecording(try await HealthKitRecordingFile.cdaDocument(
+                    document,
+                    relativePath: "documents/summary.xml",
+                    maximumByteCount: 1 << 20
+                ))
+            #endif
             }
         }
     }
@@ -438,11 +509,15 @@ struct HealthKitDisclosureOptionsTests {
         #expect(first.identifiers == second.identifiers)
     }
 
-    @Test("Documents, an ECG with a symptom and a workout with event device metadata keep the omitted facts out", arguments: Output.allCases, Narrowing.allCases)
-    func everyOutputKindFollowsThePolicies(output: Output, narrowing: Narrowing) throws {
+    @Test(
+        "Documents, file recordings, an ECG with a symptom and a workout with event device metadata keep the omitted facts out",
+        arguments: Output.allCases,
+        Narrowing.allCases
+    )
+    func everyOutputKindFollowsThePolicies(output: Output, narrowing: Narrowing) async throws {
         var inputs = ExportInputs()
         inputs.options = narrowing.options
-        let conversions = try AssemblyFixtures.conversions(output.record(), inputs)
+        let conversions = try AssemblyFixtures.conversions(await output.record(), inputs)
         try #require(conversions.count == (output == .electrocardiogram ? 2 : 1))
         for conversion in conversions {
             let json = Self.json(of: conversion)
@@ -451,6 +526,13 @@ struct HealthKitDisclosureOptionsTests {
             }
             #expect((Self.recordingDevice(of: conversion) == nil) == (narrowing == .omitted))
             Self.expectNoOmissionReported(conversion)
+            if output.statesSourceDocumentTime {
+                // A clinical record's source document time names its zone, which source metadata never repeats. A CDA
+                // document's names none, so the zone of the creating app is source metadata, as any unmapped key.
+                #expect(json.contains("healthkit-source-document-time"))
+                #expect(json.contains(GoldenFixtures.timeZone))
+                #expect(json.contains(HKMetadataKeyTimeZone) == output.keepsTimeZoneAsMetadata)
+            }
         }
     }
 

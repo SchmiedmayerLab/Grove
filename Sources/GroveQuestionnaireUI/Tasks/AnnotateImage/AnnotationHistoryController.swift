@@ -40,6 +40,7 @@ final class AnnotationHistoryController {
     }
 
     func undo() {
+        finishPendingChangeNow()
         guard undoManager.canUndo else {
             return
         }
@@ -49,6 +50,7 @@ final class AnnotationHistoryController {
     }
 
     func redo() {
+        finishPendingChangeNow()
         guard undoManager.canRedo else {
             return
         }
@@ -75,6 +77,13 @@ final class AnnotationHistoryController {
     private func finishHistoryAction() {
         isPerformingHistoryAction = false
         refreshAvailability()
+    }
+
+    /// Files a change still waiting out its delay, so that Undo takes back the latest change and Redo can't skip over it.
+    private func finishPendingChangeNow() {
+        pendingChangeTask?.cancel()
+        pendingChangeTask = nil
+        finishPendingChange()
     }
 
     private func finishPendingChange() {

@@ -34,6 +34,7 @@ extension TaskView {
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @Environment(\.scrollToNextTask) private var scrollToNextTask
         @Environment(\.questionnaireLanguage) private var language
+        @Environment(\.locale) private var locale
 
         let task: Questionnaire.Task
         let config: Questionnaire.Task.Kind.ChoiceConfig
@@ -117,10 +118,14 @@ extension TaskView {
             .accessibilityLabel(Text("Search options…", bundle: .module))
         }
 
+        private var otherTitle: String {
+            TaskView.otherChoiceTitle(language: language, sheetLocale: locale)
+        }
+
         private var otherOptionRow: some View {
                 ChoiceRow(
                     id: "openChoice",
-                    title: config.freeTextOtherOptionLabel?.resolved(in: language) ?? String(localized: "Other", bundle: .module),
+                    title: config.freeTextOtherOptionLabel?.resolved(in: language) ?? otherTitle,
                     subtitle: "",
                     isSelected: response.value.choiceValue.didSelectFreeTextOtherOption,
                     isSeparated: hasRowsAboveOtherOption,
@@ -135,7 +140,7 @@ extension TaskView {
                     .textFieldStyle(.plain)
                     .multilineTextAlignment(.trailing)
                     .focused($isOtherFieldFocused)
-                    .accessibilityLabel(Text("Other", bundle: .module))
+                    .accessibilityLabel(otherTitle)
                 }
         }
 

@@ -125,6 +125,13 @@
     {
       "target": {
         "containerPath": "container:",
+        "identifier": "GroveLegacyIdentifiersTests",
+        "name": "GroveLegacyIdentifiersTests"
+      }
+    },
+    {
+      "target": {
+        "containerPath": "container:",
         "identifier": "GroveLocalizationTests",
         "name": "GroveLocalizationTests"
       }
