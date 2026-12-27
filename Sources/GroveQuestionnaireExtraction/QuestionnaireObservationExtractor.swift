@@ -48,6 +48,8 @@ public enum ObservationExtractionError: Error, Equatable, Sendable {
     case componentIncomplete(measurement: String, missing: String)
     /// The answer is of a kind the measurement has no value for, such as a Boolean, or a number where it takes a coded result.
     case unsupportedAnswer(linkID: String)
+    /// The item's marking relates it to another Observation in a way the record can't state: `member` and `derived`, whose
+    /// links aren't implemented, or a `component` beneath a marked item that takes up no such component.
     case unsupportedRelationship(linkID: String, relationship: String)
     /// The answered code is not a result the measurement admits. A measurement without coded results admits none.
     case answerNotInMeasurement(linkID: String, code: String)
@@ -140,10 +142,15 @@ struct ExtractedMeasurement {
 /// and dropping the answered ones would silently discard what the participant stated.
 ///
 /// Extraction has two steps. ``markedItems(in:)`` holds the instrument to its declarations and finds every occurrence of its
-/// marked items, in repeating groups and in the follow-ups beneath an answer. ``measurements(of:)`` reads their answers and
-/// refuses what a record cannot state, such as a second reading of one measurement. A withdrawal needs only the first.
+/// marked items, in repeating groups, in the follow-ups beneath an answer and beneath other marked items.
+/// ``measurements(of:)`` reads their answers and refuses what a record cannot state, such as a second reading of one
+/// measurement. A withdrawal needs only the first.
 struct QuestionnaireObservationExtractor {
     let questionnaire: ModelsR4.Questionnaire
+    /// Whether a marking beneath a marked item is passed over when it doesn't extract, instead of refusing the instrument.
+    ///
+    /// Only a withdrawal does so: earlier releases passed over every marking there, so they may have exported the response.
+    var passesOverNestedRefusals = false
 
     private static func measurement(system: String, code: String) -> MeasurementContract? {
         (MeasurementCatalog.all + HealthKitMeasurementCatalog.all).first {
@@ -184,27 +191,34 @@ struct QuestionnaireObservationExtractor {
     func markedItems(in responseItems: [QuestionnaireResponseItem]) throws -> [MarkedItem] {
         var marked: [MarkedItem] = []
         for item in questionnaire.item ?? [] {
-            try appendMarkedItems(from: item, answeredIn: responseItems, into: &marked)
+            try appendMarkedItems(from: item, beneath: nil, answeredIn: responseItems, into: &marked)
         }
         return marked
     }
 
+    /// Appends the item if it is marked, and then the marked items beneath it.
+    ///
+    /// `ancestor` is the closest marked item above it, or nil without one.
     private func appendMarkedItems(
         from item: ModelsR4.QuestionnaireItem,
+        beneath ancestor: MarkedItem?,
         answeredIn responseItems: [QuestionnaireResponseItem],
         into marked: inout [MarkedItem]
     ) throws {
         let linkID = item.linkId.value?.string ?? ""
         let occurrences = Self.occurrences(of: item, in: responseItems)
+        var ancestor = ancestor
         let marking = try item.extractionMarking()
         switch marking {
         case .standalone, .independent:
+            // `independent` relates the item to no other Observation, so it extracts like a standalone item wherever it is.
             let contract = try contract(of: item, linkID: linkID)
             let components = try contract.components.isEmpty ? [] : components(of: item, contract: contract)
             let answers = components.isEmpty ? occurrences.map { [$0] } : occurrences.flatMap(\.nestedContexts)
             marked += (answers.isEmpty ? [[]] : answers).map {
                 MarkedItem(linkID: linkID, item: item, contract: contract, components: components, answers: $0)
             }
+            ancestor = marked.last
         case .member, .derived:
             // SDC links these to a parent Observation; emitting them unlinked would misstate
             // the relationship, so they refuse until the linkage is implemented.
@@ -212,12 +226,21 @@ struct QuestionnaireObservationExtractor {
                 linkID: linkID,
                 relationship: marking == .member ? "member" : "derived"
             )
-        case .component, nil:
-            // A bare component marking has no parent Observation here; it is consumed by the
-            // parent's walk below, so at this level only recursion remains.
-            let children = occurrences.flatMap(\.nestedContexts).flatMap(\.self)
-            for child in item.item ?? [] {
-                try appendMarkedItems(from: child, answeredIn: children, into: &marked)
+        case .component:
+            // The marked panel above has taken up its own components. Another one beneath a marked item has no Observation
+            // to join, so its answer would be lost.
+            guard ancestor?.components.contains(where: { $0.linkID == linkID }) ?? true else {
+                throw ObservationExtractionError.unsupportedRelationship(linkID: linkID, relationship: "component")
+            }
+        case nil:
+            break
+        }
+        let children = occurrences.flatMap(\.nestedContexts).flatMap(\.self)
+        for child in item.item ?? [] {
+            do {
+                try appendMarkedItems(from: child, beneath: ancestor, answeredIn: children, into: &marked)
+            } catch where passesOverNestedRefusals && ancestor != nil {
+                continue
             }
         }
     }

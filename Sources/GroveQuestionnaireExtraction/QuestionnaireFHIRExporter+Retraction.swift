@@ -33,7 +33,8 @@ extension QuestionnaireFHIRExporter {
             case record(ExchangeRecord)
             /// The withdrawal was refused; nothing was emitted and the retraction continued. A pair that names no record,
             /// such as a response in progress or without its identifier, is refused as the export refuses it. One the export
-            /// refuses for what its answers state is withdrawn, because an earlier revision or release may have exported it.
+            /// refuses for what its answers state, or for a marking beneath a marked item, is withdrawn, because an earlier
+            /// revision or release may have exported it.
             case refused(ObservationExtractionError)
         }
 
@@ -79,7 +80,7 @@ extension QuestionnaireFHIRExporter {
     /// The withdrawal's retraction record, or why it has none.
     private func outcome(of withdrawal: Withdrawal, at instant: Date) -> Retraction.Outcome {
         do {
-            let extracted = try extraction(of: withdrawal.record)
+            let extracted = try extraction(of: withdrawal.record, forWithdrawal: true)
             let scope = ExchangeEnvelope.Scope(
                 adapter: QuestionnaireExchangeProjection.adapter,
                 identityScope: producer.identityScope,

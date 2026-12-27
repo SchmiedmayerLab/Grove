@@ -43,6 +43,43 @@ enum UnreadableAnswer: CaseIterable {
 }
 
 
+/// A marking beneath the guide's body weight that does not extract.
+enum UnextractableNestedMarking: CaseIterable {
+    case member
+    case derived
+    case component
+    case uncatalogedCode
+    case periodMeasurement
+    case contradictoryMarking
+
+    /// The question, added beneath the weight.
+    var item: QuestionnaireItem {
+        let relationship: FHIRPrimitive<FHIRString> = switch self {
+        case .member: "member"
+        case .derived: "derived"
+        case .component: "component"
+        case .uncatalogedCode, .periodMeasurement: "independent"
+        case .contradictoryMarking: "unknown"
+        }
+        let code = self == .periodMeasurement ? MeasurementCatalog.stepCount.code : MeasurementCatalog.heartRate.code
+        var item = QuestionnaireItem(linkId: "nested", type: FHIRPrimitive(.integer))
+        item.code = [
+            Coding(
+                code: self == .uncatalogedCode ? "not-in-the-catalog" : code.code.asFHIRStringPrimitive(),
+                system: code.system.asFHIRURIPrimitive()
+            )
+        ]
+        item.extension = [
+            Extension(
+                url: FHIRPrimitive(FHIRURI(stringLiteral: ExtractionCanonical.observationExtract)),
+                value: .code(relationship)
+            )
+        ]
+        return item
+    }
+}
+
+
 /// A projected response is withdrawn through the retraction path, which takes back its whole source record (questionnaire
 /// guide `responses.md`, lifecycle and participation metadata).
 @Suite("Questionnaire Retraction")
@@ -202,6 +239,23 @@ struct QuestionnaireFHIRExporterRetractionTests {
         let guide = try await Self.retraction(of: Fixtures.guideRecord())
         #expect(retraction.version == guide.version)
         #expect(try retraction.provenance.target.map(\.identifier) == guide.provenance.target.map(\.identifier))
+    }
+
+    /// Releases that passed over every marking beneath a marked item exported these pairs, so the markings the export
+    /// refuses now never keep a response from being withdrawn.
+    @Test("A response whose instrument the export refuses for a nested marking is withdrawn all the same", arguments: UnextractableNestedMarking.allCases)
+    func unextractableNestedMarkingsAreWithdrawn(_ marking: UnextractableNestedMarking) async throws {
+        let exporter = try Fixtures.exporter(Fixtures.producer())
+        let guide = try Fixtures.guideRecord()
+        var questionnaire = guide.questionnaire
+        let weight = try #require(questionnaire.item?.firstIndex { $0.linkId.value?.string == "body-weight" })
+        questionnaire.item?[weight].item = [marking.item]
+        let record = QuestionnaireFHIRExporter.Record(questionnaire: questionnaire, response: guide.response)
+        #expect(try await Fixtures.collect(exporter, [record]).first?.record == nil)
+        let retraction = try await Self.retraction(of: record)
+        let guideRetraction = try await Self.retraction(of: guide)
+        #expect(retraction.version == guideRetraction.version)
+        #expect(try retraction.provenance.target.map(\.identifier) == guideRetraction.provenance.target.map(\.identifier))
     }
 
     @Test("A withdrawal instant no FHIR dateTime can state is refused, and a recorded instant none can state ends the call")

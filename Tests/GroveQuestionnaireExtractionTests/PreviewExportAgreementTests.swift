@@ -59,6 +59,15 @@ enum MismatchedAnswer: CaseIterable {
 }
 
 
+/// Where the guide's pair asks a heart rate beneath a marked item.
+enum NestedPlacement: CaseIterable {
+    case followUpOfAMeasurement
+    case inAPanel
+    case inAGroupOfAPanel
+    case followUpOfAComponent
+}
+
+
 /// Holds the preview to what the exporter makes of the same answers: the same measurements, or the same refusal.
 ///
 /// Every case varies the guide's Home Vitals pair, which answers a body weight and a blood pressure panel.
@@ -352,5 +361,107 @@ struct PreviewExportAgreementTests {
         } else {
             try await expectRefusal(.valueOutsideDomain(linkID: "oxygen-saturation"))
         }
+    }
+}
+
+
+// MARK: Nested Measurements
+
+extension PreviewExportAgreementTests {
+    private static let heartRateCode = "8867-4"
+
+    private static func heartRate(marking: Extension.ValueX) -> QuestionnaireItem {
+        measurement("heart-rate", .integer, MeasurementCatalog.heartRate, marking: marking, unit: "/min")
+    }
+
+    private static func heartRateAnswer(_ rate: Int32 = 62) -> QuestionnaireResponseItem {
+        answer("heart-rate", .integer(FHIRPrimitive(FHIRInteger(rate))))
+    }
+
+    /// Adds `item` beneath a marked item of the guide's instrument, and `answer` where the response nests it.
+    private mutating func nest(_ item: QuestionnaireItem, answered answer: QuestionnaireResponseItem?, at placement: NestedPlacement) throws {
+        let answers = answer.map { [$0] } ?? []
+        switch placement {
+        case .followUpOfAMeasurement:
+            var weight = try definition("body-weight")
+            weight.item = [item]
+            questionnaire.item = [weight, try definition("blood-pressure")]
+            var answered = try answered("body-weight")
+            answered.answer?[0].item = answers.isEmpty ? nil : answers
+            response.item = [answered, try self.answered("blood-pressure")]
+        case .inAPanel, .inAGroupOfAPanel:
+            let grouped = placement == .inAGroupOfAPanel
+            var panel = try definition("blood-pressure")
+            panel.item?.append(grouped ? Self.question("extra", .group, children: [item]) : item)
+            questionnaire.item = [try definition("body-weight"), panel]
+            var answered = try answered("blood-pressure")
+            answered.item? += grouped && !answers.isEmpty ? [Self.group("extra", answers)] : answers
+            response.item = [try self.answered("body-weight"), answered]
+        case .followUpOfAComponent:
+            var panel = try definition("blood-pressure")
+            let systolic = try #require(panel.item?.firstIndex { $0.linkId.value?.string == "systolic" })
+            panel.item?[systolic].item = [item]
+            questionnaire.item = [try definition("body-weight"), panel]
+            try changeComponent("systolic") { components, index in
+                components[index].answer?[0].item = answers.isEmpty ? nil : answers
+            }
+        }
+    }
+
+    @Test("A measurement marked beneath another marked item extracts on its own", arguments: NestedPlacement.allCases, [
+        Extension.ValueX.code("independent"), .boolean(FHIRPrimitive(FHIRBool(true)))
+    ])
+    mutating func nestedMeasurementExtracts(at placement: NestedPlacement, marking: Extension.ValueX) async throws {
+        try nest(Self.heartRate(marking: marking), answered: Self.heartRateAnswer(), at: placement)
+        try await expectMeasurements(
+            placement == .followUpOfAMeasurement
+                ? [Self.weightCode, Self.heartRateCode, Self.bloodPressureCode]
+                : [Self.weightCode, Self.bloodPressureCode, Self.heartRateCode]
+        )
+    }
+
+    @Test("A measurement left unanswered beneath another leaves that one to extract", arguments: NestedPlacement.allCases)
+    mutating func unansweredNestedMeasurementExtractsNothing(at placement: NestedPlacement) async throws {
+        try nest(Self.heartRate(marking: .code("independent")), answered: nil, at: placement)
+        try await expectMeasurements([Self.weightCode, Self.bloodPressureCode])
+    }
+
+    @Test("A panel marked beneath a measurement extracts with its components")
+    mutating func nestedPanelExtracts() async throws {
+        var weight = try definition("body-weight")
+        weight.item = [try definition("blood-pressure")]
+        var answered = try answered("body-weight")
+        answered.answer?[0].item = [try self.answered("blood-pressure")]
+        questionnaire.item = [weight]
+        response.item = [answered]
+        try await expectMeasurements([Self.weightCode, Self.bloodPressureCode])
+    }
+
+    @Test("A relationship no Observation states refuses beneath a marked item, answered or not", arguments: NestedPlacement.allCases, [
+        "member", "derived", "component"
+    ])
+    mutating func nestedRelationshipRefuses(at placement: NestedPlacement, relationship: String) async throws {
+        // A component directly in the panel is held to the panel's own components instead.
+        let refusal: ObservationExtractionError = placement == .inAPanel && relationship == "component"
+            ? .componentNotInMeasurement(linkID: "heart-rate", code: Self.heartRateCode)
+            : .unsupportedRelationship(linkID: "heart-rate", relationship: relationship)
+        let item = Self.heartRate(marking: .code(relationship.asFHIRStringPrimitive()))
+        let answered = response
+        try nest(item, answered: Self.heartRateAnswer(), at: placement)
+        try await expectRefusal(refusal)
+        response = answered
+        try await expectRefusal(refusal)
+        response.item = nil
+        try await expectRefusal(refusal)
+    }
+
+    @Test("A second reading of a measurement beneath the first refuses")
+    mutating func nestedSecondReadingRefuses() async throws {
+        var evening = try definition("body-weight")
+        evening.linkId = "evening-weight"
+        var reading = try answered("body-weight")
+        reading.linkId = "evening-weight"
+        try nest(evening, answered: reading, at: .followUpOfAMeasurement)
+        try await expectRefusal(.repeatedMeasurement(linkID: "evening-weight", measurement: "body-weight"))
     }
 }
