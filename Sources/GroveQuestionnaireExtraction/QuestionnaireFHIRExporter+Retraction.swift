@@ -33,8 +33,8 @@ extension QuestionnaireFHIRExporter {
             case record(ExchangeRecord)
             /// The withdrawal was refused; nothing was emitted and the retraction continued. A pair that names no record,
             /// such as a response in progress or without its identifier, is refused as the export refuses it. One the export
-            /// refuses for what its answers state, or for a marking beneath a marked item, is withdrawn, because an earlier
-            /// revision or release may have exported it.
+            /// refuses for what its answers state, or for a marking that earlier releases passed over, is withdrawn, because an
+            /// earlier revision or release may have exported it.
             case refused(ObservationExtractionError)
         }
 

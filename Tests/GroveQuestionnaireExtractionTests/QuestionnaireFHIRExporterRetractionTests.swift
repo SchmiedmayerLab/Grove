@@ -258,6 +258,34 @@ struct QuestionnaireFHIRExporterRetractionTests {
         #expect(try retraction.provenance.target.map(\.identifier) == guideRetraction.provenance.target.map(\.identifier))
     }
 
+    /// Earlier releases passed over a component that no marked panel takes up, but not over the measurements beneath it, so
+    /// they exported the weight in both cases.
+    @Test("A response whose instrument the export refuses for a component without a panel is withdrawn all the same", arguments: [false, true])
+    func componentsWithoutAPanelAreWithdrawn(weightIsBeneathTheComponent: Bool) async throws {
+        let guide = try Fixtures.guideRecord()
+        var questionnaire = guide.questionnaire
+        var response = guide.response
+        let weight = try #require(questionnaire.item?.first { $0.linkId.value?.string == "body-weight" })
+        var panel = try #require(questionnaire.item?.first { $0.linkId.value?.string == "blood-pressure" })
+        if weightIsBeneathTheComponent {
+            var component = try #require(panel.item?.first)
+            component.item = [weight]
+            questionnaire.item = [component]
+            var answered = QuestionnaireResponseItem(linkId: component.linkId)
+            answered.item = response.item?.filter { $0.linkId.value?.string == "body-weight" }
+            response.item = [answered]
+        } else {
+            panel.extension = nil
+            questionnaire.item = [weight, panel]
+        }
+        let record = QuestionnaireFHIRExporter.Record(questionnaire: questionnaire, response: response)
+        #expect(try await Fixtures.collect(Fixtures.exporter(Fixtures.producer()), [record]).first?.record == nil)
+        let retraction = try await Self.retraction(of: record)
+        let guideRetraction = try await Self.retraction(of: guide)
+        #expect(retraction.version == guideRetraction.version)
+        #expect(try retraction.provenance.target.map(\.identifier) == guideRetraction.provenance.target.prefix(1).map(\.identifier))
+    }
+
     @Test("A withdrawal instant no FHIR dateTime can state is refused, and a recorded instant none can state ends the call")
     func unstatableInstants() async throws {
         let exporter = try Fixtures.exporter(Fixtures.producer())

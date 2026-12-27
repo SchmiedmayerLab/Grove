@@ -463,6 +463,17 @@ extension PreviewExportAgreementTests {
         try await expectRefusal(refusal)
     }
 
+    @Test("The components of a group that isn't marked refuse, answered or not")
+    mutating func componentsOfAnUnmarkedGroupRefuse() async throws {
+        var group = try definition("blood-pressure")
+        group.extension = nil
+        questionnaire.item = [try definition("body-weight"), group]
+        let refusal = ObservationExtractionError.unsupportedRelationship(linkID: "systolic", relationship: "component")
+        try await expectRefusal(refusal)
+        response.item = [try answered("body-weight")]
+        try await expectRefusal(refusal)
+    }
+
     @Test("A measurement HealthKit owns refuses once it is answered, naming the item", arguments: [false, true])
     mutating func healthKitMeasurementRefuses(nested: Bool) async throws {
         let contract = HealthKitMeasurementCatalog.bladderIncontinence

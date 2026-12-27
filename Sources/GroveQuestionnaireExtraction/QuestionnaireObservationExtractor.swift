@@ -51,7 +51,7 @@ public enum ObservationExtractionError: Error, Equatable, Sendable {
     /// The answer is of a kind the measurement has no value for, such as a Boolean, or a number where it takes a coded result.
     case unsupportedAnswer(linkID: String)
     /// The item's marking relates it to another Observation in a way the record can't state: `member` and `derived`, whose
-    /// links aren't implemented, or a `component` beneath a marked item that takes up no such component.
+    /// links aren't implemented, or a `component` that no marked panel above it takes up.
     case unsupportedRelationship(linkID: String, relationship: String)
     /// The answered code is not a result the measurement admits. A measurement without coded results admits none.
     case answerNotInMeasurement(linkID: String, code: String)
@@ -149,10 +149,11 @@ struct ExtractedMeasurement {
 /// measurement. A withdrawal needs only the first.
 struct QuestionnaireObservationExtractor {
     let questionnaire: ModelsR4.Questionnaire
-    /// Whether a marking beneath a marked item is passed over when it doesn't extract, instead of refusing the instrument.
+    /// Whether a marking that earlier releases passed over is passed over again when it doesn't extract, instead of refusing
+    /// the instrument: any marking beneath a marked item, and a `component` that no marked panel takes up.
     ///
-    /// Only a withdrawal does so: earlier releases passed over every marking there, so they may have exported the response.
-    var passesOverNestedRefusals = false
+    /// Only a withdrawal does so, because those releases may have exported the response.
+    var passesOverUnextractableMarkings = false
 
     private static func measurement(system: String, code: String) -> MeasurementContract? {
         (MeasurementCatalog.all + HealthKitMeasurementCatalog.all).first {
@@ -229,9 +230,10 @@ struct QuestionnaireObservationExtractor {
                 relationship: marking == .member ? "member" : "derived"
             )
         case .component:
-            // The marked panel above has taken up its own components. Another one beneath a marked item has no Observation
-            // to join, so its answer would be lost.
-            guard ancestor?.components.contains(where: { $0.linkID == linkID }) ?? true else {
+            // The marked panel above has taken up its own components. Any other one has no Observation to join, so its
+            // answer would be lost, such as when the panel's group isn't marked.
+            let isTakenUp = ancestor?.components.contains { $0.linkID == linkID } ?? false
+            guard isTakenUp || passesOverUnextractableMarkings else {
                 throw ObservationExtractionError.unsupportedRelationship(linkID: linkID, relationship: "component")
             }
         case nil:
@@ -241,7 +243,7 @@ struct QuestionnaireObservationExtractor {
         for child in item.item ?? [] {
             do {
                 try appendMarkedItems(from: child, beneath: ancestor, answeredIn: children, into: &marked)
-            } catch where passesOverNestedRefusals && ancestor != nil {
+            } catch where passesOverUnextractableMarkings && ancestor != nil {
                 continue
             }
         }

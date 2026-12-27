@@ -103,7 +103,7 @@ struct ExtractedResponse {
         nativeSubmissionID: String? = nil,
         forWithdrawal: Bool = false
     ) throws {
-        let extractor = QuestionnaireObservationExtractor(questionnaire: questionnaire, passesOverNestedRefusals: forWithdrawal)
+        let extractor = QuestionnaireObservationExtractor(questionnaire: questionnaire, passesOverUnextractableMarkings: forWithdrawal)
         let markedItems = try extractor.markedItems(of: response)
         // A record must carry at least one source output; an unmarked instrument, or a response answering none of its
         // marked items, refuses here, before any identity is minted.
