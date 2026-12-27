@@ -182,6 +182,7 @@ struct PreviewExportAgreementTests {
         let observations = try record.observations
         #expect(previews.map { $0.code.coding?.first?.code?.value?.string } == codes)
         #expect(previews.map(\.code) == observations.map(\.code))
+        #expect(previews.map(\.categories) == observations.map { $0.category ?? [] })
         for (preview, observation) in zip(previews, observations) {
             switch preview.content {
             case .scalar(let value):
@@ -371,7 +372,14 @@ extension PreviewExportAgreementTests {
     private static let heartRateCode = "8867-4"
 
     private static func heartRate(marking: Extension.ValueX) -> QuestionnaireItem {
-        measurement("heart-rate", .integer, MeasurementCatalog.heartRate, marking: marking, unit: "/min")
+        var item = measurement("heart-rate", .integer, MeasurementCatalog.heartRate, marking: marking, unit: "/min")
+        item.extension?.append(Extension(
+            url: FHIRPrimitive(FHIRURI(stringLiteral: ExtractionCanonical.observationExtractCategory)),
+            value: .codeableConcept(CodeableConcept(coding: [
+                Coding(code: "vital-signs", system: "http://terminology.hl7.org/CodeSystem/observation-category")
+            ]))
+        ))
+        return item
     }
 
     private static func heartRateAnswer(_ rate: Int32 = 62) -> QuestionnaireResponseItem {
@@ -453,6 +461,29 @@ extension PreviewExportAgreementTests {
         try await expectRefusal(refusal)
         response.item = nil
         try await expectRefusal(refusal)
+    }
+
+    @Test("A measurement HealthKit owns refuses once it is answered, naming the item", arguments: [false, true])
+    mutating func healthKitMeasurementRefuses(nested: Bool) async throws {
+        let contract = HealthKitMeasurementCatalog.bladderIncontinence
+        let item = Self.measurement("incontinence", .choice, contract)
+        let answer = Self.answer("incontinence", .coding(Coding(code: "mild", system: contract.resultCodeSystem?.asFHIRURIPrimitive())))
+        let answered = response
+        if nested {
+            try nest(item, answered: nil, at: .followUpOfAMeasurement)
+        } else {
+            questionnaire.item?.append(item)
+        }
+        try await expectMeasurements([Self.weightCode, Self.bloodPressureCode])
+        response = answered
+        if nested {
+            try nest(item, answered: answer, at: .followUpOfAMeasurement)
+        } else {
+            response.item?.append(answer)
+        }
+        try await expectRefusal(
+            .measurementNotInCatalog(linkID: "incontinence", system: contract.code.system, code: contract.code.code)
+        )
     }
 
     @Test("A second reading of a measurement beneath the first refuses")

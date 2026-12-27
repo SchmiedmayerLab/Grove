@@ -524,10 +524,9 @@ struct ObservationExtractionTests {
         ) == admitted)
     }
 
-    @Test("A coded answer uses allowedValues when the catalog has no display-bearing resultCodes")
-    func codedAnswerUsesAllowedValues() throws {
-        let contract = HealthKitMeasurementCatalog.bladderIncontinence
-        #expect(contract.resultCodes.isEmpty)
+    @Test("Extraction keeps a coded answer's metadata, and its preview strips it")
+    func codedPreviewStripsMetadata() throws {
+        let contract = MeasurementCatalog.intermenstrualBleeding
         let system = try #require(contract.resultCodeSystem)
         let (questionnaire, response) = try Self.syntheticPair(
             code: (system: contract.code.system, value: contract.code.code),
@@ -536,7 +535,7 @@ struct ObservationExtractionTests {
                 value: .boolean(FHIRPrimitive(FHIRBool(true)))
             ),
             answer: .coding(Coding(
-                code: FHIRPrimitive(FHIRString("mild"), extension: [Self.previewIdentityExtension]),
+                code: FHIRPrimitive(FHIRString("present"), extension: [Self.previewIdentityExtension]),
                 extension: [Self.previewIdentityExtension],
                 id: "private-choice".asFHIRStringPrimitive(),
                 system: FHIRPrimitive(FHIRURI(stringLiteral: system)),
@@ -549,7 +548,7 @@ struct ObservationExtractionTests {
             Issue.record("coded answer did not extract as a CodeableConcept")
             return
         }
-        #expect(concept.coding?.first?.code?.value?.string == "mild")
+        #expect(concept.coding?.first?.code?.value?.string == "present")
         #expect(concept.coding?.first?.extension == [Self.previewIdentityExtension])
         let previews = try QuestionnaireObservationPreview.project(
             questionnaire: questionnaire, responseItems: try #require(response.item)
@@ -566,7 +565,7 @@ struct ObservationExtractionTests {
         }
         let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(preview)) as? [String: Any]
         let codings = try #require(encoded?["coding"] as? [[String: String]])
-        #expect(codings == [["system": system, "code": "mild"]])
+        #expect(codings == [["system": system, "code": "present"]])
     }
 
     @Test("A coded answer the measurement admits extracts as a CodeableConcept")

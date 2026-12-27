@@ -38,6 +38,8 @@ public enum ObservationExtractionError: Error, Equatable, Sendable {
     case repeatedMeasurement(linkID: String, measurement: String)
     case unitMissing(linkID: String)
     case unitMismatch(linkID: String, expected: String, answered: String)
+    /// No measurement a response can state has the item's code: the catalog lacks it, or the response answers one that an
+    /// adapter such as HealthKit owns, whose profile only that adapter's records can claim.
     case measurementNotInCatalog(linkID: String, system: String, code: String)
     /// The measurement is only ever effective over a Period, and a response states one authored
     /// instant; stating that instant as the effective time would invent a duration the answer never gave.
@@ -282,14 +284,6 @@ struct QuestionnaireObservationExtractor {
         return components
     }
 
-    /// Whether the response answers the marked item, or for a panel any of its components, whatever the answers state.
-    func isAnswered(_ marked: MarkedItem) -> Bool {
-        let answered = marked.components.isEmpty
-            ? marked.answers
-            : marked.components.flatMap { Self.occurrences(of: $0.item, in: marked.answers) }
-        return answered.contains { $0.answer?.isEmpty == false }
-    }
-
     // MARK: Values
 
     /// The measurements the answered items state, in order.
@@ -302,6 +296,10 @@ struct QuestionnaireObservationExtractor {
             let contract = marked.contract
             guard let value = try marked.components.isEmpty ? scalarValue(of: marked) : componentValue(of: marked) else {
                 continue
+            }
+            guard MeasurementCatalog.all.contains(where: { $0.id == contract.id }) else {
+                let code = contract.code
+                throw ObservationExtractionError.measurementNotInCatalog(linkID: marked.linkID, system: code.system, code: code.code)
             }
             guard !measurements.contains(where: { $0.contract.id == contract.id }) else {
                 throw ObservationExtractionError.repeatedMeasurement(linkID: marked.linkID, measurement: contract.id)
@@ -462,6 +460,14 @@ extension QuestionnaireObservationExtractor {
             throw ObservationExtractionError.subjectMissing
         }
         return try markedItems(in: response.item ?? [])
+    }
+
+    /// Whether the response answers the marked item, or for a panel any of its components, whatever the answers state.
+    func isAnswered(_ marked: MarkedItem) -> Bool {
+        let answered = marked.components.isEmpty
+            ? marked.answers
+            : marked.components.flatMap { Self.occurrences(of: $0.item, in: marked.answers) }
+        return answered.contains { $0.answer?.isEmpty == false }
     }
 }
 
