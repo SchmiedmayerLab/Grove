@@ -218,10 +218,10 @@ The app has to make sure of three things, because only it knows whether the user
 
 1. The run, and the date on which each earlier run ended, are stored once per user, like the date of the enrollment.
 2. While the set is ended, the app doesn't register it.
-3. Every device that learns that a run was ended calls `end` for it, also if the set has already been resumed. It does this before it registers the next run. Another device may have added tasks to the old run in the meantime.
+3. Every device that learns that a run was ended calls `end` for it, also if the set has already been resumed. It does this before it registers the next run, and starts with the lowest run if there are several. Another device may have added tasks to an old run in the meantime.
 
 The days between two runs aren't covered by any version, so nothing was missed on them.
-**Accepted:** if a device that didn't know about the end has replaced a version in the meantime, some of these days can stay covered and show up as missed.
+**Accepted:** if a change by a device that didn't know about the end arrives late, some of these days can stay covered and show up as missed.
 
 **Joining a study again.** `GroveStudy` lets the app choose what happens:
 
