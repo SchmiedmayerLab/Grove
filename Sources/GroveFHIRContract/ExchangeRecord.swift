@@ -29,10 +29,12 @@ public struct ExchangeRecord: Sendable, Hashable {
         }
     }
 
-    /// One Bundle entry of ``json``: its fullUrl and where its canonical bytes sit.
-    struct Entry: Sendable, Hashable {
-        let fullURL: String
-        let range: Swift.Range<Int>
+    /// One Bundle entry of ``ExchangeRecord/json`` in its original canonical representation.
+    public struct Entry: Sendable, Hashable {
+        /// The entry's fullUrl, in its exact validated wire representation.
+        public let fullURL: String
+        /// The byte offsets of the complete canonical entry in ``ExchangeRecord/json``.
+        public let range: Swift.Range<Int>
     }
 
     public let kind: Kind
@@ -49,8 +51,8 @@ public struct ExchangeRecord: Sendable, Hashable {
     /// The record as a one-record Bundle, in `grove-canonical-json-v0`: no `Bundle.identifier`, and `Bundle.timestamp`
     /// states `Provenance.recorded`, as ``ExchangeBundlePacker`` restates it when the record travels.
     public let json: Data
-    /// Every entry of ``json``, in Bundle order.
-    let entries: [Entry]
+    /// Every entry of ``json``, in Bundle order. Its ranges refer to the immutable canonical record bytes.
+    public let entries: [Entry]
 
     /// A record of `entries`, each a fullUrl and that entry's canonical bytes.
     init(
