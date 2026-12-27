@@ -89,7 +89,7 @@ This is only for tasks without a start date that the app knows. A study calculat
 - **Whole-day events:** the old scheduler started them at midnight on the device, which may have been in another time zone than the rule. Their date is the one whose midnight in the rule's time zone is closest.
 - **Occurrence:** each occurrence takes at most one completion from each device. They are assigned in two steps:
   1. Every completion whose date and time are the same as those of an occurrence gets this occurrence.
-  2. The others, in the order of their old start, get the occurrence on the same date that is still free and whose time is nearest, or the earlier one if two are equally near. For one-time tasks, it can also be the nearest one within a day.
+  2. The others, in the order of their old start, get the occurrence on the same date that is still free and whose time is nearest, or the earlier one if two are equally near. For one-time tasks, it can also be the nearest one within a day, because their old time zone is unknown. If a study moves such a task by a day in the same release, an old completion then counts for the new day. This is accepted, because the participant has done the task.
 
   A whole-day occurrence counts as starting at 0:00. A completion that has already been imported keeps its occurrence. If a later one has the same date and time as this occurrence, the occurrence has two completions, which is allowed (R5).
 - **No matching occurrence:** the completion keeps its converted date, and its time unless it was a whole-day event.
@@ -132,7 +132,7 @@ Such an import would also have to move the completions that were already migrate
 | Start of the week | depends on the user's region | Monday |
 | Completion policy `sameDay` | doesn't restrict anything, because it only checks that today is today | only on the day of the occurrence |
 | Completion policy `sameDayAfterStart` | from the start on, without an end, for the same reason | from the start until the end of that date |
-| A study changes the day of a one-time task | participants whose task already has a day keep it | the task moves for everyone, see [The start date](behavior.md#the-start-date) |
+| A study changes the day of a one-time task that depends on the enrollment or another event | participants whose task already has a day keep it | the task moves for everyone, see [The start date](behavior.md#the-start-date) |
 
 Months that the old scheduler skipped show up as missed for existing users.
 

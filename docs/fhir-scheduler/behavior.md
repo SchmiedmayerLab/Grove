@@ -163,7 +163,7 @@ Replacing and removing a task both end versions, in the same way:
 ### Replacing a version
 
 1. All versions of the task that have the status `active` end.
-2. The new version applies from today. If another version of the task has a later last day, for example because a device in another time zone ended it, the new version applies from the day after that.
+2. The new version applies from today, whatever the last day of the older versions is. If one of them still covers today, for example because it was ended by a device in another time zone, the new version is used, because its active period starts later (see [All versions of a task](occurrences.md#all-versions-of-a-task)).
 3. `replaces` names the latest version that isn't `entered-in-error` after step 1.
 
 The ends of the old versions and the new version are passed to the backend in one call to `save`: either all of them are stored or none ([B9](backends.md#what-every-backend-guarantees)).
@@ -175,6 +175,8 @@ What the user sees on the day of a change:
 | Only the text changes | Today's occurrences are shown with the new text. One that was already completed stays done and keeps the text that the user saw. |
 | The time changes from 8:00 to 14:00 | The occurrence at 14:00 is open. If the one at 8:00 was already completed, it is shown as done as well. If not, it is gone. |
 | The task is removed | Today's open occurrences are gone. Completed ones stay. |
+
+There is one exception for removed tasks. If a device further east has already ended an older version, its last day can still be today on this device, and it can't be changed again (R3). Today's occurrences of that version then stay until midnight. This is accepted.
 
 If the call reaches the server days later, the new version still applies from the day on which it was written. If the task's time has changed, days on which the user completed the old occurrence on another device then also show a missed new one. This is accepted.
 
