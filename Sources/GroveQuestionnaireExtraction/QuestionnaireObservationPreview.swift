@@ -59,8 +59,6 @@ extension ExtractedValue {
         switch self {
         case .quantity(let quantity):
             .quantity(previewQuantity(quantity))
-        case .boolean:
-            self
         case .codeableConcept(let concept):
             .codeableConcept(previewConcept(concept))
         case .components(let components):

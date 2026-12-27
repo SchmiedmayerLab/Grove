@@ -40,7 +40,8 @@ A standalone measurement is an item marked `observationExtract = true` that carr
 }
 ```
 
-The item's code selects the Grove measurement contract, and the contract then judges the answer: units must match the contract's UCUM unit, coded results must come from the measurement's admitted set, a value must lie in the measurement's domain, and a panel answered only in part refuses.
+The item's code selects the Grove measurement contract, and the contract then judges the answer: units must match the contract's UCUM unit, coded results must come from the measurement's admitted set, an answer must be of the kind the measurement takes, a value must lie in the measurement's domain, and a panel answered only in part refuses.
+No measurement takes a Boolean, so ask a finding such as intermenstrual bleeding as a choice of the measurement's coded results, not as a yes-or-no question.
 A marked item or panel the participant left unanswered states no reading and extracts nothing, even when the instrument declares it `required`: a disabled required item is legitimately absent, and enforcing required answers is the pair validator's job, not extraction's.
 Measurements extract wherever the response answers them, including in a follow-up beneath an answer and in a repeating group.
 A record states each measurement once, so a response that answers one twice refuses, whether in two occurrences of a repeating group or at two items with the same code.

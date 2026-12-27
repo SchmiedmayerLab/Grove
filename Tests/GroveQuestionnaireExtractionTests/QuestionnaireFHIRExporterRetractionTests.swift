@@ -19,6 +19,7 @@ enum UnreadableAnswer: CaseIterable {
     case repeatedComponent
     case missingComponent
     case weightWithoutNumber
+    case weightAsABoolean
 
     func apply(to response: inout ModelsR4.QuestionnaireResponse) throws {
         var items = try #require(response.item)
@@ -34,6 +35,8 @@ enum UnreadableAnswer: CaseIterable {
             items[panel].item = Array(components.prefix(1))
         case .weightWithoutNumber:
             items[weight].answer?[0].value = .quantity(Quantity(code: "kg", system: "http://unitsofmeasure.org", unit: "kg"))
+        case .weightAsABoolean:
+            items[weight].answer?[0].value = .boolean(FHIRPrimitive(FHIRBool(true)))
         }
         response.item = items
     }

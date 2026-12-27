@@ -46,8 +46,10 @@ public enum ObservationExtractionError: Error, Equatable, Sendable {
     /// The measurement needs every declared component, and one is missing: the instrument marks no
     /// item for it, or the response answers some of the panel's components but not this one.
     case componentIncomplete(measurement: String, missing: String)
+    /// The answer is of a kind the measurement has no value for, such as a Boolean, or a number where it takes a coded result.
     case unsupportedAnswer(linkID: String)
     case unsupportedRelationship(linkID: String, relationship: String)
+    /// The answered code is not a result the measurement admits. A measurement without coded results admits none.
     case answerNotInMeasurement(linkID: String, code: String)
     /// The answered number is outside the values the measurement can take, such as an oxygen saturation of 150 %.
     case valueOutsideDomain(linkID: String)
@@ -73,7 +75,6 @@ enum ExtractedValue: Equatable {
     case quantity(Quantity)
     case components([Component])
     case codeableConcept(CodeableConcept)
-    case boolean(Bool)
 
     /// One component's fixed code and the value answered for it.
     struct Component: Equatable {
@@ -85,8 +86,6 @@ enum ExtractedValue: Equatable {
         switch self {
         case .quantity(let quantity):
             .scalar(.quantity(quantity))
-        case .boolean(let flag):
-            .scalar(.boolean(FHIRPrimitive(FHIRBool(flag))))
         case .codeableConcept(let concept):
             .scalar(.codeableConcept(concept))
         case .components(let components):
@@ -298,17 +297,11 @@ struct QuestionnaireObservationExtractor {
         if let quantity = try numericQuantity(answer, item: item, declared: contract.quantity, linkID: linkID) {
             return .quantity(quantity)
         }
-        switch answer.value {
-        case .coding(let coding):
-            return try codedValue(coding, contract: contract, linkID: linkID)
-        case .boolean(let flag):
-            guard let value = flag.value?.bool else {
-                throw ObservationExtractionError.answerMissing(linkID: linkID)
-            }
-            return .boolean(value)
-        default:
+        // No measurement in the catalog has a Boolean value, so a Boolean answer has nothing to extract to.
+        guard case .coding(let coding) = answer.value else {
             throw ObservationExtractionError.unsupportedAnswer(linkID: linkID)
         }
+        return try codedValue(coding, contract: contract, linkID: linkID)
     }
 
     // A coded result must be one the measurement admits, or the projection would
@@ -318,12 +311,10 @@ struct QuestionnaireObservationExtractor {
         contract: MeasurementContract,
         linkID: String
     ) throws -> ExtractedValue {
-        if contract.resultCodeSystem != nil || !contract.additionalResultBindings.isEmpty {
-            let answered = coding.code?.value?.string ?? ""
-            guard let system = coding.system?.value?.url.absoluteString,
-                  contract.admitsResult(code: answered, system: system) else {
-                throw ObservationExtractionError.answerNotInMeasurement(linkID: linkID, code: answered)
-            }
+        let answered = coding.code?.value?.string ?? ""
+        guard let system = coding.system?.value?.url.absoluteString,
+              contract.admitsResult(code: answered, system: system) else {
+            throw ObservationExtractionError.answerNotInMeasurement(linkID: linkID, code: answered)
         }
         return .codeableConcept(CodeableConcept(coding: [coding]))
     }
@@ -360,14 +351,11 @@ struct QuestionnaireObservationExtractor {
     /// The quantity as the measurement states it: a number the contract's domain admits, in the contract's unit.
     private func validated(
         _ quantity: Quantity,
-        against declared: QuantityContract?,
+        against declared: QuantityContract,
         linkID: String
     ) throws -> Quantity {
         guard let value = quantity.value?.value?.decimal, !value.isNaN else {
             throw ObservationExtractionError.answerMissing(linkID: linkID)
-        }
-        guard let declared else {
-            return quantity
         }
         let answeredCode = quantity.code?.value?.string ?? ""
         guard answeredCode == declared.code,
@@ -387,7 +375,7 @@ struct QuestionnaireObservationExtractor {
         return normalized
     }
 
-    /// The answer as a quantity in the declared unit, or nil when the answer is not numeric.
+    /// The answer as a quantity in the declared unit, or nil when the answer is not numeric or the contract declares no quantity.
     ///
     /// A quantity answer carries its own unit; an integer or decimal answer takes the item's one
     /// fixed `questionnaire-unit`. This holds for a standalone item and a panel component alike.
@@ -397,6 +385,9 @@ struct QuestionnaireObservationExtractor {
         declared: QuantityContract?,
         linkID: String
     ) throws -> Quantity? {
+        guard let declared else {
+            return nil
+        }
         switch answer.value {
         case .quantity(let quantity):
             return try validated(quantity, against: declared, linkID: linkID)
@@ -418,7 +409,7 @@ struct QuestionnaireObservationExtractor {
     private func fixedUnitQuantity(
         decimal: Decimal,
         item: ModelsR4.QuestionnaireItem,
-        declared: QuantityContract?,
+        declared: QuantityContract,
         linkID: String
     ) throws -> Quantity {
         guard let unit = item.fixedUnit,

@@ -105,13 +105,12 @@ struct ObservationExtractionTests {
     private static func syntheticPair(
         code: (system: String, value: String),
         marking: Extension,
-        answer: QuestionnaireResponseItemAnswer.ValueX,
-        type: QuestionnaireItemType = .choice
+        answer: QuestionnaireResponseItemAnswer.ValueX
     ) throws -> (ModelsR4.Questionnaire, ModelsR4.QuestionnaireResponse) {
         var questionnaire = try fixture("HomeVitals_questionnaire", as: ModelsR4.Questionnaire.self)
         var item = QuestionnaireItem(
             linkId: "synthetic".asFHIRStringPrimitive(),
-            type: FHIRPrimitive(type)
+            type: FHIRPrimitive(.choice)
         )
         item.code = [
     Coding(
@@ -568,27 +567,6 @@ struct ObservationExtractionTests {
         let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(preview)) as? [String: Any]
         let codings = try #require(encoded?["coding"] as? [[String: String]])
         #expect(codings == [["system": system, "code": "mild"]])
-    }
-
-    @Test("Boolean previews keep false and strip primitive metadata")
-    func booleanPreviewMatchesExtractedValue() throws {
-        let contract = HealthKitMeasurementCatalog.bladderIncontinence
-        let (questionnaire, response) = try Self.syntheticPair(
-            code: (system: contract.code.system, value: contract.code.code),
-            marking: Extension(
-                url: FHIRPrimitive(FHIRURI(stringLiteral: ExtractionCanonical.observationExtract)),
-                value: .boolean(FHIRPrimitive(FHIRBool(true)))
-            ),
-            answer: .boolean(FHIRPrimitive(FHIRBool(false), extension: [Self.previewIdentityExtension])),
-            type: .boolean
-        )
-        let items = try #require(response.item)
-        let extracted = try Self.measurements(questionnaire, response)
-        let measurement = try #require(extracted.last)
-        let previews = try QuestionnaireObservationPreview.project(questionnaire: questionnaire, responseItems: items)
-        let preview = try #require(previews.last)
-        #expect(preview.content == measurement.value.observationContent)
-        #expect(preview.content == .scalar(.boolean(FHIRPrimitive(FHIRBool(false)))))
     }
 
     @Test("A coded answer the measurement admits extracts as a CodeableConcept")

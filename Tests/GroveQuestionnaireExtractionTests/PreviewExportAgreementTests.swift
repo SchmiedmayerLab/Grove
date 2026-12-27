@@ -13,6 +13,52 @@ import ModelsR4
 import Testing
 
 
+/// An answer of a kind its measurement has no value for.
+enum MismatchedAnswer: CaseIterable {
+    case booleanForCodedResult
+    case booleanForQuantity
+    case codingForQuantity
+    case integerForCodedResult
+    case quantityForCodedResult
+
+    var contract: MeasurementContract {
+        switch self {
+        case .booleanForCodedResult, .integerForCodedResult, .quantityForCodedResult: MeasurementCatalog.intermenstrualBleeding
+        case .booleanForQuantity, .codingForQuantity: MeasurementCatalog.bodyWeight
+        }
+    }
+
+    var value: QuestionnaireResponseItemAnswer.ValueX {
+        switch self {
+        case .booleanForCodedResult, .booleanForQuantity:
+            .boolean(FHIRPrimitive(FHIRBool(true)))
+        case .codingForQuantity:
+            .coding(Coding(code: "heavy", system: "https://example.org/weight"))
+        case .integerForCodedResult:
+            .integer(FHIRPrimitive(FHIRInteger(2)))
+        case .quantityForCodedResult:
+            .quantity(Quantity(code: "mL", system: "http://unitsofmeasure.org", unit: "mL", value: FHIRPrimitive(FHIRDecimal(2))))
+        }
+    }
+
+    var refusal: ObservationExtractionError {
+        switch self {
+        case .codingForQuantity: .answerNotInMeasurement(linkID: "mismatched", code: "heavy")
+        default: .unsupportedAnswer(linkID: "mismatched")
+        }
+    }
+
+    var itemType: QuestionnaireItemType {
+        switch value {
+        case .boolean: .boolean
+        case .integer: .integer
+        case .quantity: .quantity
+        default: .choice
+        }
+    }
+}
+
+
 /// Holds the preview to what the exporter makes of the same answers: the same measurements, or the same refusal.
 ///
 /// Every case varies the guide's Home Vitals pair, which answers a body weight and a blood pressure panel.
@@ -39,6 +85,27 @@ struct PreviewExportAgreementTests {
         var item = QuestionnaireItem(linkId: linkID.asFHIRStringPrimitive(), type: FHIRPrimitive(type))
         item.repeats = repeats ? FHIRPrimitive(FHIRBool(true)) : nil
         item.item = children.isEmpty ? nil : children
+        return item
+    }
+
+    /// A question coded as `contract`'s measurement, marked by `marking` and fixing `unit` for a number without its own.
+    private static func measurement(
+        _ linkID: String,
+        _ type: QuestionnaireItemType,
+        _ contract: MeasurementContract,
+        marking: Extension.ValueX = .boolean(FHIRPrimitive(FHIRBool(true))),
+        unit: String? = nil,
+        children: [QuestionnaireItem] = []
+    ) -> QuestionnaireItem {
+        var item = question(linkID, type, children: children)
+        item.code = [Coding(code: contract.code.code.asFHIRStringPrimitive(), system: contract.code.system.asFHIRURIPrimitive())]
+        item.extension = [Extension(url: FHIRPrimitive(FHIRURI(stringLiteral: ExtractionCanonical.observationExtract)), value: marking)]
+        if let unit {
+            item.extension?.append(Extension(
+                url: FHIRPrimitive(FHIRURI(stringLiteral: ExtractionCanonical.questionnaireUnit)),
+                value: .coding(Coding(code: unit.asFHIRStringPrimitive(), system: "http://unitsofmeasure.org"))
+            ))
+        }
         return item
     }
 
@@ -245,6 +312,24 @@ struct PreviewExportAgreementTests {
             }
         }
         try await expectRefusal(.answerMissing(linkID: linkID))
+    }
+
+    @Test("An answer of a kind the measurement has no value for refuses", arguments: MismatchedAnswer.allCases)
+    mutating func mismatchedAnswerRefuses(_ answer: MismatchedAnswer) async throws {
+        questionnaire.item = [Self.measurement("mismatched", answer.itemType, answer.contract, unit: "mL")]
+        response.item = [Self.answer("mismatched", answer.value)]
+        try await expectRefusal(answer.refusal)
+    }
+
+    @Test("A number answering a component with coded results refuses")
+    mutating func numberForACodedComponentRefuses() async throws {
+        let contract = MeasurementCatalog.cervicalMucusQuality
+        let sensation = try #require(contract.components.first)
+        var component = Self.measurement("sensation", .integer, contract, marking: .code("component"), unit: "1")
+        component.code = [Coding(code: sensation.code.asFHIRStringPrimitive(), system: sensation.system.asFHIRURIPrimitive())]
+        questionnaire.item = [Self.measurement("mucus", .group, contract, children: [component])]
+        response.item = [Self.group("mucus", [Self.answer("sensation", .integer(FHIRPrimitive(FHIRInteger(2))))])]
+        try await expectRefusal(.unsupportedAnswer(linkID: "sensation"))
     }
 
     @Test("A value extracts only within the measurement's domain", arguments: [(-1, false), (0, true), (100, true), (150, false)])
