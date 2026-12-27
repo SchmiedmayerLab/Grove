@@ -161,7 +161,7 @@ Confirm or change them before they are implemented, and then move them to the de
 - **Q4: How are texts stored and chosen?** It is fixed that texts from data come as a dictionary of translations, and that an app can use its string catalog. Open are the storage format, which languages are stored for a text from the string catalog, how a device chooses a translation, and whether a change of wording creates a new version. See [Texts and translations](behavior.md#texts-and-translations).
 - **Q5: What can an app attach to a task or a completion?** `GroveScheduler` allows any `Codable` value, and tags. Studies can use `instantiatesCanonical` to name the study component. Whether apps need more isn't clear.
 - **Q6: How does a whole task set end and start again?** A participant can leave a study and join it again at the same revision. The rules for registering can't express this, and the derived ids would be the same. One idea is to make the enrollment part of the set and of the task identifiers.
-- **Q7: How are the tasks of a study written down?** iOS and Android need the same task set, task identifiers, start dates and component names, or users with both see every task twice. One component can have several schedules, so the identifier has to contain the schedule too. The answer depends on Q6.
+- **Q7: How are the tasks of a study written down?** iOS and Android need the same task set, task identifiers, start dates and component names, or users with both see every task twice. One component can have several schedules, so the identifier has to contain the schedule too. The revision has to increase when the app maps the same study definition to other tasks, for example while its tasks [move step by step](migration.md#moving-tasks-step-by-step). The answer depends on Q6.
 - **Q8: How do tasks work that users create themselves?** They aren't part of a set that every device knows. One idea is a task set per task, whose revision increases with every change.
 - **Q9: Are reminders grouped?** `GroveScheduler` can group them by task or by a custom name. This may need a field in the format.
 - **Q16: What are the two Firestore collections called?** iOS, Android and servers have to use the same names.
@@ -181,7 +181,7 @@ Confirm or change them before they are implemented, and then move them to the de
 ## To be tested before the format is final
 
 - The JSON examples with the official FHIR validator, once the profiles exist. So far, they have only been checked against the definitions of FHIR R4, and read and written again with FHIRModels.
-- The complete Firestore backend with its security rules in the Firebase emulator, see [Firebase](backends.md#firebase).
+- The complete Firestore backend with its security rules in the Firebase emulator, see [Firebase](backends.md#firebase). So far, only the rule for ending a version has been tried there.
 - A trial import of real `GroveScheduler` data.
 - Whether scheduled notifications without a time zone move along when the user travels.
 - Whether Swift and Kotlin agree on local times that don't exist or exist twice.

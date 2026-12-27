@@ -95,7 +95,7 @@ This task belongs to revision 4 of an app's task set. It asks the user to measur
 |---|---|---|
 | `id` | yes | Identifies this version. See [Ids](#ids). |
 | `extension` | see below | The registration mark, the completion policy and the reminder. |
-| `identifier` | exactly one | The task identifier. It has a `system` and a `value`, and is the same in all versions of a task. |
+| `identifier` | exactly one | The task identifier. It has a `system` and a `value`, and is the same in all versions of a task. Both only contain ASCII characters without spaces, because platforms compare other characters differently. |
 | `status` | yes | See [Status of a version](#status-of-a-version). |
 | `intent` | yes | Always `order`. |
 | `code.text` | yes | The title. |
@@ -138,7 +138,7 @@ A standard FHIR extension is used wherever there is a suitable one.
 |---|---|---|---|
 | `grove-scheduler-start` | `occurrenceTiming.repeat` | `date`: the start date | The active period's start is used. |
 | `grove-scheduler-registration` | `ServiceRequest` | `set` (`uri`), `revision` (`unsignedInt`) and `version` (`id`): the [registration mark](#registration-mark) | The version was written by someone else. |
-| `grove-scheduler-ended-by` | `ServiceRequest` | `set` (`uri`) and `revision` (`unsignedInt`): the task set and the revision that ended this version | The version has the status `active`, or it was ended by someone else. |
+| `grove-scheduler-ended-by` | `ServiceRequest` | `set` (`uri`) and `revision` (`unsignedInt`): the task set and the revision that ended this version. For a [late version](behavior.md#what-happens-to-each-task), it is the newer revision that made it late. | The version has the status `active`, or it was ended by someone else. |
 | `grove-scheduler-completion-policy` | `ServiceRequest` | `code`: when the user may complete an occurrence, see [Completion policy](occurrences.md#completion-policy) | `anytime` |
 | `grove-scheduler-reminder` | `ServiceRequest` | `boolean` `true`: remind when the occurrence starts, or at 9:00 if it takes the whole day. `time`: remind at this local time on the day of the occurrence. | No reminder. |
 | `grove-scheduler-occurrence` | `Task` | `date` (`date`) and `time` (`time`, optional): the occurrence that this `Task` is about | The `Task` doesn't belong to the scheduler and is ignored. |
@@ -343,9 +343,9 @@ FHIR recommends `revoked` for this case. It can't be used here, because the acti
 - **A completion written by the scheduler** has a random UUID in lowercase. A [migrated](migration.md) completion has the id it had in the old scheduler, in lowercase.
 - **A `Task` written by a server** can have any valid FHIR id.
 
-The user is part of the derived id because FHIR ids have to be unique on a whole server. All devices therefore have to use exactly the same text in `subject.reference`.
+The user is part of the derived id because FHIR ids have to be unique per resource type on a whole server. All devices therefore have to use exactly the same text in `subject.reference`.
 
-Ids are only compared, never taken apart.
+A `ServiceRequest` and a `Task` can have the same id. Ids are only compared, never taken apart.
 
 ## What other FHIR software sees
 

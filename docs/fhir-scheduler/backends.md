@@ -54,7 +54,7 @@ struct Snapshot: Sendable {
     /// Whether the backend has received everything that the server had when it connected.
     /// Stays true until the backend is closed, also when the connection is lost.
     var isCaughtUp: Bool
-    /// The ids of resources with changes that the server hasn't confirmed yet.
+    /// Resources with changes that the server hasn't confirmed yet, as `ServiceRequest/<id>` or `Task/<id>`.
     var unconfirmed: Set<String>
 }
 
@@ -100,12 +100,12 @@ The scheduler therefore passes the ends of all old versions and the new version 
 
 **B6 can't be met by decoding and encoding.** FHIRModels drops fields that it doesn't know. To end a version or undo a completion, a backend changes only the listed fields in the stored JSON.
 
-**Calls without an effect.** A call can have no effect because another device was faster, or because the server refuses it. There are two cases:
+**Calls without an effect.** A call can have no effect because another device was faster, or because the server refuses it.
+The backend reports every such call in `problems`, with its changes and the reason. The next snapshot shows what is really stored.
 
-- Everything the call wanted to store is already there: the resources with the same ids exist, the versions have been ended, and the completions undone. Two devices did the same thing. This is normal, and nothing is reported.
-- Anything else is reported in `problems`, with the changes of the call and the reason. If the call contained a new version, the scheduler [registers](behavior.md#before-anything-is-written) again. It only tells the app if this doesn't solve it.
-
-In both cases, the next snapshot shows what is really stored.
+- **If the call came from [registering](behavior.md#before-anything-is-written),** the scheduler registers again. This also covers a removal: another device may have replaced the version in the meantime, and the new one still has to end.
+- **If everything the call wanted to store is already there,** for example because two devices undid the same completion, the scheduler ignores the report.
+- **Otherwise,** it tells the app, because something that the user did wasn't stored.
 
 Other devices may see changes from different calls in any order.
 The scheduler can handle a completion whose version is still missing, and versions that overlap for a while.
@@ -131,7 +131,7 @@ The scheduler doesn't keep a second copy on the device.
 - **`isCaughtUp`** becomes `true` when both collections have delivered a result that doesn't come from the cache. The listeners have to include metadata changes. Otherwise, Firestore doesn't report that the cached data is up to date, and registering waits forever.
 - **`unconfirmed`** contains the documents with pending writes.
 - **`catchUp`** queries both collections directly from the server.
-- **Refused writes.** After a restart of the app, Firestore doesn't report that a write from an earlier start was refused. The backend can tell from its listener: the write is no longer pending, and the document doesn't contain the change.
+- **Refused writes.** After a restart of the app, Firestore doesn't report that a write from an earlier start was refused. It can also send such a write before the backend has started to listen, and a refused write leaves no trace. The backend therefore keeps a list of its unconfirmed calls in a file on the device. When both collections have delivered a result from the server, it compares the list with what is stored: a call that is no longer pending and whose changes are missing was refused.
 
 ### Security rules
 
@@ -143,17 +143,22 @@ The rules on the server therefore have to enforce B4 and B5:
 3. A `completed` `Task` may become `entered-in-error` with a new `lastModified`. Nothing else may change.
 4. Clients may not delete anything.
 
-Rule 2 can be written with Firestore's rules language: `diff().affectedKeys()` compares nested objects, and `removeAll()` in both directions finds changes in the list of extensions. This worked in the Firebase emulator while the design was reviewed, with a slightly different extension.
+Rule 2 can be written with Firestore's rules language. `diff().affectedKeys()` compares nested objects.
+For the extensions, the backend adds `grove-scheduler-ended-by` at the end of the list, and the rule checks that the list is one longer and that everything before the new element is unchanged.
+This was tried in the Firebase emulator while the design was reviewed.
 
 Firestore allows a write if any matching rule allows it.
 An app with a general rule for everything below the user's document, such as My Heart Counts, has to exclude the scheduler's collections from it. Otherwise the stricter rules have no effect.
 
 ### Signing out
 
-An app that clears the Firestore cache deletes unsent changes with it.
-Before it signs the user out, it should wait for pending writes, with a time limit, because the wait doesn't end while the device is offline.
-If the time runs out, it either keeps the cache, so that the changes are sent when the same user signs in again, or asks the user whether to lose them.
-Clearing the cache isn't needed to separate users.
+An app that clears the Firestore cache deletes the unsent changes of all users of the device, not only those of the user who signs out.
+Clearing it isn't needed to separate users, so an app should avoid it.
+
+If an app clears the cache anyway, it has to do this first:
+
+1. Wait for the pending writes of the user who signs out, with a time limit, because the wait doesn't end while the device is offline. Firestore only waits for the user who is signed in.
+2. Check the backend's list of unconfirmed calls, which covers all users. If it isn't empty, either keep the cache, so that the changes are sent when that user signs in again, or ask whether to lose them.
 
 ## Custom server (planned)
 

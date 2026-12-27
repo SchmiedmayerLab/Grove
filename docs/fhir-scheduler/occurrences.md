@@ -112,7 +112,7 @@ Several versions of a task normally have active periods that don't overlap.
 They can still overlap for a while, for example when a new version has arrived on a device but the end of the old one hasn't.
 
 1. Collect all versions with the same task identifier, except those with the status `entered-in-error`.
-2. For each date, find the versions whose active period contains it. If there are several, use the one whose active period starts last. If these are equal, use the later `authoredOn`, compared as points in time. If these are equal too, use the `id` that comes last when compared character by character.
+2. For each date, find the versions whose active period contains it. If there are several, use the one whose active period starts last. If these are equal, use the later `authoredOn`, compared as points in time. If these are equal too, use the `id` that comes last when compared character by character. A version whose `authoredOn` is missing or can't be read counts as later than all others.
 3. Only this version creates occurrences on that date. If it is unsupported, there are none on that date, and the version is reported.
 
 An unsupported version is included in step 2 on purpose: something newer applies on these dates, and showing the old schedule instead would be wrong.
@@ -262,7 +262,7 @@ Some events already have a resource of their own, for example `ResearchSubject.p
 - What happens if the trigger of a repeating schedule happens again: does a second series start next to the first one, or does it replace it?
 - Which version of a task applies to a follow-up whose trigger happened before that version existed?
 - Does the relative start have to be a `modifierExtension` on `occurrenceTiming`? Other FHIR software ignores an extension it doesn't know, and would show the task too early.
-- `relative-date` has the status "trial use", and HL7 has announced a successor called `relative-time`. The version used here comes from the extensions package `hl7.fhir.uv.extensions.r4` 5.x. FHIR R4 itself defines the same URL with different parts (`event`, `relationship` and `offset`).
+- `relative-date` has the status "trial use", and HL7 has announced a successor called `relative-time`. The version used here comes from the extensions package `hl7.fhir.uv.extensions.r4` 5.4.0. Earlier versions of the package require parts that are left out here. FHIR R4 itself defines the same URL with different parts (`event`, `relationship` and `offset`).
 
 ## Shared test cases
 

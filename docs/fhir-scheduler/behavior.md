@@ -55,7 +55,7 @@ Anything the scheduler reports, such as an unsupported resource or a refused cha
 
 An app registers its complete task set whenever it starts.
 It passes an identifier for the set and a revision, which is a whole number that it increases whenever something in the set changes (**assumption A2**).
-A study uses the revision of its study definition.
+A study uses the revision of its study definition, as long as the app always registers all tasks of the study (see [Moving tasks step by step](migration.md#moving-tasks-step-by-step)).
 
 All apps that register the same set share one count, also across platforms.
 The same revision has to mean the same tasks with the same content on iOS and on Android.
@@ -68,7 +68,7 @@ It also waits until the server has confirmed or refused all earlier changes that
 If the server can't be reached, `register` returns, and the scheduler registers the tasks as soon as it has caught up.
 On a device that has never reached the server for this user, no registered tasks appear until then. On all other devices, the stored ones are shown.
 
-If a change is refused because another device was faster, registering runs again from the beginning.
+If one of its changes has no effect because another device was faster, registering runs again from the beginning. It then either finds that nothing is left to do, or decides again with the current data.
 
 ### What happens to each task
 
@@ -94,6 +94,9 @@ The scheduler goes through the tasks of the set. For each one, the first row tha
 | 8 | Anything else. | The new version replaces the latest one. |
 
 In rows 4 to 7, the scheduler also ends late versions, if there are any. In row 8, all versions with the status `active` end anyway.
+
+When a late version ends in rows 4 to 7, its `grove-scheduler-ended-by` names the highest revision in the registration marks of the task, not the revision that is being registered.
+That revision is the reason why it ended. If the current revision were named, row 4 would treat the whole task as ended by it, and a task that is removed and added again at almost the same time could stay away for good.
 
 After that, the scheduler ends the tasks that were removed from the set.
 These are all tasks that belong to the set and aren't registered any more, unless a newer revision has written or ended one of their versions.
