@@ -13,8 +13,9 @@ public import GroveFHIRContract
 extension QuestionnaireFHIRExporter {
     /// A response to take back, and when it was withdrawn.
     public struct Withdrawal: Sendable {
-        /// The instrument and the response. Extracting them names the Observations the retraction lists; the retraction
-        /// withdraws the whole response record whatever they name. Use the same native submission identity as the export.
+        /// The instrument and the response. The measurements the response answers name the Observations the retraction lists;
+        /// the retraction withdraws the whole response record whatever they name. Use the same native submission identity as
+        /// the export.
         public let record: Record
         /// When the response stopped being exposed, as the retraction's `Provenance.occurred` states it.
         public let withdrawnAt: Date
@@ -30,8 +31,9 @@ extension QuestionnaireFHIRExporter {
         public enum Outcome: Sendable {
             /// The validated retraction record; pack it into a retraction Bundle for upload.
             case record(ExchangeRecord)
-            /// The withdrawal was refused; nothing was emitted and the retraction continued. A pair the export refused
-            /// is refused here for the same reason, as it emitted nothing to take back.
+            /// The withdrawal was refused; nothing was emitted and the retraction continued. A pair that names no record,
+            /// such as a response in progress or without its identifier, is refused as the export refuses it. One the export
+            /// refuses for what its answers state is withdrawn, because an earlier revision or release may have exported it.
             case refused(ObservationExtractionError)
         }
 
@@ -50,7 +52,7 @@ extension QuestionnaireFHIRExporter {
     ///
     /// The record states the guide's retraction path for a projected response: one source-record-retracted Provenance
     /// that withdraws the whole response, whose targets are the source-output identities of the Observations the export
-    /// emitted, recomputed by extracting the pair again. The call ends early for the same reasons as
+    /// emits for the measurements the response answers. The call ends early for the same reasons as
     /// ``export(_:at:receive:)``.
     ///
     /// - Parameters:
@@ -99,12 +101,16 @@ extension QuestionnaireFHIRExporter {
 
 
 extension ExtractedResponse {
-    /// What a retraction of this response names: each Observation its record emits, a primary output under the
-    /// source-output identity the record minted for its measurement.
+    /// What a retraction of this response names: one Observation per measurement it answers, a primary output under the
+    /// source-output identity a record mints for that measurement.
     func retractionTargets() throws -> [RetractionRecord.Target] {
-        try measurements.map { measurement in
+        var measurementIDs: [String] = []
+        for marked in markedItems where extractor.isAnswered(marked) && !measurementIDs.contains(marked.contract.id) {
+            measurementIDs.append(marked.contract.id)
+        }
+        return try measurementIDs.map { measurementID in
             try RetractionRecord.Target(
-                identifier: sourceRecord.output(role: measurement.contract.id, discriminator: GraphFrame.outputDiscriminator),
+                identifier: sourceRecord.output(role: measurementID, discriminator: GraphFrame.outputDiscriminator),
                 resourceType: .observation,
                 role: .primaryOutput
             )
