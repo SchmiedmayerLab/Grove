@@ -109,7 +109,7 @@ A date that meets the condition has one occurrence for each `timeOfDay`, or one 
 ### All versions of a task
 
 Several versions of a task normally have active periods that don't overlap.
-They can still overlap, for example when a new version has arrived on a device but the end of the old one hasn't, or when devices in different time zones change the same task.
+They can still overlap for a while, for example when a new version has arrived on a device but the end of the old one hasn't.
 
 1. Collect all versions with the same task identifier, except those with the status `entered-in-error`.
 2. For each date, find the versions whose active period contains it. If there are several, use the one whose active period starts last. If these are equal, use the later `authoredOn`, compared as points in time. If these are equal too, use the `id` that comes last when compared character by character. A version whose `authoredOn` is missing or can't be read counts as later than all others.

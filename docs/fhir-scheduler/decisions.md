@@ -153,7 +153,7 @@ These were decided one way, but may be changed later. Don't build anything that 
 
 | Now | Possible later | See |
 |---|---|---|
-| Changes apply right away. | They apply from the next day. Nothing would change for the user in the middle of a day, and a task would only show up twice if the user had completed the next day's occurrence early. The catch is that corrections arrive a day late. In [Ending a version](behavior.md#ending-a-version), the last day would be today, and the new version would begin tomorrow. | D16 |
+| Changes apply right away. | They apply from the next day. Nothing would change for the user in the middle of a day, and a task would show up twice less often: only if the user completed the old occurrence early, or on a device that hadn't received the change yet. The catch is that corrections arrive a day late. In [Ending a version](behavior.md#ending-a-version), the last day would be today, and the new version would begin tomorrow. | D16 |
 | A study that moves a task moves it for everyone. | Only new participants get the new day. Nobody would get a survey twice, and running participants would keep their rhythm. The study would use an [initial start date](behavior.md#the-start-date). | D18 |
 | The app decides what happens to the result of an undone completion. | The scheduler marks the result as well. | D9 |
 | The server's version stays if a server and an app both change a task. | Any other rule. | D5 |
