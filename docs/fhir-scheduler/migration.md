@@ -91,7 +91,7 @@ If two devices have different start dates, the first one that is stored applies.
 
   A whole-day occurrence counts as starting at 0:00. A completion that has already been imported keeps its occurrence. If a later one has the same date and time as this occurrence, the occurrence has two completions, which is allowed (R5).
 - **No matching occurrence:** the completion keeps its converted date, and its time unless it was a whole-day event.
-- **`focus`:** the version that applies on the date of the occurrence. If there is none, it is the latest version of the task, or the last written one if all of them are `entered-in-error`. A task without any version can't be imported yet, and is tried again later.
+- **`focus`:** the version that applies on the date of the occurrence. If there is none, it is the [latest version](behavior.md#what-happens-to-each-task) of the task, or the last written one if there is no latest version. A task without any version can't be imported yet, and is tried again later.
 - **`executionPeriod.end`:** the old completion date, with the UTC offset of the same time zone at that moment.
 - **`authoredOn` and `lastModified`:** the time of the import.
 - **`grove-scheduler-migrated-from`:** the id and the `effectiveFrom` of the old version, and the original start.
