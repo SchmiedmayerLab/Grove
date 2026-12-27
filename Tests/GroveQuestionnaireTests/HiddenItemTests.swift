@@ -131,7 +131,7 @@ struct HiddenItemTests {
         #expect(Self.marked(exported.item) == expected)
         let imported = try Form(exported, clock: questionnaireResponseTestClock)
         #expect(imported.sections == form.sections)
-        #expect(imported.sections.flatMap(\.tasks).allSatisfy(\.isHidden))
+        #expect(imported.sections.flatMap(\.tasks).allSatisfy { $0.isHidden })
     }
 
     /// A group declared in Swift is hidden with everything inside it, and exported with the mark on the group.
