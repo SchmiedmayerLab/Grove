@@ -60,6 +60,9 @@ A study uses the revision of its study definition, as long as the app always reg
 All apps that register the same set share one count, also across platforms.
 The same revision has to mean the same tasks with the same content on iOS and on Android.
 
+A set also has a **run**, which is 1 unless the set was ended and started again, see [Ending and resuming a task set](#ending-and-resuming-a-task-set).
+In the following, a revision is newer than another one if its run is higher, or if the run is the same and the number is higher. "This revision" is the run and the revision that the app registers.
+
 ### Before anything is written
 
 Registering first asks the backend to catch up with the server (R11).
@@ -75,11 +78,11 @@ If it comes to the same change again and this still has no effect, the server do
 
 These terms are used in the rules:
 
-- **Late version:** a version with the status `active` whose registration mark has a lower revision than the mark of another version of the same task. It comes from an app that was out of date, and arrived after the newer one.
+- **Late version:** a version with the status `active` whose registration mark has an older revision than the mark of another version of the same task. It comes from an app that was out of date, and arrived after the newer one.
 - **Latest version:** the version that applies on the latest date, using the order from [All versions of a task](occurrences.md#all-versions-of-a-task). Late versions and those that are `entered-in-error` are left out.
 - **Last written version:** the version with the latest `authoredOn`, compared as points in time. If two are equal, it is the one whose `id` comes last when compared character by character. Late versions are left out, but those that are `entered-in-error` count.
 - **A revision has written a version** if it is in the version's valid registration mark. **It has ended a version** if it is in its `grove-scheduler-ended-by`. Versions that are `entered-in-error` count here too.
-- **The set of a task** is the one in the valid registration mark with the highest revision. A task without any valid mark belongs to no set. A task keeps its set for good. To move it to another set, the app has to give it a new identifier.
+- **The set of a task** is the one in the valid registration mark with the newest revision. A task without any valid mark belongs to no set. A task keeps its set for good. To move it to another set, the app has to give it a new identifier.
 
 The scheduler goes through the tasks of the set. For each one, the first row that applies decides:
 
@@ -96,7 +99,7 @@ The scheduler goes through the tasks of the set. For each one, the first row tha
 
 In rows 4 to 7, the scheduler also ends late versions, if there are any. In row 8, all versions with the status `active` end anyway.
 
-When a late version is cleaned up in rows 4 to 7, its `grove-scheduler-ended-by` names the highest revision in the registration marks of the task, not the revision that is being registered.
+When a late version is cleaned up in rows 4 to 7, its `grove-scheduler-ended-by` names the newest revision in the registration marks of the task, not the revision that is being registered.
 That revision is the reason why it ended. If the current revision were named, row 4 would treat the whole task as ended by it, and a task that is removed and added again at almost the same time could stay away for good.
 This doesn't apply to tasks that were removed from the set, see below: their late versions are ended by the revision that is being registered, like all others.
 
@@ -188,9 +191,41 @@ The old versions still end.
 
 "Today" and "yesterday" are local dates on the device.
 
+### Ending and resuming a task set
+
+When a participant leaves a study, all of its tasks have to end, although the study's revision hasn't changed. They may also come back later.
+The scheduler offers two functions for this. When they are used is up to the app or to `GroveStudy` (**assumption A21** for how they work).
+
+```swift
+try await scheduler.end("https://example.org/my-app/task-sets/main", run: 1)
+try await scheduler.register(tasks, as: "https://example.org/my-app/task-sets/main", revision: 4, run: 2)
+```
+
+- **Ending a set** ends all versions with the status `active` of all tasks that belong to it, whatever their revision is. It leaves out tasks for which a higher run has already written or ended a version.
+- **Resuming a set** means registering it with the next run. The tasks get new versions that apply from today. They keep their start dates, so "every 2 weeks" keeps its rhythm. There are no versions for the days in between, so nothing was missed on them. One-time tasks whose day is over aren't written again.
+
+The app has to make sure of three things, because only it knows whether the user is taking part:
+
+1. While the set is ended, it doesn't register it.
+2. Every device that learns that the set was ended calls `end` too. Another device may have registered a newer revision before it knew.
+3. All devices use the same run. It has to be stored once per user, like the date of the enrollment.
+
+**Joining a study again.** `GroveStudy` lets the app choose what happens:
+
+```swift
+enum RejoinBehavior {
+    /// The participant gets new tasks, counted from the new enrollment. Earlier completions stay as history.
+    case startOver
+    /// The tasks of the earlier enrollment come back with their old rhythm.
+    case resume
+}
+```
+
+- **`startOver`** needs nothing special from the scheduler. The enrollment is part of the task set and of the task identifiers, so a new enrollment has new tasks.
+- **`resume`** keeps the enrollment and registers its set with the next run.
+
 ### Planned or open
 
-- **Ending a whole set**, for example when a participant leaves a study, and starting it again at the same revision, has no solution yet ([Q6](decisions.md#open-questions)).
 - **Tasks that aren't part of a set**, for example reminders that users create themselves, don't fit the rules above, because every device would need to know the same set ([Q8](decisions.md#open-questions)).
 
 ## Completing an occurrence

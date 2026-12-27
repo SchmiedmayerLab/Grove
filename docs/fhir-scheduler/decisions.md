@@ -147,6 +147,11 @@ All participants then follow the same revision.
 The catch is that someone who has already done a one-time task can get it again.
 See [Possible later changes](#possible-later-changes).
 
+### D19: The app decides what happens when a participant joins a study again
+
+The scheduler only offers to end a task set and to resume it.
+Whether a participant starts over or continues is a question for the study, so `GroveStudy` offers both, and the app chooses. See [Ending and resuming a task set](behavior.md#ending-and-resuming-a-task-set).
+
 ## Possible later changes
 
 These were decided one way, but may be changed later. Don't build anything that makes them impossible, and don't present the current behavior as a guarantee.
@@ -169,7 +174,7 @@ Missing numbers have been decided: A1 became D16, A2 became D17, A17 became part
 
 | | Assumption | Where |
 |---|---|---|
-| **A3** | Versions written by the scheduler have an id derived from the user, the task and the revision. | [Ids](data-format.md#ids) |
+| **A3** | Versions written by the scheduler have an id derived from the user, the task, the run and the revision. | [Ids](data-format.md#ids) |
 | **A4** | In a month without a 29th, 30th or 31st, a task for that day is due on the last day of the month. | [One version](occurrences.md#one-version) |
 | **A5** | Weeks start on Monday everywhere. | [One version](occurrences.md#one-version) |
 | **A6** | At first, these schedules of today's scheduler aren't supported: every N hours unless N divides 24, a certain weekday of a month such as the third Wednesday, a yearly date that differs from the start date, and other custom recurrence rules. | [Planned schedules](occurrences.md#planned-schedules) |
@@ -185,8 +190,11 @@ Missing numbers have been decided: A1 became D16, A2 became D17, A17 became part
 | **A16** | A reminder for a task that takes the whole day comes at 9:00. | [Reminders](behavior.md#reminders) |
 | **A19** | No stored name contains the name of the Swift module (R13). | [Rules](README.md#rules-that-must-not-be-broken) |
 | **A20** | Completing an occurrence that is already done writes another completion if the app passes a new result. | [Completing an occurrence](behavior.md#completing-an-occurrence) |
+| **A21** | A task set has a run, which increases when the set is resumed. Runs count before revisions. | [Ending and resuming a task set](behavior.md#ending-and-resuming-a-task-set) |
 
 ## Open questions
+
+Q6 has been decided and became D19.
 
 ### Affect the data format
 
@@ -195,8 +203,7 @@ Missing numbers have been decided: A1 became D16, A2 became D17, A17 became part
 - **Q3: Where is the format published?** The proposal is a new, general scheduler guide in [grove-fhir](https://github.com/SchmiedmayerLab/grove-fhir) that the study guide can build on.
 - **Q4: How are texts stored and chosen?** It is fixed that texts from data come as a dictionary of translations, and that an app can use its string catalog. Open are the storage format, which languages are stored for a text from the string catalog, and how a device chooses a translation. See [Texts and translations](behavior.md#texts-and-translations).
 - **Q5: What can an app attach to a task or a completion?** `GroveScheduler` allows any `Codable` value, and tags. Studies can use `instantiatesCanonical` to name the study component. Whether apps need more isn't clear.
-- **Q6: How does a whole task set end and start again?** A participant can leave a study and join it again at the same revision. The rules for registering can't express this, and the derived ids would be the same. One idea is to make the enrollment part of the set and of the task identifiers.
-- **Q7: How are the tasks of a study written down?** iOS and Android need the same task set, task identifiers, start dates and component names, or users with both see every task twice. One component can have several schedules, so the identifier has to contain the schedule too. The date of the enrollment has to be stored once per user, so that all devices calculate the same start dates. The revision has to increase when the app maps the same study definition to other tasks, for example while its tasks [move step by step](migration.md#moving-tasks-step-by-step). The answer depends on Q6.
+- **Q7: How are the tasks of a study written down?** iOS and Android need the same task set, task identifiers, start dates and component names, or users with both see every task twice. One component can have several schedules, so the identifier has to contain the schedule too. The date of the enrollment has to be stored once per user, so that all devices calculate the same start dates. The revision has to increase when the app maps the same study definition to other tasks, for example while its tasks [move step by step](migration.md#moving-tasks-step-by-step). `GroveStudy` also has to store once per user whether the user is taking part, which enrollment is the current one, and its run. `ResearchSubject` is a candidate for this.
 - **Q8: How do tasks work that users create themselves?** They aren't part of a set that every device knows. One idea is a task set per task, whose revision increases with every change.
 - **Q9: Are reminders grouped?** `GroveScheduler` can group them by task or by a custom name. This may need a field in the format.
 - **Q16: What are the two Firestore collections called?** iOS, Android and servers have to use the same names.

@@ -75,7 +75,7 @@ enum Change: Sendable {
 | `complete` | A new `Task` with the status `completed` is stored. |
 | `undo` | A completion becomes `entered-in-error`, with this `lastModified`. |
 
-There is no general "update" or "delete". `TaskSetRevision` is a task set and its revision, and `FHIRDate` and `DateTime` are types from FHIRModels, the library that Grove uses for FHIR in Swift.
+There is no general "update" or "delete". `TaskSetRevision` is a task set with its run and revision, and `FHIRDate` and `DateTime` are types from FHIRModels, the library that Grove uses for FHIR in Swift.
 
 Deleting all data of a user isn't part of the interface. With a server, the server does it. The backend on the device offers its own function for it.
 

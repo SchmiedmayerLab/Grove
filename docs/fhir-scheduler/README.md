@@ -73,7 +73,8 @@ If the wording changes later, a second `ServiceRequest` replaces the first one, 
 | **Completion** | A stored `Task` with the status `completed`. A `Task` can also say that an occurrence was skipped or that a completion was undone. |
 | **Task set** | The tasks that one part of an app registers together, for example all tasks of a study. |
 | **Revision** | A whole number that an app increases whenever something in its task set changes. |
-| **Registration mark** | The note on a version that says which task set, in which revision, wrote it. |
+| **Run** | A number that counts how often a task set was started. It is 1, unless the set was ended and started again. |
+| **Registration mark** | The note on a version that says which task set, in which run and revision, wrote it. |
 | **Trigger** | Something that happened and that a task's schedule counts from, such as the completion of another task. Planned. |
 | **Recorded event** | A stored note that something happened, which can be a trigger. Planned. |
 | **Study component** | One part of a study that a participant gets as a task, such as a questionnaire or a walking test. |

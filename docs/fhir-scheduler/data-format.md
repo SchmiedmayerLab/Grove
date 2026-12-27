@@ -21,14 +21,15 @@ This task belongs to revision 4 of an app's task set. It asks the user to measur
 ```json
 {
   "resourceType": "ServiceRequest",
-  "id": "12ee949ea95c3343127d2ecb791242e8",
+  "id": "f664c2e68b2f4e8268596cbe946dc371",
   "extension": [
     {
       "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-registration",
       "extension": [
         { "url": "set", "valueUri": "https://example.org/my-app/task-sets/main" },
+        { "url": "run", "valuePositiveInt": 1 },
         { "url": "revision", "valueUnsignedInt": 4 },
-        { "url": "version", "valueId": "12ee949ea95c3343127d2ecb791242e8" }
+        { "url": "version", "valueId": "f664c2e68b2f4e8268596cbe946dc371" }
       ]
     },
     {
@@ -137,8 +138,8 @@ A standard FHIR extension is used wherever there is a suitable one.
 | Extension | Where | Value | Without it |
 |---|---|---|---|
 | `grove-scheduler-start` | `occurrenceTiming.repeat` | `date`: the start date | The active period's start is used. |
-| `grove-scheduler-registration` | `ServiceRequest` | `set` (`uri`), `revision` (`unsignedInt`) and `version` (`id`): the [registration mark](#registration-mark) | The version was written by someone else. |
-| `grove-scheduler-ended-by` | `ServiceRequest` | `set` (`uri`) and `revision` (`unsignedInt`): the task set and the revision that ended this version. For a late version that is only cleaned up, it is the newer revision that made it late, see [What happens to each task](behavior.md#what-happens-to-each-task). | The version has the status `active`, or it was ended by someone else. |
+| `grove-scheduler-registration` | `ServiceRequest` | `set` (`uri`), `run` (`positiveInt`), `revision` (`unsignedInt`) and `version` (`id`): the [registration mark](#registration-mark) | The version was written by someone else. |
+| `grove-scheduler-ended-by` | `ServiceRequest` | `set` (`uri`), `run` (`positiveInt`) and `revision` (`unsignedInt`): the task set, its run and the revision that ended this version. For a late version that is only cleaned up, it is the newer revision that made it late, see [What happens to each task](behavior.md#what-happens-to-each-task). | The version has the status `active`, or it was ended by someone else. |
 | `grove-scheduler-completion-policy` | `ServiceRequest` | `code`: when the user may complete an occurrence, see [Completion policy](occurrences.md#completion-policy) | `anytime` |
 | `grove-scheduler-reminder` | `ServiceRequest` | `boolean` `true`: remind when the occurrence starts, or at 9:00 if it takes the whole day. `time`: remind at this local time on the day of the occurrence. | No reminder. |
 | `grove-scheduler-occurrence` | `Task` | `date` (`date`) and `time` (`time`, optional): the occurrence that this `Task` is about | The `Task` doesn't belong to the scheduler and is ignored. |
@@ -169,7 +170,7 @@ A resource with the status `entered-in-error` isn't checked and never reported, 
 
 ### Registration mark
 
-The registration mark says that the scheduler wrote this version on behalf of an app, and from which revision of which task set.
+The registration mark says that the scheduler wrote this version on behalf of an app, and from which run and revision of which task set.
 It is only valid if its `version` is the `id` of the resource that carries it. The mark never changes.
 A server that copies a version, edits the copy and stores it under a new id therefore doesn't have a valid mark, even if it copied the extension.
 
@@ -188,6 +189,7 @@ The new version applies right away, so the last day of the old one is the day be
       "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-ended-by",
       "extension": [
         { "url": "set", "valueUri": "https://example.org/my-app/task-sets/main" },
+        { "url": "run", "valuePositiveInt": 1 },
         { "url": "revision", "valueUnsignedInt": 5 }
       ]
     }
@@ -204,14 +206,15 @@ This is the new version. To keep this example short, it leaves out the completio
 ```json
 {
   "resourceType": "ServiceRequest",
-  "id": "d064300634ad84221df8a65678171a6b",
+  "id": "83d93513611660dfa83da9af535c0cbd",
   "extension": [
     {
       "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-registration",
       "extension": [
         { "url": "set", "valueUri": "https://example.org/my-app/task-sets/main" },
+        { "url": "run", "valuePositiveInt": 1 },
         { "url": "revision", "valueUnsignedInt": 5 },
-        { "url": "version", "valueId": "d064300634ad84221df8a65678171a6b" }
+        { "url": "version", "valueId": "83d93513611660dfa83da9af535c0cbd" }
       ]
     }
   ],
@@ -219,7 +222,7 @@ This is the new version. To keep this example short, it leaves out the completio
     { "system": "https://example.org/my-app/tasks", "value": "bp-weekly" }
   ],
   "replaces": [
-    { "reference": "ServiceRequest/12ee949ea95c3343127d2ecb791242e8" }
+    { "reference": "ServiceRequest/f664c2e68b2f4e8268596cbe946dc371" }
   ],
   "status": "active",
   "intent": "order",
@@ -267,7 +270,7 @@ This is the completion of the occurrence on 4 January 2027. Skipped and failed o
   "status": "completed",
   "intent": "order",
   "focus": {
-    "reference": "ServiceRequest/d064300634ad84221df8a65678171a6b",
+    "reference": "ServiceRequest/83d93513611660dfa83da9af535c0cbd",
     "identifier": { "system": "https://example.org/my-app/tasks", "value": "bp-weekly" }
   },
   "for": { "reference": "Patient/example" },
@@ -337,7 +340,7 @@ FHIR recommends `revoked` for this case. It can't be used here, because the acti
 ## Ids
 
 - **A version written by the scheduler** has a derived id, so that two devices that register the same revision write the same resource instead of two (**assumption A3**).
-  It is made from these four values, joined with line feeds and encoded in UTF-8: `subject.reference`, the identifier's system, the identifier's value, and the revision as a decimal number.
+  It is made from these five values, joined with line feeds and encoded in UTF-8: `subject.reference`, the identifier's system, the identifier's value, and the run and the revision as decimal numbers.
   The id is the first 32 characters of the lowercase hexadecimal SHA-256 hash.
 - **A version written by a server** can have any valid FHIR id.
 - **A completion written by the scheduler** has a random UUID in lowercase. A [migrated](migration.md) completion has the id it had in the old scheduler, in lowercase.
