@@ -176,10 +176,10 @@ What the user sees on the day of a change:
 | The time changes from 8:00 to 14:00 | The occurrence at 14:00 is open. If the one at 8:00 was already completed, it is shown as done as well. If not, it is gone. |
 | The task is removed | Today's open occurrences are gone. Completed ones stay. |
 
-**Devices in different time zones.** It can already be tomorrow for another device of the user. If that device has ended a version, its last day can be today or even later on this device, and it can't be changed again (R3).
-A change or removal on this device then only takes effect after that last day, and the ended version applies until then. This also means that a new one-time task that is due before that is skipped. This is accepted, because it only happens if two devices in different time zones change the same task within about a day.
+**Different time zones.** It can already be tomorrow for another device of the user, or the user may have travelled west since the last change. A version that was ended there can have a last day of today or even later on this device, and it can't be changed again (R3).
+A change or removal then only takes effect after that last day, and the ended version applies until then. This also means that a new one-time task that is due before that is skipped. This is accepted, because it only happens if the same task is changed twice within about a day in different time zones.
 
-If the call reaches the server days later, the new version still applies from the day on which it was written. If the task's time has changed, days on which the user completed the old occurrence on another device then also show a missed new one. This is accepted.
+If the call reaches the server days later, the new version still begins on the day that was determined when it was written. If the task's time has changed, days on which the user completed the old occurrence on another device then also show a missed new one. This is accepted.
 
 ### Versions that would never have an occurrence
 
