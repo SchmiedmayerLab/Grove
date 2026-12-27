@@ -1,0 +1,391 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import Foundation
+import GroveFHIRContract
+@testable import GroveFHIRScheduler
+import GroveLocalization
+import ModelsR4
+import Testing
+
+
+/// Checks the resources against `docs/fhir-scheduler/data-format.md`.
+@Suite
+struct DataFormatTests {
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private static let set = "https://example.org/my-app/task-sets/main"
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private static let task = TaskIdentifier(system: "https://example.org/my-app/tasks", value: "bp-weekly")
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    static let schedules: [TaskSchedule] = [
+        .once(on: "2027-01-04"),
+        .once(on: "2027-01-04", at: "14:00", lasting: .minutes(30)),
+        .daily(starting: .on("2027-01-04")),
+        .daily(every: 3, at: "08:00", "20:00:30", lasting: .hours(2), starting: .on("2027-01-04"), ending: .on("2027-05-04")),
+        .weekly(starting: .on("2027-01-04")),
+        .weekly(every: 2, on: .sunday, .monday, .wednesday, at: "09:00", "10:00", lasting: .seconds(90), starting: .on("2027-01-04")),
+        .monthly(every: 2, starting: .on("2027-01-31")),
+        .monthly(onDay: 31, at: "09:00", lasting: .milliseconds(1500), starting: .on("2027-01-04")),
+        .yearly(every: TaskSchedule.largestInterval, starting: .on("2028-02-29"))
+    ]
+
+    /// The JSON examples of the document.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private static func example(_ name: String) throws -> LosslessJSONValue {
+        let url = try #require(Bundle.module.url(forResource: "data-format-examples", withExtension: "json"))
+        return try #require(try LosslessJSONValue(parsing: Data(contentsOf: url))[name])
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private static func decode<Resource: Decodable>(_ json: LosslessJSONValue) throws -> Resource {
+        try JSONDecoder().decode(Resource.self, from: json.canonicalBytes())
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private static func expectUnsupported(_ json: LosslessJSONValue, _ comment: Comment? = nil) throws {
+        var store = ResourceStore()
+        store.load(json)
+        let state = SchedulerState(store.snapshot(number: 0))
+        #expect(state.unsupported.count == 1, comment)
+        #expect(state.occurrences(in: "2026-01-01"..."2027-12-31").isEmpty, comment)
+    }
+
+    // MARK: The examples of the document
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func readsTheExampleOfAVersion() throws {
+        let version = try TaskVersion(Self.decode(Self.example("version")))
+        #expect(version.id == "f664c2e68b2f4e8268596cbe946dc371")
+        #expect(version.task == Self.task)
+        #expect(version.title == TaskText("Measure your blood pressure", translations: ["de": "Blutdruck messen"]))
+        #expect(version.instructions == "Sit down and rest for five minutes first.")
+        #expect(version.category == .measurement)
+        #expect(version.completionPolicy == .sameDay)
+        #expect(version.reminder == .atStart)
+        #expect(version.schedule == .weekly(every: 2, on: .monday, at: "09:00", starting: .on("2026-01-05")))
+        #expect(version.firstDay == "2026-01-05")
+        #expect(version.lastDay == nil)
+    }
+
+    /// The planner writes exactly the resource that the document shows, including the derived id.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func writesTheExampleOfAVersion() throws {
+        let definition = TaskDefinition(
+            id: "bp-weekly",
+            title: TaskText("Measure your blood pressure", translations: ["de": "Blutdruck messen"]),
+            instructions: "Sit down and rest for five minutes first.",
+            category: .measurement,
+            schedule: .weekly(every: 2, on: .monday, at: "09:00"),
+            completionPolicy: .sameDay,
+            reminder: .atStart
+        )
+        let planner = RegistrationPlanner(
+            subject: "Patient/example",
+            identifierSystem: Self.task.system,
+            today: "2026-01-05",
+            now: DateTime("2026-01-05T08:12:40+01:00")
+        )
+        let plan = planner.plan(registering: [definition], as: TaskSetRevision(set: Self.set, run: 1, revision: 4), in: SchedulerState())
+        var store = ResourceStore()
+        for changes in plan.units {
+            _ = try store.apply(changes)
+        }
+        #expect(store.allJSON == [try Self.example("version")])
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func writesTheExampleOfAReplacement() throws {
+        var store = ResourceStore()
+        store.load(try Self.example("version"))
+        let planner = RegistrationPlanner(
+            subject: "Patient/example",
+            identifierSystem: Self.task.system,
+            today: "2026-12-27",
+            now: DateTime("2026-12-27T17:30:00+01:00")
+        )
+        let definition = TaskDefinition(
+            id: "bp-weekly",
+            title: "Measure your blood pressure twice",
+            schedule: .weekly(every: 2, on: .monday, at: "09:00"),
+            completionPolicy: .anytime
+        )
+        let plan = planner.plan(
+            registering: [definition],
+            as: TaskSetRevision(set: Self.set, run: 1, revision: 5),
+            in: SchedulerState(store.snapshot(number: 0))
+        )
+        #expect(plan.units.count == 1)
+        for changes in plan.units {
+            _ = try store.apply(changes)
+        }
+        // The old version differs from the first example only in the fields that the second one lists.
+        var ended = try Self.example("version")
+        let changedFields = try Self.example("ended")
+        ended["status"] = changedFields["status"]
+        ended["extension"] = .array((ended["extension"]?.elements ?? []) + (changedFields["extension"]?.elements ?? []))
+        ended["occurrenceTiming"]?["repeat"]?["boundsPeriod"] = changedFields["occurrenceTiming"]?["repeat"]?["boundsPeriod"]
+        #expect(store.json(of: "ServiceRequest/f664c2e68b2f4e8268596cbe946dc371") == ended)
+        #expect(store.json(of: "ServiceRequest/83d93513611660dfa83da9af535c0cbd") == (try Self.example("nextVersion")))
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func writesAndReadsTheExampleOfACompletion() throws {
+        let occurrence = TaskOccurrence.ID(task: Self.task, date: "2027-01-04", time: "09:00")
+        let resource = ModelsR4.Task(
+            completing: occurrence,
+            id: "5f0c7a52-3c0e-4b0e-9d59-0a4b1f6f7f11",
+            versionID: "83d93513611660dfa83da9af535c0cbd",
+            subject: "Patient/example",
+            at: DateTime("2027-01-04T09:12:05+01:00"),
+            result: Reference(reference: "Observation/example-blood-pressure")
+        )
+        #expect(try LosslessJSONValue(encoding: resource) == Self.example("completion"))
+        let record = try OccurrenceRecord(Self.decode(Self.example("completion")))
+        #expect(record.occurrence == occurrence)
+        #expect(record.versionID == "83d93513611660dfa83da9af535c0cbd")
+        #expect(record.completion?.results.map { $0.reference?.value?.string } == ["Observation/example-blood-pressure"])
+        #expect(record.completion?.completedAt == (try Date("2027-01-04T08:12:05Z", strategy: .iso8601)))
+    }
+
+    // MARK: Schedules
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func everyScheduleIsReadAsItWasWritten() throws {
+        for schedule in Self.schedules {
+            let stored = StoredSchedule(
+                rhythm: schedule.rhythm,
+                times: schedule.times,
+                duration: schedule.duration,
+                statedStartDate: "2027-01-04",
+                period: ActivePeriod(firstDay: "2027-01-04", lastDay: schedule.lastDay(startDate: "2027-01-04"))
+            )
+            let json = try LosslessJSONValue(encoding: Timing(stored))
+            #expect(try StoredSchedule(Self.decode(json)) == stored, "\(json)")
+        }
+    }
+
+    /// Everything that "Supported schedules" doesn't list makes a schedule unsupported.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [
+        #""frequency": 1, "period": 1"#,
+        #""frequency": 1, "periodUnit": "d""#,
+        #""period": 1, "periodUnit": "d""#,
+        #""frequency": 2, "period": 1, "periodUnit": "d""#,
+        #""frequency": 1, "period": 1.5, "periodUnit": "d""#,
+        #""frequency": 1, "period": 0, "periodUnit": "d""#,
+        #""frequency": 1, "period": -1, "periodUnit": "d""#,
+        #""frequency": 1, "period": 2147483648, "periodUnit": "d""#,
+        #""frequency": 1, "period": 6, "periodUnit": "h""#,
+        #""frequency": 1, "period": 1, "periodUnit": "d", "periodMax": 2"#,
+        #""frequency": 1, "frequencyMax": 2, "period": 1, "periodUnit": "d""#,
+        #""frequency": 1, "period": 1, "periodUnit": "d", "count": 5"#,
+        #""frequency": 1, "period": 1, "periodUnit": "d", "dayOfWeek": ["mon"]"#,
+        #""frequency": 1, "period": 1, "periodUnit": "mo", "dayOfWeek": ["mon"]"#,
+        #""frequency": 2, "period": 1, "periodUnit": "wk", "dayOfWeek": ["mon", "mon"]"#,
+        #""frequency": 1, "period": 1, "periodUnit": "wk", "dayOfWeek": ["mon", "tue"]"#,
+        #""frequency": 2, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:00", "09:00:00"]"#,
+        #""frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:00.5"]"#,
+        #""frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:60"]"#,
+        #""frequency": 1, "period": 1, "periodUnit": "d", "when": ["MORN"]"#,
+        #""frequency": 1, "period": 1, "periodUnit": "d", "offset": 5"#,
+        #""frequency": 1, "period": 1, "periodUnit": "d", "duration": 5, "durationUnit": "min""#,
+        #""frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:00"], "duration": 0, "durationUnit": "min""#,
+        #""frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:00"], "duration": 5"#,
+        #""frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:00"], "duration": 1, "durationUnit": "d""#,
+        #""frequency": 1, "period": 1, "periodUnit": "d", "timeOfDay": ["09:00:00"], "duration": 5, "durationMax": 6, "durationUnit": "min""#,
+        #""count": 2"#,
+        #""count": 1, "countMax": 2"#,
+        #""count": 1, "dayOfWeek": ["mon"]"#,
+        #""count": 1, "timeOfDay": ["09:00:00", "10:00:00"]"#,
+        #""frequency": 1, "period": 1, "periodUnit": "d", "extension": [{"url": "@start"}]"#,
+        #""frequency": 1, "period": 1, "periodUnit": "d", "extension": [{"url": "@start", "valueDate": "2027-01"}]"#,
+        #""frequency": 1, "period": 1, "periodUnit": "d", "extension": [{"url": "@start", "valueDateTime": "2027-01-04"}]"#,
+        #""frequency": 1, "period": 1, "periodUnit": "d", "extension": [{"url": "@start", "valueDate": "2027-01-04"}, {"url": "@start", "valueDate": "2027-01-05"}]"#,
+        #""frequency": 1, "period": 1, "periodUnit": "d", "extension": [{"url": "@start", "valueDate": "2027-01-04", "_valueDate": {"id": "x"}}]"#,
+        #""frequency": 1, "period": 1, "periodUnit": "mo", "extension": [{"url": "@day", "valuePositiveInt": 32}]"#,
+        #""frequency": 1, "period": 1, "periodUnit": "wk", "extension": [{"url": "@day", "valuePositiveInt": 3}]"#,
+        #""frequency": 1, "period": 1, "periodUnit": "mo", "extension": [{"url": "@day", "valuePositiveInt": 3}, {"url": "@day", "valuePositiveInt": 4}]"#
+    ])
+    func unsupportedSchedules(fields: String) throws {
+        let fields = fields
+            .replacing("@start", with: SchedulerFormat.root + "StructureDefinition/grove-scheduler-start")
+            .replacing("@day", with: "http://hl7.org/fhir/StructureDefinition/timing-dayOfMonth")
+        var json = try Self.example("version")
+        json["occurrenceTiming"] = try LosslessJSONValue(parsing: Data(#"{"repeat": {"boundsPeriod": {"start": "2027-01-04"}, \#(fields)}}"#.utf8))
+        try Self.expectUnsupported(json)
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [
+        #"{"code": {"text": "BID"}, "repeat": @}"#,
+        #"{"event": ["2027-01-04"], "repeat": @}"#,
+        #"{"extension": [{"url": "https://example.org/x", "valueBoolean": true}], "repeat": @}"#,
+        #"{"modifierExtension": [{"url": "https://example.org/x", "valueBoolean": true}], "repeat": @}"#,
+        #"{"event": ["2027-01-04"]}"#
+    ])
+    func unsupportedTimings(timing: String) throws {
+        let repetition = #"{"boundsPeriod": {"start": "2027-01-04"}, "frequency": 1, "period": 1, "periodUnit": "d"}"#
+        var json = try Self.example("version")
+        json["occurrenceTiming"] = try LosslessJSONValue(parsing: Data(#"{"repeat": \#(repetition)}"#.utf8))
+        #expect(throws: Never.self) {
+            try TaskVersion(Self.decode(json))
+        }
+        json["occurrenceTiming"] = try LosslessJSONValue(parsing: Data(timing.replacing("@", with: repetition).utf8))
+        try Self.expectUnsupported(json)
+    }
+
+    // MARK: Other fields
+
+    /// Every field that the document requires, and values that it doesn't allow.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func unsupportedVersions() throws {
+        let changes: [String: [String?]] = [
+            "intent": [#""plan""#],
+            "code": [nil, #"{"coding": [{"code": "x"}]}"#, #"{"text": ""}"#],
+            "identifier": [
+                nil, "[]", #"[{"value": "x"}]"#, #"[{"system": "https://example.org"}]"#, #"[{"system": "https://example.org", "value": "ä"}]"#,
+                #"[{"system": "https://example.org", "value": "a b"}]"#,
+                #"[{"system": "https://example.org", "value": "a"}, {"system": "https://example.org", "value": "b"}]"#
+            ],
+            "authoredOn": [nil, #""2027-01-04""#],
+            "subject": [#"{"display": "x"}"#],
+            "doNotPerform": ["true"],
+            "asNeededBoolean": ["false", "true"],
+            "implicitRules": [#""https://example.org/rules""#],
+            "modifierExtension": [#"[{"url": "https://example.org/x", "valueBoolean": true}]"#],
+            "occurrenceTiming": [nil, "{}"],
+            "id": [#""a_b""#, #""\#(String(repeating: "a", count: 65))""#]
+        ]
+        for (field, values) in changes {
+            for value in values {
+                var json = try Self.example("version")
+                json[field] = try value.map { try LosslessJSONValue(parsing: Data($0.utf8)) }
+                try Self.expectUnsupported(json, "\(field): \(value ?? "missing")")
+            }
+        }
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func unsupportedExtensions() throws {
+        let extensions = [
+            #"{"url": "@registration", "extension": [{"url": "run", "valuePositiveInt": 1}]}"#,
+            #"{"url": "@ended-by", "extension": [{"url": "set", "valueUri": "https://example.org"}]}"#,
+            #"{"url": "@completion-policy", "valueCode": "on-weekends"}"#,
+            #"{"url": "@completion-policy", "valueString": "anytime"}"#,
+            #"{"url": "@reminder", "valueTime": "09:00:00.5"}"#,
+            #"{"url": "@reminder", "valueString": "09:00:00"}"#
+        ]
+        for text in extensions {
+            var json = try Self.example("version")
+            let url = SchedulerFormat.root + "StructureDefinition/grove-scheduler-"
+            json["extension"] = .array([try LosslessJSONValue(parsing: Data(text.replacing("@", with: url).utf8))])
+            try Self.expectUnsupported(json, "\(text)")
+        }
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func registrationMarkOnlyCountsForItsOwnVersion() throws {
+        var json = try Self.example("version")
+        #expect(StoredVersion(try Self.decode(json))?.registration == TaskSetRevision(set: Self.set, run: 1, revision: 4))
+        json["id"] = .string("copy")
+        #expect(StoredVersion(try Self.decode(json))?.registration == nil)
+        #expect(StoredVersion(try Self.decode(json))?.supported != nil)
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func unsupportedCompletions() throws {
+        let changes: [String: [String?]] = [
+            "id": [nil],
+            "status": [#""in-progress""#],
+            "intent": [#""plan""#],
+            "focus": [
+                nil, #"{"reference": "ServiceRequest/x"}"#, #"{"identifier": {"system": "https://example.org", "value": "x"}}"#,
+                #"{"reference": "Patient/x", "identifier": {"system": "https://example.org", "value": "x"}}"#
+            ],
+            "for": [nil],
+            "executionPeriod": [nil, #"{"start": "2027-01-04T09:12:05+01:00"}"#, #"{"end": "2027-01-04"}"#],
+            "authoredOn": [nil, #""2027-01-04""#],
+            "lastModified": [nil],
+            "implicitRules": [#""https://example.org/rules""#],
+            "extension": [
+                #"[{"url": "@"}]"#, #"[{"url": "@", "extension": [{"url": "date", "valueDate": "2027-01"}]}]"#,
+                #"[{"url": "@", "extension": [{"url": "date", "valueDate": "2027-01-04"}, {"url": "time", "valueTime": "09:00:00.0"}]}]"#
+            ]
+        ]
+        for (field, values) in changes {
+            for value in values {
+                var json = try Self.example("completion")
+                json[field] = try value.map { try LosslessJSONValue(parsing: Data($0.replacing("@", with: SchedulerFormat.occurrenceURL).utf8)) }
+                var store = ResourceStore()
+                json["id"] = json["id"] ?? .string("")
+                store.load(json)
+                let state = SchedulerState(store.snapshot(number: 0))
+                #expect(state.unsupported.count == 1, "\(field): \(value ?? "missing")")
+                #expect(state.histories.isEmpty)
+            }
+        }
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [
+        ("ServiceRequest/a", "a"), ("https://example.org/fhir/ServiceRequest/a", "a"), ("ServiceRequest/a/_history/3", "a"),
+        ("ServiceRequest/", nil), ("ServiceRequest", nil), ("Task/a", nil), ("ServiceRequest/a/b", nil), ("", nil)
+    ])
+    func referenceToAVersion(text: String, id: String?) {
+        #expect(Reference(reference: FHIRPrimitive(FHIRString(text))).serviceRequestID == id)
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [
+        ("2027-01-04T09:12:05+01:00", "2027-01-04T08:12:05Z"), ("2027-01-04T00:30:00-05:30", "2027-01-04T06:00:00Z"), ("2027-01-04T09:12:05Z", "2027-01-04T09:12:05Z")
+    ])
+    func pointInTime(text: String, expected: String) throws {
+        #expect(try DateTime(text).pointInTime == Date(expected, strategy: .iso8601))
+        #expect(try DateTime("2027-01-04").pointInTime == nil)
+    }
+
+    // MARK: Texts
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func textFromADictionaryOfTranslations() throws {
+        let german = try #require(LocalizationKey("de-DE"))
+        let spanish = try #require(LocalizationKey("es-US"))
+        #expect(TaskText(LocalizationsDictionary<String>()) == nil)
+        #expect(TaskText([german: "Titel", .enUS: "Title", spanish: "Título"]) == TaskText(
+            "Title",
+            language: "en-US",
+            translations: ["de-DE": "Titel", "es-US": "Título"]
+        ))
+        #expect(TaskText([spanish: "Título", german: "Titel"]) == TaskText("Titel", language: "de-DE", translations: ["es-US": "Título"]))
+    }
+
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func choosingATranslation() {
+        let text = TaskText("Title", language: "en-US", translations: ["de-DE": "Titel", "es-US": "Título"])
+        #expect(text.localized(for: ["de-AT"]) == "Titel")
+        #expect(text.localized(for: ["fr-FR", "es-ES", "de-DE"]) == "Título")
+        #expect(text.localized(for: ["en-GB", "de-DE"]) == "Title")
+        #expect(text.localized(for: ["fr-FR"]) == "Title")
+        #expect(text.localized(for: []) == "Title")
+        let unknownLanguage = TaskText("Title", translations: ["de": "Titel"])
+        #expect(unknownLanguage.localized(for: ["de-DE", "en-US"]) == "Titel")
+        #expect(unknownLanguage.localized(for: ["en-US", "de-DE"]) == "Title")
+    }
+}

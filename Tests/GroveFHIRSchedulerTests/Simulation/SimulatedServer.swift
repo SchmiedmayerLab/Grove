@@ -1,0 +1,148 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import Foundation
+import GroveFHIRContract
+@testable import GroveFHIRScheduler
+
+
+/// A backend with a server that can be offline, and that sends changes only when it's told to.
+@available(iOS 18, macOS 15, watchOS 11, *)
+actor SimulatedServerBackend: SchedulerBackend {
+    struct Offline: Error {}
+
+    nonisolated let subject = "Patient/x"
+
+    private let server: SimulatedServer
+    private let subscribers = BackendSubscribers()
+    private(set) var isOnline: Bool
+    private var confirmed = ResourceStore()
+    private var unsent: [[SchedulerChange]] = []
+    private var isCaughtUp = false
+    private var number = 0
+    /// The number of calls that this device has saved.
+    private(set) var numberOfCalls = 0
+
+    private var snapshot: SchedulerSnapshot {
+        var store = confirmed
+        for changes in unsent {
+            _ = try? store.apply(changes)
+        }
+        return store.snapshot(number: number, isCaughtUp: isCaughtUp, unconfirmed: Set(unsent.joined().map(\.reference)))
+    }
+
+    init(server: SimulatedServer, isOnline: Bool = true) async {
+        self.server = server
+        self.isOnline = isOnline
+        await server.add(self)
+    }
+
+    nonisolated func updates() -> AsyncStream<SchedulerBackendUpdate> {
+        subscribers.makeStream {
+            await self.pull()
+            return await self.snapshot
+        }
+    }
+
+    func save(_ changes: [SchedulerChange]) -> SchedulerSnapshot {
+        unsent.append(changes)
+        numberOfCalls += 1
+        return publish()
+    }
+
+    func catchUp() async throws -> SchedulerSnapshot {
+        guard isOnline else {
+            throw Offline()
+        }
+        confirmed = await server.store
+        isCaughtUp = true
+        return publish()
+    }
+
+    func pull() async {
+        if isOnline {
+            confirmed = await server.store
+            isCaughtUp = true
+            publish()
+        }
+    }
+
+    /// Goes offline, or online again without sending anything yet.
+    func setOnline(_ isOnline: Bool) async {
+        self.isOnline = isOnline
+        await pull()
+    }
+
+    /// Sends the unsent calls to the server. All devices that are online get the result.
+    func send() async {
+        guard isOnline else {
+            return
+        }
+        while !unsent.isEmpty {
+            let changes = unsent.removeFirst()
+            if let reason = await server.receive(changes) {
+                subscribers.send(.problem(.refused(changes, reason: reason)))
+            }
+        }
+        await pull()
+        await server.push()
+    }
+
+    @discardableResult
+    private func publish() -> SchedulerSnapshot {
+        number += 1
+        let snapshot = snapshot
+        subscribers.send(.snapshot(snapshot))
+        return snapshot
+    }
+}
+
+
+/// A server that several devices share. Each device has its own ``SimulatedServerBackend``.
+@available(iOS 18, macOS 15, watchOS 11, *)
+actor SimulatedServer {
+    private(set) var store = ResourceStore()
+    private var devices: [SimulatedServerBackend] = []
+    /// Refuses changes for which this returns `true`.
+    private var refusal: (@Sendable (SchedulerChange) -> Bool)?
+
+    func add(_ device: SimulatedServerBackend) {
+        devices.append(device)
+    }
+
+    func refuse(_ refusal: (@Sendable (SchedulerChange) -> Bool)?) {
+        self.refusal = refusal
+    }
+
+    /// Stores the changes of one call.
+    ///
+    /// - Returns: Why the changes have no effect, or `nil` if they were stored.
+    func receive(_ changes: [SchedulerChange]) -> String? {
+        if let refusal, changes.contains(where: refusal) {
+            return "The rules of the server don't allow this."
+        }
+        do {
+            _ = try store.apply(changes)
+        } catch {
+            return "\(error)"
+        }
+        return nil
+    }
+
+    /// Stores a resource that someone else has written.
+    func load(_ json: LosslessJSONValue) {
+        store.load(json)
+    }
+
+    /// Sends the current resources to all devices that are online.
+    func push() async {
+        for device in devices {
+            await device.pull()
+        }
+    }
+}
