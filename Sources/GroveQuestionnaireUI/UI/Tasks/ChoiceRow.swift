@@ -29,6 +29,16 @@ enum SelectionMark {
 }
 
 
+/// Where a selected row leaves room for its accessory.
+private struct AccessoryBounds: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
+    }
+}
+
+
 /// A row in a single/multiple choice picker
 @available(iOS 18, macOS 15, watchOS 11, *)
 struct ChoiceRow<AccessoryIfSelected: View>: View {
@@ -63,8 +73,11 @@ struct ChoiceRow<AccessoryIfSelected: View>: View {
                     }
                 }
                 Spacer(minLength: 8)
-                if isSelected {
-                    accessoryIfSelected()
+                if showsAccessory {
+                    // Keeps the place of the accessory, which is drawn over the button.
+                    Text(verbatim: " ")
+                        .frame(maxWidth: .infinity)
+                        .anchorPreference(key: AccessoryBounds.self, value: .bounds) { $0 }
                 }
                 selectionMark
             }
@@ -91,6 +104,17 @@ struct ChoiceRow<AccessoryIfSelected: View>: View {
         // row is a single button: the options come out tinted like links, and a tap on one of
         // them fires all of them, so choosing Yes immediately toggles No back off again.
         .buttonStyle(.plain)
+        // Not in the button's label, which is one element that leaves its content out: assistive technology would not reach a field there.
+        .overlayPreferenceValue(AccessoryBounds.self) { bounds in
+            if showsAccessory, let bounds {
+                GeometryReader { geometry in
+                    let frame = geometry[bounds]
+                    accessoryIfSelected()
+                        .frame(width: frame.width, height: frame.height)
+                        .position(x: frame.midX, y: frame.midY)
+                }
+            }
+        }
         .sensoryFeedback(.selection, trigger: selections)
         // Each row draws the rule above itself. Placed between the rows instead, as its own view,
         // it is dropped when the card's contents are flattened into the list — which is how
@@ -101,6 +125,10 @@ struct ChoiceRow<AccessoryIfSelected: View>: View {
                     .allowsHitTesting(false)
             }
         }
+    }
+
+    private var showsAccessory: Bool {
+        isSelected && AccessoryIfSelected.self != EmptyView.self
     }
 
     /// Shape as well as colour, so the selection survives a colour-blind reading, and a dot or a
