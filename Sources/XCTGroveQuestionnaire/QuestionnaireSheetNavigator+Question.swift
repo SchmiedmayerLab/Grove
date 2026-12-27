@@ -355,8 +355,7 @@ extension QuestionnaireSheetNavigator.Question {
             XCTFail("Selecting '\(label)' on question '\(linkId)' did not offer a field to write in.", file: file, line: line)
             return
         }
-        type(text, into: field, file: file, line: line)
-        navigator.dismissKeyboard()
+        enter(text, into: field, file: file, line: line)
     }
 }
 
@@ -437,8 +436,7 @@ extension QuestionnaireSheetNavigator.Question {
         guard let editor = freeTextField(file: file, line: line) else {
             return
         }
-        type(text, into: editor, file: file, line: line)
-        navigator.dismissKeyboard()
+        enter(text, into: editor, file: file, line: line)
     }
 
     /// Taps `editor` behind the answer it holds, which focuses it with the insertion point there.
@@ -472,6 +470,18 @@ extension QuestionnaireSheetNavigator.Question {
         let isFocused = waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { focused.evaluate(with: editor) }
         XCTAssert(isFocused, "The field of question '\(linkId)' did not gain keyboard focus.", file: file, line: line)
         return isFocused
+    }
+
+    /// Types `text` into `editor`, after what it holds, ends editing, and checks that the answer stays.
+    private func enter(_ text: String, into editor: XCUIElement, file: StaticString, line: UInt) {
+        type(text, into: editor, file: file, line: line)
+        let typed = editor.valueIfPresent
+        navigator.dismissKeyboard(file: file, line: line)
+        if !editor.exists {
+            scrollIntoView()
+        }
+        // A field can write its answer anew once editing ends, as one for numbers does.
+        XCTAssertEqual(editor.valueIfPresent, typed, "The field of question '\(linkId)' did not keep its answer.", file: file, line: line)
     }
 
     /// Types `text` into `editor`, after what it holds, and waits until it is all there.
@@ -534,11 +544,12 @@ extension QuestionnaireSheetNavigator.Question {
             XCTFail("Question '\(linkId)' has no numeric field.", file: file, line: line)
             return
         }
-        type(NumberFormatter.localizedString(from: NSNumber(value: value), number: .decimal), into: field, file: file, line: line)
-        let typed = field.valueIfPresent
-        navigator.dismissKeyboard()
-        // The field reads the number, and writes it anew, once editing ends.
-        XCTAssertEqual(field.valueIfPresent, typed, "The field of question '\(linkId)' did not keep the number.", file: file, line: line)
+        // Written as the field itself writes a number.
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.usesGroupingSeparator = false
+        formatter.maximumFractionDigits = 10
+        enter(formatter.string(from: NSNumber(value: value)) ?? "\(value)", into: field, file: file, line: line)
     }
 
     /// Moves a numeric question that is drawn as a slider, where 0 is its minimum and 1 its maximum.

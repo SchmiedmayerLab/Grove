@@ -50,6 +50,7 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
         questionnaire.question("waking-up").select("Most nights")
         // One question is still open, so the action marks it rather than moving on.
         questionnaire.tapPrimaryAction()
+        XCTAssert(questionnaire.question("daytime-tiredness").blockingMark.waitForExistence(timeout: 10))
         sleep(1)
         capture("Validation")
         questionnaire.question("daytime-tiredness").select("Every day")
@@ -141,7 +142,7 @@ final class DocumentationScreenshots: TestAppUITests, @unchecked Sendable {
     @MainActor
     private func turn(_ picker: XCUIElement, to values: [String]) {
         let wheels = picker.pickerWheels
-        _ = wheels.firstMatch.waitForExistence(timeout: 2)
+        XCTAssert(wheels.firstMatch.waitForExistence(timeout: 10))
         for (index, value) in values.enumerated() where index < wheels.count {
             wheels.element(boundBy: index).adjust(toPickerWheelValue: value)
         }
