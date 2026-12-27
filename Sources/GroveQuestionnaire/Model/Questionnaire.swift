@@ -295,6 +295,8 @@ extension Questionnaire {
         /// wraps this section's answers in an item with this linkId, mirroring the
         /// questionnaire's structure.
         public var fhirGroupId: String?
+        /// Whether the section, and with it every task inside it, is hidden from the user (FHIR `questionnaire-hidden`).
+        public let isHidden: Bool
 
         /// Creates a `Section`.
         ///
@@ -309,6 +311,7 @@ extension Questionnaire {
         /// - parameter codes: The codes identifying the section's FHIR group.
         /// - parameter observationExtraction: How the section's FHIR group takes part in SDC observation extraction.
         /// - parameter fhirGroupId: The linkId of the FHIR group this section mirrors, if any.
+        /// - parameter isHidden: Whether the section is hidden from the user, with every task inside it.
         public init(
             id: String,
             title: LocalizedText = "",
@@ -317,7 +320,8 @@ extension Questionnaire {
             tasks: [Task],
             codes: [Task.Code] = [],
             observationExtraction: ObservationExtraction? = nil,
-            fhirGroupId: String? = nil
+            fhirGroupId: String? = nil,
+            isHidden: Bool = false
         ) {
             self.id = id
             self.title = title
@@ -325,10 +329,19 @@ extension Questionnaire {
             self.codes = codes
             self.observationExtraction = observationExtraction
             self.fhirGroupId = fhirGroupId
+            self.isHidden = isHidden
+            var hiddenTasks: Set<Task.ID> = []
             // we don't actually support section-level conditions, so instead we simply propagate the condition down into the tasks
             self.tasks = tasks.map { task in
                 var task = task
                 task.enabledCondition = task.enabledCondition && enabledCondition
+                // A nested task follows the question it is nested beneath.
+                if isHidden || task.parentTaskId.map({ hiddenTasks.contains($0) }) == true {
+                    task.isWithinHiddenItem = true
+                }
+                if task.isHidden {
+                    hiddenTasks.insert(task.id)
+                }
                 return task
             }
         }

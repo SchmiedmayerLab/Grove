@@ -498,7 +498,8 @@ extension ModelsR4.QuestionnaireItem {
             },
             codes: itemCodes(),
             observationExtraction: try .init(self),
-            fhirGroupId: isSynthesized ? nil : linkId
+            fhirGroupId: isSynthesized ? nil : linkId,
+            isHidden: isHiddenDuringCapture()
         )
     }
     
@@ -548,7 +549,8 @@ extension ModelsR4.QuestionnaireItem {
             shortTitle: shortText(),
             condition: try .init(self, using: context),
             codes: itemCodes(),
-            observationExtraction: try .init(self)
+            observationExtraction: try .init(self),
+            isHidden: isHiddenDuringCapture()
         )
     }
 
@@ -588,7 +590,7 @@ extension ModelsR4.QuestionnaireItem {
             isOptional: !(self.required?.value?.bool ?? false), // FHIR defines the default of `required` as false.
             enabledCondition: condition,
             isReadOnly: self.readOnly?.value?.bool ?? false,
-            isHidden: self.hidden || hiddenByUsageMode(),
+            isHidden: isHiddenDuringCapture(),
             initialValue: try initialResponseValue(for: kind, in: context.clock.timeZone),
             initialExpression: try sdcExpression(SDCExpressionURLs.initial),
             calculatedExpression: try sdcExpression(SDCExpressionURLs.calculated),
@@ -634,9 +636,9 @@ extension ModelsR4.QuestionnaireItem {
     }
 
     /// Whether the item is help for its question without a condition of its own. A footer is always shown with its question,
-    /// so help with a condition stays an item, which the condition can hide.
+    /// so help with a condition stays an item, which the condition can hide, and so does help marked as hidden.
     private func isUnconditionalHelp() -> Bool {
-        isHelp() && enableWhen?.isEmpty != false
+        isHelp() && !isHiddenDuringCapture() && enableWhen?.isEmpty != false
             && extensions(for: FHIRPrimitive(FHIRURI(stringLiteral: SDCExpressionURLs.enableWhen))).isEmpty
     }
 
@@ -685,8 +687,11 @@ extension ModelsR4.QuestionnaireItem {
         return "[More Information](\(url.absoluteString))"
     }
 
-    /// SDC usageMode: display-only items exist for QR review, not capture.
-    private func hiddenByUsageMode() -> Bool {
+    /// Whether the item is marked as hidden, or its SDC `usageMode` shows it only when a response is reviewed.
+    private func isHiddenDuringCapture() -> Bool {
+        guard !self.hidden else {
+            return true
+        }
         guard case .code(let usageMode)? = extensions(
             for: "http://hl7.org/fhir/StructureDefinition/questionnaire-usageMode"
         ).first?.value, let mode = usageMode.value?.string else {

@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: MIT
 //
 
+private import FHIRModelsExtensions
 public import Foundation
 public import GroveFHIRContract
 public import GroveQuestionnaire
@@ -190,13 +191,18 @@ extension ModelsR4.Questionnaire {
         var items: [QuestionnaireItem] = []
         for section in questionnaire.sections {
             let (section, groupCondition) = section.withExportableConditions()
-            let sectionItems = try QuestionnaireItem.items(for: section, using: context)
+            var sectionItems = try QuestionnaireItem.items(for: section, using: context)
             guard !sectionItems.isEmpty else {
                 continue
             }
             guard let groupId = section.fhirGroupId else {
                 // A section synthesized around ungrouped top-level items is not a FHIR group;
                 // re-emitting it would publish a linkId nobody authored.
+                if section.isHidden {
+                    for index in sectionItems.indices where !sectionItems[index].hidden {
+                        sectionItems[index].extension = (sectionItems[index].extension ?? []) + [.hidden]
+                    }
+                }
                 items.append(contentsOf: sectionItems)
                 continue
             }
@@ -211,6 +217,9 @@ extension ModelsR4.Questionnaire {
                 group.code = section.codes.map(\.fhirCoding)
             }
             var extensions = (section.shortTitle.map { [.shortText($0)] } ?? []) + (section.observationExtraction?.fhirExtensions ?? [])
+            if section.isHidden {
+                extensions.append(.hidden)
+            }
             try group.applyCondition(groupCondition, using: context, extensions: &extensions)
             group.extension = extensions.isEmpty ? nil : extensions
             group.item = sectionItems
@@ -264,6 +273,14 @@ extension ModelsR4.Questionnaire {
 
 
 extension ModelsR4.Extension {
+    /// Marks an item, and with it everything beneath it, as hidden from the user.
+    static var hidden: Extension {
+        Extension(
+            url: "http://hl7.org/fhir/StructureDefinition/questionnaire-hidden",
+            value: .boolean(FHIRPrimitive(FHIRBool(true)))
+        )
+    }
+
     /// The abbreviated title constrained displays fall back to (SDC `shortText`).
     @available(iOS 18, macOS 15, watchOS 11, *)
     static func shortText(_ shortTitle: GroveQuestionnaire.Questionnaire.LocalizedText) -> Extension {

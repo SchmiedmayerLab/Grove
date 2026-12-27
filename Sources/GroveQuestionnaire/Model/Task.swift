@@ -31,6 +31,8 @@ extension Questionnaire {
             public var codes: [Code]
             /// How the group takes part in SDC observation extraction.
             public var observationExtraction: Questionnaire.ObservationExtraction?
+            /// Whether the group, and with it every task inside it, is hidden from the user (FHIR `questionnaire-hidden`).
+            public var isHidden: Bool
 
             /// Creates a group.
             public init(
@@ -39,7 +41,8 @@ extension Questionnaire {
                 shortTitle: Questionnaire.LocalizedText? = nil,
                 condition: Condition = .none,
                 codes: [Code] = [],
-                observationExtraction: Questionnaire.ObservationExtraction? = nil
+                observationExtraction: Questionnaire.ObservationExtraction? = nil,
+                isHidden: Bool = false
             ) {
                 self.id = id
                 self.title = title
@@ -47,6 +50,7 @@ extension Questionnaire {
                 self.condition = condition
                 self.codes = codes
                 self.observationExtraction = observationExtraction
+                self.isHidden = isHidden
             }
         }
 
@@ -121,7 +125,16 @@ extension Questionnaire {
         ///
         /// Hidden tasks are not rendered, never block completion, and exist to carry
         /// pre-populated or calculated values; their responses are still exported.
-        public var isHidden: Bool
+        /// A task inside a hidden group or section, or nested beneath a hidden question, is hidden as well, whatever is
+        /// set here.
+        public var isHidden: Bool {
+            get { isMarkedHidden || isWithinHiddenItem || groupPath.contains(where: \.isHidden) }
+            set { isMarkedHidden = newValue }
+        }
+        /// Whether the task itself is marked as hidden, which is what an export states on its item.
+        package private(set) var isMarkedHidden: Bool
+        /// Whether the task belongs to a hidden section or is nested beneath a hidden question. Its section sets it.
+        var isWithinHiddenItem = false
         /// The task's pre-populated starting value (FHIR `item.initial` /
         /// `answerOption.initialSelected`), still editable by the user.
         public var initialValue: QuestionnaireResponses.Response.Value?
@@ -194,7 +207,7 @@ extension Questionnaire {
             self.isOptional = isOptional
             self.enabledCondition = enabledCondition
             self.isReadOnly = isReadOnly
-            self.isHidden = isHidden
+            self.isMarkedHidden = isHidden
             self.initialValue = initialValue
             self.initialExpression = initialExpression
             self.calculatedExpression = calculatedExpression

@@ -30,6 +30,9 @@ extension ModelsR4.QuestionnaireItem {
             extensions.append(.shortText(shortTitle))
         }
         extensions += group.observationExtraction?.fhirExtensions ?? []
+        if group.isHidden {
+            extensions.append(.hidden)
+        }
         try applyCondition(group.condition, using: context, extensions: &extensions)
         self.extension = extensions.isEmpty ? nil : extensions
     }
@@ -174,11 +177,8 @@ extension ModelsR4.QuestionnaireItem {
 
     private static func presentationExtensions(of task: GroveQuestionnaire.Questionnaire.Task) -> [Extension] {
         var extensions: [Extension] = []
-        if task.isHidden {
-            extensions.append(Extension(
-                url: "http://hl7.org/fhir/StructureDefinition/questionnaire-hidden",
-                value: .boolean(FHIRPrimitive(FHIRBool(true)))
-            ))
+        if task.isMarkedHidden {
+            extensions.append(.hidden)
         }
         if let media = task.media {
             var attachment = Attachment()
