@@ -32,7 +32,7 @@ Every schedule also has an active period in `boundsPeriod`, and usually a start 
 - **`timeOfDay`** contains the local times on each due day. Without it, an occurrence takes the whole day.
 - **The day of the month** is the standard extension `http://hl7.org/fhir/StructureDefinition/timing-dayOfMonth` on `repeat`, with a `valuePositiveInt` from 1 to 31. It may appear once.
 - **`duration`** with `durationUnit` (`s`, `min` or `h`) says how long an occurrence lasts. Both can be added to any schedule with a `timeOfDay`, and the duration has to be more than 0. Without them, an occurrence lasts until the end of its day.
-- **`period`** has to be a positive whole number.
+- **`period`** has to be a positive whole number, up to 2,147,483,647.
 - **`frequency`** says how many occurrences one period contains: the number of days in `dayOfWeek`, or 1 without them, multiplied by the number of times in `timeOfDay`, or 1 without them. A different value makes the schedule unsupported, because it's unclear which of the two is right.
 - **`dayOfWeek` and `timeOfDay`** must not contain duplicates.
 - **The start date** appears at most once, with a complete `valueDate` and nothing else.
@@ -63,7 +63,7 @@ The scheduler itself doesn't know what an enrollment is.
 
 ### Planned schedules
 
-The first iteration reports all of these as unsupported ([D12](decisions.md#d12-relative-schedules-belong-to-the-tasks-definition-and-come-later) for the first row, **assumption A6** for the others).
+The first iteration reports all of these as unsupported ([D12](decisions.md#d12-relative-schedules-belong-to-the-tasks-definition-and-come-later) and [D15](decisions.md#d15-the-common-schedules-of-todays-scheduler-are-enough-at-first)).
 
 | Schedule | How it would be stored |
 |---|---|
@@ -76,8 +76,8 @@ The first iteration reports all of these as unsupported ([D12](decisions.md#d12-
 ### Schedules that end
 
 A schedule that ends on a date has that date in `boundsPeriod.end`.
-**Assumption (A7):** "ends after 10 times" is converted into the date of the tenth occurrence, counted from the start date. If a day has several occurrences, the number must be a multiple of them.
-FHIR's `count` is only used for one-time tasks, because FHIR counts within the active period, so every new version would have to store how many are left.
+"Ends after 10 times" is converted into the date of the tenth occurrence, counted from the start date. Missed ones count too. If a day has several occurrences, the number must be a multiple of them.
+FHIR's `count` is only used for one-time tasks, because FHIR counts within the active period, so every new version would have to store how many are left ([D22](decisions.md#d22-ends-after-n-times-is-stored-as-an-end-date)).
 
 ## Calculating occurrences
 
@@ -99,10 +99,11 @@ The version has an occurrence on date `D` if `D` is in the active period, `D` is
 | Once | `D = S` |
 | Days | `day(D) − day(S)` is divisible by `N` |
 | Weeks | `(day(D) − day(monday(S))) div 7` is divisible by `N`, and the weekday of `D` is in `dayOfWeek`. Without `dayOfWeek`, it is the weekday of `S`. |
-| Months | `month(D) − month(S)` is divisible by `N`, and the day of `D` is the wanted day. That is the day of the month from the extension, or else the day of `S`. In a shorter month, it is the last day of that month (**assumption A4**). |
+| Months | `month(D) − month(S)` is divisible by `N`, and the day of `D` is the wanted day. That is the day of the month from the extension, or else the day of `S`. In a shorter month, it is the last day of that month ([D20](decisions.md#d20-in-a-short-month-a-task-is-due-on-the-last-day)). |
 | Years | the same as months with `12 × N`, always with the day of `S` |
 
-Weeks always start on Monday, on every device and in every region (**assumption A5**).
+Weeks always start on Monday, on every device and in every region ([D21](decisions.md#d21-weeks-start-on-monday)).
+No occurrence is before 1 January 0001 or after 31 December 9999, because FHIR can't express such dates.
 
 A date that meets the condition has one occurrence for each `timeOfDay`, or one that takes the whole day.
 
@@ -269,6 +270,10 @@ Some events already have a resource of their own, for example `ResearchSubject.p
 ## Shared test cases
 
 The rules in this document need one set of test cases that Swift, Kotlin and servers all run: resources and a range of dates as the input, and the list of occurrences with their states as the expected result.
-The set should live next to the published format.
-It has to cover at least the tables above, overlapping and unsupported versions, completions without an occurrence, leap years, short months, and local times that don't exist or exist twice.
+The cases are in [`occurrence-cases.json`](../../Tests/GroveFHIRSchedulerTests/Resources/occurrence-cases.json) until the format is published. After that, they should live next to it.
+
+In each case, `version` is the id of the `ServiceRequest` that an occurrence is shown with, `time` is missing if the occurrence takes the whole day, and `reported` lists the unsupported resources.
+Write the expected results by hand from this document, never by running an implementation.
+
+Points in time aren't part of the set yet. The cases for local times that don't exist or exist twice are in [`LocalDateTests.swift`](../../Tests/GroveFHIRSchedulerTests/LocalDateTests.swift).
 It must not cover what is deliberately [not guaranteed](behavior.md#what-happens-to-each-task), such as who wins when a server and an app both change a task.

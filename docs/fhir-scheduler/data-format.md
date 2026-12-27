@@ -96,7 +96,7 @@ This task belongs to revision 4 of an app's task set. It asks the user to measur
 |---|---|---|
 | `id` | yes | Identifies this version. See [Ids](#ids). |
 | `extension` | see below | The registration mark, the completion policy and the reminder. |
-| `identifier` | exactly one | The task identifier. It has a `system` and a `value`, and is the same in all versions of a task. Both only contain ASCII characters without spaces, because platforms compare other characters differently. |
+| `identifier` | exactly one | The task identifier. It has a `system` and a `value`, and is the same in all versions of a task. Both only contain ASCII characters without spaces, because platforms compare other characters differently. The `system` must be a URI that needs no escaping, because some platforms change others when they read them. |
 | `status` | yes | See [Status of a version](#status-of-a-version). |
 | `intent` | yes | Always `order`. |
 | `code.text` | yes | The title. |
@@ -111,6 +111,7 @@ This task belongs to revision 4 of an app's task set. It asks the user to measur
 | `language` | no | The language of the title and the instructions, without their translations. |
 
 Dates are always complete (`2027-01-04`). Local times always have the form `09:00:00`, without fractions of a second, from `00:00:00` to `23:59:59`.
+Points in time can have fractions of a second. The scheduler writes them with milliseconds, because `authoredOn` decides which of two versions was written last.
 Revisions are whole numbers from 0 to 2,147,483,647, which is the limit of FHIR's `unsignedInt`.
 
 Titles and instructions carry their translations in the standard [`translation`](https://hl7.org/fhir/R4/extension-translation.html) extension.
@@ -156,6 +157,7 @@ A resource that belongs to the scheduler is unsupported (R10) if
 
 - it can't be decoded,
 - a required field is missing, or a field has a value that this document doesn't allow,
+- one of the scheduler's own extensions is incomplete, has an unknown value, or appears twice,
 - it has a `modifierExtension` or `implicitRules` that the scheduler doesn't know, because FHIR uses these to change the meaning of a resource,
 - a `ServiceRequest` has `doNotPerform: true` or any `asNeeded` value, or
 - `occurrenceTiming` contains anything that isn't described in [Schedules and occurrences](occurrences.md), including unknown extensions on nested fields.
@@ -308,12 +310,11 @@ The occurrence needs its own extension because a FHIR `dateTime` with a time mus
 |---|---|---|
 | `completed` | done | the scheduler |
 | `cancelled` | skipped, for example because a study excused the participant | servers |
-| `failed` | not done, but closed | servers |
+| `failed` | closed without being done | servers |
 | `entered-in-error` | as if this `Task` didn't exist | the scheduler, when a completion is undone, or servers |
 
-A `Task` with any other status is unsupported.
+A `Task` with any other status is unsupported ([D23](decisions.md#d23-a-server-can-close-an-occurrence)).
 If an occurrence has several `Task`s, `completed` counts before `cancelled`, and `cancelled` before `failed`.
-**Assumption (A8):** the meaning of `cancelled` and `failed`, and this order.
 
 ## What may change after writing
 

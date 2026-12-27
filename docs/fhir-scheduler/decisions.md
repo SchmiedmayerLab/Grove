@@ -117,12 +117,15 @@ Checking a resource once when it's loaded keeps this out of apps and user interf
 ### D14: A new module next to the old one
 
 Apps can try the new scheduler, or parts of it, without rewriting everything at once.
+The module is called `GroveFHIRScheduler`, which still fits when the old one is gone.
 
 There is a Kotlin port of `GroveScheduler`. It is not a basis for this design, and the new scheduler doesn't have to be compatible with it.
 
 ### D15: The common schedules of today's scheduler are enough at first
 
 Supporting everything that `Timing` can express would delay the first iteration. More can be added later, because unsupported schedules are reported and left untouched (R10).
+
+A few rarer schedules of today's scheduler are left out too: every N hours unless N divides 24, a certain weekday of a month such as the third Wednesday, a yearly date that differs from the start date, and other custom recurrence rules. FHIR has no standard way to write most of them. See [Planned schedules](occurrences.md#planned-schedules).
 
 ### D16: Changes apply right away
 
@@ -152,6 +155,38 @@ See [Possible later changes](#possible-later-changes).
 The scheduler only offers to end a task set and to resume it.
 Whether a participant starts over or continues is a question for the study, so `GroveStudy` offers both, and the app chooses. See [Ending and resuming a task set](behavior.md#ending-and-resuming-a-task-set).
 
+### D20: In a short month, a task is due on the last day
+
+A monthly task for the 31st is due on 30 April, and on 28 or 29 February. This way, no month is left out.
+
+*Rejected for now:* skipping months without that day, as Apple's `Calendar.RecurrenceRule` does. See [Possible later changes](#possible-later-changes).
+
+### D21: Weeks start on Monday
+
+"Every 2 weeks" depends on where a week begins. It is the same on every device and in every region, and Monday is the default in calendar standards.
+
+*Rejected:* storing the first day of the week with each task. It would need another field, and no study has asked for it.
+
+### D22: "Ends after N times" is stored as an end date
+
+The end date is the date of the last occurrence, counted from the start date. Missed occurrences count too, as in today's scheduler.
+FHIR's `count` can't be used, because it counts within the active period, which changes with every version.
+
+### D23: A server can close an occurrence
+
+`cancelled` means that the occurrence was skipped, for example because a study excused the participant. `failed` means that it was closed without being done.
+If there is a completion as well, the occurrence counts as done.
+
+### D24: A new task has no occurrences in the past
+
+A task applies from the day on which it is registered for the first time, even if its start date is earlier.
+Otherwise, days on which the user couldn't know about the task would show up as missed.
+
+### D25: A second result is stored too
+
+If the user does something again that is already done, and the app passes a new result, the scheduler writes another completion.
+The occurrence still counts as done once, and no result is lost.
+
 ## Possible later changes
 
 These were decided one way, but may be changed later. Don't build anything that makes them impossible, and don't present the current behavior as a guarantee.
@@ -161,6 +196,7 @@ These were decided one way, but may be changed later. Don't build anything that 
 | Changes apply right away. | They apply from the next day. Nothing would change for the user in the middle of a day, and a task would show up twice less often: only if the user completed the old occurrence early, or on a device that hadn't received the change yet. The catch is that corrections arrive a day late. In [Ending a version](behavior.md#ending-a-version), the last day would be today, and the new version would begin tomorrow. | D16 |
 | A study that moves a task moves it for everyone. | Only new participants get the new day. Nobody would get a survey twice, and running participants would keep their rhythm. The study would use an [initial start date](behavior.md#the-start-date). | D18 |
 | The app decides what happens to the result of an undone completion. | The scheduler marks the result as well. | D9 |
+| In a short month, a task is due on the last day. | It is skipped in months that don't have the wanted day. Both could be offered as a choice, which needs a new field in the format. | D20 |
 | The server's version stays if a server and an app both change a task. | Any other rule. | D5 |
 | Tasks follow local time. | A task can have a fixed time zone. | D7 |
 | Reminders don't use a server push. | Servers can send a silent push after a completion. | D10 |
@@ -169,32 +205,27 @@ These were decided one way, but may be changed later. Don't build anything that 
 ## Assumptions
 
 These details were filled in while writing these documents.
-Confirm or change them before they are implemented, and then move them to the decisions.
-Missing numbers have been decided: A1 became D16, A2 became D17, A17 became part of D3, and A18 part of D8.
+Confirm or change them, and then move them to the decisions. Until the first app ships with the scheduler, all of them can still be changed.
+Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became D20, D21, D15, D22 and D23, A15 became D24, A17 became part of D3, A18 part of D8, and A20 became D25.
 
 | | Assumption | Where |
 |---|---|---|
 | **A3** | Versions written by the scheduler have an id derived from the user, the task, the run and the revision. | [Ids](data-format.md#ids) |
-| **A4** | In a month without a 29th, 30th or 31st, a task for that day is due on the last day of the month. | [One version](occurrences.md#one-version) |
-| **A5** | Weeks start on Monday everywhere. | [One version](occurrences.md#one-version) |
-| **A6** | At first, these schedules of today's scheduler aren't supported: every N hours unless N divides 24, a certain weekday of a month such as the third Wednesday, a yearly date that differs from the start date, and other custom recurrence rules. | [Planned schedules](occurrences.md#planned-schedules) |
-| **A7** | "Ends after N times" is stored as an end date. | [Schedules that end](occurrences.md#schedules-that-end) |
-| **A8** | `cancelled` means skipped and `failed` means closed but not done. `completed` counts before `cancelled`, and `cancelled` before `failed`. | [Status](data-format.md#status) |
 | **A9** | The format and the rules for relative schedules. In particular, every completed occurrence gets its own follow-up. | [Relative schedules](occurrences.md#relative-schedules-planned) |
 | **A10** | How a migrated completion finds its occurrence. | [Converting a completion](migration.md#converting-a-completion) |
 | **A11** | The names of all extensions, code systems and codes. | [Data format](data-format.md) |
 | **A12** | Every platform calculates dates with its own implementation of the rules, not with its calendar library. | [Calculating occurrences](occurrences.md#calculating-occurrences) |
 | **A13** | A local time that doesn't exist moves forward, and one that exists twice is the first one. | [From local time to a point in time](occurrences.md#from-local-time-to-a-point-in-time) |
 | **A14** | A task that comes from the old scheduler can have an initial start date, which is never compared later. | [The start date](behavior.md#the-start-date) |
-| **A15** | A new task has no occurrences before the day it is registered, unless the app restores an earlier schedule. | [Writing a first version](behavior.md#writing-a-first-version) |
 | **A16** | A reminder for a task that takes the whole day comes at 9:00. | [Reminders](behavior.md#reminders) |
 | **A19** | No stored name contains the name of the Swift module (R13). | [Rules](README.md#rules-that-must-not-be-broken) |
-| **A20** | Completing an occurrence that is already done writes another completion if the app passes a new result. | [Completing an occurrence](behavior.md#completing-an-occurrence) |
 | **A21** | A task set has a run, which increases when the set is resumed. Runs count before revisions. | [Ending and resuming a task set](behavior.md#ending-and-resuming-a-task-set) |
+| **A22** | When a user signs out, the scheduler forgets which task sets were registered. | [Accounts](behavior.md#accounts) |
+| **A23** | The backend on the device keeps one file per user, with one FHIR `Bundle` per line for each call to `save`. | [On the device](backends.md#on-the-device) |
 
 ## Open questions
 
-Q6 has been decided and became D19.
+Q6 has been decided and became D19, and Q10 became part of D14.
 
 ### Affect the data format
 
@@ -210,8 +241,7 @@ Q6 has been decided and became D19.
 
 ### Affect the implementation
 
-- **Q10: What is the module called?** `GroveFHIRScheduler` has been suggested.
-- **Q11: Which system versions are supported?** `GroveScheduler` needs iOS 18, macOS 15 and watchOS 11. The new scheduler uses neither SwiftData nor `Calendar.RecurrenceRule`, so older versions are possible, except on watchOS: Grove can't use FHIRModels there with the lowered minimum versions.
+- **Q11: Which system versions are supported?** Both schedulers need iOS 18, macOS 15 and watchOS 11 for now. The new scheduler uses neither SwiftData nor `Calendar.RecurrenceRule`, so older versions are possible, except on watchOS: Grove can't use FHIRModels there with the lowered minimum versions.
 - **Q12: What happens to tasks and completions from before the user signed in?** Moving them into the user's data, or starting fresh.
 - **Q13: How do apps query and filter tasks?** SwiftData predicates aren't available any more.
 

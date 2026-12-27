@@ -12,7 +12,7 @@ SPDX-License-Identifier: MIT
 
 This document describes what the scheduler does when an app uses it, and what it writes.
 For the terms used here, see the [overview](README.md#terms).
-The Swift code is a sketch. Names and signatures are not decided.
+The Swift code shows the intent. For what is implemented, the module's own documentation is authoritative.
 
 ## Working with tasks
 
@@ -21,7 +21,7 @@ A resource is checked once, when it is loaded. After that, everything the schedu
 The FHIR resource is available as a property for code that needs it.
 
 ```swift
-let scheduler = FHIRScheduler(backend: backend, identifierSystem: "https://example.org/my-app/tasks")
+let scheduler = FHIRScheduler(identifierSystem: "https://example.org/my-app/tasks", backend: backend)
 
 let bloodPressure = TaskDefinition(
     id: "bp-weekly",
@@ -43,7 +43,7 @@ ForEach(scheduler.occurrences(on: today)) { occurrence in
 ```
 
 An occurrence has its state, its start and its end.
-`occurrence.task.serviceRequest` returns the FHIR resource.
+`occurrence.version?.serviceRequest` returns the FHIR resource.
 
 The app sets the `system` of its task identifiers once, and the `id` of a definition becomes the `value`.
 The text for `subject.reference` comes from the [backend](backends.md), because it belongs to the user.
@@ -68,7 +68,7 @@ In the following, a revision is newer than another one if its run is higher, or 
 Registering first asks the backend to catch up with the server (R11).
 It also waits until the server has confirmed or refused all earlier changes that this device made to versions. Otherwise, the device could decide based on a version that another device has already replaced.
 
-If the server can't be reached, `register` returns, and the scheduler registers the tasks as soon as it has caught up.
+If the server can't be reached, `register` returns and says that the tasks are waiting, and the scheduler registers them as soon as it has caught up.
 On a device that has never reached the server for this user, no registered tasks appear until then. On all other devices, the stored ones are shown.
 
 If one of its changes has no effect because another device was faster, registering runs again from the beginning. It then either finds that nothing is left to do, or decides again with the current data.
@@ -93,7 +93,7 @@ The scheduler goes through the tasks of the set. For each one, the first row tha
 | 3 | A newer revision has written or ended one of them. | Nothing. This app is out of date. |
 | 4 | This revision has written one of them. Or it has ended one, and none has the status `active`. | Nothing. If this revision wrote the latest version, and that version has the status `active` but different content, it is reported as an error: the app forgot to increase the revision. |
 | 5 | Someone else acted last: the last written version has the status `active` and no valid registration mark, or it was ended without `grove-scheduler-ended-by`. | Nothing. This is normal and isn't reported. |
-| 6 | There are none, or all of them are `entered-in-error`. | A first version is written. |
+| 6 | There is no latest version: apart from late versions, there are none, or all of them are `entered-in-error`. | A first version is written. |
 | 7 | The latest version has the status `active`, the same content, and a registration mark from this run. | Nothing. |
 | 8 | Anything else. | The new version replaces the latest one. |
 
@@ -148,7 +148,7 @@ Where this date is stored is part of [Q7](decisions.md#open-questions).
 
 ### Writing a first version
 
-The active period begins today, or on the start date if that is in the future (**assumption A15**).
+The active period begins today, or on the start date if that is in the future ([D24](decisions.md#d24-a-new-task-has-no-occurrences-in-the-past)).
 A new task therefore has no occurrences in the past, even if its start date is.
 
 An app that restores a schedule that the user already had, such as during the [migration](migration.md), can pass an earlier first day.
@@ -204,7 +204,7 @@ try await scheduler.register(tasks, as: "https://example.org/my-app/task-sets/ma
 **Ending a set** ends all versions with the status `active` of all tasks that belong to it, whatever their revision is.
 The app passes the date on which the user stopped taking part. From this date on, the tasks don't apply any more:
 
-1. Tasks for which a higher run has already written or ended a version are left out.
+1. Tasks for which a higher run has already written or ended a version are left out. So are tasks with an unsupported version, which are reported (R10).
 2. A version whose active period begins on this date or later becomes `entered-in-error`. All others become `revoked`, with the day before as the last day, or their existing end if that is earlier.
 3. `grove-scheduler-ended-by` names the set and the run, but no revision. This keeps devices that don't know about it yet from bringing these tasks back with a newer revision.
 
@@ -245,7 +245,7 @@ enum RejoinBehavior {
 
 Completing writes one `Task`, see [Data format](data-format.md#a-completion-task). These checks are made in this order:
 
-1. If the occurrence is already done on this device, the app gets the existing completion, and nothing is written. The exception is a call with a result that no completion refers to yet. This writes another completion, so that the result isn't lost (**assumption A20**).
+1. If the occurrence is already done on this device, the app gets the existing completion, and nothing is written. The exception is a call with a result that no completion refers to yet. This writes another completion, whatever the policy says, so that the result isn't lost ([D25](decisions.md#d25-a-second-result-is-stored-too)).
 2. If the completion policy doesn't allow it, the app gets an error.
 3. Otherwise, a completion is written. This is also possible for a skipped or failed occurrence, which is then done.
 
@@ -318,7 +318,7 @@ The language of the device never changes what is stored (R8).
 A scheduler shows the data of one user at a time.
 
 - **Signing in** connects the scheduler to that user's data.
-- **Signing out** disconnects it, removes all reminders and clears the data from memory. It deletes nothing on the server.
+- **Signing out** disconnects it, removes all reminders and clears the data from memory. It deletes nothing on the server. The scheduler also forgets which task sets were registered, because they can belong to the user, such as the tasks of their study. The app registers them again for the next user (**assumption A22**).
 - An app that deletes its local data when the user signs out should first give the backend time to send its changes, see [Signing out](backends.md#signing-out).
 - If a user deletes the app, changes that haven't been sent are lost. This is accepted.
 

@@ -16,7 +16,7 @@ For the terms used here, see the [overview](README.md#terms).
 ## Both schedulers side by side
 
 The new scheduler is a separate module. An app can contain both, and move over step by step.
-The module's name is not decided ([Q10](decisions.md#open-questions)).
+The new one is called `GroveFHIRScheduler` ([D14](decisions.md#d14-a-new-module-next-to-the-old-one)).
 The two share no stored data, no notification identifiers and no background task identifiers.
 
 Each task belongs to only one of them at a time. Otherwise the user sees it twice and gets two reminders.

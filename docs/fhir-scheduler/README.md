@@ -11,7 +11,7 @@ SPDX-License-Identifier: MIT
 # FHIR scheduler
 
 > [!IMPORTANT]
-> This is a design. Nothing described here is implemented yet.
+> The new scheduler is being built in the module [`GroveFHIRScheduler`](../../Sources/GroveFHIRScheduler/GroveFHIRScheduler.docc/GroveFHIRScheduler.md) and isn't ready for apps yet, see [What is implemented](#what-is-implemented).
 > The scheduler that ships today is [`GroveScheduler`](../../Sources/GroveScheduler/GroveScheduler.docc/GroveScheduler.md).
 
 These documents describe the scheduler that will replace `GroveScheduler`.
@@ -48,6 +48,19 @@ For example, "measure your blood pressure every other Monday at 9:00" is one `Se
 The scheduler calculates that there is an occurrence on 4 January 2027 at 9:00.
 When the user completes it, the scheduler stores one `Task` that points to the `ServiceRequest` and names that date and time.
 If the wording changes later, a second `ServiceRequest` replaces the first one, and the first one stays for the history.
+
+## What is implemented
+
+| Part | State |
+|---|---|
+| Reading and writing the [data format](data-format.md), and calculating [occurrences](occurrences.md) | implemented |
+| [Registering](behavior.md#registering-tasks), changing, removing, [ending and resuming](behavior.md#ending-and-resuming-a-task-set) tasks | implemented |
+| [Completing](behavior.md#completing-an-occurrence) and [undoing](behavior.md#undoing-a-completion) | implemented |
+| Backends [in memory](backends.md#in-memory) and [on the device](backends.md#on-the-device) | implemented |
+| [Firebase backend](backends.md#firebase) | not yet |
+| [Reminders](behavior.md#reminders) and refreshing in the background | not yet. The setting is stored, but no device reminds the user. |
+| Texts from an app's [string catalog](behavior.md#texts-and-translations) | not yet |
+| User interface, [migration](migration.md) and the use in `GroveStudy` | not yet |
 
 ## Documents
 
@@ -113,8 +126,7 @@ R13 still has to be confirmed (assumption A19).
 | what a backend has to guarantee | which backends exist |
 | choosing a translation from the stored ones (not decided, [Q4](decisions.md#open-questions)) | how fixed texts are looked up in the app |
 
-The Swift code in these documents is a sketch that shows the intent.
-Names and signatures are not decided.
+The Swift code in these documents shows the intent. Where a part is implemented, the module's own documentation is authoritative.
 
 ## Status labels
 

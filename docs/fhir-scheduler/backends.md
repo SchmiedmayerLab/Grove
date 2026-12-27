@@ -30,27 +30,38 @@ protocol SchedulerBackend: Sendable {
     /// The exact text for `subject.reference` of this user.
     var subject: String { get }
 
-    /// Sends all resources of the user once at the beginning, and again after every change.
-    /// The connection closes when the iteration ends.
-    var snapshots: AsyncStream<Snapshot> { get }
-
-    /// Calls to `save` that had no effect, and a lost connection that the backend can't restore by itself.
-    var problems: AsyncStream<BackendProblem> { get }
+    /// Connects to the stored data. Sends a snapshot at the beginning, and another one after every change and when a lost
+    /// connection comes back. The connection closes when the iteration ends.
+    func updates() -> AsyncStream<SchedulerBackendUpdate>
 
     /// Stores changes that belong together. Returns when they can no longer get lost on this device,
-    /// also if they turn out to have no effect.
-    func save(_ changes: [Change]) async throws
+    /// also if they turn out to have no effect. The returned snapshot contains them.
+    func save(_ changes: [SchedulerChange]) async throws -> SchedulerSnapshot
 
-    /// Asks the server for everything it has now. Returns when a snapshot contains it.
+    /// Asks the server for everything it has now, and returns a snapshot that contains it.
     /// Throws if the server can't be reached.
-    func catchUp() async throws
+    func catchUp() async throws -> SchedulerSnapshot
 }
 
-struct Snapshot: Sendable {
+enum SchedulerBackendUpdate: Sendable {
+    case snapshot(SchedulerSnapshot)
+    case problem(SchedulerBackendProblem)
+}
+
+enum SchedulerBackendProblem: Sendable {
+    /// A call to `save` had no effect. It is sent before the snapshot that shows what is really stored.
+    case refused([SchedulerChange], reason: String)
+    /// The connection was lost, and the backend can't restore it by itself.
+    case disconnected(reason: String)
+}
+
+struct SchedulerSnapshot: Sendable {
+    /// Increases with every snapshot, so that the scheduler can tell which one is newer.
+    var number: Int
     var serviceRequests: [ServiceRequest]
     var tasks: [ModelsR4.Task]
     /// Stored resources that couldn't be decoded, as JSON and with the reason.
-    var unreadable: [UnreadableResource]
+    var undecodable: [UndecodableResource]
     /// Whether the backend has received everything that the server had when it connected.
     /// Stays true until the backend is closed, also when the connection is lost.
     var isCaughtUp: Bool
@@ -58,10 +69,10 @@ struct Snapshot: Sendable {
     var unconfirmed: Set<String>
 }
 
-enum Change: Sendable {
+enum SchedulerChange: Sendable {
     case create(ServiceRequest)
-    case end(serviceRequest: String, lastDay: FHIRDate, by: TaskSetRevision)
-    case void(serviceRequest: String, by: TaskSetRevision)
+    case end(serviceRequest: String, lastDay: LocalDate, revision: TaskSetRevision)
+    case void(serviceRequest: String, revision: TaskSetRevision)
     case complete(ModelsR4.Task)
     case undo(task: String, at: DateTime)
 }
@@ -75,7 +86,8 @@ enum Change: Sendable {
 | `complete` | A new `Task` with the status `completed` is stored. |
 | `undo` | A completion becomes `entered-in-error`, with this `lastModified`. |
 
-There is no general "update" or "delete". `TaskSetRevision` is a task set with its run and, unless the whole run was ended, its revision, and `FHIRDate` and `DateTime` are types from FHIRModels, the library that Grove uses for FHIR in Swift.
+There is no general "update" or "delete". `TaskSetRevision` is a task set with its run and, unless the whole run was ended, its revision. `ServiceRequest`, `Task` and `DateTime` are types from FHIRModels, the library that Grove uses for FHIR in Swift.
+A backend belongs to one scheduler. Several devices share their state through the server that their backends use.
 
 Deleting all data of a user isn't part of the interface. With a server, the server does it. The backend on the device offers its own function for it.
 
@@ -91,7 +103,7 @@ The planned [recorded events](occurrences.md#recorded-events) will be a third li
 | **B4** | **Creating never overwrites.** If a resource with the same id exists, the stored one stays. This is what lets two devices register the same revision (see [Ids](data-format.md#ids)). |
 | **B5** | **A status changes only once.** `end` and `void` only have an effect on an `active` version, and `undo` only on a `completed` `Task`. Later changes have no effect at all, so they don't change the last day either. |
 | **B6** | **Resources stay complete.** Fields and extensions that the backend or the scheduler doesn't know survive every write. Date and time values keep their exact text, including the UTC offset (R12). |
-| **B7** | **Everything arrives.** A resource that another device or a server has stored eventually appears in a snapshot, in any order. |
+| **B7** | **Everything arrives.** A resource that another device or a server has stored eventually appears in a snapshot, in any order. When a lost connection comes back, the backend sends a snapshot even if nothing has changed, because task sets can be waiting for it. |
 | **B8** | **Users are separated.** A backend belongs to one user. A write that was started for one user never ends up with another one. |
 | **B9** | **One call to `save` is one unit.** Its changes are stored together or not at all, on the device and on the server. If one of them has no effect because of B4 or B5, none of them has. |
 
@@ -101,7 +113,7 @@ The scheduler therefore passes the ends of all old versions and the new version 
 **B6 can't be met by decoding and encoding.** FHIRModels drops fields that it doesn't know. To end a version or undo a completion, a backend changes only the listed fields in the stored JSON.
 
 **Calls without an effect.** A call can have no effect because another device was faster, or because the server refuses it.
-The backend reports every such call in `problems`, with its changes and the reason. The next snapshot shows what is really stored.
+The backend reports every such call as `refused`, with its changes and the reason. The next snapshot shows what is really stored.
 
 - **If the call came from [registering](behavior.md#before-anything-is-written) or from [ending a task set](behavior.md#ending-and-resuming-a-task-set),** the scheduler does this again, but not endlessly. This also covers a removal: another device may have replaced the version in the meantime, and the new one still has to end.
 - **If everything the call wanted to store is already there,** for example because two devices undid the same completion, the scheduler ignores the report.
@@ -120,6 +132,14 @@ Keeps everything in memory. For tests, previews and simulators.
 
 Keeps everything in files on the device, for apps without a server.
 Reinstalling the app or changing the device loses the data. An app that needs to avoid this needs a backend with a server.
+
+**Assumption (A23):** the form of the files.
+Every user has one file, whose name is a hash of the user's reference. Every line is a FHIR `Bundle` with the resources that one call to `save` has changed, in their new form, and later lines replace the resources of earlier ones.
+This has three advantages: a call is stored completely or not at all (B9), saving doesn't rewrite the whole file, and everything in the file is still FHIR (R1).
+
+- A line without an end is from a call that was interrupted. It is ignored, because that call never returned.
+- A file with a damaged line is reported and left as it is. It is never treated as empty, because that would overwrite the user's data.
+- If most of the lines are outdated, the file is written again with every resource once.
 
 ## Firebase
 
