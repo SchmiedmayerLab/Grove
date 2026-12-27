@@ -260,14 +260,15 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
     private func settledZoom(of canvas: XCUIElement, where isExpected: (Double) -> Bool) -> Double {
         var zoom: Double?
         var restingSince = Date()
-        XCTAssert(waitUntil(timeout: 10) {
+        let isAtRest = waitUntil(timeout: 10) {
             let current = (canvas.value as? String).flatMap { try? Double($0, format: .percent) }
-            if current != zoom || current.map(isExpected) != true {
+            if current != zoom || !(current.map { isExpected($0) } ?? false) {
                 zoom = current
                 restingSince = Date()
             }
             return Date().timeIntervalSince(restingSince) > 0.5
-        }, "The canvas does not rest at an expected zoom, but at \(zoom.map(String.init) ?? "none").")
+        }
+        XCTAssert(isAtRest, "The canvas does not rest at an expected zoom, it reports \(zoom ?? .nan).")
         return zoom ?? .nan
     }
 
