@@ -385,7 +385,10 @@ extension QuestionnaireSheetNavigator.Question {
             navigator.waitUntilPageIsAtRest()
             navigator.scan { navigator.isReachable(row) }
             row.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
-            waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { picker.exists }
+            XCTAssert(
+                waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { picker.exists },
+                "Tapping the pill of question '\(linkId)' did not open a date picker."
+            )
         }
         return picker
     }
@@ -481,6 +484,10 @@ extension QuestionnaireSheetNavigator.Question {
         }
         guard let written = held else {
             XCTFail("The field of question '\(linkId)' is gone.", file: file, line: line)
+            return
+        }
+        guard editor.elementType != .textField || written + text != editor.placeholderValue else {
+            XCTFail("'\(text)' reads like the placeholder of question '\(linkId)', so nothing shows whether it was typed.", file: file, line: line)
             return
         }
         guard written.isEmpty ? focus(editor, file: file, line: line) : focusBehindText(of: editor, file: file, line: line) else {

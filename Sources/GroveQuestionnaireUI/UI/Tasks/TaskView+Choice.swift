@@ -119,13 +119,13 @@ extension TaskView {
         }
 
         private var otherTitle: String {
-            TaskView.otherChoiceTitle(language: language, sheetLocale: locale)
+            config.freeTextOtherOptionLabel?.resolved(in: language) ?? TaskView.otherChoiceTitle(language: language, sheetLocale: locale)
         }
 
         private var otherOptionRow: some View {
                 ChoiceRow(
                     id: "openChoice",
-                    title: config.freeTextOtherOptionLabel?.resolved(in: language) ?? otherTitle,
+                    title: otherTitle,
                     subtitle: "",
                     isSelected: response.value.choiceValue.didSelectFreeTextOtherOption,
                     isSeparated: hasRowsAboveOtherOption,

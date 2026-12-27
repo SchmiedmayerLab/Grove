@@ -63,15 +63,12 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         XCTAssertGreaterThanOrEqual(canvas.frame.minY, app.staticTexts["Where do you feel pain or stiffness?"].frame.maxY)
         XCTAssertLessThanOrEqual(canvas.frame.maxY, painRegion.frame.minY)
         // The canvas reports how far the image is zoomed, relative to the size at which it fits.
-        XCTAssertEqual(settledZoom(of: canvas), 1)
+        XCTAssertEqual(settledZoom(of: canvas) { $0 > 0 }, 1)
         canvas.pinch(withScale: 2, velocity: 1)
-        let zoomedIn = settledZoom(of: canvas)
-        XCTAssertGreaterThan(zoomedIn, 1.5)
+        let zoomedIn = settledZoom(of: canvas) { $0 > 1.5 }
         canvas.pinch(withScale: 0.5, velocity: -1)
         // An image pinched below the size at which it fits grows back.
-        let zoomedOut = settledZoom(of: canvas)
-        XCTAssertLessThan(zoomedOut, zoomedIn * 0.75)
-        XCTAssertGreaterThanOrEqual(zoomedOut, 1)
+        _ = settledZoom(of: canvas) { $0 >= 1 && $0 < zoomedIn * 0.75 }
         // the stroke is drawn at once but filed into the history a moment after the pen lifts
         XCTAssert(drawAcross(canvas) { app.buttons["Done"].exists })
         XCTAssert(waitUntil(timeout: Self.strokeTimeout) {
@@ -175,7 +172,9 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         let field = app.otherElements["Task:t0"].textFields["OtherAnswer"]
         XCTAssert(waitUntil(timeout: 10) { field.exists && field.hasKeyboardFocus })
         XCTAssertEqual(field.label, "Other")
-        field.tap()
+        questionnaire.dismissKeyboard()
+        XCTAssert(waitUntil(timeout: 10) { !field.hasKeyboardFocus })
+        XCTAssert(questionnaire.tap(field) { field.hasKeyboardFocus })
         XCTAssert(questionnaire.question("t0").isSelected("Other"), "a tap into the field keeps the option selected")
 
         try questionnaire.question("t0").enterOtherAnswer("Pistachio")
@@ -256,19 +255,19 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         return canvas
     }
 
-    /// How far the image on the canvas is zoomed once it has come to rest, where 1 is the size at which it fits.
+    /// How far the image on the canvas is zoomed once it rests at an expected zoom, where 1 is the size at which it fits.
     @MainActor
-    private func settledZoom(of canvas: XCUIElement) -> Double {
+    private func settledZoom(of canvas: XCUIElement, where isExpected: (Double) -> Bool) -> Double {
         var zoom: Double?
         var restingSince = Date()
         XCTAssert(waitUntil(timeout: 10) {
             let current = (canvas.value as? String).flatMap { try? Double($0, format: .percent) }
-            if current == nil || current != zoom {
+            if current != zoom || current.map(isExpected) != true {
                 zoom = current
                 restingSince = Date()
             }
             return Date().timeIntervalSince(restingSince) > 0.5
-        }, "The canvas does not report a zoom at rest.")
+        }, "The canvas does not rest at an expected zoom, but at \(zoom.map(String.init) ?? "none").")
         return zoom ?? .nan
     }
 

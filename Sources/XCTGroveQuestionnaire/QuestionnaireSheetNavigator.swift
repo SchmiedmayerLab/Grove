@@ -590,7 +590,14 @@ extension QuestionnaireSheetNavigator {
         let discard = exitOption(.discardAnswers)
         closeAndWait(timeout: timeout, until: { discard.exists }, file: file, line: line)
         if discard.exists {
-            XCTAssert(tap(discard, timeout: timeout) { !discard.exists }, "Discarding the answers did nothing.", file: file, line: line)
+            let sheets = app.descendants(matching: .any).matching(identifier: "GroveQuestionnaireNavStack")
+            let sheetsBefore = sheets.count
+            XCTAssert(
+                tap(discard, timeout: timeout) { !discard.exists && sheets.count < sheetsBefore },
+                "Discarding the answers did not close the questionnaire.",
+                file: file,
+                line: line
+            )
         }
     }
 
