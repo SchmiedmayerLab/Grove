@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import GroveQuestionnaire
 
 
 /// Every item instance of a response, in document order, with the enablement `enableWhen` gives it.
@@ -34,7 +35,7 @@ struct PairOccurrences {
         /// The position among the instances of the item in one container.
         let repetition: Int
         /// The values of the answers that count.
-        let answers: [PairCondition]
+        let answers: [EnablementValue]
         /// The paths of the answers that count.
         let answerPaths: [String]
         /// Whether the response item has an answer, also one that does not count.
@@ -49,9 +50,16 @@ struct PairOccurrences {
 
     /// An answer that counts.
     private struct CountedAnswer {
-        let value: PairCondition
+        let value: EnablementValue
         let path: String
         let answer: FHIRJSONObject
+    }
+
+    /// What a condition gives, the occurrence it reads and the paths of the answers it reads.
+    private struct Result {
+        let outcome: EnablementOutcome
+        var source: Int?
+        var answers: [String] = []
     }
 
     /// Where a level of items is placed.
@@ -72,8 +80,8 @@ struct PairOccurrences {
     private var byItem: [Int: [Int]] = [:]
     /// The occurrence at each response item path, and at ``omittedPath(of:in:)`` for an item the response omits.
     private(set) var byPath: [ExactText: Int] = [:]
-    /// The outcome of each occurrence's own core `enableWhen`; `nil` when it cannot be evaluated.
-    private(set) var conditionStates: [Bool?] = [] // swiftlint:disable:this discouraged_optional_boolean
+    /// The outcome of each occurrence's own core `enableWhen`.
+    private(set) var conditionStates: [EnablementOutcome] = []
     /// The outcome of each of an occurrence's conditions, and the occurrence of the question it reads.
     ///
     /// The conditions of an item that depends on itself, and those that cannot be evaluated, read no occurrence.
@@ -119,7 +127,7 @@ struct PairOccurrences {
         guard !isTruncated else {
             return
         }
-        conditionStates = Array(repeating: nil, count: occurrences.count)
+        conditionStates = Array(repeating: .unknown, count: occurrences.count)
         conditionResults = Array(repeating: [], count: keepsConditionResults ? occurrences.count : 0)
         reasons = Array(repeating: .dependencyCycle, count: occurrences.count)
         evaluated = Array(repeating: false, count: occurrences.count)
@@ -238,7 +246,7 @@ struct PairOccurrences {
         let item = rules.items[occurrence.item]
         let results = item.conditions.map { result(of: $0, for: index) }
         if keepsConditionResults {
-            conditionResults[index] = results
+            conditionResults[index] = results.map { .init(outcome: $0.outcome.holds, source: $0.source, answers: $0.answers) }
         }
         guard !item.isCyclic else {
             return .dependencyCycle
@@ -253,42 +261,42 @@ struct PairOccurrences {
             }
         }
         return switch condition {
-        case .some(true): item.conditions.isEmpty ? .unconditional : .conditionsMet
-        case .some(false): .conditionsNotMet
-        case .none: .conditionUnknown
+        case .met: item.conditions.isEmpty ? .unconditional : .conditionsMet
+        case .notMet: .conditionsNotMet
+        case .unknown: .conditionUnknown
         }
     }
 
     /// The outcome of an occurrence's core `enableWhen`. The answers of a disabled question count as absent.
     private func conditionState(
         of item: PairEnableWhenRules.Item,
-        outcomes: [Bool?] // swiftlint:disable:this discouraged_optional_boolean
-    ) -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+        outcomes: [EnablementOutcome]
+    ) -> EnablementOutcome {
         guard item.hasValidConditions else {
-            return nil
+            return .unknown
         }
         guard !item.conditions.isEmpty else {
-            return true
+            return .met
         }
-        return item.definition["enableBehavior"] as? String == "any" ? PairCondition.any(outcomes) : PairCondition.all(outcomes)
+        return item.definition["enableBehavior"] as? String == "any" ? .any(outcomes) : .all(outcomes)
     }
 
     private func result(
         of condition: PairEnableWhenRules.Condition,
         for index: Int
-    ) -> QuestionnaireEnablement.Occurrence.ConditionResult {
+    ) -> Result {
         guard !rules.items[occurrences[index].item].isCyclic, let rule = condition.rule,
               let source = source(of: rule.question, from: index) else {
-            return .init(outcome: nil, source: nil, answers: [])
+            return Result(outcome: .unknown)
         }
-        let withoutAnswers = PairCondition.test(rule.operation, expected: rule.expected, answers: [])
+        let withoutAnswers = EnablementValue.test(rule.operation, expected: rule.expected, answers: [])
         guard reasons[source].isEnabled != false else {
-            return .init(outcome: withoutAnswers, source: source, answers: [])
+            return Result(outcome: withoutAnswers, source: source)
         }
-        let withAnswers = PairCondition.test(rule.operation, expected: rule.expected, answers: occurrences[source].answers)
+        let withAnswers = EnablementValue.test(rule.operation, expected: rule.expected, answers: occurrences[source].answers)
         // While the question's own state is unknown, the outcome is known when it does not depend on that state.
         let isKnown = reasons[source].isEnabled == true || withAnswers == withoutAnswers
-        return .init(outcome: isKnown ? withAnswers : nil, source: source, answers: occurrences[source].answerPaths)
+        return Result(outcome: isKnown ? withAnswers : .unknown, source: source, answers: occurrences[source].answerPaths)
     }
 }
 
@@ -301,9 +309,9 @@ extension PairOccurrences {
         case "valueAttachment":
             return value is FHIRJSONObject
         case "valueInteger":
-            return PairCondition(key: key, value: value) != nil && PairRules.integer(value).flatMap { Int32(exactly: $0) } != nil
+            return EnablementValue(key: key, value: value) != nil && PairRules.integer(value).flatMap { Int32(exactly: $0) } != nil
         default:
-            return PairCondition(key: key, value: value) != nil
+            return EnablementValue(key: key, value: value) != nil
         }
     }
 
@@ -434,7 +442,7 @@ extension PairOccurrences {
                 report(.valueInvalid, at: "\(path).\(value.key)")
             }
             // An uncomparable answer is still present. Dropping it would make `!=` behave like an unanswered item.
-            let comparable = isValid ? PairCondition(key: value.key, value: value.value) : nil
+            let comparable = isValid ? EnablementValue(key: value.key, value: value.value) : nil
             counted.append(CountedAnswer(value: comparable ?? .other, path: path, answer: answer))
         }
         return counted
@@ -468,6 +476,18 @@ extension PairOccurrences {
                 responses: answer.answer["item"] as? [Any] ?? [],
                 in: Container(parent: parent, answerIndex: answerIndex, path: "\(answer.path).item")
             )
+        }
+    }
+}
+
+
+extension EnablementOutcome {
+    /// Whether the condition holds; `nil` when that is unknown.
+    var holds: Bool? { // swiftlint:disable:this discouraged_optional_boolean
+        switch self {
+        case .met: true
+        case .notMet: false
+        case .unknown: nil
         }
     }
 }

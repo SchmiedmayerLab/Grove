@@ -63,8 +63,10 @@ enum ConditionDependencies {
         guard let comparison else {
             return true
         }
-        return ConditionAnswer.compares(comparison.value, withAnswersOf: task)
-            && ConditionAnswer.compares(comparison.operator, with: comparison.value)
+        guard let expected = EnablementValue(comparison.value, comparedWithAnswersOf: task) else {
+            return false
+        }
+        return expected.hasOrder || !EnablementOperator(comparison.operator).isOrdered
     }
 
     /// The task ids a condition references, of the comparisons `includes` accepts; `includes` receives the

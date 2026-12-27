@@ -16,33 +16,11 @@ package struct RecordedQuantityUnit: Hashable, Sendable {
     package let code: String?
     package let text: String?
 
-    /// Whether the unit has a computable identity: a code and the system that defines it.
-    private var isCoded: Bool {
-        system != nil && code != nil
-    }
-
     /// qty-3: a `Quantity` with a code also has a system, so a code without a system is recorded as text.
     package init(system: URL?, code: String?, text: String?) {
         self.system = system
         self.code = system == nil ? nil : code
         self.text = text ?? code
-    }
-
-    /// Whether equal values in this unit and in `other` are equal quantities, as the Questionnaire Exchange guide decides.
-    ///
-    /// Units are not converted. Coded units are the same when code and system are, whatever their text. Units without
-    /// a code are the same when their text is, also when both have none. A coded unit is never the same as an uncoded one.
-    package func isSame(as other: Self) -> Bool {
-        if isCoded, other.isCoded {
-            return system == other.system && FHIRComparison.isSameText(code, other.code)
-        }
-        return system == nil && other.system == nil && FHIRComparison.isSameText(text, other.text)
-    }
-
-    /// Whether a quantity in this unit is less than, equal to or greater than one in `other`. Only quantities in the
-    /// same coded unit have an order: a text does not identify a unit, and units are not converted.
-    package func orders(with other: Self) -> Bool {
-        isCoded && isSame(as: other)
     }
 }
 

@@ -87,7 +87,8 @@ struct GuideEnableWhen99Tests {
     private static func compare(_ entry: JSONObject) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
         let operands = try operands(entry)
         let threshold = try #require(operands.condition.first)
-        guard let expected = PairCondition(key: threshold.key, value: threshold.value) else {
+        guard let operation = EnablementOperator(rawValue: operands.operation),
+              let expected = EnablementValue(key: threshold.key, value: threshold.value) else {
             return nil
         }
         // The rules leave a condition quantity with a comparator, or with a unit code but no system, without an outcome.
@@ -96,12 +97,12 @@ struct GuideEnableWhen99Tests {
         }
         let values = try operands.answers.compactMap { answer in
             let value = try #require(answer.first)
-            return PairCondition(key: value.key, value: value.value)
+            return EnablementValue(key: value.key, value: value.value)
         }
         guard values.count == operands.answers.count else {
             return nil
         }
-        return PairCondition.test(operands.operation, expected: expected, answers: values)
+        return EnablementValue.test(operation, expected: expected, answers: values).holds
     }
 
     @Test(arguments: ["comparisons", "supplementalComparisons"])

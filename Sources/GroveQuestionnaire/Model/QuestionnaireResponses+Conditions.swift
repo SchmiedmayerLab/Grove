@@ -82,21 +82,33 @@ extension EnablementGraph {
             if case let .custom(questionKind, config) = task.kind.variant {
                 return questionKind.evaluateResponseValueComparison(for: config, response: response, operator: `operator`, value: value)
             }
-            guard ConditionAnswer.compares(value, withAnswersOf: task), ConditionAnswer.compares(`operator`, with: value) else {
-                return nil
+            return test(`operator`, value, on: task) {
+                EnablementValue.answers(of: response, for: task, comparedWith: value)
             }
-            return ConditionAnswer.answers(of: response, for: task).satisfy(`operator`, ConditionAnswer.recorded(value, for: task))
         case .absent(let task):
             if case .custom = task.kind.variant {
                 return `operator` == .notEqual
             }
-            guard ConditionAnswer.compares(value, withAnswersOf: task), ConditionAnswer.compares(`operator`, with: value) else {
-                return nil
-            }
             // An absent or disabled question has no answers.
-            return `operator` == .notEqual
+            return test(`operator`, value, on: task) { [] }
         case .unknown:
             return nil
+        }
+    }
+
+    private static func test(
+        _ operator: Questionnaire.Condition.ComparisonOperator,
+        _ value: Questionnaire.Condition.Value,
+        on task: Questionnaire.Task,
+        answers: () -> [EnablementValue]
+    ) -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+        guard let expected = EnablementValue(value, comparedWithAnswersOf: task) else {
+            return nil
+        }
+        return switch EnablementValue.test(.init(`operator`), expected: expected, answers: answers()) {
+        case .met: true
+        case .notMet: false
+        case .unknown: nil
         }
     }
 

@@ -565,9 +565,9 @@ struct PairEnableWhenTests {
         condition: String,
         holds: Bool? // swiftlint:disable:this discouraged_optional_boolean
     ) throws {
-        let answer = try #require(PairCondition(key: type, value: answer))
-        let expected = try #require(PairCondition(key: type.replacingOccurrences(of: "value", with: "answer"), value: condition))
-        #expect(PairCondition.test(operation, expected: expected, answers: [answer]) == holds)
+        let answer = try #require(EnablementValue(key: type, value: answer))
+        let expected = try #require(EnablementValue(key: type.replacingOccurrences(of: "value", with: "answer"), value: condition))
+        #expect(EnablementValue.test(try #require(.init(rawValue: operation)), expected: expected, answers: [answer]).holds == holds)
     }
 
     /// A date question's form compares the same way, from the components the export writes.
@@ -635,9 +635,9 @@ struct PairEnableWhenTests {
         func quantity(_ unit: [String: String]) -> JSONObject {
             (unit as JSONObject).merging(["value": 1]) { $1 }
         }
-        let answer = try #require(PairCondition(key: "valueQuantity", value: quantity(testCase.answer)))
-        let expected = try #require(PairCondition(key: "answerQuantity", value: quantity(testCase.condition)))
-        #expect(PairCondition.test(testCase.operation, expected: expected, answers: [answer]) == testCase.holds)
+        let answer = try #require(EnablementValue(key: "valueQuantity", value: quantity(testCase.answer)))
+        let expected = try #require(EnablementValue(key: "answerQuantity", value: quantity(testCase.condition)))
+        #expect(EnablementValue.test(try #require(.init(rawValue: testCase.operation)), expected: expected, answers: [answer]).holds == testCase.holds)
     }
 
     /// Dates, date-times and times compare as points in time at the precision they state, and quantities in the

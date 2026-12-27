@@ -341,7 +341,7 @@ struct PairContext {
             let instances = instancePaths.map { self.occurrences.byPath[ExactText($0)] }
             let firstIndex = instances.compactMap(\.self).first
             var states = instances.map { index in
-                (index ?? firstIndex).flatMap { self.occurrences.conditionStates[$0] }
+                (index ?? firstIndex).flatMap { self.occurrences.conditionStates[$0].holds }
             }
             let expressionEnablement = PairRules.extensions(
                 definition,

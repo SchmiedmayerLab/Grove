@@ -30,8 +30,8 @@ struct PairEnableWhenRules {
     struct Rule {
         /// The index of the question's item.
         let question: Int
-        let operation: String
-        let expected: PairCondition
+        let operation: EnablementOperator
+        let expected: EnablementValue
     }
 
     struct Condition {
@@ -84,7 +84,6 @@ struct PairEnableWhenRules {
         }
     }
 
-    private static let operators: Set<String> = ["exists", "=", "!=", ">", "<", ">=", "<="]
     private static let orderedKinds: Set<String> = ["Decimal", "Integer", "Date", "DateTime", "Time", "Quantity"]
 
     /// Every item in document order.
@@ -208,13 +207,13 @@ struct PairEnableWhenRules {
         } else if kinds == nil {
             problems.append(.questionNotAnswerable)
         }
-        let operation = (element["operator"] as? String).flatMap { Self.operators.contains($0) ? $0 : nil }
+        let operation = (element["operator"] as? String).flatMap(EnablementOperator.init(rawValue:))
         if operation == nil {
             problems.append(.operatorUnknown)
         }
         let answers = element.filter { $0.key.hasPrefix("answer") }
         let answer = answers.count == 1 ? answers.first : nil
-        let expected = answer.flatMap { PairCondition(key: $0.key, value: $0.value) }
+        let expected = answer.flatMap { EnablementValue(key: $0.key, value: $0.value) }
         if let operation, let answer, let expected {
             problems += self.problems(of: expected, kind: String(answer.key.dropFirst("answer".count)), operation: operation, kinds: kinds)
         } else if expected == nil {
@@ -235,19 +234,19 @@ struct PairEnableWhenRules {
     }
 
     private func problems(
-        of expected: PairCondition,
+        of expected: EnablementValue,
         kind: String,
-        operation: String,
+        operation: EnablementOperator,
         kinds: Set<String>? // swiftlint:disable:this discouraged_optional_collection
     ) -> [QuestionnaireEnablement.Condition.Problem] {
-        guard operation != "exists" else {
+        guard operation != .exists else {
             return kind == "Boolean" ? [] : [.answerTypeMismatch]
         }
         var problems: [QuestionnaireEnablement.Condition.Problem] = []
         if let kinds, !kinds.contains(kind) {
             problems.append(.answerTypeMismatch)
         }
-        if !["=", "!="].contains(operation), !Self.orderedKinds.contains(kind) {
+        if operation.isOrdered, !Self.orderedKinds.contains(kind) {
             problems.append(.answerUnordered)
         }
         switch expected {

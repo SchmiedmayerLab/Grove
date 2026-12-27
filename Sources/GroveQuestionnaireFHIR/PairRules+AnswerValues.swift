@@ -143,10 +143,10 @@ extension PairRules {
             guard let left = left as? String, let right = right as? String else {
                 return nil
             }
-            return PairTemporal.compareDateTimeBounds(left, right).map { $0 != .orderedDescending }
+            return EnablementTemporal.compareDateTimeBounds(left, right).map { $0 != .orderedDescending }
         case "valueDate", "valueTime":
-            guard case .temporal(let left, _)? = PairCondition(key: valueKey, value: left),
-                  case .temporal(let right, _)? = PairCondition(key: valueKey, value: right) else {
+            guard case .temporal(let left, _)? = EnablementValue(key: valueKey, value: left),
+                  case .temporal(let right, _)? = EnablementValue(key: valueKey, value: right) else {
                 return nil
             }
             return left.compareAsBound(to: right).map { $0 != .orderedDescending }

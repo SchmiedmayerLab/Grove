@@ -8,7 +8,7 @@
 
 import Foundation
 @testable import GroveQuestionnaire
-import GroveQuestionnaireFHIR
+@testable import GroveQuestionnaireFHIR
 import ModelsR4
 import Testing
 
@@ -129,11 +129,11 @@ struct GuideFormComparisonTests {
         let source = try #require(tasks.first { $0.id == "source" })
         let target = try #require(tasks.first { $0.id == "target" })
         let (operation, value) = try gate(of: target)
-        guard ConditionAnswer.compares(value, withAnswersOf: source), ConditionAnswer.compares(operation, with: value) else {
+        guard let expected = EnablementValue(value, comparedWithAnswersOf: source) else {
             return nil
         }
-        let answers = ConditionAnswer.answers(of: responses.responses[source.id].value, for: source)
-        return answers.satisfy(operation, ConditionAnswer.recorded(value, for: source))
+        let answers = EnablementValue.answers(of: responses.responses[source.id].value, for: source, comparedWith: value)
+        return EnablementValue.test(.init(operation), expected: expected, answers: answers).holds
     }
 
     @Test

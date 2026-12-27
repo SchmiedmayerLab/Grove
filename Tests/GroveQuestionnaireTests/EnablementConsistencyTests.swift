@@ -217,8 +217,8 @@ struct EnablementConsistencyTests {
         let answers: [JSONObject] = [["linkId": "count", "answer": [["valueString": "Other"]]]]
         #expect(try Self.evaluate(items, answers: answers).occurrences.map(\.isEnabled) == [true, false, false])
         #expect(try !Self.issues(items, answers: answers).contains { $0.code == .enableWhenEvaluation })
-        #expect([ConditionAnswer.string("Other")].satisfy(.greaterThan, .integer(1)) == false)
-        #expect([ConditionAnswer.string("Other")].satisfy(.equal, .integer(1)) == false)
+        #expect(EnablementValue.test(.greaterThan, expected: .number(1), answers: [.string("Other")]) == .notMet)
+        #expect(EnablementValue.test(.equal, expected: .number(1), answers: [.string("Other")]) == .notMet)
     }
 
     /// A choice can offer dates and times. A time is no date, so a condition on a date is not met by it, in the form and in

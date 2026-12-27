@@ -1,0 +1,54 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import Foundation
+@testable import GroveQuestionnaire
+import Testing
+
+
+struct EnablementValueTests {
+    private static let utc = TimeZone(secondsFromGMT: 0)
+
+    /// The components of an answer name the same value as the text its export writes.
+    @Test(arguments: [
+        (DateComponents(year: 2026), .date, "2026"),
+        (DateComponents(year: 2024, month: 2, day: 29), .date, "2024-02-29"),
+        (DateComponents(year: 2026, month: 12), .dateTime, "2026-12"),
+        (DateComponents(timeZone: utc, year: 2026, month: 12, day: 3, hour: 9, minute: 5, second: 7), .dateTime, "2026-12-03T09:05:07Z"),
+        (
+            DateComponents(
+                timeZone: TimeZone(secondsFromGMT: -28_800), year: 2026, month: 12, day: 3, hour: 23, minute: 5, second: 7, nanosecond: 250_000_000
+            ), .dateTime, "2026-12-03T23:05:07.25-08:00"
+        ),
+        (DateComponents(timeZone: utc, year: 2016, month: 12, day: 31, hour: 23, minute: 59, second: 60), .dateTime, "2016-12-31T23:59:60Z"),
+        (DateComponents(hour: 7, minute: 30, second: 0, nanosecond: 500_000_000), .time, "07:30:00.5")
+    ] as [(DateComponents, EnablementTemporal.Kind, String)]) // swiftlint:disable:this large_tuple
+    func componentsNameTheValueOfTheirText(components: DateComponents, kind: EnablementTemporal.Kind, text: String) throws {
+        let expected = switch kind {
+        case .date: EnablementTemporal.date(text)
+        case .dateTime: EnablementTemporal.dateTime(text)
+        case .time: EnablementTemporal.time(text)
+        }
+        #expect(EnablementTemporal(components, fraction: components.fractionDigits, kind: kind) == (try #require(expected)))
+    }
+
+    @Test
+    func aDayTheCalendarDoesNotHaveIsNoValue() {
+        #expect(EnablementTemporal(DateComponents(year: 2026, month: 2, day: 29), fraction: "", kind: .date) == nil)
+    }
+
+    @Test
+    func outcomesCombineInThreeValuedLogic() {
+        #expect(EnablementOutcome.any([.notMet, .unknown, .met]) == .met)
+        #expect(EnablementOutcome.any([.notMet, .unknown]) == .unknown)
+        #expect(EnablementOutcome.any([]) == .notMet)
+        #expect(EnablementOutcome.all([.met, .unknown, .notMet]) == .notMet)
+        #expect(EnablementOutcome.all([.met, .unknown]) == .unknown)
+        #expect(EnablementOutcome.all([]) == .met)
+    }
+}
