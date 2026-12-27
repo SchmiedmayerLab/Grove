@@ -137,8 +137,8 @@ extension SimulatedWorld {
     mutating func send(_ changes: [SchedulerChange], from author: Author) throws -> Bool {
         let before = server
         do {
-            for json in try server.apply(changes) {
-                try Self.checkTransition(from: before.json(of: Self.reference(of: json)), to: json)
+            for entry in try server.apply(changes) {
+                try Self.checkTransition(from: before.json(of: entry.reference), to: entry.json)
             }
         } catch is ResourceStore.Refusal {
             return false

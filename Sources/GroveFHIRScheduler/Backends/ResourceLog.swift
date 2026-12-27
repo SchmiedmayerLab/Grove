@@ -23,7 +23,7 @@ struct ResourceLog: Sendable {
     private(set) var store = ResourceStore()
 
     /// Reads the file, or starts with no resources if there is none.
-    init(file: URL) throws {
+    init(file: URL) async throws {
         self.file = file
         guard FileManager.default.itemExists(at: file) else {
             return
@@ -32,23 +32,34 @@ struct ResourceLog: Sendable {
         // A line without a newline is from a call that was interrupted and never returned.
         let complete = data.lastIndex(of: Self.newline).map { data[...$0] } ?? Data()
         let lines = complete.split(separator: Self.newline)
+        // Reading JSON takes the most time, so this uses all cores.
+        let resources = await ConcurrentBuild.map(ArraySlice(lines.enumerated()), width: ConcurrentBuild.defaultWidth) { index, line in
+            Result { try Self.resources(in: Data(line), number: index + 1) }
+        }
         var numberOfResources = 0
-        for (index, line) in lines.enumerated() {
-            let bundle: LosslessJSONValue
-            do {
-                bundle = try LosslessJSONValue(parsing: Data(line))
-            } catch {
-                throw DamagedFile(line: index + 1, reason: error)
-            }
-            for entry in bundle["entry"]?.elements ?? [] {
-                guard let resource = entry["resource"], store.load(resource) else {
-                    throw DamagedFile(line: index + 1, reason: nil)
-                }
+        for resources in resources {
+            for resource in try resources.get() {
+                store.load(resource)
                 numberOfResources += 1
             }
         }
         if complete.count != data.count || numberOfResources > 2 * store.count + 100 {
             try rewrite()
+        }
+    }
+
+    private static func resources(in line: Data, number: Int) throws -> [ResourceStore.Entry] {
+        let bundle: LosslessJSONValue
+        do {
+            bundle = try LosslessJSONValue(parsing: line)
+        } catch {
+            throw DamagedFile(line: number, reason: error)
+        }
+        return try (bundle["entry"]?.elements ?? []).map { entry in
+            guard let resource = entry["resource"].flatMap(ResourceStore.Entry.init(_:)) else {
+                throw DamagedFile(line: number, reason: nil)
+            }
+            return resource
         }
     }
 
@@ -64,13 +75,14 @@ struct ResourceLog: Sendable {
 
     /// Applies changes that belong together, and stores them in the file.
     mutating func append(_ changes: [SchedulerChange]) throws {
-        var store = store
-        let updated = try store.apply(changes)
+        let updated = try store.result(of: changes)
         guard !updated.isEmpty else {
             return
         }
-        try write(Self.line(with: updated))
-        self.store = store
+        try write(Self.line(with: updated.map(\.json)))
+        for entry in updated {
+            store.load(entry)
+        }
     }
 
     private func write(_ line: Data) throws {
@@ -95,8 +107,9 @@ struct ResourceLog: Sendable {
 
     /// Replaces the file by one that contains every resource once.
     private func rewrite() throws {
-        let resources = store.allJSON
-        try (resources.isEmpty ? Data() : Self.line(with: resources)).write(to: file, options: .atomic)
+        // One line per resource, so that several cores can read them.
+        let lines = store.allJSON.map { Self.line(with: [$0]) }
+        try Data(lines.joined()).write(to: file, options: .atomic)
     }
 }
 

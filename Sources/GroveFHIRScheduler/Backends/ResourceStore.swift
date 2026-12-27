@@ -23,14 +23,27 @@ struct ResourceStore: Sendable {
     }
 
     fileprivate enum Resource: Sendable {
-        case serviceRequest(ServiceRequest)
-        case task(ModelsR4.Task)
+        case serviceRequest(SharedResource<ServiceRequest>)
+        case task(SharedResource<ModelsR4.Task>)
         case undecodable(UndecodableResource)
     }
 
-    private struct Entry: Sendable {
+    /// A resource as JSON and decoded.
+    struct Entry: Sendable {
         let json: LosslessJSONValue
-        let resource: Resource
+        /// The type and the id of the resource, such as `Task/1234`.
+        let reference: String
+        fileprivate let resource: Resource
+
+        /// Decodes a resource, or returns `nil` if the JSON doesn't name a type and an id.
+        init?(_ json: LosslessJSONValue) {
+            guard let type = json["resourceType"]?.text, let id = json["id"]?.text else {
+                return nil
+            }
+            self.json = json
+            self.reference = type + "/" + id
+            self.resource = Resource(json)
+        }
     }
 
     private var entries: [String: Entry] = [:]
@@ -50,11 +63,16 @@ struct ResourceStore: Sendable {
     /// - Returns: `false` if the JSON doesn't name a type and an id.
     @discardableResult
     mutating func load(_ json: LosslessJSONValue) -> Bool {
-        guard let type = json["resourceType"]?.text, let id = json["id"]?.text else {
+        guard let entry = Entry(json) else {
             return false
         }
-        entries[type + "/" + id] = Entry(json: json, resource: Resource(json))
+        load(entry)
         return true
+    }
+
+    /// Stores a resource as it is, and replaces an existing one with the same type and id.
+    mutating func load(_ entry: Entry) {
+        entries[entry.reference] = entry
     }
 
     /// The JSON of a resource.
@@ -64,18 +82,26 @@ struct ResourceStore: Sendable {
 
     /// Applies changes that belong together: all of them, or none if one of them has no effect.
     ///
-    /// - Returns: The new JSON of every resource that has changed.
-    mutating func apply(_ changes: [SchedulerChange]) throws -> [LosslessJSONValue] {
+    /// - Returns: The new form of every resource that has changed.
+    @discardableResult
+    mutating func apply(_ changes: [SchedulerChange]) throws -> [Entry] {
+        let updated = try result(of: changes)
+        for entry in updated {
+            load(entry)
+        }
+        return updated
+    }
+
+    /// The new form of every resource that changes would change, without changing anything yet.
+    ///
+    /// - Throws: ``Refusal`` if one of the changes has no effect.
+    func result(of changes: [SchedulerChange]) throws -> [Entry] {
         var updated: [String: LosslessJSONValue] = [:]
         for change in changes {
             let current = updated[change.reference] ?? entries[change.reference]?.json
             updated[change.reference] = try change.applied(to: current)
         }
-        let json = updated.sorted { $0.key.isOrderedBefore($1.key) }.map(\.value)
-        for resource in json {
-            load(resource)
-        }
-        return json
+        return updated.sorted { $0.key.isOrderedBefore($1.key) }.compactMap { Entry($0.value) }
     }
 
     /// Creates a snapshot of all resources.
@@ -84,9 +110,9 @@ struct ResourceStore: Sendable {
         for entry in entries.values {
             switch entry.resource {
             case .serviceRequest(let serviceRequest):
-                snapshot.serviceRequests.append(serviceRequest)
+                snapshot.serviceRequests.append(serviceRequest.resource)
             case .task(let task):
-                snapshot.tasks.append(task)
+                snapshot.tasks.append(task.resource)
             case .undecodable(let resource):
                 snapshot.undecodable.append(resource)
             }
@@ -103,9 +129,9 @@ extension ResourceStore.Resource {
         do {
             switch json["resourceType"]?.text {
             case "ServiceRequest":
-                self = .serviceRequest(try JSONDecoder().decode(ServiceRequest.self, from: data))
+                self = .serviceRequest(SharedResource(try JSONDecoder().decode(ServiceRequest.self, from: data)))
             case "Task":
-                self = .task(try JSONDecoder().decode(ModelsR4.Task.self, from: data))
+                self = .task(SharedResource(try JSONDecoder().decode(ModelsR4.Task.self, from: data)))
             case let type:
                 self = .undecodable(UndecodableResource(json: data, reason: "The scheduler doesn't use resources of the type '\(type ?? "")'."))
             }

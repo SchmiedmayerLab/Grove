@@ -96,7 +96,7 @@ struct DataFormatTests {
         let plan = planner.plan(registering: [definition], as: TaskSetRevision(set: Self.set, run: 1, revision: 4), in: SchedulerState())
         var store = ResourceStore()
         for changes in plan.units {
-            _ = try store.apply(changes)
+            try store.apply(changes)
         }
         #expect(store.allJSON == [try Self.example("version")])
     }
@@ -125,7 +125,7 @@ struct DataFormatTests {
         )
         #expect(plan.units.count == 1)
         for changes in plan.units {
-            _ = try store.apply(changes)
+            try store.apply(changes)
         }
         // The old version differs from the first example only in the fields that the second one lists.
         var ended = try Self.example("version")
@@ -356,7 +356,8 @@ struct DataFormatTests {
     ])
     func pointInTime(text: String, expected: String) throws {
         #expect(try DateTime(text).pointInTime == Date(expected, strategy: .iso8601))
-        #expect(try DateTime("2027-01-04").pointInTime == nil)
+        let withoutTime: DateTime = "2027-01-04"
+        #expect(withoutTime.pointInTime == nil)
     }
 
     // MARK: Texts

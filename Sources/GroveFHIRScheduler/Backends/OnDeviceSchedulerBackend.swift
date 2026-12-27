@@ -28,8 +28,9 @@ public actor OnDeviceSchedulerBackend: SchedulerBackend {
     private let directory: Result<URL, any Error>
     private let subscribers = BackendSubscribers()
     private var number = 0
-    /// The contents of the file, or `nil` as long as it couldn't be read.
+    /// The contents of the file, or `nil` as long as it hasn't been read.
     private var log: ResourceLog?
+    private var loading: Task<ResourceLog, any Error>?
 
     private var file: URL {
         get throws {
@@ -62,42 +63,53 @@ public actor OnDeviceSchedulerBackend: SchedulerBackend {
         }
     }
 
-    public func save(_ changes: [SchedulerChange]) throws -> SchedulerSnapshot {
-        var log = try openLog()
+    public func save(_ changes: [SchedulerChange]) async throws -> SchedulerSnapshot {
+        // From here on, nothing may be awaited until the changes are stored. Otherwise, another call could change the file in between.
+        _ = try await openLog()
         do {
-            try log.append(changes)
-            self.log = log
+            try log?.append(changes)
         } catch let refusal as ResourceStore.Refusal {
             subscribers.send(.problem(.refused(changes, reason: refusal.reason)))
         }
         number += 1
-        let snapshot = log.store.snapshot(number: number)
+        let snapshot = try await catchUp()
         subscribers.send(.snapshot(snapshot))
         return snapshot
     }
 
-    public func catchUp() throws -> SchedulerSnapshot {
-        try openLog().store.snapshot(number: number)
+    public func catchUp() async throws -> SchedulerSnapshot {
+        try await openLog().store.snapshot(number: number)
     }
 
     /// Deletes all data of the user from the device.
-    public func deleteAllData() throws {
+    public func deleteAllData() async throws {
         let file = try file
+        loading = nil
         if FileManager.default.itemExists(at: file) {
             try FileManager.default.removeItem(at: file)
         }
         log = nil
         number += 1
-        subscribers.send(.snapshot(try catchUp()))
+        subscribers.send(.snapshot(try await catchUp()))
     }
 
-    private func openLog() throws -> ResourceLog {
-        if let log {
-            return log
+    /// The contents of the file, which is read the first time.
+    ///
+    /// An unreadable file is an error and never treated as empty. Otherwise, the user's data would be overwritten.
+    private func openLog() async throws -> ResourceLog {
+        while true {
+            if let log {
+                return log
+            }
+            let file = try file
+            let loading = loading ?? Task { try await ResourceLog(file: file) }
+            self.loading = loading
+            let result = await loading.result
+            // Another call can have done this already, or deleted the file.
+            if self.loading == loading {
+                self.loading = nil
+                log = try result.get()
+            }
         }
-        // An unreadable file is an error and never treated as empty. Otherwise, the user's data would be overwritten.
-        let log = try ResourceLog(file: file)
-        self.log = log
-        return log
     }
 }

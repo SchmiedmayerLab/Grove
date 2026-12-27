@@ -31,10 +31,14 @@ public struct TaskVersion: Identifiable, Hashable, Sendable {
     public let reminder: TaskReminder?
     /// The canonical URL of the study component that the task comes from.
     public let component: String?
-    /// The FHIR resource in which this version is stored.
-    public let serviceRequest: ServiceRequest
 
     let storedSchedule: StoredSchedule
+    private let shared: SharedResource<ServiceRequest>
+
+    /// The FHIR resource in which this version is stored.
+    public var serviceRequest: ServiceRequest {
+        shared.resource
+    }
 
     /// When the task is due in this version.
     public var schedule: TaskSchedule {
@@ -105,7 +109,7 @@ extension TaskVersion {
         self.reminder = try TaskReminder(serviceRequest)
         self.component = serviceRequest.instantiatesCanonical?.first?.value?.description
         self.storedSchedule = try StoredSchedule(timing)
-        self.serviceRequest = serviceRequest
+        self.shared = SharedResource(serviceRequest)
     }
 }
 

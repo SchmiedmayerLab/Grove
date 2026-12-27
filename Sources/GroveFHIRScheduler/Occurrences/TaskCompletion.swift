@@ -20,8 +20,20 @@ public struct TaskCompletion: Identifiable, Hashable, Sendable {
     public let completedAt: Date
     /// The references to the results that the app passed in, such as questionnaire answers.
     public let results: [Reference]
+
+    private let shared: SharedResource<ModelsR4.Task>
+
     /// The FHIR `Task` in which the completion is stored.
-    public let resource: ModelsR4.Task
+    public var resource: ModelsR4.Task {
+        shared.resource
+    }
+
+    init(id: String, completedAt: Date, results: [Reference], resource: ModelsR4.Task) {
+        self.id = id
+        self.completedAt = completedAt
+        self.results = results
+        self.shared = SharedResource(resource)
+    }
 }
 
 
@@ -38,10 +50,8 @@ extension TaskCompletion {
     ///   - timeZone: The time zone in which the user is.
     ///   - result: A reference to the result.
     init(of occurrence: TaskOccurrence, by subject: String, at date: Date, in timeZone: TimeZone, result: Reference?) throws {
-        self.id = UUID().uuidString.lowercased()
-        self.completedAt = date
-        self.results = result.map { [$0] } ?? []
-        self.resource = ModelsR4.Task(
+        let id = UUID().uuidString.lowercased()
+        let resource = ModelsR4.Task(
             completing: occurrence.id,
             id: id,
             versionID: occurrence.shownVersionID,
@@ -49,6 +59,7 @@ extension TaskCompletion {
             at: try ExchangeInstant.fhirDateTime(date, offsetIn: timeZone),
             result: result
         )
+        self.init(id: id, completedAt: date, results: result.map { [$0] } ?? [], resource: resource)
     }
 }
 

@@ -65,7 +65,7 @@ Tasks are due at local dates and times, which ``LocalDate`` and ``LocalTime`` re
 
 A ``SchedulerBackend`` stores the data of one user. ``OnDeviceSchedulerBackend`` keeps it in a file, and ``InMemorySchedulerBackend`` is for tests and previews. An app with accounts creates the scheduler without a backend, and calls ``FHIRScheduler/connect(to:)`` when the user signs in and ``FHIRScheduler/disconnect()`` when they sign out.
 
-Everything is stored as FHIR R4: a `ServiceRequest` for every version of a task, and a `Task` for every completion. The format, the calculation of occurrences and the reasons behind them are described in [the design documents](https://github.com/SchmiedmayerLab/Grove/tree/main/docs/fhir-scheduler). Read them before you change this module, because data that is already stored has to stay readable, and other platforms have to get the same results.
+Everything is stored as FHIR R4: a `ServiceRequest` for every version of a task, and a `Task` for every completion. The format, the calculation of occurrences and the reasons behind them are described in the design documents in the directory `docs/fhir-scheduler` of the Grove repository. Read them before you change this module, because data that is already stored has to stay readable, and other platforms have to get the same results.
 
 ## Topics
 

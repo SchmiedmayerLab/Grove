@@ -70,7 +70,12 @@ extension LocalDate {
 extension LocalTime {
     /// Creates a time from a FHIR time in the form `09:00:00`, or `nil` if it has fractions of a second or is a leap second.
     init?(_ time: FHIRTime) {
-        self.init(time.description)
+        let second = (time.second as NSDecimalNumber).intValue
+        // A time that wasn't read from text has no original one.
+        guard Decimal(second) == time.second, time.originalSecondsString?.utf8.count ?? 2 == 2 else {
+            return nil
+        }
+        self.init(hour: Int(time.hour), minute: Int(time.minute), second: second)
     }
 }
 

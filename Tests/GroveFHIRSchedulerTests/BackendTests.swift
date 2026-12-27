@@ -160,8 +160,8 @@ struct BackendTests {
         for json in [version, completion] {
             store.load(try LosslessJSONValue(parsing: Data(json.utf8)))
         }
-        _ = try store.apply([.end(serviceRequest: "a", lastDay: "2027-02-01", revision: Self.revision)])
-        _ = try store.apply([.undo(task: "c", at: DateTime("2027-01-05T10:00:00.5-03:30"))])
+        try store.apply([.end(serviceRequest: "a", lastDay: "2027-02-01", revision: Self.revision)])
+        try store.apply([.undo(task: "c", at: DateTime("2027-01-05T10:00:00.5-03:30"))])
         let expectedVersion = #"""
         {
             "resourceType": "ServiceRequest", "id": "a", "status": "revoked", "unknownField": {"value": 1.50},

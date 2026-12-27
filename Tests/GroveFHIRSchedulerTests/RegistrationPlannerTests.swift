@@ -72,7 +72,7 @@ struct RegistrationPlannerTests {
         private mutating func apply(_ plan: RegistrationPlanner.Plan) throws -> [[SchedulerChange]] {
             #expect(plan.issues.isEmpty)
             for changes in plan.units {
-                _ = try store.apply(changes)
+                try store.apply(changes)
             }
             return plan.units
         }
