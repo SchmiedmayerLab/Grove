@@ -103,7 +103,8 @@ Every condition that cannot be evaluated states its problems, `cycles` lists the
 Beside a condition that cannot be evaluated, another one still decides when it holds with `any` or does not hold with `all`; otherwise it is unknown whether the conditions together hold.
 The rules are those of ``PairValidator``.
 A quantity with a comparator states a bound, so a condition or an answer with one has no outcome.
-Importing a Questionnaire throws `unevaluableCondition` for a condition that no answer can decide because of its operator or the answer it states, such as a date compared with a code, or a quantity with a comparator or with a unit code and no system.
+Importing a Questionnaire throws `unevaluableCondition` for a condition that no answer can decide because of its operator, the answer it states or the item it asks about, such as a date compared with a code, a quantity with a comparator or with a unit code and no system, or a condition about a display.
+It throws `missingEnableBehavior` for an item with several conditions and no `enableBehavior`.
 A choice question takes the types its `answerOption` list uses, and a Coding when its options come from a ValueSet; an open choice also takes a string.
 Answers and conditions follow the same rule.
 Expressions are not evaluated; an item with an `enableWhenExpression` has an unknown enablement.

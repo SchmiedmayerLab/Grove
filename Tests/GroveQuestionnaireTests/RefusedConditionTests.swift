@@ -13,7 +13,7 @@ import ModelsR4
 import Testing
 
 
-/// Conditions that cannot be evaluated because of the answer they state, which the import refuses.
+/// Conditions that cannot be evaluated, which the import refuses.
 struct RefusedConditionTests {
     private typealias JSONObject = [String: Any]
     private typealias Problem = QuestionnaireEnablement.Condition.Problem
@@ -55,7 +55,7 @@ struct RefusedConditionTests {
             let refused = try #require(entry["refused"] as? [JSONObject])
             let resource: JSONObject = ["resourceType": "Questionnaire", "item": items]
             let enablement = try QuestionnaireEnablement(questionnaire: JSONSerialization.data(withJSONObject: resource))
-            // A condition may also name a question that does not exist or has no answers, which alone does not refuse it.
+            // A condition may also name a question that does not exist, which alone does not refuse it.
             let found = enablement.items.flatMap { item in
                 item.conditions.map { (item.linkId, $0, $0.problems.filter(Self.problems.values.contains)) }.filter { !$2.isEmpty }
             }
@@ -117,6 +117,24 @@ struct RefusedConditionTests {
             question: #"{"linkId": "born", "text": "Born", "type": "date"}"#,
             condition: #"{"question": "born", "operator": "!=", "answerDate": "2026-02-29"}"#,
             message: "The condition on item 'diet' about question 'born' cannot be evaluated: its answer is not a valid value."
+        ),
+        Refusal(
+            question: #"{"linkId": "note", "text": "Note", "type": "display"}"#,
+            condition: #"{"question": "note", "operator": "exists", "answerBoolean": true}"#,
+            message: "The condition on item 'diet' about question 'note' cannot be evaluated: the item it asks about has no answers."
+        ),
+        Refusal(
+            question: #"{"linkId": "page", "text": "Page", "type": "group", "item": [{"linkId": "a", "text": "A", "type": "string"}]}"#,
+            condition: #"{"question": "page", "operator": "=", "answerString": "M"}"#,
+            message: "The condition on item 'diet' about question 'page' cannot be evaluated: the item it asks about has no answers."
+        ),
+        Refusal(
+            question: #"{"linkId": "a", "text": "A", "type": "boolean"}"#,
+            condition: """
+                {"question": "a", "operator": "exists", "answerBoolean": true},
+                {"question": "a", "operator": "=", "answerBoolean": true}
+                """,
+            message: "Item 'diet' has several enableWhen conditions, but no enableBehavior says how they combine."
         )
     ])
     func theErrorNamesTheItemAndTheReason(refusal: Refusal) throws {

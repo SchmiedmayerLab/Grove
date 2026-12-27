@@ -59,8 +59,11 @@ extension GroveQuestionnaire.Questionnaire {
         case unhandledNonstandardQuestionKind(taskLinkId: String)
         /// A `minQuantity` or `maxQuantity` of the item has a `comparator`, so it states a bound no answer can satisfy.
         case quantityBoundWithComparator(taskLinkId: String)
-        /// An `enableWhen` condition of the item can never be evaluated, because of its operator or the answer it states.
+        /// An `enableWhen` condition of the item can never be evaluated, because of its operator, the answer it states, or an
+        /// item without answers that it asks about.
         case unevaluableCondition(taskLinkId: String, question: String, problem: QuestionnaireEnablement.Condition.Problem)
+        /// The item has several `enableWhen` conditions and no `enableBehavior`, so how they combine is open.
+        case missingEnableBehavior(taskLinkId: String)
         /// The item lies deeper than ``GroveQuestionnaire/Questionnaire/maximumItemNesting``.
         case itemNestedTooDeeply(taskLinkId: String)
         /// Some unspecified problem was encountered.
@@ -79,6 +82,8 @@ extension GroveQuestionnaire.Questionnaire {
                 "A quantity bound of item '\(taskLinkId)' has a comparator, which no answer can satisfy."
             case let .unevaluableCondition(taskLinkId, question, problem):
                 "The condition on item '\(taskLinkId)' about question '\(question)' cannot be evaluated: \(Self.reason(for: problem))."
+            case .missingEnableBehavior(let taskLinkId):
+                "Item '\(taskLinkId)' has several enableWhen conditions, but no enableBehavior says how they combine."
             case .itemNestedTooDeeply(let taskLinkId):
                 "Item '\(taskLinkId)' lies deeper than \(GroveQuestionnaire.Questionnaire.maximumItemNesting) levels of items."
             case .other(let message):
@@ -93,6 +98,7 @@ extension GroveQuestionnaire.Questionnaire {
             case .answerUnordered: "its operator needs an order that its answer type does not have"
             case .answerIncomplete: "its answer has no code or value to compare"
             case .answerUnreadable: "its answer is not a valid value"
+            case .questionNotAnswerable: "the item it asks about has no answers"
             default: "its answer has a type that does not fit the question"
             }
         }
@@ -251,13 +257,18 @@ extension GroveQuestionnaire.Questionnaire {
         }
     }
 
-    /// Refuses a condition that no answer can decide because of its operator or the answer it states. Its item would stay
-    /// hidden, and the pair rules would reject every completed response.
+    /// Refuses a condition that no answer can decide because of its operator, the answer it states, or the item it asks about,
+    /// and several conditions without an `enableBehavior`. The pair rules reject a completed response when nothing else
+    /// decides whether the item is enabled.
     private static func refuseUnevaluableConditions(in rules: PairEnableWhenRules) throws(ConversionError) {
         let refused: Set<QuestionnaireEnablement.Condition.Problem> = [
-            .answerTypeMismatch, .answerUnordered, .answerIncomplete, .answerUnreadable, .answerUnitWithoutSystem, .answerWithComparator
+            .answerTypeMismatch, .answerUnordered, .answerIncomplete, .answerUnreadable, .answerUnitWithoutSystem, .answerWithComparator,
+            .questionNotAnswerable
         ]
         for item in rules.items {
+            if item.problems.contains(.behaviorMissing) {
+                throw .missingEnableBehavior(taskLinkId: item.linkID ?? "?")
+            }
             for condition in item.conditions {
                 if let problem = condition.problems.first(where: refused.contains) {
                     throw .unevaluableCondition(taskLinkId: item.linkID ?? "?", question: condition.linkID ?? "?", problem: problem)
@@ -266,7 +277,7 @@ extension GroveQuestionnaire.Questionnaire {
         }
     }
 
-    /// Reports every other enableWhen condition without an outcome, such as one about a group: an item that depends on
+    /// Reports every other enableWhen condition without an outcome, such as one about an unknown item: an item that depends on
     /// it alone stays hidden, whatever the participant answers.
     private static func conditionWarnings(in rules: PairEnableWhenRules) -> [String] {
         rules.items.filter(\.hasValidConditions).flatMap { item in
@@ -700,10 +711,9 @@ extension ModelsR4.QuestionnaireItem {
         return mode == "display" || mode == "display-non-empty"
     }
 
-    /// FHIR: items nested beneath a question are only in scope once the parent question is
-    /// answered; a generated QuestionnaireResponse nests their answers beneath the parent's answer.
     /// The tasks of the items beneath a question, which are shown once the question has an answer. A display is shown with
-    /// the question while its own conditions hold, also before an answer.
+    /// the question while its own conditions hold, also before an answer. A generated QuestionnaireResponse nests the
+    /// answers of these tasks beneath the question's answer.
     private func nestedTasks(
         of items: [ModelsR4.QuestionnaireItem],
         under task: GroveQuestionnaire.Questionnaire.Task,

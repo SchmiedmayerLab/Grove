@@ -285,16 +285,15 @@ struct EnableWhenTests {
     }
 
     /// A condition that no answer can decide hides its item for good. The import refuses it when its answer is the
-    /// cause, and reports a condition about an item without answers.
+    /// cause, and reports a condition about an item that does not exist.
     @Test
     func conditionsWithoutAnOutcomeAreReported() throws {
         var group = item("group", .group)
-        group.item = [item("nested", .display, when: [condition("note", .equal, .string("M"))])]
+        group.item = [item("nested", .display, when: [condition("absent", .equal, .string("M"))])]
         let questionnaire = try questionnaire([
             item("born", .date),
             item("name", .string),
-            item("note", .display),
-            item("after-a-note", .display, when: [condition("note", .equal, .string("M"))]),
+            item("after-absent", .display, when: [condition("absent", .equal, .string("M"))]),
             item("by-date", .display, when: [condition("born", .greaterThan, .date(FHIRPrimitive(try FHIRDate("2000"))))]),
             item("by-name", .display, when: [condition("name", .equal, .string("M"))]),
             item("answered", .display, when: [condition("born", .exists, .boolean(true))]),
@@ -302,7 +301,7 @@ struct EnableWhenTests {
         ])
         let warnings = questionnaire.metadata.administrationWarnings.filter { $0.contains("has no outcome") }
         #expect(warnings.count == 2)
-        for (linkId, question) in [("after-a-note", "note"), ("nested", "note")] {
+        for (linkId, question) in [("after-absent", "absent"), ("nested", "absent")] {
             #expect(warnings.contains { $0.contains("on item '\(linkId)'") && $0.contains("question '\(question)'") })
         }
     }
