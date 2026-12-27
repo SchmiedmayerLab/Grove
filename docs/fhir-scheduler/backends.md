@@ -103,7 +103,7 @@ The scheduler therefore passes the ends of all old versions and the new version 
 **Calls without an effect.** A call can have no effect because another device was faster, or because the server refuses it.
 The backend reports every such call in `problems`, with its changes and the reason. The next snapshot shows what is really stored.
 
-- **If the call came from [registering](behavior.md#before-anything-is-written),** the scheduler registers again. This also covers a removal: another device may have replaced the version in the meantime, and the new one still has to end.
+- **If the call came from [registering](behavior.md#before-anything-is-written),** the scheduler registers again, but not endlessly. This also covers a removal: another device may have replaced the version in the meantime, and the new one still has to end.
 - **If everything the call wanted to store is already there,** for example because two devices undid the same completion, the scheduler ignores the report.
 - **Otherwise,** it tells the app, because something that the user did wasn't stored.
 
@@ -152,13 +152,10 @@ An app with a general rule for everything below the user's document, such as My 
 
 ### Signing out
 
-An app that clears the Firestore cache deletes the unsent changes of all users of the device, not only those of the user who signs out.
-Clearing it isn't needed to separate users, so an app should avoid it.
+An app shouldn't clear the Firestore cache when a user signs out. It isn't needed to separate users, and it deletes all unsent changes on the device: those of other users, and those of other parts of the app, such as questionnaire answers.
 
-If an app clears the cache anyway, it has to do this first:
-
-1. Wait for the pending writes of the user who signs out, with a time limit, because the wait doesn't end while the device is offline. Firestore only waits for the user who is signed in.
-2. Check the backend's list of unconfirmed calls, which covers all users. If it isn't empty, either keep the cache, so that the changes are sent when that user signs in again, or ask whether to lose them.
+There is no complete check for this. `waitForPendingWrites` only covers the user who is signed in, and the backend's list of unconfirmed calls only covers the scheduler.
+An app that clears the cache anyway should at least wait for the pending writes, with a time limit because the wait doesn't end while the device is offline, and check the list. If something is left, it should keep the cache or ask the user.
 
 ## Custom server (planned)
 

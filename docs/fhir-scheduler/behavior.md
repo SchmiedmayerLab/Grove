@@ -69,6 +69,7 @@ If the server can't be reached, `register` returns, and the scheduler registers 
 On a device that has never reached the server for this user, no registered tasks appear until then. On all other devices, the stored ones are shown.
 
 If one of its changes has no effect because another device was faster, registering runs again from the beginning. It then either finds that nothing is left to do, or decides again with the current data.
+If it comes to the same change again and this still has no effect, the server doesn't allow it. The scheduler then stops, tells the app, and tries again the next time the app starts.
 
 ### What happens to each task
 
@@ -95,8 +96,9 @@ The scheduler goes through the tasks of the set. For each one, the first row tha
 
 In rows 4 to 7, the scheduler also ends late versions, if there are any. In row 8, all versions with the status `active` end anyway.
 
-When a late version ends in rows 4 to 7, its `grove-scheduler-ended-by` names the highest revision in the registration marks of the task, not the revision that is being registered.
+When a late version is cleaned up in rows 4 to 7, its `grove-scheduler-ended-by` names the highest revision in the registration marks of the task, not the revision that is being registered.
 That revision is the reason why it ended. If the current revision were named, row 4 would treat the whole task as ended by it, and a task that is removed and added again at almost the same time could stay away for good.
+This doesn't apply to tasks that were removed from the set, see below: their late versions are ended by the revision that is being registered, like all others.
 
 After that, the scheduler ends the tasks that were removed from the set.
 These are all tasks that belong to the set and aren't registered any more, unless a newer revision has written or ended one of their versions.

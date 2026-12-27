@@ -47,11 +47,13 @@ Until a task has been imported, the app keeps showing it from the old scheduler.
 1. The new scheduler connects to the user's backend and catches up (R11).
 2. The app registers its task set, which contains the tasks that move now and all tasks that have moved before. Tasks that are left out would be [ended](behavior.md#what-happens-to-each-task). The tasks that move get their initial start dates and first days.
 3. The migration reads the old completions of the tasks that move, and writes a `Task` for each of them.
-4. When these are stored, it reads the old completions again. If the user completed something in the meantime, it repeats step 3 for it.
-5. When there is nothing new, the device records that it has imported these tasks. From then on, the app only shows them from the new scheduler, and the old one stops reminding about them. The last check and the switch happen without a pause in between, so that no completion can be missed.
+4. When these are stored, the device records that these tasks have moved. From then on, the app only shows them from the new scheduler, and the old one stops reminding about them.
+5. Every time the app starts, and once right after step 4, the migration looks for old completions of moved tasks that haven't been imported, and imports them. The user can complete something while the import is running, or in a screen that was already open during the switch.
 
-If it is interrupted, it starts again from the beginning the next time.
-This is safe because a migrated completion keeps the id of the old `Outcome`, so writing it twice has no effect (B4).
+Whether a completion has been imported can be seen from its id, because it is the same in both schedulers. An undone completion isn't imported again, because its `Task` still exists.
+
+If the migration is interrupted, it starts again from the beginning the next time.
+This is safe, because writing a completion twice has no effect (B4).
 
 ### Moving tasks step by step
 
@@ -83,9 +85,13 @@ If two devices have different start dates, the first one that is stored applies.
 - **Task:** the app says which new task each old task became, because only the app knows this. `GroveStudy` does it for study tasks.
 - **Date and time:** the old scheduler stored the start of an event as a point in time. It is converted to a local date and time in the time zone of the old version's recurrence rule. A one-time task has no such rule, so the device's current time zone is used.
 - **Whole-day events:** the old scheduler started them at midnight on the device, which may have been in another time zone than the rule. Their date is the one whose midnight in the rule's time zone is closest.
-- **Occurrence:** the completion belongs to the occurrence with the same date and time. If there is none, it belongs to the one on the same date whose time is nearest, or to the earlier one if two are equally near. For one-time tasks, it can also be the nearest one within a day. A whole-day occurrence counts as starting at 0:00. Each occurrence takes at most one completion from each device, and the completions choose in the order of their old start.
+- **Occurrence:** each occurrence takes at most one completion from each device. They are assigned in two steps:
+  1. Every completion whose date and time are the same as those of an occurrence gets this occurrence.
+  2. The others, in the order of their old start, get the occurrence on the same date that is still free and whose time is nearest, or the earlier one if two are equally near. For one-time tasks, it can also be the nearest one within a day.
+
+  A whole-day occurrence counts as starting at 0:00. A completion that has already been imported keeps its occurrence. If a later one has the same date and time as this occurrence, the occurrence has two completions, which is allowed (R5).
 - **No matching occurrence:** the completion keeps its converted date, and its time unless it was a whole-day event.
-- **`focus`:** the version that applies on the date of the occurrence, or else the latest version of the task.
+- **`focus`:** the version that applies on the date of the occurrence. If there is none, it is the latest version of the task, or the last written one if all of them are `entered-in-error`. A task without any version can't be imported yet, and is tried again later.
 - **`executionPeriod.end`:** the old completion date, with the UTC offset of the same time zone at that moment.
 - **`authoredOn` and `lastModified`:** the time of the import.
 - **`grove-scheduler-migrated-from`:** the id and the `effectiveFrom` of the old version, and the original start.
@@ -124,7 +130,7 @@ Such an import would also have to move the completions that were already migrate
 | Start of the week | depends on the user's region | Monday |
 | Completion policy `sameDay` | doesn't restrict anything, because it only checks that today is today | only on the day of the occurrence |
 | Completion policy `sameDayAfterStart` | from the start on, without an end, for the same reason | from the start until the end of that date |
-| A study changes the day on which a repeating schedule starts | existing participants move too | only new participants get the new day, see [The start date](behavior.md#the-start-date). One-time tasks that depend on an event already work this way. |
+| A study changes the day on which a repeating schedule starts | existing participants move too | only new participants get the new day, see [The start date](behavior.md#the-start-date). An occurrence that `GroveStudy` has already scheduled for an event, such as the activation, keeps its day today as well. |
 
 Months that the old scheduler skipped show up as missed for existing users.
 

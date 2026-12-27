@@ -138,7 +138,7 @@ A standard FHIR extension is used wherever there is a suitable one.
 |---|---|---|---|
 | `grove-scheduler-start` | `occurrenceTiming.repeat` | `date`: the start date | The active period's start is used. |
 | `grove-scheduler-registration` | `ServiceRequest` | `set` (`uri`), `revision` (`unsignedInt`) and `version` (`id`): the [registration mark](#registration-mark) | The version was written by someone else. |
-| `grove-scheduler-ended-by` | `ServiceRequest` | `set` (`uri`) and `revision` (`unsignedInt`): the task set and the revision that ended this version. For a [late version](behavior.md#what-happens-to-each-task), it is the newer revision that made it late. | The version has the status `active`, or it was ended by someone else. |
+| `grove-scheduler-ended-by` | `ServiceRequest` | `set` (`uri`) and `revision` (`unsignedInt`): the task set and the revision that ended this version. For a late version that is only cleaned up, it is the newer revision that made it late, see [What happens to each task](behavior.md#what-happens-to-each-task). | The version has the status `active`, or it was ended by someone else. |
 | `grove-scheduler-completion-policy` | `ServiceRequest` | `code`: when the user may complete an occurrence, see [Completion policy](occurrences.md#completion-policy) | `anytime` |
 | `grove-scheduler-reminder` | `ServiceRequest` | `boolean` `true`: remind when the occurrence starts, or at 9:00 if it takes the whole day. `time`: remind at this local time on the day of the occurrence. | No reminder. |
 | `grove-scheduler-occurrence` | `Task` | `date` (`date`) and `time` (`time`, optional): the occurrence that this `Task` is about | The `Task` doesn't belong to the scheduler and is ignored. |
