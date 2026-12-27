@@ -441,12 +441,14 @@ struct EnablementConsistencyTests {
 
         let question = Self.item("q", "string", adding: ["item": [Self.item("child", "string")]])
         let answered: FHIRJSONObject = ["linkId": "q", "answer": [["valueString": "a"]]]
+        let rules = PairEnableWhenRules(definitions: [question])
         func occurrences(_ maximum: Int) -> PairOccurrences {
             PairOccurrences(
-                rules: PairEnableWhenRules(definitions: [question]),
-                response: ["item": [answered, answered]],
-                maximumOccurrences: maximum
-            ) { _, _ in nil }
+                rules: rules.compiled,
+                layout: PairLayout(rules),
+                response: [answered, answered],
+                budget: .init(occurrences: maximum)
+            ) { _, _ in .unavailable }
         }
         #expect(occurrences(2).answerProblems.map(\.kind) == [.itemDuplicate])
         #expect(occurrences(1).isTruncated)

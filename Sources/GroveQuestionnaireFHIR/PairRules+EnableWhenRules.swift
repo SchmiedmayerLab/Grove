@@ -26,14 +26,6 @@ struct ExactText: Hashable {
 /// themselves.
 @available(iOS 18, macOS 15, watchOS 11, *)
 struct PairEnableWhenRules {
-    /// One condition that can be evaluated.
-    struct Rule {
-        /// The index of the question's item.
-        let question: Int
-        let operation: EnablementOperator
-        let expected: EnablementValue
-    }
-
     struct Condition {
         /// The `question` as written.
         let linkID: String?
@@ -44,8 +36,8 @@ struct PairEnableWhenRules {
         /// The index of the item the condition names, also when the condition cannot be evaluated; `nil` when no item,
         /// or more than one, has the linkId.
         let question: Int?
-        /// `nil` when the condition cannot be evaluated.
-        let rule: Rule?
+        /// `.unknown` when the condition cannot be evaluated.
+        let node: EnablementRules.Node
         let problems: [QuestionnaireEnablement.Condition.Problem]
         var warnings: [QuestionnaireEnablement.Condition.Warning] = []
     }
@@ -61,8 +53,6 @@ struct PairEnableWhenRules {
         var conditions: [Condition] = []
         var problems: [QuestionnaireEnablement.Item.Problem] = []
         var warnings: [QuestionnaireEnablement.Item.Warning] = []
-        /// Whether the item's enablement depends on itself, through conditions or enclosing items.
-        var isCyclic = false
 
         var repeats: Bool {
             PairRules.boolean(definition["repeats"]) == true
@@ -82,16 +72,28 @@ struct PairEnableWhenRules {
         var hasValidConditions: Bool {
             !problems.contains { $0 != .conditionsAndExpression }
         }
+
+        /// The item's own conditions, followed by what decides: the expression, or how the conditions combine.
+        fileprivate var nodes: [EnablementRules.Node] {
+            var nodes = conditions.map(\.node)
+            if hasExpression {
+                nodes.append(.expression)
+            } else if !hasValidConditions {
+                nodes.append(.unknown)
+            } else if !conditions.isEmpty {
+                let operands = Array(conditions.indices)
+                nodes.append(definition["enableBehavior"] as? String == "any" ? .any(operands) : .all(operands))
+            }
+            return nodes
+        }
     }
 
     private static let orderedKinds: Set<String> = ["Decimal", "Integer", "Date", "DateTime", "Time", "Quantity"]
 
     /// Every item in document order.
     private(set) var items: [Item] = []
-    /// The items without an enclosing item.
-    private(set) var roots: [Int] = []
-    /// The items of each dependency cycle, in document order.
-    private(set) var cycles: [[Int]] = []
+    /// The conditions as the evaluation reads them.
+    private(set) var compiled = EnablementRules(items: [])
     /// The `item` members that are no list, and the elements of one that are no object.
     private(set) var structureProblems: [QuestionnaireEnablement.StructureProblem] = []
     /// The item with each linkId that only one item uses.
@@ -105,7 +107,14 @@ struct PairEnableWhenRules {
             readConditions(of: index)
             readOptions(of: index)
         }
-        findCycles()
+        compiled = EnablementRules(items: items.map { item in
+            .init(
+                kind: item.type == "group" ? .group : item.type == "display" ? .display : .question,
+                parent: item.parent,
+                nodes: item.nodes,
+                conditionCount: item.conditions.count
+            )
+        })
     }
 
     /// Reads the items of `questionnaire`, recording an `item` member that is no list.
@@ -152,8 +161,6 @@ struct PairEnableWhenRules {
             items.append(item)
             if let parent {
                 items[parent].children.append(index)
-            } else {
-                roots.append(index)
             }
             if let linkID = item.linkID.map(ExactText.init), !sharedLinkIDs.contains(linkID), questions.updateValue(index, forKey: linkID) != nil {
                 questions.removeValue(forKey: linkID)
@@ -219,16 +226,16 @@ struct PairEnableWhenRules {
         } else if expected == nil {
             problems.append(.answerUnreadable)
         }
-        var rule: Rule?
+        var node = EnablementRules.Node.unknown
         if problems.isEmpty, let question, let operation, let expected {
-            rule = Rule(question: question, operation: operation, expected: expected)
+            node = .comparison(question: question, operation, expected)
         }
         return Condition(
             linkID: linkID,
             operation: element["operator"] as? String,
             answerKey: answer?.key,
             question: question,
-            rule: rule,
+            node: node,
             problems: problems
         )
     }
@@ -266,18 +273,6 @@ struct PairEnableWhenRules {
             break
         }
         return problems
-    }
-
-    /// Finds the items that depend on themselves. Conditions that cannot be evaluated never close a cycle.
-    private mutating func findCycles() {
-        var dependencies: [Int: Set<Int>] = [:]
-        for (index, item) in items.enumerated() {
-            dependencies[index] = Set(item.conditions.compactMap { $0.rule?.question } + (item.parent.map { [$0] } ?? []))
-        }
-        cycles = DependencyCycles.components(of: dependencies).map { $0.sorted() }.sorted { $0[0] < $1[0] }
-        for member in cycles.joined() {
-            items[member].isCyclic = true
-        }
     }
 }
 

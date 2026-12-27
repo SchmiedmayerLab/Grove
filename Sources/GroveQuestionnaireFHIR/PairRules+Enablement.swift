@@ -1,0 +1,105 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import Foundation
+import GroveQuestionnaire
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension PairRules {
+    /// The result of an item's `enableWhenExpression` at a path.
+    static func expressionResult(
+        of item: PairEnableWhenRules.Item,
+        at path: String,
+        using evaluator: PairExpressionEvaluator?
+    ) -> EnablementExpressionResult {
+        guard let linkID = item.linkID,
+              let expression = extensions(item.definition, url: URL.enableWhenExpression).first.flatMap(expressionString) else {
+            return .failed(reason: nil)
+        }
+        guard let evaluator else {
+            return .unavailable
+        }
+        do {
+            return try evaluator.evaluate(expression, path: path, scope: .item(linkID)).map { .value($0) } ?? .empty
+        } catch {
+            return .failed(reason: "\(error)")
+        }
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension PairContext {
+    /// Reports the instances of an item that are present although they are disabled, missing although they are enabled and
+    /// required, or whose enablement is unknown.
+    mutating func validateEnablement(
+        of item: Int,
+        linkID: String,
+        entries: [(value: FHIRJSONObject, path: String)],
+        instances: [Int],
+        path: String
+    ) {
+        guard let first = instances.first else {
+            return
+        }
+        let isRequired = rules.items[item].definition["required"] as? Bool == true
+        for (position, entry) in entries.enumerated()
+        where occurrences.state(of: position < instances.count ? instances[position] : first) == .disabled {
+            issues.append(.init(code: .itemDisabled, path: entry.path, message: "Disabled item '\(linkID)' must not be present."))
+        }
+        reportExpression(of: linkID, instances: instances, path: path)
+        guard completed else {
+            return
+        }
+        let isUndecidable = instances.enumerated().contains { position, instance in
+            switch occurrences.reason(of: instance) {
+            case .conditionUnknown, .expressionUnknown, .dependencyCycle:
+                true
+            case .ancestorUnknown:
+                // The enclosing item is reported. What it leaves open here is whether an answer is missing.
+                isRequired && (position >= entries.count || isMissingAnswer(item, in: entries[position].value))
+            case .unconditional, .conditionsMet, .conditionsNotMet, .ancestorDisabled, .parentUnanswered:
+                false
+            }
+        }
+        if isUndecidable {
+            issues.append(.init(code: .enableWhenEvaluation, path: path, message: "Cannot evaluate enableWhen for '\(linkID)'."))
+        }
+        if isRequired, entries.isEmpty, occurrences.state(of: first) == .enabled {
+            issues.append(.init(code: .requiredItem, path: path, message: "Required enabled item '\(linkID)' is missing."))
+        }
+    }
+
+    private func isMissingAnswer(_ item: Int, in response: FHIRJSONObject) -> Bool {
+        PairRules.answerTypes[rules.items[item].type] != nil && (response["answer"] as? [Any])?.isEmpty != false
+    }
+
+    /// Reports why the item's `enableWhenExpression` gives no result, if the enablement depends on it.
+    private mutating func reportExpression(of linkID: String, instances: [Int], path: String) {
+        guard let instance = instances.first(where: { occurrences.reason(of: $0) == .expressionUnknown }) else {
+            return
+        }
+        switch occurrences.expressionResult(of: instance) {
+        case .failed(let reason?):
+            issues.append(.init(
+                code: .expressionEvaluation,
+                path: path,
+                message: "enableWhenExpression for '\(linkID)' failed: \(reason)"
+            ))
+        case .unavailable where completed:
+            issues.append(.init(
+                code: .expressionEngineRequired,
+                path: path,
+                message: "Completed response requires FHIRPath enablement evaluation for '\(linkID)'."
+            ))
+        case .value, .empty, .unavailable, .failed, nil:
+            break
+        }
+    }
+}

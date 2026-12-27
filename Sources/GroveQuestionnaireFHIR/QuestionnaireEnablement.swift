@@ -8,6 +8,7 @@
 
 public import Foundation
 import GroveFHIRContract
+import GroveQuestionnaire
 
 
 /// The conditions of a FHIR Questionnaire, and which of its items they enable for a set of answers.
@@ -221,6 +222,20 @@ public struct QuestionnaireEnablement: Sendable {
                 case .ancestorUnknown, .conditionUnknown, .expressionUnknown, .dependencyCycle: nil
                 }
             }
+
+            fileprivate init(_ reason: EnablementEvaluation.Reason) {
+                self = switch reason {
+                case .unconditional: .unconditional
+                case .conditionsMet: .conditionsMet
+                case .conditionsNotMet: .conditionsNotMet
+                case .ancestorDisabled: .ancestorDisabled
+                case .parentUnanswered: .parentUnanswered
+                case .ancestorUnknown: .ancestorUnknown
+                case .conditionUnknown: .conditionUnknown
+                case .expressionUnknown: .expressionUnknown
+                case .dependencyCycle: .dependencyCycle
+                }
+            }
         }
 
         /// What one condition of the item gives for the answers.
@@ -280,8 +295,8 @@ public struct QuestionnaireEnablement: Sendable {
     public let structureProblems: [StructureProblem]
     /// Every expression outside contained resources, in document order.
     public let expressions: [Expression]
-    /// The `item` list of the Questionnaire, kept to place answers.
-    private let definitions: LosslessJSONValue
+    private let rules: EnablementRules
+    private let layout: PairLayout
 
     /// Reads the conditions of the Questionnaire with this JSON.
     public init(questionnaire data: Data) throws(UnreadableQuestionnaire) {
@@ -316,14 +331,62 @@ public struct QuestionnaireEnablement: Sendable {
                 warnings: item.warnings
             )
         }
-        cycles = rules.cycles
+        cycles = rules.compiled.cycles
         structureProblems = rules.structureProblems
-        definitions = members["item"] ?? .array([])
+        self.rules = rules.compiled
+        layout = PairLayout(rules)
         var expressions: [Expression] = []
         Self.scan(.object(members.filter { $0.key != "contained" }), path: "Questionnaire", into: &expressions)
         self.expressions = expressions
     }
 
+    /// Places the answers and evaluates the enablement of every item instance.
+    ///
+    /// - parameters:
+    ///   - answers: The JSON list of `QuestionnaireResponse.item`.
+    ///   - maximumOccurrences: The most item instances the answers may place; beyond it, the evaluation throws
+    ///     ``EvaluationError/tooManyOccurrences``. It also throws this error when these instances have more than
+    ///     100,000 conditions together.
+    public func evaluate(answers: Data, maximumOccurrences: Int = 100_000) throws(EvaluationError) -> Evaluation {
+        guard let parsed = try? LosslessJSONValue(parsing: answers, maximumDepth: Self.maximumNesting), case .array = parsed else {
+            throw .unreadableAnswers
+        }
+        let placed = PairOccurrences(
+            rules: rules,
+            layout: layout,
+            response: PairRules.foundationValue(parsed),
+            budget: .init(occurrences: maximumOccurrences),
+            reportsConditions: true
+        ) { _, _ in .unavailable }
+        guard !placed.isTruncated else {
+            throw .tooManyOccurrences
+        }
+        let answers = placed.occurrences.indices.map(placed.answerPaths)
+        let occurrences = placed.occurrences.enumerated().map { index, occurrence in
+            Occurrence(
+                item: occurrence.item,
+                parent: occurrence.parent,
+                repetition: occurrence.repetition,
+                answerIndex: occurrence.answerIndex,
+                responsePath: placed.responsePath(of: index),
+                answers: answers[index],
+                reason: .init(placed.reasons[index]),
+                conditions: placed.conditions[index].map { result in
+                    .init(
+                        outcome: result.outcome.holds,
+                        source: result.source,
+                        answers: result.source.map { result.readsAnswers ? answers[$0] : [] } ?? []
+                    )
+                }
+            )
+        }
+        return Evaluation(occurrences: occurrences, answerProblems: placed.answerProblems)
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension QuestionnaireEnablement {
     /// The JSON of each condition's `answer[x]` value, for each item in document order.
     private static func conditionAnswers(in items: LosslessJSONValue?) -> [[Data?]] {
         guard case let .array(elements) = items else {
@@ -366,41 +429,5 @@ public struct QuestionnaireEnablement: Sendable {
         case .string, .number, .boolean, .null:
             break
         }
-    }
-
-    /// Places the answers and evaluates the enablement of every item instance.
-    ///
-    /// - parameters:
-    ///   - answers: The JSON list of `QuestionnaireResponse.item`.
-    ///   - maximumOccurrences: The most item instances the answers may place; beyond it, the evaluation throws
-    ///     ``EvaluationError/tooManyOccurrences``. It also throws this error when these instances have more than
-    ///     100,000 conditions together.
-    public func evaluate(answers: Data, maximumOccurrences: Int = 100_000) throws(EvaluationError) -> Evaluation {
-        guard let parsed = try? LosslessJSONValue(parsing: answers, maximumDepth: Self.maximumNesting), case .array = parsed else {
-            throw .unreadableAnswers
-        }
-        let rules = PairEnableWhenRules(definitions: PairRules.foundationValue(definitions) as? [Any] ?? [])
-        let placed = PairOccurrences(
-            rules: rules,
-            response: ["item": PairRules.foundationValue(parsed)],
-            maximumOccurrences: maximumOccurrences,
-            keepsConditionResults: true
-        ) { _, _ in nil }
-        guard !placed.isTruncated else {
-            throw .tooManyOccurrences
-        }
-        let occurrences = placed.occurrences.enumerated().map { index, occurrence in
-            Occurrence(
-                item: occurrence.item,
-                parent: occurrence.parent,
-                repetition: occurrence.repetition,
-                answerIndex: occurrence.answerIndex,
-                responsePath: occurrence.responsePath,
-                answers: occurrence.answerPaths,
-                reason: placed.reasons[index],
-                conditions: placed.conditionResults[index]
-            )
-        }
-        return Evaluation(occurrences: occurrences, answerProblems: placed.answerProblems)
     }
 }

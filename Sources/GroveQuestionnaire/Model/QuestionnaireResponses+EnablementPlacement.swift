@@ -15,7 +15,7 @@ struct EnablementCache {
     /// The simplified conditions of each task evaluated so far, which the questionnaire alone decides.
     var conditions: [Questionnaire.Task.ID: [Questionnaire.Condition]] = [:]
     /// The placements for the containers conditions were evaluated in, valid for `revision`.
-    var placements: [QuestionnaireResponses.ResponsesPath: EnablementPlacement] = [:]
+    var placements: [QuestionnaireResponses.ResponsesPath: FormPlacement] = [:]
     var revision: QuestionnaireResponses.Revision?
 }
 
@@ -28,7 +28,7 @@ struct EnablementCache {
 /// the container a condition is evaluated in, which also holds the container of an unselected option or an empty
 /// container of a custom kind when a condition is evaluated there.
 @available(iOS 18, macOS 15, watchOS 11, *)
-struct EnablementPlacement {
+struct FormPlacement {
     struct Occurrence {
         let task: Questionnaire.Task
         /// The path of the container that holds the task's response; `nil` for an occurrence without answers.
@@ -182,7 +182,7 @@ extension QuestionnaireResponses {
     }
 
     /// The placement for conditions evaluated in this container, kept for as long as the responses stay the same.
-    var enablementPlacement: EnablementPlacement {
+    var enablementPlacement: FormPlacement {
         let root = root
         // Reading the responses lets an observing view re-render on any answer, also when the placement is kept.
         _ = root.responses
@@ -193,7 +193,7 @@ extension QuestionnaireResponses {
         if let placement = root.enablementCache.placements[pathFromRoot] {
             return placement
         }
-        let placement = EnablementPlacement(of: root, observing: pathFromRoot)
+        let placement = FormPlacement(of: root, observing: pathFromRoot)
         root.enablementCache.placements[pathFromRoot] = placement
         return placement
     }

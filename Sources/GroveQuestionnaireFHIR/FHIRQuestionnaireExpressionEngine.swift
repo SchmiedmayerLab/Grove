@@ -207,6 +207,19 @@ public final class FHIRQuestionnaireExpressionEngine: QuestionnaireExpressionEng
         self.questionnaireDescendants = engine.questionnaireDescendants
     }
 
+    /// The result of an `enableWhenExpression`: a boolean, or `nil` when it is empty.
+    ///
+    /// Any other result has no meaning for enablement. FHIRPath itself would take a single value of another type as true.
+    private static func enablement(from result: [FHIRPathValue]) throws -> Bool? { // swiftlint:disable:this discouraged_optional_boolean
+        guard let value = result.first else {
+            return nil
+        }
+        guard result.count == 1, case .boolean(let isEnabled) = value else {
+            throw FHIRPathEvaluationError.typeMismatch("An enableWhenExpression gives a boolean or nothing")
+        }
+        return isEnabled
+    }
+
     /// The same engine reading another clock; what depends on the questionnaire alone is shared.
     func reading(_ clock: QuestionnaireClock) -> FHIRQuestionnaireExpressionEngine {
         FHIRQuestionnaireExpressionEngine(self, clock: clock)
@@ -224,7 +237,11 @@ public final class FHIRQuestionnaireExpressionEngine: QuestionnaireExpressionEng
         )
         return PairExpressionEvaluator(scopedEvaluation: { expression, _, scope in
             let context = try self.evaluationContext(scope: scope, state: state, clock: state.clock)
-            return switch try self.expressions.expression(expression).evaluateBoolean(context: context) {
+            let parsed = try self.expressions.expression(expression)
+            if case .item = scope {
+                return try Self.enablement(from: parsed.evaluate(context: context))
+            }
+            return switch try parsed.evaluateBoolean(context: context) {
             case .true: true
             case .false: false
             case .empty: nil

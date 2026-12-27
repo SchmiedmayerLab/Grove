@@ -9,7 +9,7 @@
 private import Foundation
 
 
-/// The enablement `enableWhen` gives the occurrences of an ``EnablementPlacement``, as the pair rules evaluate the
+/// The enablement `enableWhen` gives the occurrences of an ``FormPlacement``, as the pair rules evaluate the
 /// exported response.
 ///
 /// A condition reads the occurrence FHIR R4 names for `enableWhen.question`: the nearest one on the ancestor axis,
@@ -34,7 +34,7 @@ private struct EnablementGraph {
     }
 
     private let root: QuestionnaireResponses
-    private let placement: EnablementPlacement
+    private let placement: FormPlacement
     private let cyclic: Set<ConditionDependencies.Node>
     /// The enablement of each evaluated occurrence; `nil` when it cannot be evaluated.
     private(set) var states: [Int: Bool?] = [:] // swiftlint:disable:this discouraged_optional_boolean
@@ -140,7 +140,7 @@ extension EnablementGraph {
         return false
     }
 
-    private func plan(of index: Int) -> EnablementPlacement.Plan {
+    private func plan(of index: Int) -> FormPlacement.Plan {
         placement.plans.plan(of: index) {
             let task = placement.occurrences[index].task
             let nodes = task.groupPath.map { ConditionDependencies.Node.group($0.id) } + [.task(task.id)]

@@ -282,7 +282,7 @@ extension GroveQuestionnaire.Questionnaire {
     private static func conditionWarnings(in rules: PairEnableWhenRules) -> [String] {
         rules.items.filter(\.hasValidConditions).flatMap { item in
             let elements = item.definition["enableWhen"] as? [FHIRJSONObject] ?? []
-            return zip(elements, item.conditions).filter { $1.rule == nil }.map { element, _ in
+            return zip(elements, item.conditions).filter { !$1.problems.isEmpty }.map { element, _ in
                 "The enableWhen condition on item '\(item.linkID ?? "?")' has no outcome for any answer "
                     + "to question '\(element["question"] as? String ?? "?")', so it never applies."
             }
