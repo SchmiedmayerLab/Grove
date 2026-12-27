@@ -178,6 +178,7 @@ A server can add tasks for a single user, change them or excuse the user from an
 It has to follow the same [rules](README.md#rules-that-must-not-be-broken) as the scheduler. In particular:
 
 - To change a task, write a new version with its own `id`, set `replaces`, and end all versions of the task that have the status `active`. Do both together. Never edit a version (R3).
+- A change can apply from today. The last day of the old version is then yesterday. If the old version only began today, it becomes `entered-in-error`.
 - Don't end a version on a day in the future. An ended version can't be changed again, so nobody could end the task earlier. Write a change that is planned for later on that day.
 - The active periods of the old and the new version must not overlap, and must not leave out a day.
 - Leave out the registration mark and `grove-scheduler-ended-by`, unless the server registers a revision of the app's task set exactly as the app would.

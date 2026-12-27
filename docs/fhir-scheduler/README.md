@@ -84,7 +84,7 @@ If the wording changes later, a second `ServiceRequest` replaces the first one, 
 Data written by one app version is read by other versions, by other platforms and by servers, for years.
 Breaking one of these rules damages data that is already stored, or makes devices disagree.
 Refer to them by number in code comments and reviews.
-Some of them contain details that still have to be confirmed: R3 (assumption A17), R4 and R5 (A18), and R13 (A19).
+R13 still has to be confirmed (assumption A19).
 
 | | Rule | What goes wrong otherwise |
 |---|---|---|

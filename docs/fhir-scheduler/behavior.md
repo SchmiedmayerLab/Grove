@@ -54,7 +54,7 @@ Anything the scheduler reports, such as an unsupported resource or a refused cha
 ## Registering tasks
 
 An app registers its complete task set whenever it starts.
-It passes an identifier for the set and a revision, which is a whole number that it increases whenever something in the set changes (**assumption A2**).
+It passes an identifier for the set and a revision, which is a whole number that it increases whenever something in the set changes.
 A study uses the revision of its study definition, as long as the app always registers all tasks of the study (see [Moving tasks step by step](migration.md#moving-tasks-step-by-step)).
 
 All apps that register the same set share one count, also across platforms.
@@ -123,8 +123,7 @@ It doesn't compare the start of the active period, the authoring date or the reg
 
 The start date is only compared if the app asks for a specific one, see below.
 
-Whether a change that only affects texts should create a new version is an open question ([Q4](decisions.md#open-questions)).
-Until it is answered, it does.
+A change that only affects the texts creates a new version too.
 
 ### The start date
 
@@ -136,11 +135,13 @@ An app has three choices:
 | sets a start date | that date | use the date that the app sets. A different date is a change. |
 | sets an initial start date (**assumption A14**) | that date | keep the stored one. It is never compared. |
 
-An initial start date is for dates that are calculated from a point in time, such as the date of an enrollment, or that come from the old scheduler.
-Two devices can get different dates from the same point in time if they are in different time zones. The first one that is stored then applies to all of them.
+**A study** sets a start date, which is the date of the enrollment plus an offset.
+If a new study revision changes the offset, the task moves for all participants, also for those who are already in the study. Someone who has already done a one-time task gets it again if its new day isn't over yet.
 
-The catch is that a changed initial start date has no effect on users who already have the task.
-If a study moves a task from the second to the fourth day after the enrollment, only new participants get the new day. To move it for everyone, the app has to set a start date or use a new task identifier.
+This only works if all devices calculate the same date. The enrollment therefore has to be stored once per user as a plain date, not as a point in time. Otherwise, two devices in different time zones get different dates, and the task moves back and forth.
+Where this date is stored is part of [Q7](decisions.md#open-questions).
+
+**An initial start date** is only for tasks that come from the old scheduler, see [Migration](migration.md#start-dates). Every device has its own old start date there, and the first one that is stored applies to all of them.
 
 ### Writing a first version
 
@@ -151,29 +152,38 @@ An app that restores a schedule that the user already had, such as during the [m
 
 ### Ending a version
 
+Changes apply right away, from the beginning of the current day.
 Replacing and removing a task both end versions, in the same way:
 
 1. Only versions with the status `active` change.
-2. If the active period hasn't begun yet, the version becomes `entered-in-error`.
-3. Otherwise, it becomes `revoked`. Its last day is today, or its existing end if that is earlier.
+2. If the active period begins today or later, the version becomes `entered-in-error`.
+3. Otherwise, it becomes `revoked`. Its last day is yesterday, or its existing end if that is earlier.
 4. `grove-scheduler-ended-by` is added.
 
 ### Replacing a version
 
-1. All versions of the task that have the status `active` end. The one that applies today still does until the end of the day, so nothing changes for the user in the middle of a day (**assumption A1**).
-2. The new version applies from tomorrow. If the task had already ended before today, it applies from today. A start date in the future doesn't change this, because there are no occurrences before it anyway.
+1. All versions of the task that have the status `active` end.
+2. The new version applies from today. If another version of the task has a later last day, for example because a device in another time zone ended it, the new version applies from the day after that.
 3. `replaces` names the latest version that isn't `entered-in-error` after step 1.
 
 The ends of the old versions and the new version are passed to the backend in one call to `save`: either all of them are stored or none ([B9](backends.md#what-every-backend-guarantees)).
 
-If this call reaches the server days later, the new version still applies from the day after it was written. If the task's time has changed, days on which the user completed the old occurrence on another device then also show a missed new one. This is accepted.
+What the user sees on the day of a change:
+
+| Change | On that day |
+|---|---|
+| Only the text changes | Today's occurrences are shown with the new text. One that was already completed stays done and keeps the text that the user saw. |
+| The time changes from 8:00 to 14:00 | The occurrence at 14:00 is open. If the one at 8:00 was already completed, it is shown as done as well. If not, it is gone. |
+| The task is removed | Today's open occurrences are gone. Completed ones stay. |
+
+If the call reaches the server days later, the new version still applies from the day on which it was written. If the task's time has changed, days on which the user completed the old occurrence on another device then also show a missed new one. This is accepted.
 
 ### Versions that would never have an occurrence
 
 A first version or a replacement that would never have an occurrence isn't written, for example because its end is in the past or a one-time task is already over.
 The old versions still end.
 
-"Today" and "tomorrow" are local dates on the device.
+"Today" and "yesterday" are local dates on the device.
 
 ### Planned or open
 

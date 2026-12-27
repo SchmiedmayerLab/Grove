@@ -58,7 +58,7 @@ A one-time task whose start date is outside of its active period has no occurren
 
 In the third example, the Wednesday of the enrollment week is already over, so the first occurrence is three weeks after that Wednesday.
 
-A study passes in the date of the enrollment, plus an offset if it has one, as the [initial start date](behavior.md#the-start-date).
+A study passes in the date of the enrollment, plus an offset if it has one, as the [start date](behavior.md#the-start-date).
 The scheduler itself doesn't know what an enrollment is.
 
 ### Planned schedules
@@ -125,8 +125,10 @@ An example: a daily task moves from 8:00 to 9:00, and the change is registered o
 | Date | Occurrence | From |
 |---|---|---|
 | 9 February | 8:00 | old version |
-| 10 February | 8:00 | old version, which still applies on the day of the change |
+| 10 February | 9:00 | new version, which applies from the day of the change |
 | 11 February | 9:00 | new version |
+
+If the user already completed the task at 8:00 on 10 February, this completion is kept and shown too, see below.
 
 ### Adding what is stored
 
@@ -134,7 +136,7 @@ An occurrence is identified by the task identifier, the date and the time, if th
 All stored `Task`s with the same task identifier, date and time belong to it, no matter which version they point to.
 Their status decides whether the occurrence is open, done, skipped or failed, see [Status](data-format.md#status). An unsupported `Task` doesn't change anything.
 
-- **A completion without an occurrence.** A completion can have a date and time for which no version creates an occurrence, for example because the user completed something early and the schedule changed afterwards. It is then shown as a done occurrence of its own (R7), which lasts until the end of its day. A `Task` with another status isn't shown in this case.
+- **A completion without an occurrence.** A completion can have a date and time for which no version creates an occurrence, for example because the task moved to another time after the user had completed it. It is then shown as a done occurrence of its own (R7), which lasts until the end of its day. A `Task` with another status isn't shown in this case.
 - **Several completions.** If an occurrence has several completions, the one with the earliest `executionPeriod.end`, compared as points in time, counts wherever only one can be used. If two are equal, it is the one whose `id` comes first when compared character by character.
 - **The title.** A done occurrence is shown with the title and instructions of the version that its completion points to, because this is what the user saw. If that version is missing or its title can't be read, the version that creates the occurrence is used, then the version that applies on that date, and then the latest version with a title. All other occurrences use the version that creates them.
 

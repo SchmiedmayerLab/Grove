@@ -29,7 +29,7 @@ If a user has two devices, their completions are added together.
 | Old data | What happens |
 |---|---|
 | Completions (`Outcome`) | Each one becomes a `Task` with the status `completed`. |
-| Start dates of the schedules | The app passes them in as [initial start dates](behavior.md#the-start-date) when it registers its tasks in the new scheduler, so that "every 2 weeks" keeps its rhythm. See [Start dates](#start-dates). |
+| Start dates of the schedules | The app passes them in when it registers its tasks in the new scheduler, so that "every 2 weeks" keeps its rhythm. See [Start dates](#start-dates). |
 | The first day of each task | The app passes it in as the first day of the active period, so that the history starts at the right time. |
 | Old versions of tasks | Not imported. The device keeps them, see below. |
 | Values attached to tasks and outcomes | Not imported. |
@@ -45,7 +45,7 @@ The migration works per task, because an app can move its tasks at different tim
 Until a task has been imported, the app keeps showing it from the old scheduler.
 
 1. The new scheduler connects to the user's backend and catches up (R11).
-2. The app registers its task set, which contains the tasks that move now and all tasks that have moved before. Tasks that are left out would be [ended](behavior.md#what-happens-to-each-task). The tasks that move get their initial start dates and first days.
+2. The app registers its task set, which contains the tasks that move now and all tasks that have moved before. Tasks that are left out would be [ended](behavior.md#what-happens-to-each-task). The tasks that move get their start dates and first days.
 3. The migration reads the old completions of the tasks that move, and writes a `Task` for each of them.
 4. When these are stored, the device records that these tasks have moved. From then on, the app only shows them from the new scheduler, and the old one stops reminding about them.
 5. Every time the app starts, and once right after step 4, the migration looks for old completions of moved tasks that haven't been imported, and imports them. The user can complete something while the import is running, or in a screen that was already open during the switch.
@@ -79,6 +79,8 @@ For a task that is due every 2 or more weeks on a given weekday, the app passes 
 Weeks started on Sunday in some regions, so the new scheduler could otherwise choose the other week.
 
 If two devices have different start dates, the first one that is stored applies.
+
+This is only for tasks without a start date that the app knows. A study calculates the [start dates](behavior.md#the-start-date) of its tasks from the enrollment, also when they move to the new scheduler.
 
 ### Converting a completion
 
@@ -121,7 +123,7 @@ Such an import would also have to move the completions that were already migrate
 | `Task` | a Swift class for the definition | `ServiceRequest` in FHIR, a small Swift type in apps |
 | `Outcome` | one per event, can't be undone | a FHIR `Task`, several are possible, can be undone |
 | Identity of an occurrence | exact start `Date` | local date and time |
-| Changed task | applies at once, even in the middle of a day | applies from the next day |
+| Changed task | applies from that moment on, so earlier occurrences of the day stay as they were | applies to the whole current day |
 | Texts | `String.LocalizationValue` | stored translations, or the app's string catalog |
 | Schedules | anything `Calendar.RecurrenceRule` can express | the [supported schedules](occurrences.md#supported-schedules) |
 | Every N hours | any N | several times a day, if N divides 24 |
@@ -130,7 +132,7 @@ Such an import would also have to move the completions that were already migrate
 | Start of the week | depends on the user's region | Monday |
 | Completion policy `sameDay` | doesn't restrict anything, because it only checks that today is today | only on the day of the occurrence |
 | Completion policy `sameDayAfterStart` | from the start on, without an end, for the same reason | from the start until the end of that date |
-| A study changes the day on which a repeating schedule starts | existing participants move too | only new participants get the new day, see [The start date](behavior.md#the-start-date). An occurrence that `GroveStudy` has already scheduled for an event, such as the activation, keeps its day today as well. |
+| A study changes the day of a one-time task | participants whose task already has a day keep it | the task moves for everyone, see [The start date](behavior.md#the-start-date) |
 
 Months that the old scheduler skipped show up as missed for existing users.
 

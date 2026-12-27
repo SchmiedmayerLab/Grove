@@ -120,9 +120,9 @@ This is the current idea and not decided ([Q4](decisions.md#open-questions)).
 | `ServiceRequest.status` | Meaning | Written by |
 |---|---|---|
 | `active` | The version hasn't been ended. Its active period can be over or still in the future. | the scheduler and servers |
-| `revoked` | The version was ended. It still applies until the end of its active period. | the scheduler and servers |
+| `revoked` | The version was ended. It still applies on the dates in its active period. | the scheduler and servers |
 | `completed` | The same as `revoked`. | servers |
-| `entered-in-error` | The version was ended before its active period began. It creates no occurrences. | the scheduler and servers |
+| `entered-in-error` | The version was ended before its active period began, or on its first day. It creates no occurrences. | the scheduler and servers |
 
 Any other status makes the version unsupported.
 
@@ -179,7 +179,7 @@ A version without a valid mark was written by someone else, for example a server
 ### Replacing a version
 
 On 27 December 2026, revision 5 of the task set changes the wording.
-The scheduler ends the old version on the same day. These fields change or are added, and all others stay:
+The new version applies right away, so the last day of the old one is the day before. These fields of the old version change or are added, and all others stay:
 
 ```json
 {
@@ -194,12 +194,12 @@ The scheduler ends the old version on the same day. These fields change or are a
   ],
   "status": "revoked",
   "occurrenceTiming": {
-    "repeat": { "boundsPeriod": { "start": "2026-01-05", "end": "2026-12-27" } }
+    "repeat": { "boundsPeriod": { "start": "2026-01-05", "end": "2026-12-26" } }
   }
 }
 ```
 
-The new version applies from the next day. To keep this example short, it leaves out the completion policy, the reminder, the category, the translation and the instructions, which the scheduler writes again:
+This is the new version. To keep this example short, it leaves out the completion policy, the reminder, the category, the translation and the instructions, which the scheduler writes again:
 
 ```json
 {
@@ -233,7 +233,7 @@ The new version applies from the next day. To keep this example short, it leaves
           "valueDate": "2026-01-05"
         }
       ],
-      "boundsPeriod": { "start": "2026-12-28" },
+      "boundsPeriod": { "start": "2026-12-27" },
       "frequency": 1,
       "period": 2,
       "periodUnit": "wk",
@@ -314,13 +314,13 @@ If an occurrence has several `Task`s, `completed` counts before `cancelled`, and
 
 ## What may change after writing
 
-Everything that isn't listed here stays as it was written (R3, R4; **assumptions A17 and A18**).
+Everything that isn't listed here stays as it was written (R3, R4).
 When the scheduler changes one of these fields, it keeps all other fields, including the ones it doesn't know.
 
 | Resource | Change | When |
 |---|---|---|
 | `ServiceRequest` | `status` from `active` to `revoked`, and `boundsPeriod.end` is set to the last day on which the version applies | The version is replaced, or its task is removed. |
-| `ServiceRequest` | `status` from `active` to `entered-in-error` | The version is replaced or its task is removed before the active period has begun. |
+| `ServiceRequest` | `status` from `active` to `entered-in-error` | The version is replaced or its task is removed before the active period has begun, or on its first day. |
 | `ServiceRequest` | `grove-scheduler-ended-by` is added, together with one of the changes above | The scheduler ends the version. |
 | `Task` | `status` from `completed` to `entered-in-error`, with a new `lastModified` | The completion is undone. |
 | `Task` | `status` from `cancelled` or `failed` to `entered-in-error`, with a new `lastModified` | A server takes it back. |
@@ -331,7 +331,7 @@ Nothing is ever deleted, except when all data of a user is deleted.
 
 The user can still complete occurrences of a `revoked` version, as long as the completion policy allows it.
 
-An `entered-in-error` version creates no occurrences. It still provides the title for a completion that points to it, which can happen if the user completes something before its version applies.
+An `entered-in-error` version creates no occurrences. It still provides the title for a completion that points to it, which happens if the user completes something before the version is replaced on the same day.
 FHIR recommends `revoked` for this case. It can't be used here, because the active period would end before it starts, which FHIR doesn't allow.
 
 ## Ids
@@ -351,9 +351,9 @@ A `ServiceRequest` and a `Task` can have the same id. Ids are only compared, nev
 
 The resources are standard FHIR, so other software can read them. It misunderstands them in some places if it doesn't know this design:
 
-- **Without the start date**, it counts from the start of the active period and gets the wrong weeks. In the example above, it would expect 28 December 2026 instead of 4 January 2027.
+- **Without the start date**, it counts from the start of the active period and gets the wrong weeks. In the example above, it would probably expect 28 December 2026 instead of 4 January 2027.
 - **Without the occurrence extension**, it can't tell which occurrence a `Task` is about. The time of completion isn't enough.
-- **`revoked`** means "no further activity" in FHIR. Here, a version still applies until the end of its last day.
+- **`revoked`** means "no further activity" in FHIR. Here, the user can still complete earlier occurrences of that version.
 
 Software that calculates due dates from these resources has to follow [Schedules and occurrences](occurrences.md).
 

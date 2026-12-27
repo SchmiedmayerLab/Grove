@@ -42,10 +42,11 @@ A single resource that is overwritten would lose the history.
 The active period says when each version applied, and `replaces` links them.
 Every completion points to the version that the user saw, except for [migrated](migration.md) ones.
 
-It is decided that old definitions stay for the history. That every change writes a complete new resource that is never edited is **assumption A17**.
+This also applies to small changes such as a corrected typo. The new resource is complete, and the old one is only ended, never edited.
 
 *Rejected:*
 
+- Editing the texts of an existing resource. It would need fewer resources, but old completions would then show a text that the user never saw.
 - Version numbers in the resource as the only link. They say nothing about when a version applied.
 - FHIR's `meta.versionId`. The server assigns it, servers don't have to support it, and Firestore has nothing like it.
 - `relevantHistory` as the source for the active periods. It is meant for audit information, and reading it would require a third resource.
@@ -79,10 +80,10 @@ Occurrences are identified by local date and time, so completions still match af
 
 ### D8: Completions can be undone, and each one has its own id
 
-It is decided that completions can be undone. The rest is **assumption A18**.
-
 With one shared id per occurrence, a completion made offline would be refused if another device had undone an earlier one in the meantime.
-With separate ids and a status that only changes in one direction, the order in which devices sync doesn't matter.
+With separate ids and a status that only changes in one direction, the order in which devices sync doesn't matter, and the results of two devices are both kept.
+
+*Rejected:* one id per occurrence. Servers could count `Task`s directly, and it would be closer to the study guide.
 
 ### D9: The app decides what happens to the result of an undone completion
 
@@ -123,15 +124,51 @@ There is a Kotlin port of `GroveScheduler`. It is not a basis for this design, a
 
 Supporting everything that `Timing` can express would delay the first iteration. More can be added later, because unsupported schedules are reported and left untouched (R10).
 
+### D16: Changes apply right away
+
+A changed task applies from the beginning of the current day, and a removed one is gone at once.
+Corrections reach users immediately, and versions still need only dates, not times.
+
+The catch is that a user can see a task twice on the day of the change if its time has changed and they had already completed it.
+See [Possible later changes](#possible-later-changes).
+
+### D17: One revision number for all platforms
+
+An app has one revision number for its whole task set, and iOS and Android share it.
+An older app can then tell that a newer one has already updated the tasks, and users with both platforms see each task once.
+
+*Rejected:* a separate task set and revision per platform. A user with both would see every task twice.
+
+### D18: When a study moves a task, it moves for everyone
+
+If a new study revision changes on which day after the enrollment a task is due, this also applies to participants who are already in the study.
+All participants then follow the same revision.
+
+The catch is that someone who has already done a one-time task can get it again.
+See [Possible later changes](#possible-later-changes).
+
+## Possible later changes
+
+These were decided one way, but may be changed later. Don't build anything that makes them impossible, and don't present the current behavior as a guarantee.
+
+| Now | Possible later | See |
+|---|---|---|
+| Changes apply right away. | They apply from the next day. Nothing would change for the user in the middle of a day, and nobody would see a task twice. The catch is that corrections arrive a day late. In [Ending a version](behavior.md#ending-a-version), the last day would be today, and the new version would begin tomorrow. | D16 |
+| A study that moves a task moves it for everyone. | Only new participants get the new day. Nobody would get a survey twice, and running participants would keep their rhythm. The study would use an [initial start date](behavior.md#the-start-date). | D18 |
+| The app decides what happens to the result of an undone completion. | The scheduler marks the result as well. | D9 |
+| The server's version stays if a server and an app both change a task. | Any other rule. | D5 |
+| Tasks follow local time. | A task can have a fixed time zone. | D7 |
+| Reminders don't use a server push. | Servers can send a silent push after a completion. | D10 |
+| The migration imports no old versions. | An "import everything" mode. | D11 |
+
 ## Assumptions
 
 These details were filled in while writing these documents.
 Confirm or change them before they are implemented, and then move them to the decisions.
+Missing numbers have been decided: A1 became D16, A2 became D17, A17 became part of D3, and A18 part of D8.
 
 | | Assumption | Where |
 |---|---|---|
-| **A1** | A changed task applies from the next local day, not at once. | [Replacing a version](behavior.md#replacing-a-version) |
-| **A2** | An app passes one revision number for its whole task set, and all platforms share it. | [Registering tasks](behavior.md#registering-tasks) |
 | **A3** | Versions written by the scheduler have an id derived from the user, the task and the revision. | [Ids](data-format.md#ids) |
 | **A4** | In a month without a 29th, 30th or 31st, a task for that day is due on the last day of the month. | [One version](occurrences.md#one-version) |
 | **A5** | Weeks start on Monday everywhere. | [One version](occurrences.md#one-version) |
@@ -143,11 +180,9 @@ Confirm or change them before they are implemented, and then move them to the de
 | **A11** | The names of all extensions, code systems and codes. | [Data format](data-format.md) |
 | **A12** | Every platform calculates dates with its own implementation of the rules, not with its calendar library. | [Calculating occurrences](occurrences.md#calculating-occurrences) |
 | **A13** | A local time that doesn't exist moves forward, and one that exists twice is the first one. | [From local time to a point in time](occurrences.md#from-local-time-to-a-point-in-time) |
-| **A14** | An app can set an initial start date that is never compared later. | [The start date](behavior.md#the-start-date) |
+| **A14** | A task that comes from the old scheduler can have an initial start date, which is never compared later. | [The start date](behavior.md#the-start-date) |
 | **A15** | A new task has no occurrences before the day it is registered, unless the app restores an earlier schedule. | [Writing a first version](behavior.md#writing-a-first-version) |
 | **A16** | A reminder for a task that takes the whole day comes at 9:00. | [Reminders](behavior.md#reminders) |
-| **A17** | Every change writes a complete new `ServiceRequest`, which is only ever ended, never edited (R3). | [D3](#d3-every-change-creates-a-new-version) |
-| **A18** | Every completion has its own id, and undoing it is a status change in one direction (R4, R5). | [D8](#d8-completions-can-be-undone-and-each-one-has-its-own-id) |
 | **A19** | No stored name contains the name of the Swift module (R13). | [Rules](README.md#rules-that-must-not-be-broken) |
 | **A20** | Completing an occurrence that is already done writes another completion if the app passes a new result. | [Completing an occurrence](behavior.md#completing-an-occurrence) |
 
@@ -158,10 +193,10 @@ Confirm or change them before they are implemented, and then move them to the de
 - **Q1: Does a server have to accept a completion before it counts?** Some study platforms may need this. Backends can already report changes that the server hasn't confirmed, so an app could show them differently. Raised in [Grove#83](https://github.com/SchmiedmayerLab/Grove/issues/83).
 - **Q2: How does this fit the study guide?** Either the guide changes where the two [don't fit together](data-format.md#relation-to-the-grove-study-guide), or the scheduler converts its data. Also raised in Grove#83.
 - **Q3: Where is the format published?** The proposal is a new, general scheduler guide in [grove-fhir](https://github.com/SchmiedmayerLab/grove-fhir) that the study guide can build on.
-- **Q4: How are texts stored and chosen?** It is fixed that texts from data come as a dictionary of translations, and that an app can use its string catalog. Open are the storage format, which languages are stored for a text from the string catalog, how a device chooses a translation, and whether a change of wording creates a new version. See [Texts and translations](behavior.md#texts-and-translations).
+- **Q4: How are texts stored and chosen?** It is fixed that texts from data come as a dictionary of translations, and that an app can use its string catalog. Open are the storage format, which languages are stored for a text from the string catalog, and how a device chooses a translation. See [Texts and translations](behavior.md#texts-and-translations).
 - **Q5: What can an app attach to a task or a completion?** `GroveScheduler` allows any `Codable` value, and tags. Studies can use `instantiatesCanonical` to name the study component. Whether apps need more isn't clear.
 - **Q6: How does a whole task set end and start again?** A participant can leave a study and join it again at the same revision. The rules for registering can't express this, and the derived ids would be the same. One idea is to make the enrollment part of the set and of the task identifiers.
-- **Q7: How are the tasks of a study written down?** iOS and Android need the same task set, task identifiers, start dates and component names, or users with both see every task twice. One component can have several schedules, so the identifier has to contain the schedule too. The revision has to increase when the app maps the same study definition to other tasks, for example while its tasks [move step by step](migration.md#moving-tasks-step-by-step). The answer depends on Q6.
+- **Q7: How are the tasks of a study written down?** iOS and Android need the same task set, task identifiers, start dates and component names, or users with both see every task twice. One component can have several schedules, so the identifier has to contain the schedule too. The date of the enrollment has to be stored once per user, so that all devices calculate the same start dates. The revision has to increase when the app maps the same study definition to other tasks, for example while its tasks [move step by step](migration.md#moving-tasks-step-by-step). The answer depends on Q6.
 - **Q8: How do tasks work that users create themselves?** They aren't part of a set that every device knows. One idea is a task set per task, whose revision increases with every change.
 - **Q9: Are reminders grouped?** `GroveScheduler` can group them by task or by a custom name. This may need a field in the format.
 - **Q16: What are the two Firestore collections called?** iOS, Android and servers have to use the same names.
