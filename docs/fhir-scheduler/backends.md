@@ -75,7 +75,7 @@ enum Change: Sendable {
 | `complete` | A new `Task` with the status `completed` is stored. |
 | `undo` | A completion becomes `entered-in-error`, with this `lastModified`. |
 
-There is no general "update" or "delete". `TaskSetRevision` is a task set with its run and revision, and `FHIRDate` and `DateTime` are types from FHIRModels, the library that Grove uses for FHIR in Swift.
+There is no general "update" or "delete". `TaskSetRevision` is a task set with its run and, unless the whole run was ended, its revision, and `FHIRDate` and `DateTime` are types from FHIRModels, the library that Grove uses for FHIR in Swift.
 
 Deleting all data of a user isn't part of the interface. With a server, the server does it. The backend on the device offers its own function for it.
 
@@ -103,7 +103,7 @@ The scheduler therefore passes the ends of all old versions and the new version 
 **Calls without an effect.** A call can have no effect because another device was faster, or because the server refuses it.
 The backend reports every such call in `problems`, with its changes and the reason. The next snapshot shows what is really stored.
 
-- **If the call came from [registering](behavior.md#before-anything-is-written),** the scheduler registers again, but not endlessly. This also covers a removal: another device may have replaced the version in the meantime, and the new one still has to end.
+- **If the call came from [registering](behavior.md#before-anything-is-written) or from [ending a task set](behavior.md#ending-and-resuming-a-task-set),** the scheduler does this again, but not endlessly. This also covers a removal: another device may have replaced the version in the meantime, and the new one still has to end.
 - **If everything the call wanted to store is already there,** for example because two devices undid the same completion, the scheduler ignores the report.
 - **Otherwise,** it tells the app, because something that the user did wasn't stored.
 

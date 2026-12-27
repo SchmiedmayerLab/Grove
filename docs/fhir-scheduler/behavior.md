@@ -81,7 +81,7 @@ These terms are used in the rules:
 - **Late version:** a version with the status `active` whose registration mark has an older revision than the mark of another version of the same task. It comes from an app that was out of date, and arrived after the newer one.
 - **Latest version:** the version that applies on the latest date, using the order from [All versions of a task](occurrences.md#all-versions-of-a-task). Late versions and those that are `entered-in-error` are left out.
 - **Last written version:** the version with the latest `authoredOn`, compared as points in time. If two are equal, it is the one whose `id` comes last when compared character by character. Late versions are left out, but those that are `entered-in-error` count.
-- **A revision has written a version** if it is in the version's valid registration mark. **It has ended a version** if it is in its `grove-scheduler-ended-by`. Versions that are `entered-in-error` count here too.
+- **A revision has written a version** if it is in the version's valid registration mark. **It has ended a version** if it is in its `grove-scheduler-ended-by`. An entry there without a revision ended the whole run, and counts as newer than every revision of this run. Versions that are `entered-in-error` count here too.
 - **The set of a task** is the one in the valid registration mark with the newest revision. A task without any valid mark belongs to no set. A task keeps its set for good. To move it to another set, the app has to give it a new identifier.
 
 The scheduler goes through the tasks of the set. For each one, the first row that applies decides:
@@ -94,7 +94,7 @@ The scheduler goes through the tasks of the set. For each one, the first row tha
 | 4 | This revision has written one of them. Or it has ended one, and none has the status `active`. | Nothing. If this revision wrote the latest version, and that version has the status `active` but different content, it is reported as an error: the app forgot to increase the revision. |
 | 5 | Someone else acted last: the last written version has the status `active` and no valid registration mark, or it was ended without `grove-scheduler-ended-by`. | Nothing. This is normal and isn't reported. |
 | 6 | There are none, or all of them are `entered-in-error`. | A first version is written. |
-| 7 | The latest version has the status `active` and the same content. | Nothing. |
+| 7 | The latest version has the status `active`, the same content, and a registration mark from this run. | Nothing. |
 | 8 | Anything else. | The new version replaces the latest one. |
 
 In rows 4 to 7, the scheduler also ends late versions, if there are any. In row 8, all versions with the status `active` end anyway.
@@ -197,18 +197,31 @@ When a participant leaves a study, all of its tasks have to end, although the st
 The scheduler offers two functions for this. When they are used is up to the app or to `GroveStudy` (**assumption A21** for how they work).
 
 ```swift
-try await scheduler.end("https://example.org/my-app/task-sets/main", run: 1)
+try await scheduler.end("https://example.org/my-app/task-sets/main", run: 1, on: lastDate)
 try await scheduler.register(tasks, as: "https://example.org/my-app/task-sets/main", revision: 4, run: 2)
 ```
 
-- **Ending a set** ends all versions with the status `active` of all tasks that belong to it, whatever their revision is. It leaves out tasks for which a higher run has already written or ended a version.
-- **Resuming a set** means registering it with the next run. The tasks get new versions that apply from today. They keep their start dates, so "every 2 weeks" keeps its rhythm. There are no versions for the days in between, so nothing was missed on them. One-time tasks whose day is over aren't written again.
+**Ending a set** ends all versions with the status `active` of all tasks that belong to it, whatever their revision is.
+The app passes the date on which the user stopped taking part. From this date on, the tasks don't apply any more:
+
+1. Tasks for which a higher run has already written or ended a version are left out.
+2. A version whose active period begins on this date or later becomes `entered-in-error`. All others become `revoked`, with the day before as the last day, or their existing end if that is earlier.
+3. `grove-scheduler-ended-by` names the set and the run, but no revision. This keeps devices that don't know about it yet from bringing these tasks back with a newer revision.
+
+Like registering, ending first catches up with the server. If one of its changes has no effect because another device was faster, it runs again.
+A registration of this run that is still waiting for the server on this device is cancelled.
+
+**Resuming a set** means registering it with the next run. All of its tasks get new versions that apply from today, also if their content hasn't changed.
+They keep their start dates, so "every 2 weeks" keeps its rhythm. One-time tasks whose day is over aren't written again.
 
 The app has to make sure of three things, because only it knows whether the user is taking part:
 
-1. While the set is ended, it doesn't register it.
-2. Every device that learns that the set was ended calls `end` too. Another device may have registered a newer revision before it knew.
-3. All devices use the same run. It has to be stored once per user, like the date of the enrollment.
+1. The run, and the date on which each earlier run ended, are stored once per user, like the date of the enrollment.
+2. While the set is ended, the app doesn't register it.
+3. Every device that learns that a run was ended calls `end` for it, also if the set has already been resumed. It does this before it registers the next run. Another device may have added tasks to the old run in the meantime.
+
+The days between two runs aren't covered by any version, so nothing was missed on them.
+**Accepted:** if a device that didn't know about the end has replaced a version in the meantime, some of these days can stay covered and show up as missed.
 
 **Joining a study again.** `GroveStudy` lets the app choose what happens:
 
@@ -222,7 +235,7 @@ enum RejoinBehavior {
 ```
 
 - **`startOver`** needs nothing special from the scheduler. The enrollment is part of the task set and of the task identifiers, so a new enrollment has new tasks.
-- **`resume`** keeps the enrollment and registers its set with the next run.
+- **`resume`** keeps the enrollment, ends the earlier run and registers the set with the next one.
 
 ### Planned or open
 
