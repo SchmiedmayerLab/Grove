@@ -294,8 +294,8 @@ extension Questionnaire {
         public var observationExtraction: ObservationExtraction?
         /// The linkId of the top-level FHIR group this section was created from, if any.
         ///
-        /// `nil` for natively authored sections and for sections synthesized around
-        /// ungrouped top-level FHIR items. When set, a generated `QuestionnaireResponse`
+        /// `nil` for sections synthesized around ungrouped top-level FHIR items, and for
+        /// sections created without one unless they are hidden. When set, a generated `QuestionnaireResponse`
         /// wraps this section's answers in an item with this linkId, mirroring the
         /// questionnaire's structure.
         public var fhirGroupId: String?
@@ -315,7 +315,8 @@ extension Questionnaire {
         /// - parameter codes: The codes identifying the section's FHIR group.
         /// - parameter observationExtraction: How the section's FHIR group takes part in SDC observation extraction.
         /// - parameter fhirGroupId: The linkId of the FHIR group this section mirrors, if any.
-        /// - parameter isHidden: Whether the section is hidden from the user, with every task inside it.
+        /// - parameter isHidden: Whether the section is hidden from the user, with every task inside it. A hidden section is a FHIR
+        ///     group, which carries the mark, and takes `id` as its linkId without a `fhirGroupId`.
         public init(
             id: String,
             title: LocalizedText = "",
@@ -332,7 +333,7 @@ extension Questionnaire {
             self.shortTitle = shortTitle
             self.codes = codes
             self.observationExtraction = observationExtraction
-            self.fhirGroupId = fhirGroupId
+            self.fhirGroupId = fhirGroupId ?? (isHidden ? id : nil)
             self.isHidden = isHidden
             // we don't actually support section-level conditions, so instead we simply propagate the condition down into the tasks
             self.tasks = tasks.map { task in

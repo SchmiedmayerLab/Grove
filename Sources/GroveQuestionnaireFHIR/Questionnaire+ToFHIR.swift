@@ -6,7 +6,6 @@
 // SPDX-License-Identifier: MIT
 //
 
-private import FHIRModelsExtensions
 public import Foundation
 public import GroveFHIRContract
 public import GroveQuestionnaire
@@ -191,18 +190,13 @@ extension ModelsR4.Questionnaire {
         var items: [QuestionnaireItem] = []
         for section in questionnaire.sections {
             let (section, groupCondition) = section.withExportableConditions()
-            var sectionItems = try QuestionnaireItem.items(for: section, using: context)
+            let sectionItems = try QuestionnaireItem.items(for: section, using: context)
             guard !sectionItems.isEmpty else {
                 continue
             }
             guard let groupId = section.fhirGroupId else {
                 // A section synthesized around ungrouped top-level items is not a FHIR group;
                 // re-emitting it would publish a linkId nobody authored.
-                if section.isHidden {
-                    for index in sectionItems.indices where !sectionItems[index].hidden {
-                        sectionItems[index].extension = (sectionItems[index].extension ?? []) + [.hidden]
-                    }
-                }
                 items.append(contentsOf: sectionItems)
                 continue
             }

@@ -297,7 +297,7 @@ extension TaskView.ChoiceAnswering {
             let innerResponses = responses.view(
                 appending: QuestionnaireResponses.ResponsePath(taskId: task.id).appending(choiceOption: option.id)
             )
-            if config.followUpTasks.contains(where: { innerResponses.shouldEnable(task: $0) }) {
+            if config.followUpTasks.contains(where: { innerResponses.renders($0) }) {
                 isShowingFollowUpQuestionsSheet = true
             } else if !config.allowsMultipleSelection {
                 scrollToNextTask()

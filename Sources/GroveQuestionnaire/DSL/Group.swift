@@ -58,7 +58,7 @@ public struct Group: QuestionnaireComponent {
 }
 
 
-/// A group is nothing but a title and a condition over the items it encloses, so the modifiers
+/// A group is nothing but a title, a condition and a visibility over the items it encloses, so the modifiers
 /// describing an item that collects an answer are unavailable rather than quietly dropped.
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension Group {

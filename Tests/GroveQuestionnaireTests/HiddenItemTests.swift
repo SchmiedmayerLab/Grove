@@ -163,6 +163,19 @@ struct HiddenItemTests {
         #expect(Form.Section(id: "c", tasks: hidden.tasks).tasks.map(\.isHidden) == [false, false])
     }
 
+    /// A hidden section is exported as the group that carries the mark.
+    @Test
+    func aHiddenSectionIsAGroup() throws {
+        let url = try #require(URL(string: "https://example.org/fhir/Questionnaire/hidden"))
+        let form = Form(metadata: .init(id: "", url: url, version: "1.0.0", language: "en-US", title: "Hidden", explainer: ""), sections: [
+            .init(id: "private", tasks: [.init(id: "inner", title: "Inner", kind: .boolean)], isHidden: true),
+            .init(id: "", tasks: [.init(id: "other", title: "Other", kind: .boolean)])
+        ])
+        let items = try #require(ModelsR4.Questionnaire(form).item)
+        #expect(items.map { $0.linkId.value?.string } == ["private", "other"])
+        #expect(Self.marked(items) == ["private"])
+    }
+
     /// Initial and calculated values beneath a hidden group are recorded, exported and read by other conditions.
     @Test
     func hiddenItemsKeepTheirValues() throws {
