@@ -1,0 +1,272 @@
+<!--
+
+This source file is part of the Grove open-source project.
+
+SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+
+SPDX-License-Identifier: MIT
+
+-->
+
+# Schedules and occurrences
+
+This document defines which schedules the scheduler supports and how it calculates occurrences from them.
+Every platform has to get exactly the same result from the same resources.
+For the terms used here, see the [overview](README.md#terms).
+
+## Supported schedules
+
+A schedule is a FHIR `Timing` with a `repeat` element.
+The scheduler supports exactly the combinations below. A schedule with any other field or combination is unsupported (R10).
+
+| Schedule | Required | Optional |
+|---|---|---|
+| Once | `count: 1` | one `timeOfDay` |
+| Every N days | `frequency`, `period: N`, `periodUnit: d` | `timeOfDay` |
+| Every N weeks | `frequency`, `period: N`, `periodUnit: wk` | `timeOfDay`, `dayOfWeek` with one or more days |
+| Every N months | `frequency`, `period: N`, `periodUnit: mo` | `timeOfDay`, the day of the month |
+| Every N years | `frequency`, `period: N`, `periodUnit: a` | `timeOfDay` |
+
+Every schedule also has an active period in `boundsPeriod`, and usually a start date.
+
+- **`timeOfDay`** contains the local times on each due day. Without it, an occurrence takes the whole day.
+- **The day of the month** is the standard extension `http://hl7.org/fhir/StructureDefinition/timing-dayOfMonth` on `repeat`, with a `valuePositiveInt` from 1 to 31. It may appear once.
+- **`duration`** with `durationUnit` (`s`, `min` or `h`) says how long an occurrence lasts. Both can be added to any schedule with a `timeOfDay`, and the duration has to be more than 0. Without them, an occurrence lasts until the end of its day.
+- **`period`** has to be a positive whole number.
+- **`frequency`** says how many occurrences one period contains: the number of days in `dayOfWeek`, or 1 without them, multiplied by the number of times in `timeOfDay`, or 1 without them. A different value makes the schedule unsupported, because it's unclear which of the two is right.
+- **`dayOfWeek` and `timeOfDay`** must not contain duplicates.
+- **The start date** appears at most once, with a complete `valueDate` and nothing else.
+
+A one-time task whose start date is outside of its active period has no occurrence. This isn't an error.
+
+> [!NOTE]
+> The comments in FHIR R4 say that `frequency` and `period` cannot be used together with `dayOfWeek` or `timeOfDay`.
+> R4's own table of example timings combines them anyway ("Every day at 10am"), no R4 validation rule forbids it, and FHIR R5 removed the sentence.
+> This design therefore combines them.
+
+### Examples
+
+| Schedule | `repeat` | First occurrences |
+|---|---|---|
+| Every other week at 14:00, starting on the day of a study enrollment, which is Thursday, 7 January 2027 | `frequency: 1`, `period: 2`, `periodUnit: wk`, `timeOfDay: 14:00:00`, start date 2027-01-07 | 7 January, 21 January, 4 February |
+| Every third week on Wednesday at 9:00, starting in the week of the enrollment, which is Monday, 4 January 2027 | `frequency: 1`, `period: 3`, `periodUnit: wk`, `dayOfWeek: wed`, `timeOfDay: 09:00:00`, start date 2027-01-04 | 6 January, 27 January, 17 February |
+| The same, but the enrollment is on Thursday, 7 January 2027 | the same with start date 2027-01-07 | 27 January, 17 February, 10 March |
+| Every 3 months at 9:00, starting on 30 November 2026 | `frequency: 1`, `period: 3`, `periodUnit: mo`, `timeOfDay: 09:00:00`, start date 2026-11-30 | 30 November, 28 February, 30 May |
+| Every month on the 15th at 8:00, starting on 20 January 2027 | `frequency: 1`, `period: 1`, `periodUnit: mo`, day of the month 15, `timeOfDay: 08:00:00`, start date 2027-01-20 | 15 February, 15 March, 15 April |
+| Every 3 days at 8:00 and 20:00, starting on 1 March 2027 | `frequency: 2`, `period: 3`, `periodUnit: d`, `timeOfDay: 08:00:00, 20:00:00`, start date 2027-03-01 | 1 March at 8:00 and 20:00, 4 March at 8:00 and 20:00 |
+| Every year on 29 February, starting in 2028 | `frequency: 1`, `period: 1`, `periodUnit: a`, start date 2028-02-29 | 29 February 2028, 28 February 2029 |
+
+In the third example, the Wednesday of the enrollment week is already over, so the first occurrence is three weeks after that Wednesday.
+
+A study passes in the date of the enrollment, plus an offset if it has one, as the [initial start date](behavior.md#the-start-date).
+The scheduler itself doesn't know what an enrollment is.
+
+### Planned schedules
+
+The first iteration reports all of these as unsupported ([D12](decisions.md#d12-relative-schedules-belong-to-the-tasks-definition-and-come-later) for the first row, **assumption A6** for the others).
+
+| Schedule | How it would be stored |
+|---|---|
+| **Relative to a trigger**, such as 5 days after another task was completed, or after something the app recorded | See [Relative schedules](#relative-schedules-planned). |
+| **On the third Wednesday of every month** | `periodUnit: mo` together with `dayOfWeek: wed`, and a new extension on `repeat` for "the third". FHIR has no standard extension for it. |
+| **Every year on a date that differs from the start date** | FHIR has no standard way for it. Until then, the start date has to be on that day. |
+| **Every N hours**, where a day can't be divided by N | `periodUnit: h`, with a rule for the time of the first occurrence. Every 6 or 12 hours already works with several times in `timeOfDay`. |
+| **Several times a day at any time**, morning or evening, before meals | FHIR's `frequency` without `timeOfDay`, and `when`. This needs an answer to the question what identifies an occurrence without an exact time. |
+
+### Schedules that end
+
+A schedule that ends on a date has that date in `boundsPeriod.end`.
+**Assumption (A7):** "ends after 10 times" is converted into the date of the tenth occurrence, counted from the start date. If a day has several occurrences, the number must be a multiple of them.
+FHIR's `count` is only used for one-time tasks, because FHIR counts within the active period, so every new version would have to store how many are left.
+
+## Calculating occurrences
+
+All of this works on calendar dates in the Gregorian calendar and on local times.
+It involves no time zones, no daylight saving time and no language settings (R6, R9).
+
+**Assumption (A12):** every platform implements these rules itself, instead of using its calendar library. Calendar libraries can differ from them. Foundation, for example, skips a month that has no 31st.
+
+### One version
+
+Let `S` be the start date, or the start of the active period if there is none.
+`N` is the period.
+`day(x)` counts days from any fixed date, `month(x)` is year × 12 + month, and `monday(x)` is the Monday on or before `x`.
+
+The version has an occurrence on date `D` if `D` is in the active period, `D` is not before `S`, and this is true:
+
+| Schedule | Condition |
+|---|---|
+| Once | `D = S` |
+| Days | `day(D) − day(S)` is divisible by `N` |
+| Weeks | `(day(D) − day(monday(S))) div 7` is divisible by `N`, and the weekday of `D` is in `dayOfWeek`. Without `dayOfWeek`, it is the weekday of `S`. |
+| Months | `month(D) − month(S)` is divisible by `N`, and the day of `D` is the wanted day. That is the day of the month from the extension, or else the day of `S`. In a shorter month, it is the last day of that month (**assumption A4**). |
+| Years | the same as months with `12 × N`, always with the day of `S` |
+
+Weeks always start on Monday, on every device and in every region (**assumption A5**).
+
+A date that meets the condition has one occurrence for each `timeOfDay`, or one that takes the whole day.
+
+### All versions of a task
+
+Several versions of a task normally have active periods that don't overlap.
+They can still overlap for a while, for example when a new version has arrived on a device but the end of the old one hasn't.
+
+1. Collect all versions with the same task identifier, except those with the status `entered-in-error`.
+2. For each date, find the versions whose active period contains it. If there are several, use the one whose active period starts last. If these are equal, use the later `authoredOn`, compared as points in time. If these are equal too, use the `id` that comes last when compared character by character.
+3. Only this version creates occurrences on that date. If it is unsupported, there are none on that date, and the version is reported.
+
+An unsupported version is included in step 2 on purpose: something newer applies on these dates, and showing the old schedule instead would be wrong.
+It is only left out if its active period can't be read. See [What makes a resource unsupported](data-format.md#what-makes-a-resource-unsupported).
+
+The status doesn't matter here, except for `entered-in-error`, because the active period already says when a version applies.
+
+An example: a daily task moves from 8:00 to 9:00, and the change is registered on 10 February 2027.
+
+| Date | Occurrence | From |
+|---|---|---|
+| 9 February | 8:00 | old version |
+| 10 February | 8:00 | old version, which still applies on the day of the change |
+| 11 February | 9:00 | new version |
+
+### Adding what is stored
+
+An occurrence is identified by the task identifier, the date and the time, if there is one.
+All stored `Task`s with the same task identifier, date and time belong to it, no matter which version they point to.
+Their status decides whether the occurrence is open, done, skipped or failed, see [Status](data-format.md#status). An unsupported `Task` doesn't change anything.
+
+- **A completion without an occurrence.** A completion can have a date and time for which no version creates an occurrence, for example because the user completed something early and the schedule changed afterwards. It is then shown as a done occurrence of its own (R7), which lasts until the end of its day. A `Task` with another status isn't shown in this case.
+- **Several completions.** If an occurrence has several completions, the one with the earliest `executionPeriod.end`, compared as points in time, counts wherever only one can be used. If two are equal, it is the one whose `id` comes first when compared character by character.
+- **The title.** A done occurrence is shown with the title and instructions of the version that its completion points to, because this is what the user saw. If that version is missing or its title can't be read, the version that creates the occurrence is used, then the version that applies on that date, and then the latest version with a title. All other occurrences use the version that creates them.
+
+"Missed" is not a stored state. An occurrence is missed if it is over and still open.
+
+### From local time to a point in time
+
+The user interface, reminders and the completion policy need a point in time.
+It is calculated with the device's current time zone whenever it's needed, and never stored.
+**Assumption (A13):** the handling of clock changes in this list.
+
+- A local time that doesn't exist because the clocks go forward is moved forward by the length of the gap. In Berlin, 2:30 on 28 March 2027 becomes 3:30.
+- A local time that exists twice because the clocks go back is the first of the two.
+- An occurrence that lasts the whole day, or until the end of its day, ends where the next local date begins.
+- An occurrence with a duration ends that much later in elapsed time.
+
+## Completion policy
+
+The policy limits when the user may complete an occurrence.
+Its code comes from the code system `https://grovealliance.org/fhir/scheduler/CodeSystem/grove-scheduler-completion-policy`.
+"Today" is the current local date on the device.
+
+| Code | The occurrence can be completed |
+|---|---|
+| `anytime` | always, also before it starts |
+| `same-day` | when today is the date of the occurrence |
+| `after-start` | from its start on, without an end |
+| `same-day-after-start` | from its start until the end of that date |
+| `during` | from its start until its end |
+
+The policy is checked when the user completes something.
+It is never used to reject or hide a completion that is already stored.
+
+## Relative schedules (planned)
+
+> [!NOTE]
+> This isn't part of the first iteration.
+> It is described here so that the first iteration doesn't make it harder to add.
+
+Some tasks depend on something that happened: "take the survey 3 days after the walking test", or "ask about side effects every week, starting on the day of the first dose".
+What happened is called the trigger.
+
+It is decided that the rule belongs to the task's definition, and that an app doesn't create follow-up tasks itself.
+The rest of this section is a proposal (**assumption A9**).
+
+### Format
+
+The start date is given relative to a trigger instead of as a fixed date.
+FHIR has the standard extension `relative-date` for this. It takes the place of the date's value:
+
+```json
+{
+  "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-start",
+  "_valueDate": {
+    "extension": [
+      {
+        "url": "http://hl7.org/fhir/StructureDefinition/relative-date",
+        "extension": [
+          {
+            "url": "targetReference",
+            "valueReference": {
+              "type": "ServiceRequest",
+              "identifier": { "system": "https://example.org/my-app/tasks", "value": "walking-test" }
+            }
+          },
+          {
+            "url": "targetCode",
+            "valueCodeableConcept": {
+              "coding": [
+                {
+                  "system": "https://grovealliance.org/fhir/scheduler/CodeSystem/grove-scheduler-trigger",
+                  "code": "completed"
+                }
+              ]
+            }
+          },
+          {
+            "url": "offset",
+            "valueDuration": {
+              "value": 3,
+              "unit": "days",
+              "system": "http://unitsofmeasure.org",
+              "code": "d"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+- **Another task's completion** is named with `targetReference`, which contains the task identifier, and the code `completed`, as above.
+- **A recorded event** is named only with `targetCode` and a code for the kind of event, such as "first dose taken" or "study enrollment".
+- **Several possible triggers** are written as several start extensions. A study may need this when two tasks measure the same thing and both should lead to the same follow-up.
+
+The rest of the schedule stays the same, so this works for one-time and for repeating tasks.
+Every device calculates the same start date from what is stored. Nothing has to be created when the trigger happens.
+
+### Rules
+
+- The offset is added to the local date of the trigger. For a completion, this is the date in `executionPeriod.end` as it was written, which is why its UTC offset must never be changed (R12).
+- Every completed occurrence of the other task gets its own follow-up. If two follow-ups of the same task have the same date and time, they are one occurrence.
+- If a completion is undone, a follow-up that is still open disappears. A follow-up that was already completed stays (R7).
+- A task can be its own trigger. In the My Heart Counts study, for example, each completed ECG leads to another ECG 5 days later.
+
+### Recorded events
+
+A custom event has to be stored, because a device can only calculate a schedule if it knows what happened and when.
+It would be a third kind of stored resource, with the same rules as a completion: its own id, written once, and `entered-in-error` to take it back.
+It needs a code for the kind of event, the user, and the time with a UTC offset.
+
+`Observation` is the best candidate so far, because it has all of these fields, and FHIR describes it as also covering simple statements about a person.
+`Basic` has no status, so an event couldn't be taken back.
+Some events already have a resource of their own, for example `ResearchSubject.period.start` for a study enrollment.
+
+### What the first iteration has to do for this
+
+1. Treat a start extension without a `valueDate` as unsupported. It must not fall back to the start of the active period, which would show the task on a wrong date.
+2. Keep the UTC offset of every completion (R12).
+3. Allow a third resource type to be added to the [backends](backends.md) without changing the existing ones.
+
+### Still open
+
+- What happens if the trigger of a repeating schedule happens again: does a second series start next to the first one, or does it replace it?
+- Which version of a task applies to a follow-up whose trigger happened before that version existed?
+- Does the relative start have to be a `modifierExtension` on `occurrenceTiming`? Other FHIR software ignores an extension it doesn't know, and would show the task too early.
+- `relative-date` has the status "trial use", and HL7 has announced a successor called `relative-time`. The version used here comes from the extensions package `hl7.fhir.uv.extensions.r4` 5.x. FHIR R4 itself defines the same URL with different parts (`event`, `relationship` and `offset`).
+
+## Shared test cases
+
+The rules in this document need one set of test cases that Swift, Kotlin and servers all run: resources and a range of dates as the input, and the list of occurrences with their states as the expected result.
+The set should live next to the published format.
+It has to cover at least the tables above, overlapping and unsupported versions, completions without an occurrence, leap years, short months, and local times that don't exist or exist twice.
+It must not cover what is deliberately [not guaranteed](behavior.md#what-happens-to-each-task), such as who wins when a server and an app both change a task.

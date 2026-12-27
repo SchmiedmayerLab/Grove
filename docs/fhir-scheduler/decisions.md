@@ -1,0 +1,187 @@
+<!--
+
+This source file is part of the Grove open-source project.
+
+SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+
+SPDX-License-Identifier: MIT
+
+-->
+
+# Decisions and open questions
+
+This document records why the scheduler is designed the way it is.
+Read it before you suggest a different approach: the alternative may already have been considered.
+For the terms used here, see the [overview](README.md#terms).
+
+## Decisions
+
+All decisions were made in December 2026.
+
+### D1: All stored data is FHIR R4
+
+FHIR resources can be read by Swift, Kotlin and servers without inventing a format.
+The scheduler is meant as a FHIR scheduler for apps, not as an existing scheduler with a FHIR export.
+
+*Rejected:* our own format, with a conversion to FHIR for the exchange with servers. It would have needed two models and a specification for the conversion on every platform.
+
+### D2: Tasks are defined by `ServiceRequest`, and `Task` only stands for completions
+
+`ServiceRequest` has a field for a schedule. The R4 `Task` has none, and describes one piece of work instead of a repeating one.
+
+*Rejected:*
+
+- `Task` for the definition, with the schedule as an input value. No other FHIR software would find the schedule there.
+- One stored `Task` per occurrence whose status is updated. Repeating tasks have endless occurrences, and the stored ones go out of date.
+
+A completion points to its version with `focus`, which FHIR describes as the request that a `Task` works on. `basedOn` is for a higher-level request that led to it.
+
+### D3: Every change creates a new version
+
+A single resource that is overwritten would lose the history.
+The active period says when each version applied, and `replaces` links them.
+Every completion points to the version that the user saw, except for [migrated](migration.md) ones.
+
+It is decided that old definitions stay for the history. That every change writes a complete new resource that is never edited is **assumption A17**.
+
+*Rejected:*
+
+- Version numbers in the resource as the only link. They say nothing about when a version applied.
+- FHIR's `meta.versionId`. The server assigns it, servers don't have to support it, and Firestore has nothing like it.
+- `relevantHistory` as the source for the active periods. It is meant for audit information, and reading it would require a third resource.
+
+### D4: The start date is separate from the active period
+
+"Every 2 weeks" needs a date to count from, and this date has to survive when a new version starts on another day.
+The start date defaults to the day on which the task was first registered, and later versions keep it unless the app sets another one.
+FHIR has no standard extension for this.
+
+### D5: Servers can add and change tasks without the app
+
+A study team or a server may need to adapt a task for one participant.
+The scheduler therefore works only with what is in the resources (R8), and marks the versions it writes itself, so that it recognizes everything else as someone else's.
+
+Who wins if the server and the app both change a task is deliberately not specified. The implementation leaves the server's version alone.
+
+### D6: Each backend owns its storage
+
+Firestore already has a cache, a queue for unsent writes and live updates. Using them keeps the scheduler small.
+
+*Rejected:* one local copy and one sync engine inside the scheduler, with thin backends. It would behave the same everywhere by design, but it duplicates what Firestore does, stores everything twice, and has to be built again on Android.
+The shared [test suite](backends.md#what-every-backend-guarantees) is there to keep the backends consistent instead.
+
+### D7: Occurrences follow local time
+
+"9:00" means 9:00 wherever the user is.
+Occurrences are identified by local date and time, so completions still match after travelling, and on devices in different time zones.
+
+*Rejected:* a fixed time zone per task. It suits appointments, but a reminder from Berlin would arrive at midnight in California. It can be added later as an option.
+
+### D8: Completions can be undone, and each one has its own id
+
+It is decided that completions can be undone. The rest is **assumption A18**.
+
+With one shared id per occurrence, a completion made offline would be refused if another device had undone an earlier one in the meantime.
+With separate ids and a status that only changes in one direction, the order in which devices sync doesn't matter.
+
+### D9: The app decides what happens to the result of an undone completion
+
+Results can be questionnaire answers, health data or files, and the scheduler owns none of them.
+This may change later. The undone completion keeps its reference to the result to allow it.
+
+### D10: Reminders are scheduled by each device, without a server push
+
+This works with every backend.
+A device that hasn't refreshed may remind the user of something that is already done, which is accepted for now.
+Firestore doesn't avoid this by itself: it only delivers changes while the app is running.
+
+### D11: The migration imports completions and start dates, but no old versions
+
+Two devices have two separate histories of versions, which are hard to merge. Completions can simply be added together.
+The old store is kept so that a later release can import more.
+
+### D12: Relative schedules belong to the task's definition, and come later
+
+Every device can then calculate a follow-up from the stored completion.
+
+*Rejected:* the app creates the follow-up when it sees a completion. Two devices would create it twice or not at all, and undoing a completion would need a cleanup. `GroveStudy` works this way today.
+
+This isn't part of the first iteration, and neither are recorded events as triggers. Both have to be possible with the format from the start.
+
+### D13: Apps use small Grove types, not FHIR resources
+
+Most FHIR fields are optional, even those the scheduler requires.
+Checking a resource once when it's loaded keeps this out of apps and user interfaces.
+
+### D14: A new module next to the old one
+
+Apps can try the new scheduler, or parts of it, without rewriting everything at once.
+
+There is a Kotlin port of `GroveScheduler`. It is not a basis for this design, and the new scheduler doesn't have to be compatible with it.
+
+### D15: The common schedules of today's scheduler are enough at first
+
+Supporting everything that `Timing` can express would delay the first iteration. More can be added later, because unsupported schedules are reported and left untouched (R10).
+
+## Assumptions
+
+These details were filled in while writing these documents.
+Confirm or change them before they are implemented, and then move them to the decisions.
+
+| | Assumption | Where |
+|---|---|---|
+| **A1** | A changed task applies from the next local day, not at once. | [Replacing a version](behavior.md#replacing-a-version) |
+| **A2** | An app passes one revision number for its whole task set, and all platforms share it. | [Registering tasks](behavior.md#registering-tasks) |
+| **A3** | Versions written by the scheduler have an id derived from the user, the task and the revision. | [Ids](data-format.md#ids) |
+| **A4** | In a month without a 29th, 30th or 31st, a task for that day is due on the last day of the month. | [One version](occurrences.md#one-version) |
+| **A5** | Weeks start on Monday everywhere. | [One version](occurrences.md#one-version) |
+| **A6** | At first, these schedules of today's scheduler aren't supported: every N hours unless N divides 24, a certain weekday of a month such as the third Wednesday, a yearly date that differs from the start date, and other custom recurrence rules. | [Planned schedules](occurrences.md#planned-schedules) |
+| **A7** | "Ends after N times" is stored as an end date. | [Schedules that end](occurrences.md#schedules-that-end) |
+| **A8** | `cancelled` means skipped and `failed` means closed but not done. `completed` counts before `cancelled`, and `cancelled` before `failed`. | [Status](data-format.md#status) |
+| **A9** | The format and the rules for relative schedules. In particular, every completed occurrence gets its own follow-up. | [Relative schedules](occurrences.md#relative-schedules-planned) |
+| **A10** | How a migrated completion finds its occurrence. | [Converting a completion](migration.md#converting-a-completion) |
+| **A11** | The names of all extensions, code systems and codes. | [Data format](data-format.md) |
+| **A12** | Every platform calculates dates with its own implementation of the rules, not with its calendar library. | [Calculating occurrences](occurrences.md#calculating-occurrences) |
+| **A13** | A local time that doesn't exist moves forward, and one that exists twice is the first one. | [From local time to a point in time](occurrences.md#from-local-time-to-a-point-in-time) |
+| **A14** | An app can set an initial start date that is never compared later. | [The start date](behavior.md#the-start-date) |
+| **A15** | A new task has no occurrences before the day it is registered, unless the app restores an earlier schedule. | [Writing a first version](behavior.md#writing-a-first-version) |
+| **A16** | A reminder for a task that takes the whole day comes at 9:00. | [Reminders](behavior.md#reminders) |
+| **A17** | Every change writes a complete new `ServiceRequest`, which is only ever ended, never edited (R3). | [D3](#d3-every-change-creates-a-new-version) |
+| **A18** | Every completion has its own id, and undoing it is a status change in one direction (R4, R5). | [D8](#d8-completions-can-be-undone-and-each-one-has-its-own-id) |
+| **A19** | No stored name contains the name of the Swift module (R13). | [Rules](README.md#rules-that-must-not-be-broken) |
+| **A20** | Completing an occurrence that is already done writes another completion if the app passes a new result. | [Completing an occurrence](behavior.md#completing-an-occurrence) |
+
+## Open questions
+
+### Affect the data format
+
+- **Q1: Does a server have to accept a completion before it counts?** Some study platforms may need this. Backends can already report changes that the server hasn't confirmed, so an app could show them differently. Raised in [Grove#83](https://github.com/SchmiedmayerLab/Grove/issues/83).
+- **Q2: How does this fit the study guide?** Either the guide changes where the two [don't fit together](data-format.md#relation-to-the-grove-study-guide), or the scheduler converts its data. Also raised in Grove#83.
+- **Q3: Where is the format published?** The proposal is a new, general scheduler guide in [grove-fhir](https://github.com/SchmiedmayerLab/grove-fhir) that the study guide can build on.
+- **Q4: How are texts stored and chosen?** It is fixed that texts from data come as a dictionary of translations, and that an app can use its string catalog. Open are the storage format, which languages are stored for a text from the string catalog, how a device chooses a translation, and whether a change of wording creates a new version. See [Texts and translations](behavior.md#texts-and-translations).
+- **Q5: What can an app attach to a task or a completion?** `GroveScheduler` allows any `Codable` value, and tags. Studies can use `instantiatesCanonical` to name the study component. Whether apps need more isn't clear.
+- **Q6: How does a whole task set end and start again?** A participant can leave a study and join it again at the same revision. The rules for registering can't express this, and the derived ids would be the same. One idea is to make the enrollment part of the set and of the task identifiers.
+- **Q7: How are the tasks of a study written down?** iOS and Android need the same task set, task identifiers, start dates and component names, or users with both see every task twice. One component can have several schedules, so the identifier has to contain the schedule too. The answer depends on Q6.
+- **Q8: How do tasks work that users create themselves?** They aren't part of a set that every device knows. One idea is a task set per task, whose revision increases with every change.
+- **Q9: Are reminders grouped?** `GroveScheduler` can group them by task or by a custom name. This may need a field in the format.
+- **Q16: What are the two Firestore collections called?** iOS, Android and servers have to use the same names.
+
+### Affect the implementation
+
+- **Q10: What is the module called?** `GroveFHIRScheduler` has been suggested.
+- **Q11: Which system versions are supported?** `GroveScheduler` needs iOS 18, macOS 15 and watchOS 11. The new scheduler uses neither SwiftData nor `Calendar.RecurrenceRule`, so older versions are possible, except on watchOS: Grove can't use FHIRModels there with the lowered minimum versions.
+- **Q12: What happens to tasks and completions from before the user signed in?** Moving them into the user's data, or starting fresh.
+- **Q13: How do apps query and filter tasks?** SwiftData predicates aren't available any more.
+
+### Specific to My Heart Counts
+
+- **Q14: Are completions restored that were lost in earlier reinstalls?** The server still has the questionnaire answers and other results, so some of them could be rebuilt.
+- **Q15: What replaces the activation of a study per installation?** See [Migration](migration.md#before-my-heart-counts-can-switch).
+
+## To be tested before the format is final
+
+- The JSON examples with the official FHIR validator, once the profiles exist. So far, they have only been checked against the definitions of FHIR R4, and read and written again with FHIRModels.
+- The complete Firestore backend with its security rules in the Firebase emulator, see [Firebase](backends.md#firebase).
+- A trial import of real `GroveScheduler` data.
+- Whether scheduled notifications without a time zone move along when the user travels.
+- Whether Swift and Kotlin agree on local times that don't exist or exist twice.

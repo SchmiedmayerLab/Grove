@@ -1,0 +1,185 @@
+<!--
+
+This source file is part of the Grove open-source project.
+
+SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+
+SPDX-License-Identifier: MIT
+
+-->
+
+# Backends
+
+A backend stores the scheduler's resources for one user and tells the scheduler when they change.
+This document defines what every backend has to do, so that the scheduler behaves the same with all of them.
+For the terms used here, see the [overview](README.md#terms).
+
+## Who does what
+
+| The scheduler | The backend |
+|---|---|
+| keeps the current resources in memory | keeps them permanently |
+| calculates occurrences and states | doesn't know what an occurrence is |
+| decides what to write | writes it, now or as soon as it can |
+| knows nothing about networks or accounts | handles offline use, retries and the connection |
+
+The interface is small on purpose:
+
+```swift
+protocol SchedulerBackend: Sendable {
+    /// The exact text for `subject.reference` of this user.
+    var subject: String { get }
+
+    /// Sends all resources of the user once at the beginning, and again after every change.
+    /// The connection closes when the iteration ends.
+    var snapshots: AsyncStream<Snapshot> { get }
+
+    /// Calls to `save` that had no effect, and a lost connection that the backend can't restore by itself.
+    var problems: AsyncStream<BackendProblem> { get }
+
+    /// Stores changes that belong together. Returns when they can no longer get lost on this device,
+    /// also if they turn out to have no effect.
+    func save(_ changes: [Change]) async throws
+
+    /// Asks the server for everything it has now. Returns when a snapshot contains it.
+    /// Throws if the server can't be reached.
+    func catchUp() async throws
+}
+
+struct Snapshot: Sendable {
+    var serviceRequests: [ServiceRequest]
+    var tasks: [ModelsR4.Task]
+    /// Stored resources that couldn't be decoded, as JSON and with the reason.
+    var unreadable: [UnreadableResource]
+    /// Whether the backend has received everything that the server had when it connected.
+    /// Stays true until the backend is closed, also when the connection is lost.
+    var isCaughtUp: Bool
+    /// The ids of resources with changes that the server hasn't confirmed yet.
+    var unconfirmed: Set<String>
+}
+
+enum Change: Sendable {
+    case create(ServiceRequest)
+    case end(serviceRequest: String, lastDay: FHIRDate, by: TaskSetRevision)
+    case void(serviceRequest: String, by: TaskSetRevision)
+    case complete(ModelsR4.Task)
+    case undo(task: String, at: DateTime)
+}
+```
+
+| Change | Meaning in the [data format](data-format.md#what-may-change-after-writing) |
+|---|---|
+| `create` | A new `ServiceRequest` is stored. |
+| `end` | A version becomes `revoked` with this last day, and `grove-scheduler-ended-by` is added. |
+| `void` | A version becomes `entered-in-error`, and `grove-scheduler-ended-by` is added. |
+| `complete` | A new `Task` with the status `completed` is stored. |
+| `undo` | A completion becomes `entered-in-error`, with this `lastModified`. |
+
+There is no general "update" or "delete". `TaskSetRevision` is a task set and its revision, and `FHIRDate` and `DateTime` are types from FHIRModels, the library that Grove uses for FHIR in Swift.
+
+Deleting all data of a user isn't part of the interface. With a server, the server does it. The backend on the device offers its own function for it.
+
+The planned [recorded events](occurrences.md#recorded-events) will be a third list in the snapshot and additional kinds of changes.
+
+## What every backend guarantees
+
+| | Guarantee |
+|---|---|
+| **B1** | **Nothing is lost on the device.** When `save` returns without an error, the changes survive a restart of the app. The in-memory backend is the exception. |
+| **B2** | **Own changes are visible at once.** When `save` returns, the latest snapshot contains the changes, also when offline. |
+| **B3** | **Catching up is reported honestly.** `isCaughtUp` is only `true`, and `catchUp` only returns, after the server has answered. Data from a local cache is never enough. A backend without a server is always caught up. |
+| **B4** | **Creating never overwrites.** If a resource with the same id exists, the stored one stays. This is what lets two devices register the same revision (see [Ids](data-format.md#ids)). |
+| **B5** | **A status changes only once.** `end` and `void` only have an effect on an `active` version, and `undo` only on a `completed` `Task`. Later changes have no effect at all, so they don't change the last day either. |
+| **B6** | **Resources stay complete.** Fields and extensions that the backend or the scheduler doesn't know survive every write. Date and time values keep their exact text, including the UTC offset (R12). |
+| **B7** | **Everything arrives.** A resource that another device or a server has stored eventually appears in a snapshot, in any order. |
+| **B8** | **Users are separated.** A backend belongs to one user. A write that was started for one user never ends up with another one. |
+| **B9** | **One call to `save` is one unit.** Its changes are stored together or not at all, on the device and on the server. If one of them has no effect because of B4 or B5, none of them has. |
+
+**B9 protects a task from disappearing.** If only the end of the old version were stored, but not the new version, the task would be gone on all devices.
+The scheduler therefore passes the ends of all old versions and the new version in one call. Everything else is passed on its own, one resource at a time, so that one change can't block another.
+
+**B6 can't be met by decoding and encoding.** FHIRModels drops fields that it doesn't know. To end a version or undo a completion, a backend changes only the listed fields in the stored JSON.
+
+**Calls without an effect.** A call can have no effect because another device was faster, or because the server refuses it. There are two cases:
+
+- Everything the call wanted to store is already there: the resources with the same ids exist, the versions have been ended, and the completions undone. Two devices did the same thing. This is normal, and nothing is reported.
+- Anything else is reported in `problems`, with the changes of the call and the reason. If the call contained a new version, the scheduler [registers](behavior.md#before-anything-is-written) again. It only tells the app if this doesn't solve it.
+
+In both cases, the next snapshot shows what is really stored.
+
+Other devices may see changes from different calls in any order.
+The scheduler can handle a completion whose version is still missing, and versions that overlap for a while.
+
+All backends have to pass the same test suite, which checks B1 to B9 and runs the same user actions against each of them.
+
+## In memory
+
+Keeps everything in memory. For tests, previews and simulators.
+
+## On the device
+
+Keeps everything in files on the device, for apps without a server.
+Reinstalling the app or changing the device loses the data. An app that needs to avoid this needs a backend with a server.
+
+## Firebase
+
+Uses Firestore's own offline support: its local cache, its queue of unsent writes and its live updates.
+The scheduler doesn't keep a second copy on the device.
+
+- **Documents.** Every resource is one document, and every FHIR field is a Firestore field of the same name. The document's id is the resource's `id`. `ServiceRequest`s and `Task`s are in two collections below the user's document. All platforms have to use the same names for these collections, which aren't decided yet ([Q16](decisions.md#open-questions)).
+- **`save`** writes one batch, because a batch is stored completely or not at all. It must not wait for the result of the write, which only arrives when the server has answered, so completing a task offline would never finish. Instead, it returns as soon as the backend's own listener shows the change.
+- **`isCaughtUp`** becomes `true` when both collections have delivered a result that doesn't come from the cache. The listeners have to include metadata changes. Otherwise, Firestore doesn't report that the cached data is up to date, and registering waits forever.
+- **`unconfirmed`** contains the documents with pending writes.
+- **`catchUp`** queries both collections directly from the server.
+- **Refused writes.** After a restart of the app, Firestore doesn't report that a write from an earlier start was refused. The backend can tell from its listener: the write is no longer pending, and the document doesn't contain the change.
+
+### Security rules
+
+While a device is offline, it can't check whether a document exists, and Firestore lets the last write win.
+The rules on the server therefore have to enforce B4 and B5:
+
+1. A `ServiceRequest` or `Task` may be created if the document doesn't exist yet.
+2. An `active` `ServiceRequest` may become `revoked` together with a `boundsPeriod.end`, or `entered-in-error` with an unchanged `boundsPeriod`. In both cases, `grove-scheduler-ended-by` may be added. Nothing else may change.
+3. A `completed` `Task` may become `entered-in-error` with a new `lastModified`. Nothing else may change.
+4. Clients may not delete anything.
+
+Rule 2 can be written with Firestore's rules language: `diff().affectedKeys()` compares nested objects, and `removeAll()` in both directions finds changes in the list of extensions. This worked in the Firebase emulator while the design was reviewed, with a slightly different extension.
+
+Firestore allows a write if any matching rule allows it.
+An app with a general rule for everything below the user's document, such as My Heart Counts, has to exclude the scheduler's collections from it. Otherwise the stricter rules have no effect.
+
+### Signing out
+
+An app that clears the Firestore cache deletes unsent changes with it.
+Before it signs the user out, it should wait for pending writes, with a time limit, because the wait doesn't end while the device is offline.
+If the time runs out, it either keeps the cache, so that the changes are sent when the same user signs in again, or asks the user whether to lose them.
+Clearing the cache isn't needed to separate users.
+
+## Custom server (planned)
+
+> [!NOTE]
+> This isn't part of the first iteration.
+
+A server without Firebase needs two operations, whatever its interface looks like:
+
+- **Send changes.** The server applies the changes of one call together (B9), never overwrites an existing resource (B4) and only accepts the allowed status changes (B5). Sending the same call twice has no further effect.
+- **Get all changes since a certain point**, without missing any.
+
+Offline support is the same for every such server: resources in local files, a list of unsent changes, and retries.
+Grove should offer this as a shared helper, so that a new backend only has to implement the two operations.
+
+A FHIR server is one possible custom server. FHIR R4 doesn't require servers to offer everything this needs, in particular creating a resource with a client-defined id only if it doesn't exist, and a complete list of changes in a reliable order. This has to be checked for each server.
+
+## Servers that write resources
+
+A server can add tasks for a single user, change them or excuse the user from an occurrence, without involving the app.
+It has to follow the same [rules](README.md#rules-that-must-not-be-broken) as the scheduler. In particular:
+
+- To change a task, write a new version with its own `id`, set `replaces`, and end all versions of the task that have the status `active`. Do both together. Never edit a version (R3).
+- Don't end a version on a day in the future. An ended version can't be changed again, so nobody could end the task earlier. Write a change that is planned for later on that day.
+- The active periods of the old and the new version must not overlap, and must not leave out a day.
+- Leave out the registration mark and `grove-scheduler-ended-by`, unless the server registers a revision of the app's task set exactly as the app would.
+- Use the same task identifier for a changed task, and a new one for an additional task.
+- Only use [supported schedules](occurrences.md#supported-schedules), complete dates, and times in the form `09:00:00`. Apps report others, but can't show them.
+- To excuse the user from an occurrence, write a `Task` with the status `cancelled`, all [required fields](data-format.md#a-completion-task), and a `statusReason` if there is one.
+- Firestore's security rules don't apply to server libraries. Create documents with `create()` instead of `set()`, and check the current status in a transaction before you change it.

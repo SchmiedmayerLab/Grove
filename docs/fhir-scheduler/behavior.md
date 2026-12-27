@@ -1,0 +1,259 @@
+<!--
+
+This source file is part of the Grove open-source project.
+
+SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+
+SPDX-License-Identifier: MIT
+
+-->
+
+# Behavior
+
+This document describes what the scheduler does when an app uses it, and what it writes.
+For the terms used here, see the [overview](README.md#terms).
+The Swift code is a sketch. Names and signatures are not decided.
+
+## Working with tasks
+
+Apps work with small Grove types instead of raw FHIR resources.
+A resource is checked once, when it is loaded. After that, everything the scheduler needs is there, so an app never has to unwrap optional FHIR fields.
+The FHIR resource is available as a property for code that needs it.
+
+```swift
+let scheduler = FHIRScheduler(backend: backend, identifierSystem: "https://example.org/my-app/tasks")
+
+let bloodPressure = TaskDefinition(
+    id: "bp-weekly",
+    title: "Measure your blood pressure",
+    schedule: .weekly(every: 2, on: .monday, at: "09:00"),
+    completionPolicy: .sameDay,
+    reminder: .atStart
+)
+
+try await scheduler.register([bloodPressure], as: "https://example.org/my-app/task-sets/main", revision: 4)
+```
+
+```swift
+ForEach(scheduler.occurrences(on: today)) { occurrence in
+    TaskTile(occurrence) {
+        try await scheduler.complete(occurrence, result: reference)
+    }
+}
+```
+
+An occurrence has its state, its start and its end.
+`occurrence.task.serviceRequest` returns the FHIR resource.
+
+The app sets the `system` of its task identifiers once, and the `id` of a definition becomes the `value`.
+The text for `subject.reference` comes from the [backend](backends.md), because it belongs to the user.
+Both have to be the same on all platforms, because they are part of the [ids](data-format.md#ids).
+
+Anything the scheduler reports, such as an unsupported resource or a refused change, is logged and made available to the app.
+
+## Registering tasks
+
+An app registers its complete task set whenever it starts.
+It passes an identifier for the set and a revision, which is a whole number that it increases whenever something in the set changes (**assumption A2**).
+A study uses the revision of its study definition.
+
+All apps that register the same set share one count, also across platforms.
+The same revision has to mean the same tasks with the same content on iOS and on Android.
+
+### Before anything is written
+
+Registering first asks the backend to catch up with the server (R11).
+It also waits until the server has confirmed or refused all earlier changes that this device made to versions. Otherwise, the device could decide based on a version that another device has already replaced.
+
+If the server can't be reached, `register` returns, and the scheduler registers the tasks as soon as it has caught up.
+On a device that has never reached the server for this user, no registered tasks appear until then. On all other devices, the stored ones are shown.
+
+If a change is refused because another device was faster, registering runs again from the beginning.
+
+### What happens to each task
+
+These terms are used in the rules:
+
+- **Late version:** a version with the status `active` whose registration mark has a lower revision than the mark of another version of the same task. It comes from an app that was out of date, and arrived after the newer one.
+- **Latest version:** the version that applies on the latest date, using the order from [All versions of a task](occurrences.md#all-versions-of-a-task). Late versions and those that are `entered-in-error` are left out.
+- **Last written version:** the version with the latest `authoredOn`, compared as points in time. If two are equal, it is the one whose `id` comes last when compared character by character. Late versions are left out, but those that are `entered-in-error` count.
+- **A revision has written a version** if it is in the version's valid registration mark. **It has ended a version** if it is in its `grove-scheduler-ended-by`. Versions that are `entered-in-error` count here too.
+- **The set of a task** is the one in the valid registration mark with the highest revision. A task without any valid mark belongs to no set. A task keeps its set for good. To move it to another set, the app has to give it a new identifier.
+
+The scheduler goes through the tasks of the set. For each one, the first row that applies decides:
+
+| | The stored versions of the task | What happens |
+|---|---|---|
+| 1 | One of them is unsupported and isn't `entered-in-error`. | Nothing, and it is reported. |
+| 2 | The task belongs to a different set. | Nothing, and it is reported as an error. |
+| 3 | A newer revision has written or ended one of them. | Nothing. This app is out of date. |
+| 4 | This revision has written one of them. Or it has ended one, and none has the status `active`. | Nothing. If this revision wrote the latest version, and that version has the status `active` but different content, it is reported as an error: the app forgot to increase the revision. |
+| 5 | Someone else acted last: the last written version has the status `active` and no valid registration mark, or it was ended without `grove-scheduler-ended-by`. | Nothing. This is normal and isn't reported. |
+| 6 | There are none, or all of them are `entered-in-error`. | A first version is written. |
+| 7 | The latest version has the status `active` and the same content. | Nothing. |
+| 8 | Anything else. | The new version replaces the latest one. |
+
+In rows 4 to 7, the scheduler also ends late versions, if there are any. In row 8, all versions with the status `active` end anyway.
+
+After that, the scheduler ends the tasks that were removed from the set.
+These are all tasks that belong to the set and aren't registered any more, unless a newer revision has written or ended one of their versions.
+All their versions with the status `active` end. A task with an unsupported version is left alone and reported (R10).
+
+These rules were tested with a simulation of several devices, app revisions, time zones and lost connections.
+Change them only together with such a test, because small changes can make a task disappear or come back.
+
+**Accepted:** if a newer revision finds a task unchanged, it writes nothing, so the stored version keeps the older revision.
+An app whose revision lies between the two can then still change or remove the task. The newest app corrects this from the day on which it starts again. If the task was removed, the days in between stay without it, and a one-time task that was due on them is lost.
+
+> [!NOTE]
+> It is deliberately not guaranteed who wins when a server and an app both change a task.
+> The rules above describe what the scheduler does for now: it leaves the server's version alone.
+> The exception is a task that was removed from its set, which also ends for users whose version a server has adapted.
+> Every platform should do the same, but apps and servers shouldn't rely on it, and the shared test cases must not cover it.
+
+### What counts as the same content
+
+The scheduler compares what the app defined, not the JSON: title, instructions and their translations, category, schedule including its end, completion policy, reminder and study component.
+It doesn't compare the start of the active period, the authoring date or the registration mark.
+
+The start date is only compared if the app asks for a specific one, see below.
+
+Whether a change that only affects texts should create a new version is an open question ([Q4](decisions.md#open-questions)).
+Until it is answered, it does.
+
+### The start date
+
+An app has three choices:
+
+| The app | First version | Later versions |
+|---|---|---|
+| doesn't set a start date | the day of the first registration | keep it |
+| sets a start date | that date | use the date that the app sets. A different date is a change. |
+| sets an initial start date (**assumption A14**) | that date | keep the stored one. It is never compared. |
+
+An initial start date is for dates that are calculated from a point in time, such as the date of an enrollment, or that come from the old scheduler.
+Two devices can get different dates from the same point in time if they are in different time zones. The first one that is stored then applies to all of them.
+
+The catch is that a changed initial start date has no effect on users who already have the task.
+If a study moves a task from the second to the fourth day after the enrollment, only new participants get the new day. To move it for everyone, the app has to set a start date or use a new task identifier.
+
+### Writing a first version
+
+The active period begins today, or on the start date if that is in the future (**assumption A15**).
+A new task therefore has no occurrences in the past, even if its start date is.
+
+An app that restores a schedule that the user already had, such as during the [migration](migration.md), can pass an earlier first day.
+
+### Ending a version
+
+Replacing and removing a task both end versions, in the same way:
+
+1. Only versions with the status `active` change.
+2. If the active period hasn't begun yet, the version becomes `entered-in-error`.
+3. Otherwise, it becomes `revoked`. Its last day is today, or its existing end if that is earlier.
+4. `grove-scheduler-ended-by` is added.
+
+### Replacing a version
+
+1. All versions of the task that have the status `active` end. The one that applies today still does until the end of the day, so nothing changes for the user in the middle of a day (**assumption A1**).
+2. The new version applies from tomorrow. If the task had already ended before today, it applies from today. A start date in the future doesn't change this, because there are no occurrences before it anyway.
+3. `replaces` names the latest version that isn't `entered-in-error` after step 1.
+
+The ends of the old versions and the new version are passed to the backend in one call to `save`: either all of them are stored or none ([B9](backends.md#what-every-backend-guarantees)).
+
+If this call reaches the server days later, the new version still applies from the day after it was written. If the task's time has changed, days on which the user completed the old occurrence on another device then also show a missed new one. This is accepted.
+
+### Versions that would never have an occurrence
+
+A first version or a replacement that would never have an occurrence isn't written, for example because its end is in the past or a one-time task is already over.
+The old versions still end.
+
+"Today" and "tomorrow" are local dates on the device.
+
+### Planned or open
+
+- **Ending a whole set**, for example when a participant leaves a study, and starting it again at the same revision, has no solution yet ([Q6](decisions.md#open-questions)).
+- **Tasks that aren't part of a set**, for example reminders that users create themselves, don't fit the rules above, because every device would need to know the same set ([Q8](decisions.md#open-questions)).
+
+## Completing an occurrence
+
+Completing writes one `Task`, see [Data format](data-format.md#a-completion-task). These checks are made in this order:
+
+1. If the occurrence is already done on this device, the app gets the existing completion, and nothing is written. The exception is a call with a result that no completion refers to yet. This writes another completion, so that the result isn't lost (**assumption A20**).
+2. If the completion policy doesn't allow it, the app gets an error.
+3. Otherwise, a completion is written. This is also possible for a skipped or failed occurrence, which is then done.
+
+The completion counts right away. The scheduler doesn't wait for the server. Whether some servers need to accept a completion first is an open question ([Q1](decisions.md#open-questions)).
+
+The app can pass a reference to the result. The scheduler stores the reference, but doesn't read, upload or change the result itself.
+
+If two devices complete the same occurrence while they are offline, both completions are stored and keep their results. The occurrence shows as done once.
+A server that counts progress has to count done occurrences, not `Task`s.
+
+## Undoing a completion
+
+Undoing sets all completions of the occurrence that the device knows to `entered-in-error`.
+The occurrence is then open again, unless a server had marked it as skipped or failed.
+If no version creates an occurrence for that date and time any more, it disappears instead.
+Completing it again writes a new `Task` with a new id.
+
+| What happens | Result on all devices after syncing |
+|---|---|
+| Two devices complete the same occurrence offline | done |
+| One device undoes a completion while another one is offline | open |
+| One device undoes a completion, and another one completes the same occurrence offline, where it was still open | done, because the user did it again |
+| The same, but the other device already showed the occurrence as done | done if the app passed a new result, otherwise open |
+
+The result of an undone completion is left to the app.
+Undoing tells the app which results belonged to it, and the app decides what to do with them.
+This is current behavior and not a guarantee: the undone `Task` keeps its reference, so a later release could also mark the results.
+
+## Reminders
+
+Every device schedules its own reminders from what it knows. Nothing about them is stored except the setting in the task's definition.
+
+- There is a reminder for every open occurrence whose task has one, if the time of the reminder is in the future.
+- A reminder for a task that takes the whole day comes at 9:00, unless the task sets another time (**assumption A16**). This is the default in `GroveScheduler` too.
+- The reminder disappears when the device learns that the occurrence isn't open any more, or that its task has changed or ended. If a completion is undone before the reminder was due, it comes back.
+- The reminder's text is chosen when it's scheduled, so reminders are scheduled again when the language or the time zone changes.
+- Its identifier is built from the task identifier and the occurrence. It doesn't contain the module's name (R13).
+
+On Apple platforms, the system only keeps 64 scheduled notifications per app. The scheduler therefore only schedules the next ones, as `GroveScheduler` does today, and adds more whenever it refreshes.
+
+### Refreshing in the background
+
+The scheduler has one refresh function. It asks the backend to catch up with the server, updates the reminders, and then returns.
+If the server can't be reached, it updates the reminders from what is stored on the device.
+The scheduler's own background refresh calls it, and an app should call it whenever the system wakes it up in the background.
+
+A device that hasn't refreshed can remind the user of something they already did on another device. This is accepted for now.
+A server could prevent most of these cases with a silent push to the other devices, which would call the same refresh function. This is planned as a recommendation, not as a requirement.
+
+## Texts and translations
+
+> [!NOTE]
+> Localization isn't fully decided. This section describes the two requirements and the current idea.
+
+There are two ways to set a title or instructions:
+
+- **Texts from data**, for example from a study or a server: the app passes a `LocalizationsDictionary<String>`. All translations are stored in the `ServiceRequest`, and the device picks one when it shows the task.
+- **Texts from the app's string catalog**: the app passes a `LocalizedStringResource`. It is kept in memory and looked up whenever the task is shown. The `ServiceRequest` also contains the text, for other platforms and for servers.
+
+Still open is which languages the `ServiceRequest` contains for a text from the string catalog, and how a device chooses a translation.
+Two devices with different languages must write the same content for the same revision, so it can't simply be the device's language.
+
+The key of a string catalog entry, a `LocalizedStringResource` or a `String.LocalizationValue` is never stored.
+`GroveScheduler` does store them. This is why tasks created from data are hard to translate there, why changing the language creates a new version of each study task, and why an iOS update required a data migration.
+
+The language of the device never changes what is stored (R8).
+
+## Accounts
+
+A scheduler shows the data of one user at a time.
+
+- **Signing in** connects the scheduler to that user's data.
+- **Signing out** disconnects it, removes all reminders and clears the data from memory. It deletes nothing on the server.
+- An app that deletes its local data when the user signs out should first give the backend time to send its changes, see [Signing out](backends.md#signing-out).
+- If a user deletes the app, changes that haven't been sent are lost. This is accepted.
+
+What happens to tasks and completions from before the user signed in is an open question ([Q12](decisions.md#open-questions)).

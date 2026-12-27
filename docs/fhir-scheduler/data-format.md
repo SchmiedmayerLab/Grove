@@ -1,0 +1,377 @@
+<!--
+
+This source file is part of the Grove open-source project.
+
+SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+
+SPDX-License-Identifier: MIT
+
+-->
+
+# Data format
+
+The scheduler stores two kinds of FHIR R4 resources: a `ServiceRequest` for every version of a task, and a `Task` for everything that happened to an occurrence, which is usually a completion.
+This document lists the fields it uses and which of them may change.
+For the terms used here, see the [overview](README.md#terms).
+
+## A task: `ServiceRequest`
+
+This task belongs to revision 4 of an app's task set. It asks the user to measure their blood pressure every other Monday at 9:00.
+
+```json
+{
+  "resourceType": "ServiceRequest",
+  "id": "12ee949ea95c3343127d2ecb791242e8",
+  "extension": [
+    {
+      "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-registration",
+      "extension": [
+        { "url": "set", "valueUri": "https://example.org/my-app/task-sets/main" },
+        { "url": "revision", "valueUnsignedInt": 4 },
+        { "url": "version", "valueId": "12ee949ea95c3343127d2ecb791242e8" }
+      ]
+    },
+    {
+      "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-completion-policy",
+      "valueCode": "same-day"
+    },
+    {
+      "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-reminder",
+      "valueBoolean": true
+    }
+  ],
+  "identifier": [
+    { "system": "https://example.org/my-app/tasks", "value": "bp-weekly" }
+  ],
+  "status": "active",
+  "intent": "order",
+  "category": [
+    {
+      "coding": [
+        {
+          "system": "https://grovealliance.org/fhir/scheduler/CodeSystem/grove-scheduler-task-category",
+          "code": "measurement"
+        }
+      ]
+    }
+  ],
+  "code": {
+    "text": "Measure your blood pressure",
+    "_text": {
+      "extension": [
+        {
+          "url": "http://hl7.org/fhir/StructureDefinition/translation",
+          "extension": [
+            { "url": "lang", "valueCode": "de" },
+            { "url": "content", "valueString": "Blutdruck messen" }
+          ]
+        }
+      ]
+    }
+  },
+  "subject": { "reference": "Patient/example" },
+  "occurrenceTiming": {
+    "repeat": {
+      "extension": [
+        {
+          "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-start",
+          "valueDate": "2026-01-05"
+        }
+      ],
+      "boundsPeriod": { "start": "2026-01-05" },
+      "frequency": 1,
+      "period": 2,
+      "periodUnit": "wk",
+      "dayOfWeek": ["mon"],
+      "timeOfDay": ["09:00:00"]
+    }
+  },
+  "authoredOn": "2026-01-05T08:12:40+01:00",
+  "patientInstruction": "Sit down and rest for five minutes first."
+}
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `id` | yes | Identifies this version. See [Ids](#ids). |
+| `extension` | see below | The registration mark, the completion policy and the reminder. |
+| `identifier` | exactly one | The task identifier. It has a `system` and a `value`, and is the same in all versions of a task. |
+| `status` | yes | See [Status of a version](#status-of-a-version). |
+| `intent` | yes | Always `order`. |
+| `code.text` | yes | The title. |
+| `patientInstruction` | no | The instructions. |
+| `category` | no | The kind of task, for example to choose an icon. The codes are `questionnaire`, `measurement` and `medication`. An app uses its own code system for others. |
+| `subject` | yes | The user. FHIR requires it, so an app without accounts uses one fixed reference. |
+| `occurrenceTiming` | yes | The schedule and the active period. See [Schedules and occurrences](occurrences.md). |
+| `occurrenceTiming.repeat.boundsPeriod` | `start` yes, `end` no | The active period. `end` is included. While the status is `active`, it is the end of the schedule, if there is one. |
+| `replaces` | when there is one | The version that this one replaces. |
+| `authoredOn` | yes | When this version was written, with a time and a UTC offset. |
+| `instantiatesCanonical` | no | The study component that the task comes from, for example a questionnaire of the study. |
+| `language` | no | The language of the title and the instructions, without their translations. |
+
+Dates are always complete (`2027-01-04`). Local times always have the form `09:00:00`, without fractions of a second, from `00:00:00` to `23:59:59`.
+Revisions are whole numbers from 0 to 2,147,483,647, which is the limit of FHIR's `unsignedInt`.
+
+Titles and instructions carry their translations in the standard [`translation`](https://hl7.org/fhir/R4/extension-translation.html) extension.
+This is the current idea and not decided ([Q4](decisions.md#open-questions)).
+
+### Status of a version
+
+| `ServiceRequest.status` | Meaning | Written by |
+|---|---|---|
+| `active` | The version hasn't been ended. Its active period can be over or still in the future. | the scheduler and servers |
+| `revoked` | The version was ended. It still applies until the end of its active period. | the scheduler and servers |
+| `completed` | The same as `revoked`. | servers |
+| `entered-in-error` | The version was ended before its active period began. It creates no occurrences. | the scheduler and servers |
+
+Any other status makes the version unsupported.
+
+In these documents, a version **applies** on the dates in its active period. This is not the same as having the status `active`.
+
+### Extensions
+
+All URLs start with `https://grovealliance.org/fhir/scheduler/StructureDefinition/`.
+A standard FHIR extension is used wherever there is a suitable one.
+**Assumption (A11):** the names of the extensions, code systems and codes.
+
+| Extension | Where | Value | Without it |
+|---|---|---|---|
+| `grove-scheduler-start` | `occurrenceTiming.repeat` | `date`: the start date | The active period's start is used. |
+| `grove-scheduler-registration` | `ServiceRequest` | `set` (`uri`), `revision` (`unsignedInt`) and `version` (`id`): the [registration mark](#registration-mark) | The version was written by someone else. |
+| `grove-scheduler-ended-by` | `ServiceRequest` | `set` (`uri`) and `revision` (`unsignedInt`): the task set and the revision that ended this version | The version has the status `active`, or it was ended by someone else. |
+| `grove-scheduler-completion-policy` | `ServiceRequest` | `code`: when the user may complete an occurrence, see [Completion policy](occurrences.md#completion-policy) | `anytime` |
+| `grove-scheduler-reminder` | `ServiceRequest` | `boolean` `true`: remind when the occurrence starts, or at 9:00 if it takes the whole day. `time`: remind at this local time on the day of the occurrence. | No reminder. |
+| `grove-scheduler-occurrence` | `Task` | `date` (`date`) and `time` (`time`, optional): the occurrence that this `Task` is about | The `Task` doesn't belong to the scheduler and is ignored. |
+| `grove-scheduler-migrated-from` | `Task` | `task` (`string`), `effectiveFrom` (`dateTime`) and `start` (`dateTime`): the id and version of the task in the old scheduler, and the start of the old event | The completion wasn't [migrated](migration.md). |
+
+The extensions `grove-scheduler-start` and the standard `timing-dayOfMonth` (see [Supported schedules](occurrences.md#supported-schedules)) are the only ones that may appear inside `occurrenceTiming`.
+
+### What makes a resource unsupported
+
+Every `ServiceRequest` that a backend delivers belongs to the scheduler. If a backend stores other ones too, such as lab orders on a FHIR server, it has to leave them out.
+A `Task` belongs to the scheduler if it has the occurrence extension.
+
+A resource that belongs to the scheduler is unsupported (R10) if
+
+- it can't be decoded,
+- a required field is missing, or a field has a value that this document doesn't allow,
+- it has a `modifierExtension` or `implicitRules` that the scheduler doesn't know, because FHIR uses these to change the meaning of a resource,
+- a `ServiceRequest` has `doNotPerform: true` or any `asNeeded` value, or
+- `occurrenceTiming` contains anything that isn't described in [Schedules and occurrences](occurrences.md), including unknown extensions on nested fields.
+
+All other unknown fields and extensions are ignored when reading, and kept when writing.
+
+An unsupported resource is reported, and nothing about it is changed.
+A resource with the status `entered-in-error` isn't checked and never reported, so that a server can take back a mistake.
+
+- **An unsupported version** creates no occurrences, but still replaces older versions on the dates in its active period. The scheduler doesn't write new versions of its task. If a version can't be decoded, its identifier and its active period are read from the JSON as far as possible. Without a readable identifier, it affects no task. Without a readable active period, it replaces nothing.
+- **An unsupported `Task`** doesn't change its occurrence.
+
+### Registration mark
+
+The registration mark says that the scheduler wrote this version on behalf of an app, and from which revision of which task set.
+It is only valid if its `version` is the `id` of the resource that carries it. The mark never changes.
+A server that copies a version, edits the copy and stores it under a new id therefore doesn't have a valid mark, even if it copied the extension.
+
+A version without a valid mark was written by someone else, for example a server that adapted the task for one participant.
+[Registering tasks](behavior.md#registering-tasks) explains how the scheduler uses this.
+
+### Replacing a version
+
+On 27 December 2026, revision 5 of the task set changes the wording.
+The scheduler ends the old version on the same day. These fields change or are added, and all others stay:
+
+```json
+{
+  "extension": [
+    {
+      "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-ended-by",
+      "extension": [
+        { "url": "set", "valueUri": "https://example.org/my-app/task-sets/main" },
+        { "url": "revision", "valueUnsignedInt": 5 }
+      ]
+    }
+  ],
+  "status": "revoked",
+  "occurrenceTiming": {
+    "repeat": { "boundsPeriod": { "start": "2026-01-05", "end": "2026-12-27" } }
+  }
+}
+```
+
+The new version applies from the next day. To keep this example short, it leaves out the completion policy, the reminder, the category, the translation and the instructions, which the scheduler writes again:
+
+```json
+{
+  "resourceType": "ServiceRequest",
+  "id": "d064300634ad84221df8a65678171a6b",
+  "extension": [
+    {
+      "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-registration",
+      "extension": [
+        { "url": "set", "valueUri": "https://example.org/my-app/task-sets/main" },
+        { "url": "revision", "valueUnsignedInt": 5 },
+        { "url": "version", "valueId": "d064300634ad84221df8a65678171a6b" }
+      ]
+    }
+  ],
+  "identifier": [
+    { "system": "https://example.org/my-app/tasks", "value": "bp-weekly" }
+  ],
+  "replaces": [
+    { "reference": "ServiceRequest/12ee949ea95c3343127d2ecb791242e8" }
+  ],
+  "status": "active",
+  "intent": "order",
+  "code": { "text": "Measure your blood pressure twice" },
+  "subject": { "reference": "Patient/example" },
+  "occurrenceTiming": {
+    "repeat": {
+      "extension": [
+        {
+          "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-start",
+          "valueDate": "2026-01-05"
+        }
+      ],
+      "boundsPeriod": { "start": "2026-12-28" },
+      "frequency": 1,
+      "period": 2,
+      "periodUnit": "wk",
+      "dayOfWeek": ["mon"],
+      "timeOfDay": ["09:00:00"]
+    }
+  },
+  "authoredOn": "2026-12-27T17:30:00+01:00"
+}
+```
+
+The start date is still 5 January 2026, so the task keeps its rhythm: the last occurrence of the old version is on 21 December 2026, and the first one of the new version is on 4 January 2027.
+
+## A completion: `Task`
+
+This is the completion of the occurrence on 4 January 2027. Skipped and failed occurrences have the same fields.
+
+```json
+{
+  "resourceType": "Task",
+  "id": "5f0c7a52-3c0e-4b0e-9d59-0a4b1f6f7f11",
+  "extension": [
+    {
+      "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-occurrence",
+      "extension": [
+        { "url": "date", "valueDate": "2027-01-04" },
+        { "url": "time", "valueTime": "09:00:00" }
+      ]
+    }
+  ],
+  "status": "completed",
+  "intent": "order",
+  "focus": {
+    "reference": "ServiceRequest/d064300634ad84221df8a65678171a6b",
+    "identifier": { "system": "https://example.org/my-app/tasks", "value": "bp-weekly" }
+  },
+  "for": { "reference": "Patient/example" },
+  "executionPeriod": { "end": "2027-01-04T09:12:05+01:00" },
+  "authoredOn": "2027-01-04T09:12:05+01:00",
+  "lastModified": "2027-01-04T09:12:05+01:00",
+  "output": [
+    {
+      "type": { "text": "Result" },
+      "valueReference": { "reference": "Observation/example-blood-pressure" }
+    }
+  ]
+}
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `id` | yes | Identifies this `Task`. See [Ids](#ids). |
+| occurrence extension | yes | The local date, and the local time if the occurrence has one. |
+| `focus` | yes | `reference` is the version that the user completed. `identifier` is the task identifier. It alone decides which task this `Task` belongs to, so this works even if the version is missing or unsupported. |
+| `status` | yes | See the table below. |
+| `statusReason` | no | Why an occurrence was skipped, for example because a study excused the participant. |
+| `intent` | yes | Always `order`. |
+| `for` | yes | The user, the same as `ServiceRequest.subject`. |
+| `executionPeriod.end` | yes, if `completed` | When the user completed the occurrence, with the UTC offset of their device at that moment (R12). |
+| `authoredOn` | yes | When the resource was written, with a time and a UTC offset. |
+| `lastModified` | yes | When the resource last changed. FHIR doesn't allow it to be before `authoredOn`. If the device's clock says so, it is set to `authoredOn`. |
+| `output` | no | References to the results, such as questionnaire answers. FHIR requires a `type` for each. The scheduler writes the text `Result` and ignores it when reading. |
+
+The occurrence needs its own extension because a FHIR `dateTime` with a time must also have a time zone, and an occurrence has none (R6).
+
+### Status
+
+| `Task.status` | The occurrence is | Written by |
+|---|---|---|
+| `completed` | done | the scheduler |
+| `cancelled` | skipped, for example because a study excused the participant | servers |
+| `failed` | not done, but closed | servers |
+| `entered-in-error` | as if this `Task` didn't exist | the scheduler, when a completion is undone, or servers |
+
+A `Task` with any other status is unsupported.
+If an occurrence has several `Task`s, `completed` counts before `cancelled`, and `cancelled` before `failed`.
+**Assumption (A8):** the meaning of `cancelled` and `failed`, and this order.
+
+## What may change after writing
+
+Everything that isn't listed here stays as it was written (R3, R4; **assumptions A17 and A18**).
+When the scheduler changes one of these fields, it keeps all other fields, including the ones it doesn't know.
+
+| Resource | Change | When |
+|---|---|---|
+| `ServiceRequest` | `status` from `active` to `revoked`, and `boundsPeriod.end` is set to the last day on which the version applies | The version is replaced, or its task is removed. |
+| `ServiceRequest` | `status` from `active` to `entered-in-error` | The version is replaced or its task is removed before the active period has begun. |
+| `ServiceRequest` | `grove-scheduler-ended-by` is added, together with one of the changes above | The scheduler ends the version. |
+| `Task` | `status` from `completed` to `entered-in-error`, with a new `lastModified` | The completion is undone. |
+| `Task` | `status` from `cancelled` or `failed` to `entered-in-error`, with a new `lastModified` | A server takes it back. |
+
+Each status changes at most once. After that, the resource never changes again.
+
+Nothing is ever deleted, except when all data of a user is deleted.
+
+The user can still complete occurrences of a `revoked` version, as long as the completion policy allows it.
+
+An `entered-in-error` version creates no occurrences. It still provides the title for a completion that points to it, which can happen if the user completes something before its version applies.
+FHIR recommends `revoked` for this case. It can't be used here, because the active period would end before it starts, which FHIR doesn't allow.
+
+## Ids
+
+- **A version written by the scheduler** has a derived id, so that two devices that register the same revision write the same resource instead of two (**assumption A3**).
+  It is made from these four values, joined with line feeds and encoded in UTF-8: `subject.reference`, the identifier's system, the identifier's value, and the revision as a decimal number.
+  The id is the first 32 characters of the lowercase hexadecimal SHA-256 hash.
+- **A version written by a server** can have any valid FHIR id.
+- **A completion written by the scheduler** has a random UUID in lowercase. A [migrated](migration.md) completion has the id it had in the old scheduler, in lowercase.
+- **A `Task` written by a server** can have any valid FHIR id.
+
+The user is part of the derived id because FHIR ids have to be unique on a whole server. All devices therefore have to use exactly the same text in `subject.reference`.
+
+Ids are only compared, never taken apart.
+
+## What other FHIR software sees
+
+The resources are standard FHIR, so other software can read them. It misunderstands them in some places if it doesn't know this design:
+
+- **Without the start date**, it counts from the start of the active period and gets the wrong weeks. In the example above, it would expect 28 December 2026 instead of 4 January 2027.
+- **Without the occurrence extension**, it can't tell which occurrence a `Task` is about. The time of completion isn't enough.
+- **`revoked`** means "no further activity" in FHIR. Here, a version still applies until the end of its last day.
+
+Software that calculates due dates from these resources has to follow [Schedules and occurrences](occurrences.md).
+
+## Relation to the Grove study guide
+
+The [Grove Study Exchange](https://grovealliance.org/fhir/study/) guide also uses `Task` for one occurrence of a study component.
+It doesn't define when or how often occurrences are due, which is what this design adds.
+The two don't fit together yet:
+
+| | Study guide | This design |
+|---|---|---|
+| Context | Every `Task` names an enrollment, a protocol and an exact component version. | Works in apps without a study. The `ServiceRequest` can name the component. |
+| Open occurrences | Stored as `ready`. | Never stored (R2). |
+| Identity | Every occurrence has its own identifier. | The task identifier with the local date and time (R6). |
+| Time | A period with UTC offsets in which the occurrence may be done. | A local date and time. |
+| Completions | One `Task` per occurrence, and `completed` is final. | One `Task` per completion, and it can be undone (R4, R5). |
+| Undone completions | Not possible: `entered-in-error` isn't allowed, and only a `completed` `Task` may have an output. | `entered-in-error`, and the output stays. |
+| Result | Names an exact version of the result. | A plain reference, because Firestore has no resource versions. |
+| Participant | Named by an identifier. | Named by a reference. |
+
+Whether the study guide changes or the scheduler converts its data for the exchange is an open question ([Q2](decisions.md#open-questions)).
