@@ -94,7 +94,7 @@ extension ZoomableImageAnnotationView {
 
         /// How far the image is zoomed, relative to the size at which it fits.
         override var accessibilityValue: String? {
-            get { (zoomScale / minimumZoomScale).formatted(.percent.precision(.fractionLength(0))) }
+            get { Double(zoomScale / minimumZoomScale).formatted(.percent.precision(.fractionLength(0))) }
             set { super.accessibilityValue = newValue }
         }
 

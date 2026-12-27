@@ -251,6 +251,9 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
     private func openAnnotationEditor() -> XCUIElement {
         let canvas = app.descendants(matching: .any)["ImageAnnotationCanvas"].firstMatch
         XCTAssert(questionnaire.tap(app.buttons["OpenImageAnnotationEditor"]) { canvas.exists })
+        // The canvas takes strokes once the editor has selected a region to draw.
+        let region = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'AnnotationRegion:' AND isSelected == YES")).firstMatch
+        XCTAssert(region.waitForExistence(timeout: 10))
         XCTAssert(canvas.waitUntilSettled(timeout: 10))
         return canvas
     }

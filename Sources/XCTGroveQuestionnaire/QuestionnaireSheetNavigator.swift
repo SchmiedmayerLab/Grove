@@ -575,7 +575,24 @@ extension QuestionnaireSheetNavigator {
             XCTFail("The exit confirmation does not offer '\(choice.rawValue)'.", file: file, line: line)
             return
         }
+        guard choice != .discardAnswers else {
+            discardAnswers(timeout: timeout, file: file, line: line)
+            return
+        }
         XCTAssert(tap(option, timeout: timeout) { !option.exists }, "Tapping '\(choice.rawValue)' did nothing.", file: file, line: line)
+    }
+
+    /// Taps Discard in the confirmation, which has to close the questionnaire as well.
+    private func discardAnswers(timeout: TimeInterval, file: StaticString, line: UInt) {
+        let discard = exitOption(.discardAnswers)
+        let sheets = app.descendants(matching: .any).matching(identifier: "GroveQuestionnaireNavStack")
+        let sheetsBefore = sheets.count
+        XCTAssert(
+            tap(discard, timeout: timeout) { !discard.exists && sheets.count < sheetsBefore },
+            "Discarding the answers did not close the questionnaire.",
+            file: file,
+            line: line
+        )
     }
 
     /// Closes the questionnaire, throwing away whatever has been entered.
@@ -593,14 +610,7 @@ extension QuestionnaireSheetNavigator {
         let discard = exitOption(.discardAnswers)
         closeAndWait(timeout: timeout, until: { discard.exists }, file: file, line: line)
         if discard.exists {
-            let sheets = app.descendants(matching: .any).matching(identifier: "GroveQuestionnaireNavStack")
-            let sheetsBefore = sheets.count
-            XCTAssert(
-                tap(discard, timeout: timeout) { !discard.exists && sheets.count < sheetsBefore },
-                "Discarding the answers did not close the questionnaire.",
-                file: file,
-                line: line
-            )
+            discardAnswers(timeout: timeout, file: file, line: line)
         }
     }
 
