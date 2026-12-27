@@ -261,7 +261,8 @@ public struct QuestionnaireEnablement: Sendable {
     public struct Evaluation: Sendable {
         /// Every item instance, in document order. An item without a linkId has none.
         public let occurrences: [Occurrence]
-        /// The parts of the answers that do not count, in document order.
+        /// The parts of the answers that do not count. In each list of items, the items the Questionnaire does not have there
+        /// come first, and the others follow in the order of the Questionnaire.
         public let answerProblems: [AnswerProblem]
     }
 

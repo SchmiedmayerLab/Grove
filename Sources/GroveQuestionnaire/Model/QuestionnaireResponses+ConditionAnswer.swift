@@ -301,7 +301,7 @@ extension [ConditionAnswer] {
 
 extension DateComponents {
     /// The digits after the decimal point of the second, as the export writes them: none for a whole second.
-    fileprivate var fractionDigits: String {
+    var fractionDigits: String {
         guard let nanosecond, nanosecond > 0 else {
             return ""
         }

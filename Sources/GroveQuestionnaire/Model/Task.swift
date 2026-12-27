@@ -113,11 +113,10 @@ extension Questionnaire {
         /// Use ``Questionnaire/Condition/none`` to specify that the task does not have a condition and should always be enabled.
         ///
         /// A task's `enabledCondition` can reference any other task in the questionnaire, including tasks
-        /// that appear after this one. Conditions referencing the task they belong to, or forming a
-        /// reference cycle, evaluate as if the referenced response were absent.
-        /// If this is a nested task, the condition is first evaluated in the current nesting scope (i.e., the preceding nested questions, and their responses);
-        /// if it does not evaluate to `true` in this scope, it is evaluated again in the parent scope (where it can access the responses to all preceding tasks as well),
-        /// and if necessary in that scope's parent scope, and so on.
+        /// that appear after this one. The outcome of a condition that references the task it belongs to, or that is part of a
+        /// reference cycle, is unknown; the task is disabled unless its other conditions decide.
+        /// A referenced task that occurs several times, such as a follow-up question beneath each selected option, is read at its
+        /// nearest occurrence: among the tasks this one is nested beneath, then the last one before it, then the first one after it.
         public var enabledCondition: Condition
         /// Whether the task's response is read-only (FHIR `item.readOnly`).
         public var isReadOnly: Bool

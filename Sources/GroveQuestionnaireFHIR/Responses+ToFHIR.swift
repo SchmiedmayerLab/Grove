@@ -283,9 +283,8 @@ extension QuestionnaireResponses.Responses {
             guard !nested.isEmpty else {
                 return item
             }
-            // A parent without an answer of its own (e.g. an optional question that was
-            // skipped while an unconditional child was answered) carries the children on an
-            // answerless parent item, which FHIR permits.
+            // The items beneath a question are enabled only while it has an answer, which then carries them. Answers kept for a
+            // child of an unanswered question go on the item itself, where the pair rules report them.
             var parent = item ?? QuestionnaireResponseItem(linkId: task.id.asFHIRStringPrimitive())
             if var answers = parent.answer, !answers.isEmpty {
                 answers[0].item = (answers[0].item ?? []) + nested

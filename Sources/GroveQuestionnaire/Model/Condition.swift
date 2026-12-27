@@ -157,7 +157,7 @@ extension Questionnaire {
                 guard components.second != 60 || (components.nanosecond ?? 0) == 0 else {
                     return nil
                 }
-                let secondFraction = secondFraction ?? Self.fraction(ofNanosecond: components.nanosecond)
+                let secondFraction = secondFraction ?? components.fractionDigits
                 var components = components
                 components.nanosecond = nil
                 let hasDate = components.year != nil
@@ -183,16 +183,7 @@ extension Questionnaire {
                 whole.nanosecond = nil
                 self.type = nil
                 self.components = whole
-                self.secondFraction = Self.fraction(ofNanosecond: components.nanosecond)
-            }
-
-            private static func fraction(ofNanosecond nanosecond: Int?) -> String {
-                guard let nanosecond, nanosecond > 0 else {
-                    return ""
-                }
-                let digits = String(nanosecond)
-                let padded = String(repeating: "0", count: max(0, 9 - digits.count)) + digits
-                return String(padded.reversed().drop { $0 == "0" }.reversed())
+                self.secondFraction = components.fractionDigits
             }
         }
 
