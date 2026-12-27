@@ -125,7 +125,7 @@ Every component shares the modifiers below:
 | -------- | ------ |
 | ``QuestionnaireComponent/optional(_:)`` | The participant may skip it (FHIR `required`) |
 | ``QuestionnaireComponent/readOnly(_:)`` | Shown, not editable |
-| ``QuestionnaireComponent/hidden(_:)`` | Kept in the response but never rendered |
+| ``QuestionnaireComponent/hidden(_:)`` | Kept in the response but never rendered; on a ``Group`` or a question with nested items, this includes everything beneath it |
 | ``QuestionnaireComponent/enabledWhen(_:)`` | Shown only while the condition holds |
 | ``QuestionnaireComponent/subtitle(_:)`` / ``QuestionnaireComponent/help(_:)`` | Secondary text, guidance below the item |
 | ``QuestionnaireComponent/prefix(_:)`` / ``QuestionnaireComponent/shortTitle(_:)`` | Item numbering, abbreviated title |

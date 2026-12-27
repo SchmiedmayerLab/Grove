@@ -283,7 +283,11 @@ extension Questionnaire {
         public var title: LocalizedText
         /// An abbreviated title for constrained displays (SDC `shortText`).
         public var shortTitle: LocalizedText?
-        public var tasks: [Task]
+        public var tasks: [Task] {
+            didSet {
+                Self.passHiddenStateDown(to: &tasks, isSectionHidden: isHidden)
+            }
+        }
         /// The codes identifying the section's FHIR group (`item.code`).
         public var codes: [Task.Code]
         /// How the section's FHIR group takes part in SDC observation extraction.
@@ -330,19 +334,31 @@ extension Questionnaire {
             self.observationExtraction = observationExtraction
             self.fhirGroupId = fhirGroupId
             self.isHidden = isHidden
-            var hiddenTasks: Set<Task.ID> = []
             // we don't actually support section-level conditions, so instead we simply propagate the condition down into the tasks
             self.tasks = tasks.map { task in
                 var task = task
                 task.enabledCondition = task.enabledCondition && enabledCondition
-                // A nested task follows the question it is nested beneath.
-                if isHidden || task.parentTaskId.map({ hiddenTasks.contains($0) }) == true {
-                    task.isWithinHiddenItem = true
-                }
-                if task.isHidden {
-                    hiddenTasks.insert(task.id)
-                }
                 return task
+            }
+            Self.passHiddenStateDown(to: &self.tasks, isSectionHidden: isHidden)
+        }
+
+        /// Tells every task whether the section hides it or a question it is nested beneath does.
+        private static func passHiddenStateDown(to tasks: inout [Task], isSectionHidden: Bool) {
+            var hidden: Set<Task.ID> = []
+            var foundCount = -1
+            // A nested task usually follows its question, so the second pass finds nothing new and ends this.
+            while foundCount != hidden.count {
+                foundCount = hidden.count
+                for index in tasks.indices {
+                    let isWithin = isSectionHidden || tasks[index].parentTaskId.map { hidden.contains($0) } == true
+                    if tasks[index].isWithinHiddenItem != isWithin {
+                        tasks[index].isWithinHiddenItem = isWithin
+                    }
+                    if tasks[index].isHidden {
+                        hidden.insert(tasks[index].id)
+                    }
+                }
             }
         }
     }

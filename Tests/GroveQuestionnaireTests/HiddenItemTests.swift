@@ -127,6 +127,42 @@ struct HiddenItemTests {
         #expect(imported.sections.flatMap(\.tasks).allSatisfy(\.isHidden))
     }
 
+    /// A group declared in Swift is hidden with everything inside it, and exported with the mark on the group.
+    @Test
+    func aDeclaredGroupCanBeHidden() throws {
+        let url = try #require(URL(string: "https://example.org/fhir/Questionnaire/hidden"))
+        let form = Form(url: url, version: "1.0.0", language: "en-US", title: "Hidden") {
+            Section("page") {
+                Group("group") {
+                    BooleanQuestion("inner", "Inner")
+                }
+                .hidden()
+                BooleanQuestion("other", "Other")
+            }
+        }
+        let responses = QuestionnaireResponses(questionnaire: form)
+        #expect(try !Self.isShown("inner", in: responses))
+        #expect(try Self.isShown("other", in: responses))
+        #expect(Self.marked(try ModelsR4.Questionnaire(form).item) == ["group"])
+    }
+
+    /// The state follows the tasks and the section they are in, whatever the order of the tasks.
+    @Test
+    func theStateFollowsTheTasks() {
+        let nested = Form.Task(id: "nested", title: "Nested", kind: .boolean, parentTaskId: "question")
+        var section = Form.Section(id: "a", tasks: [nested, .init(id: "question", title: "Question", kind: .boolean)])
+        #expect(section.tasks.map(\.isHidden) == [false, false])
+        section.tasks[1].isHidden = true
+        #expect(section.tasks.map(\.isHidden) == [true, true])
+        #expect(section.tasks.map(\.isMarkedHidden) == [false, true])
+        section.tasks[1].isHidden = false
+        #expect(section.tasks.map(\.isHidden) == [false, false])
+        var hidden = Form.Section(id: "b", tasks: [nested], isHidden: true)
+        hidden.tasks.append(.init(id: "added", title: "Added", kind: .boolean))
+        #expect(hidden.tasks.map(\.isHidden) == [true, true])
+        #expect(Form.Section(id: "c", tasks: hidden.tasks).tasks.map(\.isHidden) == [false, false])
+    }
+
     /// Initial and calculated values beneath a hidden group are recorded, exported and read by other conditions.
     @Test
     func hiddenItemsKeepTheirValues() throws {

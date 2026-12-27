@@ -46,7 +46,8 @@ public struct Group: QuestionnaireComponent {
             id: id,
             title: .init(title),
             shortTitle: _core.shortTitle,
-            condition: _core.enabledCondition
+            condition: _core.enabledCondition,
+            isHidden: _core.isHidden
         )
         return content.flatMap { $0._makeTasks() }.map { task in
             var task = task
@@ -68,10 +69,6 @@ extension Group {
     /// Unavailable group modifier that diagnoses read-only groups.
     @available(*, unavailable, message: "A group collects no answer; mark the questions inside it read-only instead")
     public func readOnly(_: Bool = true) -> Self { self }
-
-    /// Unavailable group modifier that diagnoses hidden groups.
-    @available(*, unavailable, message: "A group is not rendered on its own; hide the questions inside it instead")
-    public func hidden(_: Bool = true) -> Self { self }
 
     /// Unavailable group modifier that diagnoses subtitles on groups.
     @available(*, unavailable, message: "A group carries only its title; put the explanation on an Instruction inside it")
