@@ -140,6 +140,8 @@ An app has three choices:
 | sets a start date | that date | use the date that the app sets. A different date is a change. |
 | sets an initial start date (**assumption A14**) | that date | keep the stored one. It is never compared. |
 
+A task has been registered if a revision has written a version of it, also if that version is `entered-in-error` because it was ended on its first day. In row 6, the start date therefore comes from the last written version, if it can be read. Otherwise, a task that is due once would come back if the user leaves a study on the first day and resumes it later.
+
 **A study** sets a start date, which is the date of the enrollment plus an offset.
 If a new study revision changes the offset, the task moves for all participants, also for those who are already in the study. Someone who has already done a one-time task gets it again if its new day isn't over yet.
 
@@ -251,6 +253,8 @@ Completing writes one `Task`, see [Data format](data-format.md#a-completion-task
 2. If the completion policy doesn't allow it, the app gets an error.
 3. Otherwise, a completion is written. This is also possible for a skipped or failed occurrence, which is then done.
 
+The completion points to the version that the user saw, also if the task has changed since then (D3). Whether it is allowed now depends on the current version.
+
 The completion counts right away. The scheduler doesn't wait for the server. Whether some servers need to accept a completion first is an open question ([Q1](decisions.md#open-questions)).
 
 The app can pass a reference to the result. The scheduler stores the reference, but doesn't read, upload or change the result itself.
@@ -320,7 +324,8 @@ The language of the device never changes what is stored (R8).
 ## Accounts
 
 A scheduler shows the data of one user at a time.
-Everything that waits belongs to the user for whom it was started. If the user signs out in the meantime, the call fails or is cancelled. It never continues with the data of the next user (B8).
+Everything that waits belongs to the user for whom it was started. If the user signs out in the meantime, the call fails or is cancelled, unless its change was already stored. It never continues with the data of the next user (B8).
+The same applies to an occurrence that is still on the screen. Two users can have the same task at the same time, so the scheduler checks whose occurrence it is.
 
 - **Signing in** connects the scheduler to that user's data.
 - **Signing out** disconnects it, removes all reminders and clears the data from memory. It deletes nothing on the server. The scheduler also forgets which task sets were registered, because they can belong to the user, such as the tasks of their study. The app registers them again for the next user (**assumption A22**).

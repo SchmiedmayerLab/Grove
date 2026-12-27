@@ -321,8 +321,8 @@ struct RegistrationPlannerTests {
         device.today = "2027-01-09"
         #expect(try device.register([Device.definition("v3")], revision: 5).map(\.count) == [1])
         #expect(try device.register([Device.definition("v2")], revision: 6).map(\.count) == [2])
-        let replaced = RegistrationPlanner.versionID(subject: "Patient/x", task: Device.task, revision: TaskSetRevision(set: Device.set, run: 1, revision: 3))
-        #expect(device.versions.last?.supported?.serviceRequest.replaces?.map(\.serviceRequestID) == [replaced])
+        // It isn't late any more after it was ended, and it is the one that applied on the last day before the change.
+        #expect(device.versions.last?.supported?.serviceRequest.replaces?.map(\.serviceRequestID) == ["late"])
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
@@ -334,6 +334,20 @@ struct RegistrationPlannerTests {
         device.today = "2027-01-09"
         #expect(try device.register([Device.definition("v4")], revision: 4).map(\.count) == [3])
         #expect(device.versions.last?.supported?.serviceRequest.replaces?.map(\.serviceRequestID) == ["current"])
+    }
+
+    /// Which version is the latest one depends on their ends after the change, not before it.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func replacedVersionIsTheLatestOneAfterTheChange() throws {
+        var device = Device(today: "2027-01-03")
+        try device.receive("v1", id: "ended", revision: 1, from: "2027-01-01", until: "2027-01-03", status: .revoked, authoredOn: "2027-01-01T08:00:00Z")
+        try device.receive("v1", id: "open", revision: 1, from: "2027-01-01", authoredOn: "2027-01-01T09:00:00Z")
+        try device.register([Device.definition("v4")], revision: 4)
+        let new = try #require(device.versions.last?.supported)
+        #expect(new.firstDay == "2027-01-04")
+        #expect(device.versions.first { $0.id == "open" }?.period?.lastDay == "2027-01-02")
+        #expect(new.serviceRequest.replaces?.map(\.serviceRequestID) == ["ended"])
     }
 
     /// Late versions are also ended if a server acted last, and together with a first version.
@@ -451,6 +465,22 @@ struct RegistrationPlannerTests {
         device.store.load(try LosslessJSONValue(parsing: Data(#"{"resourceType": "ServiceRequest", "id": "x", "status": "entered-in-error", \#(identifier)}"#.utf8)))
         device.today = "2027-01-06"
         #expect(try device.register([Device.definition("v2")], revision: 2).map(\.count) == [2])
+    }
+
+    /// The app voided the version, and it can't be decoded because of a field that has nothing to do with the scheduler.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func marksOfAVoidVersionThatCannotBeDecoded() throws {
+        var device = Device(today: "2027-01-05")
+        try device.register([Device.definition("v1")], revision: 1)
+        try device.end(run: 1, on: "2027-01-05")
+        var json = try #require(device.store.allJSON.first)
+        json["priority"] = .string("unknown")
+        device.store.load(json)
+        #expect(device.versions.first?.supported == nil)
+        #expect(device.versions.first?.registration == TaskSetRevision(set: Device.set, run: 1, revision: 1))
+        #expect(device.versions.first?.endedBy == TaskSetRevision(set: Device.set, run: 1, revision: nil))
+        #expect(try device.register([Device.definition("v1")], revision: 1, run: 2).count == 1)
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
@@ -583,6 +613,21 @@ struct RegistrationPlannerTests {
         #expect(try device.end(run: 1, on: "2027-01-18").isEmpty)
         #expect(try device.end(run: 2, on: "2027-02-10").count == 1)
         #expect(device.versions.last?.status == .void)
+    }
+
+    /// The user leaves on the first day, so the only version never applied. The start date is kept anyway.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func resumingAfterLeavingOnTheFirstDay() throws {
+        for (schedule, expected) in [(TaskSchedule.once(), 0), (.weekly(every: 2), 1)] {
+            var device = Device(today: "2027-01-05")
+            try device.register([Device.definition("v1", schedule)], revision: 4)
+            try device.end(run: 1, on: "2027-01-05")
+            #expect(device.versions.map(\.status) == [.void])
+            device.today = "2027-01-06"
+            #expect(try device.register([Device.definition("v1", schedule)], revision: 4, run: 2).count == expected)
+            #expect(device.versions.last?.supported?.schedule.start == .on("2027-01-05"))
+        }
     }
 
     /// Resuming writes all tasks again, also if a version of the earlier run is still active because its end hasn't arrived.

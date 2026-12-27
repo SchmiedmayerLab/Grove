@@ -141,7 +141,7 @@ This has three advantages: a call is stored completely or not at all (B9), savin
 
 - A line without an end is from a call that was interrupted. It is ignored, because that call never returned, and removed before the next line is written.
 - A file with a damaged line is reported and left as it is. It is never treated as empty, because that would overwrite the user's data. The same applies to a line that isn't a `Bundle`, which a newer version of the app may have written.
-- A file that can't be opened, for example because the device is locked, is read later.
+- A file that can't be opened, for example because the device is locked, is read later. Only if the system says that there is no file, it counts as empty.
 - A resource changes at most once (B5), so the file never gets larger than twice of what it has to contain. It doesn't have to be cleaned up.
 
 ## Firebase

@@ -88,6 +88,8 @@ extension TaskVersion {
         guard let title = TaskText(titleOf: serviceRequest) else {
             throw UnsupportedFormat("There is no title.")
         }
+        try serviceRequest.code?.text?.checkTexts()
+        try serviceRequest.patientInstruction?.checkTexts()
         guard serviceRequest.subject.reference?.value != nil else {
             throw UnsupportedFormat("There is no subject.")
         }
@@ -182,6 +184,25 @@ extension TaskText {
             translations[language] = translations[language] ?? content
         }
         self.init(value, language: language, translations: translations)
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension FHIRPrimitive where PrimitiveType == FHIRString {
+    /// Checks that neither the text nor one of its translations is empty or incomplete.
+    fileprivate func checkTexts() throws(UnsupportedFormat) {
+        guard value?.string.isEmpty == false else {
+            throw UnsupportedFormat("The title or the instructions are empty.")
+        }
+        for translation in extensions(for: SchedulerFormat.Extension.translation) {
+            guard case .code(let language) = try translation.onlyExtension(SchedulerFormat.Part.language)?.value,
+                  language.value?.string.isEmpty == false,
+                  let content = try translation.onlyExtension(SchedulerFormat.Part.content)?.value?.stringValue,
+                  content.value?.string.isEmpty == false else {
+                throw UnsupportedFormat("A translation is empty, or has no language.")
+            }
+        }
     }
 }
 

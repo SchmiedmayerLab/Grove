@@ -320,6 +320,22 @@ struct BackendTests {
         #expect(Self.summary(try await backend.catchUp()) == ["a active"])
     }
 
+    /// If the directory can't be opened, it looks as if there was no file.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func directoryThatCannotBeOpenedIsNotEmpty() async throws {
+        let fixture = Fixture(kind: .onDevice)
+        try await fixture.makeBackend().save([.create(try Self.version("a"))])
+        let backend = fixture.makeBackend()
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: fixture.directory.path)
+        await #expect(throws: (any Error).self) {
+            try await backend.catchUp()
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fixture.directory.path)
+        #expect(Self.summary(try await backend.save([.create(try Self.version("b"))])) == ["a active", "b active"])
+        #expect(Self.summary(try await fixture.makeBackend().catchUp()) == ["a active", "b active"])
+    }
+
     /// A call that fails stores nothing, and doesn't keep later ones from working.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test

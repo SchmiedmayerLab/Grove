@@ -28,10 +28,13 @@ struct ResourceLog: Sendable {
     /// Reads the file, or starts with no resources if there is none.
     init(file: URL) async throws {
         self.file = file
-        guard FileManager.default.itemExists(at: file) else {
+        let data: Data
+        do {
+            data = try Data(contentsOf: file)
+        } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile {
+            // Any other error means that there can be a file. `FileManager.fileExists` can't tell the two apart.
             return
         }
-        let data = try Data(contentsOf: file)
         let complete = data.lastIndex(of: Self.newline).map { data[...$0] } ?? Data()
         length = UInt64(complete.count)
         // Reading JSON takes the most time, so this uses all cores.
@@ -101,8 +104,14 @@ struct ResourceLog: Sendable {
         // Removes what an interrupted or failed call has left behind.
         try handle.truncate(atOffset: length)
         try handle.seek(toOffset: length)
-        try handle.write(contentsOf: line)
-        try handle.synchronize()
+        do {
+            try handle.write(contentsOf: line)
+            try handle.synchronize()
+        } catch {
+            // Nothing of a call that fails may stay behind.
+            try? handle.truncate(atOffset: length)
+            throw error
+        }
         length += UInt64(line.count)
     }
 }

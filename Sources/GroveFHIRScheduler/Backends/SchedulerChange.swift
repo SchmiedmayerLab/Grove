@@ -59,8 +59,8 @@ extension SchedulerChange {
     var fingerprint: String {
         switch self {
         case .create: "create \(reference)"
-        case .end(_, let lastDay, _): "end \(reference) \(lastDay)"
-        case .void: "void \(reference)"
+        case let .end(_, lastDay, revision): "end \(reference) \(lastDay) \(revision)"
+        case let .void(_, revision): "void \(reference) \(revision)"
         case .complete: "complete \(reference)"
         case .undo: "undo \(reference)"
         }

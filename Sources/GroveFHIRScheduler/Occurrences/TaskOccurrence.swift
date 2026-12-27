@@ -69,6 +69,8 @@ public struct TaskOccurrence: Identifiable, Hashable, Sendable {
     let duration: Swift.Duration?
     /// The id of the version that a new completion has to point to.
     let shownVersionID: String
+    /// The reference to the user. Two users can have the same task at the same time, so the id alone doesn't tell them apart.
+    let subject: String
 
     /// The local date.
     public var date: LocalDate {
@@ -128,19 +130,26 @@ extension TaskOccurrence.ID: Comparable {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension TaskOccurrence {
-    /// Creates the state of an occurrence that its task doesn't have any more, and that isn't completed.
-    init(reopening occurrence: TaskOccurrence) {
+    /// Creates the current state of an occurrence that a user has seen before.
+    ///
+    /// Whether it is completed and whether it can be completed now depends on the current state. What the user saw stays.
+    ///
+    /// - Parameters:
+    ///   - occurrence: The occurrence as the user saw it.
+    ///   - current: The current state, or `nil` if the task doesn't have the occurrence any more.
+    init(seen occurrence: TaskOccurrence, current: TaskOccurrence?) {
         self.init(
             id: occurrence.id,
-            state: .open,
+            state: current?.state ?? .open,
             title: occurrence.title,
             instructions: occurrence.instructions,
             version: occurrence.version,
-            completions: [],
-            statusReason: nil,
-            completionPolicy: occurrence.completionPolicy,
-            duration: occurrence.duration,
-            shownVersionID: occurrence.shownVersionID
+            completions: current?.completions ?? [],
+            statusReason: current?.statusReason,
+            completionPolicy: (current ?? occurrence).completionPolicy,
+            duration: (current ?? occurrence).duration,
+            shownVersionID: occurrence.shownVersionID,
+            subject: occurrence.subject
         )
     }
 }

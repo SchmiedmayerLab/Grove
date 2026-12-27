@@ -98,17 +98,17 @@ extension DateTime {
 extension Reference {
     /// The id of a `ServiceRequest`, if that is what the reference names. A server can add its address and a version.
     var serviceRequestID: String? {
-        guard let parts = reference?.value?.string.split(separator: "/", omittingEmptySubsequences: false),
-              let type = parts.lastIndex(of: "ServiceRequest"),
-              parts.indices.contains(type + 1) else {
+        guard var parts = reference?.value?.string.split(separator: "/", omittingEmptySubsequences: false).map(String.init) else {
             return nil
         }
-        let rest = parts[(type + 1)...]
-        guard rest.count == 1 || (rest.count == 3 && rest[type + 2] == "_history") else {
+        // The end is unambiguous, because an id can't be `_history`, but it can be `ServiceRequest`.
+        if parts.dropLast().last == "_history", parts.removeLast().isFHIRID {
+            parts.removeLast()
+        }
+        guard let id = parts.popLast(), id.isFHIRID, parts.last == "ServiceRequest" else {
             return nil
         }
-        let id = String(rest[type + 1])
-        return id.isFHIRID ? id : nil
+        return id
     }
 }
 

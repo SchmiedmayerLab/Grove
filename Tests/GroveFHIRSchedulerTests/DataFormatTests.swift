@@ -337,7 +337,13 @@ struct DataFormatTests {
     func unsupportedVersions() throws {
         let changes: [String: [String?]] = [
             "intent": [#""plan""#],
-            "code": [nil, #"{"coding": [{"code": "x"}]}"#, #"{"text": ""}"#],
+            "code": [
+                nil, #"{"coding": [{"code": "x"}]}"#, #"{"text": ""}"#,
+                #"{"text": "x", "_text": {"extension": [{"url": "@", "extension": [{"url": "lang", "valueCode": "de"}, {"url": "content", "valueString": ""}]}]}}"#,
+                #"{"text": "x", "_text": {"extension": [{"url": "@", "extension": [{"url": "content", "valueString": "y"}]}]}}"#
+            ],
+            "patientInstruction": [#""""#],
+            "category": [#"[{"coding": [{"system": "https://example.org/ä", "code": "x"}]}]"#],
             "identifier": [
                 nil, "[]", #"[{"value": "x"}]"#, #"[{"system": "https://example.org"}]"#, #"[{"system": "https://example.org", "value": "ä"}]"#,
                 #"[{"system": "https://example.org", "value": "a b"}]"#,
@@ -356,7 +362,8 @@ struct DataFormatTests {
         for (field, values) in changes {
             for value in values {
                 var json = try Self.example("version")
-                json[field] = try value.map { try LosslessJSONValue(parsing: Data($0.utf8)) }
+                let translation = "http://hl7.org/fhir/StructureDefinition/translation"
+                json[field] = try value.map { try LosslessJSONValue(parsing: Data($0.replacing("@", with: translation).utf8)) }
                 try Self.expectUnsupported(json, "\(field): \(value ?? "missing")")
             }
         }
@@ -414,7 +421,8 @@ struct DataFormatTests {
             "for": [nil],
             "executionPeriod": [nil, #"{"start": "2027-01-04T09:12:05+01:00"}"#, #"{"end": "2027-01-04"}"#],
             "authoredOn": [nil, #""2027-01-04""#],
-            "lastModified": [nil, #""2027-01-04""#],
+            "lastModified": [nil, #""2027-01-04""#, #""2027-01-04T09:12:04+01:00""#],
+            "output": [#"[{"type": {"text": "x"}, "valueReference": {"reference": "x"}, "modifierExtension": [{"url": "https://example.org/x", "valueBoolean": true}]}]"#],
             "modifierExtension": [#"[{"url": "https://example.org/x", "valueBoolean": true}]"#],
             "implicitRules": [#""https://example.org/rules""#],
             "extension": [
@@ -441,7 +449,9 @@ struct DataFormatTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: [
         ("ServiceRequest/a", "a"), ("https://example.org/fhir/ServiceRequest/a", "a"), ("ServiceRequest/a/_history/3", "a"),
-        ("ServiceRequest/", nil), ("ServiceRequest", nil), ("Task/a", nil), ("ServiceRequest/a/b", nil), ("", nil)
+        ("ServiceRequest/ServiceRequest", "ServiceRequest"), ("https://example.org/ServiceRequest/ServiceRequest/_history/_history", nil),
+        ("ServiceRequest/", nil), ("ServiceRequest", nil), ("Task/a", nil), ("ServiceRequest/a/b", nil), ("", nil),
+        ("ServiceRequest/a/_history/", nil), ("ServiceRequest/a/_history", nil), ("ServiceRequest/a/x/3", nil), ("ServiceRequest/a_b", nil)
     ])
     func referenceToAVersion(text: String, id: String?) {
         #expect(Reference(reference: FHIRPrimitive(FHIRString(text))).serviceRequestID == id)

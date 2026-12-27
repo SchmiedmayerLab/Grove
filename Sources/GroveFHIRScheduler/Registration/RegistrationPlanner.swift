@@ -177,7 +177,8 @@ struct RegistrationPlanner: Sendable {
             return
         }
         guard let latest = stored.latest, let latestVersion = latest.supported else { // 6
-            let startDate = definition.schedule.startDate(stored: nil, today: today)
+            // A task that was ended on its first day never applied, but it has started. Without this, a task that is due once would come back.
+            let startDate = definition.schedule.startDate(stored: stored.lastWritten?.supported?.storedSchedule.startDate, today: today)
             let version = makeVersion(definition, of: task, as: revision, startDate: startDate, firstDay: max(today, startDate), replacing: nil)
             if let version {
                 plan.units.append(endsOfLateVersions + [.create(version)])
@@ -208,27 +209,25 @@ struct RegistrationPlanner: Sendable {
         // Another device can have ended a version later than yesterday, if it is already tomorrow there. That can't be changed any more.
         let lastDays = stored.versions.compactMap { $0.status == .ended ? $0.period?.lastDay : nil }
         let firstDay = lastDays.max().map { max(today, $0.adding(days: 1)) } ?? today
-        let voided = ends.compactMap { change in
-            if case .void(let id, _) = change { id } else { nil }
-        }
-        let excluded = Set(voided + stored.late.map(\.id))
+        let late = Set(stored.late.map(\.id))
+        let versionsAfterwards = stored.versions.filter { !late.contains($0.id) }.map { $0.status == .active ? $0.ended(on: yesterday) : $0 }
         let version = makeVersion(
             definition,
             of: task,
             as: revision,
             startDate: definition.schedule.startDate(stored: storedStartDate, today: today),
             firstDay: firstDay,
-            replacing: TaskHistory.latest(of: stored.versions.filter { !excluded.contains($0.id) })?.id
+            replacing: TaskHistory.latest(of: versionsAfterwards)?.id
         )
         return ends + (version.map { [.create($0)] } ?? [])
     }
 
     /// The change for "Ending a version".
     private func end(_ version: StoredVersion, on lastDay: LocalDate, by revision: TaskSetRevision) -> SchedulerChange {
-        guard let period = version.period, period.firstDay <= lastDay else {
+        guard let lastDay = version.ended(on: lastDay).period?.lastDay else {
             return .void(serviceRequest: version.id, revision: revision)
         }
-        return .end(serviceRequest: version.id, lastDay: min(lastDay, period.lastDay ?? lastDay), revision: revision)
+        return .end(serviceRequest: version.id, lastDay: lastDay, revision: revision)
     }
 
     /// The new version, or `nil` if it would never have an occurrence.

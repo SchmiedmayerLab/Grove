@@ -124,7 +124,7 @@ A platform has to check the text as it was stored, before its FHIR library can c
 
 Titles and instructions carry their translations in the standard [`translation`](https://hl7.org/fhir/R4/extension-translation.html) extension.
 This is the current idea and not decided ([Q4](decisions.md#open-questions)).
-A text or a translation is never empty, because FHIR doesn't allow that.
+A text or a translation is never empty, because FHIR doesn't allow that, and every translation has a language.
 
 ### Status of a version
 
@@ -167,7 +167,7 @@ A resource that belongs to the scheduler is unsupported (R10) if
 - it can't be decoded, or its FHIR library drops or changes something that this document forbids, such as an unknown field in the schedule,
 - a required field is missing, or a field has a value that this document doesn't allow,
 - one of the scheduler's own extensions is incomplete, has an unknown value, or appears twice,
-- it has a `modifierExtension` or `implicitRules` that the scheduler doesn't know, because FHIR uses these to change the meaning of a resource,
+- it has a `modifierExtension` or `implicitRules` that the scheduler doesn't know, because FHIR uses these to change the meaning of a resource. This includes a `modifierExtension` on an `output`,
 - a `ServiceRequest` has `doNotPerform: true` or any `asNeeded` value, or
 - `occurrenceTiming` contains anything that isn't described in [Schedules and occurrences](occurrences.md), including unknown extensions on nested fields.
 

@@ -60,12 +60,17 @@ struct TaskHistory: Sendable {
 /// The state of all tasks, calculated from the stored resources only (R8).
 @available(iOS 18, macOS 15, watchOS 11, *)
 struct SchedulerState: Sendable {
+    /// The reference to the user.
+    private let subject: String
     private(set) var histories: [TaskIdentifier: TaskHistory] = [:]
     private(set) var unsupported: [UnsupportedResource] = []
 
-    init() {}
+    init() {
+        subject = ""
+    }
 
-    init(_ snapshot: SchedulerSnapshot) {
+    init(_ snapshot: SchedulerSnapshot, subject: String = "") {
+        self.subject = subject
         for serviceRequest in snapshot.serviceRequests {
             add(serviceRequest)
         }
@@ -144,13 +149,13 @@ extension SchedulerState {
     /// All occurrences in a range of dates, in the order of their dates and times.
     func occurrences(in range: ClosedRange<LocalDate>) -> [TaskOccurrence] {
         histories
-            .flatMap { task, history in history.occurrences(of: task, in: range) }
+            .flatMap { task, history in history.occurrences(of: task, in: range, subject: subject) }
             .sorted { $0.id < $1.id }
     }
 
     /// The occurrence with an id, if there is one.
     func occurrence(_ id: TaskOccurrence.ID) -> TaskOccurrence? {
-        histories[id.task]?.occurrences(of: id.task, in: id.date...id.date).first { $0.id == id }
+        histories[id.task]?.occurrences(of: id.task, in: id.date...id.date, subject: subject).first { $0.id == id }
     }
 }
 
@@ -160,7 +165,7 @@ extension TaskHistory {
     /// The occurrences in a range of dates, in no particular order.
     ///
     /// This implements "Calculating occurrences" in `docs/fhir-scheduler/occurrences.md`.
-    fileprivate func occurrences(of task: TaskIdentifier, in range: ClosedRange<LocalDate>) -> [TaskOccurrence] {
+    fileprivate func occurrences(of task: TaskIdentifier, in range: ClosedRange<LocalDate>, subject: String) -> [TaskOccurrence] {
         var occurrences: [TaskOccurrence] = []
         var scheduled: Set<TaskOccurrence.ID> = []
         for case let (stored, version?) in versions.map({ ($0, $0.supported) }) where stored.status != .void {
@@ -172,14 +177,14 @@ extension TaskHistory {
                 for time in times {
                     let id = TaskOccurrence.ID(task: task, date: date, time: time)
                     scheduled.insert(id)
-                    occurrences.append(occurrence(id, version: version))
+                    occurrences.append(occurrence(id, version: version, subject: subject))
                 }
             }
         }
         // A completion is never hidden, also if the task has moved to another day or time since (R7).
         for records in records(in: range) {
             for record in records where record.completion != nil && scheduled.insert(record.occurrence).inserted {
-                occurrences.append(occurrence(record.occurrence, version: nil))
+                occurrences.append(occurrence(record.occurrence, version: nil, subject: subject))
             }
         }
         return occurrences
@@ -192,7 +197,7 @@ extension TaskHistory {
         return records.filter { range.contains($0.key) }.map(\.value)
     }
 
-    private func occurrence(_ id: TaskOccurrence.ID, version: TaskVersion?) -> TaskOccurrence {
+    private func occurrence(_ id: TaskOccurrence.ID, version: TaskVersion?, subject: String) -> TaskOccurrence {
         // The order of a snapshot is arbitrary, and all devices have to show the same.
         let records = records[id.date]?.filter { $0.occurrence == id }.sorted { lhs, rhs in
             lhs.authoredOn == rhs.authoredOn ? lhs.id.isOrderedBefore(rhs.id) : lhs.authoredOn < rhs.authoredOn
@@ -223,7 +228,8 @@ extension TaskHistory {
             statusReason: statusReason,
             completionPolicy: (version ?? shown?.supported)?.completionPolicy ?? .anytime,
             duration: version?.storedSchedule.duration,
-            shownVersionID: seenVersionID ?? version?.id ?? shown?.id ?? ""
+            shownVersionID: seenVersionID ?? version?.id ?? shown?.id ?? "",
+            subject: subject
         )
     }
 

@@ -43,7 +43,7 @@ extension OccurrenceRecord {
         guard let id = task.id?.value?.string, id.isFHIRID else {
             throw UnsupportedFormat("The id is missing or not valid.")
         }
-        guard task.modifierExtension == nil, task.implicitRules == nil else {
+        guard task.modifierExtension == nil, task.implicitRules == nil, task.output?.contains(where: { $0.modifierExtension != nil }) != true else {
             throw UnsupportedFormat("The resource has a modifier extension or implicit rules, which can change its meaning.")
         }
         guard task.intent.value?.string == "order" else {
@@ -56,8 +56,11 @@ extension OccurrenceRecord {
         guard task.for?.reference?.value != nil else {
             throw UnsupportedFormat("There is no user.")
         }
-        guard let authoredOn = task.authoredOn?.value?.pointInTime, task.lastModified?.value?.pointInTime != nil else {
+        guard let authoredOn = task.authoredOn?.value?.pointInTime, let lastModified = task.lastModified?.value?.pointInTime else {
             throw UnsupportedFormat("The authoring date or the date of the last change is missing, or has no time or no UTC offset.")
+        }
+        guard authoredOn <= lastModified else {
+            throw UnsupportedFormat("The resource was changed before it was written.")
         }
         self.id = id
         self.authoredOn = authoredOn

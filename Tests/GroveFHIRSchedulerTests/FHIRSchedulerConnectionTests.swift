@@ -9,6 +9,8 @@
 import Foundation
 import GroveFHIRContract
 @testable import GroveFHIRScheduler
+import struct ModelsR4.FHIRPrimitive
+import struct ModelsR4.FHIRString
 import class ModelsR4.Reference
 import Testing
 
@@ -101,6 +103,50 @@ struct FHIRSchedulerConnectionTests {
         await #expect(throws: FHIRScheduler.CompletionError.unknownOccurrence) {
             try await scheduler.complete(open)
         }
+    }
+
+    /// Both users have the same task at the same time, and a view still shows the first user's.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func occurrenceOfTheFirstUserDoesNotChangeTheSecondUsersData() async throws {
+        let scheduler = try Self.makeScheduler(ControllableBackend("Patient/1"))
+        try await scheduler.register([Self.task()], as: Self.set, revision: 1)
+        let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
+        let second = ControllableBackend("Patient/2")
+        scheduler.connect(to: second)
+        try await scheduler.register([Self.task()], as: Self.set, revision: 1)
+        await #expect(throws: FHIRScheduler.CompletionError.unknownOccurrence) {
+            try await scheduler.complete(occurrence, result: Reference(reference: "Observation/1"))
+        }
+        try await scheduler.complete(try #require(scheduler.occurrences(on: "2027-01-05").first))
+        await #expect(throws: FHIRScheduler.CompletionError.unknownOccurrence) {
+            try await scheduler.undoCompletion(of: occurrence)
+        }
+        #expect(scheduler.occurrences(on: "2027-01-05").map(\.state) == [.done])
+        #expect(await second.saved.count == 2)
+    }
+
+    /// The user signs out while the first of two completions is being undone.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func undoingStopsWhenTheUserSignsOut() async throws {
+        let backend = ControllableBackend()
+        let scheduler = try Self.makeScheduler(backend)
+        try await scheduler.register([Self.task()], as: Self.set, revision: 1)
+        let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
+        for result in ["Observation/1", "Observation/2"] {
+            try await scheduler.complete(occurrence, result: Reference(reference: FHIRPrimitive(FHIRString(result))))
+        }
+        let numberOfCalls = await backend.saved.count
+        await backend.hold()
+        let undo = Task { try await scheduler.undoCompletion(of: occurrence).count }
+        await eventually { await backend.numberOfHeldCalls > 0 }
+        scheduler.disconnect()
+        await backend.release()
+        await #expect(throws: FHIRScheduler.CompletionError.notConnected) {
+            try await undo.value
+        }
+        #expect(await backend.saved.count == numberOfCalls + 1)
     }
 
     /// A backend that never answers only affects its own user.
@@ -358,6 +404,44 @@ struct FHIRSchedulerConnectionTests {
 
     // MARK: Waiting task sets
 
+    /// A task set that is registered while another one is being stored needs its own look at the server (R11).
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func everyRegistrationCatchesUpItself() async throws {
+        let backend = ControllableBackend()
+        let scheduler = try Self.makeScheduler(backend, retryDelay: .seconds(100))
+        await backend.hold(onlySaves: true)
+        let first = Task { try await scheduler.register([Self.task("a"), Self.task("b")], as: Self.set, revision: 1) }
+        await eventually { await backend.numberOfHeldCalls > 0 }
+        // The first call is storing its tasks. The connection to the server is lost, and the app registers another set.
+        await backend.setOnline(false)
+        let second = Task { try await scheduler.register([Self.task("c")], as: "https://example.org/other", revision: 1) }
+        await settle()
+        await backend.release()
+        #expect(try await first.value == .done)
+        #expect(try await second.value == .waiting)
+        #expect(await backend.saved.count == 2)
+    }
+
+    /// Ending a whole run isn't the same change as removing a task, even if both end the same version.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func refusedRemovalDoesNotKeepARunFromEnding() async throws {
+        let backend = ControllableBackend()
+        let scheduler = try Self.makeScheduler(backend)
+        try await scheduler.register([Self.task()], as: Self.set, revision: 1)
+        await backend.setRefuses { changes in
+            changes.contains {
+                if case .void(_, let revision) = $0 { revision.revision != nil } else { false }
+            }
+        }
+        try await scheduler.register([], as: Self.set, revision: 2)
+        await eventually { !scheduler.issues.isEmpty }
+        #expect(scheduler.occurrences(on: "2027-01-05").count == 1)
+        #expect(try await scheduler.end(Self.set, run: 1, on: "2027-01-05") == .done)
+        #expect(scheduler.occurrences(on: "2027-01-05").isEmpty)
+    }
+
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func endingARunKeepsTheRegistrationOfTheNextOne() async throws {
@@ -410,7 +494,15 @@ struct FHIRSchedulerConnectionTests {
             try await scheduler.complete(occurrence, result: result)
         }
         #expect(scheduler.occurrence(occurrence.id)?.completions.flatMap(\.results).count == 2)
-        #expect(try await Set(scheduler.undoCompletion(of: occurrence)) == Set(results))
+        // An address without a value, for example because it is only said to be missing, doesn't make two results equal either.
+        let withoutValue = ["3", "4"].map { TaskIdentifier(system: "https://example.org/results", value: $0) }.map {
+            Reference(identifier: $0.fhirIdentifier, reference: FHIRPrimitive(nil, id: "x"))
+        }
+        for result in withoutValue {
+            try await scheduler.complete(occurrence, result: result)
+        }
+        #expect(scheduler.occurrence(occurrence.id)?.completions.flatMap(\.results).count == 4)
+        #expect(try await Set(scheduler.undoCompletion(of: occurrence)) == Set(results + withoutValue))
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)

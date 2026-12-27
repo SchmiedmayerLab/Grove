@@ -26,6 +26,11 @@ extension LosslessJSONValue {
         for system in identifiers.compactMap({ $0["system"]?.text }) where !system.isCanonicalURI {
             throw UnsupportedFormat("The system '\(system)' of an identifier isn't a URI without spaces and special characters.")
         }
+        for coding in (self["category"]?.elements ?? []).flatMap({ $0["coding"]?.elements ?? [] }) {
+            if let system = coding["system"]?.text, !system.isCanonicalURI {
+                throw UnsupportedFormat("The system '\(system)' of a category isn't a URI without spaces and special characters.")
+            }
+        }
         for mark in self["extension"]?.elements ?? [] where SchedulerFormat.taskSetURLs.contains(mark["url"]?.text) {
             for part in mark["extension"]?.elements ?? [] {
                 if let set = part["valueUri"]?.text, !set.isCanonicalURI {

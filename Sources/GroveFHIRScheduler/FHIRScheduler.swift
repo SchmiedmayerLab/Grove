@@ -300,7 +300,7 @@ extension FHIRScheduler {
         guard self.connection === connection, snapshot.number > self.snapshot?.number ?? .min else {
             return
         }
-        let state = await SchedulerState.calculated(from: snapshot)
+        let state = await SchedulerState.calculated(from: snapshot, subject: connection.backend.subject)
         // Another snapshot or user can have arrived in the meantime.
         guard self.connection === connection, snapshot.number > self.snapshot?.number ?? .min else {
             return
@@ -471,6 +471,9 @@ extension FHIRScheduler {
         guard self.connection === connection, trigger == .refresh || hasOperations, trigger != .snapshot || !hasFailedToSave else {
             return false
         }
+        queueRefusedTaskSets()
+        // An operation that is added from now on needs to catch up itself, because the server can have something new by then (R11).
+        var operations = waitingOperations.map(\.id)
         do {
             await apply(try await connection.backend.catchUp(), from: connection)
         } catch {
@@ -480,12 +483,10 @@ extension FHIRScheduler {
         }
         // Operations of one set have to run in their order, but a set that can't be stored doesn't keep others from it.
         var failedSets: Set<String> = []
-        while self.connection === connection, isReadyForOperations {
-            waitingOperations.insert(contentsOf: finishedOperations.filter { taskSetsToRunAgain.contains($0.set) }, at: 0)
-            finishedOperations.removeAll { taskSetsToRunAgain.contains($0.set) }
-            taskSetsToRunAgain = []
-            guard let operation = waitingOperations.first(where: { !failedSets.contains($0.set) }) else {
-                break
+        while self.connection === connection, isReadyForOperations, !operations.isEmpty {
+            let id = operations.removeFirst()
+            guard let operation = waitingOperations.first(where: { $0.id == id }), !failedSets.contains(operation.set) else {
+                continue
             }
             let result: Result<Void, any Error>
             do {
@@ -513,6 +514,13 @@ extension FHIRScheduler {
             retryLater(connection)
         }
         return true
+    }
+
+    /// Lets all operations of a task set run again if another device was faster.
+    private func queueRefusedTaskSets() {
+        waitingOperations.insert(contentsOf: finishedOperations.filter { taskSetsToRunAgain.contains($0.set) }, at: 0)
+        finishedOperations.removeAll { taskSetsToRunAgain.contains($0.set) }
+        taskSetsToRunAgain = []
     }
 
     private func perform(_ operation: Operation, with connection: Connection) async throws {
@@ -598,7 +606,7 @@ extension FHIRScheduler {
         defer {
             connection.completionsLock.signal()
         }
-        let occurrence = try currentOccurrence(occurrence)
+        let occurrence = try currentState(of: occurrence, for: connection)
         let date = environment.now()
         let timeZone = environment.timeZone()
         if let completion = occurrence.completions.first {
@@ -631,9 +639,12 @@ extension FHIRScheduler {
         defer {
             connection.completionsLock.signal()
         }
-        let completions = try currentOccurrence(occurrence).completions
+        let completions = try currentState(of: occurrence, for: connection).completions
         let timeZone = environment.timeZone()
         for completion in completions {
+            guard self.connection === connection else {
+                throw CompletionError.notConnected
+            }
             // FHIR doesn't allow a change before the resource was written, which the device's clock can claim.
             let date = max(environment.now(), completion.resource.authoredOn?.value?.pointInTime?.date ?? .distantPast)
             let change = SchedulerChange.undo(task: completion.id, at: try ExchangeInstant.fhirDateTime(date, offsetIn: timeZone))
@@ -659,15 +670,13 @@ extension FHIRScheduler {
 
     /// The current state of an occurrence that the app passes in, which can be out of date.
     ///
-    /// If the task doesn't have the occurrence any more, the user has still seen it, so what they did counts.
-    private func currentOccurrence(_ occurrence: TaskOccurrence) throws -> TaskOccurrence {
-        if let current = state.occurrence(occurrence.id) {
-            return current
-        }
-        guard state.histories[occurrence.id.task]?.versions.contains(where: { $0.id == occurrence.shownVersionID }) == true else {
+    /// The completion still points to the version that the user saw. If the task doesn't have the occurrence any more, what the user did counts anyway.
+    private func currentState(of occurrence: TaskOccurrence, for connection: Connection) throws -> TaskOccurrence {
+        // A view can still show the data of the user before (B8).
+        guard occurrence.subject == connection.backend.subject else {
             throw CompletionError.unknownOccurrence
         }
-        return TaskOccurrence(reopening: occurrence)
+        return TaskOccurrence(seen: occurrence, current: state.occurrence(occurrence.id))
     }
 }
 
@@ -690,7 +699,11 @@ extension FHIRScheduler {
 extension Reference {
     /// Whether this refers to the same result as another reference. One that has no `reference`, but an identifier, is compared as a whole.
     fileprivate func isSameResult(as other: Reference) -> Bool {
-        self == other || (reference != nil && reference == other.reference)
+        if let address = reference?.value, address == other.reference?.value {
+            true
+        } else {
+            self == other
+        }
     }
 }
 
@@ -699,7 +712,7 @@ extension Reference {
 extension SchedulerState {
     /// Calculates the state outside of the main actor.
     @concurrent
-    fileprivate static func calculated(from snapshot: SchedulerSnapshot) async -> SchedulerState {
-        SchedulerState(snapshot)
+    fileprivate static func calculated(from snapshot: SchedulerSnapshot, subject: String) async -> SchedulerState {
+        SchedulerState(snapshot, subject: subject)
     }
 }

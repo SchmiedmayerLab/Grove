@@ -34,9 +34,9 @@ struct StoredVersion: Sendable {
 
     let id: String
     let task: TaskIdentifier
-    let status: Status
+    private(set) var status: Status
     /// The dates on which the version applies, or `nil` if they can't be read.
-    let period: ActivePeriod?
+    private(set) var period: ActivePeriod?
     /// When the version was written, or `nil` if that can't be read. It then counts as later than all others.
     let authoredOn: PointInTime?
     /// The revision that wrote the version, or `nil` if someone else did.
@@ -111,12 +111,28 @@ extension StoredVersion {
         self.status = json["status"]?.text == RequestStatus.enteredInError.rawValue ? .void : .active
         self.period = json["occurrenceTiming"]?["repeat"]?["boundsPeriod"].flatMap(ActivePeriod.init(undecodable:))
         self.authoredOn = json["authoredOn"]?.text.flatMap { try? DateTime($0) }?.pointInTime
-        self.registration = nil
-        self.endedBy = nil
+        let marks = ServiceRequest(id: self.id, extensionsOf: json)
+        self.registration = marks.flatMap { try? TaskSetRevision.registration(of: $0) }
+        self.endedBy = status == .active ? nil : marks.flatMap { try? TaskSetRevision.end(of: $0) }
         let language = json["language"]?.text
         self.title = TaskText(json["code"], "text", language: language)
         self.instructions = TaskText(json, "patientInstruction", language: language)
         self.content = .unsupported(reason)
+    }
+
+    /// The version after it was ended with a last day, as "Ending a version" in `docs/fhir-scheduler/behavior.md` describes it.
+    ///
+    /// It keeps an earlier end. If it would end before it begins, it is void and has no period.
+    func ended(on lastDay: LocalDate) -> StoredVersion {
+        var version = self
+        if let period, period.firstDay <= lastDay {
+            version.status = .ended
+            version.period = ActivePeriod(firstDay: period.firstDay, lastDay: min(lastDay, period.lastDay ?? lastDay))
+        } else {
+            version.status = .void
+            version.period = nil
+        }
+        return version
     }
 
     /// Whether this version has priority over another one on dates that lie in the active periods of both.
@@ -171,5 +187,24 @@ extension TaskText {
             return nil
         }
         self.init(concept.text, language: language)
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension ServiceRequest {
+    /// Reads only the extensions of a resource that can't be decoded as a whole.
+    fileprivate init?(id: String, extensionsOf json: LosslessJSONValue) {
+        guard let data = json["extension"]?.canonicalBytes(),
+              let extensions = try? JSONDecoder().decode([ModelsR4.Extension].self, from: data) else {
+            return nil
+        }
+        self.init(
+            extension: extensions,
+            id: FHIRPrimitive(FHIRString(id)),
+            intent: FHIRPrimitive(.order),
+            status: FHIRPrimitive(.active),
+            subject: Reference()
+        )
     }
 }

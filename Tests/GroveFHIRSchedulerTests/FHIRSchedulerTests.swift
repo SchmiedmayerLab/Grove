@@ -201,6 +201,19 @@ struct FHIRSchedulerTests {
         #expect(scheduler.occurrences(on: "2027-01-05").map(\.title) == ["Old", "New"])
     }
 
+    /// Every completion points to the version that the user saw, also if the task has changed in the meantime (D3).
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func completionPointsToTheVersionThatTheUserSaw() async throws {
+        let scheduler = Self.makeScheduler(try Clock("2027-01-05T10:00:00Z"), backend: InMemorySchedulerBackend())
+        try await scheduler.register([Self.task(title: "Old")], as: Self.set, revision: 1)
+        let seen = try #require(scheduler.occurrences(on: "2027-01-05").first)
+        try await scheduler.register([Self.task(title: "New")], as: Self.set, revision: 2)
+        try await scheduler.complete(seen)
+        #expect(scheduler.occurrences(on: "2027-01-05").map(\.title) == ["Old"])
+        #expect(scheduler.occurrences(on: "2027-01-06").map(\.title) == ["New"])
+    }
+
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func completionStaysAfterTravelling() async throws {

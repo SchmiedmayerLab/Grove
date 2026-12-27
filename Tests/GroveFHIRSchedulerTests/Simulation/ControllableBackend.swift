@@ -26,7 +26,9 @@ actor ControllableBackend: SchedulerBackend {
     private var number: Int
     private var isOnline = true
     private var failsToSave: @Sendable ([SchedulerChange]) -> Bool = { _ in false }
+    private var refuses: @Sendable ([SchedulerChange]) -> Bool = { _ in false }
     private var isHeld = false
+    private var isHeldOnlyForSaves = false
     private var held: [CheckedContinuation<Void, Never>] = []
     /// The number of calls that wait until the test releases them.
     private(set) var numberOfHeldCalls = 0
@@ -65,6 +67,9 @@ actor ControllableBackend: SchedulerBackend {
         }
         saved.append(changes)
         do {
+            guard !refuses(changes) else {
+                throw Failure()
+            }
             try store.apply(changes)
         } catch {
             refuse(changes)
@@ -74,7 +79,9 @@ actor ControllableBackend: SchedulerBackend {
 
     func catchUp() async throws -> SchedulerSnapshot {
         numberOfCatchUps += 1
-        await waitIfHeld()
+        if !isHeldOnlyForSaves {
+            await waitIfHeld()
+        }
         try Task.checkCancellation()
         guard isOnline else {
             throw Failure()
@@ -84,8 +91,9 @@ actor ControllableBackend: SchedulerBackend {
     }
 
     /// Holds back all calls from now on, until ``release()``.
-    func hold() {
+    func hold(onlySaves: Bool = false) {
         isHeld = true
+        isHeldOnlyForSaves = onlySaves
     }
 
     func release() {
@@ -102,6 +110,10 @@ actor ControllableBackend: SchedulerBackend {
 
     func setFailsToSave(_ failsToSave: @escaping @Sendable ([SchedulerChange]) -> Bool) {
         self.failsToSave = failsToSave
+    }
+
+    func setRefuses(_ refuses: @escaping @Sendable ([SchedulerChange]) -> Bool) {
+        self.refuses = refuses
     }
 
     func load(_ json: LosslessJSONValue) {
