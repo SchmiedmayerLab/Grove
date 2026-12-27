@@ -1,0 +1,251 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import Foundation
+import GroveFHIRContract
+import ModelsR4
+
+
+/// A stored resource that the scheduler doesn't support. It is left as it is.
+@available(iOS 18, macOS 15, watchOS 11, *)
+public struct UnsupportedResource: Hashable, Sendable {
+    /// The type and the id of the resource, such as `ServiceRequest/1234`.
+    public let reference: String
+    /// The task that the resource belongs to, if that can be read.
+    public let task: TaskIdentifier?
+    /// Why the resource isn't supported.
+    public let reason: String
+}
+
+
+/// Everything that is stored about one task.
+@available(iOS 18, macOS 15, watchOS 11, *)
+struct TaskHistory: Sendable {
+    /// All versions, including those that are `entered-in-error`, in no particular order.
+    fileprivate(set) var versions: [StoredVersion] = []
+    /// What happened to the occurrences of the task, without records that are `entered-in-error`.
+    fileprivate(set) var records: [LocalDate: [OccurrenceRecord]] = [:]
+
+    /// The version that applies on a date, out of some versions of a task.
+    static func version(on date: LocalDate, from versions: some Sequence<StoredVersion>) -> StoredVersion? {
+        versions
+            .filter { $0.status != .void && $0.period?.contains(date) == true }
+            .max { $1.hasPriority(over: $0) }
+    }
+
+    /// The version that applies on the latest date, out of some versions of a task.
+    static func latest(of versions: some Sequence<StoredVersion>) -> StoredVersion? {
+        let versions = versions.filter { $0.status != .void && $0.period != nil }
+        guard !versions.isEmpty else {
+            return nil
+        }
+        let lastDays = versions.map { $0.period?.lastDay }
+        // A version without an end applies on every date after the start of all others.
+        let latestDay = lastDays.contains(nil) ? LocalDate.distantFuture : lastDays.compactMap(\.self).max()
+        return latestDay.flatMap { version(on: $0, from: versions) }
+    }
+
+    /// The version that applies on a date.
+    func version(on date: LocalDate) -> StoredVersion? {
+        Self.version(on: date, from: versions)
+    }
+}
+
+
+/// The state of all tasks, calculated from the stored resources only (R8).
+@available(iOS 18, macOS 15, watchOS 11, *)
+struct SchedulerState: Sendable {
+    private(set) var histories: [TaskIdentifier: TaskHistory] = [:]
+    private(set) var unsupported: [UnsupportedResource] = []
+
+    init() {}
+
+    init(_ snapshot: SchedulerSnapshot) {
+        for serviceRequest in snapshot.serviceRequests {
+            add(serviceRequest)
+        }
+        for task in snapshot.tasks where OccurrenceRecord.isRecord(task) {
+            add(task)
+        }
+        for resource in snapshot.undecodable {
+            add(resource)
+        }
+        unsupported.sort { $0.reference.isOrderedBefore($1.reference) }
+    }
+
+    private mutating func add(_ serviceRequest: ServiceRequest) {
+        if let version = StoredVersion(serviceRequest) {
+            add(version)
+        } else if serviceRequest.status.value != .enteredInError {
+            report(
+                "ServiceRequest/\(serviceRequest.id?.value?.string ?? "")",
+                reason: "There isn't exactly one identifier with a system and a value."
+            )
+        }
+    }
+
+    private mutating func add(_ version: StoredVersion) {
+        histories[version.task, default: TaskHistory()].versions.append(version)
+        if version.isReported, case .unsupported(let reason) = version.content {
+            report("ServiceRequest/\(version.id)", task: version.task, reason: reason)
+        }
+    }
+
+    private mutating func add(_ task: ModelsR4.Task) {
+        guard task.status.value != .enteredInError else {
+            return
+        }
+        do throws(UnsupportedFormat) {
+            let record = try OccurrenceRecord(task)
+            histories[record.occurrence.task, default: TaskHistory()].records[record.occurrence.date, default: []].append(record)
+        } catch {
+            report("Task/\(task.id?.value?.string ?? "")", task: task.focus?.identifier.flatMap(TaskIdentifier.init(_:)), reason: error.reason)
+        }
+    }
+
+    private mutating func add(_ resource: UndecodableResource) {
+        guard let json = try? LosslessJSONValue(parsing: resource.json), let type = json["resourceType"]?.text else {
+            report("", reason: resource.reason)
+            return
+        }
+        let reference = type + "/" + (json["id"]?.text ?? "")
+        switch type {
+        case "ServiceRequest":
+            if let version = StoredVersion(undecodable: json, reason: resource.reason) {
+                add(version)
+            } else if json["status"]?.text != RequestStatus.enteredInError.rawValue {
+                report(reference, reason: resource.reason)
+            }
+        case "Task":
+            let isRecord = json["extension"]?.elements.contains { $0["url"]?.text == SchedulerFormat.occurrenceURL } ?? false
+            if isRecord, json["status"]?.text != TaskStatus.enteredInError.rawValue {
+                report(reference, reason: resource.reason)
+            }
+        default:
+            report(reference, reason: resource.reason)
+        }
+    }
+
+    private mutating func report(_ reference: String, task: TaskIdentifier? = nil, reason: String) {
+        unsupported.append(UnsupportedResource(reference: reference, task: task, reason: reason))
+    }
+}
+
+
+// MARK: Occurrences
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension SchedulerState {
+    /// All occurrences in a range of dates, in the order of their dates and times.
+    func occurrences(in range: ClosedRange<LocalDate>) -> [TaskOccurrence] {
+        histories
+            .flatMap { task, history in history.occurrences(of: task, in: range) }
+            .sorted { $0.id < $1.id }
+    }
+
+    /// The occurrence with an id, if there is one.
+    func occurrence(_ id: TaskOccurrence.ID) -> TaskOccurrence? {
+        histories[id.task]?.occurrences(of: id.task, in: id.date...id.date).first { $0.id == id }
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension TaskHistory {
+    /// The occurrences in a range of dates, in no particular order.
+    ///
+    /// This implements "Calculating occurrences" in `docs/fhir-scheduler/occurrences.md`.
+    fileprivate func occurrences(of task: TaskIdentifier, in range: ClosedRange<LocalDate>) -> [TaskOccurrence] {
+        var occurrences: [TaskOccurrence] = []
+        var scheduled: Set<TaskOccurrence.ID> = []
+        for case let (stored, version?) in versions.map({ ($0, $0.supported) }) where stored.status != .void {
+            guard let range = version.storedSchedule.period.clamped(to: range) else {
+                continue
+            }
+            for date in version.storedSchedule.dueDates.dates(in: range) where self.version(on: date)?.id == version.id {
+                let times: [LocalTime?] = version.storedSchedule.times.isEmpty ? [nil] : version.storedSchedule.times
+                for time in times {
+                    let id = TaskOccurrence.ID(task: task, date: date, time: time)
+                    scheduled.insert(id)
+                    occurrences.append(occurrence(id, version: version))
+                }
+            }
+        }
+        // A completion is never hidden, also if the task has moved to another day or time since (R7).
+        for records in records(in: range) {
+            for record in records where record.completion != nil && scheduled.insert(record.occurrence).inserted {
+                occurrences.append(occurrence(record.occurrence, version: nil))
+            }
+        }
+        return occurrences
+    }
+
+    private func records(in range: ClosedRange<LocalDate>) -> [[OccurrenceRecord]] {
+        if range.lowerBound == range.upperBound {
+            return records[range.lowerBound].map { [$0] } ?? []
+        }
+        return records.filter { range.contains($0.key) }.map(\.value)
+    }
+
+    private func occurrence(_ id: TaskOccurrence.ID, version: TaskVersion?) -> TaskOccurrence {
+        let records = records[id.date]?.filter { $0.occurrence == id } ?? []
+        let completions = records.compactMap(\.completion).sorted { lhs, rhs in
+            lhs.completedAt == rhs.completedAt ? lhs.id.isOrderedBefore(rhs.id) : lhs.completedAt < rhs.completedAt
+        }
+        let state: TaskOccurrence.State
+        let statusReason: CodeableConcept?
+        if !completions.isEmpty {
+            (state, statusReason) = (.done, nil)
+        } else if case .cancelled(let reason) = records.first(where: \.isCancelled)?.status {
+            (state, statusReason) = (.skipped, reason)
+        } else if case .failed(let reason) = records.first?.status {
+            (state, statusReason) = (.failed, reason)
+        } else {
+            (state, statusReason) = (.open, nil)
+        }
+        let seenVersionID = completions.first.flatMap { completion in records.first { $0.id == completion.id }?.versionID }
+        let shown = shownVersion(of: id, seenVersionID: seenVersionID, version: version)
+        return TaskOccurrence(
+            id: id,
+            state: state,
+            title: shown?.title ?? TaskText(id.task.value),
+            instructions: shown?.instructions,
+            version: shown?.supported ?? version,
+            completions: completions,
+            statusReason: statusReason,
+            completionPolicy: (version ?? shown?.supported)?.completionPolicy ?? .anytime,
+            duration: version?.storedSchedule.duration,
+            shownVersionID: seenVersionID ?? version?.id ?? shown?.id ?? ""
+        )
+    }
+
+    /// The version whose title and instructions are shown for an occurrence.
+    ///
+    /// A done occurrence shows what the user saw. If that version is missing or has no title, others stand in for it.
+    private func shownVersion(of id: TaskOccurrence.ID, seenVersionID: String?, version: TaskVersion?) -> StoredVersion? {
+        let creating = version.flatMap { version in versions.first { $0.id == version.id } }
+        guard let seenVersionID else {
+            return creating
+        }
+        let candidates = [
+            versions.first { $0.id == seenVersionID },
+            creating,
+            self.version(on: id.date),
+            Self.latest(of: versions.filter { $0.title != nil })
+        ]
+        return candidates.lazy.compactMap(\.self).first { $0.title != nil }
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension OccurrenceRecord {
+    fileprivate var isCancelled: Bool {
+        if case .cancelled = status { true } else { false }
+    }
+}

@@ -1,0 +1,150 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import FHIRModelsExtensions
+import Foundation
+import GroveFHIRContract
+import ModelsR4
+
+
+/// Everything that is known about a stored `ServiceRequest`, also if the scheduler doesn't support it.
+///
+/// An unsupported version still replaces older ones (see "What makes a resource unsupported" in `docs/fhir-scheduler/data-format.md`).
+@available(iOS 18, macOS 15, watchOS 11, *)
+struct StoredVersion: Sendable {
+    enum Status: Sendable {
+        /// The version hasn't been ended.
+        case active
+        /// The version was ended, and still applies in its active period.
+        case ended
+        /// The version is `entered-in-error`. It creates no occurrences.
+        case void
+    }
+
+    enum Content: Sendable {
+        case supported(TaskVersion)
+        /// The scheduler doesn't support the version, for this reason.
+        case unsupported(String)
+    }
+
+    let id: String
+    let task: TaskIdentifier
+    let status: Status
+    /// The dates on which the version applies, or `nil` if they can't be read.
+    let period: ActivePeriod?
+    /// When the version was written, or `nil` if that can't be read. It then counts as later than all others.
+    let authoredOn: Date?
+    /// The revision that wrote the version, or `nil` if someone else did.
+    let registration: TaskSetRevision?
+    /// The revision that ended the version, or `nil` if it is active or someone else ended it.
+    let endedBy: TaskSetRevision?
+    let title: TaskText?
+    let instructions: TaskText?
+    let content: Content
+
+    /// The version, if the scheduler supports it.
+    var supported: TaskVersion? {
+        if case .supported(let version) = content { version } else { nil }
+    }
+
+    /// Whether the version has to be reported. A resource that is `entered-in-error` never is, so that a server can take back a mistake.
+    var isReported: Bool {
+        status != .void && supported == nil
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension StoredVersion {
+    /// Reads a version, or returns `nil` if it isn't known which task it belongs to.
+    init?(_ serviceRequest: ServiceRequest) {
+        guard let identifiers = serviceRequest.identifier, identifiers.count == 1, let task = TaskIdentifier(identifiers[0]) else {
+            return nil
+        }
+        let timing: Timing? = if case .timing(let timing) = serviceRequest.occurrence { timing } else { nil }
+        let period: Period? = if case .period(let period) = timing?.repeat?.bounds { period } else { nil }
+        self.id = serviceRequest.id?.value?.string ?? ""
+        self.task = task
+        self.period = period.flatMap(ActivePeriod.init(_:))
+        self.authoredOn = serviceRequest.authoredOn?.value?.pointInTime
+        self.registration = try? TaskSetRevision.registration(of: serviceRequest)
+        self.endedBy = try? TaskSetRevision.end(of: serviceRequest)
+        self.title = TaskText(titleOf: serviceRequest)
+        self.instructions = TaskText(instructionsOf: serviceRequest)
+        switch serviceRequest.status.value {
+        case .active:
+            self.status = .active
+        case .revoked, .completed:
+            self.status = .ended
+        case .enteredInError:
+            self.status = .void
+        default:
+            self.status = .active
+            self.content = .unsupported("The status '\(serviceRequest.status.value?.rawValue ?? "")' isn't supported.")
+            return
+        }
+        do throws(UnsupportedFormat) {
+            self.content = .supported(try TaskVersion(serviceRequest))
+        } catch {
+            self.content = .unsupported(error.reason)
+        }
+    }
+
+    /// Reads as much as possible of a `ServiceRequest` that can't be decoded, or returns `nil` if it isn't known which task it belongs to.
+    init?(undecodable json: LosslessJSONValue, reason: String) {
+        guard let identifiers = json["identifier"]?.elements, identifiers.count == 1,
+              let system = identifiers[0]["system"]?.text, let value = identifiers[0]["value"]?.text else {
+            return nil
+        }
+        self.id = json["id"]?.text ?? ""
+        self.task = TaskIdentifier(system: system, value: value)
+        self.status = json["status"]?.text == RequestStatus.enteredInError.rawValue ? .void : .active
+        self.period = json["occurrenceTiming"]?["repeat"]?["boundsPeriod"].flatMap(ActivePeriod.init(undecodable:))
+        self.authoredOn = json["authoredOn"]?.text.flatMap { try? DateTime($0) }?.pointInTime
+        self.registration = nil
+        self.endedBy = nil
+        self.title = json["code"]?["text"]?.text.map { TaskText($0) }
+        self.instructions = json["patientInstruction"]?.text.map { TaskText($0) }
+        self.content = .unsupported(reason)
+    }
+
+    /// Whether this version has priority over another one on dates that lie in the active periods of both.
+    ///
+    /// The one whose active period starts last has priority, then the one that was written last, then the one whose id comes last.
+    func hasPriority(over other: StoredVersion) -> Bool {
+        if let firstDay = period?.firstDay, let otherFirstDay = other.period?.firstDay, firstDay != otherFirstDay {
+            return firstDay > otherFirstDay
+        }
+        return wasWritten(after: other)
+    }
+
+    /// Whether this version was written after another one. If both were written at the same time, their ids decide.
+    func wasWritten(after other: StoredVersion) -> Bool {
+        let authoredOn = authoredOn ?? .distantFuture
+        let otherAuthoredOn = other.authoredOn ?? .distantFuture
+        return authoredOn == otherAuthoredOn ? other.id.isOrderedBefore(id) : authoredOn > otherAuthoredOn
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension ActivePeriod {
+    fileprivate init?(undecodable json: LosslessJSONValue) {
+        guard let firstDay = json["start"]?.text.flatMap(LocalDate.init(_:)) else {
+            return nil
+        }
+        guard let end = json["end"] else {
+            self.init(firstDay: firstDay, lastDay: nil)
+            return
+        }
+        guard let lastDay = end.text.flatMap(LocalDate.init(_:)), lastDay >= firstDay else {
+            return nil
+        }
+        self.init(firstDay: firstDay, lastDay: lastDay)
+    }
+}

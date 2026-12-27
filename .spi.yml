@@ -24,6 +24,7 @@ builder:
         - GroveFHIRContract
         - GroveFHIRMockPatients
         - GroveProviderFHIR
+        - GroveFHIRScheduler
         - EDFFormat
         - GroveFirebaseAccount
         - GroveFirebaseConfiguration

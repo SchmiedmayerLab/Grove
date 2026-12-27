@@ -1,0 +1,101 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import ModelsR4
+
+
+/// A task as an app defines it, before it is registered.
+///
+/// ```swift
+/// let bloodPressure = TaskDefinition(
+///     id: "bp-weekly",
+///     title: "Measure your blood pressure",
+///     schedule: .weekly(every: 2, on: .monday, at: "09:00"),
+///     reminder: .atStart
+/// )
+/// ```
+///
+/// Everything in a definition has to be the same on all devices that register the same revision of a task set, also across platforms.
+/// It must not depend on the device's language, time zone or the current date.
+@available(iOS 18, macOS 15, watchOS 11, *)
+public struct TaskDefinition: Identifiable, Hashable, Sendable {
+    /// Identifies the task among the tasks of the app. It must never change.
+    ///
+    /// It can only contain ASCII characters without spaces.
+    public var id: String
+    /// The title.
+    public var title: TaskText
+    /// The instructions.
+    public var instructions: TaskText?
+    /// The kind of task.
+    public var category: TaskCategory?
+    /// When the task is due.
+    public var schedule: TaskSchedule
+    /// When the user may complete an occurrence.
+    public var completionPolicy: CompletionPolicy
+    /// Whether and when a device reminds the user.
+    public var reminder: TaskReminder?
+    /// The canonical URL of the study component that the task comes from, for example a questionnaire of the study.
+    public var component: String?
+
+    /// Creates a definition.
+    ///
+    /// - Parameters:
+    ///   - id: Identifies the task among the tasks of the app. It must never change, and can only contain ASCII characters without spaces.
+    ///   - title: The title.
+    ///   - instructions: The instructions.
+    ///   - category: The kind of task.
+    ///   - schedule: When the task is due.
+    ///   - completionPolicy: When the user may complete an occurrence.
+    ///   - reminder: Whether and when a device reminds the user.
+    ///   - component: The canonical URL of the study component that the task comes from.
+    public init(
+        id: String,
+        title: TaskText,
+        instructions: TaskText? = nil,
+        category: TaskCategory? = nil,
+        schedule: TaskSchedule,
+        completionPolicy: CompletionPolicy = .sameDay,
+        reminder: TaskReminder? = nil,
+        component: String? = nil
+    ) {
+        self.id = id
+        self.title = title
+        self.instructions = instructions
+        self.category = category
+        self.schedule = schedule
+        self.completionPolicy = completionPolicy
+        self.reminder = reminder
+        self.component = component
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension TaskDefinition {
+    func validate() throws(InvalidTaskSet) {
+        let problem: String? = if !TaskIdentifier.isValid(id) {
+            "The id may only contain ASCII characters without spaces."
+        } else if title.text.isEmpty {
+            "The title is empty."
+        } else if let instructions, instructions.text.isEmpty {
+            "The instructions are empty."
+        } else if let instructions, instructions.language != title.language {
+            "The title and the instructions have to be in the same language."
+        } else if let category, category.code.isEmpty || !category.system.isCanonicalURI {
+            "The category needs a code, and a URI without spaces and special characters as its code system."
+        } else if let component, Canonical(stringLiteral: component).description != component {
+            "The component isn't a canonical URL."
+        } else {
+            schedule.problem
+        }
+        if let problem {
+            throw .task(id: id, reason: problem)
+        }
+    }
+}

@@ -239,6 +239,8 @@ var products: [Product] = [
     .library(name: "GroveFHIR", targets: ["GroveFHIR"]),
     .library(name: "GroveFHIRMockPatients", targets: ["GroveFHIRMockPatients"]),
     .library(name: "GroveProviderFHIR", targets: ["GroveProviderFHIR"]),
+    // MARK: GroveFHIRScheduler
+    .library(name: "GroveFHIRScheduler", targets: ["GroveFHIRScheduler"]),
     // MARK: GroveFileFormats
     .library(name: "EDFFormat", targets: ["EDFFormat"]),
     // MARK: GroveFoundation
@@ -851,6 +853,38 @@ var targets: [Target] = [
             "GroveHealthKitFHIR"
         ],
         exclude: testTargetExcludes("GroveFHIRTests", additional: ["UITests"]),
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    // MARK: GroveFHIRScheduler
+    .target(
+        name: "GroveFHIRScheduler",
+        dependencies: [
+            .target(name: "Grove"),
+            .target(name: "GroveFoundation"),
+            .target(name: "GroveLocalization"),
+            .target(name: "GroveFHIRContract"),
+            .target(name: "FHIRModelsExtensions"),
+            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition),
+            .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux]))
+        ],
+        exclude: targetExcludes("GroveFHIRScheduler"),
+        swiftSettings: defaultSwiftSettings,
+        plugins: [] + defaultPlugins
+    ),
+    .testTarget(
+        name: "GroveFHIRSchedulerTests",
+        dependencies: [
+            .target(name: "GroveFHIRScheduler"),
+            .target(name: "GroveFHIRContract"),
+            .target(name: "GroveLocalization"),
+            .target(name: "GroveTesting"),
+            .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
+        ],
+        exclude: testTargetExcludes("GroveFHIRSchedulerTests"),
+        resources: [
+            .process("Resources")
+        ],
         swiftSettings: defaultSwiftSettings,
         plugins: [] + defaultPlugins
     ),

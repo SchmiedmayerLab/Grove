@@ -1,0 +1,340 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import FHIRModelsExtensions
+public import ModelsR4
+
+
+/// One version of a task, as it is stored.
+///
+/// A task has a first version, and another one for every change. A version never changes, except that it can end.
+@available(iOS 18, macOS 15, watchOS 11, *)
+public struct TaskVersion: Identifiable, Hashable, Sendable {
+    /// The id of the ``serviceRequest``.
+    public let id: String
+    /// The task that this is a version of.
+    public let task: TaskIdentifier
+    /// The title.
+    public let title: TaskText
+    /// The instructions.
+    public let instructions: TaskText?
+    /// The kind of task.
+    public let category: TaskCategory?
+    /// When the user may complete an occurrence.
+    public let completionPolicy: CompletionPolicy
+    /// Whether and when a device reminds the user.
+    public let reminder: TaskReminder?
+    /// The canonical URL of the study component that the task comes from.
+    public let component: String?
+    /// The FHIR resource in which this version is stored.
+    public let serviceRequest: ServiceRequest
+
+    let storedSchedule: StoredSchedule
+
+    /// When the task is due in this version.
+    public var schedule: TaskSchedule {
+        TaskSchedule(
+            rhythm: storedSchedule.rhythm,
+            times: storedSchedule.times,
+            duration: storedSchedule.duration,
+            start: .on(storedSchedule.startDate),
+            end: storedSchedule.rhythm == .once ? .never : storedSchedule.period.lastDay.map { .on($0) } ?? .never
+        )
+    }
+
+    /// The first day on which this version applies.
+    public var firstDay: LocalDate {
+        storedSchedule.period.firstDay
+    }
+
+    /// The last day on which this version applies, or `nil` if there is no end.
+    public var lastDay: LocalDate? {
+        storedSchedule.period.lastDay
+    }
+}
+
+
+// MARK: Reading
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension TaskVersion {
+    /// Reads a version, and checks everything that "Data format" requires, except for its status.
+    init(_ serviceRequest: ServiceRequest) throws(UnsupportedFormat) {
+        guard let id = serviceRequest.id?.value?.string, id.isFHIRID else {
+            throw UnsupportedFormat("The id is missing or not valid.")
+        }
+        guard serviceRequest.modifierExtension == nil, serviceRequest.implicitRules == nil else {
+            throw UnsupportedFormat("The resource has a modifier extension or implicit rules, which can change its meaning.")
+        }
+        guard serviceRequest.doNotPerform?.value?.bool != true, serviceRequest.asNeeded == nil else {
+            throw UnsupportedFormat("Tasks that must not be done, or only when needed, aren't supported.")
+        }
+        guard serviceRequest.intent.value == .order else {
+            throw UnsupportedFormat("The intent isn't 'order'.")
+        }
+        guard let identifiers = serviceRequest.identifier, identifiers.count == 1, let task = TaskIdentifier(identifiers[0]) else {
+            throw UnsupportedFormat("There isn't exactly one identifier with a system and a value.")
+        }
+        try task.checkCharacters()
+        guard let title = TaskText(titleOf: serviceRequest) else {
+            throw UnsupportedFormat("There is no title.")
+        }
+        guard serviceRequest.subject.reference?.value != nil else {
+            throw UnsupportedFormat("There is no subject.")
+        }
+        guard serviceRequest.authoredOn?.value?.pointInTime != nil else {
+            throw UnsupportedFormat("The authoring date has no time or no UTC offset.")
+        }
+        guard case .timing(let timing) = serviceRequest.occurrence else {
+            throw UnsupportedFormat("There is no schedule.")
+        }
+        // Both have to be readable, even if this version doesn't need them.
+        _ = try TaskSetRevision.registration(of: serviceRequest)
+        _ = try TaskSetRevision.end(of: serviceRequest)
+        self.id = id
+        self.task = task
+        self.title = title
+        self.instructions = TaskText(instructionsOf: serviceRequest)
+        self.category = TaskCategory(serviceRequest)
+        self.completionPolicy = try CompletionPolicy(serviceRequest)
+        self.reminder = try TaskReminder(serviceRequest)
+        self.component = serviceRequest.instantiatesCanonical?.first?.value?.description
+        self.storedSchedule = try StoredSchedule(timing)
+        self.serviceRequest = serviceRequest
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension TaskSetRevision {
+    private init?(_ mark: ModelsR4.Extension) throws(UnsupportedFormat) {
+        guard case .uri(let set) = try mark.onlyExtension(SchedulerFormat.Part.set)?.value, let set = set.value?.description,
+              case .positiveInt(let run) = try mark.onlyExtension(SchedulerFormat.Part.run)?.value, let run = run.value?.integer else {
+            return nil
+        }
+        guard let revision = try mark.onlyExtension(SchedulerFormat.Part.revision) else {
+            self.init(set: set, run: Int(run), revision: nil)
+            return
+        }
+        guard case .unsignedInt(let revision) = revision.value, let revision = revision.value?.integer else {
+            return nil
+        }
+        self.init(set: set, run: Int(run), revision: Int(revision))
+    }
+
+    /// The revision that wrote a version, if its registration mark is valid.
+    static func registration(of serviceRequest: ServiceRequest) throws(UnsupportedFormat) -> TaskSetRevision? {
+        guard let mark = try serviceRequest.onlyExtension(SchedulerFormat.Extension.registration) else {
+            return nil
+        }
+        guard let registration = try TaskSetRevision(mark), registration.revision != nil,
+              case .id(let version) = try mark.onlyExtension(SchedulerFormat.Part.version)?.value, let version = version.value?.string else {
+            throw UnsupportedFormat("The registration mark isn't complete.")
+        }
+        // A server that copies a version also copies the mark, which then still names the original (see "Registration mark").
+        return version == serviceRequest.id?.value?.string ? registration : nil
+    }
+
+    /// The revision that ended a version, if it was ended by a task set.
+    static func end(of serviceRequest: ServiceRequest) throws(UnsupportedFormat) -> TaskSetRevision? {
+        guard let endedBy = try serviceRequest.onlyExtension(SchedulerFormat.Extension.endedBy) else {
+            return nil
+        }
+        guard let revision = try TaskSetRevision(endedBy) else {
+            throw UnsupportedFormat("The task set that ended the version isn't complete.")
+        }
+        return revision
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension TaskText {
+    init?(titleOf serviceRequest: ServiceRequest) {
+        self.init(serviceRequest.code?.text, language: serviceRequest.language)
+    }
+
+    init?(instructionsOf serviceRequest: ServiceRequest) {
+        self.init(serviceRequest.patientInstruction, language: serviceRequest.language)
+    }
+
+    private init?(_ text: FHIRPrimitive<FHIRString>?, language: FHIRPrimitive<FHIRString>?) {
+        guard let text, let value = text.value?.string, !value.isEmpty else {
+            return nil
+        }
+        var translations: [String: String] = [:]
+        for translation in text.extensions(for: SchedulerFormat.Extension.translation) {
+            guard case .code(let language) = translation.extensions(for: SchedulerFormat.Part.language).first?.value,
+                  let language = language.value?.string,
+                  let content = translation.extensions(for: SchedulerFormat.Part.content).first?.value?.stringValue?.value?.string else {
+                continue
+            }
+            translations[language] = translations[language] ?? content
+        }
+        self.init(value, language: language?.value?.string, translations: translations)
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension TaskCategory {
+    fileprivate init?(_ serviceRequest: ServiceRequest) {
+        let codings = serviceRequest.category?.lazy.flatMap { $0.coding ?? [] } ?? []
+        guard let coding = codings.first(where: { $0.system?.value != nil && $0.code?.value != nil }),
+              let system = coding.system?.value?.description,
+              let code = coding.code?.value?.string else {
+            return nil
+        }
+        self.init(system: system, code: code)
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension CompletionPolicy {
+    fileprivate init(_ serviceRequest: ServiceRequest) throws(UnsupportedFormat) {
+        guard let policy = try serviceRequest.onlyExtension(SchedulerFormat.Extension.completionPolicy) else {
+            self = .anytime
+            return
+        }
+        guard case .code(let code) = policy.value, let policy = (code.value?.string).flatMap(CompletionPolicy.init(rawValue:)) else {
+            throw UnsupportedFormat("The completion policy isn't known.")
+        }
+        self = policy
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension TaskReminder {
+    fileprivate init?(_ serviceRequest: ServiceRequest) throws(UnsupportedFormat) {
+        guard let reminder = try serviceRequest.onlyExtension(SchedulerFormat.Extension.reminder) else {
+            return nil
+        }
+        switch reminder.value {
+        case .boolean(let isEnabled) where isEnabled.value?.bool == true:
+            self = .atStart
+        case .time(let time):
+            guard let time = time.value.flatMap(LocalTime.init(_:)) else {
+                throw UnsupportedFormat("The time of the reminder isn't in the form 09:00:00.")
+            }
+            self = .at(time)
+        default:
+            throw UnsupportedFormat("The reminder is neither 'true' nor a time.")
+        }
+    }
+}
+
+
+// MARK: Writing
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension ServiceRequest {
+    /// Creates the resource for a version that the scheduler writes.
+    ///
+    /// - Parameters:
+    ///   - definition: What the app registers.
+    ///   - id: The id of the version.
+    ///   - task: The task's identifier.
+    ///   - subject: The exact text for the user's reference.
+    ///   - registration: The revision that writes the version.
+    ///   - schedule: The definition's schedule with its start date and active period.
+    ///   - replaced: The id of the version that this one replaces.
+    ///   - authoredOn: When the version is written.
+    init(
+        _ definition: TaskDefinition,
+        id: String,
+        task: TaskIdentifier,
+        subject: String,
+        registration: TaskSetRevision,
+        schedule: StoredSchedule,
+        replacing replaced: String?,
+        authoredOn: DateTime
+    ) {
+        self.init(
+            code: CodeableConcept(text: definition.title.fhirString),
+            intent: FHIRPrimitive(.order),
+            status: FHIRPrimitive(.active),
+            subject: Reference(reference: FHIRPrimitive(FHIRString(subject)))
+        )
+        self.id = FHIRPrimitive(FHIRString(id))
+        self.identifier = [task.fhirIdentifier]
+        self.authoredOn = FHIRPrimitive(authoredOn)
+        self.occurrence = .timing(Timing(schedule))
+        self.patientInstruction = definition.instructions?.fhirString
+        self.language = definition.title.language.map { FHIRPrimitive(FHIRString($0)) }
+        self.replaces = replaced.map { [Reference(reference: FHIRPrimitive(FHIRString("ServiceRequest/\($0)")))] }
+        self.instantiatesCanonical = definition.component.map { [FHIRPrimitive(Canonical(stringLiteral: $0))] }
+        self.category = definition.category.map { category in
+            let coding = Coding(code: FHIRPrimitive(FHIRString(category.code)), system: FHIRPrimitive(FHIRURI(stringLiteral: category.system)))
+            return [CodeableConcept(coding: [coding])]
+        }
+        var extensions = [registration.fhirExtension(SchedulerFormat.Extension.registration, version: id)]
+        if definition.completionPolicy != .anytime {
+            let code = FHIRPrimitive(FHIRString(definition.completionPolicy.rawValue))
+            extensions.append(Extension(url: SchedulerFormat.Extension.completionPolicy, value: .code(code)))
+        }
+        if let reminder = definition.reminder {
+            let value: ModelsR4.Extension.ValueX = switch reminder {
+            case .atStart: .boolean(FHIRPrimitive(true))
+            case .at(let time): .time(FHIRPrimitive(FHIRTime(time)))
+            }
+            extensions.append(Extension(url: SchedulerFormat.Extension.reminder, value: value))
+        }
+        self.extension = extensions
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension TaskSetRevision {
+    /// The extension that names this revision.
+    ///
+    /// - Parameters:
+    ///   - url: The URL of the extension.
+    ///   - version: The id of the version that the extension belongs to, for a registration mark.
+    func fhirExtension(_ url: FHIRPrimitive<FHIRURI>, version: String? = nil) -> ModelsR4.Extension {
+        var parts = [
+            Extension(url: SchedulerFormat.Part.set, value: .uri(FHIRPrimitive(FHIRURI(stringLiteral: set)))),
+            Extension(url: SchedulerFormat.Part.run, value: .positiveInt(FHIRPrimitive(FHIRPositiveInteger(Int32(clamping: run)))))
+        ]
+        if let revision {
+            let value = FHIRPrimitive(FHIRUnsignedInteger(Int32(clamping: revision)))
+            parts.append(Extension(url: SchedulerFormat.Part.revision, value: .unsignedInt(value)))
+        }
+        if let version {
+            parts.append(Extension(url: SchedulerFormat.Part.version, value: .id(FHIRPrimitive(FHIRString(version)))))
+        }
+        return Extension(extension: parts, url: url)
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension TaskIdentifier {
+    var fhirIdentifier: Identifier {
+        Identifier(system: FHIRPrimitive(FHIRURI(stringLiteral: system)), value: FHIRPrimitive(FHIRString(value)))
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension TaskText {
+    fileprivate var fhirString: FHIRPrimitive<FHIRString> {
+        let translations = translations.sorted { $0.key.isOrderedBefore($1.key) }.map { language, content in
+            ModelsR4.Extension(
+                extension: [
+                    Extension(url: SchedulerFormat.Part.language, value: .code(FHIRPrimitive(FHIRString(language)))),
+                    Extension(url: SchedulerFormat.Part.content, value: .string(FHIRPrimitive(FHIRString(content))))
+                ],
+                url: SchedulerFormat.Extension.translation
+            )
+        }
+        return FHIRPrimitive(FHIRString(text), extension: translations.isEmpty ? nil : translations)
+    }
+}

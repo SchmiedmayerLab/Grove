@@ -1,0 +1,145 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import FHIRModelsExtensions
+import Foundation
+import ModelsR4
+
+
+/// Why the scheduler doesn't support a resource.
+struct UnsupportedFormat: Error {
+    let reason: String
+
+    init(_ reason: String) {
+        self.reason = reason
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension FHIRPrimitive {
+    /// The value, if the primitive has one and nothing else that could change its meaning.
+    func plainValue(_ name: String) throws(UnsupportedFormat) -> PrimitiveType {
+        guard let value, !hasPrimitiveData else {
+            throw UnsupportedFormat("\(name) has no value, or an extension that isn't supported.")
+        }
+        return value
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension FHIRTypeWithExtensions {
+    /// The only extension with a URL, or `nil` if there is none.
+    func onlyExtension(_ url: FHIRPrimitive<FHIRURI>) throws(UnsupportedFormat) -> ModelsR4.Extension? {
+        let extensions = extensions(for: url)
+        guard extensions.count <= 1 else {
+            throw UnsupportedFormat("The extension \(url.value?.description ?? "") appears more than once.")
+        }
+        return extensions.first
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension LocalDate {
+    /// Creates a date from a complete FHIR date, or `nil` if it is incomplete or doesn't exist.
+    init?(_ date: FHIRDate) {
+        guard let month = date.month, let day = date.day else {
+            return nil
+        }
+        self.init(year: date.year, month: Int(month), day: Int(day))
+    }
+
+    /// Creates a date from a `dateTime` that contains nothing but a complete date.
+    init?(_ date: DateTime) {
+        guard date.time == nil, date.timeZone == nil else {
+            return nil
+        }
+        self.init(date.date)
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension LocalTime {
+    /// Creates a time from a FHIR time in the form `09:00:00`, or `nil` if it has fractions of a second or is a leap second.
+    init?(_ time: FHIRTime) {
+        self.init(time.description)
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension DateTime {
+    /// The point in time, or `nil` if this has no complete date, no time or no UTC offset.
+    var pointInTime: Date? {
+        guard let day = LocalDate(date), let time, let timeZone else {
+            return nil
+        }
+        let seconds = Int64(time.hour) * 3600 + Int64(time.minute) * 60 - Int64(timeZone.secondsFromGMT())
+        return Date(timeIntervalSince1970: TimeInterval(day.dayNumber * 86_400 + seconds) + (time.second as NSDecimalNumber).doubleValue)
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension Reference {
+    /// The id of a `ServiceRequest`, if that is what the reference names. A server can add its address and a version.
+    var serviceRequestID: String? {
+        guard let parts = reference?.value?.string.split(separator: "/", omittingEmptySubsequences: false),
+              let type = parts.lastIndex(of: "ServiceRequest"),
+              parts.indices.contains(type + 1) else {
+            return nil
+        }
+        let rest = parts[(type + 1)...]
+        guard rest.count == 1 || (rest.count == 3 && rest[type + 2] == "_history") else {
+            return nil
+        }
+        let id = String(rest[type + 1])
+        return id.isFHIRID ? id : nil
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension TaskIdentifier {
+    init?(_ identifier: Identifier) {
+        guard let system = identifier.system?.value?.description, let value = identifier.value?.value?.string else {
+            return nil
+        }
+        self.init(system: system, value: value)
+    }
+
+    func checkCharacters() throws(UnsupportedFormat) {
+        guard Self.isValid(system), Self.isValid(value) else {
+            throw UnsupportedFormat("The identifier contains characters that aren't allowed.")
+        }
+    }
+}
+
+
+extension String {
+    /// Whether this is a valid id of a FHIR resource.
+    var isFHIRID: Bool {
+        (1...64).contains(utf8.count) && utf8.allSatisfy { byte in
+            switch byte {
+            case UInt8(ascii: "A")...UInt8(ascii: "Z"), UInt8(ascii: "a")...UInt8(ascii: "z"), UInt8(ascii: "0")...UInt8(ascii: "9"),
+                UInt8(ascii: "-"), UInt8(ascii: "."):
+                true
+            default:
+                false
+            }
+        }
+    }
+
+    /// Whether FHIRModels keeps this text exactly as it is when it is used as a URI.
+    var isCanonicalURI: Bool {
+        !isEmpty && URL(string: self)?.absoluteString == self
+    }
+}

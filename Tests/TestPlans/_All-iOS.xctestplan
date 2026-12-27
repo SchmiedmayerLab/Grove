@@ -39,6 +39,13 @@
       }
     },
     {
+      "target": {
+        "containerPath": "container:",
+        "identifier": "GroveFHIRSchedulerTests",
+        "name": "GroveFHIRSchedulerTests"
+      }
+    },
+    {
       "target" : {
         "containerPath" : "container:",
         "identifier" : "GroveHealthKitFHIRTests",

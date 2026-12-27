@@ -1,0 +1,123 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+public import Foundation
+public import ModelsR4
+
+
+/// One date, or one date and time, on which a task is due.
+///
+/// Occurrences aren't stored. The scheduler calculates them from the stored versions and completions of a task.
+@available(iOS 18, macOS 15, watchOS 11, *)
+public struct TaskOccurrence: Identifiable, Hashable, Sendable {
+    /// Identifies an occurrence on all devices, in every version of its task.
+    public struct ID: Hashable, Sendable {
+        /// The task.
+        public let task: TaskIdentifier
+        /// The local date.
+        public let date: LocalDate
+        /// The local time, or `nil` if the occurrence takes the whole day.
+        public let time: LocalTime?
+
+        /// Creates the identity of an occurrence.
+        public init(task: TaskIdentifier, date: LocalDate, time: LocalTime?) {
+            self.task = task
+            self.date = date
+            self.time = time
+        }
+    }
+
+    /// What happened to an occurrence.
+    public enum State: Hashable, Sendable {
+        /// The user hasn't completed the occurrence.
+        case open
+        /// The user completed the occurrence.
+        case done
+        /// The occurrence was cancelled, for example because a study excused the participant.
+        case skipped
+        /// The occurrence was closed without being done.
+        case failed
+    }
+
+    /// Identifies the occurrence.
+    public let id: ID
+    /// What happened to the occurrence.
+    public let state: State
+    /// The title. For a done occurrence, it is the one that the user saw.
+    public let title: TaskText
+    /// The instructions. For a done occurrence, they are the ones that the user saw.
+    public let instructions: TaskText?
+    /// The version of the task that the occurrence belongs to. For a done occurrence, it is the one that the user saw.
+    ///
+    /// It is `nil` if that version isn't stored on this device yet, or isn't supported.
+    public let version: TaskVersion?
+    /// All completions of the occurrence, the earliest one first. There can be several if several devices completed it.
+    public let completions: [TaskCompletion]
+    /// Why the occurrence was skipped or has failed, if someone wrote it down.
+    public let statusReason: CodeableConcept?
+
+    /// When the user may complete the occurrence.
+    public let completionPolicy: CompletionPolicy
+
+    /// How long the occurrence lasts, or `nil` if it lasts until the end of its day.
+    let duration: Swift.Duration?
+    /// The id of the version that a new completion has to point to.
+    let shownVersionID: String
+
+    /// The local date.
+    public var date: LocalDate {
+        id.date
+    }
+
+    /// The local time, or `nil` if the occurrence takes the whole day.
+    public var time: LocalTime? {
+        id.time
+    }
+
+    /// The point in time at which the occurrence starts.
+    ///
+    /// - Parameter timeZone: The time zone in which the user is.
+    public func start(in timeZone: TimeZone = .current) -> Date {
+        timeZone.date(of: date, at: time ?? .midnight)
+    }
+
+    /// The point in time at which the occurrence ends.
+    ///
+    /// - Parameter timeZone: The time zone in which the user is.
+    public func end(in timeZone: TimeZone = .current) -> Date {
+        if let duration {
+            start(in: timeZone).addingTimeInterval(duration / Swift.Duration.seconds(1))
+        } else {
+            timeZone.start(of: date.adding(days: 1))
+        }
+    }
+
+    /// Whether the occurrence is over, but still open.
+    ///
+    /// - Parameters:
+    ///   - now: The current point in time.
+    ///   - timeZone: The time zone in which the user is.
+    public func isMissed(at now: Date = .now, in timeZone: TimeZone = .current) -> Bool {
+        state == .open && end(in: timeZone) <= now
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension TaskOccurrence.ID: Comparable {
+    /// Orders by date and time. An occurrence that takes the whole day comes first on its date.
+    public static func < (lhs: Self, rhs: Self) -> Bool {
+        let lhsTime = lhs.time?.secondOfDay ?? -1
+        let rhsTime = rhs.time?.secondOfDay ?? -1
+        return if (lhs.date, lhsTime) == (rhs.date, rhsTime) {
+            lhs.task < rhs.task
+        } else {
+            (lhs.date, lhsTime) < (rhs.date, rhsTime)
+        }
+    }
+}

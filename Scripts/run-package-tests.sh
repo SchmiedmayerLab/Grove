@@ -70,7 +70,7 @@ DERIVED_DATA_PATH="${DERIVED_DATA_PATH:-$PWD/.derivedData}"
 PACKAGE_CACHE_PATH="${PACKAGE_CACHE_PATH:-${RUNNER_TEMP:-$PWD}/.packageCache}"
 mkdir -p "$PACKAGE_CACHE_PATH"
 
-PACKAGES="FHIRModelsExtensions Grove GroveAccessGuard GroveAccount GroveBluetooth GroveChat GroveConsent GroveContact GroveDevices GroveFHIR GroveFileFormats GroveFirebase GroveFoundation GroveHealthKit GroveHealthKitFHIR GroveLLM GroveLegacyIdentifiers GroveLicense GroveLocation GroveNetworking GroveNotifications GroveOnboarding GroveQuestionnaire GroveScheduler GroveSensorKit GroveSensorKitFHIR GroveSpeech GroveStorage GroveStudy GroveViews ThreadLocal XCTHealthKit RuntimeAssertions XCTestExtensions"
+PACKAGES="FHIRModelsExtensions Grove GroveAccessGuard GroveAccount GroveBluetooth GroveChat GroveConsent GroveContact GroveDevices GroveFHIR GroveFHIRScheduler GroveFileFormats GroveFirebase GroveFoundation GroveHealthKit GroveHealthKitFHIR GroveLLM GroveLegacyIdentifiers GroveLicense GroveLocation GroveNetworking GroveNotifications GroveOnboarding GroveQuestionnaire GroveScheduler GroveSensorKit GroveSensorKitFHIR GroveSpeech GroveStorage GroveStudy GroveViews ThreadLocal XCTHealthKit RuntimeAssertions XCTestExtensions"
 
 test_targets_for() {
   python3 - "$1" "$2" <<'PY'
@@ -111,6 +111,7 @@ platforms_for() { case "$1" in
     GroveContact) echo "iOS" ;;
     GroveDevices) echo "iOS macOS macCatalyst visionOS" ;;
     GroveFHIR) echo "iOS macOS" ;;
+    GroveFHIRScheduler) echo "iOS macOS watchOS" ;;
     GroveFileFormats) echo "iOS watchOS visionOS tvOS macOS" ;;
     GroveFirebase) echo "iOS" ;;
     GroveFoundation) echo "iOS macOS macCatalyst watchOS visionOS tvOS" ;;

@@ -1,0 +1,247 @@
+{
+  "version": {
+    "resourceType": "ServiceRequest",
+    "id": "f664c2e68b2f4e8268596cbe946dc371",
+    "extension": [
+      {
+        "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-registration",
+        "extension": [
+          {
+            "url": "set",
+            "valueUri": "https://example.org/my-app/task-sets/main"
+          },
+          {
+            "url": "run",
+            "valuePositiveInt": 1
+          },
+          {
+            "url": "revision",
+            "valueUnsignedInt": 4
+          },
+          {
+            "url": "version",
+            "valueId": "f664c2e68b2f4e8268596cbe946dc371"
+          }
+        ]
+      },
+      {
+        "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-completion-policy",
+        "valueCode": "same-day"
+      },
+      {
+        "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-reminder",
+        "valueBoolean": true
+      }
+    ],
+    "identifier": [
+      {
+        "system": "https://example.org/my-app/tasks",
+        "value": "bp-weekly"
+      }
+    ],
+    "status": "active",
+    "intent": "order",
+    "category": [
+      {
+        "coding": [
+          {
+            "system": "https://grovealliance.org/fhir/scheduler/CodeSystem/grove-scheduler-task-category",
+            "code": "measurement"
+          }
+        ]
+      }
+    ],
+    "code": {
+      "text": "Measure your blood pressure",
+      "_text": {
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/translation",
+            "extension": [
+              {
+                "url": "lang",
+                "valueCode": "de"
+              },
+              {
+                "url": "content",
+                "valueString": "Blutdruck messen"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "subject": {
+      "reference": "Patient/example"
+    },
+    "occurrenceTiming": {
+      "repeat": {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-start",
+            "valueDate": "2026-01-05"
+          }
+        ],
+        "boundsPeriod": {
+          "start": "2026-01-05"
+        },
+        "frequency": 1,
+        "period": 2,
+        "periodUnit": "wk",
+        "dayOfWeek": [
+          "mon"
+        ],
+        "timeOfDay": [
+          "09:00:00"
+        ]
+      }
+    },
+    "authoredOn": "2026-01-05T08:12:40+01:00",
+    "patientInstruction": "Sit down and rest for five minutes first."
+  },
+  "ended": {
+    "extension": [
+      {
+        "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-ended-by",
+        "extension": [
+          {
+            "url": "set",
+            "valueUri": "https://example.org/my-app/task-sets/main"
+          },
+          {
+            "url": "run",
+            "valuePositiveInt": 1
+          },
+          {
+            "url": "revision",
+            "valueUnsignedInt": 5
+          }
+        ]
+      }
+    ],
+    "status": "revoked",
+    "occurrenceTiming": {
+      "repeat": {
+        "boundsPeriod": {
+          "start": "2026-01-05",
+          "end": "2026-12-26"
+        }
+      }
+    }
+  },
+  "nextVersion": {
+    "resourceType": "ServiceRequest",
+    "id": "83d93513611660dfa83da9af535c0cbd",
+    "extension": [
+      {
+        "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-registration",
+        "extension": [
+          {
+            "url": "set",
+            "valueUri": "https://example.org/my-app/task-sets/main"
+          },
+          {
+            "url": "run",
+            "valuePositiveInt": 1
+          },
+          {
+            "url": "revision",
+            "valueUnsignedInt": 5
+          },
+          {
+            "url": "version",
+            "valueId": "83d93513611660dfa83da9af535c0cbd"
+          }
+        ]
+      }
+    ],
+    "identifier": [
+      {
+        "system": "https://example.org/my-app/tasks",
+        "value": "bp-weekly"
+      }
+    ],
+    "replaces": [
+      {
+        "reference": "ServiceRequest/f664c2e68b2f4e8268596cbe946dc371"
+      }
+    ],
+    "status": "active",
+    "intent": "order",
+    "code": {
+      "text": "Measure your blood pressure twice"
+    },
+    "subject": {
+      "reference": "Patient/example"
+    },
+    "occurrenceTiming": {
+      "repeat": {
+        "extension": [
+          {
+            "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-start",
+            "valueDate": "2026-01-05"
+          }
+        ],
+        "boundsPeriod": {
+          "start": "2026-12-27"
+        },
+        "frequency": 1,
+        "period": 2,
+        "periodUnit": "wk",
+        "dayOfWeek": [
+          "mon"
+        ],
+        "timeOfDay": [
+          "09:00:00"
+        ]
+      }
+    },
+    "authoredOn": "2026-12-27T17:30:00+01:00"
+  },
+  "completion": {
+    "resourceType": "Task",
+    "id": "5f0c7a52-3c0e-4b0e-9d59-0a4b1f6f7f11",
+    "extension": [
+      {
+        "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-occurrence",
+        "extension": [
+          {
+            "url": "date",
+            "valueDate": "2027-01-04"
+          },
+          {
+            "url": "time",
+            "valueTime": "09:00:00"
+          }
+        ]
+      }
+    ],
+    "status": "completed",
+    "intent": "order",
+    "focus": {
+      "reference": "ServiceRequest/83d93513611660dfa83da9af535c0cbd",
+      "identifier": {
+        "system": "https://example.org/my-app/tasks",
+        "value": "bp-weekly"
+      }
+    },
+    "for": {
+      "reference": "Patient/example"
+    },
+    "executionPeriod": {
+      "end": "2027-01-04T09:12:05+01:00"
+    },
+    "authoredOn": "2027-01-04T09:12:05+01:00",
+    "lastModified": "2027-01-04T09:12:05+01:00",
+    "output": [
+      {
+        "type": {
+          "text": "Result"
+        },
+        "valueReference": {
+          "reference": "Observation/example-blood-pressure"
+        }
+      }
+    ]
+  }
+}

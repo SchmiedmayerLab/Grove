@@ -1,0 +1,30 @@
+{
+  "configurations": [
+    {
+      "id": "00000000-0000-0000-0000-000000000036",
+      "name": "Configuration 1",
+      "options": {}
+    }
+  ],
+  "defaultOptions": {
+    "codeCoverage": {
+      "targets": [
+        {
+          "containerPath": "container:",
+          "identifier": "GroveFHIRScheduler",
+          "name": "GroveFHIRScheduler"
+        }
+      ]
+    }
+  },
+  "testTargets": [
+    {
+      "target": {
+        "containerPath": "container:",
+        "identifier": "GroveFHIRSchedulerTests",
+        "name": "GroveFHIRSchedulerTests"
+      }
+    }
+  ],
+  "version": 1
+}

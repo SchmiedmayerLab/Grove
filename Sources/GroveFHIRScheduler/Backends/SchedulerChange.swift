@@ -1,0 +1,73 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+public import ModelsR4
+
+
+/// A change to the stored resources. There is no general way to update or delete a resource.
+@available(iOS 18, macOS 15, watchOS 11, *)
+public enum SchedulerChange: Hashable, Sendable {
+    /// Stores a new version. It has no effect if a `ServiceRequest` with the same id exists.
+    case create(ServiceRequest)
+    /// Ends an active version: its status becomes `revoked`, and `boundsPeriod.end` becomes the last day.
+    case end(serviceRequest: String, lastDay: LocalDate, revision: TaskSetRevision)
+    /// Ends an active version that has never applied: its status becomes `entered-in-error`.
+    case void(serviceRequest: String, revision: TaskSetRevision)
+    /// Stores a completion. It has no effect if a `Task` with the same id exists.
+    case complete(ModelsR4.Task)
+    /// Takes back a completion: its status becomes `entered-in-error`, and `lastModified` becomes the given time.
+    case undo(task: String, at: DateTime)
+
+    /// The type and the id of the resource that changes, such as `Task/1234`.
+    public var reference: String {
+        switch self {
+        case .create(let serviceRequest):
+            "ServiceRequest/" + (serviceRequest.id?.value?.string ?? "")
+        case .end(let id, _, _), .void(let id, _):
+            "ServiceRequest/" + id
+        case .complete(let task):
+            "Task/" + (task.id?.value?.string ?? "")
+        case .undo(let id, _):
+            "Task/" + id
+        }
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension SchedulerChange {
+    /// The task set for which a version was changed, or `nil` for a change to a completion.
+    var taskSet: String? {
+        switch self {
+        case .create(let serviceRequest): (try? TaskSetRevision.registration(of: serviceRequest))?.set
+        case .end(_, _, let revision), .void(_, let revision): revision.set
+        case .complete, .undo: nil
+        }
+    }
+
+    /// Describes the change without the time at which it was made.
+    var fingerprint: String {
+        switch self {
+        case .create: "create \(reference)"
+        case .end(_, let lastDay, _): "end \(reference) \(lastDay)"
+        case .void: "void \(reference)"
+        case .complete: "complete \(reference)"
+        case .undo: "undo \(reference)"
+        }
+    }
+
+    /// Whether a snapshot already contains what this change to a completion wanted to store.
+    func isStored(in snapshot: SchedulerSnapshot) -> Bool {
+        let (id, status): (String, TaskStatus) = switch self {
+        case .complete(let task): (task.id?.value?.string ?? "", .completed)
+        case .undo(let id, _): (id, .enteredInError)
+        case .create, .end, .void: ("", .completed)
+        }
+        return snapshot.tasks.contains { $0.id?.value?.string == id && $0.status.value == status }
+    }
+}
