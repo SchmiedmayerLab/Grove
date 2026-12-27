@@ -181,7 +181,7 @@ class TestAppUITests: XCTestCase, @unchecked Sendable {
         waitForQuestionnaire(titled: pageTitle ?? title, timeout: Self.launchTimeout)
     }
 
-    /// Scrolls the enclosing list until the element can be tapped, then taps it until it takes effect.
+    /// Scrolls the enclosing list until the element can be tapped, then taps it and waits for its effect.
     ///
     /// The attempt count is generous because an accessibility text size can stretch a page to
     /// several times its usual length, and eight swipes stopped short of the foot of one.

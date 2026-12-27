@@ -71,7 +71,7 @@ private import XCTestExtensions
 /// ### Moving Through the Questionnaire
 /// - ``advance(timeout:file:line:)``
 /// - ``submit(timeout:file:line:)``
-/// - ``tapPrimaryAction()``
+/// - ``tapPrimaryAction(file:line:)``
 /// - ``goBack(timeout:file:line:)``
 /// - ``scrollDown()``
 ///
@@ -88,7 +88,7 @@ private import XCTestExtensions
 /// - ``exitOption(_:)``
 /// - ``close(timeout:file:line:)``
 /// - ``close(choosing:timeout:file:line:)``
-/// - ``closeDiscardingAnswers(timeout:)``
+/// - ``closeDiscardingAnswers(timeout:file:line:)``
 @MainActor
 public struct QuestionnaireSheetNavigator {
     /// What the primary action is currently offering to do.
@@ -356,53 +356,13 @@ extension QuestionnaireSheetNavigator {
             + (page?.staticTextsOutsideButtons.map(\.label) ?? [])
     }
 
-    /// Performs `gesture` and waits for what it is meant to do, repeating it once if nothing came of it.
+    /// Taps `element` once and waits for what the tap is meant to do.
     ///
-    /// A busy simulator can drop a gesture, and the call that makes it returns either way. Where a second gesture would
-    /// undo the first, such as on a toggle, wait for what the control itself shows rather than for what follows from it.
-    ///
-    /// A repeat is an activity of its own in the test's log, with a screenshot of what the first gesture left: a repeat
-    /// that helps can also mean that the app ignored the first one.
-    ///
-    /// - Parameters:
-    ///   - step: What the gesture does, for the log.
-    ///   - timeout: How long the gesture gets to take effect each time, in seconds.
-    ///   - hasTakenEffect: What shows that the gesture has arrived; evaluated again at every check.
-    ///   - canRepeat: Whether a second gesture would still meet what the first one was meant for.
-    ///   - gesture: The gesture to make.
-    /// - Returns: Whether the gesture took effect.
-    @_spi(TestingSupport)
-    @discardableResult
-    public func perform(
-        _ step: String,
-        timeout: TimeInterval = Self.defaultTimeout,
-        until hasTakenEffect: () -> Bool,
-        repeatingIf canRepeat: () -> Bool = { true },
-        _ gesture: () -> Void
-    ) -> Bool {
-        gesture()
-        if waitUntil(timeout: timeout, hasTakenEffect) {
-            return true
-        }
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        // Asked last: the first gesture can still take effect while the screenshot is taken.
-        if !hasTakenEffect(), canRepeat() {
-            XCTContext.runActivity(named: "Repeat: \(step)") { activity in
-                screenshot.lifetime = .keepAlways
-                activity.add(screenshot)
-                gesture()
-            }
-        }
-        return waitUntil(timeout: timeout, hasTakenEffect)
-    }
-
-    /// Taps `element` and waits for what the tap is meant to do, tapping once more if nothing came of it.
-    ///
-    /// The second tap is only made while the element is still there to take it.
+    /// The tap is not repeated: a control that needs a second tap has failed the participant.
     ///
     /// - Parameters:
     ///   - element: What to tap.
-    ///   - timeout: How long each tap gets to take effect, in seconds.
+    ///   - timeout: How long the tap gets to take effect, in seconds.
     ///   - hasTakenEffect: What shows that the tap has arrived; evaluated again at every check.
     /// - Returns: Whether the tap took effect.
     @_spi(TestingSupport)
@@ -412,20 +372,12 @@ extension QuestionnaireSheetNavigator {
         timeout: TimeInterval = Self.defaultTimeout,
         until hasTakenEffect: () -> Bool
     ) -> Bool {
-        perform(
-            "Tap \(element)",
-            timeout: timeout,
-            until: hasTakenEffect,
-            repeatingIf: { element.exists && element.isHittable }
-        ) {
-            element.tap()
-        }
+        element.tap()
+        return waitUntil(timeout: timeout, hasTakenEffect)
     }
 
     /// Taps `element`, which leaves the page or changes what it says, and returns whether the page did.
-    ///
-    /// The tap is not repeated: a button that leaves the page and needs a second tap has failed the participant.
-    private func tapUntilPageChanges(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
+    private func tapToChangePage(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
         waitUntilPageIsAtRest()
         guard let before = pageInFront else {
             return false
@@ -453,7 +405,7 @@ extension QuestionnaireSheetNavigator {
             XCTFail("The page is not ready to advance; it reports '\(readiness?.rawValue ?? "nothing")'.", file: file, line: line)
             return
         }
-        XCTAssert(tapUntilPageChanges(primaryAction, timeout: timeout), "Tapping the primary action did not change the page.", file: file, line: line)
+        XCTAssert(tapToChangePage(primaryAction, timeout: timeout), "Tapping the primary action did not change the page.", file: file, line: line)
     }
 
     /// Hands the answers to the app, having checked that this really is the last page.
@@ -474,17 +426,19 @@ extension QuestionnaireSheetNavigator {
     /// Tapping an unfinished page is how a test reaches the marks: the renderer answers the tap
     /// by marking every question that blocks the page and bringing the first of them into view.
     /// On an unfinished page this returns once the page has come to rest there.
-    public func tapPrimaryAction() {
+    public func tapPrimaryAction(file: StaticString = #filePath, line: UInt = #line) {
         dismissKeyboard()
         guard readiness == .incomplete else {
             primaryAction.tapMiddle()
             return
         }
         let mark = app.descendants(matching: .any).matching(label: Self.blockingMarkLabel).firstMatch
+        let isMarked = mark.exists
         let before = pageInFront
         primaryAction.tapMiddle()
-        // A page that is marked already may only move to the mark, or not even that, so nothing is asserted here.
-        waitUntil(timeout: Self.defaultTimeout) { mark.exists || pageInFront.map { $0 != before } == true }
+        let hasAnswered = waitUntil(timeout: Self.defaultTimeout) { mark.exists || pageInFront.map { $0 != before } == true }
+        // A page that is marked already may only move to the mark, or not even that.
+        XCTAssert(isMarked || hasAnswered, "Tapping the primary action did not mark the unfinished page.", file: file, line: line)
         // The renderer lets the marks grow in for 350 ms before it scrolls, and XCTest does not wait for that.
         Thread.sleep(forTimeInterval: 0.4)
         waitUntilPageIsAtRest()
@@ -510,7 +464,7 @@ extension QuestionnaireSheetNavigator {
             XCTFail("The questionnaire offers no way back from this page.", file: file, line: line)
             return
         }
-        XCTAssert(tapUntilPageChanges(backButton, timeout: timeout), "Tapping the back button did not leave the page.", file: file, line: line)
+        XCTAssert(tapToChangePage(backButton, timeout: timeout), "Tapping the back button did not leave the page.", file: file, line: line)
     }
 }
 
@@ -544,7 +498,7 @@ extension QuestionnaireSheetNavigator {
             XCTFail("The questionnaire is not at its completion page.", file: file, line: line)
             return
         }
-        XCTAssert(tapUntilPageChanges(primaryAction, timeout: timeout), "Tapping the completion page's button did nothing.", file: file, line: line)
+        XCTAssert(tapToChangePage(primaryAction, timeout: timeout), "Tapping the completion page's button did nothing.", file: file, line: line)
     }
 }
 
@@ -569,36 +523,38 @@ extension QuestionnaireSheetNavigator {
     ///
     /// ``ExitChoice/submitAnswers`` is only there when there is nothing left to answer, and
     /// ``ExitChoice/keepAnswering`` only when the confirmation is not a popover — use
-    /// ``keepAnswering(timeout:)`` rather than tapping it directly.
+    /// ``keepAnswering(timeout:file:line:)`` rather than tapping it directly.
     public func exitOption(_ choice: ExitChoice) -> XCUIElement {
         app.buttons.matching(label: choice.rawValue).firstMatch
     }
 
     /// Dismisses the exit confirmation, leaving the answers as they are.
-    public func keepAnswering(timeout: TimeInterval = Self.defaultTimeout) {
+    public func keepAnswering(
+        timeout: TimeInterval = Self.defaultTimeout,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
         let option = exitOption(.keepAnswering)
         // The confirmation's buttons arrive together, so one that is up without this button is a popover.
         waitUntil(timeout: timeout) { option.exists || isShowingExitConfirmation }
         if option.exists {
-            tap(option, timeout: timeout) { !option.exists }
+            option.tap()
         } else if isShowingExitConfirmation {
             // A popover has no cancel button; tapping away from it is the way back.
-            perform(
-                "Tap beside the exit confirmation",
-                timeout: timeout,
-                until: { !isShowingExitConfirmation },
-                repeatingIf: { isShowingExitConfirmation }
-            ) {
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
-            }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
         }
-        waitUntil(timeout: timeout) { !isShowingExitConfirmation }
+        XCTAssert(
+            waitUntil(timeout: timeout) { !isShowingExitConfirmation && !option.exists },
+            "The exit confirmation stayed.",
+            file: file,
+            line: line
+        )
     }
 
     /// Closes a questionnaire that has nothing to lose, which leaves without asking anything.
     public func close(timeout: TimeInterval = Self.defaultTimeout, file: StaticString = #filePath, line: UInt = #line) {
         let isAsking = { isShowingExitConfirmation || exitOption(.keepAnswering).exists }
-        closeAndWait(timeout: timeout, until: isAsking)
+        closeAndWait(timeout: timeout, until: isAsking, file: file, line: line)
         if isAsking() {
             XCTFail("The questionnaire asked before closing; use close(choosing:) to answer it.", file: file, line: line)
         }
@@ -616,7 +572,7 @@ extension QuestionnaireSheetNavigator {
             XCTFail("The exit confirmation does not offer '\(choice.rawValue)'.", file: file, line: line)
             return
         }
-        tap(option, timeout: timeout) { !option.exists }
+        XCTAssert(tap(option, timeout: timeout) { !option.exists }, "Tapping '\(choice.rawValue)' did nothing.", file: file, line: line)
     }
 
     /// Closes the questionnaire, throwing away whatever has been entered.
@@ -626,11 +582,15 @@ extension QuestionnaireSheetNavigator {
     /// passing through a questionnaire wants.
     ///
     /// - parameter timeout: How long to give the confirmation to appear, or the sheet to go.
-    public func closeDiscardingAnswers(timeout: TimeInterval = Self.defaultTimeout) {
+    public func closeDiscardingAnswers(
+        timeout: TimeInterval = Self.defaultTimeout,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
         let discard = exitOption(.discardAnswers)
-        closeAndWait(timeout: timeout) { discard.exists }
+        closeAndWait(timeout: timeout, until: { discard.exists }, file: file, line: line)
         if discard.exists {
-            tap(discard, timeout: timeout) { !discard.exists }
+            XCTAssert(tap(discard, timeout: timeout) { !discard.exists }, "Discarding the answers did nothing.", file: file, line: line)
         }
     }
 
@@ -638,9 +598,14 @@ extension QuestionnaireSheetNavigator {
     ///
     /// Waiting for a confirmation that never comes would take the whole timeout; a sheet that has
     /// gone is the sign that none will.
-    private func closeAndWait(timeout: TimeInterval, until isAsking: () -> Bool) {
+    private func closeAndWait(timeout: TimeInterval, until isAsking: () -> Bool, file: StaticString, line: UInt) {
         let sheets = app.descendants(matching: .any).matching(identifier: "GroveQuestionnaireNavStack")
         let sheetsBefore = sheets.count
-        tap(closeButton, timeout: timeout) { isAsking() || sheets.count < sheetsBefore }
+        XCTAssert(
+            tap(closeButton, timeout: timeout) { isAsking() || sheets.count < sheetsBefore },
+            "Tapping the Close button did nothing.",
+            file: file,
+            line: line
+        )
     }
 }

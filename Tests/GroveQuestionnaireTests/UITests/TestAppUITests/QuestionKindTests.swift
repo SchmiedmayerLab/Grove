@@ -59,16 +59,20 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         XCTAssert(painRegion.isSelected)
         XCTAssert(eraser.exists)
         XCTAssertFalse(eraser.isSelected)
-        for (scale, velocity) in [(2.0, 1.0), (0.5, -1.0)] {
-            let before = pictureAtRest(of: canvas)
-            XCTAssert(
-                questionnaire.perform("Pinch the canvas by \(scale)", until: { canvas.screenshot().pngRepresentation != before }) {
-                    canvas.pinch(withScale: scale, velocity: velocity)
-                },
-                "Pinching by \(scale) did not zoom the canvas."
-            )
-        }
-        _ = pictureAtRest(of: canvas)
+        // The canvas reports how far the image is zoomed, relative to the size at which it fits.
+        XCTAssertEqual(zoom(of: canvas), 1)
+        canvas.pinch(withScale: 2, velocity: 1)
+        XCTAssert(waitUntil(timeout: 10) { zoom(of: canvas) > 1.5 }, "Pinching out zoomed to \(zoom(of: canvas)).")
+        let zoomedIn = zoom(of: canvas)
+        canvas.pinch(withScale: 0.5, velocity: -1)
+        XCTAssert(waitUntil(timeout: 10) { zoom(of: canvas) < zoomedIn * 0.75 }, "Pinching in zoomed to \(zoom(of: canvas)).")
+        // An image pinched below the size at which it fits grows back, and takes no stroke meanwhile.
+        var last = zoom(of: canvas)
+        XCTAssert(waitUntil(timeout: 10) {
+            let previous = last
+            last = zoom(of: canvas)
+            return last == previous && last >= 1
+        })
         // the stroke is drawn at once but filed into the history a moment after the pen lifts
         XCTAssert(drawAcross(canvas) { app.buttons["Done"].exists })
         XCTAssert(waitUntil(timeout: Self.strokeTimeout) {
@@ -136,9 +140,8 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         questionnaire.question("t0").attachFile(from: .photoLibrary)
         let image = app.otherElements["Photos"].scrollViews.otherElements["photos_sectioned_layout"].images.firstMatch
         XCTAssert(waitUntil(timeout: 30) { image.exists })
-        XCTAssert(questionnaire.perform("Tap the photo", until: { !image.exists }) {
-            image.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        })
+        image.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssert(waitUntil(timeout: 10) { !image.exists })
         do {
             let task0 = app.otherElements["Task:t0"]
             let filename = task0.staticTexts.element(
@@ -206,9 +209,7 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         // The app draws this kind as a plain toggle inside the question's card rather than as a
         // row of the form, so only the switch itself takes a tap — not the width of the label.
         let toggle = app.otherElements["Task:t0"].switches["I Agree"]
-        questionnaire.perform("Tap the consent switch", until: { toggle.toggleState != false }, repeatingIf: { toggle.toggleState == false }) {
-            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        }
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         XCTAssert(questionnaire.waitUntilReadiness(.ready))
         XCTAssert(waitUntil(timeout: 10) { !questionnaire.question("t0").showsText("Must agree in order to continue in questionnaire") })
     }
@@ -244,31 +245,17 @@ final class QuestionKindTests: TestAppUITests, @unchecked Sendable {
         return canvas
     }
 
-    /// The canvas once it has stopped zooming; nothing but the picture tells how far it is zoomed.
+    /// How far the image on the canvas is zoomed, where 1 is the size at which it fits.
     @MainActor
-    private func pictureAtRest(of canvas: XCUIElement) -> Data {
-        var picture = Data()
-        XCTAssert(waitUntil(timeout: 10) {
-            let last = picture
-            picture = canvas.screenshot().pngRepresentation
-            return picture == last
-        })
-        return picture
+    private func zoom(of canvas: XCUIElement) -> Double {
+        (canvas.value as? String).flatMap { try? Double($0, format: .percent) } ?? 0
     }
 
-    /// Draws or erases along one line across the canvas until `hasTakenEffect` holds.
+    /// Draws or erases along one line across the canvas and waits for what that is meant to do.
     @MainActor
     private func drawAcross(_ canvas: XCUIElement, until hasTakenEffect: () -> Bool) -> Bool {
-        // A stroke that was drawn or erased in part has arrived, and is not to be completed by a second one.
-        let before = pictureAtRest(of: canvas)
-        return questionnaire.perform(
-            "Draw across the canvas",
-            timeout: Self.strokeTimeout,
-            until: hasTakenEffect,
-            repeatingIf: { canvas.screenshot().pngRepresentation == before }
-        ) {
-            let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.6))
-            canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.4)).press(forDuration: 0.1, thenDragTo: end)
-        }
+        let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.6))
+        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.4)).press(forDuration: 0.1, thenDragTo: end)
+        return waitUntil(timeout: Self.strokeTimeout, hasTakenEffect)
     }
 }

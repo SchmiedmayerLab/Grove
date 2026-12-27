@@ -95,7 +95,7 @@ extension QuestionnaireSheetNavigator {
             self.linkId = linkId
         }
 
-        /// Taps a control of this question until it takes effect, bringing it onto the screen first.
+        /// Taps a control of this question and waits for its effect, bringing it onto the screen first.
         ///
         /// The renderer scrolls a page to the question it is asking about, so this only has work
         /// to do when a test reaches past where the participant is — in either direction: a page
@@ -381,9 +381,8 @@ extension QuestionnaireSheetNavigator.Question {
             let row = element.buttons.firstMatch
             navigator.waitUntilPageIsAtRest()
             navigator.scan { navigator.isReachable(row) }
-            navigator.perform("Open the date picker of '\(linkId)'", until: { picker.exists }) {
-                row.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
-            }
+            row.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
+            waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { picker.exists }
         }
         return picker
     }
@@ -419,7 +418,7 @@ extension QuestionnaireSheetNavigator.Question {
         return editor
     }
 
-    /// Taps `field` until it takes what is typed, unless it does already.
+    /// Taps `field` so that it takes what is typed, unless it does already.
     private func focus(_ field: XCUIElement, file: StaticString, line: UInt) -> Bool {
         let focused = NSPredicate(format: "hasKeyboardFocus == YES")
         let isFocused = focused.evaluate(with: field) || tap(field) { focused.evaluate(with: field) }
@@ -463,9 +462,8 @@ extension QuestionnaireSheetNavigator.Question {
             XCTFail("The end of the field of question '\(linkId)' cannot be brought onto the screen.", file: file, line: line)
             return false
         }
-        let isFocused = navigator.perform("Tap behind the text of \(editor)", until: { focused.evaluate(with: editor) }) {
-            editor.coordinate(withNormalizedOffset: corner).tap()
-        }
+        editor.coordinate(withNormalizedOffset: corner).tap()
+        let isFocused = waitUntil(timeout: QuestionnaireSheetNavigator.defaultTimeout) { focused.evaluate(with: editor) }
         XCTAssert(isFocused, "The field of question '\(linkId)' did not gain keyboard focus.", file: file, line: line)
         return isFocused
     }
@@ -546,21 +544,23 @@ extension QuestionnaireSheetNavigator.Question {
             XCTFail("The file picker of question '\(linkId)' does not offer '\(source.rawValue)'.", file: file, line: line)
             return
         }
-        navigator.tap(option) { !option.exists }
+        XCTAssert(navigator.tap(option) { !option.exists }, "Tapping '\(source.rawValue)' did nothing.", file: file, line: line)
     }
 }
 
 
 extension QuestionnaireSheetNavigator {
-    /// Taps the navigation bar, the one spot never under a field or the keyboard, and falls back to the
-    /// keyboard's own dismissal.
-    public func dismissKeyboard() {
+    /// Taps the navigation bar, the one spot never under a field or the keyboard.
+    public func dismissKeyboard(file: StaticString = #filePath, line: UInt = #line) {
         guard app.keyboards.firstMatch.exists else {
             return
         }
         navigationBar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        if !waitUntil(timeout: 2, { !app.keyboards.firstMatch.exists }) {
-            app.dismissKeyboard()
-        }
+        XCTAssert(
+            waitUntil(timeout: Self.defaultTimeout) { !app.keyboards.firstMatch.exists },
+            "A tap on the navigation bar did not dismiss the keyboard.",
+            file: file,
+            line: line
+        )
     }
 }

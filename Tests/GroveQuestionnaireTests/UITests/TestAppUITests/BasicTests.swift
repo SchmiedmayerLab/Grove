@@ -171,18 +171,12 @@ final class BasicTests: TestAppUITests, @unchecked Sendable {
         }
 
         let second = questionnaire.question("t1").element.textFields.firstMatch
-        XCTAssert(questionnaire.perform(
-            "Tap the second field",
-            until: { second.hasKeyboardFocus },
-            repeatingIf: { first.hasKeyboardFocus && app.keyboards.firstMatch.exists },
-            second.tap
-        ))
+        XCTAssert(questionnaire.tap(second) { second.hasKeyboardFocus })
         XCTAssert(app.keyboards.firstMatch.exists, "moving to the next field keeps the keyboard")
 
         // The form's margin beside the first card: above the keyboard, and on no field.
-        XCTAssert(questionnaire.perform("Tap beside the fields", until: { !app.keyboards.firstMatch.exists }) {
-            questionnaire.section.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.25)).tap()
-        }, "a tap beside the fields lets it go")
+        questionnaire.section.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.25)).tap()
+        XCTAssert(waitUntil(timeout: 10) { !app.keyboards.firstMatch.exists }, "a tap beside the fields lets it go")
     }
 
     /// A number's row leads into its field: a tap on the unit beside the field types into it, from another field too.
@@ -199,12 +193,8 @@ final class BasicTests: TestAppUITests, @unchecked Sendable {
         guard waitUntil(timeout: 3, { app.keyboards.firstMatch.exists }) else {
             throw XCTSkip("A hardware keyboard is attached; there is no keyboard to watch.")
         }
-        XCTAssert(questionnaire.perform(
-            "Tap the unit",
-            until: { decimalField.hasKeyboardFocus },
-            repeatingIf: { integerField.hasKeyboardFocus && app.keyboards.firstMatch.exists },
-            unit.tap
-        ), "the tap moves the keyboard over from another field")
+        unit.tap()
+        XCTAssert(waitUntil(timeout: 10) { decimalField.hasKeyboardFocus }, "the tap moves the keyboard over from another field")
         XCTAssert(app.keyboards.firstMatch.exists, "and keeps it up on the way")
         unit.tap()
         XCTAssert(decimalField.hasKeyboardFocus, "a tap on the focused field's unit keeps the field focused")
@@ -212,7 +202,8 @@ final class BasicTests: TestAppUITests, @unchecked Sendable {
 
         questionnaire.dismissKeyboard()
         XCTAssert(waitUntil(timeout: 3) { !app.keyboards.firstMatch.exists })
-        XCTAssert(questionnaire.perform("Tap the unit", until: { app.keyboards.firstMatch.exists }, unit.tap), "a tap on the unit brings the keyboard back")
+        unit.tap()
+        XCTAssert(waitUntil(timeout: 10) { app.keyboards.firstMatch.exists }, "a tap on the unit brings the keyboard back")
         XCTAssert(waitUntil(timeout: 3) { decimalField.hasKeyboardFocus }, "for the field beside it")
         app.typeText("7")
         XCTAssert(waitUntil(timeout: 10) { questionnaire.question("t1").fieldValue == "7" })
