@@ -57,13 +57,13 @@ struct RefusedConditionTests {
             let enablement = try QuestionnaireEnablement(questionnaire: JSONSerialization.data(withJSONObject: resource))
             // A condition may also name a question that does not exist, which alone does not refuse it.
             let found = enablement.items.flatMap { item in
-                item.conditions.map { (item.linkId, $0, $0.problems.filter(Self.problems.values.contains)) }.filter { !$2.isEmpty }
+                item.conditions.map { (item.linkID, $0, $0.problems.filter(Self.problems.values.contains)) }.filter { !$2.isEmpty }
             }
             #expect(found.count == refused.count, "\(id)")
             for ((linkId, condition, problems), expected) in zip(found, refused) {
                 let reasons = try #require(expected["reasons"] as? [String])
                 #expect(linkId == expected["linkId"] as? String, "\(id)")
-                #expect(condition.linkId == expected["question"] as? String, "\(id)")
+                #expect(condition.questionLinkID == expected["question"] as? String, "\(id)")
                 #expect(problems == reasons.map { Self.problems[$0] }, "\(id)")
             }
             guard let (linkId, condition, problems) = found.first else {
@@ -76,7 +76,7 @@ struct RefusedConditionTests {
                 guard case let .unevaluableCondition(taskLinkId, question, problem)? = error as? GroveQuestionnaire.Questionnaire.ConversionError else {
                     return false
                 }
-                return taskLinkId == linkId && question == condition.linkId && problem == problems.first
+                return taskLinkId == linkId && question == condition.questionLinkID && problem == problems.first
             }
         }
     }

@@ -35,7 +35,7 @@ struct GuideEnablementCaseTests {
             let expected = try #require(entry["enabled"] as? JSONObject)
             #expect(occurrences.count == expected.count, "\(id)")
             for occurrence in occurrences {
-                let linkId = try #require(enablement.items[occurrence.item].linkId)
+                let linkId = try #require(enablement[occurrence.itemID].linkID)
                 #expect(occurrence.isEnabled == expected[linkId] as? Bool, "\(id) \(linkId)")
             }
         }

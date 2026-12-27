@@ -142,11 +142,6 @@ struct PairOccurrences {
         expressionResults[itemPlace(of: occurrence)]
     }
 
-    /// The path of the response item; `nil` where the response omits it.
-    func responsePath(of occurrence: Int) -> String? {
-        records[occurrence].path
-    }
-
     /// The positions of the answers that count.
     func countedAnswers(of occurrence: Int) -> [Int] {
         records[occurrence].answers
@@ -155,17 +150,5 @@ struct PairOccurrences {
     /// The paths of the answers that count.
     func answerPaths(of occurrence: Int) -> [String] {
         records[occurrence].path.map { path in records[occurrence].answers.map { "\(path).answer[\($0)]" } } ?? []
-    }
-}
-
-
-extension EnablementOutcome {
-    /// Whether the condition holds; `nil` when that is unknown.
-    var holds: Bool? { // swiftlint:disable:this discouraged_optional_boolean
-        switch self {
-        case .met: true
-        case .notMet: false
-        case .unknown: nil
-        }
     }
 }

@@ -95,11 +95,12 @@ A questionnaire editor uses it to try answers on a draft:
 ```swift
 let enablement = try QuestionnaireEnablement(questionnaire: data)
 let evaluation = try enablement.evaluate(answers: responseItems)
-let hidden = evaluation.occurrences.filter { $0.reason == .conditionsNotMet }.map { enablement.items[$0.item].path }
+let hidden = evaluation.occurrences.filter { $0.reason == .conditionsNotMet }.map { enablement[$0.itemID].path }
 ```
 
 It reads the JSON of the Questionnaire and of the answers, so a draft that is not valid FHIR yet can be analyzed too.
 Every condition that cannot be evaluated states its problems, `cycles` lists the items that depend on themselves, and `answerProblems` lists the parts of the answers that do not count.
+Answers that place too many item instances, or that take too much work to evaluate, throw `tooManyOccurrences`.
 Beside a condition that cannot be evaluated, another one still decides when it holds with `any` or does not hold with `all`; otherwise it is unknown whether the conditions together hold.
 The rules are those of ``PairValidator``.
 A quantity with a comparator states a bound, so a condition or an answer with one has no outcome.

@@ -86,8 +86,8 @@ struct ConditionExportTests {
         }
         let evaluation = try enablement.evaluate(answers: JSONSerialization.data(withJSONObject: answers(questionnaire.item ?? [])))
         return try Dictionary(uniqueKeysWithValues: evaluation.occurrences.compactMap { occurrence in
-            let item = enablement.items[occurrence.item]
-            return item.type == "group" ? nil : (try #require(item.linkId), try #require(occurrence.isEnabled))
+            let item = enablement[occurrence.itemID]
+            return item.type == "group" ? nil : (try #require(item.linkID), try #require(occurrence.isEnabled))
         })
     }
 

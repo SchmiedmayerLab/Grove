@@ -135,7 +135,7 @@ struct EnablementConsistencyTests {
         let flag: JSONObject = ["linkId": "flag", "answer": [["valueBoolean": false]]]
         let other: JSONObject = ["linkId": decomposed, "answer": [["valueString": "text"]]]
         for answers in [[flag], [flag, other]] {
-            #expect(try Self.evaluate(items, answers: answers).occurrences.map(\.isEnabled) == [true, true, false, false])
+            #expect(try Self.evaluate(items, answers: answers).occurrences.map(\.state) == [.enabled, .enabled, .disabled, .disabled])
             let issues = try Self.issues(items, answers: answers)
             #expect(issues.filter { $0.code == .requiredItem }.count == 1)
             #expect(issues.filter { $0.code == .itemDisabled }.count == answers.count - 1)
@@ -153,7 +153,7 @@ struct EnablementConsistencyTests {
         #expect(enablement.items.map(\.required) == [false, false])
         #expect(enablement.items[1].conditions.map(\.problems) == [[.answerUnreadable]])
         let evaluation = try Self.evaluate([flag, gated], answers: [["linkId": "flag", "answer": [["valueBoolean": number]]]])
-        #expect(evaluation.occurrences.map(\.isEnabled) == [true, nil])
+        #expect(evaluation.occurrences.map(\.state) == [.enabled, .unknown])
         #expect(evaluation.answerProblems.map(\.kind) == [.valueInvalid])
     }
 
@@ -203,7 +203,7 @@ struct EnablementConsistencyTests {
         let enabled = responses.questionnaire.sections.flatMap(\.tasks).filter { responses.shouldEnable(task: $0) }.map(\.id)
         #expect(enabled == ["place", "same"])
         let evaluation = try Self.evaluate(items, answers: [["linkId": "place", "answer": [["valueCoding": composed]]]])
-        #expect(evaluation.occurrences.map(\.isEnabled) == [true, true, false])
+        #expect(evaluation.occurrences.map(\.state) == [.enabled, .enabled, .disabled])
     }
 
     /// The free text of an open choice does not satisfy an ordered condition, so the completed response is accepted.
@@ -215,7 +215,7 @@ struct EnablementConsistencyTests {
             Self.item("one", "string", when: Self.equals("count", "answerInteger", 1))
         ]
         let answers: [JSONObject] = [["linkId": "count", "answer": [["valueString": "Other"]]]]
-        #expect(try Self.evaluate(items, answers: answers).occurrences.map(\.isEnabled) == [true, false, false])
+        #expect(try Self.evaluate(items, answers: answers).occurrences.map(\.state) == [.enabled, .disabled, .disabled])
         #expect(try !Self.issues(items, answers: answers).contains { $0.code == .enableWhenEvaluation })
         #expect(EnablementValue.test(.greaterThan, expected: .number(1), answers: [.string("Other")]) == .notMet)
         #expect(EnablementValue.test(.equal, expected: .number(1), answers: [.string("Other")]) == .notMet)
@@ -230,7 +230,7 @@ struct EnablementConsistencyTests {
             Self.item("more", "string", when: Self.equals("moment", "answerDate", "2026-01-01", operation: operation))
         ]
         let answers: [JSONObject] = [["linkId": "moment", "answer": [["valueTime": "12:00:00"]]]]
-        #expect(try Self.evaluate(items, answers: answers).occurrences.map(\.isEnabled) == [true, false])
+        #expect(try Self.evaluate(items, answers: answers).occurrences.map(\.state) == [.enabled, .disabled])
         let responses = QuestionnaireResponses(questionnaire: try Self.form(items))
         responses.responses["moment"] = .init(value: .choice(.init(selectedOptions: ["time|12:00:00"])))
         #expect(!responses.shouldEnable(task: try #require(responses.questionnaire.sections.flatMap(\.tasks).last)))
@@ -242,7 +242,7 @@ struct EnablementConsistencyTests {
         let items = [Self.item("count", "integer"), Self.item("many", "string", when: Self.equals("count", "answerInteger", 0, operation: ">"))]
         let evaluation = try Self.evaluate(items, answers: [["linkId": "count", "answer": [["valueInteger": 2_147_483_648]]]])
         #expect(evaluation.answerProblems.map(\.kind) == [.valueInvalid])
-        #expect(evaluation.occurrences.map(\.isEnabled) == [true, nil])
+        #expect(evaluation.occurrences.map(\.state) == [.enabled, .unknown])
     }
 
     /// The nanosecond of the components states the fraction, unless its digits are given, as an imported condition does.
@@ -464,7 +464,7 @@ struct EnablementConsistencyTests {
             return Self.item("q\(index)", "boolean", when: source.map { Self.equals("q\($0)", "answerBoolean", true) })
         }
         let cycles = try QuestionnaireEnablement(questionnaire: Self.resource(items)).cycles
-        #expect(cycles == (isClosed ? [Array(0..<count)] : []))
+        #expect(cycles.map { $0.map(\.position) } == (isClosed ? [Array(0..<count)] : []))
     }
 
     @Test

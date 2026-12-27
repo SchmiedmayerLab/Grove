@@ -21,7 +21,7 @@ import GroveQuestionnaire
 /// let enablement = try QuestionnaireEnablement(questionnaire: data)
 /// let evaluation = try enablement.evaluate(answers: responseItems)
 /// for occurrence in evaluation.occurrences {
-///     print(enablement.items[occurrence.item].path, occurrence.isEnabled, occurrence.reason)
+///     print(enablement[occurrence.itemID].path, occurrence.state, occurrence.reason)
 /// }
 /// ```
 ///
@@ -29,19 +29,25 @@ import GroveQuestionnaire
 /// ``expressions`` lists every expression of the Questionnaire.
 @available(iOS 18, macOS 15, watchOS 11, *)
 public struct QuestionnaireEnablement: Sendable {
-    /// The data is not the JSON of a FHIR Questionnaire, or nests deeper than ``maximumNesting``.
+    /// The data is not the JSON of a FHIR Questionnaire, or its arrays and objects nest deeper than those of any resource FHIRModels
+    /// decodes.
     public struct UnreadableQuestionnaire: Error {}
 
     /// Why answers cannot be evaluated.
     public enum EvaluationError: Error {
-        /// The data is not a JSON list, or nests deeper than ``QuestionnaireEnablement/maximumNesting``.
+        /// The data is not a JSON list, or nests deeper than any resource FHIRModels decodes.
         case unreadableAnswers
-        /// The answers place more item instances than the limit given, or the instances have too many conditions.
+        /// The answers place more item instances than the limit given, or evaluating them takes too much work.
         case tooManyOccurrences
     }
 
     /// An item of the Questionnaire.
-    public struct Item: Sendable {
+    public struct Item: Sendable, Identifiable {
+        /// Names an item within one ``QuestionnaireEnablement``.
+        public struct ID: Hashable, Sendable {
+            let position: Int
+        }
+
         /// Why the item's own enablement cannot be evaluated, whatever the answers are.
         public enum Problem: Sendable, Hashable {
             /// `enableWhen` is not a list.
@@ -60,11 +66,12 @@ public struct QuestionnaireEnablement: Sendable {
             case optionCodingWithoutSystem(option: Int)
         }
 
+        public let id: ID
         /// The FHIRPath of the item, such as `Questionnaire.item[0].item[1]`.
         public let path: String
-        /// The position of the enclosing item in ``QuestionnaireEnablement/items``.
-        public let parent: Int?
-        public let linkId: String?
+        /// The enclosing item.
+        public let parentID: ID?
+        public let linkID: String?
         /// The `type` as written.
         public let type: String?
         public let text: String?
@@ -122,14 +129,22 @@ public struct QuestionnaireEnablement: Sendable {
             case questionFollowsInRepeatContext
         }
 
+        /// What a condition gives for the answers.
+        public enum Outcome: Sendable, Hashable {
+            case met
+            case notMet
+            /// The condition cannot be evaluated, or the answers leave it open.
+            case unknown
+        }
+
         /// The `question` as written.
-        public let linkId: String?
+        public let questionLinkID: String?
         /// The `operator` as written.
         public let `operator`: String?
         /// The `answer[x]` member name, such as `answerBoolean`, and its JSON value; `nil` unless there is exactly one.
         public let answer: (name: String, json: Data)?
-        /// The position in ``QuestionnaireEnablement/items`` of the item the condition names; `nil` when that is not one item.
-        public let question: Int?
+        /// The item the condition names; `nil` when that is not one item.
+        public let questionID: Item.ID?
         /// Empty when the condition can be evaluated.
         public let problems: [Problem]
         public let warnings: [Warning]
@@ -192,7 +207,19 @@ public struct QuestionnaireEnablement: Sendable {
     ///
     /// An item has an instance in every instance of an enclosing group and beneath every answer of an enclosing question
     /// that counts, also where the answers omit it.
-    public struct Occurrence: Sendable {
+    public struct Occurrence: Sendable, Identifiable {
+        /// Names an instance within one ``Evaluation``.
+        public struct ID: Hashable, Sendable {
+            let position: Int
+        }
+
+        public enum State: Sendable, Hashable {
+            case enabled
+            case disabled
+            /// The conditions, an expression or a dependency cycle leave it open.
+            case unknown
+        }
+
         /// What decides whether the instance is enabled.
         public enum Reason: Sendable, Hashable {
             /// The item has no condition, and every enclosing item is enabled.
@@ -214,15 +241,6 @@ public struct QuestionnaireEnablement: Sendable {
             /// The item's enablement depends on itself.
             case dependencyCycle
 
-            /// `nil` when it is unknown whether the instance is enabled.
-            public var isEnabled: Bool? { // swiftlint:disable:this discouraged_optional_boolean
-                switch self {
-                case .unconditional, .conditionsMet: true
-                case .conditionsNotMet, .ancestorDisabled, .parentUnanswered: false
-                case .ancestorUnknown, .conditionUnknown, .expressionUnknown, .dependencyCycle: nil
-                }
-            }
-
             fileprivate init(_ reason: EnablementEvaluation.Reason) {
                 self = switch reason {
                 case .unconditional: .unconditional
@@ -240,25 +258,22 @@ public struct QuestionnaireEnablement: Sendable {
 
         /// What one condition of the item gives for the answers.
         public struct ConditionResult: Sendable, Hashable {
-            /// Whether the condition holds; `nil` when that is unknown.
-            public let outcome: Bool? // swiftlint:disable:this discouraged_optional_boolean
-            /// The position of the question's instance that the condition reads.
-            public let source: Int?
+            public let outcome: Condition.Outcome
+            /// The question's instance that the condition reads.
+            public let sourceID: Occurrence.ID?
             /// The paths of the answers it reads; none of a disabled question, whose answers count as absent.
             public let answers: [String]
         }
 
-        /// The position of the item in ``QuestionnaireEnablement/items``.
-        public let item: Int
-        /// The position of the instance of the enclosing item.
-        public let parent: Int?
+        public let id: ID
+        public let itemID: Item.ID
+        /// The instance of the enclosing item.
+        public let parentID: ID?
         /// The position of the instance among those a repeating group has in one place, otherwise 0.
         public let repetition: Int
         /// The answer of the enclosing question that holds the instance, by its position among the answers that count;
         /// 0 while the question has none.
         public let answerIndex: Int?
-        /// The FHIRPath of the response item, such as `QuestionnaireResponse.item[0]`; `nil` where the answers omit it.
-        public let responsePath: String?
         /// The paths of the instance's answers that count.
         public let answers: [String]
         /// What decides whether the instance is enabled.
@@ -266,9 +281,13 @@ public struct QuestionnaireEnablement: Sendable {
         /// One result for each of the item's conditions.
         public let conditions: [ConditionResult]
 
-        /// Whether the instance is enabled; `nil` when that is unknown.
-        public var isEnabled: Bool? { // swiftlint:disable:this discouraged_optional_boolean
-            reason.isEnabled
+        /// Whether the instance is enabled.
+        public var state: State {
+            switch reason {
+            case .unconditional, .conditionsMet: .enabled
+            case .conditionsNotMet, .ancestorDisabled, .parentUnanswered: .disabled
+            case .ancestorUnknown, .conditionUnknown, .expressionUnknown, .dependencyCycle: .unknown
+            }
         }
     }
 
@@ -279,19 +298,24 @@ public struct QuestionnaireEnablement: Sendable {
         /// The parts of the answers that do not count. In each list of items, the items the Questionnaire does not have there
         /// come first, and the others follow in the order of the Questionnaire.
         public let answerProblems: [AnswerProblem]
+
+        /// The instance with an identifier of this evaluation.
+        public subscript(id: Occurrence.ID) -> Occurrence {
+            occurrences[id.position]
+        }
     }
 
     /// How many arrays and objects the JSON of a Questionnaire or of answers may nest.
     ///
     /// This covers every resource FHIRModels decodes: its elements lie at most 64 steps beneath the resource, and the deepest one
     /// can hold a list with the metadata of its primitives, each with an empty list of extensions.
-    public static let maximumNesting = 68
+    static let maximumNesting = 68
 
     /// Every item, in document order.
     public let items: [Item]
-    /// The items of each dependency cycle, as positions in ``items``: they depend on their own enablement, through
-    /// conditions or enclosing items. A condition with a problem is no such dependency.
-    public let cycles: [[Int]]
+    /// The items of each dependency cycle: they depend on their own enablement, through conditions or enclosing items.
+    /// A condition with a problem is no such dependency.
+    public let cycles: [[Item.ID]]
     public let structureProblems: [StructureProblem]
     /// Every expression outside contained resources, in document order.
     public let expressions: [Expression]
@@ -307,11 +331,13 @@ public struct QuestionnaireEnablement: Sendable {
         let questionnaire = PairRules.foundationValue(parsed) as? FHIRJSONObject ?? [:]
         let rules = PairEnableWhenRules(questionnaire: questionnaire)
         let answers = Self.conditionAnswers(in: members["item"])
-        items = zip(rules.items, answers).map { item, answers in
-            Item(
+        items = zip(rules.items, answers).enumerated().map { position, entry in
+            let (item, answers) = entry
+            return Item(
+                id: .init(position: position),
                 path: item.path,
-                parent: item.parent,
-                linkId: item.linkID,
+                parentID: item.parent.map(Item.ID.init),
+                linkID: item.linkID,
                 type: item.definition["type"] as? String,
                 text: item.definition["text"] as? String,
                 repeats: item.repeats,
@@ -319,10 +345,10 @@ public struct QuestionnaireEnablement: Sendable {
                 enableBehavior: item.definition["enableBehavior"] as? String,
                 conditions: zip(item.conditions, answers).map { condition, answer in
                     Condition(
-                        linkId: condition.linkID,
+                        questionLinkID: condition.linkID,
                         operator: condition.operation,
                         answer: condition.answerKey.flatMap { name in answer.map { (name, $0) } },
-                        question: condition.question,
+                        questionID: condition.question.map(Item.ID.init),
                         problems: condition.problems,
                         warnings: condition.warnings
                     )
@@ -331,7 +357,7 @@ public struct QuestionnaireEnablement: Sendable {
                 warnings: item.warnings
             )
         }
-        cycles = rules.compiled.cycles
+        cycles = rules.compiled.cycles.map { $0.map(Item.ID.init) }
         structureProblems = rules.structureProblems
         self.rules = rules.compiled
         layout = PairLayout(rules)
@@ -344,9 +370,9 @@ public struct QuestionnaireEnablement: Sendable {
     ///
     /// - parameters:
     ///   - answers: The JSON list of `QuestionnaireResponse.item`.
-    ///   - maximumOccurrences: The most item instances the answers may place; beyond it, the evaluation throws
-    ///     ``EvaluationError/tooManyOccurrences``. It also throws this error when these instances have more than
-    ///     100,000 conditions together.
+    ///   - maximumOccurrences: The most item instances the answers may place.
+    /// - throws: ``EvaluationError/tooManyOccurrences`` beyond that limit, when the instances have more than 100,000
+    ///   conditions together, or when evaluating them takes more than 10,000,000 steps, such as comparisons.
     public func evaluate(answers: Data, maximumOccurrences: Int = 100_000) throws(EvaluationError) -> Evaluation {
         guard let parsed = try? LosslessJSONValue(parsing: answers, maximumDepth: Self.maximumNesting), case .array = parsed else {
             throw .unreadableAnswers
@@ -364,23 +390,28 @@ public struct QuestionnaireEnablement: Sendable {
         let answers = placed.occurrences.indices.map(placed.answerPaths)
         let occurrences = placed.occurrences.enumerated().map { index, occurrence in
             Occurrence(
-                item: occurrence.item,
-                parent: occurrence.parent,
+                id: .init(position: index),
+                itemID: .init(position: occurrence.item),
+                parentID: occurrence.parent.map(Occurrence.ID.init),
                 repetition: occurrence.repetition,
                 answerIndex: occurrence.answerIndex,
-                responsePath: placed.responsePath(of: index),
                 answers: answers[index],
                 reason: .init(placed.reasons[index]),
                 conditions: placed.conditions[index].map { result in
                     .init(
-                        outcome: result.outcome.holds,
-                        source: result.source,
+                        outcome: .init(result.outcome),
+                        sourceID: result.source.map(Occurrence.ID.init),
                         answers: result.source.map { result.readsAnswers ? answers[$0] : [] } ?? []
                     )
                 }
             )
         }
         return Evaluation(occurrences: occurrences, answerProblems: placed.answerProblems)
+    }
+
+    /// The item with an identifier of this Questionnaire.
+    public subscript(id: Item.ID) -> Item {
+        items[id.position]
     }
 }
 
@@ -428,6 +459,18 @@ extension QuestionnaireEnablement {
             }
         case .string, .number, .boolean, .null:
             break
+        }
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension QuestionnaireEnablement.Condition.Outcome {
+    fileprivate init(_ outcome: EnablementOutcome) {
+        self = switch outcome {
+        case .met: .met
+        case .notMet: .notMet
+        case .unknown: .unknown
         }
     }
 }
