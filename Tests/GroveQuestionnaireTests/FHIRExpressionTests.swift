@@ -107,6 +107,51 @@ struct FHIRExpressionTests {
         #expect(!responses.shouldEnable(task: target))
     }
 
+    /// An `enableWhenExpression` on a nested group gates the items beneath it, as on a top-level group.
+    @Test(arguments: [true, false])
+    func enableWhenExpressionOnANestedGroupGatesItsItems(outcome: Bool) throws {
+        let questionnaire = try GroveQuestionnaire.Questionnaire(
+            makeQuestionnaire(items: [nestedGroup(enabledBy: "\(outcome)")]),
+            clock: questionnaireResponseTestClock
+        )
+        let target = try #require(questionnaire.sections.flatMap(\.tasks).first { $0.id == "consent" })
+        #expect(target.groupPath.map(\.condition) == [.expression("\(outcome)")])
+        #expect(QuestionnaireResponses(questionnaire: questionnaire).shouldEnable(task: target) == outcome)
+    }
+
+    /// SDC allows an `enableWhenExpression` only in the absence of `enableWhen`.
+    @Test
+    func aNestedGroupWithBothKindsOfConditionIsRefused() throws {
+        var group = nestedGroup(enabledBy: "true")
+        group.item?[1].enableWhen = [
+            QuestionnaireItemEnableWhen(
+                answer: .boolean(FHIRPrimitive(FHIRBool(true))),
+                operator: .init(.exists),
+                question: "age".asFHIRStringPrimitive()
+            )
+        ]
+        #expect(throws: GroveQuestionnaire.Questionnaire.ConversionError.self) {
+            try GroveQuestionnaire.Questionnaire(makeQuestionnaire(items: [group]), clock: questionnaireResponseTestClock)
+        }
+    }
+
+    private func nestedGroup(enabledBy expression: String) -> ModelsR4.QuestionnaireItem {
+        func item(_ linkId: String, _ type: QuestionnaireItemType, items: [ModelsR4.QuestionnaireItem] = []) -> ModelsR4.QuestionnaireItem {
+            var item = ModelsR4.QuestionnaireItem(linkId: linkId.asFHIRStringPrimitive(), type: .init(type))
+            item.text = linkId.asFHIRStringPrimitive()
+            item.item = items.isEmpty ? nil : items
+            return item
+        }
+        var adults = item("adults", .group, items: [item("consent", .boolean)])
+        adults.extension = [
+            Extension(
+                url: "http://hl7.org/fhir/uv/sdc/StructureDefinition/sdc-questionnaire-enableWhenExpression",
+                value: .expression(fhirPath(expression))
+            )
+        ]
+        return item("page", .group, items: [item("age", .integer), adults])
+    }
+
     // MARK: calculatedExpression
 
     @Test

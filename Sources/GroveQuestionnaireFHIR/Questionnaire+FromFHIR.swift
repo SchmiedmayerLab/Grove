@@ -558,7 +558,7 @@ extension ModelsR4.QuestionnaireItem {
             id: try getLinkId(),
             title: .init(self.text) ?? "",
             shortTitle: shortText(),
-            condition: try .init(self, using: context),
+            condition: try ownCondition(using: context),
             codes: itemCodes(),
             observationExtraction: try .init(self),
             isHidden: isHiddenDuringCapture()
@@ -657,15 +657,21 @@ extension ModelsR4.QuestionnaireItem {
     private func enabledCondition(
         using context: ConversionContext
     ) throws(ConversionError) -> GroveQuestionnaire.Questionnaire.Condition {
-        var condition = try context.parentItemCondition && .init(self, using: context)
-        if let enableExpression = try sdcExpression(SDCExpressionURLs.enableWhen) {
-            guard enableWhen?.isEmpty ?? true else {
-                // SDC: enableWhenExpression may only be used in the absence of enableWhen.
-                throw .other("Item '\(try getLinkId())' has both enableWhen and enableWhenExpression")
-            }
-            condition = context.parentItemCondition && .expression(enableExpression)
+        try context.parentItemCondition && ownCondition(using: context)
+    }
+
+    /// The item's own `enableWhen`, or its SDC `enableWhenExpression`.
+    private func ownCondition(
+        using context: ConversionContext
+    ) throws(ConversionError) -> GroveQuestionnaire.Questionnaire.Condition {
+        guard let enableExpression = try sdcExpression(SDCExpressionURLs.enableWhen) else {
+            return try .init(self, using: context)
         }
-        return condition
+        guard enableWhen?.isEmpty ?? true else {
+            // SDC: enableWhenExpression may only be used in the absence of enableWhen.
+            throw .other("Item '\(try getLinkId())' has both enableWhen and enableWhenExpression")
+        }
+        return .expression(enableExpression)
     }
 
     /// The image or other attachment the item is rendered with, taken from SDC `itemMedia`.
