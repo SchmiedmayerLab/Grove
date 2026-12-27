@@ -607,6 +607,34 @@ struct FHIRSchedulerTests {
         #expect(await offline.backend.numberOfCalls == 0)
     }
 
+    /// The end of the first run is refused while the second one is being registered. It still has to come first, with its own date.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func refusedEndRunsBeforeTheNextRun() async throws {
+        let server = SimulatedServer()
+        let clock = try Clock("2027-01-05T09:00:00Z")
+        let device = await Device(server, clock)
+        try await device.register()
+        clock.now += 9 * 86_400 // 14 January
+        #expect(try await device.scheduler.end(Self.set, run: 1, on: "2027-01-07") == .done)
+        let isFirst = Mutex(true)
+        await server.refuse { _ in
+            isFirst.withLock { isFirst in
+                defer { isFirst = false }
+                return isFirst
+            }
+        }
+        await device.backend.setSendsBeforeCatchingUp(true)
+        _ = try await device.scheduler.register([Self.task()], as: Self.set, revision: 1, run: 2)
+        await eventually {
+            await device.backend.send()
+            return device.scheduler.pendingChanges.isEmpty && device.scheduler.occurrences(on: "2027-01-14").count == 1
+        }
+        let dates = device.scheduler.occurrences(in: "2027-01-01"..."2027-01-15").map(\.date)
+        #expect(dates == ["2027-01-05", "2027-01-06", "2027-01-14", "2027-01-15"])
+        #expect(device.scheduler.issues.isEmpty)
+    }
+
     /// The user leaves the study while the registration is still waiting for the server.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test

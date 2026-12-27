@@ -118,7 +118,7 @@ Revisions are whole numbers from 0 to 2,147,483,647, which is the limit of FHIR'
 
 The `system` of a task identifier, the `system` of a category and the name of a task set only contain ASCII characters that need no escaping in a URI. Spaces, umlauts and curly brackets, for example, aren't allowed.
 Some platforms escape such characters when they read them, and two devices would then see different identifiers.
-A platform has to check the text as it was stored, before its FHIR library can change it.
+A platform has to check the text as it was stored, before its FHIR library can change it. This only applies to these fields: a `Task` with an unknown `category`, for example, is still supported.
 
 ### Texts
 

@@ -619,14 +619,24 @@ struct RegistrationPlannerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func resumingAfterLeavingOnTheFirstDay() throws {
-        for (schedule, expected) in [(TaskSchedule.once(), 0), (.weekly(every: 2), 1)] {
+        // A void version isn't checked, so its start date also counts if something else in it isn't valid or can't be decoded.
+        let changes: [(inout LosslessJSONValue) -> Void] = [
+            { _ in },
+            { $0["patientInstruction"] = .string("") },
+            { $0["priority"] = .string("unknown") },
+            { $0["extension"] = .array(($0["extension"]?.elements ?? []) + [.object(["url": .string("urn:x"), "valuePositiveInt": .number("0")])]) }
+        ]
+        for (schedule, expected, change) in changes.flatMap({ [(TaskSchedule.once(), 0, $0), (.weekly(every: 2), 1, $0)] }) {
             var device = Device(today: "2027-01-05")
             try device.register([Device.definition("v1", schedule)], revision: 4)
             try device.end(run: 1, on: "2027-01-05")
+            var json = try #require(device.store.allJSON.first)
+            change(&json)
+            device.store.load(json)
             #expect(device.versions.map(\.status) == [.void])
             device.today = "2027-01-06"
             #expect(try device.register([Device.definition("v1", schedule)], revision: 4, run: 2).count == expected)
-            #expect(device.versions.last?.supported?.schedule.start == .on("2027-01-05"))
+            #expect(expected == 0 || device.versions.last?.supported?.schedule.start == .on("2027-01-05"))
         }
     }
 

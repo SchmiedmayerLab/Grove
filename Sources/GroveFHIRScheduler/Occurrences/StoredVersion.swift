@@ -43,6 +43,8 @@ struct StoredVersion: Sendable {
     let registration: TaskSetRevision?
     /// The revision that ended the version, or `nil` if it is active or someone else ended it.
     let endedBy: TaskSetRevision?
+    /// The date from which the schedule counts, if it can be read.
+    let startDate: LocalDate?
     let title: TaskText?
     let instructions: TaskText?
     let content: Content
@@ -73,6 +75,7 @@ extension StoredVersion {
         self.period = period.flatMap(ActivePeriod.init(_:))
         self.authoredOn = serviceRequest.authoredOn?.value?.pointInTime
         self.registration = try? TaskSetRevision.registration(of: serviceRequest)
+        self.startDate = timing?.repeat?.startDate
         // A server can have copied it from a version that was ended.
         self.endedBy = serviceRequest.status.value == .active ? nil : try? TaskSetRevision.end(of: serviceRequest)
         self.title = TaskText(titleOf: serviceRequest)
@@ -111,9 +114,10 @@ extension StoredVersion {
         self.status = json["status"]?.text == RequestStatus.enteredInError.rawValue ? .void : .active
         self.period = json["occurrenceTiming"]?["repeat"]?["boundsPeriod"].flatMap(ActivePeriod.init(undecodable:))
         self.authoredOn = json["authoredOn"]?.text.flatMap { try? DateTime($0) }?.pointInTime
-        let marks = ServiceRequest(id: self.id, extensionsOf: json)
-        self.registration = marks.flatMap { try? TaskSetRevision.registration(of: $0) }
-        self.endedBy = status == .active ? nil : marks.flatMap { try? TaskSetRevision.end(of: $0) }
+        let marks = ServiceRequest(id: self.id, marksOf: json)
+        self.registration = try? TaskSetRevision.registration(of: marks)
+        self.endedBy = status == .active ? nil : try? TaskSetRevision.end(of: marks)
+        self.startDate = json["occurrenceTiming"].flatMap { try? JSONDecoder().decode(Timing.self, from: $0.canonicalBytes()) }?.repeat?.startDate
         let language = json["language"]?.text
         self.title = TaskText(json["code"], "text", language: language)
         self.instructions = TaskText(json, "patientInstruction", language: language)
@@ -192,15 +196,28 @@ extension TaskText {
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
-extension ServiceRequest {
-    /// Reads only the extensions of a resource that can't be decoded as a whole.
-    fileprivate init?(id: String, extensionsOf json: LosslessJSONValue) {
-        guard let data = json["extension"]?.canonicalBytes(),
-              let extensions = try? JSONDecoder().decode([ModelsR4.Extension].self, from: data) else {
+extension TimingRepeat {
+    /// The date from which the schedule counts, also if the scheduler doesn't support the rest of it.
+    fileprivate var startDate: LocalDate? {
+        let starts = extensions(for: SchedulerFormat.Extension.start)
+        if starts.isEmpty, case .period(let period) = bounds {
+            return period.start?.value.flatMap(LocalDate.init(_:))
+        }
+        guard starts.count == 1, case .date(let date) = starts[0].value else {
             return nil
         }
+        return date.value.flatMap(LocalDate.init(_:))
+    }
+}
+
+
+@available(iOS 18, macOS 15, watchOS 11, *)
+extension ServiceRequest {
+    /// Reads only the marks of a resource that can't be decoded as a whole. Another extension can be the reason for that.
+    fileprivate init(id: String, marksOf json: LosslessJSONValue) {
+        let marks = (json["extension"]?.elements ?? []).filter { SchedulerFormat.taskSetURLs.contains($0["url"]?.text) }
         self.init(
-            extension: extensions,
+            extension: marks.compactMap { try? JSONDecoder().decode(ModelsR4.Extension.self, from: $0.canonicalBytes()) },
             id: FHIRPrimitive(FHIRString(id)),
             intent: FHIRPrimitive(.order),
             status: FHIRPrimitive(.active),

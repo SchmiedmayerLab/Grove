@@ -67,7 +67,7 @@ public struct TaskOccurrence: Identifiable, Hashable, Sendable {
 
     /// How long the occurrence lasts, or `nil` if it lasts until the end of its day.
     let duration: Swift.Duration?
-    /// The id of the version that a new completion has to point to.
+    /// The id of the version whose title is shown, which a new completion has to point to.
     let shownVersionID: String
     /// The reference to the user. Two users can have the same task at the same time, so the id alone doesn't tell them apart.
     let subject: String

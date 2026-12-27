@@ -126,6 +126,39 @@ struct FHIRSchedulerConnectionTests {
         #expect(await second.saved.count == 2)
     }
 
+    /// Swift treats both references as equal, but they are two users with their own data.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func referencesOfUsersAreComparedCharacterByCharacter() async throws {
+        let scheduler = try Self.makeScheduler(ControllableBackend("Patient/caf\u{E9}"))
+        try await scheduler.register([Self.task()], as: Self.set, revision: 1)
+        let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
+        scheduler.connect(to: ControllableBackend("Patient/cafe\u{301}"))
+        try await scheduler.register([Self.task()], as: Self.set, revision: 1)
+        await #expect(throws: FHIRScheduler.CompletionError.unknownOccurrence) {
+            try await scheduler.complete(occurrence)
+        }
+    }
+
+    /// The version that a completion points to hasn't arrived yet, so the user sees the text of another one.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func completionPointsToTheVersionThatWasShownInstead() async throws {
+        let backend = ControllableBackend()
+        let scheduler = try Self.makeScheduler(backend)
+        try await scheduler.register([Self.task()], as: Self.set, revision: 1)
+        let shown = try #require(scheduler.occurrences(on: "2027-01-05").first)
+        var json = try LosslessJSONValue(encoding: TaskCompletion(of: shown, by: "Patient/x", at: .now, in: .gmt, result: nil).resource)
+        json["focus"]?["reference"] = .string("ServiceRequest/missing")
+        await backend.load(json)
+        await eventually { scheduler.occurrence(shown.id)?.state == .done }
+        let done = try #require(scheduler.occurrence(shown.id))
+        #expect(done.version?.id == shown.version?.id)
+        try await scheduler.undoCompletion(of: done)
+        let completion = try await scheduler.complete(done)
+        #expect(completion.resource.focus?.serviceRequestID == shown.version?.id)
+    }
+
     /// The user signs out while the first of two completions is being undone.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test

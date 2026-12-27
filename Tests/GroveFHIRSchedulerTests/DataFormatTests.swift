@@ -446,6 +446,25 @@ struct DataFormatTests {
         }
     }
 
+    /// The same names can mean something else in the other resource, or nothing at all.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func fieldsThatDoNotBelongToTheFormatAreIgnored() throws {
+        let odd = #"{"system": "https://example.org/ä", "value": "x", "code": "x"}"#
+        var completion = try Self.example("completion")
+        completion["category"] = try LosslessJSONValue(parsing: Data(#"[{"coding": [\#(odd)]}]"#.utf8))
+        completion["identifier"] = try LosslessJSONValue(parsing: Data("[\(odd)]".utf8))
+        completion["occurrenceTiming"] = .object(["x": .string("y")])
+        var version = try Self.example("version")
+        version["focus"] = try LosslessJSONValue(parsing: Data(#"{"identifier": \#(odd)}"#.utf8))
+        var store = ResourceStore()
+        store.load(completion)
+        store.load(version)
+        let state = SchedulerState(store.snapshot(number: 0))
+        #expect(state.unsupported.isEmpty)
+        #expect(state.occurrences(in: "2027-01-04"..."2027-01-04").map(\.state) == [.done])
+    }
+
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test(arguments: [
         ("ServiceRequest/a", "a"), ("https://example.org/fhir/ServiceRequest/a", "a"), ("ServiceRequest/a/_history/3", "a"),

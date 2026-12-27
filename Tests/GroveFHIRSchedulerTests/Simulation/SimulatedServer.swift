@@ -24,6 +24,7 @@ actor SimulatedServerBackend: SchedulerBackend {
     private var confirmed = ResourceStore()
     private var unsent: [[SchedulerChange]] = []
     private var isCaughtUp = false
+    private var sendsBeforeCatchingUp = false
     private var number = 0
     /// The number of calls that this device has saved.
     private(set) var numberOfCalls = 0
@@ -59,6 +60,9 @@ actor SimulatedServerBackend: SchedulerBackend {
         guard isOnline else {
             throw Offline()
         }
+        if sendsBeforeCatchingUp {
+            await send()
+        }
         confirmed = await server.store
         isCaughtUp = true
         return publish()
@@ -76,6 +80,10 @@ actor SimulatedServerBackend: SchedulerBackend {
     func setOnline(_ isOnline: Bool) async {
         self.isOnline = isOnline
         await pull()
+    }
+
+    func setSendsBeforeCatchingUp(_ sendsBeforeCatchingUp: Bool) {
+        self.sendsBeforeCatchingUp = sendsBeforeCatchingUp
     }
 
     /// Sends the unsent calls to the server. All devices that are online get the result.

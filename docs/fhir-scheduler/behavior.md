@@ -74,6 +74,7 @@ A later registration of the same set replaces one that is waiting.
 On a device that has never reached the server for this user, no registered tasks appear until then. On all other devices, the stored ones are shown.
 
 If one of its changes has no effect because another device was faster, registering runs again from the beginning. It then either finds that nothing is left to do, or decides again with the current data.
+Everything that the app has done with the same task set since it started is checked again first, in the same order. Otherwise, the next run could end the tasks of an earlier one with a wrong date if the end of that run was refused.
 If it comes to the same change again and this still has no effect, the server doesn't allow it. The scheduler then stops, tells the app, and tries again the next time the app starts.
 
 ### What happens to each task
@@ -140,7 +141,7 @@ An app has three choices:
 | sets a start date | that date | use the date that the app sets. A different date is a change. |
 | sets an initial start date (**assumption A14**) | that date | keep the stored one. It is never compared. |
 
-A task has been registered if a revision has written a version of it, also if that version is `entered-in-error` because it was ended on its first day. In row 6, the start date therefore comes from the last written version, if it can be read. Otherwise, a task that is due once would come back if the user leaves a study on the first day and resumes it later.
+A task has been registered if a revision has written a version of it, also if that version is `entered-in-error` because it was ended on its first day. In row 6, the start date therefore comes from the last written version, if its schedule can be read, also if something else in it isn't valid. Otherwise, a task that is due once would come back if the user leaves a study on the first day and resumes it later.
 
 **A study** sets a start date, which is the date of the enrollment plus an offset.
 If a new study revision changes the offset, the task moves for all participants, also for those who are already in the study. Someone who has already done a one-time task gets it again if its new day isn't over yet.
@@ -253,7 +254,7 @@ Completing writes one `Task`, see [Data format](data-format.md#a-completion-task
 2. If the completion policy doesn't allow it, the app gets an error.
 3. Otherwise, a completion is written. This is also possible for a skipped or failed occurrence, which is then done.
 
-The completion points to the version that the user saw, also if the task has changed since then (D3). Whether it is allowed now depends on the current version.
+The completion points to the version that the user saw, also if the task has changed since then (D3). If the text of another version was shown because the right one was missing, it is that one. Whether it is allowed now depends on the current version.
 
 The completion counts right away. The scheduler doesn't wait for the server. Whether some servers need to accept a completion first is an open question ([Q1](decisions.md#open-questions)).
 

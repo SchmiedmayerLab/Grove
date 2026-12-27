@@ -228,7 +228,7 @@ extension TaskHistory {
             statusReason: statusReason,
             completionPolicy: (version ?? shown?.supported)?.completionPolicy ?? .anytime,
             duration: version?.storedSchedule.duration,
-            shownVersionID: seenVersionID ?? version?.id ?? shown?.id ?? "",
+            shownVersionID: shown?.id ?? seenVersionID ?? version?.id ?? "",
             subject: subject
         )
     }

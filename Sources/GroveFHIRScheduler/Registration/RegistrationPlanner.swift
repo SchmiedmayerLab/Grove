@@ -178,7 +178,7 @@ struct RegistrationPlanner: Sendable {
         }
         guard let latest = stored.latest, let latestVersion = latest.supported else { // 6
             // A task that was ended on its first day never applied, but it has started. Without this, a task that is due once would come back.
-            let startDate = definition.schedule.startDate(stored: stored.lastWritten?.supported?.storedSchedule.startDate, today: today)
+            let startDate = definition.schedule.startDate(stored: stored.lastWritten?.startDate, today: today)
             let version = makeVersion(definition, of: task, as: revision, startDate: startDate, firstDay: max(today, startDate), replacing: nil)
             if let version {
                 plan.units.append(endsOfLateVersions + [.create(version)])

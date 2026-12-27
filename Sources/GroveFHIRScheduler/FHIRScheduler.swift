@@ -136,7 +136,8 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     @ObservationIgnored private var waitingOperations: [Operation] = []
     /// Operations that have run. They run again if another device was faster.
     @ObservationIgnored private var finishedOperations: [Operation] = []
-    /// The results of operations whose callers haven't picked them up yet.
+    /// The operations whose callers are waiting for a result.
+    @ObservationIgnored private var awaitedOperations: Set<UUID> = []
     @ObservationIgnored private var results: [UUID: Result<Void, any Error>] = [:]
     /// The task sets for which another device was faster. Their operations have to run again.
     @ObservationIgnored private var taskSetsToRunAgain: Set<String> = []
@@ -445,10 +446,12 @@ extension FHIRScheduler {
     private func schedule(_ operation: Operation) async throws -> TaskSetStatus {
         connectToInitialBackend()
         waitingOperations.append(operation)
+        awaitedOperations.insert(operation.id)
         // The task is independent of the caller, so that a view that disappears doesn't cancel the registration.
         _ = await Task {
             await catchUpAndRunOperations(.operation)
         }.value
+        awaitedOperations.remove(operation.id)
         if let result = results.removeValue(forKey: operation.id) {
             try result.get()
             return .done
@@ -471,9 +474,9 @@ extension FHIRScheduler {
         guard self.connection === connection, trigger == .refresh || hasOperations, trigger != .snapshot || !hasFailedToSave else {
             return false
         }
-        queueRefusedTaskSets()
+        queueEarlierOperations()
         // An operation that is added from now on needs to catch up itself, because the server can have something new by then (R11).
-        var operations = waitingOperations.map(\.id)
+        let operations = waitingOperations.map(\.id)
         do {
             await apply(try await connection.backend.catchUp(), from: connection)
         } catch {
@@ -481,33 +484,11 @@ extension FHIRScheduler {
             retryLater(connection)
             return false
         }
-        // Operations of one set have to run in their order, but a set that can't be stored doesn't keep others from it.
-        var failedSets: Set<String> = []
-        while self.connection === connection, isReadyForOperations, !operations.isEmpty {
-            let id = operations.removeFirst()
-            guard let operation = waitingOperations.first(where: { $0.id == id }), !failedSets.contains(operation.set) else {
-                continue
-            }
-            let result: Result<Void, any Error>
-            do {
-                result = .success(try await perform(operation, with: connection))
-            } catch {
-                logger.error("The changes to the task set '\(operation.set)' couldn't be stored: \(error)")
-                failedSets.insert(operation.set)
-                result = .failure(error)
-            }
-            // The operation can have been cancelled in the meantime, or the user has signed out.
-            if self.connection === connection, let index = waitingOperations.firstIndex(where: { $0.id == operation.id }) {
-                results[operation.id] = result
-                if case .success = result {
-                    finishedOperations.append(waitingOperations.remove(at: index))
-                }
-            }
-        }
+        let isStored = await run(operations, with: connection)
         guard self.connection === connection else {
             return false
         }
-        if failedSets.isEmpty {
+        if isStored {
             stopRetrying()
         } else {
             hasFailedToSave = true
@@ -516,14 +497,83 @@ extension FHIRScheduler {
         return true
     }
 
-    /// Lets all operations of a task set run again if another device was faster.
-    private func queueRefusedTaskSets() {
-        waitingOperations.insert(contentsOf: finishedOperations.filter { taskSetsToRunAgain.contains($0.set) }, at: 0)
-        finishedOperations.removeAll { taskSetsToRunAgain.contains($0.set) }
+    /// Runs waiting operations, as long as nothing has to be confirmed by the server first.
+    ///
+    /// The operations of one set have to run in their order. A set that can't continue doesn't keep others from running.
+    ///
+    /// - Returns: `false` if changes couldn't be stored on this device.
+    private func run(_ operations: [UUID], with connection: Connection) async -> Bool {
+        var stoppedSets: Set<String> = []
+        var isStored = true
+        for id in operations {
+            guard self.connection === connection, isReadyForOperations else {
+                break
+            }
+            guard let operation = waitingOperations.first(where: { $0.id == id }), !stoppedSets.contains(operation.set) else {
+                continue
+            }
+            do {
+                if try await perform(operation, with: connection) {
+                    finish(operation, with: .success(()))
+                } else {
+                    // Another device was faster. The next run decides again.
+                    stoppedSets.insert(operation.set)
+                }
+            } catch {
+                logger.error("The changes to the task set '\(operation.set)' couldn't be stored: \(error)")
+                stoppedSets.insert(operation.set)
+                isStored = false
+                finish(operation, with: .failure(error))
+            }
+        }
+        return isStored
+    }
+
+    /// Tells the caller of an operation about its result. An operation that has failed keeps waiting.
+    private func finish(_ operation: Operation, with result: Result<Void, any Error>) {
+        // It can have been cancelled in the meantime, or the user has signed out.
+        guard let index = waitingOperations.firstIndex(where: { $0.id == operation.id }) else {
+            return
+        }
+        if awaitedOperations.contains(operation.id) {
+            results[operation.id] = result
+        }
+        if case .success = result {
+            finishedOperations.append(waitingOperations.remove(at: index))
+        }
+    }
+
+    /// Lets the operations of a task set that have already run go first, if another one of the set is waiting or another device was faster.
+    ///
+    /// They change nothing if everything is still as they left it. If one of them was refused, it has to have its effect before a later one: the end of a
+    /// run has its own date, and the next run would end the old tasks with another one.
+    private func queueEarlierOperations() {
+        let sets = taskSetsToRunAgain.union(waitingOperations.map(\.set))
+        waitingOperations.insert(contentsOf: finishedOperations.filter { sets.contains($0.set) }, at: 0)
+        finishedOperations.removeAll { sets.contains($0.set) }
         taskSetsToRunAgain = []
     }
 
-    private func perform(_ operation: Operation, with connection: Connection) async throws {
+    /// Makes the changes that an operation needs.
+    ///
+    /// - Returns: `false` if some of them had no effect.
+    private func perform(_ operation: Operation, with connection: Connection) async throws -> Bool {
+        let plan = try plan(for: operation, with: connection)
+        for issue in plan.issues where taskSetIssues[operation.set]?.contains(issue) != true {
+            logger.error("\(String(describing: issue))")
+        }
+        taskSetIssues[operation.set] = plan.issues
+        let units = plan.units.filter { !isBlocked($0) }
+        for changes in units {
+            await apply(try await connection.backend.save(changes), from: connection)
+            guard self.connection === connection else {
+                return false
+            }
+        }
+        return try units.isEmpty || self.plan(for: operation, with: connection).units.allSatisfy(isBlocked)
+    }
+
+    private func plan(for operation: Operation, with connection: Connection) throws -> RegistrationPlanner.Plan {
         let date = environment.now()
         let timeZone = environment.timeZone()
         let planner = RegistrationPlanner(
@@ -532,21 +582,11 @@ extension FHIRScheduler {
             today: LocalDate(date, in: timeZone),
             now: try ExchangeInstant.fhirDateTime(date, offsetIn: timeZone)
         )
-        let plan = switch operation.kind {
+        return switch operation.kind {
         case let .register(tasks, revision):
             planner.plan(registering: tasks, as: revision, in: state)
         case let .end(run, date):
             planner.plan(ending: operation.set, run: run, on: date, in: state)
-        }
-        for issue in plan.issues where taskSetIssues[operation.set]?.contains(issue) != true {
-            logger.error("\(String(describing: issue))")
-        }
-        taskSetIssues[operation.set] = plan.issues
-        for changes in plan.units where !isBlocked(changes) {
-            await apply(try await connection.backend.save(changes), from: connection)
-            guard self.connection === connection else {
-                return
-            }
         }
     }
 
@@ -673,7 +713,7 @@ extension FHIRScheduler {
     /// The completion still points to the version that the user saw. If the task doesn't have the occurrence any more, what the user did counts anyway.
     private func currentState(of occurrence: TaskOccurrence, for connection: Connection) throws -> TaskOccurrence {
         // A view can still show the data of the user before (B8).
-        guard occurrence.subject == connection.backend.subject else {
+        guard occurrence.subject.unicodeScalars.elementsEqual(connection.backend.subject.unicodeScalars) else {
             throw CompletionError.unknownOccurrence
         }
         return TaskOccurrence(seen: occurrence, current: state.occurrence(occurrence.id))
