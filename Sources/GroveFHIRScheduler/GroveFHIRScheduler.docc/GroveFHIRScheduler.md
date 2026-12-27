@@ -1,0 +1,110 @@
+# ``GroveFHIRScheduler``
+
+<!--
+#
+# This source file is part of the Grove open-source project
+#
+# SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+#
+# SPDX-License-Identifier: MIT
+#
+-->
+
+Schedule tasks for a user, record when they were done, and share both between their devices as FHIR resources.
+
+> Important: This module is being built and isn't ready for apps yet. Reminders, a backend for Firebase, a user interface and the migration from the module `GroveScheduler` are missing.
+
+## Overview
+
+A ``FHIRScheduler`` shows the tasks of one user. The app describes them with ``TaskDefinition`` and registers its complete set of tasks whenever it starts:
+
+```swift
+let scheduler = FHIRScheduler(identifierSystem: "https://example.org/my-app/tasks", backend: OnDeviceSchedulerBackend())
+
+let bloodPressure = TaskDefinition(
+    id: "bp",
+    title: TaskText("Measure your blood pressure", language: "en", translations: ["de": "Blutdruck messen"]),
+    schedule: .weekly(every: 2, on: .monday, at: "09:00", lasting: .minutes(30)),
+    completionPolicy: .sameDay
+)
+
+try await scheduler.register([bloodPressure], as: "https://example.org/my-app/task-sets/main", revision: 1)
+```
+
+The scheduler calculates when the tasks are due. A SwiftUI view that asks for the occurrences updates when something changes, also if the user did it on another device:
+
+```swift
+struct TaskList: View {
+    @Environment(FHIRScheduler.self) private var scheduler
+    let date: LocalDate
+
+    var body: some View {
+        ForEach(scheduler.occurrences(on: date)) { occurrence in
+            Button(occurrence.title.localized()) {
+                Task {
+                    try await scheduler.complete(occurrence)
+                }
+            }
+            .disabled(occurrence.state == .done)
+        }
+    }
+}
+```
+
+### Changing tasks
+
+Increase the revision whenever something in the set changes. The scheduler ends the stored version of a changed task and stores a new one, so that a completion always shows what the user saw at that time. Tasks that aren't part of the set any more end. Changes apply from the beginning of the current day.
+
+All devices that register the same revision have to pass the same tasks, whatever their language and their platform are. An older app that isn't updated yet recognizes a newer revision and changes nothing.
+
+### Local time
+
+Tasks are due at local dates and times, which ``LocalDate`` and ``LocalTime`` represent. A task at 9:00 is due at 9:00 wherever the user is, and a completed occurrence stays completed when they travel.
+
+### Where the data is stored
+
+A ``SchedulerBackend`` stores the data of one user. ``OnDeviceSchedulerBackend`` keeps it in a file, and ``InMemorySchedulerBackend`` is for tests and previews. An app with accounts creates the scheduler without a backend, and calls ``FHIRScheduler/connect(to:)`` when the user signs in and ``FHIRScheduler/disconnect()`` when they sign out.
+
+Everything is stored as FHIR R4: a `ServiceRequest` for every version of a task, and a `Task` for every completion. The format, the calculation of occurrences and the reasons behind them are described in [the design documents](https://github.com/SchmiedmayerLab/Grove/tree/main/docs/fhir-scheduler). Read them before you change this module, because data that is already stored has to stay readable, and other platforms have to get the same results.
+
+## Topics
+
+### Scheduling
+
+- ``FHIRScheduler``
+- ``SchedulerIssue``
+- ``UnsupportedResource``
+
+### Defining tasks
+
+- ``TaskDefinition``
+- ``TaskText``
+- ``TaskCategory``
+- ``TaskSchedule``
+- ``CompletionPolicy``
+- ``TaskReminder``
+- ``InvalidTaskSet``
+
+### Showing tasks
+
+- ``TaskOccurrence``
+- ``TaskCompletion``
+- ``TaskVersion``
+- ``TaskIdentifier``
+
+### Dates and times
+
+- ``LocalDate``
+- ``LocalTime``
+
+### Storing data
+
+- ``SchedulerBackend``
+- ``OnDeviceSchedulerBackend``
+- ``InMemorySchedulerBackend``
+- ``SchedulerSnapshot``
+- ``SchedulerChange``
+- ``SchedulerBackendUpdate``
+- ``SchedulerBackendProblem``
+- ``TaskSetRevision``
+- ``UndecodableResource``
