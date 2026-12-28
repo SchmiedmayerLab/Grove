@@ -184,14 +184,15 @@ for rt, devs in json.load(sys.stdin)["devices"].items():
 # Runs a test command, inside the Firestore emulator if the package's UI tests have a Firebase configuration.
 # Unit tests that need the emulator find it in the environment, and are skipped if it isn't there.
 with_firestore_emulator() { # <package> <command...>
-  local config="Tests/${1}Tests/UITests/firebase.json"
+  local uidir="Tests/${1}Tests/UITests"
   shift
-  if [ ! -f "$config" ]; then
+  if [ ! -f "$uidir/firebase.json" ]; then
     "$@"
   elif command -v firebase >/dev/null || [ -n "${GITHUB_ACTIONS:-}" ]; then
-    # xcodebuild hands the variables with this prefix to the test process, without the prefix.
-    firebase emulators:exec --config "$config" --project grovefirebaseuitests --only firestore \
-      "TEST_RUNNER_FIRESTORE_EMULATOR_HOST=\$FIRESTORE_EMULATOR_HOST $(printf '%q ' "$@")"
+    # The emulator writes its logs into the current directory. xcodebuild hands variables with this prefix to the tests, without the prefix.
+    ( root="$PWD"; cd "$uidir" \
+      && firebase emulators:exec --only firestore \
+        "cd $(printf '%q' "$root") && TEST_RUNNER_FIRESTORE_EMULATOR_HOST=\$FIRESTORE_EMULATOR_HOST $(printf '%q ' "$@")" )
   else
     echo "::warning::firebase-tools isn't installed, so the tests that need the Firestore emulator are skipped."
     "$@"
