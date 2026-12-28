@@ -20,7 +20,7 @@ struct WholeDayTests {
     /// What the recurrence rule of a task contains. The old scheduler takes the rest from the start.
     enum Rule: CaseIterable, Sendable {
         case daily, everyThreeDays, everyThreeDaysWithTime
-        case weekly, weeklyWithTime, twoWeekdays, twoWeekdaysWithTime
+        case weekly, weeklyWithTime, twoWeekdays, twoWeekdaysWithTime, twoWeekdaysWithMinutes
         case monthly, twoDaysOfTheMonth, twoDaysOfTheMonthWithTime
         case yearly
 
@@ -35,6 +35,7 @@ struct WholeDayTests {
             case .weeklyWithTime: .weekly(calendar: calendar, hours: [20], minutes: [0], seconds: [0])
             case .twoWeekdays: .weekly(calendar: calendar, weekdays: weekdays)
             case .twoWeekdaysWithTime: .weekly(calendar: calendar, weekdays: weekdays, hours: [20], minutes: [0], seconds: [0])
+            case .twoWeekdaysWithMinutes: .weekly(calendar: calendar, weekdays: weekdays, minutes: [45])
             case .monthly: .monthly(calendar: calendar)
             case .twoDaysOfTheMonth: .monthly(calendar: calendar, daysOfTheMonth: [1, 2])
             case .twoDaysOfTheMonthWithTime: .monthly(calendar: calendar, daysOfTheMonth: [1, 2], hours: [9], minutes: [0], seconds: [0])
@@ -103,6 +104,33 @@ struct WholeDayTests {
                 #expect(dates.isSubset(of: expected), "from \(home) to \(device), \(startDate)")
             }
         }
+    }
+
+    /// The rule contains the minute, but takes the hour from a midnight that is at half past somewhere else.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func minutesWithoutAnHour() throws {
+        let lordHowe = try #require(TimeZone(identifier: "Australia/Lord_Howe"))
+        let recurrence = Rule.twoWeekdaysWithMinutes.recurrence(Self.calendar(in: .gmt))
+        let start = TimeZone.gmt.start(of: "2026-01-05")
+        let times = EventTimes(try Device.wholeDays(startingAt: start, recurrence), currentTimeZone: lordHowe)
+        let dates = Self.events(of: recurrence, from: start, on: lordHowe, days: 180).map(times.date(of:))
+        #expect(Set(dates).count == dates.count)
+        #expect(dates.contains("2026-06-01") && dates.contains("2026-06-02"))
+    }
+
+    /// The rule takes its time from a midnight somewhere else, and that time doesn't exist on the day on which the clocks change.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func timeSkippedByAClockChange() throws {
+        let sydney = try #require(TimeZone(identifier: "Australia/Sydney"))
+        let perth = try #require(TimeZone(identifier: "Australia/Perth"))
+        let eucla = try #require(TimeZone(identifier: "Australia/Eucla"))
+        let schedule = try Device.wholeDays(startingAt: perth.start(of: "2026-01-01"), .daily(calendar: Self.calendar(in: sydney)))
+        let times = EventTimes(schedule, currentTimeZone: eucla)
+        // It is 02:15 in Sydney when a day starts in Eucla. The clocks change from 02:00 to 03:00 on October 4.
+        let dates = (["2026-10-03", "2026-10-04", "2026-10-05"] as [LocalDate]).map { times.date(of: eucla.start(of: $0)) }
+        #expect(dates == ["2026-10-03", "2026-10-04", "2026-10-05"])
     }
 
     /// The calendar of the rule can be from another time zone than the device. The events are on the dates of the rule then.

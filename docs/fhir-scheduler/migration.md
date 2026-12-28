@@ -124,13 +124,15 @@ The first day is only used if the task isn't stored yet. If a new device of the 
 - **Task:** the app says which new task each old task became, because only the app knows this. `GroveStudy` will do it for study tasks.
 - **Date and time:** the old scheduler stored the start of an event as a point in time. It is converted to a local date and time in the time zone of the old version's recurrence rule, which contains the one it was created in. A one-time task has no such rule, so the device's current time zone is used. The same applies to all other old dates.
 - **Whole-day events:** the old scheduler moves the start of the task back to the last midnight where the user is, lets the rule count from there, and then moves every event back to midnight too. A rule takes the time and the day from the start, unless it contains them. While the user is in another time zone than the one of the rule, an event therefore starts at another point in time than at home. Its date is found in these steps:
-  1. The point in time that the rule gives for the event, before it was moved back to midnight. If the user is still in the time zone in which they completed it, this can be calculated again. Otherwise, it is the next point in time that has the time of the rule. If the rule contains no time, it is the start of the event itself.
-  2. If the rule contains the days of the week, of the month or of the year, it is the date of this point in time in the time zone of the rule. If not, it is the date on which the time of the rule comes next, or the time of the stored start if the rule contains none.
+  1. The local date and time that the rule gives for the event, before it was moved back to midnight. If the user is still in the time zone in which they completed it, this can be calculated again. Otherwise, it is the next date and time that has the hour of the rule. If the rule contains no hour, it is the start of the event itself.
+  2. If the rule contains the days of the week, of the month or of the year, it is this date. If not, the start of the task was moved back too, so it is the day after if the time is later than the one with which the rule counts from the stored start.
   3. If the old schedule isn't due on this date, but on the day after it or before it, it is that day.
 
   If there is no rule, or if its time zone changes with the device, step 1 and 2 are replaced: it is the date whose midnight in the current time zone is closest.
 
-  **Accepted:** if a task is due on two days in a row and its rule contains no time, a completion from another time zone can count for the wrong one of them. This needs a clock change there, and that the user has left that time zone since.
+  **Accepted:** if a task is due on two days in a row and its rule contains the days but no hour, a completion from another time zone can count for the wrong one of them. This needs a clock change there, and that the user has left that time zone since.
+
+  **Accepted:** the old scheduler itself can show a task on other days while the user is in another time zone. For example, it counts "every two weeks" from the week before if the start has moved into it. Such a completion is moved with the day on which it was shown.
 
   The start date and the first day are calculated from the stored start, and not from the events that the old scheduler shows.
 - **Occurrence:** each occurrence takes at most one completion from each device ([D31](decisions.md#d31-an-old-completion-counts-for-the-same-day)). They are assigned in two steps:
