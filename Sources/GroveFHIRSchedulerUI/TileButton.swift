@@ -17,6 +17,7 @@ import SwiftUI
 /// The button of a tile. It shows an alert if its action fails.
 @available(iOS 18, macOS 15, watchOS 11, *)
 struct TileButton: View {
+    // periphery:ignore - only its binding is used
     @State private var viewState: ViewState = .idle
 
     let title: LocalizedStringResource
@@ -56,6 +57,7 @@ struct CompleteButton: View {
 struct UndoButton: View {
     @Environment(FHIRScheduler.self) private var scheduler
     @Environment(\.timeZone) private var timeZone
+    // periphery:ignore - only its binding is used
     @State private var viewState: ViewState = .idle
 
     let occurrence: TaskOccurrence
