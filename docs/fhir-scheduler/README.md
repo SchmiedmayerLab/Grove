@@ -118,7 +118,7 @@ R13 still has to be confirmed (assumption A19).
 | **R9** | Dates are calculated exactly as described in [Schedules and occurrences](occurrences.md), whatever a platform's calendar library would return. | iOS and Android disagree about "every month on the 31st". |
 | **R10** | A resource that the scheduler doesn't support is reported and left untouched. It is never skipped silently, guessed at, rewritten or deleted. | An older app misreads or destroys what a newer app or a server wrote. |
 | **R11** | Tasks are registered only after the backend has caught up with the server. | An app that was just reinstalled treats an existing user as a new one. |
-| **R12** | `Task.executionPeriod.end` keeps the UTC offset it was written with, and its exact text. | The local date of a completion is lost, and [relative schedules](occurrences.md#relative-schedules-planned) need it. |
+| **R12** | `Task.executionPeriod.end` keeps the UTC offset it was written with, and its exact text. | The local date of a completion is lost, and [relative schedules](occurrences.md#relative-schedules) need it. |
 | **R13** | No stored name contains the name of the Swift module. | Renaming the module needs a data migration. |
 
 ## Shared and platform-specific parts

@@ -222,7 +222,7 @@ Reminder identifiers must not start with `<bundle id>.scheduler.notification`, b
 My Heart Counts is an app for a heart study, and the reason for this redesign. It uses `GroveScheduler` through `GroveStudy`, which turns a study's definition into tasks.
 
 **Tasks that follow a completion.** Every completed ECG leads to another ECG 5 days later, and every completed 6-minute walk test to another one 14 days later.
-These need [relative schedules](occurrences.md#relative-schedules-planned), which aren't part of the first iteration.
+These need [relative schedules](occurrences.md#relative-schedules), which aren't part of the first iteration.
 Until then, both tasks stay in the old scheduler, together with the first ECG and the first walk test, because the old scheduler only reacts to its own completions. `GroveFHIRStudy` [leaves them out](studies.md#which-schedules-become-tasks). The other 14 tasks can move.
 
 **When a user takes part.** The app has to store [the periods](studies.md#when-a-user-takes-part) in which a user takes part, once per user and as plain dates.

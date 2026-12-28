@@ -89,7 +89,7 @@ Only Grove can implement a backend for now ([L64](decision-log.md)). An app can 
 
 Deleting all data of a user isn't part of the interface. With a server, the server does it. The backend on the device offers its own function for it.
 
-The planned [recorded events](occurrences.md#recorded-events) will be a third list in the snapshot and additional kinds of changes.
+The planned [recorded events](occurrences.md#recorded-events-planned) will be a third list in the snapshot and additional kinds of changes.
 
 ### After a lost connection
 

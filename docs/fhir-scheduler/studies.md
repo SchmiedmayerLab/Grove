@@ -116,7 +116,7 @@ These schedules are left out, on all platforms in the same way:
 
 | Left out | Why |
 |---|---|
-| A schedule that starts when another component was completed | [Relative schedules](occurrences.md#relative-schedules-planned) aren't supported yet. |
+| A schedule that starts when another component was completed | [Relative schedules](occurrences.md#relative-schedules) aren't supported yet. |
 | All other schedules of that other component | As long as an app uses the old scheduler for these tasks, only it can start the follow-up, and it only notices its own completions. |
 | A schedule that starts when the user leaves, or when the study ends | It never had an effect. |
 | A schedule whose component doesn't exist or has no title | There is nothing to show. |

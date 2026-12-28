@@ -271,6 +271,16 @@ Apps with accounts often have these dates on their server already. The app there
 
 *Rejected:* Grove stores a FHIR `ResearchSubject` next to the tasks. Apps would get this for free, but some would have the dates in two places that can contradict each other, and every backend would need a third kind of resource. This can still be added later.
 
+### D36: Every trigger leads to a follow-up
+
+If a task follows another one that the user does several times, it comes every time. A follow-up that wasn't done stays as missed, like any other occurrence.
+Skipping a task counts like completing it, and an app can skip tasks. In `GroveStudy`, a skipped ECG also leads to the next one.
+
+*Rejected:*
+
+- Only the newest follow-up stays open. It could disappear just when the user wants to do it, and nobody could see that one is missing.
+- Each task says whether it follows every time or only the first time. No study needs this yet, and it can be added later.
+
 ## Possible later changes
 
 These were decided one way, but may be changed later. Don't build anything that makes them impossible, and don't present the current behavior as a guarantee.
@@ -297,7 +307,7 @@ Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became
 | | Assumption | Where |
 |---|---|---|
 | **A3** | Versions written by the scheduler have an id derived from the user, the task, the run and the revision. | [Ids](data-format.md#ids) |
-| **A9** | The format and the rules for relative schedules. In particular, every completed occurrence gets its own follow-up. | [Relative schedules](occurrences.md#relative-schedules-planned) |
+| **A9** | The format and the rules for relative schedules. In particular, every completed occurrence gets its own follow-up. | [Relative schedules](occurrences.md#relative-schedules) |
 | **A11** | The names of all extensions, code systems and codes. | [Data format](data-format.md) |
 | **A12** | Every platform calculates dates with its own implementation of the rules, not with its calendar library. | [Calculating occurrences](occurrences.md#calculating-occurrences) |
 | **A13** | A local time that doesn't exist moves forward, and one that exists twice is the first one. An occurrence never ends before it starts. | [From local time to a point in time](occurrences.md#from-local-time-to-a-point-in-time) |

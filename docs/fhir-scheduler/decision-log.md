@@ -87,7 +87,7 @@ Details that aren't in this log were filled in while writing or building. The on
 | **L38** | Is the rule for a task that follows another one part of its definition? | Part of the definition (recommended) · The app creates the task | Part of the definition. Apps can still create tasks themselves in special cases. | [D12](decisions.md#d12-relative-schedules-belong-to-the-tasks-definition-and-come-later) |
 | **L39** | Does the switch from SwiftData to FHIR need more feedback? | – | No, it is settled. Two other questions wait for an answer in [Grove#83](https://github.com/SchmiedmayerLab/Grove/issues/83): whether a server has to accept a completion first, and how this fits the study guide. | [D1](decisions.md#d1-all-stored-data-is-fhir-r4), open questions [Q1 and Q2](decisions.md#open-questions) |
 | **L40** | Where is the design written down? | – | In the repository, as documents that are kept up to date. They should prepare the Android version, protect the rules when someone changes the iOS module, and help people and agents to understand the design. | [Overview](README.md) |
-| **L41** | Tasks that depend on another task, and events of an app as triggers | – | Both are needed at some point, but not in the first iteration. The documents have to describe them as planned. Events have to be stored for this. | [D12](decisions.md#d12-relative-schedules-belong-to-the-tasks-definition-and-come-later), [Relative schedules](occurrences.md#relative-schedules-planned), [Recorded events](occurrences.md#recorded-events) |
+| **L41** | Tasks that depend on another task, and events of an app as triggers | – | Both are needed at some point, but not in the first iteration. The documents have to describe them as planned. Events have to be stored for this. | [D12](decisions.md#d12-relative-schedules-belong-to-the-tasks-definition-and-come-later), [Relative schedules](occurrences.md#relative-schedules), [Recorded events](occurrences.md#recorded-events-planned) |
 
 ## 27 December 2026: confirming the main assumptions
 
@@ -177,6 +177,14 @@ The first draft of these documents contained 20 assumptions. The five most impor
 | **L81** | Who stores the days on which a user joined and left a study? | The app (recommended) · Grove, as a FHIR `ResearchSubject` next to the tasks | The app. | [D35](decisions.md#d35-the-app-stores-when-a-user-takes-part-in-a-study) |
 | **L82** | A participant installs the app again, or signs in on a second device. Do they get the one-time tasks of the study again? | No, everything continues (recommended) · Yes, every installation starts them again | The app decides, as in L47. | [D19](decisions.md#d19-the-app-decides-what-happens-when-a-participant-joins-a-study-again) |
 
+## 28 December 2026: tasks that follow another task
+
+| | Topic | Options | Decision | Where it is now |
+|---|---|---|---|---|
+| **L83** | Are tasks that follow another task built now? | Now (recommended) · Later | Now. L41 had left them for later. | [Relative schedules](occurrences.md#relative-schedules) |
+| **L84** | A user skips a task that others follow. Do the others still come? | Skipping counts like completing (recommended) · Each task says so itself · Only completed tasks count | Skipping counts. The app gets a way to skip a task. | [D36](decisions.md#d36-every-trigger-leads-to-a-follow-up) |
+| **L85** | A task follows another one that the user does several times. How often does it come? | Every time, and unanswered ones stay as missed (recommended) · Every time, but a new one replaces an unanswered one · Each task says whether it is every time or only the first time | Every time. | [D36](decisions.md#d36-every-trigger-leads-to-a-follow-up) |
+
 ## Left open on purpose
 
 | Topic | State |
@@ -186,7 +194,6 @@ The first draft of these documents contained 20 assumptions. The five most impor
 | The result of an undone completion | Left to the app (L33). |
 | Joining a study again, or installing the app again | Left to the app (L47, L82). |
 | Whether a server has to accept a completion, and how the format fits the study guide | Waits for an answer in [Grove#83](https://github.com/SchmiedmayerLab/Grove/issues/83) (L39). |
-| A task follows another task that repeats. Does every completion get its own follow-up, or only the first one? | This was asked, but not answered. Until it is, "every completion" is part of assumption [A9](decisions.md#assumptions). |
 
 ## Possible later changes
 

@@ -67,7 +67,7 @@ The first iteration reports all of these as unsupported ([D12](decisions.md#d12-
 
 | Schedule | How it would be stored |
 |---|---|
-| **Relative to a trigger**, such as 5 days after another task was completed, or after something the app recorded | See [Relative schedules](#relative-schedules-planned). |
+| **Relative to a trigger**, such as 5 days after another task was completed, or after something the app recorded | See [Relative schedules](#relative-schedules). |
 | **On the third Wednesday of every month** | `periodUnit: mo` together with `dayOfWeek: wed`, and a new extension on `repeat` for "the third". FHIR has no standard extension for it. |
 | **Every year on a date that differs from the start date** | FHIR has no standard way for it. Until then, the start date has to be on that day. |
 | **Every N hours**, where a day can't be divided by N | `periodUnit: h`, with a rule for the time of the first occurrence. Every 6 or 12 hours already works with several times in `timeOfDay`. |
@@ -172,17 +172,16 @@ Its code comes from the code system `https://grovealliance.org/fhir/scheduler/Co
 The policy is checked when the user completes something.
 It is never used to reject or hide a completion that is already stored.
 
-## Relative schedules (planned)
+## Relative schedules
 
-> [!NOTE]
-> This isn't part of the first iteration.
-> It is described here so that the first iteration doesn't make it harder to add.
+Some tasks depend on something that happened, such as "take the survey 3 days after the walking test".
+What happened is called the **trigger**. The task that depends on it is a **follow-up**.
 
-Some tasks depend on something that happened: "take the survey 3 days after the walking test", or "ask about side effects every week, starting on the day of the first dose".
-What happened is called the trigger.
+The rule belongs to the task's definition ([D12](decisions.md#d12-relative-schedules-belong-to-the-tasks-definition-and-come-later)).
+Nothing is created when the trigger happens. Every device calculates the follow-ups from what is stored.
 
-It is decided that the rule belongs to the task's definition. An app can still create tasks by itself in special cases.
-The rest of this section is a proposal (**assumption A9**).
+For now, a trigger is always another task that was done or skipped, and a follow-up is due once for each of them.
+Repeating follow-ups and [other events](#recorded-events-planned) are planned.
 
 ### Format
 
@@ -190,62 +189,107 @@ The start date is given relative to a trigger instead of as a fixed date.
 FHIR has the standard extension `relative-date` for this. It takes the place of the date's value:
 
 ```json
-{
-  "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-start",
-  "_valueDate": {
+"occurrenceTiming": {
+  "repeat": {
     "extension": [
       {
-        "url": "http://hl7.org/fhir/StructureDefinition/relative-date",
-        "extension": [
-          {
-            "url": "targetReference",
-            "valueReference": {
-              "type": "ServiceRequest",
-              "identifier": { "system": "https://example.org/my-app/tasks", "value": "walking-test" }
-            }
-          },
-          {
-            "url": "targetCode",
-            "valueCodeableConcept": {
-              "coding": [
+        "url": "https://grovealliance.org/fhir/scheduler/StructureDefinition/grove-scheduler-start",
+        "_valueDate": {
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/relative-date",
+              "extension": [
                 {
-                  "system": "https://grovealliance.org/fhir/scheduler/CodeSystem/grove-scheduler-trigger",
-                  "code": "completed"
+                  "url": "targetReference",
+                  "valueReference": {
+                    "type": "ServiceRequest",
+                    "identifier": { "system": "https://example.org/my-app/tasks", "value": "walking-test" }
+                  }
+                },
+                {
+                  "url": "targetCode",
+                  "valueCodeableConcept": {
+                    "coding": [
+                      {
+                        "system": "https://grovealliance.org/fhir/scheduler/CodeSystem/grove-scheduler-trigger",
+                        "code": "done-or-skipped"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "url": "offset",
+                  "valueDuration": {
+                    "value": 3,
+                    "unit": "days",
+                    "system": "http://unitsofmeasure.org",
+                    "code": "d"
+                  }
                 }
               ]
             }
-          },
-          {
-            "url": "offset",
-            "valueDuration": {
-              "value": 3,
-              "unit": "days",
-              "system": "http://unitsofmeasure.org",
-              "code": "d"
-            }
-          }
-        ]
+          ]
+        }
       }
-    ]
+    ],
+    "boundsPeriod": { "start": "2027-01-05" },
+    "count": 1,
+    "timeOfDay": ["09:00:00"]
   }
 }
 ```
 
-- **Another task's completion** is named with `targetReference`, which contains the task identifier, and the code `completed`, as above.
-- **A recorded event** is named only with `targetCode` and a code for the kind of event, such as "first dose taken" or "study enrollment".
-- **Several possible triggers** are written as several start extensions. A study may need this when two tasks measure the same thing and both should lead to the same follow-up.
+- `targetReference` names the task by its identifier. It can be the task itself: each completed ECG in My Heart Counts leads to another ECG 5 days later.
+- `offset` is a whole number of days from 0 to 2,147,483,647.
+- A task with several triggers has one start extension for each of them, with an offset of its own. No task may be named twice. A fixed start date and a trigger can't be combined.
+- The schedule has `count: 1`. Everything else is unsupported for now.
+- The active period can have an end, unlike for other tasks that are due once.
 
-The rest of the schedule stays the same, so this works for one-time and for repeating tasks.
-Every device calculates the same start date from what is stored. Nothing has to be created when the trigger happens.
+Any other content of the extension makes the version unsupported.
 
-### Rules
+### When a trigger happens
 
-- The offset is added to the local date of the trigger. For a completion, this is the date in `executionPeriod.end` as it was written, which is why its UTC offset must never be changed (R12).
-- Every completed occurrence of the other task gets its own follow-up. If two follow-ups of the same task have the same date and time, they are one occurrence.
-- If a completion is undone, a follow-up that is still open disappears. A follow-up that was already completed stays (R7).
-- A task can be its own trigger. In the My Heart Counts study, for example, each completed ECG leads to another ECG 5 days later.
+A trigger happens when an occurrence of the named task is done or skipped. Every occurrence counts once, however many `Task`s it has. Whether the task still has this occurrence in its schedule doesn't matter.
 
-### Recorded events
+| The occurrence | The day of the trigger |
+|---|---|
+| is done | the local date of the completion that counts, which is the earliest one (see [Adding what is stored](#adding-what-is-stored)) |
+| is skipped, but not done | the same for the earliest `Task` with the status `cancelled` |
+| has failed or is open | no trigger |
+
+The local date is the one in `executionPeriod.end` as it was written, with the UTC offset of the device at that moment (R12). A skipped `Task` without it uses `authoredOn`.
+It is the day on which the user really did it, and not the day on which it was due.
+
+### Which day a follow-up is due
+
+A trigger on day `T` leads to at most one follow-up of a task.
+Go through the versions of the task, except those with the status `entered-in-error`, in the order in which their active periods start. For equal ones, use the order of [All versions of a task](#all-versions-of-a-task). The first version that fulfills one of these conditions decides:
+
+1. The version names the trigger with the offset `n`, and it is the version that applies on `T + n`. The follow-up is due on `T + n`.
+2. The version names the trigger with the offset `n`, its active period starts after `T` and after `T + n`, it applies on its first day, and the version that applies on `T` names the trigger too. The follow-up is due on the first day of the active period.
+
+If no version fulfills one of them, there is no follow-up.
+
+Condition 2 keeps a promise: the user did something while the task already existed, so a follow-up has to come. Without it, a chain such as the one of the ECG would stop for good if the day of the next ECG falls into a break of the study, or if a new version shortens the offset.
+A task that is new doesn't get follow-ups for triggers from before, unless their day is still to come ([D24](decisions.md#d24-a-new-task-has-no-occurrences-in-the-past)).
+
+An example with an offset of 5 days. The study changes it to 7 days on 10 February, and the user has a break from 1 March to 31 March:
+
+| Trigger | Follow-up | Why |
+|---|---|---|
+| 20 January | 25 January | from the first version |
+| 4 February | 9 February | from the first version. The second one would say 11 February, but there is only one follow-up. |
+| 8 February | 15 February | 13 February isn't covered by the first version any more, so the second one decides. |
+| 26 February | 1 April | 5 March lies in the break. The version after the break applies from 1 April. |
+
+- If two triggers lead to the same date, there is one occurrence, because it has the same identity.
+- If a trigger is undone, a follow-up that is still open disappears. One that was already done stays (R7).
+- An unanswered follow-up stays open like every other occurrence, also if the trigger happens again ([D36](decisions.md#d36-every-trigger-leads-to-a-follow-up)).
+- If a completion from another device arrives late and is an earlier one, the follow-up moves with it.
+
+### Recorded events (planned)
+
+Other events, such as "first dose taken", would be named only with `targetCode` and a code for the kind of event.
 
 A custom event has to be stored, because a device can only calculate a schedule if it knows what happened and when.
 It would be a third kind of stored resource, with the same rules as a completion: its own id, written once, and `entered-in-error` to take it back.
@@ -255,17 +299,9 @@ It needs a code for the kind of event, the user, and the time with a UTC offset.
 `Basic` has no status, so an event couldn't be taken back.
 Some events already have a resource of their own, for example `ResearchSubject.period.start` for a study enrollment.
 
-### What the first iteration has to do for this
-
-1. Treat a start extension without a `valueDate` as unsupported. It must not fall back to the start of the active period, which would show the task on a wrong date.
-2. Keep the UTC offset of every completion (R12).
-3. Allow a third resource type to be added to the [backends](backends.md) without changing the existing ones.
-
 ### Still open
 
-- What happens if the trigger of a repeating schedule happens again: does a second series start next to the first one, or does it replace it?
-- Which version of a task applies to a follow-up whose trigger happened before that version existed?
-- Does the relative start have to be a `modifierExtension` on `occurrenceTiming`? Other FHIR software ignores an extension it doesn't know, and would show the task too early.
+- **Repeating follow-ups**, such as "ask about side effects every week, starting on the day of the first dose". If the trigger happens again, it isn't clear whether a second series starts next to the first one or replaces it.
 - `relative-date` has the status "trial use", and HL7 has announced a successor called `relative-time`. The version used here comes from the extensions package `hl7.fhir.uv.extensions.r4` 5.4.0. Earlier versions of the package require parts that are left out here. FHIR R4 itself defines the same URL with different parts (`event`, `relationship` and `offset`).
 
 ## Shared test cases
