@@ -73,6 +73,9 @@ struct EarlierSchedulerTests {
         }
         #expect(numberOfCompletions == OtherScheduler.numberOfDays)
         #expect(scheduler.issues.isEmpty)
-        #expect(scheduler.pendingChanges.isEmpty)
+        // The other device can get the changes before this one learns that the server has accepted them.
+        while !scheduler.pendingChanges.isEmpty {
+            try await _Concurrency.Task.sleep(for: .milliseconds(5))
+        }
     }
 }
