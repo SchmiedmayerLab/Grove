@@ -397,75 +397,45 @@ struct TaskRemindersTests {
         }
         scheduler.disconnect()
         reminders.userDidSignOut()
-        // The next user has the same task, and their reminders are there before the slow one arrives.
+        // The next user has the same task.
         scheduler.connect(to: InMemorySchedulerBackend(subject: "Patient/2"))
         try await scheduler.register([task("a", title: "New", count: 1)], as: Self.set, revision: 1)
-        await reminders.update()
-        #expect(center.summary == ["01-04 09:00 New"])
-        // One of their reminders is visible already.
-        let delivered = try #require(center.requests.values.first)
-        center.visible[delivered.identifier] = delivered.content
+        let next = _Concurrency.Task { await reminders.update() }
+        try await _Concurrency.Task.sleep(for: .milliseconds(20))
         center.adding?.resume()
         await update.value
+        await next.value
         #expect(center.summary == ["01-04 09:00 New"])
-        #expect(center.visible.values.map(\.title) == ["New"])
+        #expect(center.visible.isEmpty)
     }
 
     /// The app can also connect the scheduler to the same user again, whose reminders must not get lost then.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test
-    func reminderThatIsAddedWhileTheSameUserConnectsAgainStays() async throws {
+    @Test(arguments: [true, false])
+    func remindersStayIfTheSameUserConnectsAgain(isRemovalSlow: Bool) async throws {
         let center = try #require(center as? Center)
         let backend = InMemorySchedulerBackend()
         let scheduler = makeScheduler(backend)
         let reminders = TaskReminders()
         reminders.start(for: scheduler, with: center, constraint: nil)
         scheduler.use(reminders)
-        center.slowResult = .isPending
+        center.slowResult = isRemovalSlow ? nil : .isPending
         try await scheduler.register([task("a", count: 1)], as: Self.set, revision: 1)
-        while center.adding == nil {
+        while isRemovalSlow ? center.requests.isEmpty : center.adding == nil {
             await _Concurrency.Task.yield()
         }
+        center.isRemovalSlow = isRemovalSlow
         scheduler.connect(to: backend)
-        #expect(await scheduler.refresh())
-        // Nothing else updates the reminders after this.
-        try await _Concurrency.Task.sleep(for: .milliseconds(400))
-        #expect(center.summary == ["01-04 09:00 Title"])
-        center.adding?.resume()
-        for _ in 0..<40 {
-            try await _Concurrency.Task.sleep(for: .milliseconds(10))
-            #expect(center.summary == ["01-04 09:00 Title"])
-        }
-    }
-
-    /// The same user can sign in again while a reminder that arrived too late is being removed.
-    @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test
-    func reminderThatIsRemovedWhileTheSameUserConnectsAgainComesBack() async throws {
-        let center = try #require(center as? Center)
-        let backend = InMemorySchedulerBackend()
-        let scheduler = makeScheduler(backend)
-        let reminders = TaskReminders()
-        reminders.start(for: scheduler, with: center, constraint: nil)
-        scheduler.use(reminders)
-        center.slowResult = .isPending
-        try await scheduler.register([task("a", count: 1)], as: Self.set, revision: 1)
-        while center.adding == nil {
+        let refresh = _Concurrency.Task { await scheduler.refresh() }
+        while isRemovalSlow, center.removing == nil {
             await _Concurrency.Task.yield()
         }
-        scheduler.disconnect()
-        try await _Concurrency.Task.sleep(for: .milliseconds(50))
-        center.isRemovalSlow = true
+        try await _Concurrency.Task.sleep(for: .milliseconds(300))
         center.adding?.resume()
-        while center.removing == nil {
-            await _Concurrency.Task.yield()
-        }
-        scheduler.connect(to: backend)
-        #expect(await scheduler.refresh())
-        // Nothing else updates the reminders after this.
-        try await _Concurrency.Task.sleep(for: .milliseconds(400))
         center.removing?.resume()
-        try await _Concurrency.Task.sleep(for: .milliseconds(400))
+        #expect(await refresh.value)
+        #expect(center.summary == ["01-04 09:00 Title"])
+        try await _Concurrency.Task.sleep(for: .milliseconds(300))
         #expect(center.summary == ["01-04 09:00 Title"])
     }
 

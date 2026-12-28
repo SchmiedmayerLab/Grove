@@ -97,6 +97,9 @@ public final class TaskReminders: Module, DefaultInitializable, EnvironmentAcces
     private var constraint: (any TaskRemindersConstraint)?
     /// Only one update may run at a time. Every user has their own lock, because an update can wait for a long time for the app to decide.
     private var lock = AsyncSemaphore()
+    /// Held while the system adds or removes reminders, which only takes a moment, and never while the app decides. A reminder can therefore not arrive
+    /// after the ones of its user were removed.
+    private let centerLock = AsyncSemaphore()
     private var scheduledUpdate: Task<Void, Never>?
     /// Whether a user has signed out since the last update. Their reminders have to go, even if the next user is already there.
     private var hasSignedOut = false
@@ -147,8 +150,10 @@ public final class TaskReminders: Module, DefaultInitializable, EnvironmentAcces
         }
         if hasSignedOut {
             hasSignedOut = false
+            await centerLock.wait()
             // The app can have removed the scheduler in the meantime.
             await removeReminders(from: center) { _ in true }
+            centerLock.signal()
         }
         // As long as the data of the user isn't there, the reminders from the last start of the app are the best that there is.
         guard let scheduler, let state = scheduler.connectedState else {
@@ -220,8 +225,7 @@ extension TaskReminders {
     private func update(for state: SchedulerState, now: Date, in timeZone: TimeZone, with center: any ReminderCenter) async {
         // If the user signs out in the meantime, this update ends without doing anything else.
         let lock = lock
-        let pending = await center.pending()
-        let numberOfOthers = pending.count { !ReminderFormat.isReminder($0.identifier) }
+        let numberOfOthers = await center.pending().count { !ReminderFormat.isReminder($0.identifier) }
         let limit = max(min(limit, center.limit - numberOfOthers), 0)
         let reminders = await PlannedReminder.next(limit, in: state, after: now, in: timeZone, wholeDayTime: wholeDayTime) { occurrence in
             // The app isn't asked about a user who has signed out in the meantime.
@@ -229,6 +233,10 @@ extension TaskReminders {
                 return false
             }
             return await constraint?.shouldRemind(of: occurrence) ?? true
+        }
+        await centerLock.wait()
+        defer {
+            centerLock.signal()
         }
         guard lock === self.lock else {
             return
@@ -239,6 +247,7 @@ extension TaskReminders {
             }
         }
         let ids = Set(requests.map(\.identifier))
+        let pending = await center.pending()
         await center.removePending(Set(pending.map(\.identifier).filter { ReminderFormat.isReminder($0) && !ids.contains($0) }))
         // A reminder that the user can still see disappears when its occurrence isn't open any more.
         await removeReminders(from: center, pending: false) { occurrence in
@@ -258,17 +267,6 @@ extension TaskReminders {
                 try await center.add(request)
             } catch {
                 logger.error("The reminder '\(request.identifier)' couldn't be scheduled: \(error)")
-                continue
-            }
-            if lock !== self.lock {
-                // The reminder can have arrived after the ones of the user were removed, and can even be visible already.
-                if scheduler?.subject.map({ $0.unicodeScalars.elementsEqual(state.subject.unicodeScalars) }) != true {
-                    await center.removePending([request.identifier])
-                    await center.removeDelivered([request.identifier])
-                }
-                // The same user can be signed in again, also since the removal has begun. Their next update decides whether the reminder is right.
-                updateSoon()
-                return
             }
         }
     }
