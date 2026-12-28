@@ -30,7 +30,7 @@ extension TaskTile {
                 // Every policy allows the start, or something before it. So nothing that isn't allowed after the start will be allowed later.
                 self = isAllowedNow || now < occurrence.start(in: timeZone) ? .open(isAllowedNow: isAllowedNow) : .missed
             case .done:
-                self = .done(canBeUndone: isAllowedNow && occurrence.isScheduled && occurrence.completions.allSatisfy(\.results.isEmpty))
+                self = .done(canBeUndone: isAllowedNow && occurrence.isOpenIfUndone && occurrence.completions.allSatisfy(\.results.isEmpty))
             case .skipped:
                 self = .skipped
             case .failed:

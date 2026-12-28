@@ -182,22 +182,6 @@ struct FHIRSchedulerTests {
         #expect(scheduler.occurrence(occurrence.id)?.state == .open)
     }
 
-    /// The user undoes a completion while the app is still storing another one with a result. The result must not get lost.
-    @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test
-    func undoingDependsOnTheCurrentState() async throws {
-        let scheduler = Self.makeScheduler(try Clock("2027-01-05T10:00:00Z"), backend: InMemorySchedulerBackend())
-        try await scheduler.register([Self.task()], as: Self.set, revision: 1)
-        let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
-        try await scheduler.complete(occurrence)
-        let shown = try #require(scheduler.occurrence(occurrence.id))
-        async let result = scheduler.complete(shown, result: Reference(reference: "Observation/1"))
-        await Task.yield()
-        #expect(try await scheduler.undoCompletion(of: shown) { $0.completions.allSatisfy(\.results.isEmpty) }.isEmpty)
-        _ = try await result
-        #expect(scheduler.occurrence(occurrence.id)?.completions.count == 2)
-    }
-
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func doneOccurrenceStaysAfterTheTaskMovedToAnotherTime() async throws {

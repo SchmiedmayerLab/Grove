@@ -793,8 +793,30 @@ struct FHIRSchedulerConnectionTests {
         await eventually { scheduler.occurrence(occurrence.id)?.state == state }
         try await scheduler.complete(occurrence)
         #expect(scheduler.occurrence(occurrence.id)?.state == .done)
+        #expect(scheduler.occurrence(occurrence.id)?.isOpenIfUndone == false)
         try await scheduler.undoCompletion(of: occurrence)
         #expect(scheduler.occurrence(occurrence.id)?.state == state)
+    }
+
+    /// The user undoes a completion while the app is still storing another one with a result. The result must not get lost.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func undoingDependsOnTheCurrentState() async throws {
+        let backend = ControllableBackend()
+        let scheduler = try Self.makeScheduler(backend)
+        try await scheduler.register([Self.task()], as: Self.set, revision: 1)
+        let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
+        try await scheduler.complete(occurrence)
+        let shown = try #require(scheduler.occurrence(occurrence.id))
+        await backend.hold(onlySaves: true)
+        async let result = scheduler.complete(shown, result: Reference(reference: "Observation/1"))
+        await eventually { await backend.numberOfHeldCalls == 1 }
+        async let undone = scheduler.undoCompletion(of: shown) { $0.completions.allSatisfy(\.results.isEmpty) }
+        await settle()
+        await backend.release()
+        _ = try await result
+        #expect(try await undone.isEmpty)
+        #expect(scheduler.occurrence(occurrence.id)?.completions.count == 2)
     }
 
     /// A refused completion that is stored anyway is no problem.

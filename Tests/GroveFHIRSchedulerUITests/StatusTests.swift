@@ -144,7 +144,7 @@ struct StatusTests {
                 statusReason: nil,
                 completionPolicy: open.completionPolicy,
                 duration: open.duration,
-                isScheduled: true,
+                isOpenIfUndone: true,
                 shownVersionID: open.shownVersionID,
                 subject: open.subject
             )

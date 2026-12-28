@@ -215,11 +215,12 @@ extension TaskHistory {
         }
         let state: TaskOccurrence.State
         let statusReason: CodeableConcept?
+        let others = records.filter { $0.completion == nil }
         if !completions.isEmpty {
             (state, statusReason) = (.done, nil)
-        } else if case .cancelled(let reason) = records.first(where: \.isCancelled)?.status {
+        } else if case .cancelled(let reason) = others.first(where: \.isCancelled)?.status {
             (state, statusReason) = (.skipped, reason)
-        } else if case .failed(let reason) = records.first?.status {
+        } else if case .failed(let reason) = others.first?.status {
             (state, statusReason) = (.failed, reason)
         } else {
             (state, statusReason) = (.open, nil)
@@ -237,7 +238,7 @@ extension TaskHistory {
             completionPolicy: (version ?? shown?.supported)?.completionPolicy ?? .anytime,
             duration: version?.storedSchedule.duration,
             // Nothing can refer to a version with an invalid id, so another one of the task has to do.
-            isScheduled: version != nil,
+            isOpenIfUndone: version != nil && others.isEmpty,
             shownVersionID: [shown?.id, seenVersionID, version?.id].lazy.compactMap(\.self).first(where: \.isFHIRID) ?? "",
             subject: subject
         )

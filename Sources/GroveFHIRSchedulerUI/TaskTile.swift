@@ -191,11 +191,12 @@ private struct Details: View {
     let status: LocalizedStringResource?
 
     private var time: Text? {
-        guard occurrence.time != nil else {
+        guard let time = occurrence.time else {
             return nil
         }
         let start = occurrence.start(in: timeZone)
-        let timeFormat = Date.FormatStyle(date: .omitted, time: .shortened, calendar: calendar, timeZone: timeZone)
+        let style: Date.FormatStyle.TimeStyle = time.second == 0 ? .shortened : .standard
+        let timeFormat = Date.FormatStyle(date: .omitted, time: style, calendar: calendar, timeZone: timeZone)
         guard occurrence.duration != nil else {
             return Text(start, format: timeFormat)
         }
@@ -204,7 +205,7 @@ private struct Details: View {
             // The format below would add both dates.
             return Text("\(Text(start, format: timeFormat)) – \(Text(end, format: timeFormat))", bundle: .module, comment: "The start and the end of a task")
         }
-        return Text(start..<end, format: Date.IntervalFormatStyle(date: .omitted, time: .shortened, calendar: calendar, timeZone: timeZone))
+        return Text(start..<end, format: Date.IntervalFormatStyle(date: .omitted, time: style, calendar: calendar, timeZone: timeZone))
     }
 
     var body: some View {
