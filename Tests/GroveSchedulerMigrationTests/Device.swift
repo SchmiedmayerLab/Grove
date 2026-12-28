@@ -58,13 +58,13 @@ final class Device {
     }
 
     /// A point in time, a number of days from today.
-    static func date(_ days: Int, hour: Int = 0, minute: Int = 0) -> Date {
+    nonisolated static func date(_ days: Int, hour: Int = 0, minute: Int = 0) -> Date {
         let day = Calendar.current.date(byAdding: .day, value: days, to: Calendar.current.startOfDay(for: .now)) ?? .now
         return Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? .now
     }
 
     /// The schedule of a task that takes the whole day, as a device in a time zone would have created it.
-    static func wholeDays(startingOn day: Int, every interval: Int, in timeZone: TimeZone = .current) throws -> Schedule {
+    nonisolated static func wholeDays(startingOn day: Int, every interval: Int, in timeZone: TimeZone = .current) throws -> Schedule {
         var calendar = Calendar.current
         calendar.timeZone = timeZone
         let recurrence = Calendar.RecurrenceRule(calendar: calendar, frequency: .daily, interval: interval)
@@ -72,7 +72,7 @@ final class Device {
     }
 
     /// The schedule of a task that takes the whole day, with exactly this start.
-    static func wholeDays(startingAt start: Date, _ recurrence: Calendar.RecurrenceRule?) throws -> Schedule {
+    nonisolated static func wholeDays(startingAt start: Date, _ recurrence: Calendar.RecurrenceRule?) throws -> Schedule {
         let schedule = Schedule(startingAt: start, duration: .allDay, recurrence: recurrence)
         // The initializer moves the start to midnight on this device, so it has to be changed afterwards.
         var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(schedule)) as? [String: Any])

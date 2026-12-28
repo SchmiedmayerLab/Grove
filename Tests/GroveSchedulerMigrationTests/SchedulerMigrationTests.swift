@@ -14,7 +14,8 @@ import GroveFHIRSchedulerTesting
 import Testing
 
 
-@Suite(.timeLimit(.minutes(1)))
+// All tests share the main actor, and a time limit includes the time in which a test waits for the others.
+@Suite(.timeLimit(.minutes(5)))
 @MainActor
 struct SchedulerMigrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)

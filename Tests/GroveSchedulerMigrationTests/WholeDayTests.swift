@@ -14,8 +14,9 @@ import Testing
 
 
 /// Tests on which date an event that takes the whole day is, if it was completed, or if its task moves, while the user is in another time zone.
+///
+/// These tests calculate a lot. They don't run on the main actor, because all tests that use a scheduler would have to wait for them.
 @Suite
-@MainActor
 struct WholeDayTests {
     /// What the recurrence rule of a task contains. The old scheduler takes the rest from the start.
     enum Rule: CaseIterable, Sendable {

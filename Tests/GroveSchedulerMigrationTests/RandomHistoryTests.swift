@@ -14,7 +14,9 @@ import Testing
 
 
 /// Lets old tasks with random histories move, and checks what the user sees afterwards.
-@Suite(.timeLimit(.minutes(1)))
+///
+/// All tests share the main actor, and a time limit includes the time in which a test waits for the others.
+@Suite(.timeLimit(.minutes(5)))
 @MainActor
 struct RandomHistoryTests {
     /// Random numbers that are the same for the same seed (SplitMix64).
