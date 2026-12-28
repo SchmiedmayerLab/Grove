@@ -221,15 +221,17 @@ struct TaskRemindersTests {
     func refreshKeepsTextsFromTheStringCatalog() async throws {
         let center = Center()
         let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
-        func start(registering title: TaskDefinition.Text?, count: Int = 2, revision: Int = 1) async throws {
+        func start(registering title: TaskDefinition.Text?, link: String = "one") async throws {
             let scheduler = makeScheduler(nil)
             let reminders = TaskReminders()
-            reminders.start(for: scheduler, with: center, constraint: nil)
+            let standard = LinkStandard()
+            standard.link = link
+            reminders.start(for: scheduler, with: center, constraint: standard)
             try await scheduler.connect(to: backend)
             if let title {
-                var definition = task("a", title: title, count: count)
+                var definition = task("a", title: title, count: 2)
                 definition.instructions = nil
-                try await scheduler.register([definition], as: Self.set, revision: revision)
+                try await scheduler.register([definition], as: Self.set, revision: 1)
             }
             await reminders.update()
         }
@@ -239,6 +241,10 @@ struct TaskRemindersTests {
         #expect(center.summary == ["01-04 09:00 New", "01-05 09:00 New"])
         try await start(registering: nil)
         #expect(center.summary == ["01-04 09:00 New", "01-05 09:00 New"])
+        // The app changes something else in the reminders.
+        try await start(registering: nil, link: "two")
+        #expect(center.summary == ["01-04 09:00 New", "01-05 09:00 New"])
+        #expect(center.requests.values.allSatisfy { $0.content.userInfo["link"] as? String == "two" })
         // Another device has changed the task, so the reminders are for another version.
         let other = makeScheduler(backend)
         var definition = task("a", title: "Other", count: 2)

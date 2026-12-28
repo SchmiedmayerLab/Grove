@@ -258,9 +258,6 @@ extension TaskReminders {
                 constraint?.prepareReminder(content, for: reminder.occurrence)
             }
         }
-        // If the system has started the app in the background, the app may not have registered its tasks. The texts from its string catalog are only known in
-        // the reminders then, and the stored ones can be older.
-        let idsWithoutTexts = Set(zip(reminders, requests).filter { scheduler?.hasRegistered($0.0.occurrence.id.task) != true }.map(\.1.identifier))
         let ids = Set(requests.map(\.identifier))
         let pending = await center.pending()
         await center.removePending(Set(pending.map(\.identifier).filter { ReminderFormat.isReminder($0) && !ids.contains($0) }))
@@ -274,9 +271,12 @@ extension TaskReminders {
         guard !requests.isEmpty, await isAllowed(by: center) else {
             return
         }
-        for request in requests {
-            let current = pending.first { $0.identifier == request.identifier }
-            if current?.isEquivalent(to: request, keepingTexts: idsWithoutTexts.contains(request.identifier)) == true {
+        for (reminder, newRequest) in zip(reminders, requests) {
+            let current = pending.first { $0.identifier == newRequest.identifier }
+            // If the system has started the app in the background, the app may not have registered its tasks. The texts from its string catalog are only known
+            // in the reminders then, and the stored ones can be older.
+            let request = scheduler?.hasRegistered(reminder.occurrence.id.task) == true ? newRequest : newRequest.withTexts(of: current)
+            if current?.isEquivalent(to: request) == true {
                 continue
             }
             guard lock === self.lock else {

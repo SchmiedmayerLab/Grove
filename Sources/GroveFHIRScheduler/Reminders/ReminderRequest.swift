@@ -107,14 +107,11 @@ extension TaskOccurrence.ID {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension UNNotificationRequest {
     /// Whether another request shows the same reminder at the same time. Adding it again could make the system miss a reminder that is due right now.
-    ///
-    /// - Parameters:
-    ///   - other: The other request.
-    ///   - keepsTexts: Whether it can have other texts, as long as it is for the same version of the task.
-    func isEquivalent(to other: UNNotificationRequest, keepingTexts keepsTexts: Bool = false) -> Bool {
-        let hasSameTexts = content.title == other.content.title && content.subtitle == other.content.subtitle && content.body == other.content.body
-        return (hasSameTexts || keepsTexts)
-            && (trigger as? UNCalendarNotificationTrigger)?.dateComponents == (other.trigger as? UNCalendarNotificationTrigger)?.dateComponents
+    func isEquivalent(to other: UNNotificationRequest) -> Bool {
+        (trigger as? UNCalendarNotificationTrigger)?.dateComponents == (other.trigger as? UNCalendarNotificationTrigger)?.dateComponents
+            && content.title == other.content.title
+            && content.subtitle == other.content.subtitle
+            && content.body == other.content.body
             && content.sound == other.content.sound
             && content.badge == other.content.badge
             && content.interruptionLevel == other.content.interruptionLevel
@@ -125,6 +122,18 @@ extension UNNotificationRequest {
             && content.filterCriteria == other.content.filterCriteria
             && content.attachments.map(\.identifier) == other.content.attachments.map(\.identifier)
             && content.userInfoOfTheApp.isEqual(to: other.content.userInfoOfTheApp as? [AnyHashable: Any] ?? [:])
+    }
+
+    /// The same request with the texts of another one, if both are for the same version of the task.
+    func withTexts(of other: UNNotificationRequest?) -> UNNotificationRequest {
+        guard let other, content.userInfo[ReminderFormat.versionKey] as? String == other.content.userInfo[ReminderFormat.versionKey] as? String,
+              let content = content.mutableCopy() as? UNMutableNotificationContent else {
+            return self
+        }
+        content.title = other.content.title
+        content.subtitle = other.content.subtitle
+        content.body = other.content.body
+        return UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
     }
 }
 

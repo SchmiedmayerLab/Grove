@@ -164,6 +164,46 @@ struct CatalogTextTests {
         #expect(updated.occurrences(on: "2027-01-06").map(\.title) == [old])
     }
 
+    /// The new revision still waits for the server, but the app doesn't use the text any more.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func removedTaskThatWaitsForTheServer() async throws {
+        let backend = await SimulatedServerBackend(server: SimulatedServer())
+        let scheduler = try await Self.makeScheduler(backend)
+        let old = try Self.catalog(german: "Blutdruck mesen").text("Measure your blood pressure")
+        let new = try Self.catalog(german: "Blutdruck messen").text("Measure your blood pressure")
+        try await scheduler.register([Self.task(old)], as: Self.set, revision: 1)
+        await backend.send()
+        try await scheduler.register([Self.task(new)], as: Self.set, revision: 1)
+        #expect(scheduler.occurrences(on: "2027-01-05").map(\.title) == [new])
+        await backend.setOnline(false)
+        #expect(try await scheduler.register([], as: Self.set, revision: 2) == .waiting)
+        #expect(scheduler.occurrences(on: "2027-01-05").map(\.title) == [old])
+    }
+
+    /// A version from an app that was out of date begins later, but it isn't the current one.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func lateVersionDoesNotHideTheText() async throws {
+        let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
+        let old = try Self.catalog(german: "Blutdruck mesen").text("Measure your blood pressure")
+        let new = try Self.catalog(german: "Blutdruck messen").text("Measure your blood pressure")
+        try await Self.makeScheduler(backend).register([Self.task(old)], as: Self.set, revision: 3)
+        // An older app has written a version that begins three days later.
+        let other = OnDeviceSchedulerBackend(persistence: .inMemory)
+        try await Self.makeScheduler(other, today: "2027-01-08").register([Self.task("Late")], as: Self.set, revision: 2)
+        let late = try #require(try await other.catchUp().serviceRequests.first)
+        _ = try await backend.save([.create(late)])
+
+        // The server can't be reached, so the late version isn't cleaned up yet.
+        let state = SchedulerState(try await backend.catchUp())
+        var shown = state
+        let revision = FHIRScheduler.TaskSetRevision(set: Self.set, run: 1, revision: 3)
+        shown.showCatalogTexts(of: [Self.task(new)], in: revision, system: "https://example.org/my-app/tasks")
+        #expect(state.occurrences(in: "2027-01-07"..."2027-01-08").map(\.title) == [old, "Late"])
+        #expect(shown.occurrences(in: "2027-01-07"..."2027-01-08").map(\.title) == [new, "Late"])
+    }
+
     /// The task is over, so the app can't have registered it like this.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test

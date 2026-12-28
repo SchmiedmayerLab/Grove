@@ -76,7 +76,7 @@ extension TaskDefinition {
         ///
         /// - Parameter preferredLanguages: The languages that the user prefers, the most preferred one first.
         public func localized(for preferredLanguages: [String] = Locale.preferredLanguages) -> String {
-            guard !translations.isEmpty else {
+            guard !translations.isEmpty, !preferredLanguages.isEmpty else {
                 return text
             }
             let available = translations.keys.sorted { $0.isOrderedBefore($1) } + (language.map { [$0] } ?? [])
