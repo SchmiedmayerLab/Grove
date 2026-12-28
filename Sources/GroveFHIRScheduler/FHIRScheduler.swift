@@ -84,8 +84,10 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     /// and a backend that never answers can't block the next user (B8).
     final class Connection: Sendable {
         let backend: any Backend
-        /// Is sent when the data of the user is there or can't be read, and when the connection ends before that.
-        let hasLoaded = OneTimeSignal()
+        /// Is sent when the data of the user is there, or when the connection ends before that.
+        let hasData = OneTimeSignal()
+        /// Is sent when the backend has reported for the first time that the data is there or can't be read, or when the connection ends before that.
+        let hasAnswered = OneTimeSignal()
         let operationsLock = AsyncSemaphore()
         let completionsLock = AsyncSemaphore()
 
@@ -274,13 +276,18 @@ extension FHIRScheduler {
     /// This closes an existing connection first, as ``disconnect()`` does. The data of the user before is gone as soon as this is called, and not only when
     /// it returns. Task sets that were registered while the scheduler wasn't connected are registered for this user.
     ///
-    /// It doesn't wait for the server if there is data on the device, so ``isCaughtUp`` can still be `false`. It also returns if the data can't be read, if
-    /// the user signs out in the meantime, or if the calling task is cancelled. ``isConnected`` is `false` then, and the scheduler goes on trying as long as
-    /// the user is signed in.
+    /// It doesn't wait for the server if there is data on the device, so ``isCaughtUp`` can still be `false`. It also returns if the data can't be read.
+    /// ``isConnected`` is `false` then, and the scheduler goes on trying as long as the user is signed in.
     ///
     /// - Parameter backend: The backend that stores the user's data.
-    public func connect(to backend: any Backend) async {
-        await startConnecting(to: backend).hasLoaded.wait()
+    /// - Throws: A `CancellationError` if the user signs out or another one signs in before this has finished, so that the code after it doesn't run for the
+    ///     wrong user. It also throws one if the calling task is cancelled, but the scheduler stays connected then.
+    public func connect(to backend: any Backend) async throws(CancellationError) {
+        let connection = startConnecting(to: backend)
+        await connection.hasAnswered.wait()
+        guard self.connection === connection, !Task.isCancelled else {
+            throw CancellationError()
+        }
     }
 
     /// Connects to the data of a user, without waiting for it.
@@ -324,7 +331,8 @@ extension FHIRScheduler {
         knowsUser.send()
         updatesTask?.cancel()
         updatesTask = nil
-        connection?.hasLoaded.send()
+        connection?.hasData.send()
+        connection?.hasAnswered.send()
         connection = nil
         snapshot = nil
         state = SchedulerState()
@@ -372,7 +380,7 @@ extension FHIRScheduler {
     /// Updates the reminders of a user as soon as their data is there, which can take a moment after the start of the app.
     private func updateReminders(for connection: Connection) async {
         #if canImport(Darwin)
-        await connection.hasLoaded.wait(atMost: environment.connectionTimeout)
+        await connection.hasData.wait(atMost: environment.connectionTimeout)
         if self.connection === connection {
             await reminders?.update()
         }
@@ -403,7 +411,7 @@ extension FHIRScheduler {
             handleRefusal(of: changes, reason: reason)
         case .disconnected(let reason):
             report(.disconnected(reason: reason))
-            connection.hasLoaded.send()
+            connection.hasAnswered.send()
             numberOfLostConnections += 1
             retryLater(connection)
             return
@@ -429,7 +437,8 @@ extension FHIRScheduler {
         }
         self.state = state
         self.snapshot = Snapshot(generation: snapshot.generation, isCaughtUp: snapshot.isCaughtUp, unconfirmed: snapshot.unconfirmed)
-        connection.hasLoaded.send()
+        connection.hasData.send()
+        connection.hasAnswered.send()
         #if canImport(Darwin)
         reminders?.updateSoon()
         #endif

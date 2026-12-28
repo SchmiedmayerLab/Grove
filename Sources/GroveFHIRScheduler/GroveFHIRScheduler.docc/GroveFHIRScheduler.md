@@ -100,7 +100,7 @@ The settings, single exceptions, the refresh in the background and what happens 
 
 A ``FHIRScheduler/Backend`` stores the data of one user. ``OnDeviceSchedulerBackend`` keeps it in a file, and ``InMemorySchedulerBackend`` is for tests and previews. For Firebase, there is `FirestoreSchedulerBackend` in the module `GroveFirebaseFHIRScheduler`. An app with accounts creates the scheduler without a backend:
 
-- When a user signs in, and when the app starts with a user who is still signed in, it calls ``FHIRScheduler/connect(to:)`` and then registers the tasks. The tasks of the user are there when it returns.
+- When a user signs in, and when the app starts with a user who is still signed in, it calls ``FHIRScheduler/connect(to:)`` and then registers the tasks. The tasks of the user are there when it returns. If they sign out in the meantime, it throws an error, so that the app doesn't register their tasks for the next user.
 - When the user signs out, it calls ``FHIRScheduler/disconnect()``. The scheduler then forgets which tasks were registered, because they can belong to the user.
 - If nobody is signed in when the app starts, it calls ``FHIRScheduler/disconnect()`` too, so that no reminders are left.
 

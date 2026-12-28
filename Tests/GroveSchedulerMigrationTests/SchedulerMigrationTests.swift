@@ -310,7 +310,7 @@ struct SchedulerMigrationTests {
         #expect(try await device.migrate(TaskDefinition("bp", .daily(at: "09:00"))) == .waiting)
         #expect(try device.oldEvents == ["bp 0 09:00 done"])
         #expect(try device.migration.unimportedOutcomes().count == 1)
-        await device.new.connect(to: InMemorySchedulerBackend())
+        try await device.new.connect(to: InMemorySchedulerBackend())
         try await eventually { try device.oldEvents.isEmpty }
         #expect(device.newOccurrences == ["bp 0 09:00 done"])
     }
@@ -352,14 +352,14 @@ struct SchedulerMigrationTests {
         #expect(device.newOccurrences == ["bp -1 09:00 done", "bp 0 09:00"])
         #expect(try device.migration.unimportedOutcomes().map(\.task.id) == ["walk"])
 
-        await device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
+        try await device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
         #expect(try device.migration.unimportedOutcomes().isEmpty)
         // "walk" is still in the old scheduler, which shows it to everyone. What this user does there belongs to them.
         try device.completeOldEvents("walk", on: 0)
         try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 2)
         #expect(device.newOccurrences == ["bp 0 09:00", "walk 0 09:00 done"])
 
-        await device.new.connect(to: first)
+        try await device.new.connect(to: first)
         try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 2)
         #expect(device.newOccurrences == ["bp -1 09:00 done", "walk -1 09:00 done", "bp 0 09:00", "walk 0 09:00"])
     }
@@ -372,12 +372,12 @@ struct SchedulerMigrationTests {
         let device = try makeDeviceWithTwoTasks(first)
         #expect(try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1) == .waiting)
         device.new.disconnect()
-        await device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
+        try await device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
         try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1)
         #expect(device.newOccurrences == ["bp 0 09:00", "walk 0 09:00"])
 
         await first.setOnline(true)
-        await device.new.connect(to: first)
+        try await device.new.connect(to: first)
         try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1)
         #expect(device.newOccurrences == ["bp -1 09:00 done", "walk -1 09:00 done", "bp 0 09:00", "walk 0 09:00"])
     }
@@ -391,7 +391,7 @@ struct SchedulerMigrationTests {
         try device.old.deleteAllTasks()
         device.new.disconnect()
 
-        await device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
+        try await device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
         try device.createOldTask("walk", since: 0, .daily(hour: 9, minute: 0, startingAt: Device.date(0)))
         try device.completeOldEvents("walk", on: 0)
         try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 2)
@@ -413,7 +413,7 @@ struct SchedulerMigrationTests {
         try await device.migration.register(tasks, as: Device.set, revision: 1)
         #expect(device.newOccurrences.count == 6)
 
-        await device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
+        try await device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
         let more = [TaskDefinition("once-new", .once(at: "09:00")), TaskDefinition("bp-new", .daily(every: 2, at: "09:00"))]
         try await device.migration.register(tasks + more, as: Device.set, revision: 2)
         // "bp" is new for this user, so it counts from today. The old scheduler still showed "bp-new" to them, which is due tomorrow.
@@ -432,11 +432,11 @@ struct SchedulerMigrationTests {
         let events = try device.oldEvents
         let task = TaskDefinition("bp", .daily(every: 2, at: "09:00"))
         #expect(try await device.migrate(task) == .waiting)
-        await device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
+        try await device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
         try await device.migrate(task)
 
         await first.setOnline(true)
-        await device.new.connect(to: first)
+        try await device.new.connect(to: first)
         try await device.migrate(task)
         #expect(device.newOccurrences == events)
     }
@@ -447,7 +447,7 @@ struct SchedulerMigrationTests {
     func taskThatWasDueOnceForSomeoneElse(isCreatedAgain: Bool) async throws {
         let device = Device(InMemorySchedulerBackend(subject: "Patient/a"))
         try device.createOldTask("survey", since: -9, .once(at: Device.date(-2, hour: 9)))
-        await device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
+        try await device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
         if isCreatedAgain {
             // As `StudyManager` does it when someone joins a study.
             try device.old.deleteAllVersions(ofTask: "survey")
@@ -464,14 +464,14 @@ struct SchedulerMigrationTests {
         let first = InMemorySchedulerBackend(subject: "Patient/a")
         let device = try makeDeviceWithTwoTasks(first)
         try await device.migrate(TaskDefinition("bp", .daily(at: "09:00")))
-        await device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
+        try await device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
         try device.completeOldEvents("walk", on: 0)
         try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 2)
         #expect(try device.migration.unimportedOutcomes().isEmpty)
         try device.migration.deleteEarlierData()
         #expect(try device.old.queryAllOutcomes().count == 2)
 
-        await device.new.connect(to: first)
+        try await device.new.connect(to: first)
         try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 2)
         #expect(device.newOccurrences == ["bp -1 09:00 done", "walk -1 09:00 done", "bp 0 09:00", "walk 0 09:00"])
         #expect(try device.migration.unimportedOutcomes().isEmpty)
@@ -491,7 +491,7 @@ struct SchedulerMigrationTests {
         #expect(try device.old.queryAllOutcomes().isEmpty)
         #expect(device.old.movedTasks.users.isEmpty)
 
-        await device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
+        try await device.new.connect(to: InMemorySchedulerBackend(subject: "Patient/b"))
         #expect(device.old.movedTasks.users.map(\.id) == ["Patient/b"])
         // The app still registers the task there, but it stays hidden.
         try device.createOldTask("bp", since: 0, .daily(hour: 9, minute: 0, startingAt: Device.date(0)))
@@ -516,7 +516,7 @@ struct SchedulerMigrationTests {
 
         await server.refuse(nil)
         let other = await SimulatedServerBackend(server: server, isOnline: true)
-        await device.new.connect(to: other)
+        try await device.new.connect(to: other)
         try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1)
         #expect(try device.oldEvents.isEmpty)
         #expect(device.newOccurrences == ["bp -1 09:00 done", "walk -1 09:00 done", "bp 0 09:00", "walk 0 09:00"])
@@ -568,7 +568,7 @@ struct SchedulerMigrationTests {
         let server = SimulatedServer()
         await server.refuse { if case .create = $0 { true } else { false } }
         let backend = await SimulatedServerBackend(server: server, isOnline: true)
-        await device.new.connect(to: backend)
+        try await device.new.connect(to: backend)
         try await device.migration.register(Self.bpAndWalk, as: Device.set, revision: 1)
         await eventually {
             await backend.send()

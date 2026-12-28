@@ -33,7 +33,7 @@ iOS only keeps one request for a refresh in the background per app. So only allo
 Connect the new scheduler when the user is signed in. Then register your tasks with the migration instead of the scheduler, every time the app starts:
 
 ```swift
-await scheduler.connect(to: backend)
+try await scheduler.connect(to: backend)
 try await migration.register(
     [TaskDefinition(id: "bp", title: "Measure your blood pressure", schedule: .daily(at: "09:00"), reminder: .atStart)],
     as: "https://example.org/my-app/task-sets/main",

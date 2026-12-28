@@ -345,8 +345,8 @@ struct TaskRemindersTests {
 
     /// If the server can't be reached, the refresh still ends only after the reminders were updated, because the system ends the app then.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test
-    func refreshWaitsForTheStoredDataIfTheServerCannotBeReached() async throws {
+    @Test(arguments: [false, true])
+    func refreshWaitsForTheStoredDataIfTheServerCannotBeReached(hasLostConnection: Bool) async throws {
         let center = try #require(center as? Center)
         let stored = ControllableBackend()
         try await makeScheduler(stored).register([task("a")], as: Self.set, revision: 1)
@@ -356,6 +356,12 @@ struct TaskRemindersTests {
         let reminders = TaskReminders()
         reminders.start(for: scheduler, with: center, constraint: nil)
         scheduler.use(reminders)
+        if hasLostConnection {
+            // The stored data can still arrive after that.
+            updates.yield(.disconnected(reason: "Lost"))
+            try await scheduler.connect(to: UnreachableBackend(stream: stream))
+            #expect(scheduler.issues == [.disconnected(reason: "Lost")])
+        }
         let refresh = _Concurrency.Task {
             let isCaughtUp = await scheduler.refresh()
             return (isCaughtUp, center.requests.count)
@@ -403,7 +409,7 @@ struct TaskRemindersTests {
         scheduler.disconnect()
         reminders.userDidSignOut()
         // The next user has the same task.
-        await scheduler.connect(to: InMemorySchedulerBackend(subject: "Patient/2"))
+        try await scheduler.connect(to: InMemorySchedulerBackend(subject: "Patient/2"))
         try await scheduler.register([task("a", title: "New", count: 1)], as: Self.set, revision: 1)
         let next = _Concurrency.Task { await reminders.update() }
         try await _Concurrency.Task.sleep(for: .milliseconds(20))
@@ -534,7 +540,7 @@ struct TaskRemindersTests {
         }
         scheduler.disconnect()
         let backend = ControllableBackend("Patient/2")
-        await scheduler.connect(to: backend)
+        try await scheduler.connect(to: backend)
         #expect(await scheduler.refresh())
         #expect(await backend.numberOfCatchUps == 1)
         standard.waiting?.resume()
@@ -673,7 +679,7 @@ struct TaskRemindersTests {
         let scheduler = makeScheduler(nil)
         async let isRefreshed = scheduler.refresh()
         try await _Concurrency.Task.sleep(for: .milliseconds(50))
-        await scheduler.connect(to: InMemorySchedulerBackend())
+        try await scheduler.connect(to: InMemorySchedulerBackend())
         #expect(await isRefreshed)
         scheduler.disconnect()
         let start = ContinuousClock.now

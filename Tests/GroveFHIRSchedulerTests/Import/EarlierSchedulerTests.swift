@@ -182,7 +182,7 @@ struct EarlierSchedulerTests {
         let other = OtherScheduler(["2027-01-03"])
         #expect(try await scheduler.register(Self.tasks, as: Self.set, revision: 1, run: 1, from: other) == .waiting)
         scheduler.disconnect()
-        await scheduler.connect(to: ControllableBackend("Patient/b"))
+        try await scheduler.connect(to: ControllableBackend("Patient/b"))
         try await scheduler.register(Self.tasks, as: Self.set, revision: 1, run: 1, from: other)
         #expect(other.users == ["Patient/b"])
         #expect(await first.saved.isEmpty)

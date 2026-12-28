@@ -327,7 +327,7 @@ struct FHIRSchedulerTests {
         let scheduler = Self.makeScheduler(try Clock("2027-01-05T09:00:00Z"))
         #expect(try await scheduler.register([Self.task()], as: Self.set, revision: 1) == .waiting)
         #expect(await !scheduler.refresh())
-        await scheduler.connect(to: InMemorySchedulerBackend(subject: "Patient/1"))
+        try await scheduler.connect(to: InMemorySchedulerBackend(subject: "Patient/1"))
         await eventually { scheduler.occurrences(on: "2027-01-05").count == 1 }
         let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
         #expect(occurrence.version?.serviceRequest.subject.reference?.value?.string == "Patient/1")
@@ -339,7 +339,7 @@ struct FHIRSchedulerTests {
             try await scheduler.complete(occurrence)
         }
         // The task set belonged to the first user, for example to their study.
-        await scheduler.connect(to: InMemorySchedulerBackend(subject: "Patient/2"))
+        try await scheduler.connect(to: InMemorySchedulerBackend(subject: "Patient/2"))
         #expect(scheduler.isConnected)
         #expect(await scheduler.refresh())
         #expect(scheduler.occurrences(on: "2027-01-05").isEmpty)
