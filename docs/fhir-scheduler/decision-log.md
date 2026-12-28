@@ -140,7 +140,7 @@ The first draft of these documents contained 20 assumptions. The five most impor
 | **L64** | Can apps write their own backends? | Only Grove for now (recommended) · Apps too | Only Grove for now. The [custom server](backends.md#custom-server-planned) gets its own helper later. | [Backends](backends.md#who-does-what) |
 | **L65** | Does connecting wait until the tasks of the user are there? | – | Yes. The recommendation not to wait for the server was accepted. | [Accounts](behavior.md#accounts) |
 | **L66** | Is `updates` of a backend a function or a property? | A function, because every call opens a connection (recommended) · A computed property | A computed property. | [Backends](backends.md#who-does-what) |
-| **L67** | What is the backend called that keeps the data in a file? | – | `OnDiskSchedulerBackend`. It was `OnDeviceSchedulerBackend` before. | [On the device](backends.md#on-the-device) |
+| **L67** | What is the backend called that keeps the data in a file? | – | `OnDiskSchedulerBackend`. It was `OnDeviceSchedulerBackend` before, and L72 goes back to that name. | [On the device](backends.md#on-the-device) |
 
 ## 28 December 2026: the user interface
 
@@ -154,6 +154,8 @@ The first draft of these documents contained 20 assumptions. The five most impor
 |---|---|---|---|---|
 | **L69** | Should the backend on the device use SQLite instead of a file with lines? | A file for now, and SQLite if another process has to write (recommended) · SQLite from the beginning | SQLite from the beginning. It is ready for later needs, and no app ever has to import an old file. It is built after the user interface. | [Why not SQLite](backends.md#why-not-sqlite), until it is built |
 | **L70** | Does the backend on the device use SQLite directly? | – | It uses a general store for FHIR resources on top of SQLite, which can be useful for other things too. The store starts with only what the scheduler needs, gives resources back exactly as they were written, and never merges resources unless that is turned on. This can change later. | Not built yet |
+| **L71** | Where does the store live, and where does it keep its data? | – | In a target of its own, `GroveFHIRStore`, which isn't a product of the package for now. It supports a file and a database in memory. | Not built yet |
+| **L72** | Is a separate backend in memory still needed? | – | No. There will be one `OnDeviceSchedulerBackend`, which uses the store and is configured to keep the data on disk or in memory. It replaces `InMemorySchedulerBackend` and `OnDiskSchedulerBackend`, so L67 no longer applies then. | Not built yet |
 
 ## Left open on purpose
 
