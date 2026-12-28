@@ -92,6 +92,22 @@ struct FollowUpImportTests {
         }
     }
 
+    /// A user whose ECG gets another schedule on 10 January.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    private static func device(_ first: TaskSchedule, then second: TaskSchedule) throws -> Device {
+        var device = try Device()
+        device.store = ResourceStore()
+        for (index, (today, schedule)) in [("2027-01-01" as LocalDate, first), ("2027-01-10", second)].enumerated() {
+            let now = try ExchangeInstant.fhirDateTime(TimeZone.gmt.date(of: today, at: "08:00"))
+            let planner = RegistrationPlanner(subject: "Patient/x", identifierSystem: Device.system, today: today, now: now)
+            let revision = FHIRScheduler.TaskSetRevision(set: "https://example.org/my-app/task-sets/main", run: 1, revision: index)
+            for changes in planner.plan(registering: [TaskDefinition(id: "ecg", title: "\(index)", schedule: schedule)], as: revision, in: device.state).units {
+                try device.store.apply(changes)
+            }
+        }
+        return device
+    }
+
     /// Each one leads to the next one, so they have to be imported in the right order, and not in the order of their ids.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
@@ -147,21 +163,10 @@ struct FollowUpImportTests {
         #expect(device.occurrences == ["first 2 done", "ecg 7 open", "ecg 17 done", "ecg 22 open", "ecg 27 done"])
     }
 
-    /// The task followed others in its first version, and repeats now.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func taskThatRepeatsNow() throws {
-        var device = try Device()
-        device.store = ResourceStore()
-        let schedules: [(LocalDate, TaskSchedule)] = [("2027-01-01", .once(starting: .after("first", days: 5))), ("2027-01-10", .daily(at: "09:00", "12:00"))]
-        for (index, (today, schedule)) in schedules.enumerated() {
-            let now = try ExchangeInstant.fhirDateTime(TimeZone.gmt.date(of: today, at: "08:00"))
-            let planner = RegistrationPlanner(subject: "Patient/x", identifierSystem: Device.system, today: today, now: now)
-            let revision = FHIRScheduler.TaskSetRevision(set: "https://example.org/my-app/task-sets/main", run: 1, revision: index)
-            for changes in planner.plan(registering: [TaskDefinition(id: "ecg", title: "\(index)", schedule: schedule)], as: revision, in: device.state).units {
-                try device.store.apply(changes)
-            }
-        }
+        var device = try Self.device(.once(starting: .after("first", days: 5)), then: .daily(at: "09:00", "12:00"))
         try device.load([try Device.completion("a", due: 20, on: 20)])
         let occurrences = device.state.occurrences(in: "2027-01-20"..."2027-01-20")
         #expect(occurrences.map(\.time) == ["09:00", "12:00"])
@@ -169,6 +174,15 @@ struct FollowUpImportTests {
         // It is kept as it was, if the task followed others at that time.
         try device.load([try Device.completion("b", due: 5, on: 5)])
         #expect(device.state.occurrences(in: "2027-01-05"..."2027-01-05").map(\.time) == ["12:00"])
+    }
+
+    /// The old scheduler can't tell a fixed date from one that depends on something else.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func taskThatFollowsOthersNow() throws {
+        var device = try Self.device(.once(on: "2027-01-08", at: "12:00"), then: .once(at: "12:00", starting: .after("first", days: 5)))
+        try device.load([try Device.completion("a", due: 8, on: 8, after: 1)])
+        #expect(device.occurrences == ["ecg 8 done"])
     }
 
     /// The user did the first one in Los Angeles, where it was still the day before, and has registered the tasks in Auckland.

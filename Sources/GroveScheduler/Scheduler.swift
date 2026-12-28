@@ -1003,7 +1003,7 @@ extension Scheduler {
             if let last = updated.users.last, !last.hasID(signIn.user) {
                 try assignOutcomes(to: last, before: signIn.date)
             }
-            try updated.userDidSignIn(signIn.user, at: signIn.date ?? .now, earlierVersions: lastVersions(before: signIn.date))
+            try updated.userDidSignIn(signIn.user, at: signIn.date ?? .now, earlierVersions: versions(before: signIn.date))
         }
         update(&updated)
         if updated != movedTasks, case .onDisk(let directory) = persistence {
@@ -1059,19 +1059,15 @@ extension Scheduler {
         try context.save()
     }
 
-    /// When the last version of each task was created, by the ids of the tasks.
+    /// When all versions were created, by the ids of their tasks.
     ///
     /// - Parameter date: Only versions from before this date count, if there is one.
-    private func lastVersions(before date: Date?) throws -> [String: Date] {
-        var versions: [String: Date] = [:]
-        for latest in try context.fetch(FetchDescriptor<Task>(predicate: #Predicate { $0.nextVersion == nil })) {
-            var version: Task? = latest
-            while let date, let current = version, current.effectiveFrom >= date {
-                version = current.previousVersion
+    private func versions(before date: Date?) throws -> [String: Set<Date>] {
+        try context.fetch(FetchDescriptor<Task>()).reduce(into: [:]) { versions, task in
+            if date.map({ task.effectiveFrom < $0 }) ?? true {
+                versions[task.id, default: []].insert(task.effectiveFrom)
             }
-            versions[latest.id] = version?.effectiveFrom
         }
-        return versions
     }
 
     /// Deletes what a user has done, for example when they sign out.

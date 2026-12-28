@@ -166,26 +166,20 @@ struct FollowUpMigrationTests {
         #expect(occurrences.filter { $0.hasPrefix("ecg") && $0.hasSuffix("open") } == (openECG.map { ["ecg \($0) open"] } ?? []), "\(occurrences)")
     }
 
-    /// The user did the first ECG before its day, and then its text changed, which deletes its outcome too.
+    /// The user did the first ECG before its day, and then its text changed, which deletes its outcome. Both schedulers show it as open again.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
-    func firstECGThatWasDoneEarlyIsStillThere() async throws {
+    func firstECGWhoseTextHasChanged() async throws {
         let participant = try Participant(joinedOn: -4, firstDueOn: 3)
         try participant.complete("first", on: -2, hour: 9)
-        // `StudyManager` creates everything that follows the ECG, one after another.
-        _ = try participant.device.old.createOrUpdateTask(
-            id: "survey",
-            title: "Title",
-            instructions: "Instructions",
-            schedule: .once(at: Device.date(-1, hour: 12)),
-            effectiveFrom: Device.date(-2, hour: 9).addingTimeInterval(0.01)
-        )
         try participant.update("first", on: -1)
         #expect(try participant.device.old.context.fetch(.init(predicate: #Predicate<Outcome> { _ in true })).isEmpty)
-        #expect(try participant.openECG == 3)
-        try await participant.migrate(TaskDefinition("survey", .once(at: "12:00", starting: .after("first", days: 1))))
-        #expect(participant.occurrences == ["survey -1 open", "ecg 3 open", "first 3 done"])
-        #expect(participant.device.new.occurrences(on: participant.device.today.adding(days: 3)).last?.completions.count == 1)
+        try await participant.migrate()
+        #expect(participant.occurrences == ["first 3 open"])
+        // The series goes on as soon as the user has done it again.
+        let occurrence = try #require(participant.device.new.occurrences(on: participant.device.today.adding(days: 3)).first)
+        try await participant.device.new.complete(occurrence)
+        #expect(participant.occurrences == ["first 3 done", "ecg 5 open"])
     }
 
     /// Both tasks get a new event whenever one of them is done, but the user has only done one of them.
@@ -368,6 +362,26 @@ struct FollowUpMigrationTests {
         #expect(participant.occurrences == ["first -8 done", "ecg -3 done", "ecg 2 done", "ecg 6 open"])
     }
 
+    /// An app can delete the latest version of a task, and keep the ones before it.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func ownerIsKnownAfterAVersionWasDeleted() async throws {
+        let first = OnDeviceSchedulerBackend(subject: "Patient/a", persistence: .inMemory)
+        let participant = try Participant(joinedOn: -13, backend: first)
+        let device = participant.device
+        try participant.complete("first", on: -12, hour: 9)
+        try participant.complete(on: -7, hour: 9)
+        try participant.complete(on: -2, hour: 9)
+        try await device.new.connect(to: OnDeviceSchedulerBackend(subject: "Patient/b", persistence: .inMemory))
+        let latest = try device.old.context.fetch(.init(predicate: #Predicate<GroveScheduler::Task> { $0.id == "ecg" && $0.nextVersion == nil }))
+        try device.old.deleteTasks(latest)
+        try await participant.migrate()
+        #expect(participant.occurrences.isEmpty)
+        try await device.new.connect(to: first)
+        try await participant.migrate()
+        #expect(participant.occurrences == ["first -12 done", "ecg -7 done", "ecg -2 open"])
+    }
+
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func ownerIsKnownAfterTheAppWasStartedAgain() async throws {
@@ -408,40 +422,6 @@ struct FollowUpMigrationTests {
         try participant.complete(on: 6, hour: 9)
         try await participant.migrate()
         #expect(participant.occurrences == ["first 1 done", "ecg 6 done", "ecg 11 open"])
-    }
-
-    /// A new revision of the study says that the survey follows the first ECG. It was created because of something else, and nobody has done the ECG.
-    @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test
-    func surveyThatFollowedSomethingElse() async throws {
-        let participant = try Participant(joinedOn: -4, firstDueOn: 3)
-        try participant.device.createOldTask("survey", since: -2, .once(at: Device.date(-1, hour: 12)))
-        try await participant.migrate(TaskDefinition("survey", .once(at: "12:00", starting: .after("first", days: 1))))
-        #expect(participant.occurrences == ["first 3 open"])
-    }
-
-    /// The same, but the text of the ECG has changed since. The number of days doesn't fit, so the survey isn't about it.
-    @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test
-    func surveyWithAnotherNumberOfDays() async throws {
-        let participant = try Participant(joinedOn: -4, firstDueOn: 3)
-        try participant.device.createOldTask("survey", since: -2, .once(at: Device.date(1, hour: 12)))
-        try participant.update("first", on: -1)
-        try await participant.migrate(TaskDefinition("survey", .once(at: "12:00", starting: .after("first", days: 1))))
-        #expect(participant.occurrences == ["first 3 open"])
-    }
-
-    /// The survey can also have followed a walk. The old scheduler doesn't know any more which one the user did, or whether they did one at all.
-    @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test
-    func surveyThatAlsoFollowsARepeatingTask() async throws {
-        let participant = try Participant(joinedOn: -4, firstDueOn: 3)
-        try participant.device.createOldTask("walk", since: -4, .daily(hour: 20, minute: 0, startingAt: Device.date(-4)))
-        try participant.device.createOldTask("survey", since: -2, .once(at: Device.date(-1, hour: 12)))
-        try participant.update("first", on: -1)
-        let triggers = TaskSchedule.Start.after([.init(task: "first", days: 1), .init(task: "walk", days: 1)])
-        try await participant.migrate(TaskDefinition("survey", .once(at: "12:00", starting: triggers)), TaskDefinition("walk", .daily(at: "20:00")))
-        #expect(participant.occurrences.filter { !$0.hasPrefix("walk") } == ["first 3 open"])
     }
 
     /// The study has changed the ECG twice. The user hasn't done the one that was due before that.

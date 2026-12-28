@@ -132,17 +132,17 @@ What the user has done is therefore read from the old versions:
 1. Versions one after another with the same start belong to one **event**. They only differ in something else, such as the text.
 2. The user did the trigger when the first of these versions was created (`effectiveFrom`).
 
-A completion is only restored if the old scheduler must have deleted it:
+If the task follows itself, the user has done an event as soon as the task got another one. The old scheduler only deletes the completion if this happened before the time of the event.
+So a completion is restored if there is none, and if the next event was created before the time of this one. If the next event was created later, there would still be a completion. The user did something else then that the task follows.
 
-- **A task that follows itself** got another event before the time of this one. So the user has done this one early. If it only got the other event afterwards, the old scheduler would have kept the completion. The user did something else then that the task follows.
-- **Another trigger that is due once**, such as the first ECG: a task that follows it has got an event, and no completion explains that. The trigger also needs a version that was created later, but before its time, because this is what deletes the completion. And the event has to be as many days after it as the task says, because the study can have changed what the task follows. If the task also follows a repeating one, nothing is restored, because it can have been that one.
-
-If several tasks have got an event at the same time, the user did the one that was due first. "At the same time" means within a minute, because `StudyManager` creates the events a moment after the completion.
+If several tasks have got an event at the same time, the user did the one that has a completion, or else the one that was due first. "At the same time" means within a minute, because `StudyManager` creates the events a moment after the completion.
 
 A restored completion is marked with `restored`, because the old scheduler doesn't say whether the user did or skipped the event. It is imported as done (**assumption A29**).
-It is left out if something is stored already that was imported for the same event, also if the user has undone it since. Otherwise, a skipped ECG could become done when the old scheduler deletes its completion later.
 
-**Accepted:** a wrong completion is still possible if a study changes at the same time what a task follows and the text of the new trigger, and keeps the number of days.
+**Accepted:**
+
+- Completions of other tasks aren't restored, because it wouldn't be certain. If the user did the first ECG before its day, and its text has changed before that day, its completion is gone. The ECG is then open again in both schedulers, and the next one comes when the user has done it again.
+- A task that follows itself is assumed to have done so in all old versions that are due once. If a study first had a fixed date for it and moved this date, the old date looks as if it was done.
 
 **The first day** is the local date on which the first of these versions was created. No trigger before that day led to a follow-up. It isn't moved to the last time that the user has joined, because the task would then not know the last trigger from before.
 
@@ -197,7 +197,7 @@ The old store doesn't record which user it belongs to. The device therefore reco
 This doesn't compare when something was completed, because the clock of the device can have been wrong. The owner is stored with the old completion.
 If the sign-in can't be recorded at that moment, it is recorded as soon as possible. Only then does the time decide who completed what in the meantime.
 
-A restored completion has no owner of its own. It belongs to whoever was signed in when the version was created that shows it. For this, the device also records the last version of each task that there was when someone signed in.
+A restored completion has no owner of its own. It belongs to whoever was signed in when the version was created that shows it. For this, the device also records which versions there were when someone signed in.
 
 A completion is only imported for its owner, whenever that is. So it doesn't matter whether the first user ever reached the server.
 

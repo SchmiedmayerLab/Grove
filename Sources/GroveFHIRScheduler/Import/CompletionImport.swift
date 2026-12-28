@@ -33,11 +33,6 @@ struct CompletionImport: Sendable {
     ///   - completions: All completions of the other scheduler, also those that are stored already.
     ///   - state: What is stored. A task without any version is left out, because its completions would have nothing to point to.
     func resources(for completions: [EarlierCompletion], in state: SchedulerState) -> [ModelsR4.Task] {
-        // What the user has skipped, or undone since, must not become done because the other scheduler has deleted the completion.
-        let completions = completions.filter { completion in
-            !completion.origin.isRestored || state.recordIDs.contains(completion.id)
-                || ImportedEvent(completion).map { !state.importedEvents.contains($0) } ?? true
-        }
         var state = state
         var resources: [ModelsR4.Task] = []
         var followUps: [EarlierCompletion] = []
@@ -48,7 +43,8 @@ struct CompletionImport: Sendable {
             }
             // The task can have followed others only in some of its versions.
             let (relative, others) = completions.reduce(into: ([EarlierCompletion](), [EarlierCompletion]())) { result, completion in
-                if completion.triggeredAt != nil || history.version(on: completion.date)?.supported?.storedSchedule.triggers.isEmpty == false {
+                let triggers = history.version(on: completion.date)?.supported?.storedSchedule.triggers
+                if triggers.map({ !$0.isEmpty }) ?? (completion.triggeredAt != nil) {
                     result.0.append(completion)
                 } else {
                     result.1.append(completion)

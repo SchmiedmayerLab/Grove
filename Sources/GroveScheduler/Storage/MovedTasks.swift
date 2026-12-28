@@ -21,10 +21,10 @@ package struct MovedTasks: Codable, Hashable, Sendable {
         package let id: String
         /// When the user signed in, or `nil` for the first one, to whom everything before that belongs too.
         package let since: Date?
-        /// When the last version of each task was created that there was before the user signed in, by the ids of the tasks.
+        /// When all versions were created that there were before the user signed in, by the ids of their tasks.
         ///
-        /// A version was often created because someone has done something. The date only identifies it, because the clock of the device can have been wrong.
-        fileprivate let earlierVersions: [String: Date]
+        /// A version was often created because someone has done something. The dates only identify them, because the clock of the device can have been wrong.
+        fileprivate let earlierVersions: [String: Set<Date>]
 
         /// Whether this is the user with an id. Two ids that Swift treats as equal can belong to different users.
         package func hasID(_ id: String) -> Bool {
@@ -85,14 +85,10 @@ package struct MovedTasks: Codable, Hashable, Sendable {
     /// Who was signed in when a version of a task was created, or `nil` if nobody has signed in yet.
     ///
     /// - Parameters:
-    ///   - index: The position of the version.
-    ///   - dates: When all versions of the task were created, in the order in which they replaced each other.
+    ///   - date: When the version was created.
     ///   - task: The id of the task.
-    package func owner(ofVersionAt index: Int, in dates: [Date], of task: String) -> User? {
-        users.last { user in
-            // If the version isn't there any more, the task was deleted and created again since.
-            user.earlierVersions[task].flatMap(dates.lastIndex(of:)).map { $0 < index } ?? true
-        }
+    package func owner(ofVersionFrom date: Date, of task: String) -> User? {
+        users.last { $0.earlierVersions[task]?.contains(date) != true }
     }
 
     package mutating func insert(_ id: String) {
@@ -109,8 +105,8 @@ package struct MovedTasks: Codable, Hashable, Sendable {
 
     /// Records that a user is signed in now. This changes nothing if they were the last one.
     ///
-    /// - Parameter versions: When the last version of each task was created that belongs to earlier users, by the ids of the tasks.
-    mutating func userDidSignIn(_ id: String, at date: Date, earlierVersions versions: @autoclosure () throws -> [String: Date]) rethrows {
+    /// - Parameter versions: When all versions were created that belong to earlier users, by the ids of their tasks.
+    mutating func userDidSignIn(_ id: String, at date: Date, earlierVersions versions: @autoclosure () throws -> [String: Set<Date>]) rethrows {
         if users.last?.hasID(id) != true {
             users.append(User(id: id, since: users.isEmpty ? nil : date, earlierVersions: users.isEmpty ? [:] : try versions()))
         }

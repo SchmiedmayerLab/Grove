@@ -74,7 +74,7 @@ SchedulerMigration { outcome in
 
 ### Tasks that follow others
 
-If the new schedule of a task starts `.after(_:days:)` another one, the migration reads from the old versions of the task what the user has done. This works for the tasks of `StudyManager`, which creates a new version whenever the user has done the other task. It also finds completions that the old scheduler has deleted, because the user did the task before its time.
+If the new schedule of a task starts `.after(_:days:)` another one, the migration reads from the old versions of the task what the user has done. This works for the tasks of `StudyManager`, which creates a new version whenever the user has done the other task. If a task follows itself, it also finds completions that the old scheduler has deleted, because the user did the task before its time.
 
 ### When the user signs out
 

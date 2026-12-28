@@ -6,40 +6,8 @@
 // SPDX-License-Identifier: MIT
 //
 
-import FHIRModelsExtensions
 package import Foundation
-import GroveFHIRContract
 package import ModelsR4
-
-
-/// An event of another scheduler, as it is noted in what was imported.
-@available(iOS 18, macOS 15, watchOS 11, *)
-struct ImportedEvent: Hashable, Sendable {
-    /// The id of the task in the other scheduler.
-    private let task: String
-    private let start: PointInTime
-
-    /// Reads which event a stored `Task` comes from, or returns `nil` if it wasn't imported or doesn't say it.
-    init?(_ resource: ModelsR4.Task) {
-        guard let origin = resource.extensions(named: SchedulerFormat.Extension.migratedFrom).first,
-              case .string(let task) = origin.extensions(named: SchedulerFormat.Part.task).first?.value, let task = task.value?.string,
-              case .dateTime(let start) = origin.extensions(named: SchedulerFormat.Part.start).first?.value,
-              let start = start.value?.pointInTime else {
-            return nil
-        }
-        self.task = task
-        self.start = start
-    }
-
-    /// The event of a completion, or `nil` if FHIR can't express its start.
-    init?(_ completion: EarlierCompletion) {
-        guard let start = try? ExchangeInstant.fhirDateTime(completion.origin.start, offsetIn: completion.timeZone).pointInTime else {
-            return nil
-        }
-        self.task = completion.origin.task
-        self.start = start
-    }
-}
 
 
 /// What another scheduler has recorded about an event that the user has done or skipped, and that moves to this one.
