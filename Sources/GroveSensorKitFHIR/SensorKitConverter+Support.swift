@@ -166,7 +166,7 @@ extension SensorKitConverter {
                 hour: hour,
                 minute: minute,
                 second: Decimal(second) + fraction
-            ),
+            ).withASCIISeconds(),
             timezone: offsetZone
         )
     }

@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: MIT
 //
 
+import FHIRModelsExtensions
 import Foundation
 import GroveFHIRContract
 import ModelsR4
@@ -141,7 +142,7 @@ extension GraphFrame {
         FHIRPrimitive(try Instant(
             date: try authored.asNSDate(),
             timeZone: authored.timeZone ?? .utc
-        ))
+        ).withASCIISeconds())
     }
 
     /// The offset `authored` states, as a fixed zone; `Provenance.occurred` states the conversion instant at it.
