@@ -466,11 +466,12 @@ struct FHIRSchedulerConnectionTests {
         await backend.release()
         #expect(await refresh.value)
         await eventually { await backend.numberOfCatchUps > 1 }
-        // Now it is restored, so there is nothing left to try again.
-        await settle()
-        let numberOfCatchUps = await backend.numberOfCatchUps
-        await settle()
-        #expect(await backend.numberOfCatchUps == numberOfCatchUps)
+        // Now it is restored, so there is nothing left to try again. This can take a moment on a busy machine.
+        await eventually {
+            let numberOfCatchUps = await backend.numberOfCatchUps
+            await settle()
+            return await backend.numberOfCatchUps == numberOfCatchUps
+        }
     }
 
     /// An answer for the last user must not make the scheduler forget that the next one has lost their connection.

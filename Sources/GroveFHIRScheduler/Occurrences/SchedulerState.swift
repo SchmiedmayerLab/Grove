@@ -17,7 +17,7 @@ struct TaskHistory: Sendable {
     /// Texts from the app's string catalog that are shown for a version instead of the stored ones.
     fileprivate struct CatalogTexts {
         let versionID: String
-        let title: TaskDefinition.Text?
+        let title: TaskDefinition.Text
         let instructions: TaskDefinition.Text?
     }
 
@@ -153,8 +153,8 @@ struct SchedulerState: Sendable {
 extension SchedulerState {
     /// Shows the app's own texts from its string catalog for the tasks that it has registered, so that they are up to date.
     ///
-    /// This only applies to the current version of a task, and only if everything else in it is what the app has registered. If a newer app or a server
-    /// has changed the task, the stored texts belong to that change.
+    /// This only applies to a version that the same revision has written, and only if everything else in it is what the app has registered. The texts of
+    /// other versions belong to another change, and the user has seen them.
     mutating func showCatalogTexts(of definitions: [TaskDefinition], in revision: FHIRScheduler.TaskSetRevision, system: String) {
         for definition in definitions {
             let task = TaskIdentifier(system: system, value: definition.id)
@@ -163,13 +163,11 @@ extension SchedulerState {
                   let registration = version.registration, registration.set == revision.set else {
                 continue
             }
-            let isCurrent = version.status == .active && registration.run == revision.run && !registration.isNewer(than: revision)
+            let isCurrent = version.status == .active && registration.isSameRevision(as: revision)
                 && version.supported.map { definition.hasSameContent(as: $0, exceptForCatalogTexts: true) } == true
-            histories[task]?.catalogTexts = !isCurrent ? nil : TaskHistory.CatalogTexts(
-                versionID: version.id,
-                title: definition.title.isFromCatalog ? definition.title : nil,
-                instructions: definition.instructions?.isFromCatalog == true ? definition.instructions : nil
-            )
+            histories[task]?.catalogTexts = isCurrent
+                ? TaskHistory.CatalogTexts(versionID: version.id, title: definition.title, instructions: definition.instructions)
+                : nil
         }
     }
 }

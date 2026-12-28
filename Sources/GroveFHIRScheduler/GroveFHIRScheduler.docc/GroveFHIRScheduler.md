@@ -12,7 +12,7 @@
 
 Schedule tasks for a user, record when they were done, and share both between their devices as FHIR resources.
 
-> Important: Don't use this module in an app that is released yet, because the format of the stored data can still change. Texts from the string catalog of an app and the use in `GroveStudy` are missing.
+> Important: Don't use this module in an app that is released yet, because the format of the stored data can still change. The use in `GroveStudy` is missing.
 
 ## Overview
 

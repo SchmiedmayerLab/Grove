@@ -17,6 +17,7 @@ enum ReminderFormat {
     /// All of them begin with this. The other scheduler removes everything that begins with `<bundle id>.scheduler.notification`.
     static let prefix = "\(Bundle.main.bundleIdentifier ?? "app").tasks.reminder"
     static let occurrenceKey = "\(prefix).occurrence"
+    static let versionKey = "\(prefix).version"
 
     /// The identifier contains the user. Otherwise, a reminder that arrives late for a user who has signed out could replace the one of the next user.
     static func identifier(of occurrence: TaskOccurrence) -> String {
@@ -58,6 +59,7 @@ extension UNNotificationRequest {
         }
         prepare(content)
         content.userInfo[ReminderFormat.occurrenceKey] = occurrence.id.userInfo
+        content.userInfo[ReminderFormat.versionKey] = occurrence.shownVersionID
         // Without a time zone, the reminder stays at its local time if the user travels. The system reads the date in the user's calendar. The components
         // can't name another one, because a calendar has a time zone too. In some calendars, a year only has a meaning together with its era.
         var calendar = calendar
@@ -105,11 +107,14 @@ extension TaskOccurrence.ID {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension UNNotificationRequest {
     /// Whether another request shows the same reminder at the same time. Adding it again could make the system miss a reminder that is due right now.
-    func isEquivalent(to other: UNNotificationRequest) -> Bool {
-        (trigger as? UNCalendarNotificationTrigger)?.dateComponents == (other.trigger as? UNCalendarNotificationTrigger)?.dateComponents
-            && content.title == other.content.title
-            && content.subtitle == other.content.subtitle
-            && content.body == other.content.body
+    ///
+    /// - Parameters:
+    ///   - other: The other request.
+    ///   - keepsTexts: Whether it can have other texts, as long as it is for the same version of the task.
+    func isEquivalent(to other: UNNotificationRequest, keepingTexts keepsTexts: Bool = false) -> Bool {
+        let hasSameTexts = content.title == other.content.title && content.subtitle == other.content.subtitle && content.body == other.content.body
+        return (hasSameTexts || keepsTexts)
+            && (trigger as? UNCalendarNotificationTrigger)?.dateComponents == (other.trigger as? UNCalendarNotificationTrigger)?.dateComponents
             && content.sound == other.content.sound
             && content.badge == other.content.badge
             && content.interruptionLevel == other.content.interruptionLevel

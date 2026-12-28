@@ -539,6 +539,12 @@ struct DataFormatTests {
         #expect(text.localized(for: ["en-GB", "de-DE"]) == "Title")
         #expect(text.localized(for: ["fr-FR"]) == "Title")
         #expect(text.localized(for: []) == "Title")
+        // The app itself wouldn't use simplified Chinese for this user either. Cantonese and Nynorsk have no translation, but a similar language does.
+        let chinese = TaskDefinition.Text("Title", language: "en", translations: ["zh-Hans": "标题"])
+        #expect(chinese.localized(for: ["zh-Hant-TW", "en-TW"]) == "Title")
+        #expect(chinese.localized(for: ["zh-Hans-SG", "en-SG"]) == "标题")
+        #expect(TaskDefinition.Text("Title", language: "en", translations: ["zh-Hant": "標題"]).localized(for: ["yue-Hant-HK", "en-HK"]) == "標題")
+        #expect(TaskDefinition.Text("Title", language: "en", translations: ["nb": "Tittel"]).localized(for: ["nn-NO"]) == "Tittel")
         let unknownLanguage = TaskDefinition.Text("Title", translations: ["de": "Titel"])
         #expect(unknownLanguage.localized(for: ["de-DE", "en-US"]) == "Titel")
         #expect(unknownLanguage.localized(for: ["en-US", "de-DE"]) == "Title")

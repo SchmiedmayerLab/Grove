@@ -215,6 +215,39 @@ struct TaskRemindersTests {
         }
     }
 
+    /// The system can start the app in the background, where it doesn't register its tasks. The stored text can be older than the one in the reminders.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func refreshKeepsTextsFromTheStringCatalog() async throws {
+        let center = Center()
+        let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
+        func start(registering title: TaskDefinition.Text?, count: Int = 2, revision: Int = 1) async throws {
+            let scheduler = makeScheduler(nil)
+            let reminders = TaskReminders()
+            reminders.start(for: scheduler, with: center, constraint: nil)
+            try await scheduler.connect(to: backend)
+            if let title {
+                var definition = task("a", title: title, count: count)
+                definition.instructions = nil
+                try await scheduler.register([definition], as: Self.set, revision: revision)
+            }
+            await reminders.update()
+        }
+        let (old, new) = (try StringCatalog(["en": ["KEY": "Old"]]).text("KEY"), try StringCatalog(["en": ["KEY": "New"]]).text("KEY"))
+        try await start(registering: old)
+        try await start(registering: new)
+        #expect(center.summary == ["01-04 09:00 New", "01-05 09:00 New"])
+        try await start(registering: nil)
+        #expect(center.summary == ["01-04 09:00 New", "01-05 09:00 New"])
+        // Another device has changed the task, so the reminders are for another version.
+        let other = makeScheduler(backend)
+        var definition = task("a", title: "Other", count: 2)
+        definition.instructions = nil
+        try await other.register([definition], as: Self.set, revision: 2)
+        try await start(registering: nil)
+        #expect(center.summary == ["01-04 09:00 Other", "01-05 09:00 Other"])
+    }
+
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func contentOfAReminder() async throws {

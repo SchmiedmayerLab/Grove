@@ -25,7 +25,7 @@ let scheduler = FHIRScheduler(identifierSystem: "https://example.org/my-app/task
 
 let bloodPressure = TaskDefinition(
     id: "bp-weekly",
-    title: "Measure your blood pressure",
+    title: TaskDefinition.Text(localized: "Measure your blood pressure"),
     schedule: .weekly(every: 2, on: .monday, at: "09:00"),
     completionPolicy: .sameDay,
     reminder: .atStart
@@ -346,13 +346,14 @@ There are two ways to set a text:
 - **From data**, for example from a study or a server: the app passes the text in all languages, on iOS as a `LocalizationsDictionary<String>`.
 - **From the app's string catalog**: the app passes a reference to the text, on iOS with `TaskDefinition.Text(localized:)`.
 
-**Choosing a translation** ([Q4](decisions.md#open-questions)): the device goes through the languages that the user prefers, and takes the first one that the text has. If there is none, it shows the text without a translation.
-If the language of that text isn't known, only the most preferred language counts.
+**Choosing a translation** ([Q4](decisions.md#open-questions)): the device chooses in the same way in which the system chooses the language of an app, so that a task doesn't show up in another language than the rest of the app. If no language fits, it shows the text without a translation.
+If the language of that text isn't known, only the language that the user prefers most counts.
 
 ### Texts from a string catalog
 
-When the app registers the task, the scheduler reads the text from the catalog in all languages of the app, and stores all of them. It doesn't use the language of the device for that, so all devices with the same release store the same.
-The text in the app's development language becomes the title, and the others become its translations. A language in which the text isn't translated is left out. Values in a text, such as numbers, are written in the way of each language, and not of the region of the device.
+When the app registers the task, the scheduler reads the text from the catalog in all languages of the app, and stores all of them. It doesn't use the language of the device for that, so devices with the same release store the same.
+The text in the app's development language becomes the title, and the others become its translations. A language in which the text isn't translated is left out. Numbers in a text are written in the way of each language, and not of the region of the device.
+There are two exceptions, which an app should avoid: dates use the calendar and the time zone of the device, unless their format sets them, and a text can have variations for different types of devices.
 
 The key of the text in the catalog is never stored.
 `GroveScheduler` does store it. This is why tasks created from data are hard to translate there, why changing the language creates a new version of each study task, and why an iOS update required a data migration.
@@ -361,24 +362,28 @@ The key of the text in the catalog is never stored.
 
 | The text in the catalog has changed, and the app | What is stored | What this app shows |
 |---|---|---|
-| hasn't increased the revision | nothing changes | the text from its catalog, also for what the user did before |
+| hasn't increased the revision | nothing changes, if this revision wrote the current version | the text from its catalog, also for what the user did with the current version |
 | has increased the revision | a new version with the new text, like for any other change | the new text. What the user did before keeps the old one. |
 
 It doesn't matter in which language the text has changed. A new key with the same text isn't a change, because the key isn't stored.
 
 An app should increase the revision if the text means something else now, for example if the user has to measure twice instead of once. Otherwise, the history would say that they had done that before.
 
-The app shows the text from its catalog only for a version that is what it has registered:
+The app shows the text from its catalog only for a version that is exactly what it has registered:
 
 - It is the latest version of the task, and has the status `active`.
-- A revision of the same set and run wrote it, and that revision isn't newer than the one of the app.
+- The same revision of the same set and run wrote it.
 - Everything else in it is the same as in the app.
 
-Otherwise, a newer release or a server has changed the task, and the stored text belongs to that change. The stored text is also shown until the app has registered its tasks, and by apps that don't have the text, such as those of other platforms.
+Otherwise, the stored text belongs to another change, and the app shows that one. This includes the time in which a new revision waits for the server: completions still point to the old version then, so the user has to see its text.
+The stored text is also shown until the app has registered its tasks, and by apps that don't have the text, such as those of other platforms.
 
-If the same revision didn't write a version because nothing had changed, and a later release with that revision has another text, the new text is stored. Row 8 above applies then. This happens at most once for each revision, so releases with different texts don't replace each other's versions.
+**The revision often hasn't written the current version**, because nothing in the task had changed when the revision was increased. Row 8 above then applies to a new text: the task gets a new version, and what the user did before keeps the old text.
+This happens at most once for each revision, so releases with different texts don't replace each other's versions.
 
-**Accepted:** two devices with different releases can show different texts for the same task, like the rest of the app. Other platforms and servers get a corrected text with the next revision that changes the task or its texts.
+**Reminders** keep the text from the catalog if the system starts the app in the background and the app doesn't register its tasks there, as long as the task has no new version.
+
+**Accepted:** two devices with different releases can show different texts for the same task, like the rest of the app. Other platforms and servers get a corrected text with the next revision of the set, whatever else that revision changes. The correction then isn't shown any more for what the user did before.
 
 ## Accounts
 

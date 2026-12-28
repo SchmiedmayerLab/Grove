@@ -55,8 +55,8 @@ struct TodayView: View {
         let tasks = [
             TaskDefinition(
                 id: "temperature",
-                title: TaskDefinition.Text(localized: "Temperature"),
-                instructions: TaskDefinition.Text(localized: "Measure your temperature."),
+                title: TaskDefinition.Text(localized: LocalizedStringResource("Temperature", table: "Tasks")),
+                instructions: TaskDefinition.Text(localized: LocalizedStringResource("Measure your temperature.", table: "Tasks")),
                 category: .measurement,
                 schedule: .daily()
             ),

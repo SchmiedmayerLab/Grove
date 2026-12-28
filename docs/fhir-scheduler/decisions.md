@@ -43,6 +43,7 @@ The active period says when each version applied, and `replaces` links them.
 Every completion points to the version that the user saw, except for [migrated](migration.md) ones.
 
 This also applies to small changes such as a corrected typo. The new resource is complete, and the old one is only ended, never edited.
+[Texts from a string catalog](behavior.md#texts-from-a-string-catalog) are an exception: a corrected one doesn't need a new version ([D34](#d34-texts-from-a-string-catalog-change-without-a-new-revision)).
 
 *Rejected:*
 
@@ -306,7 +307,7 @@ Q6 has been decided and became D19, Q9 became D28, Q10 became part of D14, and Q
 - **Q1: Does a server have to accept a completion before it counts?** Some study platforms may need this. Backends can already report changes that the server hasn't confirmed, so an app could show them differently. Raised in [Grove#83](https://github.com/SchmiedmayerLab/Grove/issues/83).
 - **Q2: How does this fit the study guide?** Either the guide changes where the two [don't fit together](data-format.md#relation-to-the-grove-study-guide), or the scheduler converts its data. Also raised in Grove#83.
 - **Q3: Where is the format published?** The proposal is a new, general scheduler guide in [grove-fhir](https://github.com/SchmiedmayerLab/grove-fhir) that the study guide can build on.
-- **Q4: How does a device choose a translation?** The [current rule](behavior.md#texts-and-translations) hasn't been compared with other platforms yet. They differ in which variant of a language they take, for example if a text exists in Brazilian Portuguese and the user prefers European Portuguese.
+- **Q4: How does a device choose a translation?** The [current rule](behavior.md#texts-and-translations) hasn't been compared with other platforms yet. It is the one of the system on Apple devices, and Android has its own, for example for a user who prefers European Portuguese if there is only a Brazilian translation.
 - **Q5: What can an app attach to a task or a completion?** `GroveScheduler` allows any `Codable` value, and tags. Studies can use `instantiatesCanonical` to name the study component. Whether apps need more isn't clear.
 - **Q7: How are the tasks of a study written down?** iOS and Android need the same task set, task identifiers, start dates and component names, or users with both see every task twice. One component can have several schedules, so the identifier has to contain the schedule too. The date of the enrollment has to be stored once per user, so that all devices calculate the same start dates. The revision has to increase when the app maps the same study definition to other tasks, for example while its tasks [move step by step](migration.md#moving-tasks-step-by-step). `GroveStudy` also has to store once per user whether the user is taking part, which enrollment is the current one, its run, and when each earlier run ended. `ResearchSubject` is a candidate for this.
 - **Q8: How do tasks work that users create themselves?** They aren't part of a set that every device knows. One idea is a task set per task, whose revision increases with every change.

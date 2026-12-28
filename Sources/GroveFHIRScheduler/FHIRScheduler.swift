@@ -23,7 +23,7 @@ public import Observation
 /// let scheduler = FHIRScheduler(identifierSystem: "https://example.org/my-app/tasks", backend: OnDeviceSchedulerBackend())
 ///
 /// try await scheduler.register(
-///     [TaskDefinition(id: "bp", title: "Measure your blood pressure", schedule: .weekly(on: .monday, at: "09:00"))],
+///     [TaskDefinition(id: "bp", title: .init(localized: "Measure your blood pressure"), schedule: .weekly(on: .monday, at: "09:00"))],
 ///     as: "https://example.org/my-app/task-sets/main",
 ///     revision: 1
 /// )
@@ -615,6 +615,11 @@ extension FHIRScheduler {
         try TaskSetRevision(set: set, run: run, revision: nil).validate([])
         cancelRegistrations(of: set, run: run)
         return try await schedule([Operation(set: set, kind: .end(run: run, date: date))])
+    }
+
+    /// Whether the app has registered a task for the current user since it was started.
+    func hasRegistered(_ task: TaskIdentifier) -> Bool {
+        task.system == identifierSystem && registeredTasks.values.contains { $0.definitions.contains { $0.id == task.value } }
     }
 
     private func cancelRegistrations(of set: String, run: Int? = nil) {

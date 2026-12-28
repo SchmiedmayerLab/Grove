@@ -14,14 +14,15 @@ import ModelsR4
 /// ```swift
 /// let bloodPressure = TaskDefinition(
 ///     id: "bp-weekly",
-///     title: "Measure your blood pressure",
+///     title: TaskDefinition.Text(localized: "Measure your blood pressure"),
 ///     schedule: .weekly(every: 2, on: .monday, at: "09:00"),
 ///     reminder: .atStart
 /// )
 /// ```
 ///
 /// Everything in a definition has to be the same on all devices that register the same revision of a task set, also across platforms.
-/// It must not depend on the device's language, time zone or the current date.
+/// It must not depend on the device's language, time zone or the current date. Texts from a string catalog can be different, see
+/// ``TaskDefinition/Text/init(localized:)``.
 @available(iOS 18, macOS 15, watchOS 11, *)
 public struct TaskDefinition: Identifiable, Hashable, Sendable {
     /// Identifies the task among the tasks of the app. It must never change.
@@ -54,7 +55,7 @@ public struct TaskDefinition: Identifiable, Hashable, Sendable {
     ///
     /// - Parameters:
     ///   - id: Identifies the task among the tasks of the app. It must never change, and can only contain ASCII characters without spaces.
-    ///   - title: The title.
+    ///   - title: The title. A string literal isn't looked up in a string catalog, unlike in SwiftUI. Use ``TaskDefinition/Text/init(localized:)`` for that.
     ///   - instructions: The instructions.
     ///   - category: The kind of task.
     ///   - schedule: When the task is due.

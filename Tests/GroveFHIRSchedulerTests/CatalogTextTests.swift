@@ -142,6 +142,43 @@ struct CatalogTextTests {
         #expect(occurrences.map(\.version?.title) == [old, new])
     }
 
+    /// Until the new version is stored, the old one applies. A completion points to it, so the user has to see its text.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [(revision: 2, run: 1), (revision: 1, run: 2)])
+    func newRevisionThatWaitsForTheServer(revision: Int, run: Int) async throws {
+        let server = SimulatedServer()
+        let old = try Self.catalog(german: "Einmal messen").text("Measure your blood pressure")
+        let new = try Self.catalog(german: "Zweimal messen").text("Measure your blood pressure")
+        let first = await SimulatedServerBackend(server: server)
+        let scheduler = try await Self.makeScheduler(first)
+        try await scheduler.register([Self.task(old)], as: Self.set, revision: 1)
+        try await scheduler.complete(try #require(scheduler.occurrences(on: "2027-01-05").first))
+        await first.send()
+
+        let second = await SimulatedServerBackend(server: server)
+        let updated = try await Self.makeScheduler(second, today: "2027-01-06")
+        await second.setOnline(false)
+        #expect(try await updated.register([Self.task(new)], as: Self.set, revision: revision, run: run) == .waiting)
+        #expect(updated.occurrences(in: "2027-01-05"..."2027-01-06").map(\.title) == [old, old])
+        try await updated.complete(try #require(updated.occurrences(on: "2027-01-06").first))
+        #expect(updated.occurrences(on: "2027-01-06").map(\.title) == [old])
+    }
+
+    /// The task is over, so the app can't have registered it like this.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func endedTasksKeepTheirText() async throws {
+        let backend = OnDeviceSchedulerBackend(persistence: .inMemory)
+        let old = try Self.catalog(german: "Einmal messen").text("Measure your blood pressure")
+        let new = try Self.catalog(german: "Zweimal messen").text("Measure your blood pressure")
+        let schedule = TaskSchedule.daily(ending: .on("2027-01-06"))
+        try await Self.makeScheduler(backend).register([Self.task(old, schedule)], as: Self.set, revision: 1)
+        let scheduler = try await Self.makeScheduler(backend, today: "2027-01-08")
+        try await scheduler.end(Self.set, run: 1, on: "2027-01-08")
+        try await scheduler.register([Self.task(new, schedule)], as: Self.set, revision: 1)
+        #expect(scheduler.occurrences(on: "2027-01-05").map(\.title) == [old])
+    }
+
     /// The scheduler still reports every other change without a new revision, and shows what is stored then.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test

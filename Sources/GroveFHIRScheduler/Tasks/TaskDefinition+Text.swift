@@ -80,15 +80,13 @@ extension TaskDefinition {
                 return text
             }
             let available = translations.keys.sorted { $0.isOrderedBefore($1) } + (language.map { [$0] } ?? [])
-            for preferred in language == nil ? Array(preferredLanguages.prefix(1)) : preferredLanguages {
-                let code = Locale.Language(identifier: preferred).languageCode
-                // `Bundle` returns some other language if none of the available ones fits, so it only gets those that do.
-                let candidates = available.filter { Locale.Language(identifier: $0).languageCode == code }
-                if !candidates.isEmpty, let match = Bundle.preferredLocalizations(from: candidates, forPreferences: [preferred]).first {
-                    return translations[match] ?? text
-                }
-            }
-            return text
+            // `Bundle` chooses the language of the app in the same way. It returns the first available language if none fits, so that has to be one that
+            // never does: "zxx" stands for "no language".
+            let match = Bundle.preferredLocalizations(
+                from: ["zxx"] + available,
+                forPreferences: language == nil ? Array(preferredLanguages.prefix(1)) : preferredLanguages
+            ).first
+            return match.flatMap { translations[$0] } ?? text
         }
     }
 }
@@ -124,13 +122,16 @@ extension TaskDefinition.Text {
     /// TaskDefinition(id: "bp", title: .init(localized: "Measure your blood pressure"), schedule: .daily(at: "09:00"))
     /// ```
     ///
-    /// If you change such a text or add a translation, you don't have to increase the revision of the task set. The app then shows its new text for the current
-    /// version of the task as soon as it has registered the tasks, and what is stored stays as it is. Other platforms and servers get the new text with the
-    /// next revision.
+    /// If you change such a text or add a translation, you don't have to increase the revision of the task set. The app shows its new text as soon as it has
+    /// registered the tasks. Other platforms and servers get it with the next revision.
     ///
     /// Increase the revision if the text means something else now. The task then gets a new version, and what the user did before keeps the old text.
     ///
-    /// - Parameter resource: The text. Its values have to be the same on all devices. They are formatted for each language, and not for the region of the device.
+    /// The result is plain text, so Markdown and automatic grammar agreement don't have an effect. Texts in the folder `Base.lproj`, which older projects can
+    /// have, aren't found.
+    ///
+    /// - Parameter resource: The text. Its values have to be the same on all devices. Numbers are formatted for each language, and not for the region of the
+    ///     device. A date needs a format with a fixed calendar and time zone, because it uses those of the device otherwise.
     public init(localized resource: LocalizedStringResource) {
         let bundle = resource.bundle.bundle
         let language = bundle.developmentLocalization
@@ -173,8 +174,7 @@ extension Bundle {
         guard let url = url(forResource: localization, withExtension: "lproj"), let bundle = Bundle(url: url) else {
             return false
         }
-        let missing = "\0"
-        return bundle.localizedString(forKey: resource.key, value: missing, table: resource.table) != missing
+        return bundle.localizedString(forKey: resource.key, tables: [resource.table.map { .custom($0) } ?? .default]) != nil
     }
 }
 #endif
