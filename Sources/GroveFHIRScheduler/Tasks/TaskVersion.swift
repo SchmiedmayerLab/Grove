@@ -20,15 +20,15 @@ public struct TaskVersion: Identifiable, Hashable, Sendable {
     /// The task that this is a version of.
     public let task: TaskIdentifier
     /// The title.
-    public let title: TaskText
+    public let title: TaskDefinition.Text
     /// The instructions.
-    public let instructions: TaskText?
+    public let instructions: TaskDefinition.Text?
     /// The kind of task.
-    public let category: TaskCategory?
+    public let category: TaskDefinition.Category?
     /// When the user may complete an occurrence.
-    public let completionPolicy: CompletionPolicy
+    public let completionPolicy: TaskDefinition.CompletionPolicy
     /// Whether and when a device reminds the user.
-    public let reminder: TaskReminder?
+    public let reminder: TaskDefinition.Reminder?
     /// The canonical URL of the study component that the task comes from.
     public let component: String?
 
@@ -85,7 +85,7 @@ extension TaskVersion {
             throw UnsupportedFormat("There isn't exactly one identifier with a system and a value.")
         }
         try task.checkCharacters()
-        guard let title = TaskText(titleOf: serviceRequest) else {
+        guard let title = TaskDefinition.Text(titleOf: serviceRequest) else {
             throw UnsupportedFormat("There is no title.")
         }
         try serviceRequest.code?.text?.checkTexts()
@@ -100,15 +100,15 @@ extension TaskVersion {
             throw UnsupportedFormat("There is no schedule.")
         }
         // Both have to be readable, even if this version doesn't need them.
-        _ = try TaskSetRevision.registration(of: serviceRequest)
-        _ = try TaskSetRevision.end(of: serviceRequest)
+        _ = try FHIRScheduler.TaskSetRevision.registration(of: serviceRequest)
+        _ = try FHIRScheduler.TaskSetRevision.end(of: serviceRequest)
         self.id = id
         self.task = task
         self.title = title
-        self.instructions = TaskText(instructionsOf: serviceRequest)
-        self.category = TaskCategory(serviceRequest)
-        self.completionPolicy = try CompletionPolicy(serviceRequest)
-        self.reminder = try TaskReminder(serviceRequest)
+        self.instructions = TaskDefinition.Text(instructionsOf: serviceRequest)
+        self.category = TaskDefinition.Category(serviceRequest)
+        self.completionPolicy = try TaskDefinition.CompletionPolicy(serviceRequest)
+        self.reminder = try TaskDefinition.Reminder(serviceRequest)
         self.component = serviceRequest.instantiatesCanonical?.first?.value?.description
         self.storedSchedule = try StoredSchedule(timing)
         self.shared = SharedResource(serviceRequest)
@@ -117,7 +117,7 @@ extension TaskVersion {
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
-extension TaskSetRevision {
+extension FHIRScheduler.TaskSetRevision {
     private init?(_ mark: ModelsR4.Extension) throws(UnsupportedFormat) {
         guard case .uri(let set) = try mark.onlyExtension(SchedulerFormat.Part.set)?.value, let set = set.value?.description,
               case .positiveInt(let run) = try mark.onlyExtension(SchedulerFormat.Part.run)?.value, let run = run.value?.integer else {
@@ -134,11 +134,11 @@ extension TaskSetRevision {
     }
 
     /// The revision that wrote a version, if its registration mark is valid.
-    static func registration(of serviceRequest: ServiceRequest) throws(UnsupportedFormat) -> TaskSetRevision? {
+    static func registration(of serviceRequest: ServiceRequest) throws(UnsupportedFormat) -> FHIRScheduler.TaskSetRevision? {
         guard let mark = try serviceRequest.onlyExtension(SchedulerFormat.Extension.registration) else {
             return nil
         }
-        guard let registration = try TaskSetRevision(mark), registration.revision != nil,
+        guard let registration = try FHIRScheduler.TaskSetRevision(mark), registration.revision != nil,
               case .id(let version) = try mark.onlyExtension(SchedulerFormat.Part.version)?.value, let version = version.value?.string else {
             throw UnsupportedFormat("The registration mark isn't complete.")
         }
@@ -147,12 +147,12 @@ extension TaskSetRevision {
     }
 
     /// The revision that ended a version, if it was ended by a task set.
-    static func end(of serviceRequest: ServiceRequest) throws(UnsupportedFormat) -> TaskSetRevision? {
+    static func end(of serviceRequest: ServiceRequest) throws(UnsupportedFormat) -> FHIRScheduler.TaskSetRevision? {
         // A version that a server copied can already contain one. The last one says who ended this version.
         guard let endedBy = serviceRequest.extensions(named: SchedulerFormat.Extension.endedBy).last else {
             return nil
         }
-        guard let revision = try TaskSetRevision(endedBy) else {
+        guard let revision = try FHIRScheduler.TaskSetRevision(endedBy) else {
             throw UnsupportedFormat("The task set that ended the version isn't complete.")
         }
         return revision
@@ -161,7 +161,7 @@ extension TaskSetRevision {
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
-extension TaskText {
+extension TaskDefinition.Text {
     init?(titleOf serviceRequest: ServiceRequest) {
         self.init(serviceRequest.code?.text, language: serviceRequest.language?.value?.string)
     }
@@ -208,7 +208,7 @@ extension FHIRPrimitive where PrimitiveType == FHIRString {
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
-extension TaskCategory {
+extension TaskDefinition.Category {
     fileprivate init?(_ serviceRequest: ServiceRequest) {
         let codings = serviceRequest.category?.lazy.flatMap { $0.coding ?? [] } ?? []
         guard let coding = codings.first(where: { $0.system?.value != nil && $0.code?.value != nil }),
@@ -222,13 +222,13 @@ extension TaskCategory {
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
-extension CompletionPolicy {
+extension TaskDefinition.CompletionPolicy {
     fileprivate init(_ serviceRequest: ServiceRequest) throws(UnsupportedFormat) {
         guard let policy = try serviceRequest.onlyExtension(SchedulerFormat.Extension.completionPolicy) else {
             self = .anytime
             return
         }
-        guard case .code(let code) = policy.value, let policy = (code.value?.string).flatMap(CompletionPolicy.init(rawValue:)) else {
+        guard case .code(let code) = policy.value, let policy = (code.value?.string).flatMap(TaskDefinition.CompletionPolicy.init(rawValue:)) else {
             throw UnsupportedFormat("The completion policy isn't known.")
         }
         self = policy
@@ -237,7 +237,7 @@ extension CompletionPolicy {
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
-extension TaskReminder {
+extension TaskDefinition.Reminder {
     fileprivate init?(_ serviceRequest: ServiceRequest) throws(UnsupportedFormat) {
         guard let reminder = try serviceRequest.onlyExtension(SchedulerFormat.Extension.reminder) else {
             return nil
@@ -277,7 +277,7 @@ extension ServiceRequest {
         id: String,
         task: TaskIdentifier,
         subject: String,
-        registration: TaskSetRevision,
+        registration: FHIRScheduler.TaskSetRevision,
         schedule: StoredSchedule,
         replacing replaced: String?,
         authoredOn: DateTime
@@ -318,7 +318,7 @@ extension ServiceRequest {
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
-extension TaskSetRevision {
+extension FHIRScheduler.TaskSetRevision {
     /// The extension that names this revision.
     ///
     /// - Parameters:
@@ -354,7 +354,7 @@ extension TaskIdentifier {
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
-extension TaskText {
+extension TaskDefinition.Text {
     fileprivate var fhirString: FHIRPrimitive<FHIRString> {
         let translations = translations.sorted { $0.key.isOrderedBefore($1.key) }.map { language, content in
             ModelsR4.Extension(

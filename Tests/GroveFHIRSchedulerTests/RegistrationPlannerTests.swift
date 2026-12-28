@@ -29,7 +29,7 @@ struct RegistrationPlannerTests {
         private var sequence = 0
 
         var versions: [StoredVersion] {
-            let state = SchedulerState(store.snapshot(number: 0))
+            let state = SchedulerState(store.snapshot(generation: 0))
             return (state.histories[Self.task]?.versions ?? []).sorted { $1.wasWritten(after: $0) }
         }
 
@@ -37,7 +37,7 @@ struct RegistrationPlannerTests {
             self.today = today
         }
 
-        static func definition(_ title: TaskText = "v1", _ schedule: TaskSchedule = .daily()) -> TaskDefinition {
+        static func definition(_ title: TaskDefinition.Text = "v1", _ schedule: TaskSchedule = .daily()) -> TaskDefinition {
             TaskDefinition(id: task.value, title: title, schedule: schedule)
         }
 
@@ -54,22 +54,22 @@ struct RegistrationPlannerTests {
         mutating func plan(_ tasks: [TaskDefinition], revision: Int, run: Int = 1, set: String = set) throws -> RegistrationPlanner.Plan {
             try planner().plan(
                 registering: tasks,
-                as: TaskSetRevision(set: set, run: run, revision: revision),
-                in: SchedulerState(store.snapshot(number: 0))
+                as: FHIRScheduler.TaskSetRevision(set: set, run: run, revision: revision),
+                in: SchedulerState(store.snapshot(generation: 0))
             )
         }
 
         @discardableResult
-        mutating func register(_ tasks: [TaskDefinition], revision: Int, run: Int = 1, set: String = set) throws -> [[SchedulerChange]] {
+        mutating func register(_ tasks: [TaskDefinition], revision: Int, run: Int = 1, set: String = set) throws -> [[FHIRScheduler.Change]] {
             try apply(try plan(tasks, revision: revision, run: run, set: set))
         }
 
         @discardableResult
-        mutating func end(run: Int, on date: LocalDate) throws -> [[SchedulerChange]] {
-            try apply(try planner().plan(ending: Self.set, run: run, on: date, in: SchedulerState(store.snapshot(number: 0))))
+        mutating func end(run: Int, on date: LocalDate) throws -> [[FHIRScheduler.Change]] {
+            try apply(try planner().plan(ending: Self.set, run: run, on: date, in: SchedulerState(store.snapshot(generation: 0))))
         }
 
-        private mutating func apply(_ plan: RegistrationPlanner.Plan) throws -> [[SchedulerChange]] {
+        private mutating func apply(_ plan: RegistrationPlanner.Plan) throws -> [[FHIRScheduler.Change]] {
             #expect(plan.issues.isEmpty)
             for changes in plan.units {
                 try store.apply(changes)
@@ -79,7 +79,7 @@ struct RegistrationPlannerTests {
 
         /// Stores a version as it arrives from another device or from a server.
         mutating func receive(
-            _ title: TaskText,
+            _ title: TaskDefinition.Text,
             id: String,
             revision: Int? = nil,
             from firstDay: LocalDate,
@@ -87,7 +87,7 @@ struct RegistrationPlannerTests {
             status: RequestStatus = .active,
             authoredOn: DateTime
         ) throws {
-            let registration = TaskSetRevision(set: Self.set, run: 1, revision: revision ?? 0)
+            let registration = FHIRScheduler.TaskSetRevision(set: Self.set, run: 1, revision: revision ?? 0)
             var serviceRequest = ServiceRequest(
                 Self.definition(title),
                 id: id,
@@ -127,7 +127,7 @@ struct RegistrationPlannerTests {
         #expect(version.id == RegistrationPlanner.versionID(
             subject: "Patient/x",
             task: Device.task,
-            revision: TaskSetRevision(set: Device.set, run: 1, revision: 1)
+            revision: FHIRScheduler.TaskSetRevision(set: Device.set, run: 1, revision: 1)
         ))
     }
 
@@ -236,7 +236,7 @@ struct RegistrationPlannerTests {
         let new = try #require(device.versions.last?.supported)
         #expect(old.status == .ended)
         #expect(old.period?.lastDay == "2027-02-09")
-        #expect(old.endedBy == TaskSetRevision(set: Device.set, run: 1, revision: 2))
+        #expect(old.endedBy == FHIRScheduler.TaskSetRevision(set: Device.set, run: 1, revision: 2))
         #expect(new.firstDay == "2027-02-10")
         #expect(new.schedule.start == .on("2027-01-05"))
         #expect(new.serviceRequest.replaces?.first?.serviceRequestID == old.id)
@@ -290,8 +290,8 @@ struct RegistrationPlannerTests {
     func everythingThatTheAppDefinesIsCompared() throws {
         let original = TaskDefinition(
             id: Device.task.value,
-            title: TaskText("Title", language: "en", translations: ["de": "Titel"]),
-            instructions: TaskText("Instructions", language: "en"),
+            title: TaskDefinition.Text("Title", language: "en", translations: ["de": "Titel"]),
+            instructions: TaskDefinition.Text("Instructions", language: "en"),
             category: .measurement,
             schedule: .weekly(every: 2, on: .monday, .friday, at: "09:00", lasting: .minutes(30), ending: .on("2027-06-01")),
             completionPolicy: .during,
@@ -299,10 +299,10 @@ struct RegistrationPlannerTests {
             component: "https://example.org/Questionnaire/bp|1.0"
         )
         let changes: [(inout TaskDefinition) -> Void] = [
-            { $0.title = TaskText("Title", language: "en", translations: ["de": "Überschrift"]) },
-            { $0.title = TaskText("Title", language: "en") },
-            { $0.title = TaskText("Title", language: "en-US", translations: ["de": "Titel"]); $0.instructions = TaskText("Instructions", language: "en-US") },
-            { $0.instructions = TaskText("Other", language: "en") },
+            { $0.title = TaskDefinition.Text("Title", language: "en", translations: ["de": "Überschrift"]) },
+            { $0.title = TaskDefinition.Text("Title", language: "en") },
+            { $0.title = TaskDefinition.Text("Title", language: "en-US", translations: ["de": "Titel"]); $0.instructions = TaskDefinition.Text("Instructions", language: "en-US") },
+            { $0.instructions = TaskDefinition.Text("Other", language: "en") },
             { $0.instructions = nil },
             { $0.category = .questionnaire },
             { $0.schedule.rhythm = .weekly(every: 2, weekdays: [.monday]) },
@@ -370,7 +370,7 @@ struct RegistrationPlannerTests {
         #expect(units.map(\.count) == [1])
         #expect(id == "late")
         #expect(lastDay == "2027-01-06")
-        #expect(revision == TaskSetRevision(set: Device.set, run: 1, revision: 3))
+        #expect(revision == FHIRScheduler.TaskSetRevision(set: Device.set, run: 1, revision: 3))
         #expect(UUID(uuidString: change) != nil)
     }
 
@@ -541,8 +541,8 @@ struct RegistrationPlannerTests {
         json["priority"] = .string("unknown")
         device.store.load(json)
         #expect(device.versions.first?.supported == nil)
-        #expect(device.versions.first?.registration == TaskSetRevision(set: Device.set, run: 1, revision: 1))
-        #expect(device.versions.first?.endedBy == TaskSetRevision(set: Device.set, run: 1, revision: nil))
+        #expect(device.versions.first?.registration == FHIRScheduler.TaskSetRevision(set: Device.set, run: 1, revision: 1))
+        #expect(device.versions.first?.endedBy == FHIRScheduler.TaskSetRevision(set: Device.set, run: 1, revision: nil))
         #expect(try device.register([Device.definition("v1")], revision: 1, run: 2).count == 1)
     }
 
@@ -563,7 +563,7 @@ struct RegistrationPlannerTests {
         marks.append(last)
         json["extension"] = .array(marks)
         device.store.load(json)
-        #expect(device.versions.first?.endedBy == TaskSetRevision(set: Device.set, run: 2, revision: nil))
+        #expect(device.versions.first?.endedBy == FHIRScheduler.TaskSetRevision(set: Device.set, run: 2, revision: nil))
         #expect(try device.register([Device.definition("v1")], revision: 1, run: 2).isEmpty)
         // FHIR doesn't allow this, but FHIRModels reads it.
         last["_url"] = .object(["id": .string("x")])
@@ -597,7 +597,7 @@ struct RegistrationPlannerTests {
         device.store.load(try LosslessJSONValue(parsing: Data(json.utf8)))
         #expect(try device.plan([Device.definition("v2")], revision: 2).units.isEmpty)
         #expect(try device.plan([], revision: 2).units.isEmpty)
-        #expect(try device.planner().plan(ending: Device.set, run: 1, on: "2027-01-05", in: SchedulerState(device.store.snapshot(number: 0))).units.isEmpty)
+        #expect(try device.planner().plan(ending: Device.set, run: 1, on: "2027-01-05", in: SchedulerState(device.store.snapshot(generation: 0))).units.isEmpty)
     }
 
     // MARK: Removing and ending
@@ -629,9 +629,9 @@ struct RegistrationPlannerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func orderOfRevisions() {
-        let end = TaskSetRevision(set: Device.set, run: 1, revision: nil)
-        let largest = TaskSetRevision(set: Device.set, run: 1, revision: Int(Int32.max))
-        let nextRun = TaskSetRevision(set: Device.set, run: 2, revision: 0)
+        let end = FHIRScheduler.TaskSetRevision(set: Device.set, run: 1, revision: nil)
+        let largest = FHIRScheduler.TaskSetRevision(set: Device.set, run: 1, revision: Int(Int32.max))
+        let nextRun = FHIRScheduler.TaskSetRevision(set: Device.set, run: 2, revision: 0)
         #expect(end.isNewer(than: largest) && !largest.isNewer(than: end))
         #expect(nextRun.isNewer(than: end) && !end.isNewer(than: nextRun))
         #expect(!end.isNewer(than: end) && !largest.isNewer(than: largest))
@@ -696,7 +696,7 @@ struct RegistrationPlannerTests {
         // The user left on 18 January.
         try device.end(run: 1, on: "2027-01-18")
         #expect(device.versions.first?.period?.lastDay == "2027-01-17")
-        #expect(device.versions.first?.endedBy == TaskSetRevision(set: Device.set, run: 1, revision: nil))
+        #expect(device.versions.first?.endedBy == FHIRScheduler.TaskSetRevision(set: Device.set, run: 1, revision: nil))
         // A device that doesn't know about the end can't bring the tasks back, not even with a newer revision.
         #expect(try device.register([Device.definition("v2", .weekly(every: 2))], revision: 9).isEmpty)
         device.today = "2027-02-10"

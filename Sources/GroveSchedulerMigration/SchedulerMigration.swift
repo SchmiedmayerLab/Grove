@@ -120,7 +120,7 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
     ///   - run: How often the set has been started.
     ///   - renamed: The ids of tasks in the old scheduler that are called differently now, and their new ids.
     /// - Returns: Whether the tasks were registered and everything was imported.
-    /// - Throws: `InvalidTaskSet` if the set or one of its tasks isn't valid, or an error if the old data couldn't be read or the new data couldn't be stored.
+    /// - Throws: `FHIRScheduler.InvalidTaskSet` if the set or one of its tasks isn't valid, or an error if the old data couldn't be read or the new data couldn't be stored.
     ///     Nothing is lost then, and the scheduler tries again by itself. If the old data can never be read again, register the tasks with
     ///     `FHIRScheduler.register(_:as:revision:run:)` instead.
     @discardableResult
@@ -133,11 +133,11 @@ public final class SchedulerMigration: Module, EnvironmentAccessible, DefaultIni
     ) async throws -> FHIRScheduler.TaskSetStatus {
         let ids = Set(tasks.map(\.id))
         if let missing = renamed.values.sorted().first(where: { !ids.contains($0) }) {
-            throw InvalidTaskSet.task(id: missing, reason: "An old task should move to it, but it isn't part of the set.")
+            throw FHIRScheduler.InvalidTaskSet.task(id: missing, reason: "An old task should move to it, but it isn't part of the set.")
         }
         // An old id that is listed belongs to the task it was renamed to, also if a new task uses the same id.
         let newIDs = Dictionary(uniqueKeysWithValues: ids.map { ($0, $0) }).merging(renamed) { $1 }
-        try TaskSetRevision(set: set, run: run, revision: revision).validate(tasks)
+        try FHIRScheduler.TaskSetRevision(set: set, run: run, revision: revision).validate(tasks)
         let movingTasks = MovingTasks(scheduler: earlierScheduler, newIDs: newIDs)
         self.movingTasks[set] = movingTasks
         return try await scheduler.register(tasks, as: set, revision: revision, run: run, from: movingTasks)

@@ -36,7 +36,7 @@ package enum BackendContract: CaseIterable, Sendable {
     ///
     /// - Parameter makeBackend: Creates a backend for the user with this reference. If it is called again for the same user, the data of the earlier
     ///     backend has to be there, as after a restart of the app. The backends of one user are never used at the same time.
-    package func check(makeBackend: (_ subject: String) async throws -> any SchedulerBackend) async throws {
+    package func check(makeBackend: (_ subject: String) async throws -> any FHIRScheduler.Backend) async throws {
         switch self {
         case .changesAreVisibleAtOnce: try await Self.checkVisibility(of: makeBackend("Patient/x"))
         case .refusedChangesHaveNoEffect: try await Self.checkRefusals(of: makeBackend("Patient/x"))
@@ -55,7 +55,7 @@ package enum BackendContract: CaseIterable, Sendable {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension BackendContract {
     /// The revision that the changes in the checks belong to.
-    package static let revision = TaskSetRevision(set: "https://example.org/set", run: 1, revision: 2)
+    package static let revision = FHIRScheduler.TaskSetRevision(set: "https://example.org/set", run: 1, revision: 2)
     /// The id of the changes that end versions in the checks.
     package static let change = "7a1f3c52-9d0e-4b7c-8a64-2f5e1b9c3d70"
 
@@ -91,7 +91,7 @@ extension BackendContract {
     }
 
     /// The ids and the status of all resources, such as `a active`.
-    package static func summary(_ snapshot: SchedulerSnapshot) -> [String] {
+    package static func summary(_ snapshot: FHIRScheduler.Snapshot) -> [String] {
         let versions = snapshot.serviceRequests.map { "\($0.id?.value?.string ?? "") \($0.status.value?.rawValue ?? "")" }
         let tasks = snapshot.tasks.map { "\($0.id?.value?.string ?? "") \($0.status.value?.rawValue ?? "")" }
         return (versions + tasks).sorted()
@@ -104,14 +104,14 @@ extension BackendContract {
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension BackendContract {
     /// Waits until the server has confirmed or refused all changes.
-    package static func confirmed(by backend: any SchedulerBackend) async throws -> SchedulerSnapshot {
+    package static func confirmed(by backend: any FHIRScheduler.Backend) async throws -> FHIRScheduler.Snapshot {
         for await case .snapshot(let snapshot) in backend.updates() where snapshot.isCaughtUp && snapshot.unconfirmed.isEmpty {
             return snapshot
         }
         throw CancellationError()
     }
 
-    private static func checkVisibility(of backend: any SchedulerBackend) async throws {
+    private static func checkVisibility(of backend: any FHIRScheduler.Backend) async throws {
         #expect(summary(try await backend.catchUp()).isEmpty)
         #expect(summary(try await backend.save([.create(try version("a"))])) == ["a active"])
         #expect(summary(try await backend.save([.complete(try completion("c"))])) == ["a active", "c completed"])
@@ -129,14 +129,14 @@ extension BackendContract {
         #expect(summary(try await confirmed(by: backend)) == summary(undone))
     }
 
-    private static func checkRefusals(of backend: any SchedulerBackend) async throws {
+    private static func checkRefusals(of backend: any FHIRScheduler.Backend) async throws {
         try await backend.save([.create(try version("a"))])
         try await backend.save([.create(try version("b"))])
         try await backend.save([.end(serviceRequest: "a", lastDay: "2027-02-01", revision: revision, change: change)])
         try await backend.save([.complete(try completion("c"))])
         try await backend.save([.undo(task: "c", at: DateTime("2027-01-05T10:00:00+01:00"))])
         let before = try await backend.catchUp()
-        let refused: [[SchedulerChange]] = [
+        let refused: [[FHIRScheduler.Change]] = [
             [.create(try version("a", title: "Other"))],
             [.complete(try completion("c"))],
             [.end(serviceRequest: "a", lastDay: "2027-01-10", revision: revision, change: change)],
@@ -156,7 +156,7 @@ extension BackendContract {
             #expect(Set(snapshot.serviceRequests) == Set(before.serviceRequests))
             #expect(Set(snapshot.tasks) == Set(before.tasks))
             while let update = await updates.next() {
-                if case .problem(.refused(let reported, _)) = update {
+                if case .refused(let reported, _) = update {
                     #expect(reported == changes)
                     break
                 }
@@ -164,9 +164,9 @@ extension BackendContract {
         }
     }
 
-    private static func checkSubscribers(of backend: any SchedulerBackend) async throws {
+    private static func checkSubscribers(of backend: any FHIRScheduler.Backend) async throws {
         /// Waits for a snapshot with a version.
-        func snapshot(with id: String, in updates: inout AsyncStream<SchedulerBackendUpdate>.Iterator) async -> SchedulerSnapshot? {
+        func snapshot(with id: String, in updates: inout AsyncStream<FHIRScheduler.BackendUpdate>.Iterator) async -> FHIRScheduler.Snapshot? {
             while let update = await updates.next() {
                 if case .snapshot(let snapshot) = update, summary(snapshot).contains("\(id) active") {
                     return snapshot
@@ -182,13 +182,13 @@ extension BackendContract {
         #expect(await snapshot(with: "a", in: &second) != nil)
         let saved = try await backend.save([.create(try version("b"))])
         for next in [await snapshot(with: "b", in: &first), await snapshot(with: "b", in: &second)] {
-            #expect(next?.number == saved.number)
-            #expect(saved.number > before.number)
+            #expect(next?.generation == saved.generation)
+            #expect(saved.generation > before.generation)
         }
     }
 
-    private static func checkRestart(_ makeBackend: (String) async throws -> any SchedulerBackend) async throws {
-        let before = try await { (backend: any SchedulerBackend) in
+    private static func checkRestart(_ makeBackend: (String) async throws -> any FHIRScheduler.Backend) async throws {
+        let before = try await { (backend: any FHIRScheduler.Backend) in
             try await backend.save([.create(try version("a", title: "Line 1\\nLine 2 — ü \\u2028"))])
             try await backend.save([
                 .create(try version("b")),
@@ -203,17 +203,17 @@ extension BackendContract {
         #expect(after.undecodable.isEmpty)
     }
 
-    private static func checkUsers(_ makeBackend: (String) async throws -> any SchedulerBackend) async throws {
+    private static func checkUsers(_ makeBackend: (String) async throws -> any FHIRScheduler.Backend) async throws {
         try await makeBackend("Patient/1").save([.create(try version("a", subject: "Patient/1"))])
         #expect(try await makeBackend("Patient/2").catchUp().serviceRequests.isEmpty)
         #expect(try await makeBackend("Patient/1").catchUp().serviceRequests.count == 1)
     }
 
-    private static func checkSimultaneousCalls(of backend: any SchedulerBackend) async throws {
+    private static func checkSimultaneousCalls(of backend: any FHIRScheduler.Backend) async throws {
         try await backend.save([.create(try version("a"))])
         try await withThrowingTaskGroup(of: Void.self) { group in
             for index in 0..<50 {
-                let change = SchedulerChange.complete(try completion("c\(index)"))
+                let change = FHIRScheduler.Change.complete(try completion("c\(index)"))
                 group.addTask {
                     let snapshot = try await backend.save([change])
                     #expect(snapshot.tasks.contains { "Task/" + ($0.id?.value?.string ?? "") == change.reference })
@@ -226,7 +226,7 @@ extension BackendContract {
             }
             // Only one of these can have an effect.
             for day in 1...9 {
-                let ending = SchedulerChange.end(serviceRequest: "a", lastDay: try #require(LocalDate("2027-02-0\(day)")), revision: revision, change: change)
+                let ending = FHIRScheduler.Change.end(serviceRequest: "a", lastDay: try #require(LocalDate("2027-02-0\(day)")), revision: revision, change: change)
                 group.addTask {
                     try await backend.save([ending])
                 }
@@ -240,9 +240,9 @@ extension BackendContract {
     }
 
     @MainActor
-    private static func checkScheduler(with backend: any SchedulerBackend) async throws {
+    private static func checkScheduler(with backend: any FHIRScheduler.Backend) async throws {
         func task(_ title: String) -> TaskDefinition {
-            TaskDefinition(id: "bp", title: TaskText(title), schedule: .daily(at: "09:00"), completionPolicy: .anytime)
+            TaskDefinition(id: "bp", title: TaskDefinition.Text(title), schedule: .daily(at: "09:00"), completionPolicy: .anytime)
         }
         let set = "https://example.org/set"
         let today = LocalDate(.now)

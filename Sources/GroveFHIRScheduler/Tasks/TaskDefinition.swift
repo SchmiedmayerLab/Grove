@@ -29,17 +29,17 @@ public struct TaskDefinition: Identifiable, Hashable, Sendable {
     /// It can only contain ASCII characters without spaces.
     public var id: String
     /// The title.
-    public var title: TaskText
+    public var title: Text
     /// The instructions.
-    public var instructions: TaskText?
+    public var instructions: Text?
     /// The kind of task.
-    public var category: TaskCategory?
+    public var category: Category?
     /// When the task is due.
     public var schedule: TaskSchedule
     /// When the user may complete an occurrence.
     public var completionPolicy: CompletionPolicy
     /// Whether and when a device reminds the user.
-    public var reminder: TaskReminder?
+    public var reminder: Reminder?
     /// The canonical URL of the study component that the task comes from, for example a questionnaire of the study.
     public var component: String?
     /// The first day on which the task applies, if the user already had it before, for example in another scheduler.
@@ -64,12 +64,12 @@ public struct TaskDefinition: Identifiable, Hashable, Sendable {
     ///   - firstDay: The first day on which the task applies, if the user already had it before.
     public init(
         id: String,
-        title: TaskText,
-        instructions: TaskText? = nil,
-        category: TaskCategory? = nil,
+        title: Text,
+        instructions: Text? = nil,
+        category: Category? = nil,
         schedule: TaskSchedule,
         completionPolicy: CompletionPolicy = .sameDay,
-        reminder: TaskReminder? = nil,
+        reminder: Reminder? = nil,
         component: String? = nil,
         firstDay: LocalDate? = nil
     ) {
@@ -88,7 +88,7 @@ public struct TaskDefinition: Identifiable, Hashable, Sendable {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension TaskDefinition {
-    func validate() throws(InvalidTaskSet) {
+    func validate() throws(FHIRScheduler.InvalidTaskSet) {
         let problem: String? = if !TaskIdentifier.isValid(id) {
             "The id may only contain ASCII characters without spaces."
         } else if let problem = title.problem ?? instructions?.problem {
@@ -110,7 +110,7 @@ extension TaskDefinition {
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
-extension TaskText {
+extension TaskDefinition.Text {
     /// The reason why this text can't be stored, if there is one. FHIR doesn't allow empty strings.
     fileprivate var problem: String? {
         if text.isEmpty || translations.values.contains(where: \.isEmpty) {

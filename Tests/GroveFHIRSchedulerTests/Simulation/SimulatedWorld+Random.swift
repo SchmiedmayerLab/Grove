@@ -47,7 +47,7 @@ extension SimulatedWorld {
         for _ in 0..<generator.pick([1, 1, 2]) {
             switch generator.pick([0, 1, 2, 3]) {
             case 0:
-                task.title = TaskText("v\(Int.random(in: 0..<4, using: &generator))")
+                task.title = TaskDefinition.Text("v\(Int.random(in: 0..<4, using: &generator))")
             case 1:
                 task.schedule.rhythm = generator.pick([.daily(every: 1), .daily(every: 1), .daily(every: 2), .weekly(every: 1, weekdays: []), .weekly(every: 2, weekdays: []), .once])
             case 2:

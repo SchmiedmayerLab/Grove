@@ -23,7 +23,7 @@ public struct TaskIdentifier: Hashable, Sendable, CustomStringConvertible {
     /// - Parameters:
     ///   - system: The URL that says who assigned the value.
     ///   - value: The value, which is unique within the system.
-    public init(system: String, value: String) {
+    package init(system: String, value: String) {
         self.system = system
         self.value = value
     }

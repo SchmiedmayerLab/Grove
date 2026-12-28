@@ -15,7 +15,7 @@ import ModelsR4
 struct StoredTask {
     let versions: [StoredVersion]
     /// The newest revision that has written one of the versions.
-    let newestRegistration: TaskSetRevision?
+    let newestRegistration: FHIRScheduler.TaskSetRevision?
     /// Active versions that come from an app that was out of date, and arrived after a newer version.
     let late: [StoredVersion]
     /// The version that applies on the latest date, without late ones.
@@ -38,7 +38,7 @@ struct StoredTask {
     }
 
     /// All revisions that have written or ended one of the versions.
-    var revisions: [TaskSetRevision] {
+    var revisions: [FHIRScheduler.TaskSetRevision] {
         versions.flatMap { [$0.registration, $0.endedBy].compactMap(\.self) }
     }
 
@@ -73,8 +73,8 @@ struct StoredTask {
 struct RegistrationPlanner: Sendable {
     struct Plan: Sendable {
         /// The changes. The ones in one element belong together and are saved in one call.
-        var units: [[SchedulerChange]] = []
-        var issues: [SchedulerIssue] = []
+        var units: [[FHIRScheduler.Change]] = []
+        var issues: [FHIRScheduler.Issue] = []
     }
 
     /// The exact text for the user's reference.
@@ -93,7 +93,7 @@ struct RegistrationPlanner: Sendable {
     }
 
     /// The id of a version that the scheduler writes. It is the same on all devices, so that they write one resource and not several.
-    static func versionID(subject: String, task: TaskIdentifier, revision: TaskSetRevision) -> String {
+    static func versionID(subject: String, task: TaskIdentifier, revision: FHIRScheduler.TaskSetRevision) -> String {
         let parts = [subject, task.system, task.value, String(revision.run), String(revision.revision ?? 0)]
         return DerivedID.make(from: parts)
     }
@@ -104,7 +104,7 @@ struct RegistrationPlanner: Sendable {
     ///   - definitions: All tasks of the set.
     ///   - revision: The set, its run and its revision.
     ///   - state: What is stored.
-    func plan(registering definitions: [TaskDefinition], as revision: TaskSetRevision, in state: SchedulerState) -> Plan {
+    func plan(registering definitions: [TaskDefinition], as revision: FHIRScheduler.TaskSetRevision, in state: SchedulerState) -> Plan {
         var plan = Plan()
         var registered: Set<TaskIdentifier> = []
         for definition in definitions {
@@ -132,18 +132,25 @@ struct RegistrationPlanner: Sendable {
     ///   - state: What is stored.
     func plan(ending set: String, run: Int, on date: LocalDate, in state: SchedulerState) -> Plan {
         var plan = Plan()
+        let revision = FHIRScheduler.TaskSetRevision(set: set, run: run, revision: nil)
         for (_, history) in state.histories.sorted(by: { $0.key < $1.key }) {
             let stored = StoredTask(history)
             guard stored.set == set, !stored.isUnsupported, !stored.revisions.contains(where: { $0.run > run }) else {
                 continue
             }
-            plan.units += stored.active.map { [end($0, on: date.adding(days: -1), by: TaskSetRevision(set: set, run: run, revision: nil))] }
+            plan.units += stored.active.map { [end($0, on: date.adding(days: -1), by: revision)] }
         }
         return plan
     }
 
     /// Goes through the table in "What happens to each task". The numbers are its rows.
-    private func add(_ definition: TaskDefinition, of task: TaskIdentifier, as revision: TaskSetRevision, stored: StoredTask, to plan: inout Plan) {
+    private func add(
+        _ definition: TaskDefinition,
+        of task: TaskIdentifier,
+        as revision: FHIRScheduler.TaskSetRevision,
+        stored: StoredTask,
+        to plan: inout Plan
+    ) {
         if stored.isUnsupported { // 1
             return
         }
@@ -199,9 +206,9 @@ struct RegistrationPlanner: Sendable {
         _ stored: StoredTask,
         with definition: TaskDefinition,
         of task: TaskIdentifier,
-        as revision: TaskSetRevision,
+        as revision: FHIRScheduler.TaskSetRevision,
         startDate storedStartDate: LocalDate
-    ) -> [SchedulerChange] {
+    ) -> [FHIRScheduler.Change] {
         let ends = stored.active.map { end($0, on: yesterday, by: revision) }
         // Another device can have ended a version later than yesterday, if it is already tomorrow there. That can't be changed any more.
         let lastDays = stored.versions.compactMap { $0.status == .ended ? $0.period?.lastDay : nil }
@@ -220,7 +227,7 @@ struct RegistrationPlanner: Sendable {
     }
 
     /// The change for "Ending a version".
-    private func end(_ version: StoredVersion, on lastDay: LocalDate, by revision: TaskSetRevision) -> SchedulerChange {
+    private func end(_ version: StoredVersion, on lastDay: LocalDate, by revision: FHIRScheduler.TaskSetRevision) -> FHIRScheduler.Change {
         guard let lastDay = version.ended(on: lastDay).period?.lastDay else {
             return .void(serviceRequest: version.id, revision: revision, change: change)
         }
@@ -231,7 +238,7 @@ struct RegistrationPlanner: Sendable {
     private func makeVersion( // swiftlint:disable:this function_parameter_count
         _ definition: TaskDefinition,
         of task: TaskIdentifier,
-        as revision: TaskSetRevision,
+        as revision: FHIRScheduler.TaskSetRevision,
         startDate: LocalDate,
         firstDay: LocalDate,
         replacing replaced: String?

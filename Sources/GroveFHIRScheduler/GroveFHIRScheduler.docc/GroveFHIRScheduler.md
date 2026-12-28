@@ -36,7 +36,7 @@ Describe the tasks with ``TaskDefinition``, and register all of them whenever th
 ```swift
 let bloodPressure = TaskDefinition(
     id: "bp",
-    title: TaskText("Measure your blood pressure", language: "en", translations: ["de": "Blutdruck messen"]),
+    title: TaskDefinition.Text("Measure your blood pressure", language: "en", translations: ["de": "Blutdruck messen"]),
     schedule: .weekly(every: 2, on: .monday, at: "09:00", lasting: .seconds(1800)),
     completionPolicy: .sameDay
 )
@@ -88,7 +88,7 @@ All devices that register the same revision have to pass the same tasks, whateve
 
 Tasks are due at local dates and times, which ``LocalDate`` and ``LocalTime`` represent. A task at 9:00 is due at 9:00 wherever the user is, and a completed occurrence stays completed when they travel.
 
-The scheduler doesn't tell the app that a new day has begun. A view that shows today has to pass the new date when the app gets `NSCalendarDayChanged` or `NSSystemTimeZoneDidChange`. The same applies to ``TaskOccurrence/isMissed(at:in:)`` and ``CompletionPolicy/allowsCompletion(of:at:in:)``, which depend on the current time.
+The scheduler doesn't tell the app that a new day has begun. A view that shows today has to pass the new date when the app gets `NSCalendarDayChanged` or `NSSystemTimeZoneDidChange`. The same applies to ``TaskOccurrence/isMissed(at:in:)`` and ``TaskDefinition/CompletionPolicy/allowsCompletion(of:at:in:)``, which depend on the current time.
 
 ### Reminders
 
@@ -98,9 +98,9 @@ The settings, single exceptions, the refresh in the background and what happens 
 
 ### Where the data is stored
 
-A ``SchedulerBackend`` stores the data of one user. ``OnDeviceSchedulerBackend`` keeps it in a file, and ``InMemorySchedulerBackend`` is for tests and previews. For Firebase, there is `FirestoreSchedulerBackend` in the module `GroveFirebaseFHIRScheduler`. An app with accounts creates the scheduler without a backend:
+A ``FHIRScheduler/Backend`` stores the data of one user. ``OnDeviceSchedulerBackend`` keeps it in a file, and ``InMemorySchedulerBackend`` is for tests and previews. For Firebase, there is `FirestoreSchedulerBackend` in the module `GroveFirebaseFHIRScheduler`. An app with accounts creates the scheduler without a backend:
 
-- When a user signs in, and when the app starts with a user who is still signed in, it calls ``FHIRScheduler/connect(to:)`` and then registers the tasks.
+- When a user signs in, and when the app starts with a user who is still signed in, it calls ``FHIRScheduler/connect(to:)`` and then registers the tasks. The tasks of the user are there when it returns.
 - When the user signs out, it calls ``FHIRScheduler/disconnect()``. The scheduler then forgets which tasks were registered, because they can belong to the user.
 - If nobody is signed in when the app starts, it calls ``FHIRScheduler/disconnect()`` too, so that no reminders are left.
 
@@ -111,28 +111,28 @@ Everything is stored as FHIR R4: a `ServiceRequest` for every version of a task,
 ### Scheduling
 
 - ``FHIRScheduler``
-- ``SchedulerIssue``
-- ``UnsupportedResource``
+- ``FHIRScheduler/Issue``
+- ``FHIRScheduler/Issue/UnsupportedResource``
 
 ### Defining tasks
 
 - ``TaskDefinition``
-- ``TaskText``
-- ``TaskCategory``
+- ``TaskDefinition/Text``
+- ``TaskDefinition/Category``
 - ``TaskSchedule``
-- ``CompletionPolicy``
-- ``InvalidTaskSet``
+- ``TaskDefinition/CompletionPolicy``
+- ``FHIRScheduler/InvalidTaskSet``
 
 ### Showing tasks
 
 - ``TaskOccurrence``
-- ``TaskCompletion``
+- ``TaskOccurrence/Completion``
 - ``TaskVersion``
 - ``TaskIdentifier``
 
 ### Reminding the user
 
-- ``TaskReminder``
+- ``TaskDefinition/Reminder``
 - ``TaskReminders``
 - ``TaskRemindersConstraint``
 
@@ -143,12 +143,10 @@ Everything is stored as FHIR R4: a `ServiceRequest` for every version of a task,
 
 ### Storing data
 
-- ``SchedulerBackend``
+- ``FHIRScheduler/Backend``
 - ``OnDeviceSchedulerBackend``
 - ``InMemorySchedulerBackend``
-- ``SchedulerSnapshot``
-- ``SchedulerChange``
-- ``SchedulerBackendUpdate``
-- ``SchedulerBackendProblem``
-- ``TaskSetRevision``
-- ``UndecodableResource``
+- ``FHIRScheduler/Snapshot``
+- ``FHIRScheduler/Change``
+- ``FHIRScheduler/BackendUpdate``
+- ``FHIRScheduler/TaskSetRevision``

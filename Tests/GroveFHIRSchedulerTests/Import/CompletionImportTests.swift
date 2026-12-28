@@ -25,7 +25,7 @@ struct CompletionImportTests {
         var store = ResourceStore()
 
         var state: SchedulerState {
-            SchedulerState(store.snapshot(number: 0), subject: "Patient/x")
+            SchedulerState(store.snapshot(generation: 0), subject: "Patient/x")
         }
 
         /// The done occurrences, in the form "01-05 09:00".
@@ -69,7 +69,7 @@ struct CompletionImportTests {
                 now: try ExchangeInstant.fhirDateTime(Self.today.noon.addingTimeInterval(TimeInterval(revision)))
             )
             let definition = TaskDefinition(id: Self.task.value, title: "\(revision)", schedule: schedule, firstDay: firstDay)
-            let revision = TaskSetRevision(set: "https://example.org/my-app/task-sets/main", run: 1, revision: revision)
+            let revision = FHIRScheduler.TaskSetRevision(set: "https://example.org/my-app/task-sets/main", run: 1, revision: revision)
             for changes in planner.plan(registering: [definition], as: revision, in: state).units {
                 try store.apply(changes)
             }
@@ -197,7 +197,7 @@ struct CompletionImportTests {
         var device = try Device(.daily(at: "09:00"))
         let late = device
         device = try Device(.daily(at: "09:00", ending: .on("2027-01-20")), revision: 2)
-        for version in late.store.snapshot(number: 0).serviceRequests {
+        for version in late.store.snapshot(generation: 0).serviceRequests {
             try device.store.apply([.create(version)])
         }
         let versions = try #require(device.state.histories[Device.task]?.versions)

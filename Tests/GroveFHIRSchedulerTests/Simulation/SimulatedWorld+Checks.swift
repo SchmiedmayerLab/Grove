@@ -60,7 +60,7 @@ extension SimulatedWorld {
         if Set(shown).count > 1 {
             problems.append("The devices show different tasks.")
         }
-        let state = SchedulerState(server.snapshot(number: 0))
+        let state = SchedulerState(server.snapshot(generation: 0))
         let done = Set(state.occurrences(in: Self.day(-100)...Self.day(400)).flatMap { $0.completions.map(\.id) })
         for (id, isUndone) in completions where !lostCompletions.contains(id) && done.contains(id) == isUndone {
             problems.append(isUndone ? "An undone completion counts." : "A completion is lost.")
@@ -126,7 +126,7 @@ extension SimulatedWorld {
                     nil
                 }
             }.first
-            let ended = changes.lazy.compactMap { change -> TaskSetRevision? in
+            let ended = changes.lazy.compactMap { change -> FHIRScheduler.TaskSetRevision? in
                 switch change {
                 case let .end(id, _, revision, _), let .void(id, revision, _):
                     history.versions.contains { $0.id == id } ? revision : nil

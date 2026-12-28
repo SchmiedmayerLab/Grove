@@ -132,6 +132,14 @@ The first draft of these documents contained 20 assumptions. The five most impor
 | **L61** | Does an old completion that doesn't fit the new schedule exactly count for the same day? | Yes (recommended) · No, it stays separate | Yes. If there are several times on that day, the nearest free one counts. A one-time task that was done also counts if it has moved to another day that is already over. | [D31](decisions.md#d31-an-old-completion-counts-for-the-same-day), [Converting a completion](migration.md#converting-a-completion) |
 | **L62** | Who makes sure that the old scheduler doesn't show a moved task or remind about it? | `GroveScheduler` itself, with a small addition (recommended) · Each app | `GroveScheduler` itself. The addition has no effect in apps that don't migrate. | [D32](decisions.md#d32-the-old-scheduler-hides-moved-tasks-itself), [Stopping the old scheduler](migration.md#stopping-the-old-scheduler) |
 
+## 28 December 2026: the Swift API
+
+| | Topic | Options | Decision | Where it is now |
+|---|---|---|---|---|
+| **L63** | What should the Swift API look like? | – | It has few top-level types: a type that belongs to another one is nested in it. Nothing is public unless an app needs it, and nothing can be changed without a reason. | The [documentation of the module](../../Sources/GroveFHIRScheduler/GroveFHIRScheduler.docc/GroveFHIRScheduler.md) |
+| **L64** | Can apps write their own backends? | Only Grove for now (recommended) · Apps too | Only Grove for now. The [custom server](backends.md#custom-server-planned) gets its own helper later. | [Backends](backends.md#who-does-what) |
+| **L65** | Does connecting wait until the tasks of the user are there? | – | Yes. The recommendation not to wait for the server was accepted. | [Accounts](behavior.md#accounts) |
+
 ## Left open on purpose
 
 | Topic | State |

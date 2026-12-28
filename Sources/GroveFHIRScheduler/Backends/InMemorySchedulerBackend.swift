@@ -11,11 +11,11 @@ import Foundation
 
 /// Keeps the scheduler's data in memory, for tests, previews and simulators.
 @available(iOS 18, macOS 15, watchOS 11, *)
-public actor InMemorySchedulerBackend: SchedulerBackend {
+public actor InMemorySchedulerBackend: FHIRScheduler.Backend {
     nonisolated public let subject: String
 
     private var store = ResourceStore()
-    private var number = 0
+    private var generation = 0
     private let subscribers = BackendSubscribers()
 
     /// Creates an empty backend.
@@ -25,29 +25,29 @@ public actor InMemorySchedulerBackend: SchedulerBackend {
         self.subject = subject
     }
 
-    nonisolated public func updates() -> AsyncStream<SchedulerBackendUpdate> {
+    nonisolated public func updates() -> AsyncStream<FHIRScheduler.BackendUpdate> {
         subscribers.makeStream {
             await self.snapshot()
         }
     }
 
-    public func save(_ changes: [SchedulerChange]) throws -> SchedulerSnapshot {
+    public func save(_ changes: [FHIRScheduler.Change]) throws -> FHIRScheduler.Snapshot {
         do {
             _ = try store.apply(changes)
         } catch let refusal as ResourceStore.Refusal {
-            subscribers.send(.problem(.refused(changes, reason: refusal.reason)))
+            subscribers.send(.refused(changes, reason: refusal.reason))
         }
-        number += 1
+        generation += 1
         let snapshot = snapshot()
         subscribers.send(.snapshot(snapshot))
         return snapshot
     }
 
-    public func catchUp() -> SchedulerSnapshot {
+    public func catchUp() -> FHIRScheduler.Snapshot {
         snapshot()
     }
 
-    private func snapshot() -> SchedulerSnapshot {
-        store.snapshot(number: number)
+    private func snapshot() -> FHIRScheduler.Snapshot {
+        store.snapshot(generation: generation)
     }
 }

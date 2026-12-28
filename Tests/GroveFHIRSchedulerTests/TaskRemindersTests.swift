@@ -167,7 +167,7 @@ struct TaskRemindersTests {
 
     /// A scheduler on Monday, 4 January 2027, 8:00 in Berlin.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    private func makeScheduler(_ backend: (any SchedulerBackend)? = InMemorySchedulerBackend()) -> FHIRScheduler {
+    private func makeScheduler(_ backend: (any FHIRScheduler.Backend)? = InMemorySchedulerBackend()) -> FHIRScheduler {
         let now = Date(timeIntervalSince1970: 1_799_046_000)
         return FHIRScheduler(
             identifierSystem: "https://example.org/tasks",
@@ -177,7 +177,7 @@ struct TaskRemindersTests {
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
-    private func task(_ id: String, title: TaskText = "Title", at time: LocalTime = "09:00", count: Int = 3) -> TaskDefinition {
+    private func task(_ id: String, title: TaskDefinition.Text = "Title", at time: LocalTime = "09:00", count: Int = 3) -> TaskDefinition {
         TaskDefinition(
             id: id,
             title: title,
@@ -205,7 +205,7 @@ struct TaskRemindersTests {
         #expect(request.content.sound == .default)
         #expect(request.content.categoryIdentifier == TaskReminders.notificationCategory(for: .questionnaire))
         // The same code can have another meaning in another code system.
-        #expect(request.content.categoryIdentifier != TaskReminders.notificationCategory(for: TaskCategory(system: "https://example.org", code: "questionnaire")))
+        #expect(request.content.categoryIdentifier != TaskReminders.notificationCategory(for: TaskDefinition.Category(system: "https://example.org", code: "questionnaire")))
         #expect(!request.content.threadIdentifier.isEmpty)
         // The other scheduler removes everything with this prefix.
         #expect(!request.identifier.contains(".scheduler.notification"))
@@ -288,7 +288,7 @@ struct TaskRemindersTests {
         scheduler.disconnect()
         reminders.userDidSignOut()
         // The next user signs in before the reminders are updated, and has no data yet.
-        scheduler.connect(to: InMemorySchedulerBackend(subject: "Patient/2"))
+        scheduler.startConnecting(to: InMemorySchedulerBackend(subject: "Patient/2"))
         await reminders.update()
         #expect(Array(center.requests.keys) == ["other"])
         #expect(center.visible.isEmpty)
@@ -351,7 +351,7 @@ struct TaskRemindersTests {
         let stored = ControllableBackend()
         try await makeScheduler(stored).register([task("a")], as: Self.set, revision: 1)
         let snapshot = try await stored.catchUp()
-        let (stream, updates) = AsyncStream.makeStream(of: SchedulerBackendUpdate.self)
+        let (stream, updates) = AsyncStream.makeStream(of: FHIRScheduler.BackendUpdate.self)
         let scheduler = makeScheduler(UnreachableBackend(stream: stream))
         let reminders = TaskReminders()
         reminders.start(for: scheduler, with: center, constraint: nil)
@@ -403,7 +403,7 @@ struct TaskRemindersTests {
         scheduler.disconnect()
         reminders.userDidSignOut()
         // The next user has the same task.
-        scheduler.connect(to: InMemorySchedulerBackend(subject: "Patient/2"))
+        await scheduler.connect(to: InMemorySchedulerBackend(subject: "Patient/2"))
         try await scheduler.register([task("a", title: "New", count: 1)], as: Self.set, revision: 1)
         let next = _Concurrency.Task { await reminders.update() }
         try await _Concurrency.Task.sleep(for: .milliseconds(20))
@@ -430,7 +430,7 @@ struct TaskRemindersTests {
             await _Concurrency.Task.yield()
         }
         center.isRemovalSlow = isRemovalSlow
-        scheduler.connect(to: backend)
+        scheduler.startConnecting(to: backend)
         let refresh = _Concurrency.Task { await scheduler.refresh() }
         while isRemovalSlow, center.removing == nil {
             await _Concurrency.Task.yield()
@@ -462,9 +462,9 @@ struct TaskRemindersTests {
         // The first new connection waits until the reminder was added, and is replaced by the second one meanwhile.
         let standard = SlowStandard()
         reminders.start(for: scheduler, with: center, constraint: standard)
-        scheduler.connect(to: backend)
+        scheduler.startConnecting(to: backend)
         try await _Concurrency.Task.sleep(for: .milliseconds(20))
-        scheduler.connect(to: backend)
+        scheduler.startConnecting(to: backend)
         while !scheduler.isConnected {
             await _Concurrency.Task.yield()
         }
@@ -534,7 +534,7 @@ struct TaskRemindersTests {
         }
         scheduler.disconnect()
         let backend = ControllableBackend("Patient/2")
-        scheduler.connect(to: backend)
+        await scheduler.connect(to: backend)
         #expect(await scheduler.refresh())
         #expect(await backend.numberOfCatchUps == 1)
         standard.waiting?.resume()
@@ -673,7 +673,7 @@ struct TaskRemindersTests {
         let scheduler = makeScheduler(nil)
         async let isRefreshed = scheduler.refresh()
         try await _Concurrency.Task.sleep(for: .milliseconds(50))
-        scheduler.connect(to: InMemorySchedulerBackend())
+        await scheduler.connect(to: InMemorySchedulerBackend())
         #expect(await isRefreshed)
         scheduler.disconnect()
         let start = ContinuousClock.now

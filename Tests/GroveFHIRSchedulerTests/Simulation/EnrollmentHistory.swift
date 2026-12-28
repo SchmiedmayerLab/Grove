@@ -69,7 +69,7 @@ struct EnrollmentHistory {
         guard !enrollment.isActive else {
             return world.problems()
         }
-        let versions = SchedulerState(world.server.snapshot(number: 0)).histories.values.flatMap(\.versions)
+        let versions = SchedulerState(world.server.snapshot(generation: 0)).histories.values.flatMap(\.versions)
         return versions.contains { $0.status == .active } ? ["A task is still active after leaving."] : []
     }
 

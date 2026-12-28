@@ -14,7 +14,7 @@ import ModelsR4
 @available(iOS 18, macOS 15, watchOS 11, *)
 struct OccurrenceRecord: Sendable {
     enum Status: Sendable {
-        case completed(TaskCompletion)
+        case completed(TaskOccurrence.Completion)
         case cancelled(reason: CodeableConcept?)
         case failed(reason: CodeableConcept?)
         /// The `Task` counts as if it didn't exist.
@@ -28,7 +28,7 @@ struct OccurrenceRecord: Sendable {
     let versionID: String
     let status: Status
 
-    var completion: TaskCompletion? {
+    var completion: TaskOccurrence.Completion? {
         if case .completed(let completion) = status { completion } else { nil }
     }
 }
@@ -83,7 +83,7 @@ extension OccurrenceRecord {
             let results: [Reference] = task.output?.compactMap { output in
                 if case .reference(let reference) = output.value { reference } else { nil }
             } ?? []
-            return .completed(TaskCompletion(id: id, completedAt: completedAt.date, results: results, resource: task))
+            return .completed(TaskOccurrence.Completion(id: id, completedAt: completedAt.date, results: results, resource: task))
         case .cancelled:
             return .cancelled(reason: task.statusReason)
         case .failed:

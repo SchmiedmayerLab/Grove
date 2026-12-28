@@ -69,7 +69,7 @@ struct SeveralDevicesTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     private static func tasks(in revision: Int) -> [TaskDefinition] {
         (["a", "b", "c"].enumerated().filter { !(revision + $0.offset).isMultiple(of: 3) }).map { _, id in
-            TaskDefinition(id: id, title: TaskText("\(id) \(revision)"), schedule: .daily(at: "09:00"), completionPolicy: .anytime)
+            TaskDefinition(id: id, title: TaskDefinition.Text("\(id) \(revision)"), schedule: .daily(at: "09:00"), completionPolicy: .anytime)
         }
     }
 

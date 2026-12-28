@@ -60,7 +60,7 @@ struct ResourceLog: Sendable {
     }
 
     /// Applies changes that belong together, and stores them in the file.
-    mutating func append(_ changes: [SchedulerChange]) throws {
+    mutating func append(_ changes: [FHIRScheduler.Change]) throws {
         let updated = try store.result(of: changes)
         guard !updated.isEmpty else {
             return

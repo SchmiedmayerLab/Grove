@@ -134,7 +134,7 @@ public final class TaskReminders: Module, DefaultInitializable, EnvironmentAcces
     /// The category of the notification for a task, which your app can use to add actions or a custom appearance.
     ///
     /// - Parameter category: The category of the task.
-    nonisolated public static func notificationCategory(for category: TaskCategory) -> String {
+    nonisolated public static func notificationCategory(for category: TaskDefinition.Category) -> String {
         "\(ReminderFormat.prefix).category.\(category.system)|\(category.code)"
     }
 

@@ -34,9 +34,9 @@ struct FirestoreSchedulerBackendTests {
     /// Waits until an update has what a test is looking for.
     @available(iOS 18, macOS 15, watchOS 11, *)
     private func update<Result>(
-        of backend: any SchedulerBackend,
+        of backend: any FHIRScheduler.Backend,
         while action: () async throws -> Void = {},
-        where condition: (SchedulerBackendUpdate) throws -> Result?
+        where condition: (FHIRScheduler.BackendUpdate) throws -> Result?
     ) async throws -> Result {
         var updates = backend.updates().makeAsyncIterator()
         try await action()
@@ -50,10 +50,10 @@ struct FirestoreSchedulerBackendTests {
 
     @available(iOS 18, macOS 15, watchOS 11, *)
     private func snapshot(
-        of backend: any SchedulerBackend,
+        of backend: any FHIRScheduler.Backend,
         while action: () async throws -> Void = {},
-        where condition: (SchedulerSnapshot) -> Bool
-    ) async throws -> SchedulerSnapshot {
+        where condition: (FHIRScheduler.Snapshot) -> Bool
+    ) async throws -> FHIRScheduler.Snapshot {
         try await update(of: backend, while: action) { update in
             guard case .snapshot(let snapshot) = update, condition(snapshot) else {
                 return nil
@@ -143,7 +143,7 @@ struct FirestoreSchedulerBackendTests {
         // Everything that was reported before is behind this change, which has no effect.
         let offline = try await backend.save([.undo(task: "missing", at: "2027-01-05T10:00:00+01:00")])
         while case .some(let update) = await updates.next() {
-            if case .snapshot(let snapshot) = update, snapshot.number == offline.number {
+            if case .snapshot(let snapshot) = update, snapshot.generation == offline.generation {
                 break
             }
         }
@@ -152,7 +152,7 @@ struct FirestoreSchedulerBackendTests {
             Issue.record("The first update isn't a snapshot.")
             return
         }
-        #expect(snapshot.number > offline.number)
+        #expect(snapshot.generation > offline.generation)
         #expect(BackendContract.summary(snapshot).isEmpty)
         // Now the server can be reached.
         _ = try await backend.catchUp()
@@ -230,11 +230,11 @@ struct FirestoreSchedulerBackendTests {
         _ = try await other.catchUp()
         try await first.goOffline()
         try await second.goOffline()
-        let firstCall: [SchedulerChange] = [
+        let firstCall: [FHIRScheduler.Change] = [
             .end(serviceRequest: "a", lastDay: "2027-02-01", revision: BackendContract.revision, change: BackendContract.change),
             .create(try BackendContract.version("b", title: "First"))
         ]
-        let secondCall: [SchedulerChange] = [
+        let secondCall: [FHIRScheduler.Change] = [
             .end(serviceRequest: "a", lastDay: "2027-03-01", revision: BackendContract.revision, change: BackendContract.change),
             .create(try BackendContract.version("b", title: "Second"))
         ]
@@ -242,7 +242,7 @@ struct FirestoreSchedulerBackendTests {
         _ = try await other.save(secondCall)
         _ = try await snapshot(of: one, while: first.goOnline) { $0.unconfirmed.isEmpty }
         let refused = try await update(of: other, while: second.goOnline) { update in
-            if case .problem(.refused(let changes, _)) = update { changes } else { nil }
+            if case .refused(let changes, _) = update { changes } else { nil }
         }
         #expect(refused == secondCall)
         let (state, otherState) = (try await one.catchUp(), try await other.catchUp())
@@ -290,11 +290,11 @@ struct FirestoreSchedulerBackendTests {
 
     /// Waits until a backend reports a refusal, and checks whether the next snapshot shows that a completion was undone.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    private func isShownAfterRefusal(_ id: String, in updates: AsyncStream<SchedulerBackendUpdate>) async throws -> Bool {
+    private func isShownAfterRefusal(_ id: String, in updates: AsyncStream<FHIRScheduler.BackendUpdate>) async throws -> Bool {
         var wasRefused = false
         for await update in updates {
             switch update {
-            case .problem:
+            case .refused, .disconnected:
                 wasRefused = true
             case .snapshot(let snapshot) where wasRefused:
                 return BackendContract.summary(snapshot).contains("\(id) entered-in-error")
@@ -311,7 +311,7 @@ struct FirestoreSchedulerBackendTests {
     func refusedChangeIsReportedAndTakenBack() async throws {
         let backend = try Device().backend(for: "readonly" + user)
         _ = try await backend.catchUp()
-        let changes = [SchedulerChange.complete(try BackendContract.completion("c"))]
+        let changes = [FHIRScheduler.Change.complete(try BackendContract.completion("c"))]
         try await expectRefusal(of: changes, by: backend) {
             let saved = try await backend.save(changes)
             #expect(BackendContract.summary(saved) == ["c completed"])
@@ -324,7 +324,7 @@ struct FirestoreSchedulerBackendTests {
     func changeThatWasRefusedAfterARestartIsReported(isAllowed: Bool) async throws {
         let user = isAllowed ? user : "readonly" + user
         let device = try Device()
-        let changes = [SchedulerChange.complete(try BackendContract.completion("c"))]
+        let changes = [FHIRScheduler.Change.complete(try BackendContract.completion("c"))]
         try await { backend in
             _ = try await backend.catchUp()
             try await device.goOffline()
@@ -354,7 +354,7 @@ struct FirestoreSchedulerBackendTests {
     @Test
     func refusalWaitsUntilSomeoneListens() async throws {
         let device = try Device()
-        let changes = [SchedulerChange.complete(try BackendContract.completion("c"))]
+        let changes = [FHIRScheduler.Change.complete(try BackendContract.completion("c"))]
         let first = device.backend(for: "readonly" + user)
         _ = try await first.save(changes)
         // Nobody listens to the first backend, so it keeps the change and says that the server hasn't confirmed it.
@@ -421,12 +421,12 @@ struct FirestoreSchedulerBackendTests {
 
     /// Waits for a report, and for the snapshot after it that shows what is really stored.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    private func expectRefusal(of changes: [SchedulerChange], by backend: any SchedulerBackend, while action: () async throws -> Void = {}) async throws {
+    private func expectRefusal(of changes: [FHIRScheduler.Change], by backend: any FHIRScheduler.Backend, while action: () async throws -> Void = {}) async throws {
         var wasRefused = false
         var isShown = false
         try await update(of: backend, while: action) { update -> Void? in
             switch update {
-            case .problem(.refused(let refused, _)):
+            case .refused(let refused, _):
                 #expect(refused == changes)
                 #expect(!wasRefused)
                 wasRefused = true
@@ -436,7 +436,7 @@ struct FirestoreSchedulerBackendTests {
                 isShown = isShown || !snapshot.tasks.isEmpty
                 #expect(wasRefused || !isShown || BackendContract.summary(snapshot) == ["c completed"])
                 return wasRefused && snapshot.tasks.isEmpty && snapshot.unconfirmed.isEmpty ? () : nil
-            case .problem(.disconnected(let reason)):
+            case .disconnected(let reason):
                 Issue.record("\(reason)")
                 return ()
             }
@@ -449,7 +449,7 @@ struct FirestoreSchedulerBackendTests {
     func missingRulesCloseTheConnection() async throws {
         let backend = try Device().backend(for: "unreadable" + user)
         let reason = try await update(of: backend) { update in
-            if case .problem(.disconnected(let reason)) = update { reason } else { nil }
+            if case .disconnected(let reason) = update { reason } else { nil }
         }
         #expect(reason.contains("scheduler"))
         await #expect(throws: (any Error).self) {

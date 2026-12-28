@@ -11,21 +11,21 @@
 
 /// A backend whose server can't be reached. The test decides what it reports.
 @available(iOS 18, macOS 15, watchOS 11, *)
-struct UnreachableBackend: SchedulerBackend {
+struct UnreachableBackend: FHIRScheduler.Backend {
     struct Unreachable: Error {}
 
     let subject = "Patient/x"
-    let stream: AsyncStream<SchedulerBackendUpdate>
+    let stream: AsyncStream<FHIRScheduler.BackendUpdate>
 
-    func updates() -> AsyncStream<SchedulerBackendUpdate> {
+    func updates() -> AsyncStream<FHIRScheduler.BackendUpdate> {
         stream
     }
 
-    func save(_ changes: [SchedulerChange]) throws -> SchedulerSnapshot {
+    func save(_ changes: [FHIRScheduler.Change]) throws -> FHIRScheduler.Snapshot {
         throw Unreachable()
     }
 
-    func catchUp() throws -> SchedulerSnapshot {
+    func catchUp() throws -> FHIRScheduler.Snapshot {
         throw Unreachable()
     }
 }

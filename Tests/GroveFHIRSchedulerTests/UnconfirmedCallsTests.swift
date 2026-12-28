@@ -23,10 +23,10 @@ struct UnconfirmedCallsTests {
     func changesSurviveARestart() throws {
         var store = ResourceStore()
         let revision = BackendContract.revision
-        let calls: [[SchedulerChange]] = [
+        let calls: [[FHIRScheduler.Change]] = [
             [.create(try BackendContract.version("a"))],
             [.create(try BackendContract.version("b")), .end(serviceRequest: "a", lastDay: "2027-02-01", revision: revision, change: BackendContract.change)],
-            [.void(serviceRequest: "b", revision: TaskSetRevision(set: revision.set, run: 3, revision: nil), change: BackendContract.change)],
+            [.void(serviceRequest: "b", revision: FHIRScheduler.TaskSetRevision(set: revision.set, run: 3, revision: nil), change: BackendContract.change)],
             [.complete(try BackendContract.completion("c"))],
             [.undo(task: "c", at: DateTime("2027-01-05T10:00:00.5-03:30"))]
         ]

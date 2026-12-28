@@ -25,7 +25,7 @@ public struct TaskOccurrence: Identifiable, Hashable, Sendable {
         public let time: LocalTime?
 
         /// Creates the identity of an occurrence.
-        public init(task: TaskIdentifier, date: LocalDate, time: LocalTime?) {
+        package init(task: TaskIdentifier, date: LocalDate, time: LocalTime?) {
             self.task = task
             self.date = date
             self.time = time
@@ -49,21 +49,21 @@ public struct TaskOccurrence: Identifiable, Hashable, Sendable {
     /// What happened to the occurrence.
     public let state: State
     /// The title. For a done occurrence, it is the one that the user saw.
-    public let title: TaskText
+    public let title: TaskDefinition.Text
     /// The instructions. For a done occurrence, they are the ones that the user saw.
-    public let instructions: TaskText?
+    public let instructions: TaskDefinition.Text?
     /// The version of the task that the occurrence belongs to. For a done occurrence, it is the one that the user saw.
     ///
     /// If that version isn't stored on this device yet or isn't supported, another one of the same task stands in for it, or this is `nil` if there is
-    /// none. The `focus` of a completion's ``TaskCompletion/resource`` always names the version that the user saw.
+    /// none. The `focus` of a completion's ``TaskOccurrence/Completion/resource`` always names the version that the user saw.
     public let version: TaskVersion?
     /// All completions of the occurrence, the earliest one first. There can be several if several devices completed it.
-    public let completions: [TaskCompletion]
+    public let completions: [Completion]
     /// Why the occurrence was skipped or has failed, if someone wrote it down.
     public let statusReason: CodeableConcept?
 
     /// When the user may complete the occurrence.
-    public let completionPolicy: CompletionPolicy
+    public let completionPolicy: TaskDefinition.CompletionPolicy
 
     /// How long the occurrence lasts, or `nil` if it lasts until the end of its day.
     let duration: Swift.Duration?

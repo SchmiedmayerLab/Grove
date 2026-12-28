@@ -40,13 +40,13 @@ struct StoredVersion: Sendable {
     /// When the version was written, or `nil` if that can't be read. It then counts as later than all others.
     let authoredOn: PointInTime?
     /// The revision that wrote the version, or `nil` if someone else did.
-    let registration: TaskSetRevision?
+    let registration: FHIRScheduler.TaskSetRevision?
     /// The revision that ended the version, or `nil` if it is active or someone else ended it.
-    let endedBy: TaskSetRevision?
+    let endedBy: FHIRScheduler.TaskSetRevision?
     /// The date from which the schedule counts, if it can be read.
     let startDate: LocalDate?
-    let title: TaskText?
-    let instructions: TaskText?
+    let title: TaskDefinition.Text?
+    let instructions: TaskDefinition.Text?
     let content: Content
 
     /// The version, if the scheduler supports it.
@@ -74,12 +74,12 @@ extension StoredVersion {
         self.task = task
         self.period = period.flatMap(ActivePeriod.init(_:))
         self.authoredOn = serviceRequest.authoredOn?.value?.pointInTime
-        self.registration = try? TaskSetRevision.registration(of: serviceRequest)
+        self.registration = try? FHIRScheduler.TaskSetRevision.registration(of: serviceRequest)
         self.startDate = timing?.repeat?.startDate
         // A server can have copied it from a version that was ended.
-        self.endedBy = serviceRequest.status.value == .active ? nil : try? TaskSetRevision.end(of: serviceRequest)
-        self.title = TaskText(titleOf: serviceRequest)
-        self.instructions = TaskText(instructionsOf: serviceRequest)
+        self.endedBy = serviceRequest.status.value == .active ? nil : try? FHIRScheduler.TaskSetRevision.end(of: serviceRequest)
+        self.title = TaskDefinition.Text(titleOf: serviceRequest)
+        self.instructions = TaskDefinition.Text(instructionsOf: serviceRequest)
         switch serviceRequest.status.value {
         case .active:
             self.status = .active
@@ -115,12 +115,12 @@ extension StoredVersion {
         self.period = json["occurrenceTiming"]?["repeat"]?["boundsPeriod"].flatMap(ActivePeriod.init(undecodable:))
         self.authoredOn = json["authoredOn"]?.text.flatMap { try? DateTime($0) }?.pointInTime
         let marks = ServiceRequest(id: self.id, marksOf: json)
-        self.registration = try? TaskSetRevision.registration(of: marks)
-        self.endedBy = status == .active ? nil : try? TaskSetRevision.end(of: marks)
+        self.registration = try? FHIRScheduler.TaskSetRevision.registration(of: marks)
+        self.endedBy = status == .active ? nil : try? FHIRScheduler.TaskSetRevision.end(of: marks)
         self.startDate = json["occurrenceTiming"].flatMap { try? JSONDecoder().decode(Timing.self, from: $0.canonicalBytes()) }?.repeat?.startDate
         let language = json["language"]?.text
-        self.title = TaskText(json["code"], "text", language: language)
-        self.instructions = TaskText(json, "patientInstruction", language: language)
+        self.title = TaskDefinition.Text(json["code"], "text", language: language)
+        self.instructions = TaskDefinition.Text(json, "patientInstruction", language: language)
         self.content = .unsupported(reason)
     }
 
@@ -180,7 +180,7 @@ extension ActivePeriod {
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
-extension TaskText {
+extension TaskDefinition.Text {
     /// Reads a text with its translations from a resource that can't be decoded as a whole.
     fileprivate init?(_ json: LosslessJSONValue?, _ name: String, language: String?) {
         // `CodeableConcept` has a text with the same form.

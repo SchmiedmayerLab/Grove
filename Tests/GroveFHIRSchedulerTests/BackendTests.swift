@@ -37,7 +37,7 @@ struct BackendTests {
             }
         }
 
-        func makeBackend(subject: String = "Patient/x") -> any SchedulerBackend {
+        func makeBackend(subject: String = "Patient/x") -> any FHIRScheduler.Backend {
             switch kind {
             case .inMemory: InMemorySchedulerBackend(subject: subject)
             case .onDevice: OnDeviceSchedulerBackend(subject: subject, directory: directory)
@@ -56,7 +56,7 @@ struct BackendTests {
             return
         }
         let fixture = Fixture(kind: kind)
-        var backends: [String: any SchedulerBackend] = [:]
+        var backends: [String: any FHIRScheduler.Backend] = [:]
         try await contract.check { subject in
             // The data in memory only exists as long as the backend.
             let backend = kind == .inMemory ? backends[subject] : nil
@@ -161,7 +161,7 @@ struct BackendTests {
             }
             #expect(try Data(contentsOf: file) == damaged)
             var updates = backend.updates().makeAsyncIterator()
-            guard case .problem(.disconnected) = await updates.next() else {
+            guard case .disconnected = await updates.next() else {
                 Issue.record("The damaged file isn't reported.")
                 return
             }
@@ -256,7 +256,7 @@ struct BackendTests {
             return
         }
         #expect(after.serviceRequests.isEmpty)
-        #expect(after.number > before.number)
+        #expect(after.generation > before.generation)
         #expect(try await backend.catchUp().serviceRequests.isEmpty)
         #expect(try FileManager.default.contents(of: fixture.directory).isEmpty)
         _ = try await backend.save([.create(try BackendContract.version("b"))])

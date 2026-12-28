@@ -11,7 +11,7 @@ import GroveFoundation
 import ModelsR4
 
 
-/// The calls to ``SchedulerBackend/save(_:)`` that a server hasn't confirmed yet, in files on the device.
+/// The calls to ``FHIRScheduler/Backend/save(_:)`` that a server hasn't confirmed yet, in files on the device.
 ///
 /// A server can refuse a call while the app isn't running. The backend only notices this if it still knows what it wanted to store.
 @available(iOS 18, macOS 15, watchOS 11, *)
@@ -28,8 +28,8 @@ package struct UnconfirmedCalls: Sendable {
         }
 
         /// The changes, as far as they can be told from the resources.
-        package var changes: [SchedulerChange] {
-            resources.compactMap(SchedulerChange.init(leadingTo:))
+        package var changes: [FHIRScheduler.Change] {
+            resources.compactMap(FHIRScheduler.Change.init(leadingTo:))
         }
     }
 

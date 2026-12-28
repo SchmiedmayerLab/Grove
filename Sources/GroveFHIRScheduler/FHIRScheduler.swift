@@ -33,7 +33,7 @@ public import Observation
 /// }
 /// ```
 ///
-/// The scheduler shows the data of one user at a time. All of it is stored by a ``SchedulerBackend`` as FHIR resources. SwiftUI views that call
+/// The scheduler shows the data of one user at a time. All of it is stored by a ``FHIRScheduler/Backend`` as FHIR resources. SwiftUI views that call
 /// ``occurrences(on:)`` update when something changes, also if the change comes from another device.
 ///
 /// ## Topics
@@ -82,15 +82,15 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     ///
     /// Everything that waits belongs to a connection. A call that was started for one user therefore never continues with the data of the next one,
     /// and a backend that never answers can't block the next user (B8).
-    private final class Connection: Sendable {
-        let backend: any SchedulerBackend
-        let updates: AsyncStream<SchedulerBackendUpdate>
+    final class Connection: Sendable {
+        let backend: any Backend
+        /// Is sent when the data of the user is there or can't be read, and when the connection ends before that.
+        let hasLoaded = OneTimeSignal()
         let operationsLock = AsyncSemaphore()
         let completionsLock = AsyncSemaphore()
 
-        init(_ backend: any SchedulerBackend) {
+        init(_ backend: any Backend) {
             self.backend = backend
-            self.updates = backend.updates()
         }
     }
 
@@ -136,9 +136,9 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
 
     private var state = SchedulerState()
     /// The latest snapshot without its resources.
-    private var snapshot: SchedulerSnapshot?
-    private var taskSetIssues: [String: [SchedulerIssue]] = [:]
-    private var backendIssues: [SchedulerIssue] = []
+    private var snapshot: Snapshot?
+    private var taskSetIssues: [String: [Issue]] = [:]
+    private var backendIssues: [Issue] = []
 
     @ObservationIgnored private let logger = Logger(subsystem: "org.grovealliance.scheduler", category: "FHIRScheduler")
     @ObservationIgnored let environment: Environment
@@ -148,12 +148,12 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     @ObservationIgnored private var reminders: TaskReminders?
     #endif
     /// The backend to connect to when Grove configures the module.
-    @ObservationIgnored private var initialBackend: (any SchedulerBackend)?
+    @ObservationIgnored private var initialBackend: (any Backend)?
     @ObservationIgnored private var connection: Connection?
     /// Is called with the reference to the user whenever the app connects the scheduler.
     @ObservationIgnored package var didConnect: (@MainActor (_ user: String) -> Void)?
-    /// Whether the app has said that nobody is signed in.
-    @ObservationIgnored private var hasDisconnected = false
+    /// Is sent when the app has said whether someone is signed in.
+    @ObservationIgnored private let knowsUser = OneTimeSignal()
     @ObservationIgnored private var updatesTask: Task<Void, Never>?
 
     /// Operations that wait for the server, in the order in which they have to run.
@@ -173,7 +173,7 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     /// How often the same changes to versions were refused.
     @ObservationIgnored private var refusals: [[String]: Int] = [:]
     /// Refused changes to completions, until a snapshot shows what is really stored.
-    @ObservationIgnored private var refusedCompletions: [(changes: [SchedulerChange], reason: String)] = []
+    @ObservationIgnored private var refusedCompletions: [(changes: [Change], reason: String)] = []
     /// How often the backend has lost its connection. Without a new one, nothing arrives any more.
     @ObservationIgnored private var numberOfLostConnections = 0
     /// How many of these losses happened before the last time that the server has answered.
@@ -218,7 +218,7 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     /// Everything that the app should know about, such as resources that aren't supported.
     ///
     /// Issues disappear when their cause is gone. Refused changes stay until the user signs out or the app starts again.
-    public var issues: [SchedulerIssue] {
+    public var issues: [Issue] {
         state.unsupported.map { .unsupported($0) } + taskSetIssues.sorted { $0.key < $1.key }.flatMap(\.value) + backendIssues
     }
 
@@ -228,11 +228,11 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     ///   - identifierSystem: The URL of the app's task identifiers, such as `https://example.org/my-app/tasks`. It has to be the same on all
     ///     platforms, and must never change. The app stops if it contains spaces or characters that have to be escaped in a URL.
     ///   - backend: The backend to connect to. An app with accounts leaves it out, and calls ``connect(to:)`` when the user signs in.
-    public convenience init(identifierSystem: String, backend: (any SchedulerBackend)? = nil) {
+    public convenience init(identifierSystem: String, backend: (any Backend)? = nil) {
         self.init(identifierSystem: identifierSystem, backend: backend, environment: Environment())
     }
 
-    init(identifierSystem: String, backend: (any SchedulerBackend)? = nil, environment: Environment) {
+    init(identifierSystem: String, backend: (any Backend)? = nil, environment: Environment) {
         precondition(
             identifierSystem.isCanonicalURI,
             "'\(identifierSystem)' can't be the system of task identifiers. It has to be a URL without spaces and special characters."
@@ -269,29 +269,49 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension FHIRScheduler {
-    /// Connects to the data of a user, for example when they sign in.
+    /// Connects to the data of a user, for example when they sign in, and waits until their tasks are there.
     ///
-    /// This closes an existing connection first, as ``disconnect()`` does. Task sets that were registered while the scheduler wasn't connected are
-    /// registered for this user.
+    /// This closes an existing connection first, as ``disconnect()`` does. The data of the user before is gone as soon as this is called, and not only when
+    /// it returns. Task sets that were registered while the scheduler wasn't connected are registered for this user.
+    ///
+    /// It doesn't wait for the server if there is data on the device, so ``isCaughtUp`` can still be `false`. It also returns if the data can't be read, if
+    /// the user signs out in the meantime, or if the calling task is cancelled. ``isConnected`` is `false` then, and the scheduler goes on trying as long as
+    /// the user is signed in.
     ///
     /// - Parameter backend: The backend that stores the user's data.
-    public func connect(to backend: any SchedulerBackend) {
+    public func connect(to backend: any Backend) async {
+        await startConnecting(to: backend).hasLoaded.wait()
+    }
+
+    /// Connects to the data of a user, without waiting for it.
+    @discardableResult
+    func startConnecting(to backend: any Backend) -> Connection {
         if connection != nil {
             disconnect()
         }
         initialBackend = nil
-        hasDisconnected = false
         let connection = Connection(backend)
         self.connection = connection
+        // The stream has to be open before anyone can use the connection. Otherwise, a refusal could get lost.
+        let updates = backend.updates()
         updatesTask = Task { [weak self] in
-            for await update in connection.updates {
+            for await update in updates {
                 guard let self else {
                     return
                 }
                 await self.handle(update, from: connection)
             }
         }
+        knowsUser.send()
         didConnect?(backend.subject)
+        return connection
+    }
+
+    /// Connects to the backend that the scheduler was created with. Grove does this when it configures the scheduler, but it can be used without Grove.
+    private func connectToInitialBackend() {
+        if let initialBackend, connection == nil {
+            startConnecting(to: initialBackend)
+        }
     }
 
     /// Disconnects from the data of the user, for example when they sign out. This removes it from memory, and deletes nothing.
@@ -301,9 +321,10 @@ extension FHIRScheduler {
     /// This also removes the reminders of the user. If nobody is signed in when the app starts, for example because the server has ended the session, call
     /// this as well. Otherwise, the reminders from before stay.
     public func disconnect() {
-        hasDisconnected = true
+        knowsUser.send()
         updatesTask?.cancel()
         updatesTask = nil
+        connection?.hasLoaded.send()
         connection = nil
         snapshot = nil
         state = SchedulerState()
@@ -334,7 +355,8 @@ extension FHIRScheduler {
     ///     signed in.
     @discardableResult
     public func refresh() async -> Bool {
-        await wait { connection != nil }
+        connectToInitialBackend()
+        await knowsUser.wait(atMost: environment.connectionTimeout)
         guard let connection else {
             return false
         }
@@ -350,29 +372,14 @@ extension FHIRScheduler {
     /// Updates the reminders of a user as soon as their data is there, which can take a moment after the start of the app.
     private func updateReminders(for connection: Connection) async {
         #if canImport(Darwin)
-        await wait { isConnected || self.connection !== connection }
+        await connection.hasLoaded.wait(atMost: environment.connectionTimeout)
         if self.connection === connection {
             await reminders?.update()
         }
         #endif
     }
 
-    /// Waits for a condition that depends on the connection, unless nobody is signed in.
-    private func wait(until condition: () -> Bool) async {
-        connectToInitialBackend()
-        let deadline = ContinuousClock.now + environment.connectionTimeout
-        while !condition(), !hasDisconnected, !Task.isCancelled, ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(50))
-        }
-    }
-
-    private func connectToInitialBackend() {
-        if let backend = initialBackend, connection == nil {
-            connect(to: backend)
-        }
-    }
-
-    private func handle(_ update: SchedulerBackendUpdate, from connection: Connection) async {
+    private func handle(_ update: BackendUpdate, from connection: Connection) async {
         guard self.connection === connection else {
             return
         }
@@ -392,10 +399,11 @@ extension FHIRScheduler {
                 }
             }
             refusedCompletions.removeAll { $0.changes.allSatisfy { $0.isDecided(in: snapshot) } }
-        case let .problem(.refused(changes, reason)):
+        case let .refused(changes, reason):
             handleRefusal(of: changes, reason: reason)
-        case .problem(.disconnected(let reason)):
+        case .disconnected(let reason):
             report(.disconnected(reason: reason))
+            connection.hasLoaded.send()
             numberOfLostConnections += 1
             retryLater(connection)
             return
@@ -407,20 +415,21 @@ extension FHIRScheduler {
         }
     }
 
-    private func apply(_ snapshot: SchedulerSnapshot, from connection: Connection) async {
-        guard self.connection === connection, snapshot.number > self.snapshot?.number ?? .min else {
+    private func apply(_ snapshot: Snapshot, from connection: Connection) async {
+        guard self.connection === connection, snapshot.generation > self.snapshot?.generation ?? .min else {
             return
         }
         let state = await SchedulerState.calculated(from: snapshot, subject: connection.backend.subject)
         // Another snapshot or user can have arrived in the meantime.
-        guard self.connection === connection, snapshot.number > self.snapshot?.number ?? .min else {
+        guard self.connection === connection, snapshot.generation > self.snapshot?.generation ?? .min else {
             return
         }
         for resource in state.unsupported where !self.state.unsupported.contains(resource) {
             logger.error("\(resource.reference) isn't supported and is left as it is: \(resource.reason)")
         }
         self.state = state
-        self.snapshot = SchedulerSnapshot(number: snapshot.number, isCaughtUp: snapshot.isCaughtUp, unconfirmed: snapshot.unconfirmed)
+        self.snapshot = Snapshot(generation: snapshot.generation, isCaughtUp: snapshot.isCaughtUp, unconfirmed: snapshot.unconfirmed)
+        connection.hasLoaded.send()
         #if canImport(Darwin)
         reminders?.updateSoon()
         #endif
@@ -429,7 +438,7 @@ extension FHIRScheduler {
         }
     }
 
-    private func handleRefusal(of changes: [SchedulerChange], reason: String) {
+    private func handleRefusal(of changes: [Change], reason: String) {
         guard let set = changes.lazy.compactMap(\.taskSet).first else {
             refusedCompletions.append((changes, reason))
             return
@@ -469,7 +478,7 @@ extension FHIRScheduler {
         hasFailedToSave = false
     }
 
-    private func report(_ issue: SchedulerIssue) {
+    private func report(_ issue: Issue) {
         guard !backendIssues.contains(issue) else {
             return
         }
@@ -519,7 +528,7 @@ extension FHIRScheduler {
     ///     devices and platforms.
     ///   - run: How often the set has been started. It is 1, unless the set was ended with ``end(_:run:on:)`` and starts again.
     /// - Returns: Whether the changes were made. Problems with single tasks are in ``issues``, for example if a task has changed but the revision hasn't.
-    /// - Throws: ``InvalidTaskSet`` if the set or one of its tasks isn't valid, or an error if the tasks couldn't be stored on this device. The scheduler
+    /// - Throws: ``FHIRScheduler/InvalidTaskSet`` if the set or one of its tasks isn't valid, or an error if the tasks couldn't be stored on this device. The scheduler
     ///     then tries to store them again by itself.
     @discardableResult
     public func register(_ tasks: [TaskDefinition], as set: String, revision: Int, run: Int = 1) async throws -> TaskSetStatus {
@@ -574,7 +583,7 @@ extension FHIRScheduler {
     ///   - run: The run that ends.
     ///   - date: The date on which the user stopped taking part. From this date on, the tasks don't apply any more.
     /// - Returns: Whether the changes were made.
-    /// - Throws: ``InvalidTaskSet`` if the set isn't valid, or an error if the changes couldn't be stored on this device. The scheduler then tries to
+    /// - Throws: ``FHIRScheduler/InvalidTaskSet`` if the set isn't valid, or an error if the changes couldn't be stored on this device. The scheduler then tries to
     ///     store them again by itself.
     @discardableResult
     public func end(_ set: String, run: Int, on date: LocalDate) async throws -> TaskSetStatus {
@@ -794,7 +803,7 @@ extension FHIRScheduler {
             }
             // Servers limit how much can be stored at once.
             for start in stride(from: 0, to: resources.count, by: 100) {
-                let changes = resources[start..<min(start + 100, resources.count)].map { SchedulerChange.complete($0) }
+                let changes = resources[start..<min(start + 100, resources.count)].map { Change.complete($0) }
                 await apply(try await connection.backend.save(changes), from: connection)
                 guard self.connection === connection else {
                     return .refused
@@ -837,7 +846,7 @@ extension FHIRScheduler {
     }
 
     /// Whether the server has refused the same changes twice. The scheduler only tries again the next time the app starts.
-    private func isBlocked(_ changes: [SchedulerChange]) -> Bool {
+    private func isBlocked(_ changes: [Change]) -> Bool {
         refusals[changes.map(\.fingerprint), default: 0] >= 2
     }
 }
@@ -887,7 +896,7 @@ extension FHIRScheduler {
     /// - Returns: The new completion, or the existing one if nothing was written.
     /// - Throws: ``CompletionError``, or an error if the completion couldn't be stored on this device.
     @discardableResult
-    public func complete(_ occurrence: TaskOccurrence, result: Reference? = nil) async throws -> TaskCompletion {
+    public func complete(_ occurrence: TaskOccurrence, result: Reference? = nil) async throws -> TaskOccurrence.Completion {
         let connection = try await beginChangingCompletions()
         defer {
             connection.completionsLock.signal()
@@ -906,7 +915,7 @@ extension FHIRScheduler {
         } else if !occurrence.completionPolicy.allowsCompletion(of: occurrence, at: date, in: timeZone) {
             throw CompletionError.notAllowedNow
         }
-        let completion = try TaskCompletion(of: occurrence, by: connection.backend.subject, at: date, in: timeZone, result: result)
+        let completion = try TaskOccurrence.Completion(of: occurrence, by: connection.backend.subject, at: date, in: timeZone, result: result)
         await apply(try await connection.backend.save([.complete(completion.resource)]), from: connection)
         return completion
     }
@@ -933,7 +942,7 @@ extension FHIRScheduler {
             }
             // FHIR doesn't allow a change before the resource was written, which the device's clock can claim.
             let date = max(environment.now(), completion.resource.authoredOn?.value?.pointInTime?.date ?? .distantPast)
-            let change = SchedulerChange.undo(task: completion.id, at: try ExchangeInstant.fhirDateTime(date, offsetIn: timeZone))
+            let change = Change.undo(task: completion.id, at: try ExchangeInstant.fhirDateTime(date, offsetIn: timeZone))
             await apply(try await connection.backend.save([change]), from: connection)
         }
         return completions.flatMap(\.results)
@@ -977,7 +986,7 @@ extension FHIRScheduler {
         var timeZone: @Sendable () -> TimeZone = { .current }
         /// How long to wait before trying again, after a number of failures in a row.
         var retryDelay: @Sendable (_ numberOfFailures: Int) -> Duration = { .seconds(5 * (1 << min($0, 6))) }
-        /// How long to wait for the app to connect the scheduler.
+        /// How long a refresh waits for the app to connect the scheduler, and for the stored data.
         var connectionTimeout = Duration.seconds(10)
     }
 }
@@ -1000,7 +1009,7 @@ extension Reference {
 extension SchedulerState {
     /// Calculates the state outside of the main actor.
     @concurrent
-    fileprivate static func calculated(from snapshot: SchedulerSnapshot, subject: String) async -> SchedulerState {
+    fileprivate static func calculated(from snapshot: FHIRScheduler.Snapshot, subject: String) async -> SchedulerState {
         SchedulerState(snapshot, subject: subject)
     }
 }

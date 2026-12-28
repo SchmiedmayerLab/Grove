@@ -25,7 +25,7 @@ struct SimulatedWorld {
         /// What the device last got from the server.
         var confirmed = ResourceStore()
         /// Calls that the server hasn't seen yet.
-        var unsent: [[SchedulerChange]] = []
+        var unsent: [[FHIRScheduler.Change]] = []
         var wantsToRegister = false
 
         /// What the device shows: the server's data with its own changes on top.
@@ -38,7 +38,7 @@ struct SimulatedWorld {
         }
 
         var state: SchedulerState {
-            SchedulerState(store.snapshot(number: 0))
+            SchedulerState(store.snapshot(generation: 0))
         }
 
         var timeZone: TimeZone {
@@ -65,7 +65,7 @@ struct SimulatedWorld {
     var hours = 24 * 14
     var server = ResourceStore()
     /// All calls that the server stored.
-    var log: [(author: Author, changes: [SchedulerChange])] = []
+    var log: [(author: Author, changes: [FHIRScheduler.Change])] = []
     /// Every completion that a device has saved, and whether the user undid it.
     var completions: [String: Bool] = [:]
     /// Completions that were lost because the app was deleted before it had sent them.
@@ -134,7 +134,7 @@ extension SimulatedWorld {
     }
 
     /// Lets the server store a call, and checks that nothing changes that must not change (R3 and R4).
-    mutating func send(_ changes: [SchedulerChange], from author: Author) throws -> Bool {
+    mutating func send(_ changes: [FHIRScheduler.Change], from author: Author) throws -> Bool {
         let before = server
         do {
             for entry in try server.apply(changes) {
@@ -151,7 +151,7 @@ extension SimulatedWorld {
     ///
     /// - Parameter copiesMark: Whether the server copies the registration mark into its version, although it shouldn't.
     mutating func changeOnServer(_ name: String, adapt: Bool, copiesMark: Bool) throws {
-        let versions = SchedulerState(server.snapshot(number: 0)).histories[Self.task(name)]?.versions ?? []
+        let versions = SchedulerState(server.snapshot(generation: 0)).histories[Self.task(name)]?.versions ?? []
         let active = versions.filter { $0.status == .active }
         guard !active.isEmpty, let latest = TaskHistory.latest(of: versions)?.supported else {
             return
@@ -192,7 +192,7 @@ extension SimulatedWorld {
             changed.append(try LosslessJSONValue(encoding: serviceRequest))
             log.append((.server, [.create(serviceRequest)]))
         } else {
-            log.append((.server, active.map { .void(serviceRequest: $0.id, revision: TaskSetRevision(set: Self.set, run: 1, revision: nil), change: UUID().uuidString) }))
+            log.append((.server, active.map { .void(serviceRequest: $0.id, revision: FHIRScheduler.TaskSetRevision(set: Self.set, run: 1, revision: nil), change: UUID().uuidString) }))
         }
         for json in changed {
             try Self.checkTransition(from: server.json(of: Self.reference(of: json)), to: json)
@@ -241,7 +241,7 @@ extension SimulatedWorld {
         try update(device, limit: limit) { planner, device in
             planner.plan(
                 registering: tasks,
-                as: TaskSetRevision(set: Self.set, run: device.run, revision: device.revision),
+                as: FHIRScheduler.TaskSetRevision(set: Self.set, run: device.run, revision: device.revision),
                 in: device.state
             )
         }

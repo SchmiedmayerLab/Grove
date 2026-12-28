@@ -23,53 +23,49 @@ For the terms used here, see the [overview](README.md#terms).
 | decides what to write | writes it, now or as soon as it can |
 | knows nothing about networks or accounts | handles offline use, retries and the connection |
 
-The interface is small on purpose:
+The interface is small on purpose. All of these types are nested in `FHIRScheduler`:
 
 ```swift
-protocol SchedulerBackend: Sendable {
+protocol Backend: Sendable {
     /// The exact text for `subject.reference` of this user.
     var subject: String { get }
 
     /// Connects to the stored data. Sends a snapshot at the beginning, and another one after every change and when a lost
-    /// connection comes back. The connection closes when the iteration ends.
-    func updates() -> AsyncStream<SchedulerBackendUpdate>
+    /// connection comes back. Every call opens a stream of its own. The connection closes when the iteration ends.
+    func updates() -> AsyncStream<BackendUpdate>
 
     /// Stores changes that belong together. Returns when they can no longer get lost on this device,
     /// also if they turn out to have no effect. The returned snapshot contains them.
-    func save(_ changes: [SchedulerChange]) async throws -> SchedulerSnapshot
+    func save(_ changes: [Change]) async throws -> Snapshot
 
     /// Asks the server for everything it has now, and returns a snapshot that contains it.
     /// Throws if the server can't be reached.
-    func catchUp() async throws -> SchedulerSnapshot
+    func catchUp() async throws -> Snapshot
 }
 
-enum SchedulerBackendUpdate: Sendable {
-    case snapshot(SchedulerSnapshot)
-    case problem(SchedulerBackendProblem)
-}
-
-enum SchedulerBackendProblem: Sendable {
+enum BackendUpdate: Sendable {
+    case snapshot(Snapshot)
     /// A call to `save` had no effect. It is sent before the snapshot that shows what is really stored.
-    case refused([SchedulerChange], reason: String)
+    case refused([Change], reason: String)
     /// The connection was lost, and the backend can't restore it by itself. The stream stays open.
     case disconnected(reason: String)
 }
 
-struct SchedulerSnapshot: Sendable {
+struct Snapshot: Sendable {
     /// Increases with every snapshot, so that the scheduler can tell which one is newer.
-    var number: Int
-    var serviceRequests: [ServiceRequest]
-    var tasks: [ModelsR4.Task]
+    let generation: Int
+    let serviceRequests: [ServiceRequest]
+    let tasks: [ModelsR4.Task]
     /// Stored resources that couldn't be decoded, as JSON and with the reason.
-    var undecodable: [UndecodableResource]
+    let undecodable: [UndecodableResource]
     /// Whether the backend has received everything that the server had when it connected.
     /// Stays true until the backend is closed, also when the connection is lost.
-    var isCaughtUp: Bool
+    let isCaughtUp: Bool
     /// Resources with changes that the server hasn't confirmed yet, as `ServiceRequest/<id>` or `Task/<id>`.
-    var unconfirmed: Set<String>
+    let unconfirmed: Set<String>
 }
 
-enum SchedulerChange: Sendable {
+enum Change: Sendable {
     case create(ServiceRequest)
     case end(serviceRequest: String, lastDay: LocalDate, revision: TaskSetRevision, change: String)
     case void(serviceRequest: String, revision: TaskSetRevision, change: String)
@@ -88,6 +84,8 @@ enum SchedulerChange: Sendable {
 
 There is no general "update" or "delete". `TaskSetRevision` is a task set with its run and, unless the whole run was ended, its revision. `ServiceRequest`, `Task` and `DateTime` are types from FHIRModels, the library that Grove uses for FHIR in Swift.
 A backend belongs to one scheduler. Several devices share their state through the server that their backends use.
+
+Only Grove can implement a backend for now ([L64](decision-log.md)). An app can use every backend, but it can't create a snapshot. A backend from outside would also need the code that decodes and changes stored resources, and the tests that check the guarantees below. Both are internal.
 
 Deleting all data of a user isn't part of the interface. With a server, the server does it. The backend on the device offers its own function for it.
 

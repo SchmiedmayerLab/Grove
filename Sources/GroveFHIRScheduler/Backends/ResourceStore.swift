@@ -25,7 +25,7 @@ package struct ResourceStore: Sendable {
     fileprivate enum Resource: Sendable {
         case serviceRequest(SharedResource<ServiceRequest>)
         case task(SharedResource<ModelsR4.Task>)
-        case undecodable(UndecodableResource)
+        case undecodable(FHIRScheduler.Snapshot.UndecodableResource)
     }
 
     /// A resource as JSON and decoded.
@@ -63,7 +63,7 @@ package struct ResourceStore: Sendable {
         package init(undecodable json: LosslessJSONValue, storedAs reference: String, reason: String) {
             self.json = json
             self.reference = reference
-            self.resource = .undecodable(UndecodableResource(json: json.canonicalBytes(), reason: reason))
+            self.resource = .undecodable(FHIRScheduler.Snapshot.UndecodableResource(json: json.canonicalBytes(), reason: reason))
         }
     }
 
@@ -123,7 +123,7 @@ package struct ResourceStore: Sendable {
     ///
     /// - Returns: The new form of every resource that has changed.
     @discardableResult
-    package mutating func apply(_ changes: [SchedulerChange]) throws -> [Entry] {
+    package mutating func apply(_ changes: [FHIRScheduler.Change]) throws -> [Entry] {
         let updated = try result(of: changes)
         load(updated)
         return updated
@@ -132,7 +132,7 @@ package struct ResourceStore: Sendable {
     /// The new form of every resource that changes would change, without changing anything yet.
     ///
     /// - Throws: ``Refusal`` if one of the changes has no effect.
-    package func result(of changes: [SchedulerChange]) throws -> [Entry] {
+    package func result(of changes: [FHIRScheduler.Change]) throws -> [Entry] {
         var updated: [String: LosslessJSONValue] = [:]
         for change in changes {
             let current = updated[change.reference] ?? entries[change.reference]?.json
@@ -142,19 +142,28 @@ package struct ResourceStore: Sendable {
     }
 
     /// Creates a snapshot of all resources.
-    package func snapshot(number: Int, isCaughtUp: Bool = true, unconfirmed: Set<String> = []) -> SchedulerSnapshot {
-        var snapshot = SchedulerSnapshot(number: number, isCaughtUp: isCaughtUp, unconfirmed: unconfirmed)
+    package func snapshot(generation: Int, isCaughtUp: Bool = true, unconfirmed: Set<String> = []) -> FHIRScheduler.Snapshot {
+        var serviceRequests: [ServiceRequest] = []
+        var tasks: [ModelsR4.Task] = []
+        var undecodable: [FHIRScheduler.Snapshot.UndecodableResource] = []
         for entry in entries.values {
             switch entry.resource {
             case .serviceRequest(let serviceRequest):
-                snapshot.serviceRequests.append(serviceRequest.resource)
+                serviceRequests.append(serviceRequest.resource)
             case .task(let task):
-                snapshot.tasks.append(task.resource)
+                tasks.append(task.resource)
             case .undecodable(let resource):
-                snapshot.undecodable.append(resource)
+                undecodable.append(resource)
             }
         }
-        return snapshot
+        return FHIRScheduler.Snapshot(
+            generation: generation,
+            serviceRequests: serviceRequests,
+            tasks: tasks,
+            undecodable: undecodable,
+            isCaughtUp: isCaughtUp,
+            unconfirmed: unconfirmed
+        )
     }
 }
 
@@ -171,18 +180,18 @@ extension ResourceStore.Resource {
             case "Task":
                 self = .task(SharedResource(try JSONDecoder().decode(ModelsR4.Task.self, from: data)))
             case let type:
-                self = .undecodable(UndecodableResource(json: data, reason: "The scheduler doesn't use resources of the type '\(type ?? "")'."))
+                self = .undecodable(FHIRScheduler.Snapshot.UndecodableResource(json: data, reason: "The scheduler doesn't use resources of the type '\(type ?? "")'."))
             }
         } catch {
             let reason = (error as? UnsupportedFormat)?.reason ?? String(describing: error)
-            self = .undecodable(UndecodableResource(json: data, reason: reason))
+            self = .undecodable(FHIRScheduler.Snapshot.UndecodableResource(json: data, reason: reason))
         }
     }
 }
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
-extension SchedulerChange {
+extension FHIRScheduler.Change {
     /// The change that leads to the form of a resource, or `nil` if there is none.
     init?(leadingTo entry: ResourceStore.Entry) {
         switch entry.resource {
@@ -201,7 +210,7 @@ extension SchedulerChange {
         let mark = serviceRequest.extensions(named: SchedulerFormat.Extension.endedBy).last
         let part = mark?.extensions(named: SchedulerFormat.Part.change).first
         let change: String? = if case .id(let id) = part?.value { id.value?.string } else { nil }
-        switch (serviceRequest.status.value, try? TaskSetRevision.end(of: serviceRequest), change) {
+        switch (serviceRequest.status.value, try? FHIRScheduler.TaskSetRevision.end(of: serviceRequest), change) {
         case (.active, _, _):
             self = .create(serviceRequest)
         case let (.revoked, revision?, change?):
@@ -274,7 +283,7 @@ extension SchedulerChange {
 
 @available(iOS 18, macOS 15, watchOS 11, *)
 extension LosslessJSONValue {
-    fileprivate mutating func appendEnd(by revision: TaskSetRevision, change: String) throws {
+    fileprivate mutating func appendEnd(by revision: FHIRScheduler.TaskSetRevision, change: String) throws {
         let endedBy = try LosslessJSONValue(encoding: revision.fhirExtension(SchedulerFormat.Extension.endedBy, change: change))
         self["extension"] = .array((self["extension"]?.elements ?? []) + [endedBy])
     }

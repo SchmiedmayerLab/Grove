@@ -26,7 +26,7 @@ struct OccurrenceTimeTests {
         let schedule = TaskSchedule(rhythm: .once, times: time.map { [$0] } ?? [], duration: duration, start: .on(date))
         let planner = RegistrationPlanner(subject: "Patient/x", identifierSystem: system, today: date, now: "2020-01-01T00:00:00Z")
         let task = TaskDefinition(id: "x", title: "x", schedule: schedule)
-        let plan = planner.plan(registering: [task], as: TaskSetRevision(set: "https://example.org/set", run: 1, revision: 1), in: SchedulerState())
+        let plan = planner.plan(registering: [task], as: FHIRScheduler.TaskSetRevision(set: "https://example.org/set", run: 1, revision: 1), in: SchedulerState())
         var store = ResourceStore()
         for changes in plan.units {
             try store.apply(changes)
@@ -36,7 +36,7 @@ struct OccurrenceTimeTests {
             let completion = ModelsR4.Task(completing: id, id: "c", versionID: "x", subject: "Patient/x", at: "2020-01-01T00:00:00Z", result: nil)
             try store.apply([.complete(completion)])
         }
-        return try #require(SchedulerState(store.snapshot(number: 0)).occurrences(in: date...date).first)
+        return try #require(SchedulerState(store.snapshot(generation: 0)).occurrences(in: date...date).first)
     }
 
     private static func date(_ text: String) throws -> Date {
@@ -80,14 +80,14 @@ struct OccurrenceTimeTests {
     func policiesUseTheLocalTime() throws {
         let kiritimati = try #require(TimeZone(identifier: "Pacific/Kiritimati"))
         let occurrence = try Self.occurrence(on: "2027-01-05", at: "09:00", lasting: .minutes(30))
-        func allowed(at text: String) throws -> [CompletionPolicy] {
+        func allowed(at text: String) throws -> [TaskDefinition.CompletionPolicy] {
             let now = try Self.date(text)
-            return CompletionPolicy.allCases.filter { $0.allowsCompletion(of: occurrence, at: now, in: kiritimati) }
+            return TaskDefinition.CompletionPolicy.allCases.filter { $0.allowsCompletion(of: occurrence, at: now, in: kiritimati) }
         }
         // Midnight of 5 January is 10:00 on 4 January in UTC, and 9:00 is 19:00.
         #expect(try allowed(at: "2027-01-04T09:59:59Z") == [.anytime])
         #expect(try allowed(at: "2027-01-04T10:00:00Z") == [.anytime, .sameDay])
-        #expect(try allowed(at: "2027-01-04T19:00:00Z") == CompletionPolicy.allCases)
+        #expect(try allowed(at: "2027-01-04T19:00:00Z") == TaskDefinition.CompletionPolicy.allCases)
         #expect(try allowed(at: "2027-01-04T19:30:00Z") == [.anytime, .sameDay, .afterStart, .sameDayAfterStart])
         #expect(try allowed(at: "2027-01-05T10:00:00Z") == [.anytime, .afterStart])
     }

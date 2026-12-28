@@ -41,7 +41,7 @@ struct PlannedReminderTests {
     }
 
     @available(iOS 18, macOS 15, watchOS 11, *)
-    private func task(_ id: String, _ schedule: TaskSchedule, _ reminder: TaskReminder? = .atStart) -> TaskDefinition {
+    private func task(_ id: String, _ schedule: TaskSchedule, _ reminder: TaskDefinition.Reminder? = .atStart) -> TaskDefinition {
         TaskDefinition(id: id, title: "Title", schedule: schedule, completionPolicy: .anytime, reminder: reminder)
     }
 

@@ -11,18 +11,6 @@ import GroveFHIRContract
 import ModelsR4
 
 
-/// A stored resource that the scheduler doesn't support. It is left as it is.
-@available(iOS 18, macOS 15, watchOS 11, *)
-public struct UnsupportedResource: Hashable, Sendable {
-    /// The type and the id of the resource, such as `ServiceRequest/1234`.
-    public let reference: String
-    /// The task that the resource belongs to, if that can be read.
-    public let task: TaskIdentifier?
-    /// Why the resource isn't supported.
-    public let reason: String
-}
-
-
 /// Everything that is stored about one task.
 @available(iOS 18, macOS 15, watchOS 11, *)
 struct TaskHistory: Sendable {
@@ -63,7 +51,7 @@ struct SchedulerState: Sendable {
     /// The reference to the user.
     private let subject: String
     private(set) var histories: [TaskIdentifier: TaskHistory] = [:]
-    private(set) var unsupported: [UnsupportedResource] = []
+    private(set) var unsupported: [FHIRScheduler.Issue.UnsupportedResource] = []
     /// The ids of everything that is stored about occurrences, also of records that are `entered-in-error` or not supported.
     private(set) var recordIDs: Set<String> = []
 
@@ -71,7 +59,7 @@ struct SchedulerState: Sendable {
         subject = ""
     }
 
-    init(_ snapshot: SchedulerSnapshot, subject: String = "") {
+    init(_ snapshot: FHIRScheduler.Snapshot, subject: String = "") {
         self.subject = subject
         for serviceRequest in snapshot.serviceRequests {
             add(serviceRequest)
@@ -118,7 +106,7 @@ struct SchedulerState: Sendable {
         }
     }
 
-    private mutating func add(_ resource: UndecodableResource) {
+    private mutating func add(_ resource: FHIRScheduler.Snapshot.UndecodableResource) {
         guard let json = try? LosslessJSONValue(parsing: resource.json), let type = json["resourceType"]?.text else {
             report("", reason: resource.reason)
             return
@@ -145,7 +133,7 @@ struct SchedulerState: Sendable {
     }
 
     private mutating func report(_ reference: String, task: TaskIdentifier? = nil, reason: String) {
-        unsupported.append(UnsupportedResource(reference: reference, task: task, reason: reason))
+        unsupported.append(FHIRScheduler.Issue.UnsupportedResource(reference: reference, task: task, reason: reason))
     }
 }
 
@@ -241,7 +229,7 @@ extension TaskHistory {
         return TaskOccurrence(
             id: id,
             state: state,
-            title: shown?.title ?? TaskText(id.task.value),
+            title: shown?.title ?? TaskDefinition.Text(id.task.value),
             instructions: shown?.instructions,
             version: shown?.supported ?? version,
             completions: completions,

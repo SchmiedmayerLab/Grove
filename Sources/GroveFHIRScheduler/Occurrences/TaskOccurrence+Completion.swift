@@ -11,28 +11,30 @@ import GroveFHIRContract
 public import ModelsR4
 
 
-/// A completion of an occurrence, as it is stored.
 @available(iOS 18, macOS 15, watchOS 11, *)
-public struct TaskCompletion: Identifiable, Hashable, Sendable {
-    /// The id of the ``resource``.
-    public let id: String
-    /// When the user completed the occurrence.
-    public let completedAt: Date
-    /// The references to the results that the app passed in, such as questionnaire answers.
-    public let results: [Reference]
+extension TaskOccurrence {
+    /// A completion of an occurrence, as it is stored.
+    public struct Completion: Identifiable, Hashable, Sendable {
+        /// The id of the ``resource``.
+        public let id: String
+        /// When the user completed the occurrence.
+        public let completedAt: Date
+        /// The references to the results that the app passed in, such as questionnaire answers.
+        public let results: [Reference]
 
-    private let shared: SharedResource<ModelsR4.Task>
+        private let shared: SharedResource<ModelsR4.Task>
 
-    /// The FHIR `Task` in which the completion is stored.
-    public var resource: ModelsR4.Task {
-        shared.resource
-    }
+        /// The FHIR `Task` in which the completion is stored.
+        public var resource: ModelsR4.Task {
+            shared.resource
+        }
 
-    init(id: String, completedAt: Date, results: [Reference], resource: ModelsR4.Task) {
-        self.id = id
-        self.completedAt = completedAt
-        self.results = results
-        self.shared = SharedResource(resource)
+        init(id: String, completedAt: Date, results: [Reference], resource: ModelsR4.Task) {
+            self.id = id
+            self.completedAt = completedAt
+            self.results = results
+            self.shared = SharedResource(resource)
+        }
     }
 }
 
@@ -40,7 +42,7 @@ public struct TaskCompletion: Identifiable, Hashable, Sendable {
 // MARK: Writing
 
 @available(iOS 18, macOS 15, watchOS 11, *)
-extension TaskCompletion {
+extension TaskOccurrence.Completion {
     /// Creates a new completion.
     ///
     /// - Parameters:

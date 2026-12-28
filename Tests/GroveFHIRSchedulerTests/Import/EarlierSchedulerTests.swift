@@ -72,7 +72,7 @@ struct EarlierSchedulerTests {
 
     /// A backend whose server gets a completion from another device right before the first ones of this device, and answers while more are stored.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    private actor OvertakenBackend: SchedulerBackend {
+    private actor OvertakenBackend: FHIRScheduler.Backend {
         nonisolated let subject: String
         private let server: SimulatedServer
         private let backend: SimulatedServerBackend
@@ -84,11 +84,11 @@ struct EarlierSchedulerTests {
             self.server = server
         }
 
-        nonisolated func updates() -> AsyncStream<SchedulerBackendUpdate> {
+        nonisolated func updates() -> AsyncStream<FHIRScheduler.BackendUpdate> {
             backend.updates()
         }
 
-        func save(_ changes: [SchedulerChange]) async throws -> SchedulerSnapshot {
+        func save(_ changes: [FHIRScheduler.Change]) async throws -> FHIRScheduler.Snapshot {
             if case .complete = changes.first {
                 numberOfImports += 1
                 if numberOfImports == 1 {
@@ -101,7 +101,7 @@ struct EarlierSchedulerTests {
             return await backend.save(changes)
         }
 
-        func catchUp() async throws -> SchedulerSnapshot {
+        func catchUp() async throws -> FHIRScheduler.Snapshot {
             try await backend.catchUp()
         }
     }
@@ -113,7 +113,7 @@ struct EarlierSchedulerTests {
 
     /// It is 5 January 2027.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    private static func makeScheduler(_ backend: (any SchedulerBackend)?) throws -> FHIRScheduler {
+    private static func makeScheduler(_ backend: (any FHIRScheduler.Backend)?) throws -> FHIRScheduler {
         let now = try Date("2027-01-05T08:00:00Z", strategy: .iso8601)
         let environment = FHIRScheduler.Environment(
             now: { now },
@@ -178,11 +178,11 @@ struct EarlierSchedulerTests {
         let first = ControllableBackend("Patient/a")
         await first.setOnline(false)
         let scheduler = try Self.makeScheduler(nil)
-        scheduler.connect(to: first)
+        scheduler.startConnecting(to: first)
         let other = OtherScheduler(["2027-01-03"])
         #expect(try await scheduler.register(Self.tasks, as: Self.set, revision: 1, run: 1, from: other) == .waiting)
         scheduler.disconnect()
-        scheduler.connect(to: ControllableBackend("Patient/b"))
+        await scheduler.connect(to: ControllableBackend("Patient/b"))
         try await scheduler.register(Self.tasks, as: Self.set, revision: 1, run: 1, from: other)
         #expect(other.users == ["Patient/b"])
         #expect(await first.saved.isEmpty)
@@ -362,11 +362,11 @@ struct EarlierSchedulerTests {
         var users: [String] = []
         scheduler.didConnect = { users.append($0) }
         #expect(scheduler.user == nil)
-        scheduler.connect(to: ControllableBackend("Patient/a"))
+        scheduler.startConnecting(to: ControllableBackend("Patient/a"))
         #expect(scheduler.user == "Patient/a")
         scheduler.disconnect()
         #expect(scheduler.user == nil)
-        scheduler.connect(to: ControllableBackend("Patient/b"))
+        scheduler.startConnecting(to: ControllableBackend("Patient/b"))
         #expect(users == ["Patient/a", "Patient/b"])
     }
 }

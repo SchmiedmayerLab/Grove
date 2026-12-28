@@ -17,12 +17,12 @@ import GroveFoundation
 ///
 /// Each user has a file of their own. Don't create two backends for the same user and directory at the same time.
 @available(iOS 18, macOS 15, watchOS 11, *)
-public actor OnDeviceSchedulerBackend: SchedulerBackend {
+public actor OnDeviceSchedulerBackend: FHIRScheduler.Backend {
     nonisolated public let subject: String
 
     private let directory: Result<URL, any Error>
     private let subscribers = BackendSubscribers()
-    private var number = 0
+    private var generation = 0
     /// The contents of the file, or `nil` as long as it hasn't been read.
     private var log: ResourceLog?
     private var loading: Task<ResourceLog, any Error>?
@@ -46,33 +46,33 @@ public actor OnDeviceSchedulerBackend: SchedulerBackend {
         }
     }
 
-    nonisolated public func updates() -> AsyncStream<SchedulerBackendUpdate> {
+    nonisolated public func updates() -> AsyncStream<FHIRScheduler.BackendUpdate> {
         subscribers.makeStream {
             do {
                 return try await self.catchUp()
             } catch {
-                self.subscribers.send(.problem(.disconnected(reason: "The stored tasks can't be read: \(error)")))
+                self.subscribers.send(.disconnected(reason: "The stored tasks can't be read: \(error)"))
                 return nil
             }
         }
     }
 
-    public func save(_ changes: [SchedulerChange]) async throws -> SchedulerSnapshot {
+    public func save(_ changes: [FHIRScheduler.Change]) async throws -> FHIRScheduler.Snapshot {
         // From here on, nothing may be awaited until the changes are stored. Otherwise, another call could change the file in between.
         _ = try await openLog()
         do {
             try log?.append(changes)
         } catch let refusal as ResourceStore.Refusal {
-            subscribers.send(.problem(.refused(changes, reason: refusal.reason)))
+            subscribers.send(.refused(changes, reason: refusal.reason))
         }
-        number += 1
+        generation += 1
         let snapshot = try await catchUp()
         subscribers.send(.snapshot(snapshot))
         return snapshot
     }
 
-    public func catchUp() async throws -> SchedulerSnapshot {
-        try await openLog().store.snapshot(number: number)
+    public func catchUp() async throws -> FHIRScheduler.Snapshot {
+        try await openLog().store.snapshot(generation: generation)
     }
 
     /// Deletes all data of the user from the device.
@@ -83,7 +83,7 @@ public actor OnDeviceSchedulerBackend: SchedulerBackend {
             try FileManager.default.removeItem(at: file)
         }
         log = nil
-        number += 1
+        generation += 1
         subscribers.send(.snapshot(try await catchUp()))
     }
 

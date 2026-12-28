@@ -47,7 +47,7 @@ final class Device {
         }
     }
 
-    init(_ backend: (any SchedulerBackend)? = InMemorySchedulerBackend(), persistence: Scheduler.PersistenceConfiguration = .inMemory) {
+    init(_ backend: (any FHIRScheduler.Backend)? = InMemorySchedulerBackend(), persistence: Scheduler.PersistenceConfiguration = .inMemory) {
         old = Scheduler(persistence: persistence)
         new = FHIRScheduler(identifierSystem: "https://example.org/my-app/tasks", backend: backend)
         withDependencyResolution {

@@ -51,7 +51,7 @@ struct DataFormatTests {
     private static func expectUnsupported(_ json: LosslessJSONValue, _ comment: Comment? = nil) throws {
         var store = ResourceStore()
         store.load(json)
-        let state = SchedulerState(store.snapshot(number: 0))
+        let state = SchedulerState(store.snapshot(generation: 0))
         #expect(state.unsupported.count == 1, comment)
         #expect(state.occurrences(in: "2026-01-01"..."2027-12-31").isEmpty, comment)
     }
@@ -64,7 +64,7 @@ struct DataFormatTests {
         let version = try TaskVersion(Self.decode(Self.example("version")))
         #expect(version.id == "f664c2e68b2f4e8268596cbe946dc371")
         #expect(version.task == Self.task)
-        #expect(version.title == TaskText("Measure your blood pressure", translations: ["de": "Blutdruck messen"]))
+        #expect(version.title == TaskDefinition.Text("Measure your blood pressure", translations: ["de": "Blutdruck messen"]))
         #expect(version.instructions == "Sit down and rest for five minutes first.")
         #expect(version.category == .measurement)
         #expect(version.completionPolicy == .sameDay)
@@ -80,7 +80,7 @@ struct DataFormatTests {
     func writesTheExampleOfAVersion() throws {
         let definition = TaskDefinition(
             id: "bp-weekly",
-            title: TaskText("Measure your blood pressure", translations: ["de": "Blutdruck messen"]),
+            title: TaskDefinition.Text("Measure your blood pressure", translations: ["de": "Blutdruck messen"]),
             instructions: "Sit down and rest for five minutes first.",
             category: .measurement,
             schedule: .weekly(every: 2, on: .monday, at: "09:00"),
@@ -93,7 +93,7 @@ struct DataFormatTests {
             today: "2026-01-05",
             now: DateTime("2026-01-05T08:12:40+01:00")
         )
-        let plan = planner.plan(registering: [definition], as: TaskSetRevision(set: Self.set, run: 1, revision: 4), in: SchedulerState())
+        let plan = planner.plan(registering: [definition], as: FHIRScheduler.TaskSetRevision(set: Self.set, run: 1, revision: 4), in: SchedulerState())
         var store = ResourceStore()
         for changes in plan.units {
             try store.apply(changes)
@@ -121,8 +121,8 @@ struct DataFormatTests {
         )
         let plan = planner.plan(
             registering: [definition],
-            as: TaskSetRevision(set: Self.set, run: 1, revision: 5),
-            in: SchedulerState(store.snapshot(number: 0))
+            as: FHIRScheduler.TaskSetRevision(set: Self.set, run: 1, revision: 5),
+            in: SchedulerState(store.snapshot(generation: 0))
         )
         #expect(plan.units.count == 1)
         for changes in plan.units {
@@ -210,7 +210,7 @@ struct DataFormatTests {
         for (schedule, text) in expected {
             #expect(try json(schedule) == LosslessJSONValue(parsing: Data(text.utf8)))
         }
-        #expect([TaskCategory.questionnaire, .measurement, .medication].map(\.code) == ["questionnaire", "measurement", "medication"])
+        #expect([TaskDefinition.Category.questionnaire, .measurement, .medication].map(\.code) == ["questionnaire", "measurement", "medication"])
     }
 
     /// FHIRModels writes the seconds of a time that wasn't read from text with the digits of the device's region, for example in Arabic.
@@ -400,7 +400,7 @@ struct DataFormatTests {
     @Test
     func registrationMarkOnlyCountsForItsOwnVersion() throws {
         var json = try Self.example("version")
-        #expect(StoredVersion(try Self.decode(json))?.registration == TaskSetRevision(set: Self.set, run: 1, revision: 4))
+        #expect(StoredVersion(try Self.decode(json))?.registration == FHIRScheduler.TaskSetRevision(set: Self.set, run: 1, revision: 4))
         json["id"] = .string("copy")
         #expect(StoredVersion(try Self.decode(json))?.registration == nil)
         #expect(StoredVersion(try Self.decode(json))?.supported != nil)
@@ -440,7 +440,7 @@ struct DataFormatTests {
                 var store = ResourceStore()
                 json["id"] = json["id"] ?? .string("")
                 store.load(json)
-                let state = SchedulerState(store.snapshot(number: 0))
+                let state = SchedulerState(store.snapshot(generation: 0))
                 #expect(state.unsupported.count == 1, "\(field): \(value ?? "missing")")
                 #expect(state.histories.isEmpty)
             }
@@ -461,7 +461,7 @@ struct DataFormatTests {
         var store = ResourceStore()
         store.load(completion)
         store.load(version)
-        let state = SchedulerState(store.snapshot(number: 0))
+        let state = SchedulerState(store.snapshot(generation: 0))
         #expect(state.unsupported.isEmpty)
         #expect(state.occurrences(in: "2027-01-04"..."2027-01-04").map(\.state) == [.done])
     }
@@ -494,24 +494,24 @@ struct DataFormatTests {
     func textFromADictionaryOfTranslations() throws {
         let german = try #require(LocalizationKey("de-DE"))
         let spanish = try #require(LocalizationKey("es-US"))
-        #expect(TaskText(LocalizationsDictionary<String>()) == nil)
-        #expect(TaskText([german: "Titel", .enUS: "Title", spanish: "Título"]) == TaskText(
+        #expect(TaskDefinition.Text(LocalizationsDictionary<String>()) == nil)
+        #expect(TaskDefinition.Text([german: "Titel", .enUS: "Title", spanish: "Título"]) == TaskDefinition.Text(
             "Title",
             language: "en-US",
             translations: ["de-DE": "Titel", "es-US": "Título"]
         ))
-        #expect(TaskText([spanish: "Título", german: "Titel"]) == TaskText("Titel", language: "de-DE", translations: ["es-US": "Título"]))
+        #expect(TaskDefinition.Text([spanish: "Título", german: "Titel"]) == TaskDefinition.Text("Titel", language: "de-DE", translations: ["es-US": "Título"]))
     }
 
     /// Swift treats both as equal, but other platforms don't.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func textsAreComparedCharacterByCharacter() {
-        #expect(TaskText("Caf\u{E9}") != TaskText("Cafe\u{301}"))
-        #expect(TaskText("x", translations: ["fr": "Caf\u{E9}"]) != TaskText("x", translations: ["fr": "Cafe\u{301}"]))
-        #expect(TaskText("x", translations: ["fr": "é"]) != TaskText("x", translations: ["de": "é"]))
-        #expect(TaskText("x", language: "en") != TaskText("x"))
-        #expect(Set(["y", "y", "z"].map { TaskText("x", language: "en", translations: ["fr": $0]) }).count == 2)
+        #expect(TaskDefinition.Text("Caf\u{E9}") != TaskDefinition.Text("Cafe\u{301}"))
+        #expect(TaskDefinition.Text("x", translations: ["fr": "Caf\u{E9}"]) != TaskDefinition.Text("x", translations: ["fr": "Cafe\u{301}"]))
+        #expect(TaskDefinition.Text("x", translations: ["fr": "é"]) != TaskDefinition.Text("x", translations: ["de": "é"]))
+        #expect(TaskDefinition.Text("x", language: "en") != TaskDefinition.Text("x"))
+        #expect(Set(["y", "y", "z"].map { TaskDefinition.Text("x", language: "en", translations: ["fr": $0]) }).count == 2)
     }
 
     /// The translations of a version that can't be decoded aren't lost, because a done occurrence shows what the user saw.
@@ -522,8 +522,8 @@ struct DataFormatTests {
         json["priority"] = .string("unknown")
         json["language"] = .string("en")
         let version = try #require(StoredVersion(undecodable: json, reason: ""))
-        #expect(version.title == TaskText("Measure your blood pressure", language: "en", translations: ["de": "Blutdruck messen"]))
-        #expect(version.instructions == TaskText("Sit down and rest for five minutes first.", language: "en"))
+        #expect(version.title == TaskDefinition.Text("Measure your blood pressure", language: "en", translations: ["de": "Blutdruck messen"]))
+        #expect(version.instructions == TaskDefinition.Text("Sit down and rest for five minutes first.", language: "en"))
         json["code"]?["text"] = .string("")
         #expect(StoredVersion(undecodable: json, reason: "")?.title == nil)
     }
@@ -531,13 +531,13 @@ struct DataFormatTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func choosingATranslation() {
-        let text = TaskText("Title", language: "en-US", translations: ["de-DE": "Titel", "es-US": "Título"])
+        let text = TaskDefinition.Text("Title", language: "en-US", translations: ["de-DE": "Titel", "es-US": "Título"])
         #expect(text.localized(for: ["de-AT"]) == "Titel")
         #expect(text.localized(for: ["fr-FR", "es-ES", "de-DE"]) == "Título")
         #expect(text.localized(for: ["en-GB", "de-DE"]) == "Title")
         #expect(text.localized(for: ["fr-FR"]) == "Title")
         #expect(text.localized(for: []) == "Title")
-        let unknownLanguage = TaskText("Title", translations: ["de": "Titel"])
+        let unknownLanguage = TaskDefinition.Text("Title", translations: ["de": "Titel"])
         #expect(unknownLanguage.localized(for: ["de-DE", "en-US"]) == "Titel")
         #expect(unknownLanguage.localized(for: ["en-US", "de-DE"]) == "Title")
     }

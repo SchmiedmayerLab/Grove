@@ -14,7 +14,7 @@ import Synchronization
 
 /// A backend that a test can slow down, take offline or let fail.
 @available(iOS 18, macOS 15, watchOS 11, *)
-actor ControllableBackend: SchedulerBackend {
+actor ControllableBackend: FHIRScheduler.Backend {
     struct Failure: Error {}
 
     nonisolated let subject: String
@@ -23,10 +23,10 @@ actor ControllableBackend: SchedulerBackend {
 
     private let subscribers = BackendSubscribers()
     private var store = ResourceStore()
-    private var number: Int
+    private var generation: Int
     private var isOnline = true
-    private var failsToSave: @Sendable ([SchedulerChange]) -> Bool = { _ in false }
-    private var refuses: @Sendable ([SchedulerChange]) -> Bool = { _ in false }
+    private var failsToSave: @Sendable ([FHIRScheduler.Change]) -> Bool = { _ in false }
+    private var refuses: @Sendable ([FHIRScheduler.Change]) -> Bool = { _ in false }
     private var isHeld = false
     private var isHeldOnlyForSaves = false
     private var held: [CheckedContinuation<Void, Never>] = []
@@ -34,19 +34,19 @@ actor ControllableBackend: SchedulerBackend {
     private(set) var numberOfHeldCalls = 0
     private(set) var numberOfCatchUps = 0
     /// The changes of all calls to ``save(_:)`` that didn't throw.
-    private(set) var saved: [[SchedulerChange]] = []
+    private(set) var saved: [[FHIRScheduler.Change]] = []
 
-    /// - Parameter number: The number of the first snapshot.
-    init(_ subject: String = "Patient/x", number: Int = 0) {
+    /// - Parameter generation: The generation of the first snapshot.
+    init(_ subject: String = "Patient/x", generation: Int = 0) {
         self.subject = subject
-        self.number = number
+        self.generation = generation
     }
 
-    nonisolated func updates() -> AsyncStream<SchedulerBackendUpdate> {
+    nonisolated func updates() -> AsyncStream<FHIRScheduler.BackendUpdate> {
         let updates = subscribers.makeStream {
             await self.isOnline ? self.snapshot() : nil
         }
-        let (stream, continuation) = AsyncStream.makeStream(of: SchedulerBackendUpdate.self)
+        let (stream, continuation) = AsyncStream.makeStream(of: FHIRScheduler.BackendUpdate.self)
         let task = Task {
             for await update in updates {
                 continuation.yield(update)
@@ -60,7 +60,7 @@ actor ControllableBackend: SchedulerBackend {
         return stream
     }
 
-    func save(_ changes: [SchedulerChange]) async throws -> SchedulerSnapshot {
+    func save(_ changes: [FHIRScheduler.Change]) async throws -> FHIRScheduler.Snapshot {
         await waitIfHeld()
         guard !failsToSave(changes) else {
             throw Failure()
@@ -77,7 +77,7 @@ actor ControllableBackend: SchedulerBackend {
         return publish()
     }
 
-    func catchUp() async throws -> SchedulerSnapshot {
+    func catchUp() async throws -> FHIRScheduler.Snapshot {
         numberOfCatchUps += 1
         if !isHeldOnlyForSaves {
             await waitIfHeld()
@@ -108,11 +108,11 @@ actor ControllableBackend: SchedulerBackend {
         self.isOnline = isOnline
     }
 
-    func setFailsToSave(_ failsToSave: @escaping @Sendable ([SchedulerChange]) -> Bool) {
+    func setFailsToSave(_ failsToSave: @escaping @Sendable ([FHIRScheduler.Change]) -> Bool) {
         self.failsToSave = failsToSave
     }
 
-    func setRefuses(_ refuses: @escaping @Sendable ([SchedulerChange]) -> Bool) {
+    func setRefuses(_ refuses: @escaping @Sendable ([FHIRScheduler.Change]) -> Bool) {
         self.refuses = refuses
     }
 
@@ -121,24 +121,24 @@ actor ControllableBackend: SchedulerBackend {
         publish()
     }
 
-    func refuse(_ changes: [SchedulerChange]) {
-        subscribers.send(.problem(.refused(changes, reason: "Refused")))
+    func refuse(_ changes: [FHIRScheduler.Change]) {
+        subscribers.send(.refused(changes, reason: "Refused"))
     }
 
     func loseConnection() {
-        subscribers.send(.problem(.disconnected(reason: "Lost")))
+        subscribers.send(.disconnected(reason: "Lost"))
     }
 
     @discardableResult
-    func publish() -> SchedulerSnapshot {
-        number += 1
+    func publish() -> FHIRScheduler.Snapshot {
+        generation += 1
         let snapshot = snapshot()
         subscribers.send(.snapshot(snapshot))
         return snapshot
     }
 
-    private func snapshot() -> SchedulerSnapshot {
-        store.snapshot(number: number)
+    private func snapshot() -> FHIRScheduler.Snapshot {
+        store.snapshot(generation: generation)
     }
 
     private func waitIfHeld() async {

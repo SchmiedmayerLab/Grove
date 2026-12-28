@@ -29,7 +29,7 @@ import GroveFoundation
 /// - Important: While a device is offline, it can't check whether another one was faster. The server has to do this with the
 ///     [security rules](<doc:Security-Rules>). Without them, two devices can overwrite each other's changes.
 @available(iOS 18, macOS 15, watchOS 11, *)
-public actor FirestoreSchedulerBackend: SchedulerBackend {
+public actor FirestoreSchedulerBackend: FHIRScheduler.Backend {
     /// The two collections. Android and servers use the same names, so they can't be changed.
     enum Collection: String, CaseIterable, Sendable {
         case versions = "schedulerServiceRequests"
@@ -63,7 +63,7 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
     /// A call that the server may not have stored.
     private struct OpenCall {
         let call: UnconfirmedCalls.Call
-        let changes: [SchedulerChange]
+        let changes: [FHIRScheduler.Change]
         /// Increases with every call, so that a later change of the same resource counts.
         let number: Int
         /// Whether Firestore still has to say what became of the call. It doesn't do this for calls from an earlier start of the app.
@@ -99,7 +99,7 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
     private let events: AsyncStream<Event>.Continuation
 
     private var store = ResourceStore()
-    private var number = 0
+    private var generation = 0
     private var connections: [Collection: Connection] = [:]
     /// The collections of which the server has confirmed a result since the backend was opened.
     private var caughtUpCollections: Set<Collection> = []
@@ -120,7 +120,7 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
         Collection.allCases.allSatisfy { connections[$0]?.readListener != nil }
     }
 
-    private var snapshot: SchedulerSnapshot {
+    private var snapshot: FHIRScheduler.Snapshot {
         var store = store
         var unconfirmed = unconfirmed
         // Firestore takes back a refused change right away. The user must not see this before the backend has said why, so the change stays until then.
@@ -136,7 +136,7 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
         }
         unconfirmed.formUnion(kept)
         return store.snapshot(
-            number: number,
+            generation: generation,
             isCaughtUp: caughtUpCollections.count == Collection.allCases.count,
             unconfirmed: unconfirmed
         )
@@ -172,7 +172,7 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
         }
     }
 
-    nonisolated public func updates() -> AsyncStream<SchedulerBackendUpdate> {
+    nonisolated public func updates() -> AsyncStream<FHIRScheduler.BackendUpdate> {
         subscribers.makeStream {
             await self.connect()
             return await self.hasData ? self.snapshot : nil
@@ -183,7 +183,7 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
         }
     }
 
-    public func save(_ changes: [SchedulerChange]) async throws -> SchedulerSnapshot {
+    public func save(_ changes: [FHIRScheduler.Change]) async throws -> FHIRScheduler.Snapshot {
         await saveLock.wait()
         defer {
             saveLock.signal()
@@ -194,7 +194,7 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
         do {
             updated = try store.result(of: changes)
         } catch let refusal as ResourceStore.Refusal {
-            subscribers.send(.problem(.refused(changes, reason: refusal.reason)))
+            subscribers.send(.refused(changes, reason: refusal.reason))
             publish()
             return snapshot
         }
@@ -230,7 +230,7 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
         }
     }
 
-    public func catchUp() async throws -> SchedulerSnapshot {
+    public func catchUp() async throws -> FHIRScheduler.Snapshot {
         await catchUpLock.wait()
         defer {
             catchUpLock.signal()
@@ -317,7 +317,7 @@ extension FirestoreSchedulerBackend {
         }
     }
 
-    private func remember(_ call: UnconfirmedCalls.Call, changes: [SchedulerChange], isWaitingForAnswer: Bool) {
+    private func remember(_ call: UnconfirmedCalls.Call, changes: [FHIRScheduler.Change], isWaitingForAnswer: Bool) {
         numberOfCalls += 1
         openCalls[call.id] = OpenCall(call: call, changes: changes, number: numberOfCalls, isWaitingForAnswer: isWaitingForAnswer)
     }
@@ -386,7 +386,7 @@ extension FirestoreSchedulerBackend {
             }
             let reason = "Firestore has closed the connection to '\(collection.rawValue)': \(error.localizedDescription)"
             stopListening(reason: reason)
-            subscribers.send(.problem(.disconnected(reason: reason)))
+            subscribers.send(.disconnected(reason: reason))
         case let .finished(id, error):
             guard let error else {
                 close(id)
@@ -544,7 +544,7 @@ extension FirestoreSchedulerBackend {
         }
         close(id)
         if let reason = open.refusal ?? (store.contains(open.call) ? nil : "The server has refused this while the app wasn't running.") {
-            subscribers.send(.problem(.refused(open.changes, reason: reason)))
+            subscribers.send(.refused(open.changes, reason: reason))
             publish()
         }
     }
@@ -556,7 +556,7 @@ extension FirestoreSchedulerBackend {
     }
 
     private func publish() {
-        number += 1
+        generation += 1
         subscribers.send(.snapshot(snapshot))
     }
 }

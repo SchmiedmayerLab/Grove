@@ -12,7 +12,7 @@ package import GroveFHIRScheduler
 
 /// A backend with a server that can be offline, and that sends changes only when it's told to.
 @available(iOS 18, macOS 15, watchOS 11, *)
-package actor SimulatedServerBackend: SchedulerBackend {
+package actor SimulatedServerBackend: FHIRScheduler.Backend {
     package struct Offline: Error {}
 
     nonisolated package let subject = "Patient/x"
@@ -21,19 +21,19 @@ package actor SimulatedServerBackend: SchedulerBackend {
     private let subscribers = BackendSubscribers()
     package private(set) var isOnline: Bool
     private var confirmed = ResourceStore()
-    private var unsent: [[SchedulerChange]] = []
+    private var unsent: [[FHIRScheduler.Change]] = []
     private var isCaughtUp = false
     private var sendsBeforeCatchingUp = false
-    private var number = 0
+    private var generation = 0
     /// The number of calls that this device has saved.
     package private(set) var numberOfCalls = 0
 
-    private var snapshot: SchedulerSnapshot {
+    private var snapshot: FHIRScheduler.Snapshot {
         var store = confirmed
         for changes in unsent {
             _ = try? store.apply(changes)
         }
-        return store.snapshot(number: number, isCaughtUp: isCaughtUp, unconfirmed: Set(unsent.joined().map(\.reference)))
+        return store.snapshot(generation: generation, isCaughtUp: isCaughtUp, unconfirmed: Set(unsent.joined().map(\.reference)))
     }
 
     package init(server: SimulatedServer, isOnline: Bool = true) async {
@@ -42,20 +42,20 @@ package actor SimulatedServerBackend: SchedulerBackend {
         await server.add(self)
     }
 
-    nonisolated package func updates() -> AsyncStream<SchedulerBackendUpdate> {
+    nonisolated package func updates() -> AsyncStream<FHIRScheduler.BackendUpdate> {
         subscribers.makeStream {
             await self.pull()
             return await self.snapshot
         }
     }
 
-    package func save(_ changes: [SchedulerChange]) -> SchedulerSnapshot {
+    package func save(_ changes: [FHIRScheduler.Change]) -> FHIRScheduler.Snapshot {
         unsent.append(changes)
         numberOfCalls += 1
         return publish()
     }
 
-    package func catchUp() async throws -> SchedulerSnapshot {
+    package func catchUp() async throws -> FHIRScheduler.Snapshot {
         guard isOnline else {
             throw Offline()
         }
@@ -93,7 +93,7 @@ package actor SimulatedServerBackend: SchedulerBackend {
         while !unsent.isEmpty {
             let changes = unsent.removeFirst()
             if let reason = await server.receive(changes) {
-                subscribers.send(.problem(.refused(changes, reason: reason)))
+                subscribers.send(.refused(changes, reason: reason))
             }
         }
         await pull()
@@ -101,8 +101,8 @@ package actor SimulatedServerBackend: SchedulerBackend {
     }
 
     @discardableResult
-    private func publish() -> SchedulerSnapshot {
-        number += 1
+    private func publish() -> FHIRScheduler.Snapshot {
+        generation += 1
         let snapshot = snapshot
         subscribers.send(.snapshot(snapshot))
         return snapshot
@@ -116,7 +116,7 @@ package actor SimulatedServer {
     package private(set) var store = ResourceStore()
     private var devices: [SimulatedServerBackend] = []
     /// Refuses changes for which this returns `true`.
-    private var refusal: (@Sendable (SchedulerChange) -> Bool)?
+    private var refusal: (@Sendable (FHIRScheduler.Change) -> Bool)?
 
     package init() {}
 
@@ -124,14 +124,14 @@ package actor SimulatedServer {
         devices.append(device)
     }
 
-    package func refuse(_ refusal: (@Sendable (SchedulerChange) -> Bool)?) {
+    package func refuse(_ refusal: (@Sendable (FHIRScheduler.Change) -> Bool)?) {
         self.refusal = refusal
     }
 
     /// Stores the changes of one call.
     ///
     /// - Returns: Why the changes have no effect, or `nil` if they were stored.
-    package func receive(_ changes: [SchedulerChange]) -> String? {
+    package func receive(_ changes: [FHIRScheduler.Change]) -> String? {
         if let refusal, changes.contains(where: refusal) {
             return "The rules of the server don't allow this."
         }

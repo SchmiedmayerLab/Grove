@@ -69,7 +69,7 @@ struct OccurrenceCaseTests {
             let isLoaded = store.load(resource)
             #expect(isLoaded)
         }
-        let state = SchedulerState(store.snapshot(number: 0))
+        let state = SchedulerState(store.snapshot(generation: 0))
         let from = try #require(LocalDate(testCase.from))
         let to = try #require(LocalDate(testCase.to))
         let occurrences = state.occurrences(in: from...to)

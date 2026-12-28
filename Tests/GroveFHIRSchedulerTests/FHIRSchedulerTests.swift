@@ -61,7 +61,7 @@ struct FHIRSchedulerTests {
         init(_ server: SimulatedServer, _ clock: Clock, isOnline: Bool = true) async {
             backend = await SimulatedServerBackend(server: server, isOnline: isOnline)
             scheduler = FHIRSchedulerTests.makeScheduler(clock)
-            scheduler.connect(to: backend)
+            scheduler.startConnecting(to: backend)
         }
 
         @discardableResult
@@ -76,7 +76,7 @@ struct FHIRSchedulerTests {
     fileprivate static let set = "https://example.org/my-app/task-sets/main"
 
     @available(iOS 18, macOS 15, watchOS 11, *)
-    fileprivate static func makeScheduler(_ clock: Clock, backend: (any SchedulerBackend)? = nil) -> FHIRScheduler {
+    fileprivate static func makeScheduler(_ clock: Clock, backend: (any FHIRScheduler.Backend)? = nil) -> FHIRScheduler {
         let environment = FHIRScheduler.Environment(now: { clock.now }, timeZone: { clock.timeZone }, connectionTimeout: .milliseconds(50))
         return FHIRScheduler(identifierSystem: "https://example.org/my-app/tasks", backend: backend, environment: environment)
     }
@@ -84,9 +84,9 @@ struct FHIRSchedulerTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     fileprivate static func task(
         _ id: String = "bp",
-        title: TaskText = "Measure your blood pressure",
+        title: TaskDefinition.Text = "Measure your blood pressure",
         _ schedule: TaskSchedule = .daily(at: "09:00"),
-        policy: CompletionPolicy = .anytime
+        policy: TaskDefinition.CompletionPolicy = .anytime
     ) -> TaskDefinition {
         TaskDefinition(id: id, title: title, schedule: schedule, completionPolicy: policy)
     }
@@ -137,7 +137,7 @@ struct FHIRSchedulerTests {
         let clock = try Clock("2027-01-05T08:59:59Z")
         let scheduler = Self.makeScheduler(clock, backend: InMemorySchedulerBackend())
         let schedule = TaskSchedule.daily(at: "09:00", lasting: .minutes(30))
-        try await scheduler.register(CompletionPolicy.allCases.map { Self.task($0.rawValue, schedule, policy: $0) }, as: Self.set, revision: 1)
+        try await scheduler.register(TaskDefinition.CompletionPolicy.allCases.map { Self.task($0.rawValue, schedule, policy: $0) }, as: Self.set, revision: 1)
         func allowed(on date: LocalDate) -> Set<String> {
             Set(scheduler.occurrences(on: date).filter { $0.completionPolicy.allowsCompletion(of: $0, at: clock.now, in: clock.timeZone) }.map(\.id.task.value))
         }
@@ -256,35 +256,35 @@ struct FHIRSchedulerTests {
         let scheduler = Self.makeScheduler(try Clock("2027-01-05T09:00:00Z"), backend: InMemorySchedulerBackend())
         let invalid = [
             Self.task("a b"), Self.task(""), Self.task("ä"), Self.task(title: ""), Self.task("x", .daily(every: 0)),
-            TaskDefinition(id: "x", title: TaskText("x", language: "en"), instructions: "y", schedule: .daily()),
-            TaskDefinition(id: "x", title: "x", category: TaskCategory(system: "not a uri", code: "x"), schedule: .daily()),
-            TaskDefinition(id: "x", title: "x", category: TaskCategory(system: "https://example.org", code: ""), schedule: .daily()),
-            TaskDefinition(id: "x", title: "x", category: TaskCategory(system: "https://example.org", code: " a"), schedule: .daily()),
+            TaskDefinition(id: "x", title: TaskDefinition.Text("x", language: "en"), instructions: "y", schedule: .daily()),
+            TaskDefinition(id: "x", title: "x", category: TaskDefinition.Category(system: "not a uri", code: "x"), schedule: .daily()),
+            TaskDefinition(id: "x", title: "x", category: TaskDefinition.Category(system: "https://example.org", code: ""), schedule: .daily()),
+            TaskDefinition(id: "x", title: "x", category: TaskDefinition.Category(system: "https://example.org", code: " a"), schedule: .daily()),
             TaskDefinition(id: "x", title: "x", schedule: .daily(), component: "not a uri"),
             TaskDefinition(id: "x", title: "x", schedule: .daily(), component: "https://example.org/q|1 0"),
             TaskDefinition(id: "x", title: "x", instructions: "", schedule: .daily()),
-            Self.task(title: TaskText("x", translations: ["de": ""])), Self.task(title: TaskText("x", translations: ["": "y"])),
-            Self.task(title: TaskText("x", language: "en_US")), Self.task(title: TaskText("x", language: "")),
+            Self.task(title: TaskDefinition.Text("x", translations: ["de": ""])), Self.task(title: TaskDefinition.Text("x", translations: ["": "y"])),
+            Self.task(title: TaskDefinition.Text("x", language: "en_US")), Self.task(title: TaskDefinition.Text("x", language: "")),
             Self.task("x", .daily(at: "09:00", lasting: .seconds(3_000_000_000)))
         ]
         for task in invalid {
-            await #expect(throws: InvalidTaskSet.self, "\(task)") {
+            await #expect(throws: FHIRScheduler.InvalidTaskSet.self, "\(task)") {
                 try await scheduler.register([task], as: Self.set, revision: 1)
             }
         }
-        await #expect(throws: InvalidTaskSet.self) {
+        await #expect(throws: FHIRScheduler.InvalidTaskSet.self) {
             try await scheduler.register([Self.task(), Self.task()], as: Self.set, revision: 1)
         }
         for (set, revision, run) in [("a b", 1, 1), ("https://example.org/ä", 1, 1), ("", 1, 1), (Self.set, -1, 1), (Self.set, 1, 0)] {
-            await #expect(throws: InvalidTaskSet.self) {
+            await #expect(throws: FHIRScheduler.InvalidTaskSet.self) {
                 try await scheduler.register([Self.task()], as: set, revision: revision, run: run)
             }
-            await #expect(throws: InvalidTaskSet.self) {
+            await #expect(throws: FHIRScheduler.InvalidTaskSet.self) {
                 try await scheduler.end(revision < 0 ? "" : set, run: run, on: "2027-01-05")
             }
         }
         #expect(throws: Never.self) {
-            try TaskSetRevision(set: Self.set, run: Int(Int32.max), revision: 0).validate([])
+            try FHIRScheduler.TaskSetRevision(set: Self.set, run: Int(Int32.max), revision: 0).validate([])
         }
         #expect(scheduler.occurrences(on: "2027-01-05").isEmpty)
     }
@@ -327,7 +327,7 @@ struct FHIRSchedulerTests {
         let scheduler = Self.makeScheduler(try Clock("2027-01-05T09:00:00Z"))
         #expect(try await scheduler.register([Self.task()], as: Self.set, revision: 1) == .waiting)
         #expect(await !scheduler.refresh())
-        scheduler.connect(to: InMemorySchedulerBackend(subject: "Patient/1"))
+        await scheduler.connect(to: InMemorySchedulerBackend(subject: "Patient/1"))
         await eventually { scheduler.occurrences(on: "2027-01-05").count == 1 }
         let occurrence = try #require(scheduler.occurrences(on: "2027-01-05").first)
         #expect(occurrence.version?.serviceRequest.subject.reference?.value?.string == "Patient/1")
@@ -339,8 +339,8 @@ struct FHIRSchedulerTests {
             try await scheduler.complete(occurrence)
         }
         // The task set belonged to the first user, for example to their study.
-        scheduler.connect(to: InMemorySchedulerBackend(subject: "Patient/2"))
-        await eventually { scheduler.isConnected }
+        await scheduler.connect(to: InMemorySchedulerBackend(subject: "Patient/2"))
+        #expect(scheduler.isConnected)
         #expect(await scheduler.refresh())
         #expect(scheduler.occurrences(on: "2027-01-05").isEmpty)
     }

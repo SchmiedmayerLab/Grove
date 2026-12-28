@@ -6,27 +6,29 @@
 // SPDX-License-Identifier: MIT
 //
 
-/// The reason why a task set can't be registered or ended.
 @available(iOS 18, macOS 15, watchOS 11, *)
-public enum InvalidTaskSet: Error, Hashable, Sendable, CustomStringConvertible {
-    /// The URI, the run or the revision of the task set isn't valid.
-    case set(String, reason: String)
-    /// One of the tasks isn't valid.
-    case task(id: String, reason: String)
+extension FHIRScheduler {
+    /// The reason why a task set can't be registered or ended.
+    public enum InvalidTaskSet: Error, Hashable, Sendable, CustomStringConvertible {
+        /// The URI, the run or the revision of the task set isn't valid.
+        case set(String, reason: String)
+        /// One of the tasks isn't valid.
+        case task(id: String, reason: String)
 
-    public var description: String {
-        switch self {
-        case let .set(set, reason): "The task set '\(set)' isn't valid: \(reason)"
-        case let .task(id, reason): "The task '\(id)' isn't valid: \(reason)"
+        public var description: String {
+            switch self {
+            case let .set(set, reason): "The task set '\(set)' isn't valid: \(reason)"
+            case let .task(id, reason): "The task '\(id)' isn't valid: \(reason)"
+            }
         }
     }
 }
 
 
 @available(iOS 18, macOS 15, watchOS 11, *)
-extension TaskSetRevision {
+extension FHIRScheduler.TaskSetRevision {
     /// Checks the revision and the tasks that are registered as it.
-    package func validate(_ tasks: [TaskDefinition]) throws(InvalidTaskSet) {
+    package func validate(_ tasks: [TaskDefinition]) throws(FHIRScheduler.InvalidTaskSet) {
         // FHIR limits both numbers to 31 bits.
         guard set.isCanonicalURI else {
             throw .set(set, reason: "It has to be a URI without spaces and special characters.")
