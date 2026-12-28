@@ -6,11 +6,6 @@
 // SPDX-License-Identifier: MIT
 //
 
-#if canImport(CryptoKit)
-import CryptoKit
-#else
-import Crypto
-#endif
 public import Foundation
 import GroveFHIRContract
 import GroveFoundation
@@ -35,8 +30,7 @@ public actor OnDeviceSchedulerBackend: SchedulerBackend {
     private var file: URL {
         get throws {
             // The reference can contain characters that aren't allowed in a file name.
-            let name = SHA256.hash(data: Data(subject.utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
-            return try directory.get().appendingPathComponent(name, isDirectory: false).appendingPathExtension("ndjson")
+            try directory.get().appendingPathComponent(DerivedID.make(from: [subject]), isDirectory: false).appendingPathExtension("ndjson")
         }
     }
 

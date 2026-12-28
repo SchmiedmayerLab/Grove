@@ -404,6 +404,45 @@ struct TaskRemindersTests {
         #expect(center.visible.values.map(\.title) == ["New"])
     }
 
+    /// The app can also connect the scheduler to the same user again, whose reminders must not get lost then.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func reminderThatIsAddedWhileTheSameUserConnectsAgainStays() async throws {
+        let center = try #require(center as? Center)
+        let backend = InMemorySchedulerBackend()
+        let scheduler = makeScheduler(backend)
+        let reminders = TaskReminders()
+        reminders.start(for: scheduler, with: center, constraint: nil)
+        scheduler.use(reminders)
+        center.slowResult = .isPending
+        try await scheduler.register([task("a", count: 1)], as: Self.set, revision: 1)
+        while center.adding == nil {
+            await _Concurrency.Task.yield()
+        }
+        scheduler.connect(to: backend)
+        #expect(await scheduler.refresh())
+        #expect(center.summary == ["01-04 09:00 Title"])
+        center.adding?.resume()
+        try await _Concurrency.Task.sleep(for: .milliseconds(400))
+        #expect(center.summary == ["01-04 09:00 Title"])
+    }
+
+    /// Two different reminders never have the same identifier, whatever the names of the users and tasks are.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func identifiersAreUnambiguous() async throws {
+        func identifier(subject: String, system: String) async throws -> String {
+            let scheduler = FHIRScheduler(identifierSystem: system, backend: InMemorySchedulerBackend(subject: subject))
+            try await scheduler.register([task("a", count: 1)], as: Self.set, revision: 1)
+            let occurrence = try #require(scheduler.occurrences(on: LocalDate(.now)).first)
+            return ReminderFormat.identifier(of: occurrence)
+        }
+        let first = try await identifier(subject: "Patient/a.org", system: "example://tasks")
+        #expect(try await identifier(subject: "Patient/a", system: "org.example://tasks") != first)
+        #expect(try await identifier(subject: "Patient/a.org", system: "example://tasks") == first)
+        #expect(ReminderFormat.isReminder(first))
+    }
+
     /// The answer to a refresh is for the user who was signed in when it began.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test

@@ -6,11 +6,6 @@
 // SPDX-License-Identifier: MIT
 //
 
-#if canImport(CryptoKit)
-import CryptoKit
-#else
-import Crypto
-#endif
 import Foundation
 import ModelsR4
 
@@ -100,8 +95,7 @@ struct RegistrationPlanner: Sendable {
     /// The id of a version that the scheduler writes. It is the same on all devices, so that they write one resource and not several.
     static func versionID(subject: String, task: TaskIdentifier, revision: TaskSetRevision) -> String {
         let parts = [subject, task.system, task.value, String(revision.run), String(revision.revision ?? 0)]
-        let hash = SHA256.hash(data: Data(parts.joined(separator: "\n").utf8))
-        return hash.prefix(16).map { String(format: "%02x", $0) }.joined()
+        return DerivedID.make(from: parts)
     }
 
     /// The changes that are needed to register a task set.

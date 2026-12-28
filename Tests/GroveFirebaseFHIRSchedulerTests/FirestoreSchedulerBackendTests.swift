@@ -383,12 +383,15 @@ struct FirestoreSchedulerBackendTests {
         // Nobody listens to the backend, so nothing is reported. The answers for the calls arrive one after the other.
         let isAnswered = Mutex(false)
         let answers = _Concurrency.Task {
+            defer {
+                isAnswered.withLock { $0 = true }
+            }
             try await device.firestore.waitForPendingWrites()
-            isAnswered.withLock { $0 = true }
         }
         var numberOfChecks = 0
         while !isAnswered.withLock({ $0 }) || numberOfChecks < 20 {
             numberOfChecks += 1
+            try _Concurrency.Task.checkCancellation()
             let snapshot = try await backend.save([])
             #expect(snapshot.tasks.count == 10)
             #expect(snapshot.tasks.allSatisfy { $0.status.value == .enteredInError })

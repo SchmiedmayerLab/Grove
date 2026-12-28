@@ -180,6 +180,11 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
         snapshot != nil
     }
 
+    /// The reference to the user to whose data the scheduler is connected.
+    var subject: String? {
+        connection?.backend.subject
+    }
+
     /// The tasks and completions of the user, or `nil` as long as they aren't there.
     var connectedState: SchedulerState? {
         isConnected ? state : nil

@@ -20,7 +20,9 @@ enum ReminderFormat {
 
     /// The identifier contains the user. Otherwise, a reminder that arrives late for a user who has signed out could replace the one of the next user.
     static func identifier(of occurrence: TaskOccurrence) -> String {
-        "\(prefix).\(occurrence.subject).\(occurrence.id.task).\(occurrence.date)\(occurrence.time.map { "T\($0)" } ?? "")"
+        let task = occurrence.id.task
+        let texts = [occurrence.subject, task.system, task.value, occurrence.date.description, occurrence.time?.description ?? ""]
+        return prefix + "." + DerivedID.make(from: texts)
     }
 
     static func isReminder(_ id: String) -> Bool {

@@ -61,7 +61,7 @@ struct TaskHistory: Sendable {
 @available(iOS 18, macOS 15, watchOS 11, *)
 struct SchedulerState: Sendable {
     /// The reference to the user.
-    private let subject: String
+    let subject: String
     private(set) var histories: [TaskIdentifier: TaskHistory] = [:]
     private(set) var unsupported: [UnsupportedResource] = []
 

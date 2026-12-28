@@ -6,11 +6,6 @@
 // SPDX-License-Identifier: MIT
 //
 
-#if canImport(CryptoKit)
-import CryptoKit
-#else
-import Crypto
-#endif
 package import Foundation
 import GroveFoundation
 import ModelsR4
@@ -48,10 +43,9 @@ package struct UnconfirmedCalls: Sendable {
     ///   - user: A text that identifies the user and the server.
     ///   - directory: The directory for the lists of all users. By default, it is in the app's Application Support directory.
     package init(user: String, directory: URL? = nil) throws {
-        let name = SHA256.hash(data: Data(user.utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
         self.directory = try (directory ?? StorageNamespace.app.directory(StorageNamespace.Component("FHIRTasks")))
             .appendingPathComponent("Unconfirmed", isDirectory: true)
-            .appendingPathComponent(name, isDirectory: true)
+            .appendingPathComponent(DerivedID.make(from: [user]), isDirectory: true)
     }
 
     /// Reads all calls, the oldest first. A file that can't be read is left out and stays.
