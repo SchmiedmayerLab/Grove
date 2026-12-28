@@ -81,8 +81,12 @@ public actor FirestoreSchedulerBackend: SchedulerBackend {
     }
 
     /// The connection was closed, for example because the security rules don't let the user read the data.
-    struct Disconnected: Error {
+    struct Disconnected: Error, CustomStringConvertible {
         let reason: String
+
+        var description: String {
+            reason
+        }
     }
 
     nonisolated public let subject: String
