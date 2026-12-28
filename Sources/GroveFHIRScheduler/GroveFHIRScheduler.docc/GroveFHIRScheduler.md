@@ -12,7 +12,7 @@
 
 Schedule tasks for a user, record when they were done, and share both between their devices as FHIR resources.
 
-> Important: This module is being built and isn't ready for apps yet. A user interface, texts from the string catalog of an app, the use in `GroveStudy` and the migration from the module `GroveScheduler` are missing.
+> Important: This module is being built and isn't ready for apps yet. A user interface, texts from the string catalog of an app and the use in `GroveStudy` are missing.
 
 ## Overview
 

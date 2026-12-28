@@ -13,6 +13,8 @@ SPDX-License-Identifier: MIT
 This document describes how existing data moves to the new scheduler, and what is different for apps that switch.
 For the terms used here, see the [overview](README.md#terms).
 
+The module `GroveSchedulerMigration` implements it. Only the part for the tasks of a study is missing, see [Before My Heart Counts can switch](#before-my-heart-counts-can-switch).
+
 ## Both schedulers side by side
 
 The new scheduler is a separate module. An app can contain both, and move over step by step.
@@ -31,31 +33,44 @@ If a user has two devices, their completions are added together.
 | Old data | What happens |
 |---|---|
 | Completions (`Outcome`) | Each one becomes a `Task` with the status `completed`. |
-| Start dates of the schedules | The app passes them in when it registers its tasks in the new scheduler, so that "every 2 weeks" keeps its rhythm. See [Start dates](#start-dates). |
-| The first day of each task | The app passes it in as the first day of the active period, so that the history starts at the right time. |
-| Old versions of tasks | Not imported. The device keeps them, see below. |
+| Start dates of the schedules | They stay, so that "every 2 weeks" keeps its rhythm. See [The start date](#the-start-date). |
+| Missed occurrences | They are shown again, back to the last change of the task's schedule ([D30](decisions.md#d30-missed-occurrences-go-back-to-the-last-change-of-a-schedule)). See [The first day](#the-first-day). |
+| Old versions of tasks | Not imported ([D11](decisions.md#d11-the-migration-imports-completions-and-start-dates-but-no-old-versions)). The device keeps them, see [below](#the-old-store-stays-on-the-device). |
 | Values attached to tasks and outcomes | Not imported. |
-| Completions of tasks that the app no longer has | Not imported, and reported to the app. |
+| Completions of tasks that the app no longer has | Not imported. The app can ask for them. |
 
 The history before the migration is therefore shown with the current wording and schedule.
-If a schedule changed in the past, the new scheduler can't tell what was missed under the old one.
 A completion that doesn't match the current schedule is kept and shown on its own date (R7).
 
 ## Steps
 
 The migration works per task, because an app can move its tasks at different times.
-Until a task has been imported, the app keeps showing it from the old scheduler.
+An app registers its task set with the migration instead of the scheduler, every time it starts:
 
-1. The new scheduler connects to the user's backend and catches up (R11).
-2. The app registers its task set, which contains the tasks that move now and all tasks that have moved before. Tasks that are left out would be [ended](behavior.md#what-happens-to-each-task). The tasks that move get their start dates and first days.
-3. The migration reads the old completions of the tasks that move, and writes a `Task` for each of them.
-4. When these are stored, the device records that these tasks have moved. From then on, the app only shows them from the new scheduler, and the old one stops reminding about them.
-5. Every time the app starts, and once right after step 4, the migration looks for old completions of moved tasks that haven't been imported, and imports them. The user can complete something while the import is running, or in a screen that was already open during the switch.
+```swift
+try await migration.register(tasks, as: "https://example.org/my-app/task-sets/main", revision: 4, renamed: ["blood-pressure": "bp"])
+```
+
+A task moves if the old scheduler has one with the same id, or with an old id that the app lists. An old id that is listed belongs to the listed task, also if a new task uses the same id.
+The set contains the tasks that move now and all tasks that have moved before. Tasks that are left out would be [ended](behavior.md#what-happens-to-each-task).
+
+1. The new scheduler connects to the user's backend and catches up (R11). If the server can't be reached, all following steps wait. Until then, the old scheduler shows the tasks.
+2. The tasks that aren't stored yet get the start date and the first day that they had in the old scheduler. Then the set is [registered](behavior.md#registering-tasks).
+3. The old completions of the tasks that move are read, and a `Task` is written for each one that isn't there yet. This doesn't wait until the server has confirmed the tasks, so that the user doesn't see them without their completions.
+4. The old completions are read again, because the user can complete something while they are stored. If there are new ones, step 3 is repeated.
+5. The device records that the tasks have moved. From then on, the old scheduler leaves them out. A task that has no version in the new scheduler doesn't move, because its completions would have nothing to point to.
+
+Between steps 2 and 5, both schedulers show the tasks. This only takes a moment, and is accepted.
+
+After step 5, a screen that was already open can still complete something in the old scheduler. The migration notices this and imports it. It also looks for such completions whenever the app starts.
 
 Whether a completion has been imported can be seen from its id, because it is the same in both schedulers. An undone completion isn't imported again, because its `Task` still exists.
 
 If the migration is interrupted, it starts again from the beginning the next time.
 This is safe, because writing a completion twice has no effect (B4).
+Completions are written in parts of up to 100, because servers limit how much can be stored at once. Those that fit an occurrence exactly are written first, so an interrupted import ends with the same result.
+
+If the old store can't be read, nothing is registered, and the app gets an error. The app then decides whether it registers its tasks without the old data.
 
 ### Moving tasks step by step
 
@@ -67,45 +82,60 @@ How the revision of a study is built is part of [Q7](decisions.md#open-questions
 
 ### Stopping the old scheduler
 
-The old scheduler has to be stopped for the tasks that have moved, not only silenced once.
-It rebuilds its reminders at various times, for example when a task changes or in the background. It has to leave out the moved tasks every time, which `SchedulerNotificationsConstraint` allows.
-Reminders that are already scheduled only disappear with a rebuild, so the migration has to start one with `manuallyScheduleNotificationRefresh()`.
+`GroveScheduler` remembers which tasks have moved, in a file next to its database. It creates no events and no reminders for them any more ([D32](decisions.md#d32-the-old-scheduler-hides-moved-tasks-itself)).
+Its lists and its reminders are updated as soon as a task moves.
+The tasks and their completions stay in the database, and an app can still ask for the tasks themselves.
 
-`StudyManager`, which registers the tasks of a study today, can also register moved tasks again, or delete them together with their completions. It has to leave them out as well.
+`StudyManager`, which registers the tasks of a study today, can therefore register moved tasks again without any effect.
+It deletes tasks that a study doesn't contain any more, together with their completions. If a release removes a task from a study, its old completions are lost, whether or not the app migrates.
 
-### Start dates
+### The start date
 
-The old scheduler stores a start date as a point in time. It is converted to a local date in the time zone of the task's recurrence rule, which contains the one it was created in. The same applies to the first day of each task.
+If the app doesn't set a start date for a task, it is the date of the first event in the old scheduler.
+This isn't always the old start date: a task that is due every 2 weeks on Mondays can start on a Wednesday. Weeks started on Sunday in some regions, so the new scheduler could otherwise choose the other week.
 
-For a task that is due every 2 or more weeks on a given weekday, the app passes the date of the first old occurrence instead of the start date.
-Weeks started on Sunday in some regions, so the new scheduler could otherwise choose the other week.
+Some apps let their tasks start on the current day whenever they are launched, which creates a new old version every day. The rhythm of the last version counts. The start date is the earliest first event of any version that leads to the same rhythm, so that the task has a past.
 
 If two devices have different start dates, the first one that is stored applies.
 
 This is only for tasks without a start date that the app knows. A study calculates the [start dates](behavior.md#the-start-date) of its tasks from the enrollment, also when they move to the new scheduler.
 
+### The first day
+
+A task applies from the day after the last date on which the old and the new schedule differ in the number of occurrences, up to yesterday. If they never differ, it is the date of the first event in the old scheduler.
+Only the number per date is compared, not the times: a task that has moved from 6:00 to 9:00 is still due on the same dates.
+Months that the old scheduler skipped, because they have no 31st, are a difference as well.
+
+A task that is due once applies from its start date, so it stays open until the user does it.
+
+The first day is only used if the task isn't stored yet. If a new device of the user registers the tasks before the one with the old data, missed occurrences from before that day aren't shown. Completions are.
+
 ### Converting a completion
 
-- **Task:** the app says which new task each old task became, because only the app knows this. `GroveStudy` does it for study tasks.
-- **Date and time:** the old scheduler stored the start of an event as a point in time. It is converted to a local date and time in the time zone of the old version's recurrence rule. A one-time task has no such rule, so the device's current time zone is used.
+- **Task:** the app says which new task each old task became, because only the app knows this. `GroveStudy` will do it for study tasks.
+- **Date and time:** the old scheduler stored the start of an event as a point in time. It is converted to a local date and time in the time zone of the old version's recurrence rule, which contains the one it was created in. A one-time task has no such rule, so the device's current time zone is used. The same applies to all other old dates.
 - **Whole-day events:** the old scheduler started them at midnight on the device, which may have been in another time zone than the rule. Their date is the one whose midnight in the rule's time zone is closest.
-- **Occurrence:** each occurrence takes at most one completion from each device. They are assigned in two steps:
+- **Occurrence:** each occurrence takes at most one completion from each device ([D31](decisions.md#d31-an-old-completion-counts-for-the-same-day)). They are assigned in two steps:
   1. Every completion whose date and time are the same as those of an occurrence gets this occurrence.
-  2. The others, in the order of their old start, get the occurrence on the same date that is still free and whose time is nearest, or the earlier one if two are equally near. For one-time tasks, it can also be the nearest one within a day, because their old time zone is unknown. If a study moves such a task by a day in the same release, an old completion then counts for the new day. This is accepted, because the participant has done the task.
+  2. The others, in the order of their old start, get the occurrence that is still free and whose date and time are nearest, or the earlier one if two are equally near. Only occurrences on the same date can be chosen. For a task that is due once, it can also be its occurrence on another date, if that date is over or at most one day away. One day is allowed because the old time zone is unknown. If it is still to come, the user should do the task again ([D18](decisions.md#d18-when-a-study-moves-a-task-it-moves-for-everyone)).
 
-  A whole-day occurrence counts as starting at 0:00. A completion that has already been imported keeps its occurrence. If a later one has the same date and time as this occurrence, the occurrence has two completions, which is allowed (R5).
+  A whole-day occurrence counts as starting at 0:00. A completion that has already been imported keeps its occurrence. If a later one has the same date and time as this occurrence, the occurrence has two completions, which is allowed (R5). An undone completion takes no occurrence.
 - **No matching occurrence:** the completion keeps its converted date, and its time unless it was a whole-day event.
-- **`focus`:** the version that applies on the date of the occurrence. If there is none, it is the [latest version](behavior.md#what-happens-to-each-task) of the task, or the last written one if there is no latest version. A task without any version can't be imported yet, and is tried again later.
+- **`focus`:** the version that applies on the date of the occurrence. If there is none, it is the [latest version](behavior.md#what-happens-to-each-task) of the task, or the last written one if there is no latest version.
 - **`executionPeriod.end`:** the old completion date, with the UTC offset of the same time zone at that moment.
 - **`authoredOn` and `lastModified`:** the time of the import.
 - **`grove-scheduler-migrated-from`:** the id and the `effectiveFrom` of the old version, and the original start.
 
-**Assumption (A10):** these rules for finding the occurrence. A trial import with real data has to show whether they work.
+These rules were tested with random histories in the old scheduler's own database. An import of real data from an app hasn't been tried yet.
 
 ### Whose data it is
 
 The old store doesn't record which user it belongs to.
-It is only imported for the user who is signed in when the app first starts with the new scheduler.
+It is only imported for the first user who is signed in when the app registers its tasks with the migration (**assumption A26**). The device remembers this user.
+
+If another user signs in later, nothing is imported for them, unless the old store contains no completions any more. Whatever it records from then on belongs to the new user. This is the case after the data was [deleted](#the-old-store-stays-on-the-device), or if the last user had left their study, because `StudyManager` deletes its tasks and completions then.
+
+Tasks that have moved stay hidden in the old scheduler for all users of the device.
 
 ### The old store stays on the device
 
@@ -113,7 +143,7 @@ A later release may import the old versions of tasks too. To make this possible:
 
 - the old store is kept after the import,
 - every migrated completion notes which old version it came from, and
-- the old store is deleted when the user signs out, because it doesn't say whose data it is. If something hasn't been imported or sent yet, the app has to warn the user first.
+- the app deletes the old data when the user signs out, because it doesn't say whose data it is. The migration has a function for this. It also says which completions haven't been imported, so that the app can warn the user first.
 
 Such an import would also have to move the completions that were already migrated from the current version to the right old one. How to do this without breaking R4 is open.
 
@@ -136,8 +166,6 @@ Such an import would also have to move the completions that were already migrate
 | Completion policy `sameDay` | doesn't restrict anything, because it only checks that today is today | only on the day of the occurrence |
 | Completion policy `sameDayAfterStart` | from the start on, without an end, for the same reason | from the start until the end of that date |
 | A study changes the day of a one-time task that depends on the enrollment or another event | participants whose task already has a day keep it | the task moves for everyone, see [The start date](behavior.md#the-start-date) |
-
-Months that the old scheduler skipped show up as missed for existing users.
 
 These features of `GroveScheduler` don't have an equivalent yet:
 

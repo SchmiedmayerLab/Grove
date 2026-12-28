@@ -1,0 +1,158 @@
+<!--
+
+This source file is part of the Grove open-source project.
+
+SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+
+SPDX-License-Identifier: MIT
+
+-->
+
+# Decision log
+
+This document lists every decision that the maintainer of the scheduler has made about it, in the order in which they were made.
+[Decisions and open questions](decisions.md) explains the design and its reasons. This log records what was asked, which options there were, and what was chosen.
+For the terms used here, see the [overview](README.md#terms).
+
+How to read it:
+
+- **L** numbers count the entries of this log. They are never reused. **D**, **A**, **Q** and **R** numbers are explained in the [overview](README.md#status-labels).
+- "Recommended" marks the option that the author of the design suggested. The choice isn't always the same.
+- A dash in "Options" means that nobody asked. The requirement or the idea came from the maintainer.
+- An entry that a later one has replaced or narrowed says so. It stays in the log.
+
+Details that aren't in this log were filled in while writing or building. The ones that still have to be confirmed are listed as [assumptions](decisions.md#assumptions).
+
+## 10 December 2026: requirements
+
+| | Topic | Options | Decision | Where it is now |
+|---|---|---|---|---|
+| **L1** | Storage | – | It has to be exchangeable instead of being tied to SwiftData. Today, a user who reinstalls an app keeps everything on the server but loses the scheduler's state. | [Why a new scheduler](README.md#why-a-new-scheduler), [D6](decisions.md#d6-each-backend-owns-its-storage) |
+| **L2** | Several devices | – | All devices of a user show the same state. A task that is completed on one of them is completed on all. | [Why a new scheduler](README.md#why-a-new-scheduler) |
+| **L3** | Platforms | – | iOS first, and Android later with the same data. | [Shared and platform-specific parts](README.md#shared-and-platform-specific-parts) |
+| **L4** | Kinds of storage | – | In memory and on the device stay possible. Firebase is added, and a custom server that doesn't depend on Firebase. | [Backends](backends.md). The custom server is [planned](backends.md#custom-server-planned). |
+| **L5** | Existing users | – | Their data moves from the old scheduler to the new one, once per user. | [Migration](migration.md) |
+| **L6** | Compatibility with `GroveScheduler` | – | Neither all of its features nor the same programming interface are needed. | [What is different](migration.md#what-is-different) |
+| **L7** | Known problems | – | The redesign should fix them. The first one is that titles of tasks that are created from data are hard to translate. | [Texts and translations](behavior.md#texts-and-translations) |
+| **L8** | Old and new scheduler | – | Both exist next to each other for a while, so that an app can try the new one, or parts of it. This started as an idea. | [D14](decisions.md#d14-a-new-module-next-to-the-old-one), L48 |
+| **L9** | Format of schedules | – | Types of a platform, such as Apple's `Calendar.RecurrenceRule`, aren't stored any more. The scheduler gets its own format, and the same applies to other types. Whether dates are calculated with its own code or with the platform's calendar was left open. | **Replaced by L13:** the format is FHIR's `Timing`. How dates are calculated is assumption [A12](decisions.md#assumptions). |
+| **L10** | The existing Kotlin scheduler | – | It isn't a basis for the design. The new design will probably be ported to Android. | [D14](decisions.md#d14-a-new-module-next-to-the-old-one) |
+
+## 17 December 2026: FHIR
+
+| | Topic | Options | Decision | Where it is now |
+|---|---|---|---|---|
+| **L11** | Data model | – | The whole scheduler is built on the FHIR R4 resource `Task`. | **Refined by L12 to L14:** `Task` stands for completions, and `ServiceRequest` for definitions. [D2](decisions.md#d2-tasks-are-defined-by-servicerequest-and-task-only-stands-for-completions) |
+
+## 27 December 2026: the model
+
+| | Question or topic | Options | Decision | Where it is now |
+|---|---|---|---|---|
+| **L12** | Are open occurrences stored? | – | No. They are created in memory when they're needed. | [R2](README.md#rules-that-must-not-be-broken) |
+| **L13** | What has to be FHIR? | Only completions · Every stored record, including definitions | Everything. The scheduler also works with FHIR types internally. | [D1](decisions.md#d1-all-stored-data-is-fhir-r4), [R1](README.md#rules-that-must-not-be-broken) |
+| **L14** | How does an app define a task? | A Grove interface that produces the `ServiceRequest` (recommended) · The app builds the `ServiceRequest` itself | The Grove interface. This also settled that definitions are `ServiceRequest`s. | [D2](decisions.md#d2-tasks-are-defined-by-servicerequest-and-task-only-stands-for-completions), refined by L31 |
+| **L15** | What is the new scheduler? | – | A FHIR scheduler for iOS, not a new scheduler that also supports FHIR. Keeping the patterns of the old one matters less. | [D1](decisions.md#d1-all-stored-data-is-fhir-r4) |
+| **L16** | Which schedules are supported at first? | – | Those of today's scheduler are enough. Later it can be more, maybe everything that `Timing` can express. | [D15](decisions.md#d15-the-common-schedules-of-todays-scheduler-are-enough-at-first), narrowed by L51 |
+| **L17** | What do apps and views work with? | – | Small Swift types on top of FHIR. There will still be support for SwiftUI, and views never have to deal with FHIR's many optional fields. | [D13](decisions.md#d13-apps-use-small-grove-types-not-fhir-resources). The user interface isn't built yet. |
+| **L18** | What happens to old definitions? | – | They have to stay, because the history needs them. A completion should belong to the version that applied at that time. How versions work was left open. | [D3](decisions.md#d3-every-change-creates-a-new-version), settled by L42 |
+| **L19** | Can a server change tasks? | – | Yes. A server has to be able to add or change tasks for a single participant without the app. | [D5](decisions.md#d5-servers-can-add-and-change-tasks-without-the-app), [Servers that write resources](backends.md#servers-that-write-resources) |
+| **L20** | Who decides how a definition is updated? | – | Rather the scheduler than the backend. | [Who does what](backends.md#who-does-what) |
+| **L21** | Where does the start date of a schedule go? | – | Into an extension of its own, as today's scheduler has a separate start date too. This started as an idea. | [D4](decisions.md#d4-the-start-date-is-separate-from-the-active-period) |
+| **L22** | Does a new version keep the old start date, unless the app sets a certain one? | Keep it (recommended) · The app always sets it | Keep it. | [D4](decisions.md#d4-the-start-date-is-separate-from-the-active-period), [The start date](behavior.md#the-start-date) |
+| **L23** | Where is the format defined formally? | – | An idea, not a decision: the existing Grove implementation guide for FHIR could contain it. | Open question [Q3](decisions.md#open-questions) |
+
+## 27 December 2026: servers and storage
+
+| | Question or topic | Options | Decision | Where it is now |
+|---|---|---|---|---|
+| **L24** | A server has adapted a task for one participant. Does its version survive a later update of the study? | The server's version stays (recommended) · The study's update wins | The server's version stays. | **Narrowed by L25** |
+| **L25** | Who wins if a server and an app both change a task? | – | This stays undefined for now. The implementation may let the server win, but nobody should rely on it. | [D5](decisions.md#d5-servers-can-add-and-change-tasks-without-the-app), [What happens to each task](behavior.md#what-happens-to-each-task) |
+| **L26** | Does the scheduler keep its own copy of the data, and sync it through a small backend? | Own copy and sync (recommended) · Each backend stores the data | Own copy and sync. The maintainer had doubts about it right away. | **Replaced by L27** |
+| **L27** | Does each backend own its storage, with a shared helper for custom servers? | Each backend owns its storage (recommended) · Own copy and sync | Each backend owns its storage. | [D6](decisions.md#d6-each-backend-owns-its-storage) |
+| **L28** | What happens to changes that haven't been sent when the user deletes the app? | – | They are lost, and that is accepted. | [Accounts](behavior.md#accounts) |
+
+## 27 December 2026: behavior
+
+| | Question or topic | Options | Decision | Where it is now |
+|---|---|---|---|---|
+| **L29** | Does each task store its title in all languages? | All languages (recommended) · Only a key into the app's texts | Neither yet, localization isn't fully decided. Two things are fixed: tasks from data get a dictionary of translations, and an app with a fixed set of tasks should be able to use its string catalog, which is looked up while the app runs. | [Texts and translations](behavior.md#texts-and-translations), open question [Q4](decisions.md#open-questions) |
+| **L30** | Does 9:00 mean 9:00 wherever the user is? | Follow local time (recommended) · A fixed time zone | Follow local time. | [D7](decisions.md#d7-occurrences-follow-local-time), [R6](README.md#rules-that-must-not-be-broken) |
+| **L31** | What does the Swift interface return? | – | A small Grove type. The `ServiceRequest` has to be available, but it isn't what apps mainly work with. | [D13](decisions.md#d13-apps-use-small-grove-types-not-fhir-resources) |
+| **L32** | Can an app undo a completion in the first version? | Not in the first version (recommended) · Yes | Yes. | [D8](decisions.md#d8-completions-can-be-undone-and-each-one-has-its-own-id), [Undoing a completion](behavior.md#undoing-a-completion) |
+| **L33** | What happens to the result of an undone completion? | Left to the app (recommended) · The scheduler marks it | Left to the app. This has to be written down, so that it can be changed later. | [D9](decisions.md#d9-the-app-decides-what-happens-to-the-result-of-an-undone-completion) |
+| **L34** | Is it acceptable that a second device sometimes reminds the user of a finished task? | Yes, at first (recommended) · No, a server push is needed | A server push should be recommended and made attractive, but not required. | **Narrowed by L35** |
+| **L35** | Should Grove offer a ready-made cloud function for these pushes? | A ready-made function (recommended) · Only documentation | Neither. The case is ignored for now, because devices can pick up changes when they run in the background. | [D10](decisions.md#d10-reminders-are-scheduled-by-each-device-without-a-server-push), [Refreshing in the background](behavior.md#refreshing-in-the-background) |
+| **L36** | Is it enough to migrate completions and start dates, without old versions? | That's enough (recommended) · Import everything | That's enough. | [D11](decisions.md#d11-the-migration-imports-completions-and-start-dates-but-no-old-versions) |
+| **L37** | Old versions of tasks | – | A mode that imports everything may be added later. | [The old store stays on the device](migration.md#the-old-store-stays-on-the-device) |
+| **L38** | Is the rule for a task that follows another one part of its definition? | Part of the definition (recommended) · The app creates the task | Part of the definition. | [D12](decisions.md#d12-relative-schedules-belong-to-the-tasks-definition-and-come-later) |
+| **L39** | Does the switch from SwiftData to FHIR need more feedback? | – | No, it is settled. Two other questions wait for an answer in [Grove#83](https://github.com/SchmiedmayerLab/Grove/issues/83): whether a server has to accept a completion first, and how this fits the study guide. | [D1](decisions.md#d1-all-stored-data-is-fhir-r4), open questions [Q1 and Q2](decisions.md#open-questions) |
+| **L40** | Where is the design written down? | – | In the repository, as documents that are kept up to date. They should prepare the Android version, protect the rules when someone changes the iOS module, and help people and agents to understand the design. | [Overview](README.md) |
+| **L41** | Tasks that depend on another task, and events of an app as triggers | – | Both are needed at some point, but not in the first iteration. The documents have to describe them as planned. Events have to be stored for this. | [D12](decisions.md#d12-relative-schedules-belong-to-the-tasks-definition-and-come-later), [Relative schedules](occurrences.md#relative-schedules-planned), [Recorded events](occurrences.md#recorded-events) |
+
+## 27 December 2026: confirming the main assumptions
+
+The first draft of these documents contained 20 assumptions. The five most important ones, and one open question, were decided one by one.
+
+| | Question | Options | Decision | Where it is now |
+|---|---|---|---|---|
+| **L42** | Does every change to a task write a new `ServiceRequest`? | Always a new one (recommended) · Texts are edited in the existing one | Always a new one. | [D3](decisions.md#d3-every-change-creates-a-new-version), [R3](README.md#rules-that-must-not-be-broken) |
+| **L43** | Does every completion get its own id? | Its own id (recommended) · One per occurrence | Its own id. | [D8](decisions.md#d8-completions-can-be-undone-and-each-one-has-its-own-id), [R5](README.md#rules-that-must-not-be-broken) |
+| **L44** | When does a changed task apply? | From the next day (recommended) · Right away | Right away. "From the next day" has to be noted as a possible later change. | [D16](decisions.md#d16-changes-apply-right-away) |
+| **L45** | Do iOS and Android share one revision number per task set? | One shared number (recommended) · One per platform | One shared number. | [D17](decisions.md#d17-one-revision-number-for-all-platforms) |
+| **L46** | A study moves a task to another day. Who gets the new day? | Only new participants (recommended) · Everyone | Everyone. "Only new participants" has to be noted as a possible later change. | [D18](decisions.md#d18-when-a-study-moves-a-task-it-moves-for-everyone) |
+| **L47** | Does a participant who joins a study again start over? | Start over (recommended) · Continue | Both are supported, and the app decides, for example with an enum. This is a question for the app or for `GroveStudy`, not for the scheduler. | [D19](decisions.md#d19-the-app-decides-what-happens-when-a-participant-joins-a-study-again) |
+
+## 27 December 2026: before the core was built
+
+| | Question | Options | Decision | Where it is now |
+|---|---|---|---|---|
+| **L48** | What is the new module called? | `GroveFHIRScheduler` (recommended) · `GroveScheduler2` | `GroveFHIRScheduler`. | [D14](decisions.md#d14-a-new-module-next-to-the-old-one) |
+| **L49** | A task is due every month on the 31st. What happens in shorter months? | It is due on the last day (recommended) · The month is skipped | It is due on the last day. Skipping has to be noted as a possible later change. | [D20](decisions.md#d20-in-a-short-month-a-task-is-due-on-the-last-day) |
+| **L50** | On which day does a week start for "every 2 weeks"? | Always Monday (recommended) · Stored with each task | Always Monday. | [D21](decisions.md#d21-weeks-start-on-monday) |
+| **L51** | Can the first iteration leave out rare schedules, such as the third Wednesday of a month? | Leave them out for now (recommended) · Include them | Leave them out for now. | [D15](decisions.md#d15-the-common-schedules-of-todays-scheduler-are-enough-at-first), [Planned schedules](occurrences.md#planned-schedules) |
+| **L52** | A task starts on 1 January, but the app registers it on 10 January. What does the user see for the days before? | Nothing (recommended) · Missed occurrences | Nothing. | [D24](decisions.md#d24-a-new-task-has-no-occurrences-in-the-past) |
+| **L53** | What happens to a second result for an occurrence that is already done? | Both are stored (recommended) · Only the first one | Both are stored. | [D25](decisions.md#d25-a-second-result-is-stored-too) |
+| **L54** | How is "ends after 10 times" stored? | As an end date (recommended) · Left out for now | As an end date. Missed occurrences count too. | [D22](decisions.md#d22-ends-after-n-times-is-stored-as-an-end-date) |
+| **L55** | If a server closes an occurrence, does `cancelled` mean skipped, and `failed` closed without being done? | Yes, both (recommended) · Only `cancelled` is supported | Yes, both. A completion counts before them. | [D23](decisions.md#d23-a-server-can-close-an-occurrence) |
+
+## 28 December 2026: before Firebase and reminders were built
+
+| | Question | Options | Decision | Where it is now |
+|---|---|---|---|---|
+| **L56** | What are the two Firestore collections called? | `schedulerServiceRequests` and `schedulerTasks` (recommended) · `ServiceRequest` and `Task` · `groveServiceRequests` and `groveTasks` | `schedulerServiceRequests` and `schedulerTasks`. | [D26](decisions.md#d26-the-firestore-collections-are-called-schedulerservicerequests-and-schedulertasks) |
+| **L57** | When is the reminder for a task that takes the whole day and has no time of its own? | At 9:00 (recommended) · At 9:00, and the app can change it | At 9:00, and the app can change it. | [D27](decisions.md#d27-tasks-that-take-the-whole-day-remind-at-900-and-an-app-can-change-this) |
+| **L58** | How are reminders grouped? | One group per task (recommended) · One group for all · Each task decides | One group per task. | [D28](decisions.md#d28-reminders-are-grouped-by-task) |
+| **L59** | What happens as long as the app hasn't asked for the permission to send notifications? | They are delivered quietly (recommended) · There are no reminders | They are delivered quietly. An app can turn this off. | [D29](decisions.md#d29-reminders-start-quietly) |
+
+## 28 December 2026: before the migration was built
+
+| | Question | Options | Decision | Where it is now |
+|---|---|---|---|---|
+| **L60** | Which missed tasks do users still see from the time before the update? | Only certain ones (recommended) · All since the start, calculated with the current schedule · None | Only certain ones. They go back to the last time the task's schedule changed, so nothing that the user did shows up as missed. One-time tasks that are still open stay open. | [D30](decisions.md#d30-missed-occurrences-go-back-to-the-last-change-of-a-schedule), [The first day](migration.md#the-first-day) |
+| **L61** | Does an old completion that doesn't fit the new schedule exactly count for the same day? | Yes (recommended) · No, it stays separate | Yes. If there are several times on that day, the nearest free one counts. A one-time task that was done also counts if it has moved to another day that is already over. | [D31](decisions.md#d31-an-old-completion-counts-for-the-same-day), [Converting a completion](migration.md#converting-a-completion) |
+| **L62** | Who makes sure that the old scheduler doesn't show a moved task or remind about it? | `GroveScheduler` itself, with a small addition (recommended) · Each app | `GroveScheduler` itself. The addition has no effect in apps that don't migrate. | [D32](decisions.md#d32-the-old-scheduler-hides-moved-tasks-itself), [Stopping the old scheduler](migration.md#stopping-the-old-scheduler) |
+
+## Left open on purpose
+
+| Topic | State |
+|---|---|
+| Localization | Only the two requirements in L29 are fixed ([Q4](decisions.md#open-questions)). |
+| A server and an app both change a task | Undefined (L25). |
+| The result of an undone completion | Left to the app (L33). |
+| Joining a study again | Left to the app (L47). |
+| Whether a server has to accept a completion, and how the format fits the study guide | Waits for an answer in [Grove#83](https://github.com/SchmiedmayerLab/Grove/issues/83) (L39). |
+| A task follows another task that repeats. Does every completion get its own follow-up, or only the first one? | This was asked, but not answered. Until it is, "every completion" is part of assumption [A9](decisions.md#assumptions). |
+
+## Possible later changes
+
+The maintainer said that these may change or be added later. The reasons are in [Decisions and open questions](decisions.md#possible-later-changes).
+
+- More schedules, maybe everything that `Timing` can express (L16), and the rare ones (L51).
+- Another rule for tasks that a server and an app both change (L25).
+- The scheduler does something with the result of an undone completion (L33).
+- Servers send a push after a completion (L34, L35).
+- The migration imports everything (L37).
+- Tasks that depend on another task, and events of an app as triggers (L41).
+- Changes apply from the next day (L44).
+- A study moves a task only for new participants (L46).
+- Months without the wanted day are skipped (L49).

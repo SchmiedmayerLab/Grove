@@ -142,6 +142,8 @@ An app has three choices:
 | sets a start date | that date | use the date that the app sets. A different date is a change. |
 | sets an initial start date (**assumption A14**) | that date | keep the stored one. It is never compared. |
 
+If an app doesn't set a start date, but a [first day](#writing-a-first-version) in the past, the schedule counts from that day.
+
 A task has been registered if a revision has written a version of it, also if that version is `entered-in-error` because it was ended on its first day. In row 6, the start date therefore comes from the last written version, if its schedule can be read, also if something else in it isn't valid. Otherwise, a task that is due once would come back if the user leaves a study on the first day and resumes it later.
 
 **A study** sets a start date, which is the date of the enrollment plus an offset.
@@ -150,14 +152,16 @@ If a new study revision changes the offset, the task moves for all participants,
 This only works if all devices calculate the same date. The enrollment therefore has to be stored once per user as a plain date, not as a point in time. Otherwise, two devices in different time zones get different dates, and the task moves back and forth.
 Where this date is stored is part of [Q7](decisions.md#open-questions).
 
-**An initial start date** is only for tasks that come from the old scheduler, see [Migration](migration.md#start-dates). Every device has its own old start date there, and the first one that is stored applies to all of them.
+**An initial start date** is only for tasks that come from the old scheduler, see [Migration](migration.md#the-start-date). Every device has its own old start date there, and the first one that is stored applies to all of them.
 
 ### Writing a first version
 
 The active period begins today, or on the start date if that is in the future ([D24](decisions.md#d24-a-new-task-has-no-occurrences-in-the-past)).
 A new task therefore has no occurrences in the past, even if its start date is.
 
-An app that restores a schedule that the user already had, such as during the [migration](migration.md), will be able to pass an earlier first day. This isn't implemented yet.
+An app that restores a schedule that the user already had, such as during the [migration](migration.md#the-first-day), can pass an earlier first day.
+The active period then begins on that day, or on the start date if that is later. The first day is only used for a first version, and is never compared.
+A task that is over is then written too, if it was due on or after its first day. Without the first day, it would be left out, see [Versions that would never have an occurrence](#versions-that-would-never-have-an-occurrence).
 
 ### Ending a version
 

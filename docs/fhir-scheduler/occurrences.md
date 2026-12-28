@@ -181,7 +181,7 @@ It is never used to reject or hide a completion that is already stored.
 Some tasks depend on something that happened: "take the survey 3 days after the walking test", or "ask about side effects every week, starting on the day of the first dose".
 What happened is called the trigger.
 
-It is decided that the rule belongs to the task's definition, and that an app doesn't create follow-up tasks itself.
+It is decided that the rule belongs to the task's definition. An app can still create tasks by itself in special cases.
 The rest of this section is a proposal (**assumption A9**).
 
 ### Format

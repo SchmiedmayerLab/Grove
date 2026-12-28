@@ -60,7 +60,8 @@ If the wording changes later, a second `ServiceRequest` replaces the first one, 
 | [Firebase backend](backends.md#firebase) with its security rules | implemented in `GroveFirebaseFHIRScheduler`, and tested with the Firestore emulator |
 | [Reminders](behavior.md#reminders) and refreshing in the background | implemented for iOS. On macOS and watchOS, there are reminders, but no refresh in the background. |
 | Texts from an app's [string catalog](behavior.md#texts-and-translations) | not yet |
-| User interface, [migration](migration.md) and the use in `GroveStudy` | not yet |
+| [Migration](migration.md) from `GroveScheduler` | implemented in `GroveSchedulerMigration`, and tested with the old scheduler's own database. A study's tasks can't move yet, because `GroveStudy` doesn't use the new scheduler. |
+| User interface, and the use in `GroveStudy` | not yet |
 
 ## Documents
 
@@ -72,6 +73,7 @@ If the wording changes later, a second `ServiceRequest` replaces the first one, 
 | [Backends](backends.md) | What must a storage backend do, and what may it leave out? |
 | [Migration](migration.md) | How does data move over from `GroveScheduler`, and what is different? |
 | [Decisions and open questions](decisions.md) | Why was it designed this way, what was rejected, and what is still undecided? |
+| [Decision log](decision-log.md) | Who was asked what, when, and what was chosen? |
 
 ## Terms
 
@@ -134,7 +136,7 @@ The Swift code in these documents shows the intent. Where a part is implemented,
 - **Assumption** marks a detail that was filled in while writing, and that nobody has confirmed yet. All of them are numbered and listed in [Decisions and open questions](decisions.md#assumptions).
 - Everything else is decided.
 
-Numbers refer to these lists: **R** are the rules above, **B** the [guarantees of a backend](backends.md#what-every-backend-guarantees), and **D**, **A** and **Q** the [decisions, assumptions and open questions](decisions.md).
+Numbers refer to these lists: **R** are the rules above, **B** the [guarantees of a backend](backends.md#what-every-backend-guarantees), and **D**, **A** and **Q** the [decisions, assumptions and open questions](decisions.md). **L** are the entries of the [decision log](decision-log.md).
 
 The format may be published as a FHIR implementation guide, which is an open question ([Q3](decisions.md#open-questions)).
 Until it is published somewhere, all extension and code system URLs in these documents are proposals.
@@ -144,6 +146,6 @@ After that, the published format is authoritative, and these documents explain i
 
 1. **Change the documents and the code in the same pull request.** This applies to the data format, the calculation of occurrences, the backend guarantees and all rules above.
 2. **Don't reuse or renumber rules and decisions.** Mark an outdated one as replaced and link to its successor.
-3. **Record why.** A new decision gets an entry in [Decisions and open questions](decisions.md) with the reason and the rejected alternatives.
+3. **Record why.** A new decision gets an entry in [Decisions and open questions](decisions.md) with the reason and the rejected alternatives. Every decision of the maintainer also gets a row in the [decision log](decision-log.md), with the question and all options.
 4. **Ask whether data already exists.** Until the first app ships with this scheduler, the format can change freely. After that, a change must keep every stored resource readable.
 5. **Update the "planned" and "not implemented" notes** when something gets built.

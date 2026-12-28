@@ -34,7 +34,7 @@ The scheduler is meant as a FHIR scheduler for apps, not as an existing schedule
 - `Task` for the definition, with the schedule as an input value. No other FHIR software would find the schedule there.
 - One stored `Task` per occurrence whose status is updated. Repeating tasks have endless occurrences, and the stored ones go out of date.
 
-A completion points to its version with `focus`, which FHIR describes as the request that a `Task` works on. `basedOn` is for a higher-level request that led to it.
+A completion points to its version with `focus`, which FHIR describes as the request that a `Task` works on. `basedOn` is for a higher-level request that led to it (assumption A25).
 
 ### D3: Every change creates a new version
 
@@ -98,6 +98,7 @@ Firestore doesn't avoid this by itself: it only delivers changes while the app i
 
 ### D11: The migration imports completions and start dates, but no old versions
 
+See D30 to D32 for what this means for users.
 Two devices have two separate histories of versions, which are hard to merge. Completions can simply be added together.
 The old store is kept so that a later release can import more.
 
@@ -113,11 +114,13 @@ This isn't part of the first iteration, and neither are recorded events as trigg
 
 Most FHIR fields are optional, even those the scheduler requires.
 Checking a resource once when it's loaded keeps this out of apps and user interfaces.
+Views in SwiftUI will use the same types.
 
 ### D14: A new module next to the old one
 
 Apps can try the new scheduler, or parts of it, without rewriting everything at once.
 The module is called `GroveFHIRScheduler`, which still fits when the old one is gone.
+It doesn't need all features of the old one, or the same programming interface.
 
 There is a Kotlin port of `GroveScheduler`. It is not a basis for this design, and the new scheduler doesn't have to be compatible with it.
 
@@ -182,7 +185,7 @@ If there is a completion as well, the occurrence counts as done.
 A task applies from the day on which it is registered for the first time, even if its start date is earlier.
 Otherwise, days on which the user couldn't know about the task would show up as missed.
 
-The exception is a schedule that the user already had elsewhere, such as in the old scheduler. The app will be able to pass its first day.
+The exception is a schedule that the user already had elsewhere, such as in the old scheduler. The app can pass its first day.
 
 ### D25: A second result is stored too
 
@@ -193,21 +196,54 @@ The occurrence still counts as done once, and no result is lost.
 
 They are below the user's document. iOS, Android and servers use the same names.
 
-*Rejected:* the plain FHIR names `ServiceRequest` and `Task`. The scheduler reads everything in its collections, so an app couldn't use these names for anything else.
+*Rejected:*
+
+- The plain FHIR names `ServiceRequest` and `Task`. The scheduler reads everything in its collections, so an app couldn't use these names for anything else.
+- `groveServiceRequests` and `groveTasks`. These names don't say which part of Grove the data belongs to.
 
 ### D27: Tasks that take the whole day remind at 9:00, and an app can change this
 
 It is one setting per app, and a task can still have its own time. The setting isn't stored with the tasks, so all platforms have to use the same one.
 
+*Rejected:* always 9:00, without a setting.
+
 ### D28: Reminders are grouped by task
 
 All reminders of a task form one stack in the notification center. The format needs no field for this.
 
-*Rejected:* letting each task choose its group, as in `GroveScheduler`. It would need a field in the format that is hard to remove later.
+*Rejected:*
+
+- Letting each task choose its group, as in `GroveScheduler`. It would need a field in the format that is hard to remove later.
+- One group for all tasks.
 
 ### D29: Reminders start quietly
 
 As long as the user hasn't decided about notifications, the scheduler asks iOS for the permission to deliver quietly. The user isn't asked, and reminders appear in the notification center without a sound or a banner. This is how `GroveScheduler` does it too. An app can turn it off.
+
+*Rejected:* no reminders until the app has asked for the permission.
+
+### D30: Missed occurrences go back to the last change of a schedule
+
+The new scheduler only knows the current schedule of a task that comes from the old one (D11). A task therefore applies from the first day on which its current schedule describes correctly when it was due.
+Tasks that are due once stay open until the user does them.
+
+*Rejected:*
+
+- Calculating the whole history with the current schedule. The study of My Heart Counts has changed its schedules several times, so users would see surveys as missed that they did on another day.
+- No missed occurrences from before the update. Tasks that a user could still do would disappear.
+
+### D31: An old completion counts for the same day
+
+If the time of a task has changed, its old completions don't fit any occurrence exactly. They then count for the nearest free time on the same day.
+A task that is due once and was done counts as done, also if it has moved to another day that is over.
+
+*Rejected:* keeping such completions separate. The same day would show the task twice, once as done and once as missed.
+
+### D32: The old scheduler hides moved tasks itself
+
+`GroveScheduler` got a small addition for this. It has no effect in apps that don't migrate, and no app can forget to do it.
+
+*Rejected:* leaving `GroveScheduler` as it is. Every app would have to filter its lists and its reminders.
 
 ## Possible later changes
 
@@ -229,22 +265,23 @@ These were decided one way, but may be changed later. Don't build anything that 
 
 These details were filled in while writing these documents.
 Confirm or change them, and then move them to the decisions. Until the first app ships with the scheduler, all of them can still be changed.
-Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became D20, D21, D15, D22 and D23, A15 became D24, A16 became D27, A17 became part of D3, A18 part of D8, and A20 became D25.
+Missing numbers have been decided: A1 became D16, A2 became D17, A4 to A8 became D20, D21, D15, D22 and D23, A15 became D24, A16 became D27, A17 became part of D3, A18 part of D8, A20 became D25, and A10 became D31.
 
 | | Assumption | Where |
 |---|---|---|
 | **A3** | Versions written by the scheduler have an id derived from the user, the task, the run and the revision. | [Ids](data-format.md#ids) |
 | **A9** | The format and the rules for relative schedules. In particular, every completed occurrence gets its own follow-up. | [Relative schedules](occurrences.md#relative-schedules-planned) |
-| **A10** | How a migrated completion finds its occurrence. | [Converting a completion](migration.md#converting-a-completion) |
 | **A11** | The names of all extensions, code systems and codes. | [Data format](data-format.md) |
 | **A12** | Every platform calculates dates with its own implementation of the rules, not with its calendar library. | [Calculating occurrences](occurrences.md#calculating-occurrences) |
 | **A13** | A local time that doesn't exist moves forward, and one that exists twice is the first one. An occurrence never ends before it starts. | [From local time to a point in time](occurrences.md#from-local-time-to-a-point-in-time) |
-| **A14** | A task that comes from the old scheduler can have an initial start date, which is never compared later. | [The start date](behavior.md#the-start-date) |
+| **A14** | A task that comes from the old scheduler can have an initial start date and a first day, which are never compared later. | [The start date](behavior.md#the-start-date) |
 | **A19** | No stored name contains the name of the Swift module (R13). | [Rules](README.md#rules-that-must-not-be-broken) |
 | **A21** | A task set has a run, which increases when the set is resumed. Runs count before revisions. | [Ending and resuming a task set](behavior.md#ending-and-resuming-a-task-set) |
 | **A22** | When a user signs out, the scheduler forgets which task sets were registered. | [Accounts](behavior.md#accounts) |
 | **A23** | The backend on the device keeps one file per user, with one FHIR `Bundle` per line for each call to `save`. | [On the device](backends.md#on-the-device) |
 | **A24** | The mark that ends a version contains an id for the change, so that a server can tell a slower device from a repeated change. | [Registration mark](data-format.md#registration-mark) |
+| **A25** | A completion points to its version with `focus`, and not with `basedOn`. | [A completion (`Task`)](data-format.md#a-completion-task) |
+| **A26** | The data of the old scheduler belongs to the first user who is signed in when the app registers its tasks. | [Whose data it is](migration.md#whose-data-it-is) |
 
 ## Open questions
 
