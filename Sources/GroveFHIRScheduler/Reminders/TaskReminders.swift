@@ -262,13 +262,12 @@ extension TaskReminders {
             }
             if lock !== self.lock {
                 // The reminder can have arrived after the ones of the user were removed, and can even be visible already.
-                if let subject = scheduler?.subject, subject.unicodeScalars.elementsEqual(state.subject.unicodeScalars) {
-                    // The same user is signed in again. Their next update decides whether the reminder is still right.
-                    updateSoon()
-                } else {
+                if scheduler?.subject.map({ $0.unicodeScalars.elementsEqual(state.subject.unicodeScalars) }) != true {
                     await center.removePending([request.identifier])
                     await center.removeDelivered([request.identifier])
                 }
+                // The same user can be signed in again, also since the removal has begun. Their next update decides whether the reminder is right.
+                updateSoon()
                 return
             }
         }

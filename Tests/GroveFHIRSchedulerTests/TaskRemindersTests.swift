@@ -37,6 +37,9 @@ struct TaskRemindersTests {
         /// What happens to the next notification that is added, after the test has continued it.
         var slowResult: SlowResult?
         var adding: CheckedContinuation<Void, Never>?
+        /// Whether the next removal takes until the test continues it.
+        var isRemovalSlow = false
+        var removing: CheckedContinuation<Void, Never>?
         /// How often the system is asked for time in the background at the moment.
         var numberOfBackgroundTimes = 0
 
@@ -86,6 +89,10 @@ struct TaskRemindersTests {
         }
 
         func removePending(_ ids: Set<String>) async {
+            if isRemovalSlow, !ids.isEmpty {
+                isRemovalSlow = false
+                await withCheckedContinuation { removing = $0 }
+            }
             requests = requests.filter { !ids.contains($0.key) }
         }
 
@@ -421,8 +428,43 @@ struct TaskRemindersTests {
         }
         scheduler.connect(to: backend)
         #expect(await scheduler.refresh())
+        // Nothing else updates the reminders after this.
+        try await _Concurrency.Task.sleep(for: .milliseconds(400))
         #expect(center.summary == ["01-04 09:00 Title"])
         center.adding?.resume()
+        for _ in 0..<40 {
+            try await _Concurrency.Task.sleep(for: .milliseconds(10))
+            #expect(center.summary == ["01-04 09:00 Title"])
+        }
+    }
+
+    /// The same user can sign in again while a reminder that arrived too late is being removed.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func reminderThatIsRemovedWhileTheSameUserConnectsAgainComesBack() async throws {
+        let center = try #require(center as? Center)
+        let backend = InMemorySchedulerBackend()
+        let scheduler = makeScheduler(backend)
+        let reminders = TaskReminders()
+        reminders.start(for: scheduler, with: center, constraint: nil)
+        scheduler.use(reminders)
+        center.slowResult = .isPending
+        try await scheduler.register([task("a", count: 1)], as: Self.set, revision: 1)
+        while center.adding == nil {
+            await _Concurrency.Task.yield()
+        }
+        scheduler.disconnect()
+        try await _Concurrency.Task.sleep(for: .milliseconds(50))
+        center.isRemovalSlow = true
+        center.adding?.resume()
+        while center.removing == nil {
+            await _Concurrency.Task.yield()
+        }
+        scheduler.connect(to: backend)
+        #expect(await scheduler.refresh())
+        // Nothing else updates the reminders after this.
+        try await _Concurrency.Task.sleep(for: .milliseconds(400))
+        center.removing?.resume()
         try await _Concurrency.Task.sleep(for: .milliseconds(400))
         #expect(center.summary == ["01-04 09:00 Title"])
     }
