@@ -86,9 +86,10 @@ package struct MovedTasks: Codable, Hashable, Sendable {
     ///
     /// - Parameters:
     ///   - date: When the version was created.
+    ///   - firstDate: When the first version of the task was created. If the user before didn't have it, the task was deleted and created again since.
     ///   - task: The id of the task.
-    package func owner(ofVersionFrom date: Date, of task: String) -> User? {
-        users.last { $0.earlierVersions[task]?.contains(date) != true }
+    package func owner(ofVersionFrom date: Date, inTaskFrom firstDate: Date, id task: String) -> User? {
+        users.last { $0.earlierVersions[task]?.isSuperset(of: [firstDate, date]) != true }
     }
 
     package mutating func insert(_ id: String) {

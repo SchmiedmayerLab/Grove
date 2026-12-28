@@ -70,6 +70,8 @@ struct SchedulerState: Sendable {
     private(set) var unsupported: [FHIRScheduler.Issue.UnsupportedResource] = []
     /// The ids of everything that is stored about occurrences, also of records that are `entered-in-error` or not supported.
     private(set) var recordIDs: Set<String> = []
+    /// The versions of another scheduler whose completions were imported, also if the user has undone them since.
+    private(set) var importedVersions: Set<EarlierVersion> = []
     /// The tasks that the app has registered since it was started. The texts of all others are the stored ones.
     private(set) var registeredTasks: Set<TaskIdentifier> = []
 
@@ -134,6 +136,9 @@ struct SchedulerState: Sendable {
     private mutating func add(_ task: ModelsR4.Task) {
         if let id = task.id?.value?.string {
             recordIDs.insert(id)
+        }
+        if let version = EarlierVersion(of: task) {
+            importedVersions.insert(version)
         }
         guard task.status.value != .enteredInError else {
             return

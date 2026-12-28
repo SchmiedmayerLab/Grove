@@ -407,11 +407,13 @@ struct FollowUpMigrationTests {
     }
 
     /// `StudyManager` deletes all tasks when a user leaves the study, and creates them again for the next one.
+    ///
+    /// In the second case, the clock was ahead when the first user did an ECG, so a version of theirs has the same date as one of the next user.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    @Test
-    func nextUserHasTheirOwnSeries() async throws {
+    @Test(arguments: [[-12, -10, -7, -2], [-12, -10, 6, 11]])
+    func nextUserHasTheirOwnSeries(days: [Int]) async throws {
         let participant = try Participant(joinedOn: -13, backend: OnDeviceSchedulerBackend(subject: "Patient/a", persistence: .inMemory))
-        for day in [-12, -10, -7, -2] {
+        for day in days {
             try participant.complete(day == -12 ? "first" : "ecg", on: day, hour: 9)
         }
         let device = participant.device
@@ -471,6 +473,26 @@ struct FollowUpMigrationTests {
         #expect(try participant.device.old.context.fetch(.init(predicate: #Predicate<Outcome> { _ in true })).isEmpty)
         try await participant.migrate()
         #expect(participant.occurrences == (isUndone ? ["first 3 open"] : ["first 3 skipped", "ecg 8 open"]))
+    }
+
+    /// The user skipped the ECG on the day of the last one, so the old scheduler created no other one, and the outcome stayed until after the migration.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [false, true])
+    func eventWhoseOutcomeWasImportedIsNotRestored(isUndone: Bool) async throws {
+        let participant = try Participant(joinedOn: -3)
+        try participant.complete("first", on: -2, hour: 13)
+        try participant.complete(on: -2, hour: 15, reason: "noWatch")
+        try await participant.migrate()
+        #expect(participant.occurrences == ["first -2 done", "ecg 3 skipped", "ecg 8 open"])
+        if isUndone {
+            let occurrence = try #require(participant.device.new.occurrences(on: participant.device.today.adding(days: 3)).first)
+            try await participant.device.new.undoSkipping(occurrence)
+        }
+        // Something else that the ECG follows creates another one, which deletes the outcome.
+        try participant.device.createOldTask("ecg", since: -1, .once(at: Device.date(4, hour: 12)))
+        #expect(try participant.device.old.context.fetch(.init(predicate: #Predicate<Outcome> { _ in true })).count == 1)
+        try await participant.migrate()
+        #expect(participant.occurrences == (isUndone ? ["first -2 done", "ecg 3 open"] : ["first -2 done", "ecg 3 skipped", "ecg 8 open"]))
     }
 
     /// The ECG was a daily task before the study changed it.

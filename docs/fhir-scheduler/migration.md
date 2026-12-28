@@ -138,6 +138,7 @@ So a completion is restored if there is none, and if the next event was created 
 If several tasks have got an event at the same time, the user did the one that has a completion, or else the one that was due first. "At the same time" means within a minute, because `StudyManager` creates the events a moment after the completion.
 
 A restored completion is marked with `restored`, because the old scheduler doesn't say whether the user did or skipped the event. It is imported as done (**assumption A29**).
+Nothing is restored for an event for which something was imported before, also if the user has undone it since. The imported `Task` names the old version for this.
 
 **Accepted:**
 
@@ -197,7 +198,7 @@ The old store doesn't record which user it belongs to. The device therefore reco
 This doesn't compare when something was completed, because the clock of the device can have been wrong. The owner is stored with the old completion.
 If the sign-in can't be recorded at that moment, it is recorded as soon as possible. Only then does the time decide who completed what in the meantime.
 
-A restored completion has no owner of its own. It belongs to whoever was signed in when the version was created that shows it. For this, the device also records which versions there were when someone signed in.
+A restored completion has no owner of its own. It belongs to whoever was signed in when the version was created that shows it. For this, the device also records which versions there were when someone signed in. If the task was deleted and created again since, all of its versions belong to the user who is signed in then.
 
 A completion is only imported for its owner, whenever that is. So it doesn't matter whether the first user ever reached the server.
 

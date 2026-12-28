@@ -211,7 +211,8 @@ extension MovingTasks {
         guard earliestDate.map({ $0 <= LocalDate(version.effectiveFrom) }) ?? true else {
             return false
         }
-        return scheduler.movedTasks.owner(ofVersionFrom: version.effectiveFrom, of: version.id)?.hasID(user) ?? true
+        let owner = scheduler.movedTasks.owner(ofVersionFrom: version.effectiveFrom, inTaskFrom: version.firstVersion.effectiveFrom, id: version.id)
+        return owner?.hasID(user) ?? true
     }
 
     /// Reads a task that follows others.
@@ -304,7 +305,7 @@ extension EarlierCompletion {
             time: times.time(of: start),
             completedAt: date,
             timeZone: times.timeZone,
-            origin: Origin(task: task.id, effectiveFrom: task.effectiveFrom, start: start, isRestored: true),
+            origin: Origin(task: task.id, effectiveFrom: task.effectiveFrom, start: start, restoredFrom: versions.map(\.effectiveFrom)),
             triggeredAt: triggeredAt
         )
     }

@@ -33,6 +33,12 @@ struct CompletionImport: Sendable {
     ///   - completions: All completions of the other scheduler, also those that are stored already.
     ///   - state: What is stored. A task without any version is left out, because its completions would have nothing to point to.
     func resources(for completions: [EarlierCompletion], in state: SchedulerState) -> [ModelsR4.Task] {
+        // A completion that was restored must never replace what was imported for the same event, such as that the user has skipped it.
+        let completions = completions.filter { completion in
+            state.recordIDs.contains(completion.id) || !completion.origin.restoredFrom.contains { date in
+                EarlierVersion(of: completion.origin.task, from: date).map(state.importedVersions.contains) ?? false
+            }
+        }
         var state = state
         var resources: [ModelsR4.Task] = []
         var followUps: [EarlierCompletion] = []
@@ -158,7 +164,10 @@ struct CompletionImport: Sendable {
         // The time zone of such a task is unknown, so its old date can be wrong by one day.
         let oneTimeSchedules = history.versions.compactMap { $0.supported?.storedSchedule }.filter { $0.rhythm == .once }
         let oneTimeDates = oneTimeSchedules.compactMap(\.startDate)
-            .filter { history.version(on: $0)?.supported?.storedSchedule.rhythm == .once }
+            // The version that applies there can also repeat, or follow others.
+            .filter { date in
+                (history.version(on: date)?.supported?.storedSchedule).map { $0.rhythm == .once && $0.triggers.isEmpty } ?? false
+            }
             .filter { $0 < today || abs($0.dayNumber - completion.date.dayNumber) <= 1 }
         return Set(oneTimeDates + [completion.date])
             .flatMap { history.scheduledOccurrences(of: task, on: $0) }
@@ -210,7 +219,7 @@ extension EarlierCompletion.Origin {
                 parts.append(Extension(url: url, value: .dateTime(FHIRPrimitive(dateTime))))
             }
         }
-        if isRestored {
+        if !restoredFrom.isEmpty {
             parts.append(Extension(url: SchedulerFormat.Part.restored, value: .boolean(true)))
         }
         return parts.isEmpty ? nil : Extension(extension: parts, url: SchedulerFormat.Extension.migratedFrom)

@@ -6,8 +6,40 @@
 // SPDX-License-Identifier: MIT
 //
 
+import FHIRModelsExtensions
 package import Foundation
+import GroveFHIRContract
 package import ModelsR4
+
+
+/// A version of a task in another scheduler, as it is noted in a completion that was imported.
+@available(iOS 18, macOS 15, watchOS 11, *)
+struct EarlierVersion: Hashable, Sendable {
+    /// The id of the task in the other scheduler.
+    private let task: String
+    /// When the version began, in milliseconds.
+    private let effectiveFrom: PointInTime
+
+    init?(of task: String, from date: Date) {
+        guard let effectiveFrom = try? ExchangeInstant.fhirDateTime(date).pointInTime else {
+            return nil
+        }
+        self.task = task
+        self.effectiveFrom = effectiveFrom
+    }
+
+    /// Reads the version to which a stored `Task` belongs, or returns `nil` if it wasn't imported.
+    init?(of resource: ModelsR4.Task) {
+        guard let origin = resource.extensions(named: SchedulerFormat.Extension.migratedFrom).first,
+              case .string(let task) = origin.extensions(named: SchedulerFormat.Part.task).first?.value, let task = task.value?.string,
+              case .dateTime(let date) = origin.extensions(named: SchedulerFormat.Part.effectiveFrom).first?.value,
+              let effectiveFrom = date.value?.pointInTime else {
+            return nil
+        }
+        self.task = task
+        self.effectiveFrom = effectiveFrom
+    }
+}
 
 
 /// What another scheduler has recorded about an event that the user has done or skipped, and that moves to this one.
@@ -21,14 +53,14 @@ package struct EarlierCompletion: Hashable, Sendable {
         let effectiveFrom: Date
         /// The start of the event that was completed.
         let start: Date
-        /// Whether the other scheduler has deleted the completion, so that it was found by what happened afterwards.
-        let isRestored: Bool
+        /// When all versions of the task with this event began, if the other scheduler has deleted the completion. It was found by what happened afterwards.
+        let restoredFrom: [Date]
 
-        package init(task: String, effectiveFrom: Date, start: Date, isRestored: Bool = false) {
+        package init(task: String, effectiveFrom: Date, start: Date, restoredFrom: [Date] = []) {
             self.task = task
             self.effectiveFrom = effectiveFrom
             self.start = start
-            self.isRestored = isRestored
+            self.restoredFrom = restoredFrom
         }
     }
 

@@ -92,16 +92,20 @@ struct FollowUpImportTests {
         }
     }
 
-    /// A user whose ECG gets another schedule on 10 January.
+    /// A user whose ECG gets other schedules, each on a certain day.
     @available(iOS 18, macOS 15, watchOS 11, *)
-    private static func device(_ first: TaskSchedule, then second: TaskSchedule) throws -> Device {
+    private static func device(_ schedules: [(LocalDate, TaskSchedule)]) throws -> Device {
         var device = try Device()
         device.store = ResourceStore()
-        for (index, (today, schedule)) in [("2027-01-01" as LocalDate, first), ("2027-01-10", second)].enumerated() {
+        for (index, (today, schedule)) in schedules.enumerated() {
             let now = try ExchangeInstant.fhirDateTime(TimeZone.gmt.date(of: today, at: "08:00"))
             let planner = RegistrationPlanner(subject: "Patient/x", identifierSystem: Device.system, today: today, now: now)
             let revision = FHIRScheduler.TaskSetRevision(set: "https://example.org/my-app/task-sets/main", run: 1, revision: index)
-            for changes in planner.plan(registering: [TaskDefinition(id: "ecg", title: "\(index)", schedule: schedule)], as: revision, in: device.state).units {
+            let tasks = [
+                TaskDefinition(id: "first", title: "First", schedule: .once(on: "2027-01-09", at: "12:00")),
+                TaskDefinition(id: "ecg", title: "\(index)", schedule: schedule)
+            ]
+            for changes in planner.plan(registering: tasks, as: revision, in: device.state).units {
                 try device.store.apply(changes)
             }
         }
@@ -166,7 +170,7 @@ struct FollowUpImportTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func taskThatRepeatsNow() throws {
-        var device = try Self.device(.once(starting: .after("first", days: 5)), then: .daily(at: "09:00", "12:00"))
+        var device = try Self.device([("2027-01-01", .once(starting: .after("first", days: 5))), ("2027-01-10", .daily(at: "09:00", "12:00"))])
         try device.load([try Device.completion("a", due: 20, on: 20)])
         let occurrences = device.state.occurrences(in: "2027-01-20"..."2027-01-20")
         #expect(occurrences.map(\.time) == ["09:00", "12:00"])
@@ -180,9 +184,27 @@ struct FollowUpImportTests {
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test
     func taskThatFollowsOthersNow() throws {
-        var device = try Self.device(.once(on: "2027-01-08", at: "12:00"), then: .once(at: "12:00", starting: .after("first", days: 5)))
+        var device = try Self.device([
+            ("2027-01-01", .once(on: "2027-01-08", at: "12:00")),
+            ("2027-01-10", .once(at: "12:00", starting: .after("first", days: 5)))
+        ])
         try device.load([try Device.completion("a", due: 8, on: 8, after: 1)])
-        #expect(device.occurrences == ["ecg 8 done"])
+        #expect(device.occurrences == ["ecg 8 done", "first 9 open"])
+    }
+
+    /// If only the first completion was stored before the import was interrupted, the second one still gets the same occurrence.
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test(arguments: [0, 1])
+    func interruptedImportOfAFixedDate(count: Int) throws {
+        var device = try Self.device([
+            ("2027-01-01", .once(on: "2027-01-08", at: "12:00")),
+            ("2027-01-05", .once(on: "2027-01-13", at: "12:00")),
+            ("2027-01-09", .once(at: "12:00", starting: .after("first", days: 4)))
+        ])
+        let first = try Device.completion("a", of: "first", due: 9, on: 9)
+        try device.load(count == 0 ? [] : [first])
+        try device.load([first, try Device.completion("b", due: 8, on: 8, after: 1)])
+        #expect(device.occurrences == ["ecg 8 done", "first 9 done", "ecg 13 open"])
     }
 
     /// The user did the first one in Los Angeles, where it was still the day before, and has registered the tasks in Auckland.
