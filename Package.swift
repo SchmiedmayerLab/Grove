@@ -864,6 +864,10 @@ var targets: [Target] = [
             .target(name: "Grove"),
             .target(name: "GroveFoundation"),
             .target(name: "GroveLocalization"),
+            .target(
+                name: "GroveNotifications",
+                condition: .when(platforms: [.macOS, .macCatalyst, .iOS, .tvOS, .watchOS, .visionOS])
+            ),
             .target(name: "GroveFHIRContract"),
             .target(name: "FHIRModelsExtensions"),
             .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition),
@@ -893,7 +897,7 @@ var targets: [Target] = [
             .target(name: "GroveTesting"),
             .product(name: "ModelsR4", package: "FHIRModels", condition: fhirModelsCondition)
         ],
-        exclude: testTargetExcludes("GroveFHIRSchedulerTests"),
+        exclude: testTargetExcludes("GroveFHIRSchedulerTests", additional: ["UITests"]),
         resources: [
             .process("Resources")
         ],

@@ -135,7 +135,12 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     private var backendIssues: [SchedulerIssue] = []
 
     @ObservationIgnored private let logger = Logger(subsystem: "org.grovealliance.scheduler", category: "FHIRScheduler")
-    @ObservationIgnored private let environment: Environment
+    @ObservationIgnored let environment: Environment
+    #if canImport(Darwin)
+    // Grove only provides it when it configures the scheduler, so everything else uses `reminders`.
+    @ObservationIgnored @Dependency(TaskReminders.self) private var remindersModule
+    @ObservationIgnored private var reminders: TaskReminders?
+    #endif
     /// The backend to connect to when Grove configures the module.
     @ObservationIgnored private var initialBackend: (any SchedulerBackend)?
     @ObservationIgnored private var connection: Connection?
@@ -167,6 +172,11 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
     /// Whether the scheduler is connected to the data of a user.
     public var isConnected: Bool {
         snapshot != nil
+    }
+
+    /// The tasks and completions of the user, or `nil` as long as they aren't there.
+    var connectedState: SchedulerState? {
+        isConnected ? state : nil
     }
 
     /// Whether everything that the server had when the scheduler connected has arrived on this device.
@@ -210,8 +220,19 @@ public final class FHIRScheduler: Module, EnvironmentAccessible {
 
     @_documentation(visibility: internal)
     public func configure() {
+        #if canImport(Darwin)
+        use(remindersModule)
+        remindersModule.start(for: self)
+        #endif
         connectToInitialBackend()
     }
+
+    #if canImport(Darwin)
+    /// Sets who has to know about changes. Tests do this without Grove.
+    func use(_ reminders: TaskReminders) {
+        self.reminders = reminders
+    }
+    #endif
 
     deinit {
         updatesTask?.cancel()
@@ -250,6 +271,9 @@ extension FHIRScheduler {
     /// Disconnects from the data of the user, for example when they sign out. This removes it from memory, and deletes nothing.
     ///
     /// Task sets that were registered for this user are forgotten, also those that are still waiting. Register them again for the next user.
+    ///
+    /// This also removes the reminders of the user. If nobody is signed in when the app starts, for example because the server has ended the session, call
+    /// this as well. Otherwise, the reminders from before stay.
     public func disconnect() {
         updatesTask?.cancel()
         updatesTask = nil
@@ -265,18 +289,36 @@ extension FHIRScheduler {
         refusals = [:]
         refusedCompletions = []
         stopRetrying()
+        #if canImport(Darwin)
+        reminders?.userDidSignOut()
+        #endif
     }
 
-    /// Asks the server for everything that it has now.
+    /// Asks the server for everything that it has now, and updates the reminders.
     ///
     /// Call this whenever the system wakes up the app in the background, so that the device learns what the user did on other devices.
     ///
-    /// - Returns: Whether the server could be reached.
+    /// - Returns: Whether the server could be reached. If not, the reminders are updated with what is stored on this device.
     @discardableResult
     public func refresh() async -> Bool {
         connectToInitialBackend()
-        return await catchUpAndRunOperations(.refresh)
+        let isCaughtUp = await catchUpAndRunOperations(.refresh)
+        #if canImport(Darwin)
+        await reminders?.update()
+        #endif
+        return isCaughtUp
     }
+
+    #if canImport(Darwin)
+    /// Refreshes everything when the system has started the app in the background. An app with accounts can still be about to connect the scheduler then.
+    func refreshInBackground() async -> Bool {
+        connectToInitialBackend()
+        for _ in 0..<50 where connection == nil && !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        return await refresh()
+    }
+    #endif
 
     private func connectToInitialBackend() {
         if let backend = initialBackend, connection == nil {
@@ -326,6 +368,9 @@ extension FHIRScheduler {
         }
         self.state = state
         self.snapshot = SchedulerSnapshot(number: snapshot.number, isCaughtUp: snapshot.isCaughtUp, unconfirmed: snapshot.unconfirmed)
+        #if canImport(Darwin)
+        reminders?.updateSoon()
+        #endif
         backendIssues.removeAll { issue in
             if case .disconnected = issue { true } else { false }
         }

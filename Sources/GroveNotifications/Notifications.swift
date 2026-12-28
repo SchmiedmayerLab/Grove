@@ -193,6 +193,19 @@ public final class Notifications: Module, DefaultInitializable, EnvironmentAcces
         }
         notificationCenter.removePendingNotificationRequests(withIdentifiers: identifiers)
     }
+
+    /// Removes all notifications that satisfy the predicate from the notification center.
+    @available(tvOS, unavailable)
+    public func removeDeliveredNotifications(
+        isolation _: isolated (any Actor)? = #isolation,
+        where predicate: (UNNotification) -> Bool
+    ) async {
+        guard let notificationCenter else {
+            return
+        }
+        let identifiers = await notificationCenter.deliveredNotifications().filter(predicate).map(\.request.identifier)
+        notificationCenter.removeDeliveredNotifications(withIdentifiers: identifiers)
+    }
 }
 
 

@@ -70,6 +70,12 @@ app_products = ["Grove", "GroveFHIR", "GroveFHIRMockPatients", "GroveViews"]
 test_products = ["XCTestExtensions"]
 traits = ["DSTU2"]
 
+[GroveFHIRScheduler]
+app_products = ["Grove", "GroveFHIRScheduler"]
+test_products = ["XCTestExtensions", "XCTGroveNotifications"]
+[GroveFHIRScheduler.app_settings]
+"INFOPLIST_FILE" = "TestApp/Info.plist"
+
 [GroveFirebase]
 app_products = ["Grove", "GroveAccount", "GroveFirebaseAccount", "GroveFirebaseAccountStorage", "GroveFirestore", "GroveFirebaseStorage", "GrovePersonalInfo", "GroveValidation", "GroveViews"]
 test_products = ["XCTestExtensions", "XCTGroveAccount"]

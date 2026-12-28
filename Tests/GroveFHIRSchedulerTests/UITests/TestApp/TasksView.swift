@@ -1,0 +1,105 @@
+//
+// This source file is part of the Grove open-source project
+//
+// SPDX-FileCopyrightText: 2026 Stanford University and the project authors (see CONTRIBUTORS.md)
+//
+// SPDX-License-Identifier: MIT
+//
+
+import Grove
+import GroveFHIRScheduler
+import SwiftUI
+import UserNotifications
+
+
+struct TasksView: View {
+    /// How many seconds the test has to leave the app before the reminder arrives.
+    private static let delay: TimeInterval = 10
+
+    @Environment(FHIRScheduler.self) private var scheduler
+    @Environment(OpenedReminder.self) private var openedReminder
+    @State private var numberOfReminders = 0
+    @State private var problem: String?
+
+    /// A revision that is higher than all earlier ones.
+    private var revision: Int {
+        Int(Date.now.timeIntervalSince1970)
+    }
+
+    var body: some View {
+        List {
+            Section("Today") {
+                ForEach(scheduler.occurrences(on: LocalDate(.now))) { occurrence in
+                    let title = occurrence.title.localized()
+                    Button("\(title): \(occurrence.state == .done ? "Done" : "Open")") {
+                        perform {
+                            if occurrence.state == .done {
+                                try await scheduler.undoCompletion(of: occurrence)
+                            } else {
+                                try await scheduler.complete(occurrence)
+                            }
+                        }
+                    }
+                }
+            }
+            Section("Actions") {
+                Button("Register Tasks") {
+                    perform(registerTasks)
+                }
+                Button("Remind Soon") {
+                    perform(registerReminder)
+                }
+                Button("Allow Notifications") {
+                    perform {
+                        _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+                    }
+                }
+            }
+            Section("State") {
+                Text("Reminders: \(numberOfReminders)")
+                Text("Opened: \(openedReminder.occurrence?.task.value ?? "none")")
+                if let problem {
+                    Text(problem)
+                }
+            }
+        }
+            .task {
+                while !Task.isCancelled {
+                    numberOfReminders = await UNUserNotificationCenter.current().pendingNotificationRequests().count
+                    try? await Task.sleep(for: .milliseconds(250))
+                }
+            }
+    }
+
+    private func perform(_ action: @escaping @MainActor () async throws -> Void) {
+        Task {
+            do {
+                try await action()
+            } catch {
+                problem = "Problem: \(error)"
+            }
+        }
+    }
+
+    private func registerTasks() async throws {
+        let tasks = [
+            TaskDefinition(id: "blood-pressure", title: "Blood Pressure", category: .measurement, schedule: .daily()),
+            TaskDefinition(id: "weight", title: "Weight", category: .measurement, schedule: .daily())
+        ]
+        try await scheduler.register(tasks, as: "https://example.org/test-app/task-sets/main", revision: revision)
+    }
+
+    private func registerReminder() async throws {
+        let time = LocalTime(.now.addingTimeInterval(Self.delay))
+        let task = TaskDefinition(id: "walk", title: "Walk", instructions: "Go for a walk.", schedule: .once(), reminder: .at(time))
+        try await scheduler.register([task], as: "https://example.org/test-app/task-sets/reminder", revision: revision)
+    }
+}
+
+
+extension LocalTime {
+    init(_ date: Date) {
+        let components = Calendar.current.dateComponents([.hour, .minute, .second], from: date)
+        self = LocalTime(hour: components.hour ?? 0, minute: components.minute ?? 0, second: components.second ?? 0) ?? "00:00"
+    }
+}
