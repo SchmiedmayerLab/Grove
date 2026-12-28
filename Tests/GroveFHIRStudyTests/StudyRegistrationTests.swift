@@ -16,7 +16,9 @@ import Testing
 
 
 /// Several devices of a user who takes part in a study.
-@Suite(.timeLimit(.minutes(1)))
+///
+/// The time limit is long, because all tests share the main actor, and it includes the time in which a test waits for the others.
+@Suite(.timeLimit(.minutes(5)))
 @MainActor
 struct StudyRegistrationTests {
     /// The current date on all devices.
@@ -234,6 +236,17 @@ struct StudyRegistrationTests {
         try await app.start(study(), participation)
         #expect(app.occurrences == all)
 
+        // An end that is set later is no mistake of the app. It applies when the day has come, or with the next revision of the study.
+        let appWithoutEnd = try await App(SimulatedServer(), today)
+        today.set("2027-01-05")
+        var laterEnd = StudyParticipation(joinedOn: "2027-01-05")
+        try await appWithoutEnd.start(study(), laterEnd)
+        laterEnd.leave(on: "2027-02-02")
+        try await appWithoutEnd.start(study(), laterEnd)
+        #expect(appWithoutEnd.occurrences.count == 8)
+        try await appWithoutEnd.start(study(revision: 2), laterEnd)
+        #expect(appWithoutEnd.occurrences == all)
+
         // Leaving earlier is possible.
         let otherApp = try await App(SimulatedServer(), today)
         today.set("2027-01-05")
@@ -366,7 +379,12 @@ struct StudyRegistrationTests {
         }
         #expect(app.occurrences == occurrences)
 
-        // The user can leave anyway.
+        // An earlier enrollment ends anyway, and so does the last one if the user leaves.
+        participation.rejoin(on: "2027-01-05", .startOver)
+        await #expect(throws: (any Error).self) {
+            try await app.scheduler.register(broken, for: participation)
+        }
+        #expect(app.occurrences.isEmpty)
         participation.leave(on: "2027-01-05")
         try await app.start(broken, participation)
         #expect(app.occurrences.isEmpty)

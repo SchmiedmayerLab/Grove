@@ -168,7 +168,7 @@ extension SchedulerState {
             registeredTasks.insert(task)
             guard let version = StoredTask(histories[task]).latest, version.status == .active,
                   let registration = version.registration, registration.set == revision.set, registration.isSameRevision(as: revision),
-                  let content = version.supported, definition.hasSameContent(as: content, exceptForCatalogTexts: true) else {
+                  let content = version.supported, definition.hasSameContent(as: content, inSameRevision: true) else {
                 continue
             }
             histories[task]?.catalogTexts = TaskHistory.CatalogTexts(

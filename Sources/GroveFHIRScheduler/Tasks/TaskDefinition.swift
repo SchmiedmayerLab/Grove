@@ -50,6 +50,8 @@ public struct TaskDefinition: Identifiable, Hashable, Sendable {
     ///
     /// The first day is only used if the task isn't stored yet. A day in the future has no effect, and neither has one before the start date.
     public var firstDay: LocalDate?
+    /// Whether another end of the ``schedule`` needs a new revision. It doesn't if the end depends on the user and not on the app, as in a study.
+    package var isEndPartOfRevision = true
 
     /// Creates a definition.
     ///

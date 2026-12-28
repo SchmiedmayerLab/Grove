@@ -44,6 +44,7 @@ extension TaskDefinition {
             reminder: try Reminder(schedule.notifications),
             component: "urn:uuid:" + component.id.lowercase
         )
+        isEndPartOfRevision = false
         do {
             try validate()
         } catch {

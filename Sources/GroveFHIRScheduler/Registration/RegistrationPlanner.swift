@@ -170,7 +170,7 @@ struct RegistrationPlanner: Sendable {
         if hasWritten || (hasEnded && stored.active.isEmpty) { // 4
             plan.units += endsOfLateVersions.map { [$0] }
             if let latest = stored.latest, latest.status == .active, latest.registration?.isSameRevision(as: revision) == true,
-               latest.supported.map({ definition.hasSameContent(as: $0, exceptForCatalogTexts: true) }) == false {
+               latest.supported.map({ definition.hasSameContent(as: $0, inSameRevision: true) }) == false {
                 plan.issues.append(.revisionNotIncreased(task: task, revision: revision.revision ?? 0))
             }
             return
@@ -303,14 +303,15 @@ extension TaskDefinition {
     ///
     /// - Parameters:
     ///   - version: The stored version.
-    ///   - isExceptForCatalogTexts: Whether texts from the app's string catalog can say something else.
-    func hasSameContent(as version: TaskVersion, exceptForCatalogTexts isExceptForCatalogTexts: Bool = false) -> Bool {
+    ///   - isInSameRevision: Whether this revision has written the version. Texts from the app's string catalog can say something else then, and the end can be
+    ///       another one if it isn't part of the revision.
+    func hasSameContent(as version: TaskVersion, inSameRevision isInSameRevision: Bool = false) -> Bool {
         let stored = version.storedSchedule
         if case .on(let startDate) = schedule.start, startDate != stored.startDate {
             return false
         }
         func isSame(_ text: Text?, _ stored: Text?) -> Bool {
-            text == stored || (isExceptForCatalogTexts && text?.isFromCatalog == true && stored != nil)
+            text == stored || (isInSameRevision && text?.isFromCatalog == true && stored != nil)
         }
         return isSame(title, version.title)
             && isSame(instructions, version.instructions)
@@ -321,6 +322,6 @@ extension TaskDefinition {
             && schedule.rhythm == stored.rhythm
             && schedule.times == stored.times
             && schedule.duration == stored.duration
-            && schedule.lastDay(startDate: stored.startDate) == stored.period.lastDay
+            && (isInSameRevision && !isEndPartOfRevision || schedule.lastDay(startDate: stored.startDate) == stored.period.lastDay)
     }
 }

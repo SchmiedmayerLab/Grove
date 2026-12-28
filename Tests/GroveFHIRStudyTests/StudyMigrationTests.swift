@@ -39,7 +39,7 @@ private actor TestStandard: Standard, HealthKitConstraint {
 
 
 /// Users who have taken part in a study with `StudyManager`. It always uses the current time, so all dates are relative to today.
-@Suite(.serialized, .timeLimit(.minutes(1)))
+@Suite(.serialized, .timeLimit(.minutes(5)))
 @MainActor
 struct StudyMigrationTests {
     @available(iOS 18, macOS 15, watchOS 11, *)

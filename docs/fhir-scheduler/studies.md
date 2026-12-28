@@ -50,7 +50,7 @@ If joining takes several days, `start` is the day on which the user has finished
 
 **An end in the future** is possible, for example if everyone takes part for 90 days. The period has only ended when this day has come.
 Until then, the tasks are registered. Repeating ones end on the day before, and those that are due once on this day or later are left out.
-It should be there when the period is added. If it is set or moved after the tasks were registered, repeating tasks only get it with the next revision of the study, or when the day has come. Until then, the scheduler reports that the revision wasn't increased.
+It should be there when the period is added. If it is set or moved after the tasks were registered, repeating tasks only get it with the next revision of the study, or when the day has come. The scheduler doesn't report this as a forgotten revision, because it isn't a mistake of the app.
 
 ### Leaving and joining again
 

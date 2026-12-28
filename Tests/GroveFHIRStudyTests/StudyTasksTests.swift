@@ -217,6 +217,18 @@ struct StudyTasksTests {
         #expect(tasks.omissions.values.count { $0 == .unsupportedEvent } == 2)
     }
 
+    @available(iOS 18, macOS 15, watchOS 11, *)
+    @Test
+    func schedulesWithTheSameID() throws {
+        var study = TestStudy()
+        try study.addArticle(1, ["en-US": ("Title", nil)])
+        study.addSchedule(2, of: 1, .repeated(.daily(hour: 9)))
+        study.addSchedule(2, of: 1, .repeated(.daily(hour: 10)))
+        let tasks = try tasks(of: study)
+        #expect(tasks.definitions.map(\.schedule.times) == [["09:00"]])
+        #expect(tasks.omissions == [TestStudy.uuid(2): .isDuplicate])
+    }
+
     /// If a device can't register the tasks on the day on which the user joined, they still have to see what was due then.
     @available(iOS 18, macOS 15, watchOS 11, *)
     @Test

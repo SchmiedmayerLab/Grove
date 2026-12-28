@@ -100,7 +100,7 @@ The scheduler goes through the tasks of the set. For each one, the first row tha
 | 1 | One of them is unsupported and isn't `entered-in-error`. | Nothing, and it is reported. |
 | 2 | The task belongs to a different set. | Nothing, and it is reported as an error. |
 | 3 | A newer revision has written or ended one of them. | Nothing. This app is out of date. |
-| 4 | This revision has written one of them. Or it has ended one, and none has the status `active`. | Nothing. If this revision wrote the latest version, and that version has the status `active` but different content, it is reported as an error: the app forgot to increase the revision. [Texts from a string catalog](#texts-from-a-string-catalog) don't count as different here. |
+| 4 | This revision has written one of them. Or it has ended one, and none has the status `active`. | Nothing. If this revision wrote the latest version, and that version has the status `active` but different content, it is reported as an error: the app forgot to increase the revision. [Texts from a string catalog](#texts-from-a-string-catalog) and the end of a [study's task](studies.md#when-a-user-takes-part) don't count as different here. |
 | 5 | Someone else acted last: the last written version has the status `active` and no valid registration mark, or it was ended without `grove-scheduler-ended-by`. | Nothing. This is normal and isn't reported. |
 | 6 | There is no latest version: apart from late versions, there are none, or all of them are `entered-in-error`. | A first version is written. |
 | 7 | The latest version has the status `active`, the same content, and a registration mark from this run. | Nothing. |
