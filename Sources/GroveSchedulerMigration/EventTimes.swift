@@ -14,22 +14,21 @@ import GroveScheduler
 
 /// The local dates and times of the events of a schedule in the old scheduler, in the time zone in which its task was created.
 ///
-/// Events that take the whole day need more work. The old scheduler calculates them from midnight where the user is, and moves each of them back to the last
+/// Events that take the whole day need more work. The old scheduler counts them from midnight where the user is, and moves each of them back to the last
 /// midnight there. While the user is in another time zone, they start at other points in time than at home.
 @available(iOS 18, macOS 15, watchOS 11, *)
 final class EventTimes {
-    /// How to find the date of an event that takes the whole day, from the midnight at which it started where the user was.
+    /// What is needed to find the date of an event that takes the whole day.
     private enum WholeDays {
-        /// The event is on the date on which this time comes next, because it was moved back to midnight.
-        case next(LocalTime)
-        /// The event is on the date that it was at that moment. Its recurrence rule names the day, but the old scheduler took the time from midnight.
-        case sameDate
-        /// It isn't known in which time zone the task was created, so this is the best guess.
-        case nearestMidnight
+        /// It isn't known in which time zone the task was created, so the nearest midnight is the best guess.
+        case unknownTimeZone
+        /// The time and the day of the events are only known if the recurrence rule contains them. Otherwise, they come from the start.
+        case rule(time: LocalTime?, containsDay: Bool)
     }
 
     /// The time zone in which the task was created. A task that is due once doesn't contain it.
     let timeZone: TimeZone
+    private let currentTimeZone: TimeZone
     /// `nil` for an event that has a time.
     private let wholeDays: WholeDays?
     /// The start of the first event, or of the time from which the events are counted.
@@ -54,6 +53,7 @@ final class EventTimes {
     init(_ schedule: Schedule, currentTimeZone: TimeZone = .current) {
         let recurrence = schedule.recurrence
         self.recurrence = recurrence
+        self.currentTimeZone = currentTimeZone
         self.timeZone = recurrence?.calendar.timeZone ?? currentTimeZone
         guard schedule.duration.isAllDay else {
             self.wholeDays = nil
@@ -61,22 +61,18 @@ final class EventTimes {
             return
         }
         guard let recurrence, recurrence.calendar != .autoupdatingCurrent else {
-            self.wholeDays = .nearestMidnight
+            self.wholeDays = .unknownTimeZone
             self.start = timeZone.start(of: Self.date(ofNearestMidnight: schedule.startDate, in: timeZone))
             return
         }
         self.start = schedule.startDate
-        // The rule takes everything that it doesn't contain from the start.
         let startTime = LocalTime(schedule.startDate, in: timeZone)
-        if let hour = recurrence.hours.min() {
-            let minute = recurrence.minutes.min() ?? startTime.minute
-            let second = recurrence.seconds.min() ?? startTime.second
-            self.wholeDays = .next(LocalTime(hour: hour, minute: minute, second: second) ?? startTime)
-        } else if recurrence.weekdays.isEmpty, recurrence.daysOfTheMonth.isEmpty, recurrence.daysOfTheYear.isEmpty {
-            self.wholeDays = .next(startTime)
-        } else {
-            self.wholeDays = .sameDate
-        }
+        self.wholeDays = .rule(
+            time: recurrence.hours.min().flatMap { hour in
+                LocalTime(hour: hour, minute: recurrence.minutes.min() ?? startTime.minute, second: recurrence.seconds.min() ?? startTime.second)
+            },
+            containsDay: !(recurrence.weekdays.isEmpty && recurrence.daysOfTheMonth.isEmpty && recurrence.daysOfTheYear.isEmpty)
+        )
     }
 
     private static func date(ofNearestMidnight midnight: Date, in timeZone: TimeZone) -> LocalDate {
@@ -90,17 +86,42 @@ final class EventTimes {
     ///
     /// - Parameter start: When the event started. If it takes the whole day, this is midnight where the user was.
     func date(of start: Date) -> LocalDate {
-        let today = LocalDate(start, in: timeZone)
-        guard let wholeDays else {
-            return today
+        let date: LocalDate
+        switch wholeDays {
+        case nil:
+            return LocalDate(start, in: timeZone)
+        case .unknownTimeZone:
+            date = Self.date(ofNearestMidnight: start, in: timeZone)
+        case let .rule(time, containsDay):
+            let event = event(movedTo: start, at: time)
+            // Without a day in the rule, the old scheduler has moved the start back as well, so the event is late by less than a day.
+            date = containsDay ? LocalDate(event, in: timeZone) : self.date(notBefore: event, at: time ?? LocalTime(self.start, in: timeZone))
         }
-        let date = switch wholeDays {
-        case .next(let time): timeZone.date(of: today, at: time) >= start ? today : today.adding(days: 1)
-        case .sameDate: today
-        case .nearestMidnight: Self.date(ofNearestMidnight: start, in: timeZone)
-        }
-        // If the rule takes the day from the start, it can be the day before in another time zone, and a clock change can move it by a day too.
+        // The start can also have moved to the day before, and a clock change can move an event by a day.
         return [0, 1, -1].map { date.adding(days: $0) }.first { isDue(on: $0) } ?? date
+    }
+
+    /// The point in time that the recurrence rule gives for an event, before the old scheduler moves it back to midnight where the user is.
+    ///
+    /// - Parameters:
+    ///   - midnight: The midnight.
+    ///   - time: The time that the rule contains.
+    private func event(movedTo midnight: Date, at time: LocalTime?) -> Date {
+        func lastMidnight(before date: Date) -> Date {
+            currentTimeZone.start(of: LocalDate(date, in: currentTimeZone))
+        }
+        // This is certain if the user is still in the same time zone, also if the clocks have changed there.
+        let currentTime = time ?? LocalTime(lastMidnight(before: start), in: timeZone)
+        let date = LocalDate(midnight, in: timeZone)
+        let event = [date, date.adding(days: 1)].map { timeZone.date(of: $0, at: currentTime) }.first { lastMidnight(before: $0) == midnight }
+        // Otherwise, the time is the one of a midnight there.
+        return event ?? time.map { timeZone.date(of: self.date(notBefore: midnight, at: $0), at: $0) } ?? midnight
+    }
+
+    /// The date on which a time comes next.
+    private func date(notBefore point: Date, at time: LocalTime) -> LocalDate {
+        let date = LocalDate(point, in: timeZone)
+        return timeZone.date(of: date, at: time) >= point ? date : date.adding(days: 1)
     }
 
     /// The local time of an event that was completed, or `nil` if it takes the whole day.
